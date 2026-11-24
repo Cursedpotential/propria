@@ -208,15 +208,29 @@ def _items(cur: Any, sql: str, params: list[Any]) -> list[dict[str, Any]]:
     return [dict(zip(names, row)) for row in result.fetchall()]
 
 
-def names(cur: Any, words: str, limit: int) -> list[dict[str, Any]]:
-    """Exact file-name matches (``exact`` True) first, then keys containing *words*, ignoring case; at most *limit*."""
+def quality_clause(view: str, excluded: list[str]) -> tuple[str, list[Any]]:
+    """SQL (``AND ...``) and its parameter for a copy-quality view: ``good`` leaves the excluded qualities out (NULL,
+    unchecked, stays), ``bad`` keeps only them, ``all`` adds nothing. *excluded* is the registry's list."""
+    if view == "all":
+        return "", []
+    if view == "bad":
+        return " AND copy_quality IN (SELECT unnest(?::VARCHAR[]))", [excluded]
+    return " AND (copy_quality IS NULL OR copy_quality NOT IN (SELECT unnest(?::VARCHAR[])))", [excluded]
+
+
+def names(cur: Any, words: str, limit: int, view: str = "all", excluded: list[str] | None = None) -> list[dict[str, Any]]:
+    """Exact file-name matches (``exact`` True) first, then keys containing *words*, ignoring case; at most *limit*.
+
+    ``view``/``excluded``: the copy-quality filter (``quality_clause``), applied before the limit."""
+    clause, extra = quality_clause(view, excluded or [])
     wanted = words.strip().lower()
     last = wanted.rsplit("/", 1)[-1]
     exact = _items(cur, f"SELECT {_ITEM}, true exact FROM files WHERE name_lower = ? "
-                        "AND (key_lower = ? OR ends_with(key_lower, ?)) LIMIT ?", [last, wanted, "/" + wanted, limit])
+                        f"AND (key_lower = ? OR ends_with(key_lower, ?)){clause} LIMIT ?",
+                   [last, wanted, "/" + wanted, *extra, limit])
     seen = {item["file_id"] for item in exact}
-    rest = _items(cur, f"SELECT {_ITEM}, false exact FROM files WHERE contains(key_lower, ?) LIMIT ?",
-                  [wanted, limit + len(exact)])
+    rest = _items(cur, f"SELECT {_ITEM}, false exact FROM files WHERE contains(key_lower, ?){clause} LIMIT ?",
+                  [wanted, *extra, limit + len(exact)])
     return (exact + [item for item in rest if item["file_id"] not in seen])[:limit]
 
 

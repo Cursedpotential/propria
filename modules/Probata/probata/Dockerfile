@@ -69,7 +69,8 @@ COPY --from=intake src /opt/intake/src
 RUN uv pip install --system --no-deps /opt/intake \
         "surrealfs @ https://github.com/surrealdb/surrealfs/archive/0b031af1d26248117a9776d37e0702f33fb61684.tar.gz"
 ENV STATIC_DIR=/app/static \
-    LANCEDB_PATH=/data/lancedb
+    LANCEDB_PATH=/data/lancedb \
+    COPY_QUALITY_REGISTRY_FILE=/app/registry/copy_quality.yaml
 
 # ---------------------------------------------------------------------------
 # Entrypoint

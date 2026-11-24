@@ -7,7 +7,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-import type { LaneKind } from "@/lib/search-model";
+import { QUALITY_VIEWS, qualityView, type LaneKind } from "@/lib/search-model";
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
@@ -33,6 +33,7 @@ export default function SearchPage() {
   const q = (params.get("q") ?? "").trim();
   const selPath = params.get("sel");
   const selLane: LaneKind | null = params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
+  const quality = qualityView(params.get("quality"));
   const [loaded, setLoaded] = useState<Loaded>({ names: null, vectors: null });
   const onRows = useCallback((lane: LaneKind, entries: LaneEntry[]) => setLoaded(prev => prev[lane] === entries ? prev : { ...prev, [lane]: entries }), []);
 
@@ -54,10 +55,17 @@ export default function SearchPage() {
       <p className="text-sm text-pw-text-muted">Find files by what they are called and by what they are about. Search only reads; it changes nothing.</p>
     </div>
     <SearchBox key={q} initial={q} onSubmit={submit} />
+    <div role="radiogroup" aria-label="Copy quality" className="flex flex-wrap gap-2 text-sm">
+      {QUALITY_VIEWS.map(view => <label key={view.value} className="flex items-center gap-1.5">
+        <input type="radio" name="copy-quality" value={view.value} checked={quality === view.value}
+          onChange={() => go({ quality: view.value === "good" ? null : view.value, sel: null, lane: null }, false)} />
+        {view.label}
+      </label>)}
+    </div>
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-2">
-        <SearchLane kind="names" q={q} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
-        <SearchLane kind="vectors" q={q} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
+        <SearchLane kind="names" q={q} quality={quality} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
+        <SearchLane kind="vectors" q={q} quality={quality} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
       </div>
       {selPath && selLane && (found
         ? <SearchInspector entry={found} lane={selLane} onClose={() => go({ sel: null, lane: null }, true)} />

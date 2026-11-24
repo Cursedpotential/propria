@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { searchLane } from "@/lib/search-client";
-import { LANE_STEPS, formatDistance, formatSize, groupMeaningRows, type LaneKind, type SearchRow } from "@/lib/search-model";
+import { LANE_STEPS, formatDistance, formatSize, groupMeaningRows, type LaneKind, type QualityView, type SearchRow } from "@/lib/search-model";
 
 const MEANING_NOTE = "Meaning search covers the 5,797 files that have vectors today; name search covers all 2,454,452 files.";
 
@@ -15,16 +15,16 @@ export interface LaneEntry { row: SearchRow; chunks: number }
 
 /** The selected row's lane entries, for the page to show in the inspector. */
 export function SearchLane(props: {
-  kind: LaneKind; q: string; selectedPath: string | null; selectedLane: LaneKind | null;
+  kind: LaneKind; q: string; selectedPath: string | null; selectedLane: LaneKind | null; quality: QualityView;
   onSelect: (entry: LaneEntry, lane: LaneKind) => void; onRows: (lane: LaneKind, entries: LaneEntry[]) => void;
 }) {
-  const { kind, q, selectedPath, selectedLane, onSelect, onRows } = props;
+  const { kind, q, selectedPath, selectedLane, quality, onSelect, onRows } = props;
   const meaning = kind === "vectors";
   const [step, setStep] = useState(0);
   const limit = LANE_STEPS[step];
   const result = useQuery({
-    queryKey: ["find7-search", kind, q, limit],
-    queryFn: ({ signal }) => searchLane(q, kind, limit, signal),
+    queryKey: ["find7-search", kind, q, limit, quality],
+    queryFn: ({ signal }) => searchLane(q, kind, limit, signal, quality),
     enabled: q.length > 0, retry: false, staleTime: 30_000, placeholderData: keepPreviousData,
   });
   const items = useMemo(() => result.data?.items ?? [], [result.data]);

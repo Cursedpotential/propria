@@ -30,6 +30,7 @@ from app.service.search_catalog import (
     _read_secret,
     _required,
     _table_location,
+    keeps,
     name_rows_sync,
 )
 from app.service.search_copies import copies_sync, quality_by_key_sync
@@ -146,6 +147,10 @@ async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = N
                 "recorded_path": recorded,
                 "file_id": now.get("file_id") if now else None,
                 "resolved": resolved,
+                # Copy quality of the catalog row the hit resolved to; None when unresolved (unchecked).
+                "copy_quality": now.get("copy_quality") if now else None,
+                "quality_basis": now.get("quality_basis") if now else None,
+                "good_copy_sha1": now.get("good_copy_sha1") if now else None,
             }
         )
     return rows
@@ -196,7 +201,7 @@ async def _code_rows(words: str, limit: int) -> list[dict[str, Any]]:
     return await asyncio.to_thread(_code_rows_sync, words, limit)
 
 
-async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, Any]]:
+async def _platform_rows(words: str, kind: str, limit: int, keep=lambda row: True) -> list[dict[str, Any]]:
     """Platform search: the same two sides, restricted to files container placement registered.
 
     Names match *words* inside the placed members' catalog paths; vectors rank only the placed files' stored chunks
@@ -211,16 +216,20 @@ async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, An
     partial: list[dict[str, Any]] = []
     if kind in ("names", "both"):
         for row in await asyncio.to_thread(search_scopes.member_rows_sync, members):
+            if not keep(row):
+                continue
             flag = search_scopes.name_match(row, words)
             if flag is not None:
                 (exact if flag else partial).append({**row, "exact": flag})
     vectors: list[dict[str, Any]] = []
     if kind in ("vectors", "both"):
-        vectors = [search_scopes.with_container(row, members) for row in await _vector_rows(words, limit, members)]
+        vectors = [search_scopes.with_container(row, members) for row in await _vector_rows(words, limit, members)
+                   if keep(row)]
     return [*exact[:limit], *vectors, *partial[: max(0, limit - len(exact))]]
 
 
-async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "file_system") -> list[dict[str, Any]]:
+async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "file_system",
+                 quality: str = "good") -> list[dict[str, Any]]:
     """Search the index for *words* by meaning, by file name, or both, and return one uniform list of rows.
 
     Inputs: free text, ``kind`` in {"vectors", "names", "both"} (anything else raises ValueError), a per-side row
@@ -231,26 +240,32 @@ async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "
     the other name rows (score None). Side effects: HTTP calls to LiteLLM,
     SurrealDB and Unity, and a read of the Delta table on B2; secret files are re-read each call. Raises RuntimeError
     naming the failing side and the setting to fix. Pick this over the stores' own APIs whenever a caller just needs
-    "find this" without knowing which store holds the answer.
-    Byline: scope added by Claude Code · Opus 5.5 · 2026-11-16
+    "find this" without knowing which store holds the answer. ``quality`` is the copy-quality view (Matt 2026-11-24
+    16:05): ``good`` (default) hides the copies the registry's policy excludes (scrambled, zero-filled, empty),
+    ``bad`` shows only those, ``all`` shows everything; ValueError for anything else. Name rows are filtered before
+    their limit; vector rows after theirs, so a view can return fewer vector rows than ``limit``. The code scope has
+    no files and ignores it.
+    Byline: scope added by Claude Code · Opus 5.5 · 2026-11-16; quality view 2026-11-24
     """
     if kind not in _KINDS:
         raise ValueError(f"kind must be one of {_KINDS}, got {kind!r}")
+    keep = keeps(quality)
     search_scopes.check(scope)
     if scope == "platform":
-        return await _platform_rows(words, kind, limit)
+        return await _platform_rows(words, kind, limit, keep)
     if scope == "code":
         return await _code_rows(words, limit)
     if kind == "vectors":
-        return await _vector_rows(words, limit)
+        return [row for row in await _vector_rows(words, limit) if keep(row)]
     if kind == "names":
-        return await asyncio.to_thread(name_rows_sync, words, limit)
+        return await asyncio.to_thread(name_rows_sync, words, limit, quality)
     vectors, names = await asyncio.gather(
-        _vector_rows(words, limit), asyncio.to_thread(name_rows_sync, words, limit), return_exceptions=True
+        _vector_rows(words, limit), asyncio.to_thread(name_rows_sync, words, limit, quality), return_exceptions=True
     )
     for outcome in (vectors, names):
         if isinstance(outcome, BaseException):
             raise outcome
+    vectors = [row for row in vectors if keep(row)]
     exact = [row for row in names if row.get("exact")]
     partial = [row for row in names if not row.get("exact")]
     return [*exact, *vectors, *partial]

@@ -15,21 +15,19 @@ import contextlib
 from typing import Any, BinaryIO, Callable, Iterable, Iterator, Mapping
 
 from .engine import discover
-from .quality import BAD_QUALITY
 from .models import DiscoveryReport, InventoryRow, ObjectInfo
 
 Lookup = Callable[[str], list[Mapping[str, Any]]]
 
 
 def quality_rank(hit: Mapping[str, Any]) -> int:
-    """Sort key for name-lookup hits by Unity's ``copy_quality``: verified_good 0, unchecked or suspect 1, bad 2.
+    """Sort key for name-lookup hits by Unity's ``copy_quality``: verified_good 0, everything else 1.
 
     Replaces the folder-name ranking (``_quarantine``, ``to_be_deleted``...), which broke the rule that folders never
-    decide what counts (docs/OWNER-RULES.md; copy-quality proposal §4, Matt 2026-11-23). Bad = scrambled, zero_filled,
-    empty: ranked last, never dropped (they are still where the file was found).
+    decide what counts (docs/OWNER-RULES.md; copy-quality proposal §4, Matt 2026-11-23). Bad copies never get here:
+    the lookup (``VaultListing._names``) leaves them out (Matt 2026-11-24 16:05).
     """
-    quality = hit.get("copy_quality")
-    return 0 if quality == "verified_good" else 2 if quality in BAD_QUALITY else 1
+    return 0 if hit.get("copy_quality") == "verified_good" else 1
 
 
 class CatalogStorage:

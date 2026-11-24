@@ -15,11 +15,8 @@ from fastapi import HTTPException
 
 COLUMNS = ("file_id, bucket, key, object_version_id, size, sha1, sha256, current_location, original_location, "
            "copy_quality, quality_basis, good_copy_sha1")
-# Copy qualities whose bytes are not the file (Unity casevault.index.files, Matt 2026-11-23; proposal
-# docs/planning/copy-quality-20261123/PROPOSAL.md §4). NULL (unchecked) and scrambled_suspect are never refused; an
-# empty file is a real zero-byte file and is placed with its package (packages stay whole). Agent choice 2026-11-24
-# (Claude Code), not a ruling by Matt; he can flip it.
-BAD_QUALITY = ("scrambled", "zero_filled")
+# Which copy_quality values are never placed comes from the one registry file (copy_quality.yaml, read by
+# propria_containerkit.quality.copy_quality_policy; Matt 2026-11-24 08:27 "Don't hard code", 16:05 "One good copy").
 
 
 class UnitySourceIndex:
@@ -71,6 +68,9 @@ class UnitySourceIndex:
             "AWS_ENDPOINT_URL": credentials.endpoint_url,
             "AWS_REGION": credentials.region,
         })
+        from propria_containerkit.quality import copy_quality_policy
+
+        policy = copy_quality_policy()  # read once per batch; raises when the registry is missing
         result: dict[str, dict] = {}
         matches: dict[tuple, dict] = {}
         with duckdb.connect(":memory:") as db:
@@ -88,7 +88,7 @@ class UnitySourceIndex:
                     result[observation] = matches[signature]
                     continue
                 try:
-                    row = self._match(db, source)
+                    row = self._match(db, source, policy)
                 except HTTPException as exc:
                     if stop_on_error:
                         raise
@@ -99,13 +99,20 @@ class UnitySourceIndex:
         return result
 
     @staticmethod
-    def _match(db, source: dict) -> dict:
+    def _match(db, source: dict, policy=None) -> dict:
         """Find the one indexed row for a source; HTTPException (409/422) when it is missing, ambiguous, stale or bad.
 
-        A source whose ``copy_quality`` is scrambled or zero_filled is refused (409) and the message names the
-        intact twin's B2 key when ``good_copy_sha1`` resolves to an indexed copy that is not itself bad (the shortest
-        such key, then alphabetical); the twin is different bytes, so it is never substituted. Copy quality: Claude
-        Code · Opus 5.5 · 2026-11-24."""
+        Copy quality (Matt 2026-11-24 16:05, "One good fucking copy"): a source whose ``copy_quality`` the policy
+        excludes (registry ``copy_quality.yaml``: scrambled, zero-filled, empty) is never placed. When its intact twin
+        (``good_copy_sha1``) is indexed in the bucket with a version and is not itself excluded, the twin is placed in
+        its stead: the row returned is the twin's (shortest key, then alphabetical), with ``resolution_basis``
+        ``intact_twin_of_excluded_source`` and ``replaced_key``, ``replaced_sha1``, ``replaced_quality``. Otherwise the
+        source is refused (409) and the message says why and where the twin is, if anywhere. Claude Code · Opus 5.5 ·
+        2026-11-24."""
+        if policy is None:
+            from propria_containerkit.quality import copy_quality_policy
+
+            policy = copy_quality_policy()
         uri = source.get("source_locator") or ""
         parsed = urlsplit(uri)
         key = unquote(parsed.path).lstrip("/")
@@ -134,28 +141,30 @@ class UnitySourceIndex:
             raise HTTPException(409, "Indexed source has no B2 version; refresh the index")
         if source.get("size") is not None and source["size"] != row["size"]:
             raise HTTPException(409, "Indexed size differs from adopted source; review membership")
+        if policy.is_excluded(row.get("copy_quality")):
+            return _intact_twin(db, where, row, policy)
         if source.get("provider_version") and source["provider_version"] != row["object_version_id"]:
             raise HTTPException(409, "Indexed version differs from adopted source; review membership")
-        if row.get("copy_quality") in BAD_QUALITY:
-            raise HTTPException(409, _bad_source_message(db, where, row))
         return {**row, "resolution_basis": basis}
 
 
-def _bad_source_message(db, where: str, row: dict) -> str:
-    """The refusal for a known-bad source: its quality and basis, and the intact twin's key when one is indexed."""
+def _intact_twin(db, where: str, row: dict, policy) -> dict:
+    """The indexed intact twin to place instead of an excluded source; HTTPException 409 naming why when there is none."""
     quality = str(row["copy_quality"]).replace("_", "-")
     text = (f"Indexed source b2://{row['bucket']}/{row['key']} is {quality} "
             f"({row.get('quality_basis') or 'no basis recorded'}); not placed.")
     twin = row.get("good_copy_sha1")
     if not twin:
-        return text + " No intact copy is known."
+        raise HTTPException(409, text + " No intact copy is known.")
     hit = db.execute(
-        f"SELECT bucket, key FROM indexed_files WHERE {where} AND sha1=? "
-        "AND (copy_quality IS NULL OR copy_quality NOT IN ('scrambled', 'zero_filled', 'empty')) "
-        "ORDER BY length(key), key LIMIT 1", [twin]).fetchone()
+        f"SELECT {COLUMNS} FROM indexed_files WHERE {where} AND sha1=? AND object_version_id IS NOT NULL "
+        "AND object_version_id <> 'null' "
+        "AND (copy_quality IS NULL OR copy_quality NOT IN (SELECT unnest(?::VARCHAR[]))) "
+        "ORDER BY length(key), key LIMIT 1", [twin, sorted(policy.excluded)]).fetchone()
     if hit is None:
-        return text + f" Its intact twin (sha1 {twin}) is not in the index."
-    return text + f" Intact twin (sha1 {twin}, different bytes): b2://{hit[0]}/{hit[1]}"
+        raise HTTPException(409, text + f" Its intact twin (sha1 {twin}) is not in the index with a B2 version.")
+    return {**dict(zip(COLUMNS.split(", "), hit)), "resolution_basis": "intact_twin_of_excluded_source",
+            "replaced_key": row["key"], "replaced_sha1": row.get("sha1"), "replaced_quality": row["copy_quality"]}
 
 
 def unity_source_resolver(env: dict[str, str]):

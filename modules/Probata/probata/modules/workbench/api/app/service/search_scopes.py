@@ -31,6 +31,7 @@ import httpx
 from app.config import settings
 from app.service import search_cache
 from app.service.search_catalog import (
+    _QUALITY_COLUMNS,
     _TIMEOUT,
     _delta_options,
     _file_row,
@@ -179,8 +180,9 @@ def member_rows_sync(members: dict[str, Any]) -> list[dict[str, Any]]:
             expression = by_hash if expression is None else (expression | by_hash)
         columns = ["file_id", "provider", "bucket", "key", "current_location", "sha1", "size", "media_type"]
         try:
-            items = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset().to_table(
-                columns=columns, filter=expression).to_pylist()
+            dataset = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset()
+            columns += [c for c in _QUALITY_COLUMNS if c in dataset.schema.names]  # the main search's quality view
+            items = dataset.to_table(columns=columns, filter=expression).to_pylist()
         except Exception as error:  # deltalake raises its own error types
             raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
     return [with_container({**_file_row(item), "file_id": item.get("file_id")}, members) for item in items]

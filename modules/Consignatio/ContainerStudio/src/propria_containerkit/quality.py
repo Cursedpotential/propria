@@ -1,42 +1,162 @@
-"""Copy quality from Unity's file index, for the places Container Studio chooses or shows copies.
+"""Copy quality from Unity's file index: bad copies stay out of Container Studio; one good copy is used.
 
-Unity ``casevault.index.files`` carries ``copy_quality`` per file, keyed by content (Matt 2026-11-23 17:53: "you should
-get not the fucking scrambled fucking copies"; proposal ``docs/planning/copy-quality-20261123/PROPOSAL.md``, approved
-"Yes, as proposed"): ``scrambled``, ``zero_filled`` and ``empty`` are known-bad; ``scrambled_suspect`` is flagged only,
-never excluded; ``verified_good``; None = unchecked, NOT proven good. ``good_copy_sha1`` names a scrambled copy's
-intact twin (different bytes, same name and size).
+Matt 2026-11-24 16:05 (docs/OWNER-RULES.md): "I need. One good fucking copy. Isolate the fucking rest. ... when in
+fucking Container Studio it should not fucking pull those up. And why in the fuck would I want? A damaged file or a
+zero filled file or an empty file." Unity ``casevault.index.files`` carries ``copy_quality`` per file, keyed by
+content; ``good_copy_sha1`` names a scrambled copy's intact twin (different bytes, same name and size).
 
-``mark_members`` is the mount scan's step: after detection it looks up each scanned file's B2 key in Unity and writes
-the three fields into its metadata (inventory rows and package members). It never filters, moves or re-ranks a file;
-a lookup failure is reported in the returned stats, never a failed scan. Byline: Claude Code · Opus 5.5 · 2026-11-24
+Which values keep a copy out is read from ONE place, the registry file ``copy_quality.yaml`` (Matt 2026-11-24 08:27:
+"Don't hard code. ... Use variables."), located by ``COPY_QUALITY_REGISTRY_FILE`` or, in a source checkout, at
+``modules/Probata/probata/registry/copy_quality.yaml``. A missing or malformed file raises: nothing falls back to a
+set written in code. ``copy_quality_policy`` is the one reader; Container Studio, placement (Probata
+``server/studio/source_index``) and the main search (Workbench ``search_catalog``) all call it.
+
+Container Studio's use: ``filter_storage`` (a folder scan through ``LocalStorage``) and ``VaultListing.rows`` (the
+mount listing) drop excluded files before any detector sees them, so they are never listed, offered or placed; the
+scan answer carries only a count of what was left out, never the files. ``mark_members`` writes the quality of what
+remains (unchecked, scrambled_suspect, verified_good) into the scanned rows. Byline: Claude Code · Opus 5.5 · 2026-11-24
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+import contextlib
+import os
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 from .models import DiscoveryReport
 
-BAD_QUALITY = frozenset({"scrambled", "zero_filled", "empty"})
-# What a chooser that pins one member's location refuses (the rescan re-find): bytes that are not the file. An empty
-# file is a real zero-byte file, so it is shown and ranked last but never refused: refusing it would unpin every empty
-# member of a package (packages stay whole). Agent choice 2026-11-24 (Claude Code), not a ruling by Matt; he can flip it.
-REFUSE_QUALITY = frozenset({"scrambled", "zero_filled"})
+ENV = "COPY_QUALITY_REGISTRY_FILE"
 QUALITY_FIELDS = ("copy_quality", "quality_basis", "good_copy_sha1")
+# The source checkout's registry: <repo>/modules/Probata/probata/registry/copy_quality.yaml.
+_CHECKOUT_REGISTRY = Path(__file__).resolve().parents[4] / "Probata" / "probata" / "registry" / "copy_quality.yaml"
 
 # keys -> {key: {copy_quality, quality_basis, good_copy_sha1}} (``WorkbenchSearchClient.quality``)
 QualityLookup = Callable[[list[str]], dict[str, dict[str, Any]]]
 
 
-def mark_members(report: DiscoveryReport, key_prefix: str, lookup: QualityLookup) -> dict[str, Any]:
-    """Write Unity's copy quality into every scanned file and package member, by B2 key; report known-bad ones.
+@dataclass(frozen=True)
+class CopyQualityPolicy:
+    """The copy-quality values that keep a copy out (``excluded``) and those only flagged (``flagged``)."""
 
-    Inputs: a discovery report whose paths are relative to the scanned folder, the B2 key prefix that folder stands
-    for (``""`` = bucket top; ends with ``/`` otherwise) and the lookup. Effects: every inventory file row (saved as a
-    container's source occurrence) and every package member that Unity holds gets ``metadata.copy_quality``,
-    ``quality_basis`` and ``good_copy_sha1``; files Unity does not hold are left as they are. One ``known_bad_copy``
-    finding per container that has scrambled, zero-filled or empty files, naming them and their twins. Output:
-    ``{keys, in_index, by_quality, error}`` (counted per file key). Never raises for a lookup failure.
+    excluded: frozenset[str]
+    flagged: frozenset[str]
+    source: str
+
+    def is_excluded(self, quality: object) -> bool:
+        """True when a copy with this ``copy_quality`` stays out. None (unchecked) never does."""
+        return isinstance(quality, str) and quality in self.excluded
+
+
+def registry_path(env: Mapping[str, str] | None = None) -> Path:
+    """The policy file: ``COPY_QUALITY_REGISTRY_FILE`` when set, else the source checkout's registry file."""
+    config = os.environ if env is None else env
+    chosen = config.get(ENV)
+    if chosen is not None and not chosen.strip():
+        raise RuntimeError(f"{ENV} is empty")
+    return Path(chosen).resolve() if chosen else _CHECKOUT_REGISTRY
+
+
+def copy_quality_policy(env: Mapping[str, str] | None = None) -> CopyQualityPolicy:
+    """Read the policy (re-read when the file changes). Raises RuntimeError naming the file when it is missing or bad."""
+    path = registry_path(env)
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError as exc:
+        raise RuntimeError(f"copy-quality registry {path} cannot be read ({exc}); set {ENV}") from None
+    return _load(path, stamp)
+
+
+@lru_cache(maxsize=4)
+def _load(path: Path, _stamp: int) -> CopyQualityPolicy:
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise RuntimeError(f"copy-quality registry {path} cannot be read: {exc}") from None
+    item = document.get("copy_quality") if isinstance(document, dict) else None
+    excluded = item.get("excluded") if isinstance(item, dict) else None
+    flagged = item.get("flagged", []) if isinstance(item, dict) else None
+    lists = (excluded, flagged)
+    if not all(isinstance(v, list) and all(isinstance(x, str) and x.strip() == x and x for x in v) for v in lists):
+        raise RuntimeError(f"copy-quality registry {path} needs copy_quality.excluded and .flagged as lists of names")
+    if not excluded or set(excluded) & set(flagged):
+        raise RuntimeError(f"copy-quality registry {path}: excluded must be non-empty and share nothing with flagged")
+    return CopyQualityPolicy(frozenset(excluded), frozenset(flagged), str(path))
+
+
+def excluded_by_key(keys: Iterable[str], lookup: QualityLookup,
+                    policy: CopyQualityPolicy | None = None) -> dict[str, dict[str, Any]]:
+    """The keys whose Unity row is excluded by the policy, with that row. Raises whatever ``lookup`` raises."""
+    policy = policy or copy_quality_policy()
+    keys = sorted(set(keys))
+    found = lookup(keys) if keys else {}
+    return {k: row for k, row in found.items() if policy.is_excluded(row.get("copy_quality"))}
+
+
+def exclusion_summary(excluded: Mapping[str, Mapping[str, Any]], checked: int) -> dict[str, Any]:
+    """Counts only (Matt 16:05: keep them out): how many were checked and left out, by quality, and with a good copy."""
+    by_quality: dict[str, int] = {}
+    for row in excluded.values():
+        by_quality[row["copy_quality"]] = by_quality.get(row["copy_quality"], 0) + 1
+    return {"checked": checked, "excluded": len(excluded), "by_quality": by_quality,
+            "with_good_copy": sum(1 for row in excluded.values() if row.get("good_copy_sha1"))}
+
+
+class QualityFilteredStorage:
+    """A read-only view of a Storage without the excluded files: they are not listed, stat'ed or opened."""
+
+    def __init__(self, inner, hidden: Iterable[str]):
+        self._inner = inner
+        self._hidden = frozenset(hidden)
+
+    def __getattr__(self, name: str):  # root, identity, recursive, open_seekable... of the wrapped storage
+        if name == "open_seekable":
+            inner = getattr(self._inner, name)
+
+            def guarded(key, *args, **kwargs):
+                if key in self._hidden:
+                    raise FileNotFoundError(key)
+                return inner(key, *args, **kwargs)
+            return guarded
+        return getattr(self._inner, name)
+
+    def list(self, prefix: str = "") -> Iterator:
+        return (info for info in self._inner.list(prefix) if info.key not in self._hidden)
+
+    def stat(self, key: str):
+        return None if key in self._hidden else self._inner.stat(key)
+
+    def open(self, key: str) -> contextlib.AbstractContextManager:
+        if key in self._hidden:
+            raise FileNotFoundError(key)
+        return self._inner.open(key)
+
+    def write(self, key: str, body, length: int):
+        raise PermissionError("QualityFilteredStorage is read only")
+
+
+def filter_storage(storage, key_prefix: str, lookup: QualityLookup,
+                   policy: CopyQualityPolicy | None = None) -> tuple[QualityFilteredStorage, dict[str, Any]]:
+    """The storage without the files Unity marks excluded, and the counts. Paths are relative to the scanned folder;
+    ``key_prefix`` is the B2 key that folder stands for. Raises when the lookup fails (a scan never runs half-checked).
+    """
+    paths = [info.key for info in storage.list("")]
+    hidden = excluded_by_key((key_prefix + p for p in paths), lookup, policy)
+    relative = {k[len(key_prefix):] for k in hidden}
+    return QualityFilteredStorage(storage, relative), exclusion_summary(hidden, len(paths))
+
+
+def mark_members(report: DiscoveryReport, key_prefix: str, lookup: QualityLookup) -> dict[str, Any]:
+    """Write Unity's copy quality into every scanned file and package member, by B2 key. Marks only.
+
+    Inputs: a report whose paths are relative to the scanned folder, the folder's B2 key prefix and the lookup.
+    Effects: rows Unity holds get ``metadata.copy_quality``, ``quality_basis`` and ``good_copy_sha1`` (after the
+    exclusion these are unchecked, scrambled_suspect or verified_good). Output: ``{keys, in_index, by_quality, error}``;
+    a lookup failure is reported, never raised (the exclusion already ran).
     """
     files = [r for r in report.inventory if r.kind == "file" and r.path and not r.record_pointer]
     members = [m for p in report.packages for m in p.members if m.path and not m.record_pointer]
@@ -46,7 +166,7 @@ def mark_members(report: DiscoveryReport, key_prefix: str, lookup: QualityLookup
         return stats
     try:
         found = lookup(keys)
-    except Exception as exc:  # noqa: BLE001 - quality marks are information; the scan stands without them
+    except Exception as exc:  # noqa: BLE001 - marks are information; the exclusion already ran
         stats["error"] = f"Unity quality lookup failed: {exc}"
         return stats
     stats["in_index"] = len(found)
@@ -58,22 +178,4 @@ def mark_members(report: DiscoveryReport, key_prefix: str, lookup: QualityLookup
         row = found.get(key_prefix + item.path)
         if row is not None:
             item.metadata.update({k: row.get(k) for k in QUALITY_FIELDS})
-    owners: dict[str, set[str]] = {}
-    for container in report.containers:
-        for path in container.members:
-            owners.setdefault(path, set()).add(container.id)
-    for package in report.packages:
-        for member in package.members:
-            owners.setdefault(member.path, set()).add(package.container_id)
-    bad: dict[str, list[dict[str, Any]]] = {}
-    for path in sorted(owners):
-        row = found.get(key_prefix + path)
-        if row is not None and row.get("copy_quality") in BAD_QUALITY:
-            for container_id in sorted(owners[path]):
-                bad.setdefault(container_id, []).append({"path": path, **{k: row.get(k) for k in QUALITY_FIELDS}})
-    for container_id, rows in bad.items():
-        report.unresolved.append({
-            "code": "known_bad_copy", "container_id": container_id, "count": len(rows), "members": rows[:200],
-            "detail": "Unity's file index marks these files scrambled, zero-filled or empty; good_copy_sha1 names "
-                      "an intact twin where one is known. Marked only: nothing was left out or moved."})
     return stats

@@ -39,23 +39,24 @@ def source(key: str) -> dict:
     return {"observation_id": "o", "source_locator": f"b2://salem-data/{key}"}
 
 
-def test_a_scrambled_source_is_refused_naming_the_shortest_twin_key(db):
-    with pytest.raises(HTTPException) as err:
-        UnitySourceIndex._match(db, source("casevault/x/a.jpg"))
-    assert err.value.status_code == 409
-    assert "is scrambled (survey A)" in err.value.detail
-    assert f"sha1 {TWIN}" in err.value.detail and err.value.detail.endswith("b2://salem-data/vault/a.jpg")
+def test_a_scrambled_source_is_placed_as_its_intact_twin(db):
+    """Matt 2026-11-24 16:05: one good copy. The twin with the shortest key is placed instead, and says so."""
+    row = UnitySourceIndex._match(db, source("casevault/x/a.jpg"))
+    assert row["key"] == "vault/a.jpg" and row["sha1"] == TWIN
+    assert row["resolution_basis"] == "intact_twin_of_excluded_source"
+    assert row["replaced_key"] == "casevault/x/a.jpg" and row["replaced_sha1"] == SCR
 
 
-def test_a_twin_missing_from_the_index_is_said_plainly(db):
+def test_a_twin_missing_from_the_index_is_refused_plainly(db):
     with pytest.raises(HTTPException) as err:
         UnitySourceIndex._match(db, source("casevault/y/b.jpg"))
-    assert "is not in the index" in err.value.detail
+    assert err.value.status_code == 409 and "is not in the index" in err.value.detail
 
 
-def test_zero_filled_is_refused_and_suspect_and_unchecked_resolve(db):
+def test_zero_filled_and_empty_are_refused_suspect_and_unchecked_resolve(db):
     with pytest.raises(HTTPException, match="zero-filled"):
         UnitySourceIndex._match(db, source("vault/z.bin"))
+    with pytest.raises(HTTPException, match="is empty"):
+        UnitySourceIndex._match(db, source("vault/empty.txt"))
     assert UnitySourceIndex._match(db, source("vault/s.p7s"))["copy_quality"] == "scrambled_suspect"
     assert UnitySourceIndex._match(db, source("vault/a.jpg"))["key"] == "vault/a.jpg"
-    assert UnitySourceIndex._match(db, source("vault/empty.txt"))["copy_quality"] == "empty"

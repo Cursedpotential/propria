@@ -33,7 +33,7 @@ from typing import Any
 
 from .catalog import WorkbenchSearchClient
 from .inventory import inventory_from_records
-from .quality import QUALITY_FIELDS
+from .quality import QUALITY_FIELDS, copy_quality_policy, exclusion_summary
 from .models import InventoryRow
 
 BUCKET = "salem-data"
@@ -85,6 +85,8 @@ class VaultListing:
         self.folder = Path(folder)
         self.key_prefix, self.bucket = key_prefix, bucket
         self._search = search
+        # Counts of the bad copies the last listing left out (Matt 2026-11-24 16:05); None when not checked.
+        self.excluded: dict[str, Any] | None = None
 
     @property
     def search(self) -> WorkbenchSearchClient:
@@ -125,14 +127,34 @@ class VaultListing:
         out.sort(key=lambda row: row["key"])
         if limit is not None and len(out) >= limit:
             raise RuntimeError(f"More than {limit} files under {self.key_prefix}; raise the limit")
-        return out
+        return self._without_bad(out)
+
+    def _without_bad(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The rows minus the files Unity marks excluded by the copy-quality policy (scrambled, zero-filled, empty;
+        registry ``copy_quality.yaml``). Matt 2026-11-24 16:05: Container Studio never pulls them up. Each kept row
+        carries its ``copy_quality`` fields; ``self.excluded`` holds the counts. A search client without a quality
+        lookup (a test double) skips this; a failing lookup raises, so no listing is ever half-checked."""
+        lookup = getattr(self.search, "quality", None)
+        if lookup is None or not rows:
+            return rows
+        found = lookup([r["key"] for r in rows], self.bucket)
+        policy = copy_quality_policy()
+        bad = {k: v for k, v in found.items() if policy.is_excluded(v.get("copy_quality"))}
+        self.excluded = exclusion_summary(bad, len(rows))
+        kept = []
+        for row in rows:
+            if row["key"] in bad:
+                continue
+            kept.append({**row, **{k: (found.get(row["key"]) or {}).get(k) for k in QUALITY_FIELDS}})
+        return kept
 
     def records(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Map rows to inventory records: path relative to the prefix and the ``b2://bucket/key`` URI."""
         return [{"uri": f"b2://{self.bucket}/{r['key']}", "path": r["key"][len(self.key_prefix):],
                  "size": r.get("size"), "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
                  "metadata": {"source": "mount_scan", "provider": "b2", "bucket": self.bucket, "key": r["key"],
-                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
+                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime"),
+                              **{k: r[k] for k in QUALITY_FIELDS if r.get(k) is not None}}}
                 for r in rows]
 
     def scan(self, *, limit: int = 2_000_000) -> list[InventoryRow]:
@@ -178,7 +200,10 @@ class VaultListing:
         good_copy_sha1} with the B2 key (or the full path off this bucket). Copy quality is None when unchecked or
         when the search module predates it (2026-11-24)."""
         out = []
+        policy = copy_quality_policy()
         for item in self.search.search(words, "names", min(limit, SEARCH_CAP), "file_system"):
+            if policy.is_excluded(item.get("copy_quality")):
+                continue  # a bad copy is never offered (Matt 2026-11-24 16:05)
             path = str(item.get("path") or "")
             head = f"b2:{self.bucket}/"
             out.append({"key": path[len(head):] if path.startswith(head) else path, "size": item.get("size"),

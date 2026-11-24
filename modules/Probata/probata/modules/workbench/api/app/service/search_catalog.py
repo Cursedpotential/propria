@@ -27,10 +27,30 @@ _TIMEOUT = httpx.Timeout(120.0, connect=15.0)
 _B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
 _B2_REGION = "us-west-004"
 _NAME_COLUMNS = ["provider", "bucket", "key", "size", "sha1", "media_type"]
-# Copy qualities that mean the bytes are not the file (copy_quality.py, Matt 2026-11-23 17:53: "you should get not the
-# fucking scrambled fucking copies"). NULL is unchecked and 'scrambled_suspect' is flagged only: neither is ever left out.
-BAD_QUALITY = frozenset({"scrambled", "zero_filled", "empty"})
 _QUALITY_COLUMNS = ["copy_quality", "quality_basis", "good_copy_sha1"]
+# Copy-quality views of the main search (Matt 2026-11-24 16:05: keep bad copies "out of the fucking search. The main
+# search. I would like to be able to quickly search for them"): good (default) leaves out what the registry's policy
+# excludes (copy_quality.yaml: scrambled, zero-filled, empty), bad shows only those, all shows everything.
+QUALITY_VIEWS = ("good", "bad", "all")
+
+
+def excluded_qualities() -> list[str]:
+    """The copy_quality values the main search hides by default: the one registry (``copy_quality_policy``)."""
+    from propria_containerkit.quality import copy_quality_policy
+
+    return sorted(copy_quality_policy().excluded)
+
+
+def keeps(view: str, excluded: list[str] | None = None):
+    """A row filter for a copy-quality view; ``excluded`` defaults to the registry's list. Unchecked (None) is good."""
+    if view not in QUALITY_VIEWS:
+        raise ValueError(f"quality must be one of {QUALITY_VIEWS}, got {view!r}")
+    bad = set(excluded if excluded is not None else excluded_qualities())
+    if view == "all":
+        return lambda row: True
+    if view == "bad":
+        return lambda row: row.get("copy_quality") in bad
+    return lambda row: row.get("copy_quality") not in bad
 
 
 def _read_secret(path_value: str, label: str, setting_name: str) -> str:
@@ -125,21 +145,24 @@ def _file_row(item: dict[str, Any], exact: bool | None = None) -> dict[str, Any]
     return row
 
 
-def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
+def name_rows_sync(words: str, limit: int, quality: str = "good") -> list[dict[str, Any]]:
     """Scan casevault.index.files for keys containing *words* (case-insensitive); exact file-name matches first.
 
     Synchronous and heavy: it reads the Delta table's key column in batches, so callers run it in a thread. A row is
     an exact match when its file name (the last key segment) equals *words*, ignoring case; those rows carry
     ``exact: True`` and come first. From the cache, exact matches are searched over the whole table; without it the
     Delta scan stops at the first *limit* hits (exact first among those), because a full scan took 22-43 s
-    (2026-11-13). At most *limit* rows are returned. Raises
+    (2026-11-13). ``quality`` is the copy-quality view (``QUALITY_VIEWS``; default good = bad copies hidden), applied
+    before the limit. At most *limit* rows are returned. Raises
     RuntimeError naming the failing step (Unity lookup, credentials, Delta read).
     """
     label = "names side"
     unity = _required(settings.search_unity_url, label, "search_unity_url")
+    excluded = excluded_qualities()
+    keep = keeps(quality, excluded)
     cached = search_cache.cursor(_locator(unity))
     if cached is not None:
-        return [_file_row(item, item["exact"]) for item in search_cache.names(cached, words, limit)]
+        return [_file_row(item, item["exact"]) for item in search_cache.names(cached, words, limit, quality, excluded)]
     try:
         import pyarrow.compute as pc
         from deltalake import DeltaTable  # lazy: the vectors side needs neither deltalake nor pyarrow
@@ -166,6 +189,8 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
             lowered = pc.utf8_lower(hits.column("key"))
             is_exact = pc.or_(pc.equal(lowered, wanted), pc.ends_with(lowered, "/" + wanted))
             for item, flag in zip(hits.to_pylist(), is_exact.to_pylist()):
+                if not keep(item):
+                    continue
                 if flag and len(exact) < limit:
                     exact.append(_file_row(item, True))
                 elif not flag and len(partial) < limit:

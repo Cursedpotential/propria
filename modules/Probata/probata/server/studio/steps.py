@@ -352,7 +352,7 @@ _CONTAINER_ID = re.compile(r"[A-Za-z0-9_.:-]{1,200}")
 # What one rescanned container reports through Temporal history: counts and status, never the example lists.
 _RESCAN_ROW_KEYS = ("container_id", "provider", "status", "packages_before", "packages_after", "sources",
                     "stale_sources", "refound_in_unity", "unresolved_sources", "takeout_locked_sources",
-                    "route_findings_carried", "saved")
+                    "route_findings_carried", "excluded_bad_copies", "replaced_by_intact_twin", "saved")
 
 
 def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str, Any]:
@@ -387,6 +387,7 @@ def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str
     if isinstance(env, str):
         raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
     try:
+        from propria_containerkit.catalog import WorkbenchSearchClient
         from propria_containerkit.locations import SourceLocations, rescan_candidates, unity_copies_finder
         from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
 
@@ -403,7 +404,8 @@ def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str
         raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
     try:
         result = rescan_candidates(workspace, locations, apply=apply, container_ids=ids or None, examples=0,
-                                   finder=unity_copies_finder() if unity else None)
+                                   finder=unity_copies_finder() if unity else None,
+                                   quality=WorkbenchSearchClient().quality if unity else None)
     finally:
         workspace.close()
     rows = [{k: row[k] for k in _RESCAN_ROW_KEYS if k in row} for row in result["containers"]]
