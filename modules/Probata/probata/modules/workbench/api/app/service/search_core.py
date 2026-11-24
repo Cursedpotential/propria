@@ -30,10 +30,9 @@ from app.service.search_catalog import (
     _read_secret,
     _required,
     _table_location,
-    copies_sync,
     name_rows_sync,
-    quality_by_key_sync,
 )
+from app.service.search_copies import copies_sync, quality_by_key_sync
 from app.service.search_vector_paths import current_locations_sync
 
 _KINDS = ("vectors", "names", "both")
@@ -156,7 +155,7 @@ async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 2
                  include_bad: bool = False) -> dict[str, Any]:
     """Return every recorded copy of one content (by sha1 and/or md5) from the Unity file list.
 
-    Inputs: at least one hash, a cap and ``include_bad``. Output: ``search_catalog.copies_sync``'s answer
+    Inputs: at least one hash, a cap and ``include_bad``. Output: ``search_copies.copies_sync``'s answer
     ``{items, omitted_bad, copy_quality, good_copy_sha1}``: known-bad copies (scrambled, zero_filled, empty) left out
     unless ``include_bad``, an intact twin's copies first. Side effects: one Unity lookup and a cache or Delta read,
     run in a thread. Pick this over ``search`` when the inspector needs "every copy of this file" rather than a name

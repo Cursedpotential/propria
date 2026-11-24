@@ -43,15 +43,18 @@ con.execute("""CREATE OR REPLACE TABLE ranked AS SELECT *,
   count(*) OVER (PARTITION BY sha1,size) AS n,
   count(DISTINCT origin) OVER (PARTITION BY sha1,size) AS origins
   FROM dup""")
-con.execute("""CREATE OR REPLACE TABLE sets AS SELECT sha1, size, any_value(n) n, any_value(origins) origins,
+con.execute("""CREATE OR REPLACE TABLE sets0 AS SELECT sha1, size, any_value(n) n, any_value(origins) origins,
   max(CASE WHEN rnk=1 THEN key END) keeper, max(CASE WHEN rnk=1 THEN mt END) keeper_date,
   max(CASE WHEN rnk=1 THEN date_ok::INT END) keeper_date_ok, any_value(ext) ext,
   (any_value(n)-1)*size reclaim, any_value(copy_quality) content_quality, any_value(good_copy_sha1) good_copy_sha1
   FROM ranked GROUP BY 1,2""")
 # point a bad set to its intact twin: an indexed B2 copy of good_copy_sha1 that is not bad itself
-con.execute(f"""CREATE OR REPLACE TABLE sets AS SELECT s.*, coalesce(s.content_quality IN {BAD}, false) bad_content,
-  (SELECT f.key FROM f WHERE f.sha1 = s.good_copy_sha1 AND (f.copy_quality IS NULL OR f.copy_quality NOT IN {BAD})
-   ORDER BY length(f.key), f.key LIMIT 1) twin_key FROM sets s""")
+con.execute(f"""CREATE OR REPLACE TABLE sets AS
+  WITH tk AS (SELECT sha1, arg_min(key, lpad(length(key)::VARCHAR, 5, '0') || key) twin_key FROM f
+              WHERE sha1 IN (SELECT good_copy_sha1 FROM sets0) AND coalesce(copy_quality NOT IN {BAD}, true)
+              GROUP BY sha1)
+  SELECT s.*, coalesce(s.content_quality IN {BAD}, false) bad_content, tk.twin_key
+  FROM sets0 s LEFT JOIN tk ON tk.sha1 = s.good_copy_sha1""")
 
 def rows(sql):
     cur = con.execute(sql); cols = [d[0] for d in cur.description]

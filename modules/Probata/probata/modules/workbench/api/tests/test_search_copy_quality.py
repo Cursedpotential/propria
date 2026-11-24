@@ -9,7 +9,7 @@ import duckdb
 import pytest
 
 from app.config import settings
-from app.service import search_cache, search_catalog
+from app.service import search_cache, search_catalog, search_copies
 
 SCR = "aa" * 20
 TWIN = "bb" * 20
@@ -41,7 +41,7 @@ def cache(monkeypatch):
 
 
 def test_a_scrambled_hash_returns_its_intact_twin_first_and_hides_the_bad_copies(cache):
-    answer = search_catalog.copies_sync(SCR, None, 50)
+    answer = search_copies.copies_sync(SCR, None, 50)
     paths = [r["path"] for r in answer["items"]]
     assert paths and all(r["twin_of"] == SCR for r in answer["items"])
     assert set(paths) == {"b2:salem-data/vault/v1/a.jpg", "onedrive:od/Pictures/a.jpg"}
@@ -49,20 +49,20 @@ def test_a_scrambled_hash_returns_its_intact_twin_first_and_hides_the_bad_copies
 
 
 def test_include_bad_returns_the_bad_copies_after_the_twin(cache):
-    answer = search_catalog.copies_sync(SCR, None, 50, include_bad=True)
+    answer = search_copies.copies_sync(SCR, None, 50, include_bad=True)
     assert [r.get("twin_of") for r in answer["items"]][:2] == [SCR, SCR]
     bad = answer["items"][2:]
     assert {r["copy_quality"] for r in bad} == {"scrambled"} and len(bad) == 2 and answer["omitted_bad"] == 0
 
 
 def test_zero_filled_is_hidden_and_suspect_is_kept(cache):
-    assert search_catalog.copies_sync(ZERO, None, 50)["items"] == []
-    kept = search_catalog.copies_sync("dd" * 20, None, 50)["items"]
+    assert search_copies.copies_sync(ZERO, None, 50)["items"] == []
+    kept = search_copies.copies_sync("dd" * 20, None, 50)["items"]
     assert len(kept) == 1 and kept[0]["copy_quality"] == "scrambled_suspect"
 
 
 def test_quality_by_key_answers_only_held_keys(cache):
-    rows = search_catalog.quality_by_key_sync("salem-data", ["vault/z.bin", "vault/v1/a.jpg", "not/held"])
+    rows = search_copies.quality_by_key_sync("salem-data", ["vault/z.bin", "vault/v1/a.jpg", "not/held"])
     by_key = {r["key"]: r["copy_quality"] for r in rows}
     assert by_key == {"vault/z.bin": "zero_filled", "vault/v1/a.jpg": None}
 

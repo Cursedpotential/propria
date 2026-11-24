@@ -224,7 +224,7 @@ def copies(cur: Any, sha1: str | None, md5: str | None, limit: int) -> list[dict
     """Every catalog file whose content matches *sha1*/*md5* (through content and copies), plus direct hash hits.
 
     Rows carry ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``; nothing is left out here (the caller,
-    ``search_catalog.copies_sync``, decides what to show).
+    ``search_copies.copies_sync``, decides what to show).
     """
     ids = [f"sha1:{sha1.lower()}"] if sha1 else []
     ids += [f"md5:{md5.lower()}"] if md5 else []

@@ -9,11 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from propria_containerkit.engine import discover
 from propria_containerkit.locations import SourceLocations, refind_in_unity
+from propria_containerkit.models import Container, DiscoveryReport, InventoryRow, Package, PackageMember
 from propria_containerkit.quality import BAD_QUALITY, mark_members
 from propria_containerkit.reassembly import quality_rank
-from propria_containerkit.storage import LocalStorage
 
 SHA = "ab" * 20
 TWIN = "cd" * 20
@@ -88,40 +87,50 @@ def test_reassembly_ranks_by_quality_not_by_folder():
                        "vault/a.jpg"]
 
 
-def test_mount_scan_marks_members_by_key_and_leaves_none_out(tmp_path):
-    folder = tmp_path / "chat"
-    folder.mkdir()
-    (folder / "conversations.json").write_text('[{"title": "t", "mapping": {}}]', encoding="utf8")
-    (folder / "notes.txt").write_text("", encoding="utf8")
-    report = discover(LocalStorage(folder), source_id="vault:test/chat")
-    members = [m for p in report.packages for m in p.members]
-    assert members, "the detector proposes at least one package"
-    before = len(members)
+def scanned() -> DiscoveryReport:
+    """A report as a mount scan leaves it: one container, one package, two whole-file members (paths under the folder)."""
+    package = Package(id="p1", container_id="c1", kind="ai_chat", group_key="g", confidence="candidate",
+                      members=[PackageMember("b2://salem-data/archive/vault/v1/chat/a.json", "export", "a.json"),
+                               PackageMember("b2://salem-data/archive/vault/v1/chat/b.txt", "sidecar", "b.txt")])
+    container = Container(id="c1", provider="ai_chat", account_id=None, export_key="e", confidence="candidate",
+                          members=["a.json", "b.txt", "loose.bin"])
+    inventory = [InventoryRow(uri=f"b2://salem-data/archive/vault/v1/chat/{n}", path=n, size=1)
+                 for n in ("a.json", "b.txt", "loose.bin")]
+    return DiscoveryReport(containers=[container], packages=[package], inventory=inventory)
+
+
+def test_mount_scan_marks_members_by_key_and_leaves_none_out():
+    report = scanned()
     asked: list[list[str]] = []
 
     def lookup(keys):
         asked.append(keys)
-        return {k: {"copy_quality": "empty", "quality_basis": "size 0", "good_copy_sha1": None}
-                for k in keys if k.endswith(members[0].path)}
+        return {"archive/vault/v1/chat/b.txt": {"copy_quality": "empty", "quality_basis": "size 0",
+                                                "good_copy_sha1": None},
+                "archive/vault/v1/chat/loose.bin": {"copy_quality": "zero_filled", "quality_basis": "all-zero hash",
+                                                    "good_copy_sha1": None},
+                "archive/vault/v1/chat/a.json": {"copy_quality": None, "quality_basis": None, "good_copy_sha1": None}}
 
     stats = mark_members(report, "archive/vault/v1/chat/", lookup)
-    assert asked and all(k.startswith("archive/vault/v1/chat/") for k in asked[0])
-    assert members[0].metadata["copy_quality"] == "empty"
-    assert len([m for p in report.packages for m in p.members]) == before
-    assert stats["in_index"] == 1 and stats["by_quality"] == {"empty": 1} and stats["error"] is None
+    members = report.packages[0].members
+    assert asked == [["archive/vault/v1/chat/a.json", "archive/vault/v1/chat/b.txt", "archive/vault/v1/chat/loose.bin"]]
+    assert len(members) == 2 and members[0].metadata["copy_quality"] is None
+    assert members[1].metadata["copy_quality"] == "empty"
+    assert {r.path: r.metadata["copy_quality"] for r in report.inventory} == {
+        "a.json": None, "b.txt": "empty", "loose.bin": "zero_filled"}
+    assert stats["in_index"] == 3 and stats["by_quality"] == {"unchecked": 1, "empty": 1, "zero_filled": 1}
     finding = [r for r in report.unresolved if r["code"] == "known_bad_copy"]
-    assert len(finding) == 1 and finding[0]["members"][0]["path"] == members[0].path
+    assert len(finding) == 1 and finding[0]["container_id"] == "c1"
+    assert [m["path"] for m in finding[0]["members"]] == ["b.txt", "loose.bin"]
 
 
-def test_mount_scan_survives_a_failed_lookup(tmp_path):
-    folder = tmp_path / "chat"
-    folder.mkdir()
-    (folder / "conversations.json").write_text('[{"title": "t", "mapping": {}}]', encoding="utf8")
-    report = discover(LocalStorage(folder), source_id="vault:test/chat2")
+def test_mount_scan_survives_a_failed_lookup():
+    report = scanned()
 
     def down(keys):
         raise RuntimeError("search module down")
 
     stats = mark_members(report, "", down)
     assert "search module down" in stats["error"]
-    assert not [r for r in report.unresolved if r["code"] == "known_bad_copy"]
+    assert not report.unresolved and all(not m.metadata for m in report.packages[0].members)
+    assert all(not r.metadata for r in report.inventory)
