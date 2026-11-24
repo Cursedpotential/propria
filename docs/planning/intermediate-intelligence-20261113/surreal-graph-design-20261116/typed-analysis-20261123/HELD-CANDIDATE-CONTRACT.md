@@ -1,26 +1,24 @@
 # Held candidate and owner review contract
 
-Coordination draft for the Brain producer, Analysis publisher and Workbench review. A producer preserves the handoff type from extraction to the reviewed revision. S5 dispatches by that type and uses the pinned candidate payload. Brain's internal candidate descriptor, extraction evidence and conflict records remain Brain provenance.
+Coordination draft for the Brain producer, Analysis publisher and Workbench review. A producer preserves the handoff type from extraction to the reviewed revision. S5 dispatches through one mapping from the actual pack predicate to the handoff type and verifies the pinned candidate payload. The mapping waits on the exact Personal history and Legal pack manifests. Brain's internal candidate descriptor, extraction evidence and conflict records remain Brain provenance.
 
-## Existing transport
+## Candidate transport and original source
 
-Reuse the package/run/document/batch coordinates, Brain candidate `id`, `matchKey`, run/indexer provenance and original submitted-text `span` and `quote`. The existing `held_batch.py` turn mapping opens span coordinates against the approved package, occurrence, native version, generation, conversation, turn and exact code-point boundaries. Preserve native turn ID, ordinal, role, and source speaker as written. Multiple turns retain separate coordinates. Source words and speaker verification come from the pinned turn reader. Analysis consumes authorization from the existing P3 owner decision journal.
+Reuse the package/run/document/batch coordinates, Brain candidate `id`, `matchKey`, run/indexer provenance and original submitted-text `span` and `quote`. After the owner approves the proposed Chonkie chunks, Brain routes them and reports the actual pack selected. Resolve each chunk-relative span through its source map to the pinned original export, original archive member where applicable, native conversation and message identifiers, and exact text boundaries. Multiple original messages retain separate coordinates and source attribution. The existing `held_batch.py` lookup depends on persisted turn rows and needs to reopen the original for the corrected AI-chat flow. Analysis consumes authorization from the existing P3 owner decision journal.
 
 Extend the existing candidate `payload` with:
 
 | Field | Meaning |
 | --- | --- |
-| `record_type` | The handoff discriminator below. Brain's own transport `kind` keeps its existing meaning. |
+| `record_type` | The reviewed handoff discriminator resolved through the versioned pack predicate mapping. Brain's transport `kind` keeps its existing meaning. |
 | `record` | The concrete typed payload from the named handoff model. Keep date, uncertainty, alternatives, and independent states in that payload. |
-| `source` | Approved package, occurrence ID, provider version, generation key, conversation ID, turn ID and ordinal, speaker and native role. Include turn code-point start/end and exact quote per turn, alongside the Brain span. |
-| `domain` | The approved grouping from the actual chunk route: `Personal history`, `Legal`, or `Development`. Development remains in context. |
-| `segment_domain` | The exact existing segmenter value from `ai-context-domains-v1`, with `secondary_segment_domain` if present. Preserve the taxonomy version. |
-| `chunk` | Approved chunk ID and generation, actual pack ID and version, and actual indexer ID. Preserve the case domain separately from the pack. |
+| `source` | Approved package, occurrence and exact original version, archive member where applicable, native conversation and message identifiers, speaker and native role. Include native text offsets and exact quotes alongside the Brain span. These coordinates reopen the original export. |
+| `chunk` | Approved chunk ID and plan revision. The actual Brain pack ID and version are the record's pack provenance. |
 | `links` | Source-grounded candidates for speaker, named entities and roles, described events and stated order. Each relation carries its exact source basis and unresolved status. Resolve endpoints by stable IDs or pinned candidate references before persisting an edge. |
 
 The producer retains the original statement time separately from stated occurrence wording, applicability and extraction/system time. Use the handoff's knowledge basis and uncertainty values. Focus on source-authored quotes and native attribution. Generated text remains marked and cannot be attributed to a real person. Missing facts remain unknown.
 
-## Type payload and destination
+## Handoff payload destinations pending pack predicate reconciliation
 
 | Producer discriminator | Handoff payload | Destination |
 | --- | --- | --- |
@@ -47,4 +45,10 @@ The existing journal `request_key`, batch key/revision and typed correction stru
 | Not now | Keep the candidate in the Brain review path and attach the owner reason to the durable candidate action. The current unticked state needs an explicit reason-bearing action. |
 | Drop | Existing rejected disposition, excluded from Analysis. Preserve the owner decision and original source. |
 
-Use the existing retained generation, per-candidate coordinate validation, owner decision journal, writer and revision history. In the producer, bind the actual chunk domain and pack before the candidate is emitted. In the publisher, verify those pins and require a supported typed payload before reporting a kept record as published. Schema and runtime publication require their separately reviewed release steps.
+Use the existing per-candidate coordinate checks, owner decision journal, writer and revision history. In the producer, bind the approved chunk revision and actual pack receipt before emitting the candidate. In the publisher, verify the pack ID/version, agreed predicate mapping, original source pins, and supported typed payload before reporting the kept record as published. Schema and runtime publication require their separately reviewed release steps.
+
+## Output filter
+
+The shared versioned mapping has one entry per namespaced predicate with its handoff record type, destination table and allowed links. The filter uses that mapping and the existing `parse_record` and `parse_graph_record` Pydantic contracts. A legacy transport kind or descriptive label cannot provide a fallback destination. Check the original source span and attributed speaker separately from the record payload. Keep assertion, interpretation and event types distinct through any owner correction.
+
+A failed keep remains held in the same review with the precise unmapped predicate, invalid contract field, or unresolved source reason. Modify to keep can submit a new reviewed revision. Only the validated revision and its checked links are publishable. Record the actual pack ID/version, mapping version and contract version alongside the successful keep so the retained candidate can be checked against a later mapping.

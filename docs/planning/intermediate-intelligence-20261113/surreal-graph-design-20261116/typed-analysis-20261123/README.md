@@ -2,6 +2,16 @@
 
 Source baseline `543796da2fbf107db0f9807de183984bd7748e5f`. The original handoff, corrected graph plan 05/07 and the later owner decisions govern this additive set. The coverage audit holds the source-to-storage evidence for each type, link and artifact. The first three files applied from the owner-approved revision faeb57e29. The current file 04 is the corrected seed awaiting its own exact-byte approval. See [live apply receipt](../../../../receipts/2026-11-23-typed-analysis-apply.md). [Coverage](../ANALYSIS-TYPED-COVERAGE-20261123.md) · [Held candidate contract](HELD-CANDIDATE-CONTRACT.md)
 
+## Current AI-chat publication rule — 24 November 2026
+
+The first approval stops an AI-chat run at the proposed Chonkie chunks. The approved chunks go to Brain, which uses its relevance router to choose the pack. The owner reviews the resulting typed candidates through Keep, Modify to keep, Not now and Drop. Analysis publishes the kept revision and verified links, with the actual pack ID and version as extraction provenance. Domain labels, segment lists and domain-scoped packet keys are superseded.
+
+An AI-chat source link resolves the original export's exact version, archive member where applicable, native conversation and message identifiers, and source span. Reading message content for the preview or reopening the source uses the original export. The workflow persists no per-message context rows for AI chats.
+
+The November 23 SQL files and receipt record the historical apply. On November 24, live `analysis/main` still had `domain` and `source_chunk_refs` fields on 54 tables. The live `source_chunk_provenance` type requires the previous domain labels. The follow-up review needs a compatible pack-provenance shape and a source anchor independent of those message rows. The Personal history and Legal pack vocabulary and exact versions must be reconciled with the typed tables and links before a new DDL set is finalized. The old `ai_chat` definition seed remains a historical candidate outside that final vocabulary decision. [Correction and live inventory](../../../../handoffs/HANDOFF-2026-11-24-analysis-pack-provenance.md)
+
+The 07:17 follow-up defines publishing as a single output filter. The predicate mapping is versioned data. Each kept item must satisfy the existing handoff contract for its mapped record type and links. Missing mappings, invalid payloads and unresolved source spans stay held with an exact review reason. A successful keep records pack ID/version, mapping version and contract version so the stored candidate can be re-evaluated after a mapping change. [Provisional predicate inventory](../ANALYSIS-TYPED-COVERAGE-20261123.md#provisional-predicate-coverage--24-november)
+
 ## Exact files for review
 
 | File | Target | SHA-256 |
@@ -60,16 +70,12 @@ The candidate remains review material. The [parser audit](https://github.com/Cur
 
 The existing Phase 4 claim, event, reconciliation, packet, review, run, snapshot and relation tables receive additive fields. The existing `contradicts_candidate` relation is extended alongside the other fourteen foundation predicates and the separate reified `evidence_relation`. Keep exact source, record and revision references on links. Keep statement, occurrence, applicability and system time distinct, with the knowledge snapshot pinned. The separately scoped decision and the workflow review decision each retain their own meaning.
 
-The three persisted case domain names are **Personal history**, **Legal** and **Development**. The source chunk provenance also stores the existing raw segment value, secondary label, taxonomy version, and actual pack/indexer identity. Analysis knowledge and relations refuse a primary domain of Development. The publisher must check every source chunk and derive its domain from the pinned route. Historic rows can have an absent domain until verified. For a conversation containing both case domains, the proposed publisher uses separate domain-scoped packets for a single review run, preserving each record's source chunk and the shared owner decision.
+The historical apply added a three-value domain field and a source chunk type containing segment labels. The November 24 rule above supersedes that publication contract. The existing definitions and receipts remain the live migration baseline.
 
 Reference owns full created-work content and existing exact revisions. The Analysis copies hold identity, version and source pins. A separate disposition history permits latest, reviewed, approved-for-purpose, sent and filed to be queried independently while the revision is immutable. Reference also owns exact quoted citations with an unverified status. Neither the legal verification flow nor the historically reported 61-work transfer is included.
 
 File 04 stages definitions copied from the existing `ai_chat` pack v0.3.0, including `ep_parental_blocking`. These twelve reference rows are marked draft and retain exact pack provenance. An episode label can only become an Analysis annotation linked to a separately grounded observation and the exact definition version. A cross-episode pattern needs separate membership and basis. No detector, case finding, or evidence admission is part of file 04.
 
-## Proposed production apply
+## Historical production apply checklist
 
-- Recheck live SurrealDB 4.0.1 and the existing `propria_admin` applying account's `ROOT OWNER` role. Record the before-state metadata and relevant table/row counts. The reader and writer remain separate scoped service accounts.
-- Before any schema change, make fresh logical exports of **both** `reference/case` and `analysis/main` to the existing approved backup store. Record and verify both SHA-256 sidecars and inventory. The earlier empty Phase 4 recovery point does not represent the current pre-change state.
-- Apply the exact files in this order after owner approval. The first three files add schema. The fourth optionally seeds the twelve pack definitions in Reference with deterministic keys. No original files, existing rows, package movements, or deployments are part of this approval.
-- Read back each new table and relation, all added domain/review/time fields, the unchanged existing table access, and counts by type. Confirm the seed IDs and versions if approved. Verify no copied work, keep, or analysis finding was created by the DDL.
-- Workbench proof follows separately on the actual owner-reviewed conversation. Use typed publish readback and exact source links, then the eight graph queries and sixteen integration checks. Step 1 of the audit records their current proof status.
+The original scope, checksums, apply results and seed rollback are documented in the [November 23 receipt](../../../../receipts/2026-11-23-typed-analysis-apply.md). Any follow-up reviewed DDL needs the intended applying account readback, fresh checksum-verified exports for the affected databases and table/field/count verification. Workbench proof follows on the actual owner-reviewed conversation, with typed publish readback and original-export source links.
