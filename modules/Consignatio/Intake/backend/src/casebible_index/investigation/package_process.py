@@ -400,12 +400,13 @@ def member_source_without_receipt_updates(source: SourceVersion) -> dict:
     return document
 
 
-async def studio_listing(package_id: str, request: Request | None = None) -> dict | None:
+async def studio_listing(package_id: str, request: Request | None = None, *, wait: bool = True) -> dict | None:
     """Return a Container Studio package's members, or None when it is not a Studio package.
 
-    Inputs: package ID and optional host request. Output: current adopted members
-    with exact read locations, or None for a legacy non-Studio ID. Effects:
-    metadata reads through the existing Platform resolver; no direct-store fallback.
+    Inputs: package ID, optional host request and ``wait``. Output: current adopted members
+    with exact read locations, or None for a legacy non-Studio ID. A package not yet in its
+    home is moved first; without ``wait`` the answer comes as soon as that move started
+    (``moving: True``, no members). Effects: reads through the existing Platform resolver.
     """
     if not package_id.startswith("pkg_"):
         return None
@@ -413,7 +414,7 @@ async def studio_listing(package_id: str, request: Request | None = None) -> dic
         reader = getattr(request.app.state, "studio_processing_input", None)
         if reader is None:
             raise HTTPException(503, "Container Studio processing input is not registered")
-        return await reader.read(package_id)
+        return await reader.read(package_id, wait=wait)
     return await studio.package_members(package_id)
 
 
@@ -502,16 +503,15 @@ async def start_processing(
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
     subject, matter = who
-    # A Container Studio package is processed only from its home (Matt 2026-11-23 17:03, superseding the 2026-11-09
-    # 12:44 "never a prerequisite"): the reader refuses, 409 "This package has not been moved into its container
-    # yet", until its approved move put it in <container home>/<package name>/ (ProcessingInput.require_home). The
-    # same reader serves the Go workflow's resolve step, so a run an agent or the queue starts stops there too.
+    # A Container Studio package is processed from its home (Matt 2026-11-23 17:03): approving it IS the move. One
+    # adopted but not yet moved is moved now (ProcessingInput.require_home); this start does not wait for the move,
+    # the run's resolve step reads the package again and continues once the move finished.
     try:
-        listing = await studio_listing(package_id, request)
+        listing = await studio_listing(package_id, request, wait=False)
     except ApplicationError as exc:
         raise HTTPException(409 if exc.non_retryable else 503, str(exc)) from None
     if listing is not None:
-        if not listing["members"]:
+        if not listing["members"] and not listing.get("moving"):
             raise HTTPException(422, "Package has no members to process")
     else:
         unit = await read_unit_payload(subject, matter, package_id)
@@ -575,11 +575,8 @@ async def read_processing(
     subject, matter = who
     if not workflow_id.startswith(WORKFLOW_PREFIX):
         raise HTTPException(404, "Processing workflow is unavailable")
-    try:
-        listing = await studio_listing(package_id, request)
-    except ApplicationError as exc:
-        raise HTTPException(409 if exc.non_retryable else 503, str(exc)) from None
-    if listing is None:
+    # Reading a run's progress reads the run, not the package's files: a Studio package needs no source lookup here.
+    if not package_id.startswith("pkg_"):
         await read_unit_payload(subject, matter, package_id)
     client = await temporal_client()
     handle = client.get_workflow_handle(workflow_id)

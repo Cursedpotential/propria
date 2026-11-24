@@ -279,7 +279,6 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
     {(review.membership.isPending || review.pending.isPending) && !problem && <p role="status">Reading metadata reviews…</p>}
     {incomplete && <p role="status">Waiting state incomplete{review.pending.data?.truncated ? " · running-run limit reached" : ""}{review.unresolvedRuns.length ? ` · ${review.unresolvedRuns.length} run queries unavailable` : ""}</p>}
     {review.unresolvedRuns.map(run => <p role="alert" key={run.workflow_id} className="break-words text-sm">{run.error || "Review workflow identity mismatch"}</p>)}
-    {review.progress.map((run, index) => (run.error || run.data?.error || run.data?.reminder_error) ? <p role="alert" key={review.runs[index].workflowId} className="break-words text-sm">{review.runs[index].packageLabel}: {run.error?.message || run.data?.error || run.data?.reminder_error}</p> : null)}
     {!problem && review.membership.isSuccess && review.pending.isSuccess && !p1.length && <p role="status">{incomplete ? "No matching files in the returned reviews." : "No files waiting for metadata review."}</p>}
     {!expanded ? <ul className="space-y-3">{p1.map(target => <li key={packageReviewFileKey(target)} className="min-w-0 text-sm">
       <strong className="break-words">{pathOf(target.packageId, target.path)}</strong><p className="break-all text-xs text-pw-text-muted">Originally at {target.path}</p>

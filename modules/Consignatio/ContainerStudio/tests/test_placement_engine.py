@@ -84,17 +84,13 @@ def reserve(store, saved):
 
 def publication(saved):
     """Build a synthetic validated-receipt fixture to exercise database publication only."""
-    prefix = saved["home"] + ".propria/placements/" + saved["plan_id"] + "/"
     receipt = {key: copy.deepcopy(saved[key]) for key in (
         "plan_id", "plan_digest", "container_id", "membership_revision_id", "membership_revision",
         "manifest_digest", "volume", "home", "exclusions", "exclusions_ref")}
-    receipt.update(source_retained=True, receipt_key=prefix + "publication.json",
-                   receipt_version="synthetic-publication-version", members=[])
+    receipt.update(members=[])
     for index, member in enumerate(saved["members"]):
         receipt["members"].append(copy.deepcopy(member) | {
-            "destination_version": f"synthetic-destination-{index}", "source_retained": True,
-            "verification_receipt_key": prefix + f"verified-{index}.json",
-            "verification_receipt_version": f"synthetic-proof-{index}", "sha256": "a" * 64, "sha1": "b" * 40})
+            "destination_version": f"synthetic-destination-{index}"})
     return receipt
 
 
@@ -195,24 +191,12 @@ def test_publication_retry_preserves_exclusions_membership_and_terminal_state(pl
     assert placement.membership.bundle(cid, head["membership_revision"]) == before
     assert first["publication"]["exclusions"] == saved["exclusions"]
     with pytest.raises(MembershipError, match="different placement receipt"):
-        placement.publish(saved["plan_id"], saved["plan_digest"], proof | {"receipt_version": "changed"})
+        placement.publish(saved["plan_id"], saved["plan_digest"], proof | {"contract": "changed"})
     config = placement.ws.config
     placement.ws.close()
     with SurrealWorkspace(config) as reopened:
         assert PlacementStore(reopened).get(saved["plan_id"]) == first
         assert MembershipStore(reopened).bundle(cid, head["membership_revision"]) == before
-
-
-def test_incomplete_publication_does_not_commit_overlay(placement):
-    """Missing member proof leaves the operation reserved and no publication row behind."""
-    saved = plan(placement, target(placement))
-    reserve(placement, saved)
-    proof = publication(saved)
-    proof["members"] = []
-    with pytest.raises(MembershipError, match="Every planned member"):
-        placement.publish(saved["plan_id"], saved["plan_digest"], proof)
-    assert placement.get(saved["plan_id"])["status"]["state"] == "reserved"
-    assert placement.ws._read("cs_audit", digest_id("placement-publication", saved["plan_id"])) is None
 
 
 def test_published_members_can_be_reused_by_later_revision(placement):

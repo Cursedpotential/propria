@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 from urllib.parse import quote, unquote, urlsplit
 
 from .membership import MembershipError, MembershipStore, fingerprint, relative_path, serialized
@@ -185,7 +184,7 @@ class PlacementStore:
         plan = build_plan(bundle, request["container_directory"], volume,
                           [row for row in entries if row["decision"] == "exclude"], resolved_sources,
                           request.get("package_ids"), retain_source=request.get("retain_source") is True)
-        # Only verified catalog publications may supply an existing destination.
+        # Only recorded moves may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
         previous, moved = {}, {}
         publications, removals = self.membership.placement_records(container_id)
@@ -244,8 +243,7 @@ class PlacementStore:
 
         Input: container ID and ``limit`` (1-200). Output: ``[{plan_id, plan_digest, created_at, actor, status,
         counts, home, members}]``; ``members`` are ``{key, source_uri, destination, size, verified}`` and
-        ``verified`` is True only when the plan's publication receipt carries that member's independent
-        verification receipt. Plans saved before ``container_id`` was a record field are found by their JSON.
+        ``verified`` is True once the move recorded that member's destination version. Plans saved before ``container_id`` was a record field are found by their JSON.
         """
         needle = '"container_id": ' + json.dumps(container_id)
         rows = self.ws._query(
@@ -268,7 +266,7 @@ class PlacementStore:
             proven = set()
             if published:
                 for member in json.loads(published["receipt_json"]).get("members", []):
-                    if member.get("verification_receipt_version") and member.get("destination_version"):
+                    if member.get("destination_version"):
                         proven.add(member["destination"])
             plans.append({
                 "plan_id": plan_id, "plan_digest": row["plan_digest"], "created_at": row.get("created_at"),
@@ -349,12 +347,12 @@ class PlacementStore:
 
     @serialized
     def relocate(self, plan_id: str, digest: str) -> dict:
-        """Point every moved file's package member at its verified new home; idempotent.
+        """Point every moved file's package member at its new home; idempotent.
 
         Input: a published plan's ID and digest. Output: the ``placement_relocation`` audit row. Effects: one
         transaction that rewrites, for each package the plan's files belong to, ``members[].uri`` on the
         ``cs_package`` row and on the adopted ``package`` document to ``b2://<bucket>/<destination>`` with
-        ``version_id`` (the verified destination version) and ``moved_from`` (``original_uri`` as adopted, the
+        ``version_id`` (the destination version the move recorded) and ``moved_from`` (``original_uri`` as adopted, the
         moved-from ``uri``/``key``/``version`` and ``plan_id``), and records the audit row once. Committed membership
         revisions are not touched (history keeps the original locations; ``membership.keep_relocated`` carries the
         relocated members through later commits). A member already at its new home is left as it is. A packaged file
@@ -366,7 +364,7 @@ class PlacementStore:
         plan = self.get(plan_id, digest)
         receipt = plan.get("publication")
         if not receipt:
-            raise MembershipError("not_published", "Relocate runs after the verified publication", 409)
+            raise MembershipError("not_published", "Relocate runs after the move is recorded", 409)
         bundle = self.membership.bundle(plan["container_id"], plan["membership_revision"])
         associations = {item["association_id"]: item for item in bundle["included_associations"]}
         wanted: dict[str, list] = {}  # package ID -> [(member index, old locations, new location)]
@@ -444,12 +442,12 @@ class PlacementStore:
     def record_source_removal(self, plan_id: str, digest: str, member_index: int, removal: dict) -> dict:
         """Record one hidden source in the audit trail once; idempotent.
 
-        Inputs: plan, member index and ``{delete_marker_version, state}`` from ``CaseVaultStore.hide_version``.
-        Output: the ``placement_source_removal`` row (``key``, ``source_version``, destination pins, marker, time).
-        Effects: creates the ``cs_audit`` row when absent; the source version itself stays retained in B2.
+        Inputs: plan, member index and ``{delete_marker_version, state, destination_version}`` from the move
+        (``container_move.move_file``). Output: the ``placement_source_removal`` row (``key``, ``source_version``,
+        destination pins, marker, time). Effects: creates the ``cs_audit`` row when absent; B2 keeps the source version.
         """
         plan = self.get(plan_id, digest)
-        member = plan["publication"]["members"][member_index]
+        member = plan["members"][member_index] | {"destination_version": removal.get("destination_version")}
         audit_id = digest_id("placement-source-removal", plan_id, str(member_index))
         doc = {"unit_id": audit_id, "kind": "placement_source_removal", "plan_id": plan_id,
                "container_id": plan["container_id"], "member_index": member_index, "path": member["path"],
@@ -551,10 +549,10 @@ class PlacementStore:
 
     @serialized
     def publish(self, plan_id: str, digest: str, receipt: dict) -> dict:
-        """Publish verified old/new location mappings as an immutable revision-bound overlay.
+        """Record where the plan's moved files now live, as an immutable revision-bound overlay.
 
-        Input: independently read-back B2 publication receipt. Output: stored catalog
-        receipt. Atomically writes overlay/outbox; preserves membership and generations.
+        Input: the move's record (each member with its destination version). Output: stored catalog
+        record. Atomically writes overlay/outbox; preserves membership and generations.
         """
         plan = self.get(plan_id, digest)
         if not self.ws._read("cs_outbox", plan_id):
@@ -573,7 +571,7 @@ class PlacementStore:
                "receipt_json": json.dumps(receipt, sort_keys=True), "published_at": utcnow()}
         self.ws._query("""BEGIN TRANSACTION;
             CREATE $receipt_id CONTENT $doc;
-            UPDATE $outbox MERGE {state: 'published', publication_receipt_id: $publication, source_retained: true};
+            UPDATE $outbox MERGE {state: 'published', publication_receipt_id: $publication};
             COMMIT TRANSACTION;""", {"receipt_id": self.ws._rid("cs_audit", receipt_id), "doc": doc,
                 "outbox": self.ws._rid("cs_outbox", plan_id), "publication": receipt_id})
         if not self.ws._read("cs_audit", receipt_id):
@@ -582,27 +580,17 @@ class PlacementStore:
 
 
 def validate_publication(plan: dict, receipt: dict) -> None:
-    """Require complete exact ordered transfer proof before a catalog overlay can publish.
+    """The record names this plan and gives every planned file, in order, the version now at its destination.
 
-    Inputs: frozen plan and independently read-back receipt. Output: none. No I/O;
-    validates identity/coverage/version references, never substitutes for byte readback.
+    Inputs: frozen plan and the move's record. Output: none. No I/O.
     """
-    if (receipt.get("source_retained") is not True or not receipt.get("receipt_version")
-            or receipt.get("receipt_key") != plan["home"] + ".propria/placements/" + plan["plan_id"] + "/publication.json"
-            or any(receipt.get(key) != plan[key] for key in (
-                "plan_id", "plan_digest", "container_id", "membership_revision_id", "membership_revision",
-                "manifest_digest", "volume", "home", "exclusions", "exclusions_ref"))):
-        raise MembershipError("receipt_mismatch", "Publication receipt identity or source retention differs")
+    if any(receipt.get(key) != plan[key] for key in (
+            "plan_id", "plan_digest", "container_id", "membership_revision_id", "membership_revision",
+            "manifest_digest", "volume", "home", "exclusions", "exclusions_ref")):
+        raise MembershipError("receipt_mismatch", "The move's record names a different plan")
     rows = receipt.get("members")
     if not isinstance(rows, list) or len(rows) != len(plan["members"]):
-        raise MembershipError("incomplete_verification", "Every planned member requires verification")
+        raise MembershipError("receipt_mismatch", "The move's record does not cover every planned file")
     for member, row in zip(plan["members"], rows, strict=True):
-        if (any(row.get(key) != value for key, value in member.items())
-                or not isinstance(row.get("destination_version"), str) or not row["destination_version"]
-                or row["destination_version"] == "null" or row.get("source_retained") is not True
-                or not row.get("verification_receipt_version")
-                or not str(row.get("verification_receipt_key", "")).startswith(
-                    plan["home"] + ".propria/placements/" + plan["plan_id"] + "/")
-                or not re.fullmatch(r"[a-f0-9]{64}", str(row.get("sha256", "")))
-                or not re.fullmatch(r"[a-f0-9]{40}", str(row.get("sha1", "")))):
-            raise MembershipError("incomplete_verification", "Member proof differs from the frozen source/destination pins")
+        if any(row.get(key) != value for key, value in member.items()) or not row.get("destination_version"):
+            raise MembershipError("receipt_mismatch", f"{member['path']}: the record differs from the plan")

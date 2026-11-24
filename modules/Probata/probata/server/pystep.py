@@ -149,11 +149,8 @@ STEPS: dict[str, tuple[str, str]] = {
         name: ("casebible_index.investigation.container_placement_activities", name)
         for name in (
             "prepare_container_placement",
-            "copy_container_placement_member",
-            "verify_container_placement_member",
-            "publish_container_placement",
-            "relocate_container_placement",
-            "delete_container_placement_source",
+            "move_container_placement_member",
+            "record_container_placement",
         )
     },
 }

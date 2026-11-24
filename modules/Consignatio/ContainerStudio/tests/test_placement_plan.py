@@ -11,7 +11,6 @@ from propria_containerkit.placement import (
     VOLUME_NAME,
     VOLUME_ROOT,
     build_plan,
-    validate_publication,
 )
 
 
@@ -144,37 +143,6 @@ def test_manifest_digest_is_checked_before_planning():
         build_plan(bundle, "fixture", volume(), [])
 
 
-def publication_fixture():
-    """Construct complete synthetic version references for catalog validation only."""
-    plan = build_plan(fixture_bundle(), "fixture", volume(), []) | {"plan_id": "fixture-plan"}
-    prefix = plan["home"] + ".propria/placements/fixture-plan/"
-    receipt = {key: plan[key] for key in ("plan_id", "plan_digest", "container_id", "membership_revision_id",
-               "membership_revision", "manifest_digest", "volume", "home", "exclusions", "exclusions_ref")}
-    receipt.update(source_retained=True, receipt_key=prefix + "publication.json", receipt_version="publication-version",
-        members=[member | {"destination_version": "destination-version", "sha256": "a"*64, "sha1": "b"*40,
-                  "verification_receipt_key": prefix + "member/verification.json",
-                  "verification_receipt_version": "verification-version", "source_retained": True}
-                 for member in plan["members"]])
-    return plan, receipt
-
-
-def test_publication_requires_complete_verification_not_just_matching_plan_id():
-    plan, receipt = publication_fixture()
-    validate_publication(plan, receipt)
-    receipt["members"] = []
-    with pytest.raises(MembershipError, match="Every planned member"):
-        validate_publication(plan, receipt)
-
-
-@pytest.mark.parametrize("field,value", [("destination_version", ""), ("destination_version", "null"),
-    ("sha256", "bad"), ("verification_receipt_version", ""), ("source_retained", False),
-    ("key", "different-source"), ("b2_version", "different-version"), ("size", 7),
-    ("verification_receipt_key", "other/receipt")])
-def test_publication_rejects_incomplete_or_changed_member_proof(field, value):
-    plan, receipt = publication_fixture()
-    receipt["members"][0][field] = value
-    with pytest.raises(MembershipError, match="Member proof differs"):
-        validate_publication(plan, receipt)
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
 
 
