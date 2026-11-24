@@ -81,6 +81,9 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
 
   const ordered = useMemo(() => eventList.slice().sort((a, b) => (when(a) ?? "9999").localeCompare(when(b) ?? "9999")), [eventList]);
   const focus = eventList.find(event => `event:${event.id}` === selected || event.id === selected);
+  /* Merged tellings (Matt 2026-11-24 07:53): events joined by an applied same_event_as are shown side by side, each with its
+   * own words, date and source; nothing is collapsed into one text. */
+  const tellings = focus ? eventList.filter(event => event.id !== focus.id && (focus.applied_same_event.includes(event.id) || event.applied_same_event.includes(focus.id))) : [];
   const statements = focus ? claimList.filter(claim => claim.describes_events.includes(focus.id)) : [];
   const selectedClaim = claimList.find(claim => `claim:${claim.id}` === selected);
   const selectedPerson = selected.startsWith("person:") ? selected.slice(7) : "";
@@ -121,6 +124,14 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
       <h3>{eventLabel(focus)}</h3>
       <p className="pw-summary-description">Took part: {focus.participants.map(part => name(part.who)).join(", ") || "no one named"}</p>
       <AnchorLinks anchors={focus.anchors} params={params} />
+      {tellings.length > 0 && <div className="ag-accounts" aria-label="Other tellings of this event">
+        {tellings.map(event => <section key={event.id} className="ag-account">
+          <p className="ag-type">Same event, another telling · {day(when(event))}</p>
+          <p>{eventLabel(event)}</p>
+          <p className="pw-summary-description">Took part: {event.participants.map(part => name(part.who)).join(", ") || "no one named"}</p>
+          <AnchorLinks anchors={event.anchors} params={params} />
+        </section>)}
+      </div>}
       <div className="ag-accounts">
         {focus.accounts.map((account, i) => <section key={account.account.id ?? i} className={`ag-account${account.conflicts.some(Boolean) ? " ag-account--conflict" : ""}`}>
           <p className="ag-type">{account.account_kind.replaceAll("_", " ")}{account.conflicts.some(Boolean) ? " · conflicts" : ""}</p>
