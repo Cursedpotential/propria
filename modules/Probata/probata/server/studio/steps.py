@@ -113,6 +113,12 @@ def _runner(environ: dict[str, str] | None = None):
             volume_from_environment(env),
             source_resolver=unity_source_resolver(env),
         )
+        # Approval starts the move (Matt 2026-11-23 17:03): after the approved command commits, the kit plans the move
+        # and reserves its destinations here; the Go approval workflow then starts ContainerPlacementWorkflow as its
+        # child (this child process has no Temporal settings). Claude Code · Opus 5.5 · 2026-11-23.
+        from server.studio.placement import PlacementService
+
+        router.hooks["move"] = PlacementService(workspace, env).move_hook(start=False)
         yield router.proposal_runner
     finally:
         workspace.close()

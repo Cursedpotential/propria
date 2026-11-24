@@ -94,7 +94,11 @@ def test_the_typed_name_lands_through_the_private_execute_route(platform):
     decision = body["decision_id"]
     again = client.post(f"/v1/studio/proposals/{pid}/decisions/{decision}/execute").json()
     assert set(again["body"]) <= {"state", "container_id", "membership_revision", "membership_revision_id",
-                                  "receipt_id", "error", "idempotent", "proposal_id", "decision_id"}
+                                  "receipt_id", "error", "idempotent", "proposal_id", "decision_id",
+                                  "placements", "placement"}  # the approved move's references (2026-11-23)
+    for move in (again["body"].get("placements") or {}).values():
+        assert set(move) <= {"state", "plan_id", "plan_digest", "workflow_id", "members", "bytes", "plan_state",
+                             "packages", "message"}
     assert again["body"]["idempotent"] is True
 
 

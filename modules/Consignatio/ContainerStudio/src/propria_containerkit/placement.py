@@ -27,12 +27,41 @@ HOME_PREFIX = "vault/propria-containers/"
 SOURCE_PREFIXES = ("archive/", "consignatio/")
 
 
+def package_folder_of(definition: dict) -> str:
+    """The folder a package has in its container home: its stored ``folder``, else its label (``group_key``).
+
+    Packages adopted since 2026-11-23 store the folder at adoption (``MembershipStore._home_folder``); an older package
+    without one is named by its label made safe (``naming.safe_folder_name``; 422 ``invalid_name`` when nothing
+    usable is left, so Matt renames it), under ``<service>/<account>/`` when it is an AI chat
+    (``naming.chat_service_path``). Never derived from a file name. The result may hold ``/`` (an AI chat's service
+    and account folders above its own). Pure.
+    """
+    from .naming import chat_service_path, safe_folder_name
+
+    if definition.get("folder"):
+        return definition["folder"]
+    name = safe_folder_name(definition.get("group_key") or "")
+    chat = chat_service_path(definition)
+    return f"{chat['path']}/{name}" if chat else name
+
+
+def in_package_folder(path: str, folder: str) -> str:
+    """A packaged file's container-relative path under its package folder: unchanged when it is already there, else
+    the folder prepended (a package adopted before 2026-11-23 landed at the top of the home). Pure."""
+    return path if unquote(path).startswith(folder + "/") else f"{folder}/{path}"
+
+
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
-               resolved_sources: dict | None = None) -> dict:
+               resolved_sources: dict | None = None, package_ids: list[str] | None = None) -> dict:
     """Resolve accepted associations into explicit pinned objects and safe destinations.
 
-    Inputs: server-read bundle/volume/exclusions and reviewed relative directory.
-    Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
+    Inputs: server-read bundle/volume/exclusions and reviewed relative directory, and optionally ``package_ids``: only
+    those packages' files are planned (the packages one approval adopted; another package's move in flight is left
+    alone). Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
+
+    Layout (Matt 2026-11-23 17:03-17:06): a packaged file lands at ``<home>/<package folder>/<original file or
+    directory, original name>``; the package's ``.propria/`` sits in that folder (``home.build_home``). Each member
+    records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
     """
     if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
             or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
@@ -47,7 +76,14 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
     home = HOME_PREFIX + directory + "/"
     objects, destinations = {}, {}
-    for association in bundle["included_associations"]:
+    definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
+    scope = set(package_ids) if package_ids is not None else None
+    if scope is not None and not scope <= set(definitions):
+        raise MembershipError("package_not_found", "These packages are not in this membership revision", 404,
+                              packages=sorted(scope - set(definitions)))
+    associations = [item for item in bundle["included_associations"]
+                    if scope is None or item.get("package_id") in scope]
+    for association in associations:
         if association.get("decision") != "include":
             raise MembershipError("invalid_membership", "Execution manifest contains an exclusion", 409)
         original_source = association["source"]
@@ -68,6 +104,13 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         path = relative_path(association.get("container_relative_path"))
         if not path or ".propria" in unquote(path).split("/"):
             raise MembershipError("layout_required", "Set a safe relative path for every included object", 422)
+        pid = association.get("package_id")
+        folder = None
+        if pid:
+            if pid not in definitions:
+                raise MembershipError("package_not_found", f"Package {pid} is not in this membership revision", 409)
+            folder = package_folder_of(definitions[pid])
+            path = in_package_folder(path, folder)
         if unquote(path).rsplit("/", 1)[-1] != unquote(key).rsplit("/", 1)[-1]:
             # Files are never renamed (Matt 2026-11-16 11:24): a placement copies a file under its own name; only
             # the package folder above it is named. Task studio, Claude Code · Opus 5.5 · 2026-11-16.
@@ -84,7 +127,8 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         if old and old["size"] != size:
             raise MembershipError("source_size_conflict", "Shared source version has conflicting sizes")
         member = objects.setdefault(physical, {"bucket": BUCKET, "key": key, "b2_version": pin,
-            "size": size, "path": path, "destination": destination, "source_refs": [], "association_ids": []})
+            "size": size, "path": path, "destination": destination, "package_id": pid, "package_folder": folder,
+            "source_refs": [], "association_ids": []})
         member["source_refs"].append(original_source)
         if indexed:
             member["indexed_source"] = indexed
@@ -99,8 +143,9 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         "volume": {k: volume[k] for k in ("full_name", "volume_id", "volume_type", "storage_location")},
         "container_directory": directory, "home": home, "members": members,
         "packages": bundle["packages"], "exclusions": exclusions, "exclusions_ref": bundle["exclusions_ref"],
+        "package_ids": sorted(scope) if scope is not None else None,
         "counts": {"objects": len(members), "bytes": sum(m["size"] for m in members),
-                   "associations": len(bundle["included_associations"]), "excluded": len(exclusions)},
+                   "associations": len(associations), "excluded": len(exclusions)},
         "source_removal": "hidden_after_verify_publish_relocate", "source_files_modified": False}
     return result | {"plan_digest": fingerprint(result)}
 
@@ -135,7 +180,8 @@ class PlacementStore:
         bundle = self.membership.bundle(container_id, revision)
         _, entries, _ = self.membership.snapshot(container_id, revision)
         plan = build_plan(bundle, request["container_directory"], volume,
-                          [row for row in entries if row["decision"] == "exclude"], resolved_sources)
+                          [row for row in entries if row["decision"] == "exclude"], resolved_sources,
+                          request.get("package_ids"))
         # Only verified catalog publications may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
         previous, moved = {}, {}
@@ -230,6 +276,53 @@ class PlacementStore:
                              "verified": m["destination"] in proven, "source_removed": index in removed}
                             for index, m in enumerate(plan["members"])]})
         return plans
+
+    def relayout_plan(self, container_id: str) -> dict:
+        """What would move to give an existing container the package-folder layout (read-only; Matt signs it off).
+
+        Matt 2026-11-23 17:03-17:06: each package sits in ``<home>/<package name>/`` with ``.propria/`` beside the
+        original file or directory. Containers placed before that hold packaged files at the top of the home (or not
+        moved at all). Input: a created container. Output: ``{container_id, home, membership_revision, count, bytes,
+        objects: [{package_id, package_folder, source, destination, size, placed}], refused: [{package_id, reason}]}``,
+        one row per object whose current location (its latest placement publication, else its adopted B2 source)
+        differs from its package-folder destination. Effects: catalog reads only; nothing is planned or moved.
+        Byline: Claude Code · Opus 5.5 · 2026-11-23.
+        """
+        from .listing import home_for
+        from .pins import b2_key
+
+        revision = self.membership._head(container_id)["membership_revision"]
+        bundle = self.membership.bundle(container_id, revision)
+        home = home_for(self.ws, container_id)["prefix"]
+        publications, _ = self.membership.placement_records(container_id)
+        placed: dict[str, dict] = {}
+        for row in sorted(publications, key=lambda item: item["published_at"]):
+            for member in json.loads(row["receipt_json"])["members"]:
+                for association_id in member["association_ids"]:
+                    placed[association_id] = member
+        refused, folders = [], {}
+        for item in bundle["packages"]:
+            try:
+                folders[item["package_id"]] = package_folder_of(item.get("definition") or {})
+            except MembershipError as exc:
+                refused.append({"package_id": item["package_id"], "reason": str(exc)})
+        objects, seen = [], set()
+        for association in bundle["included_associations"]:
+            pid = association.get("package_id")
+            path = association.get("container_relative_path")
+            if not pid or pid not in folders or not path:
+                continue
+            destination = home + in_package_folder(path, folders[pid])
+            member = placed.get(association["association_id"])
+            current = member["destination"] if member else b2_key(association["source"])
+            size = member["size"] if member else association["source"].get("size")
+            if current == destination or (current, destination) in seen:
+                continue
+            seen.add((current, destination))
+            objects.append({"package_id": pid, "package_folder": folders[pid], "source": current,
+                            "destination": destination, "size": size, "placed": member is not None})
+        return {"container_id": container_id, "home": home, "membership_revision": revision, "count": len(objects),
+                "bytes": sum(row["size"] or 0 for row in objects), "objects": objects, "refused": refused}
 
     def relocation(self, plan_id: str) -> dict | None:
         """The plan's ``placement_relocation`` audit row (decoded ``members``), or None before relocate. Read-only."""
