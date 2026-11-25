@@ -3,7 +3,7 @@
 //
 // The Super Index cycle (SuperIndexCycleWorkflow, its Temporal Schedule and the superindex-schedule command) was
 // removed 2026-11-25: the Superindex is dead (owner 2026-11-17), its Python worker was removed from Intake, and its
-// publish and image-publish stages wrote the dead Weaviate store (owner 2026-11-24).
+// publish and image-publish stages wrote the dead vector store (owner 2026-11-24; see docs/DEAD-PIVOTED.md).
 //
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02; Claude Code · Opus 5.5 · 2026-11-25 (cycle removed)
 package superindex

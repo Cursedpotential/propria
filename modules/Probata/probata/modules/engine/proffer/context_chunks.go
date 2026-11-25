@@ -4,7 +4,7 @@ package proffer
 // The Python worker's task queue and the Activity options the workflows use for Python Activities on it.
 //
 // The conversation-chunk stage that cut, embedded and wrote human conversation chunks and call-log entries into the
-// Weaviate collection was removed 2026-11-25 (owner 2026-11-24: Weaviate is dead; vectors live in SurrealDB). Its
+// search collection was removed 2026-11-25 (owner 2026-11-24: that store is dead; vectors live in SurrealDB). Its
 // version marker is still read by ProfferWorkflow so histories recorded with it keep replaying their marker.
 //
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02; Claude Code · Opus 5.5 · 2026-11-25 (chunk stage removed)
