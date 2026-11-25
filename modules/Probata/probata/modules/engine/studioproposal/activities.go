@@ -62,6 +62,9 @@ var stepEnv = []steprunner.EnvBinding{
 	{Child: "CS_SCAN_ROOTS_JSON"}, {Child: "CS_MOUNT_ALIASES_JSON"}, {Child: "CS_SUPERINDEX_PREFIXES_JSON"},
 	{Child: "CS_RETIRED_KEY_PREFIXES_JSON"}, {Child: "CS_OWNER_SUBJECTS"},
 	{Child: "OBJECT_STORES_JSON"}, {Child: "PROPRIA_PLACEMENT_UNITY_URL"},
+	// The kit's search client reads the Platform API's internal address from PLATFORM_API_URL only (2026-11-25; the
+	// SMS proposal's copy-quality lookup and the rescan's Unity re-find both call it).
+	{Child: "PLATFORM_API_URL"},
 }
 
 // Steps is the two approval steps with their default caps (MiB of RLIMIT_DATA, steprunner): one database connection
@@ -75,8 +78,8 @@ var Steps = []steprunner.Step{
 	// One connect, one candidate package read and one update with a summary of at most 256 KB; the remind step's 512.
 	{Name: SmsSummarySaveStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// Every stored candidate's rows, one container at a time, and the detectors over its files; cap not measured
-	// (the 2026-11-17 hand run covered 92 containers). WORKBENCH_API_BASE is the search module for the Unity re-find.
-	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: rescanEnv},
+	// (the 2026-11-17 hand run covered 92 containers). PLATFORM_API_URL is the search module for the Unity re-find.
+	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: stepEnv},
 	// One connect and one capped page of document reads (membership.go); cap not measured, the remind step's 512.
 	{Name: MembershipReadStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One connect and one guarded update (membership.go, RecordQueueRun); cap not measured, the remind step's 512.
@@ -98,9 +101,6 @@ var Steps = []steprunner.Step{
 
 // unityIndexEnv is stepEnv plus where the one writer of casevault.index.files lives (default /opt/casebible-tools).
 var unityIndexEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "UNITY_REFRESH_TOOLS_DIR"})
-
-// rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
-var rescanEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "WORKBENCH_API_BASE"})
 
 // StepRunner is the part of the worker's step runner the Activities use (*steprunner.Runner).
 type StepRunner interface {

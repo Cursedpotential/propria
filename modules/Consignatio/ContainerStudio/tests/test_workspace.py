@@ -351,7 +351,8 @@ def test_reassemble_route_scans_the_folder_and_needs_only_a_key_prefix(phone_fil
     monkeypatch.delenv("CS_SUPERINDEX_PREFIXES_JSON", raising=False)
     monkeypatch.setattr(VaultListing, "find_name", lambda self, name, limit=20: [])
     ws, _ = store(tmp_path)
-    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files})
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files},
+                     quality_lookup=lambda keys: {})  # files made here: not in Unity
     with TestClient(app) as client:
         # /api/superindex now checks Workbench API (Find-5) instead of local Superindex DSN
         superindex_status = client.get("/api/superindex").json()
@@ -382,7 +383,8 @@ def test_top_level_files_scan_does_not_recurse(phone_files, tmp_path):
     assert "loose.pdf" in top and all("/" not in k for k in top)
     assert any("/" in k for k in deep) and top < deep
     ws, _ = store(tmp_path)
-    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files})
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files},
+                     quality_lookup=lambda keys: {})  # files made here: not in Unity
     with TestClient(app) as client:
         r = client.post("/api/scans", json={"root_id": "vault", "recursive": False})
         assert r.status_code == 200 and r.json()["source_label"] == "vault (files directly here)"
@@ -451,7 +453,8 @@ def test_catalog_scan_and_folder_scan_share_container_ids(phone_files):
 def test_package_tree_and_preview_stay_inside_the_package(phone_files, tmp_path):
     """The package view lists members (ZIP entries included) and previews only files of that package."""
     ws, _ = store(tmp_path)
-    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files})
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files},
+                     quality_lookup=lambda keys: {})  # files made here: not in Unity
     with TestClient(app) as client:
         client.post("/api/scans", json={"root_id": "vault", "provider": "phone"}).raise_for_status()
         pkg = client.get("/api/packages").json()[0]

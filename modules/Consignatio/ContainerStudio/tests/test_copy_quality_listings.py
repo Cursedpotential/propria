@@ -178,3 +178,51 @@ def test_stored_members_that_are_bad_copies_are_not_shown(tmp_path, source, monk
         assert refused.status_code == 409
         good = next(m.path for m in package.members if "IMG_1" in m.path)
         assert client.get(f"/api/packages/{package.id}/raw", params={"path": good}).status_code == 200
+
+
+def test_one_page_asks_unity_once(tmp_path, source, monkeypatch):
+    """The tree, then a preview and the raw bytes of a file it listed: one Unity lookup (QualityMemo)."""
+    lookup = unity(QUALITIES)
+    client = TestClient(app_for(tmp_path, source, monkeypatch, lookup))
+    assert client.get("/api/tree", params={"root": "src", "path": "mixed"}).status_code == 200
+    for route in ("/api/vault/preview", "/api/vault/raw"):
+        assert client.get(route, params={"root": "src", "path": "mixed/good.txt"}).status_code == 200
+    assert len(lookup.calls) == 1
+
+
+def test_the_memo_remembers_answers_and_absences_never_failures():
+    from propria_containerkit.quality import QualityMemo, copy_quality_policy
+    policy = copy_quality_policy()
+    now = [0.0]
+    answers = {"a": {"copy_quality": bad(0)}}
+    calls: list[list[str]] = []
+    state = {"fail": True}
+
+    def lookup(keys):
+        calls.append(list(keys))
+        if state["fail"]:
+            raise ConnectionError("down")
+        return {k: answers[k] for k in keys if k in answers}
+
+    memo = QualityMemo(lookup, clock=lambda: now[0])
+    with pytest.raises(ConnectionError):
+        memo(["a", "b"])
+    state["fail"] = False
+    assert memo(["a", "b"]) == {"a": answers["a"]}  # the failure was not remembered
+    assert memo(["b", "a"]) == {"a": answers["a"]} and len(calls) == 2  # "b" is remembered as absent
+    now[0] += policy.memo_seconds + 1
+    memo(["a"])
+    assert len(calls) == 3  # expired after the registry's lookup_memo.seconds
+
+
+def test_the_kit_reads_one_internal_address_and_never_a_default(monkeypatch):
+    from propria_containerkit import catalog
+    monkeypatch.delenv(catalog.PLATFORM_API_ENV, raising=False)
+    with pytest.raises(RuntimeError, match=catalog.PLATFORM_API_ENV):
+        catalog.WorkbenchSearchClient()
+    monkeypatch.setenv(catalog.PLATFORM_API_ENV, "http://127.0.0.1:8000/")
+    assert catalog.WorkbenchSearchClient().base_url == "http://127.0.0.1:8000"
+    made = []
+    monkeypatch.setattr(catalog, "_client_factory", None)
+    catalog.use_search_client(lambda: made.append(1) or "in-process client")
+    assert catalog.search_client() == "in-process client" and made == [1]

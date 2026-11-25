@@ -363,7 +363,7 @@ def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str
     Inputs: ``{"apply": bool, "container_ids": [str], "unity": bool}``. ``apply`` is required: False is a dry run that
     writes nothing, True replaces each rescanned candidate's rows. ``container_ids`` (optional, default every
     candidate) narrows the run. ``unity`` (optional, default True, as the CLI's default was) looks up a source that
-    does not resolve under the roots in Unity by hash and size (``WORKBENCH_API_BASE``'s ``/v1/search/copies``).
+    does not resolve under the roots in Unity by hash and size (``PLATFORM_API_URL``'s ``/v1/search/copies``).
     Output: ``{applied, totals, containers: [{container_id, provider, status, counts…, saved}],
     source_files_modified}``, counts only (no example paths) to keep Temporal history small. Effects: database reads;
     with ``apply``, ``save_report`` per rescanned candidate in Container Studio's hosted working database. Errors:

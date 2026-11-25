@@ -429,15 +429,15 @@ def unity_copies_finder(client=None):
     """The rescan's Unity lookup: every copy of a content in ``casevault.index.files``, by sha1 or md5.
 
     Built on the one search module's copies lookup (``GET /v1/search/copies`` through
-    ``catalog.WorkbenchSearchClient``; base URL ``WORKBENCH_API_BASE``), so the kit opens no second Delta reader.
+    ``catalog.WorkbenchSearchClient``; base URL ``PLATFORM_API_URL``), so the kit opens no second Delta reader.
     Output: ``find(sha1=None, md5=None) -> [{"provider", "bucket", "key", "size", "sha1", "copy_quality",
     "quality_basis", "good_copy_sha1", "twin_of"}]``: the content's copies, known-bad ones included
     (``refind_in_unity`` drops them and names them in its reason), then its intact twin's copies marked ``twin_of``. Raises what the client raises (the rescan records it as the source's reason).
     Claude Code · Opus 5.5 · 2026-11-16 (task studio); copy quality 2026-11-24.
     """
-    from .catalog import WorkbenchSearchClient
+    from .catalog import search_client
 
-    client = client or WorkbenchSearchClient()
+    client = client or search_client()
     answers: dict[tuple, list[dict]] = {}
 
     def find(sha1: str | None = None, md5: str | None = None) -> list[dict]:

@@ -51,7 +51,12 @@ def test_the_policy_comes_from_the_registry_and_fails_loudly_without_it(tmp_path
         copy_quality_policy({ENV: str(tmp_path / "missing.yaml")})
     other = tmp_path / "copy_quality.yaml"
     other.write_text("copy_quality:\n  excluded: [empty]\n  flagged: []\n", encoding="utf8")
-    assert copy_quality_policy({ENV: str(other)}).excluded == {"empty"}
+    with pytest.raises(RuntimeError, match="lookup_memo"):  # the memo's limits are read from the registry too
+        copy_quality_policy({ENV: str(other)})
+    other.write_text("copy_quality:\n  excluded: [empty]\n  flagged: []\n  lookup_memo: {seconds: 5, max_keys: 9}\n",
+                     encoding="utf8")
+    read = copy_quality_policy({ENV: str(other)})
+    assert read.excluded == {"empty"} and (read.memo_seconds, read.memo_max_keys) == (5.0, 9)
 
 
 def test_the_finder_reads_items_and_the_intact_twin():

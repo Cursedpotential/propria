@@ -21,11 +21,34 @@ from .inventory import inventory_from_records
 from .models import InventoryRow
 
 
+PLATFORM_API_ENV = "PLATFORM_API_URL"
+QUALITY_BATCH = 5000  # keys per quality call (the /v1/search/quality route's cap)
+
+
 def _workbench_api_base() -> str:
-    """Return the Workbench API base URL. Defaults to the tailnet deployment."""
-    return os.environ.get("WORKBENCH_API_BASE", "https://workbench.tilapia-skilift.ts.net").rstrip(
-        "/"
-    )
+    """The Platform API's internal address, from ``PLATFORM_API_URL`` only (loopback inside the API, the tailnet
+    address on the worker). No default: the public front door is never used (Matt 2026-11-24 08:27: one source, read
+    as a variable). Raises RuntimeError when unset."""
+    base = os.environ.get(PLATFORM_API_ENV, "").strip()
+    if not base:
+        raise RuntimeError(f"{PLATFORM_API_ENV} is not set: the Container Studio kit needs the Platform API's internal "
+                           "address")
+    return base.rstrip("/")
+
+
+_client_factory = None
+
+
+def use_search_client(factory) -> None:
+    """Register the host's search client factory (the Platform API registers its in-process client at mount)."""
+    global _client_factory
+    _client_factory = factory
+
+
+def search_client() -> "WorkbenchSearchClient":
+    """The search module client: the host's registered one (in-process inside the Platform API), else HTTP to
+    ``PLATFORM_API_URL`` (the worker, the desktop)."""
+    return _client_factory() if _client_factory is not None else WorkbenchSearchClient()
 
 
 class WorkbenchSearchClient:
@@ -33,7 +56,8 @@ class WorkbenchSearchClient:
 
     Matt, 2026-11-16: one search module, shared ("Everybody can call it"). ``/v1/*`` is the Platform API's tailnet
     surface with no identity check, so Container Studio needs no Workbench login (the ``/api/intake/discovery/*``
-    routes it called before answered 403 without one). Base URL: ``WORKBENCH_API_BASE`` (the same app).
+    routes it called before answered 403 without one). Base URL: ``PLATFORM_API_URL``. Get one with
+    ``search_client()``, which inside the Platform API answers in-process.
     Byline: Claude Code · Opus 5.5 · 2026-11-16 (moved to /v1, rows unwrapped from the response)
     """
 
@@ -102,9 +126,9 @@ class WorkbenchSearchClient:
         out: dict[str, dict] = {}
         keys = sorted(set(keys))
         with httpx.Client(timeout=self.timeout) as client:
-            for start in range(0, len(keys), 5000):
+            for start in range(0, len(keys), QUALITY_BATCH):
                 resp = client.post(f"{self.base_url}/v1/search/quality",
-                                   json={"bucket": bucket, "keys": keys[start:start + 5000]})
+                                   json={"bucket": bucket, "keys": keys[start:start + QUALITY_BATCH]})
                 resp.raise_for_status()
                 for row in resp.json().get("items") or []:
                     out[row["key"]] = {k: row.get(k) for k in ("copy_quality", "quality_basis", "good_copy_sha1")}
