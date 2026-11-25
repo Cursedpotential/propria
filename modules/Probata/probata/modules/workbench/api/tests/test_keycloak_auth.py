@@ -147,9 +147,16 @@ def test_authentik_mode_still_admits_authentik_headers() -> None:
 
 
 def test_oauth2_proxy_headers_from_untrusted_peer_are_refused() -> None:
-    response = _client("100.100.1.2").get("/principal", headers=OAUTH2_HEADERS)
+    response = _client("192.0.2.10").get("/principal", headers=OAUTH2_HEADERS)
     assert response.status_code == 403
     assert response.json()["detail"] == "Untrusted proxy"
+
+
+def test_tailnet_caller_spoofed_identity_headers_are_ignored() -> None:
+    # A direct tailnet peer is an internal caller (Matt 2026-11-24 21:19); its own identity claims are never honoured.
+    response = _client("100.100.1.2").get("/principal", headers=OAUTH2_HEADERS)
+    assert response.status_code == 200
+    assert response.json() == {"principal": "tailnet:100.100.1.2", "subject_uid": "tailscale:100.100.1.2"}
 
 
 @pytest.mark.parametrize(
@@ -222,7 +229,7 @@ def test_bad_keycloak_token_does_not_fall_back_to_forward_auth_headers() -> None
 
 
 def test_keycloak_token_from_untrusted_peer_is_not_accepted() -> None:
-    response = _client("100.100.1.2").get("/principal", headers=_bearer(_token()))
+    response = _client("192.0.2.10").get("/principal", headers=_bearer(_token()))
     assert response.status_code == 403
 
 

@@ -178,7 +178,7 @@ class TestTailnetDeviceCapabilities:
         assert response.status_code == 200
         assert response.json() == {"principal": "tag:docker", "subject_uid": "tailscale-device:tag:docker"}
 
-    @pytest.mark.parametrize("host", ["172.17.0.2", "100.72.169.40", "192.0.2.1", "172.18.0.4"])
+    @pytest.mark.parametrize("host", ["172.17.0.2", "192.0.2.1", "172.18.0.4"])
     def test_spoofed_capability_outside_serve_is_rejected(self, host):
         assert self.client(host).get("/principal", headers={"Tailscale-App-Capabilities": self.header()}).status_code == 403
 
@@ -420,19 +420,26 @@ class TestSpoofedHeadersFromUntrustedPeer:
         assert response.status_code == 403
         assert response.json() == {"detail": "Untrusted proxy"}
 
-    def test_tailnet_peer_directly_denied(self) -> None:
-        # Direct tailnet IP (100.64.0.0/10) not in trusted CIDRs
+    def test_tailnet_peer_directly_admitted_as_internal_caller(self) -> None:
+        # Direct tailnet peer (100.64.0.0/10): an internal caller, admitted without a login (Matt 2026-11-24 21:19).
         client = _client("100.101.22.33", "10.0.0.0/8")
 
-        response = client.get(
-            "/principal",
-            headers={
-                "X-authentik-uid": "user-123",
-                "X-authentik-username": "john.doe",
-            },
-        )
+        response = client.get("/principal")
+        assert response.status_code == 200
+        assert response.json() == {"principal": "tailnet:100.101.22.33", "subject_uid": "tailscale:100.101.22.33"}
+
+    def test_tailnet_peer_admitted_even_with_no_proxy_configured(self) -> None:
+        assert _client("100.65.61.2", "").get("/principal").status_code == 200
+
+    def test_non_tailnet_cgnat_lookalike_outside_range_denied(self) -> None:
+        # 100.128.0.1 is outside 100.64.0.0/10, so it is not a tailnet peer.
+        response = _client("100.128.0.1", "10.0.0.0/8").get("/principal")
         assert response.status_code == 403
-        assert response.json() == {"detail": "Untrusted proxy"}
+
+    def test_tailnet_peer_inside_proxy_cidrs_still_needs_identity(self) -> None:
+        # A proxy door is never treated as an internal caller, even if its address were on the tailnet.
+        response = _client("100.101.22.33", "100.101.22.33/32").get("/principal")
+        assert response.status_code == 403
 
     def test_docker_default_bridge_denied(self) -> None:
         client = _client("172.17.0.2", "10.0.0.0/8")

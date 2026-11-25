@@ -6,6 +6,7 @@ Byline: Codex · GPT-5 · 2026-08-29 (strict trusted-proxy + Authentik identity 
 Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: Authentik service-account Bearer JWTs for machine clients)
 Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy headers, Keycloak service-account tokens)
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (Authentik Bearer path removed with Authentik)
+Byline: Claude Code · Opus 5.5 · 2026-11-24 (internal tailnet callers admitted without a login; Matt 21:19)
 """
 
 from __future__ import annotations
@@ -124,6 +125,10 @@ async def authentication_middleware(
     """Authenticate every Workbench surface except the exact health path.
 
     1. /health is the only public exception.
+    1b. Internal callers: a socket peer directly on the tailnet (TAILNET_AUTH_BYPASS_CIDRS, inside 100.64.0.0/10)
+        is admitted as ``tailnet:<ip>`` with no login (Matt 2026-11-24 21:19: "Internal calls should not be gated
+        like this"). Public traffic reaches this app only through Traefik, whose socket peer is a Docker-network
+        address, so it still needs its forward-auth identity below.
     1a. On the Serve or Traefik door, a verified Keycloak service-account Bearer
         token (allowlisted ``azp``, Workbench audience) admits
         ``keycloak-sa:<client_id>`` with subject ``keycloak-sa:<sub>``.
@@ -135,7 +140,7 @@ async def authentication_middleware(
        X-Auth-Request-Preferred-Username, or Authentik's X-authentik-uid and
        X-authentik-username. Both non-blank, no control chars.
     4. Store principal (username) and immutable subject UID in request.state.
-    5. Reject direct tailnet clients, untrusted peers, missing identity, blank
+    5. Reject untrusted non-tailnet peers, missing identity, blank
        identity, spoofed identity from untrusted peers. Ignore X-Forwarded-For.
     """
     if request.url.path == "/health":
@@ -158,6 +163,15 @@ async def authentication_middleware(
             )
         request.state.principal = f"keycloak-sa:{machine.username}"
         request.state.subject_uid = f"keycloak-sa:{machine.subject}"
+        return await call_next(request)
+
+    # Internal callers on the tailnet (agents, the devbox, other servers): the socket peer itself is a tailnet
+    # address, never a proxy door, so no proxy stands between it and this app. Matt 2026-11-24 21:19:
+    # "Internal calls should not be gated like this."
+    tailnet = settings.tailnet_auth_bypass_cidrs_parsed
+    if client_ip and tailnet and _ip_in_cidrs(client_ip, tailnet) and not _on_machine_door(client_ip):
+        request.state.principal = f"tailnet:{client_ip}"
+        request.state.subject_uid = f"tailscale:{client_ip}"
         return await call_next(request)
 
     # Tailscale Serve terminates the private svc:workbench HTTPS endpoint and
