@@ -34,6 +34,9 @@ This note reconciles that proposal with the governing specification: the origina
 | 00:33 | "Device is optional, but it should be added. And it definitely [should] have a sha, maybe sha the file ... but not per record. When it goes to evidence, the entire file gets submitted ... we can check that sha, and as long as it's still good, it still hasn't been touched." | One hash per file (the catalog's initial hash). No per-record hash. A device row is added for each backup. |
 | 00:30–00:31 | He did not say messages go through the Brain, nor that the messaging pack be dropped: "Leave the pack. I don't know what we're gonna do with it right now." | The messaging pack is kept as a file, not wired and not installed. The 11-22 rule (AI chats only to the Brain) stands. |
 
+| 00:56 | On the tool-building examples: "If possible, this needs to inform the chunker." | After the neural chunker cuts, chunks matching tool-building examples are pre-marked irrelevant for him to confirm at the chunk check; irrelevant chunks are not sent to the Brain. |
+| 00:57 | "Psychological is just in the personal history. The emotional stuff, CounselChat, the ESConv, all that is personal history." The messaging datasets should "still" be used "on the personal history"; the messaging pack is built but messages do not go through it. | AI-chat domains are legal strategy, personal history (including psychological and emotional) and tool-building (skipped). Personal history draws on go_emotions, CounselChat, ESConv, and MentalManip and the gaslighting set for later-pass words. |
+
 His correction, 22:54: stitching a conversation across apps by time is not new. It is the merged time-ordered view he ruled at 13:24.
 
 ## 3. The two passes
