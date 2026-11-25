@@ -148,7 +148,10 @@ const (
 )
 
 // baseEnv is what every child inherits from the worker: process basics only, never credentials or store settings.
-var baseEnv = []string{"PATH", "HOME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HF_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"}
+// COPY_QUALITY_REGISTRY_FILE: where the image keeps registry/copy_quality.yaml, the one copy-quality policy every
+// Python step that imports propria_containerkit reads (Matt 2026-11-24 16:05); without it the placement move failed
+// with "copy-quality registry ... cannot be read" (2026-11-25 00:18). Claude Code · Opus 5.5 · 2026-11-25.
+var baseEnv = []string{"PATH", "HOME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HF_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "COPY_QUALITY_REGISTRY_FILE"}
 
 // ConfigFromEnv reads the runner settings.
 // Inputs: an environment getter. Outputs: the Config with defaults filled in, or an error naming a bad value.
