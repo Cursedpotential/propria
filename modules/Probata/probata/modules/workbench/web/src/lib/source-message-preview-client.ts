@@ -19,6 +19,16 @@ export interface RawPreviewPage {
 }
 interface PendingPage { page_id: string; status: "pending"; poll_url: string }
 const BASE = `${import.meta.env.VITE_API_URL || ""}/api/proffer/source-preview`;
+
+/** The preview pins for a stored object address, from one server HEAD (`GET /source-preview/locate`, 2026-11-25).
+ * Input: a member's `b2://bucket/key`. Output: the selection `SourceMessagePreview` takes. Effects: one read-only request. */
+export async function locateSourcePreview(sourceRef: string, signal: AbortSignal): Promise<PreviewSelection> {
+  const response = await fetch(`${BASE}/locate?${new URLSearchParams({ source_ref: sourceRef })}`, { credentials: "same-origin", signal });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Message preview could not find this file (${response.status})`);
+  if (body.source_ref !== sourceRef) throw new Error("Message preview located a different file");
+  return body as PreviewSelection;
+}
 const MAX_BYTES = 512 * 1024;
 const HANDLE = /^[A-Za-z0-9_-]{1,128}$/;
 
