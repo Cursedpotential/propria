@@ -189,7 +189,14 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
  * Inputs: selected container and compact/expanded mode. Output: real pending files, editors and readbacks.
  * Effects: reads on focus/poll; only explicit Send/Retry writes. Pick for E1, never legacy overlays.
  */
-export function MetadataDecision({ containerId, expanded = false }: { containerId: string; expanded?: boolean }) {
+export function MetadataDecision({
+  containerId, expanded = false, onlyFile, proposalRefreshing = false,
+}: {
+  containerId: string;
+  expanded?: boolean;
+  onlyFile?: Pick<PackageReviewFile, "packageId" | "workflowId" | "fileKey">;
+  proposalRefreshing?: boolean;
+}) {
   const pathOf = useContainerPaths([containerId]);
   const { drafts, errors: storageErrors, changeDraft } = usePackageReviewDrafts<MetadataDraft>({
     prefix: "propria:package-review:", contract: "propria.package-review-drafts/v1", empty: emptyDraft, valid: validMetadataDraft,
@@ -202,8 +209,11 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
   const [selected, setSelected] = useState("");
   const locked = useRef(new Set<string>());
   const packageIds = new Set(review.membership.data?.packages.map(pkg => pkg.unit_id));
-  const targets = new Map(review.files.filter(file => file.review?.pause === "P1" || !!file.member?.stage).map(file => [packageReviewFileKey(file), file]));
-  for (const draft of Object.values(drafts)) if (packageIds.has(draft.file.packageId) && !targets.has(packageReviewFileKey(draft.file))) targets.set(packageReviewFileKey(draft.file), { ...draft.file, review: undefined });
+  const inScope = (file: PackageReviewFile) => !onlyFile ||
+    (file.packageId === onlyFile.packageId && file.workflowId === onlyFile.workflowId && file.fileKey === onlyFile.fileKey);
+  const reviewFiles = review.files.filter(inScope);
+  const targets = new Map(reviewFiles.filter(file => file.review?.pause === "P1" || !!file.member?.stage).map(file => [packageReviewFileKey(file), file]));
+  for (const draft of Object.values(drafts)) if (inScope(draft.file) && packageIds.has(draft.file.packageId) && !targets.has(packageReviewFileKey(draft.file))) targets.set(packageReviewFileKey(draft.file), { ...draft.file, review: undefined });
   const files = [...targets.values()];
   const file = targets.get(selected) ?? files.find(target => params.get(`review_file_${target.packageId}`) === target.fileKey && params.get(packageProcessParam(target.packageId)) === target.workflowId) ?? files[0];
   const receiptId = file && params.get(`review_file_${file.packageId}`) === file.fileKey && params.get(packageProcessParam(file.packageId)) === file.workflowId ? params.get(`review_decision_${file.packageId}`) : null;
@@ -212,7 +222,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
   const restored = resumed.data?.workflow_id === file?.workflowId && resumed.data?.file_key === file?.fileKey && resumed.data?.pause === "metadata" ? resumed.data : undefined;
   const usableRestored = restored && restored.workflow_id === localDraft?.file.workflowId && !localDraft?.confirmedRefusal && restored.decision_id !== localDraft?.conflictingDecision?.decision_id && restored.revision === localDraft?.revision && restored.decision_id !== localDraft?.ignoredDecisionId && (restored.delivery_state === "applied" || !localDraft?.decision);
   const draft = localDraft && usableRestored ? { ...localDraft, decision: restored } : localDraft;
-  const p1 = review.files.filter(file => file.review?.pause === "P1");
+  const p1 = reviewFiles.filter(file => file.review?.pause === "P1");
 
   /** Pin a known delivery address/decision to its package using existing shareable URL state.
    * Inputs: file and optional stored decision. Output: navigation promise; effects: URL only.
@@ -283,7 +293,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
   const applied = draft?.decision?.delivery_state === "applied" && draft.decision.revision === draft.revision;
   const finalRejection = draft?.decision?.delivery_state === "rejected";
   const restoring = !!receiptId && (resumed.isPending || resumed.isError);
-  const editingLocked = send.isPending || !!draft?.attempt || !!draft?.decision || restoring || stale || !current?.proposal;
+  const editingLocked = proposalRefreshing || send.isPending || !!draft?.attempt || !!draft?.decision || restoring || stale || !current?.proposal;
   const ids = file ? [...(file.member?.decisions ?? []), ...(draft?.decision ? [draft.decision.decision_id] : []), ...(draft?.conflictingDecision ? [draft.conflictingDecision.decision_id] : []), ...(receiptId ? [receiptId] : [])] : [];
   let validation = "";
   if (draft && !draft.attempt && !draft.decision && !stale) try { decisionBody(draft, "validate-only"); } catch (error) { validation = error instanceof Error ? error.message : String(error); }
@@ -332,7 +342,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
         {!applied && draft.file.review?.proposal && <ReviewRelevance value={draft.relevance} disabled={editingLocked} onChange={relevance => changeDraft(file, value => ({ ...value, relevance, relevanceChosen: true, error: undefined }))} />}
         {draft.error && <p role="alert" className="break-words">{draft.error}</p>}
         {applied ? <p role="status">Saved. Processing carries on from here.</p> : (draft.file.review?.proposal || draft.decision) && <div className="flex flex-wrap items-center gap-3">
-          {!finalRejection && !draft.confirmedRefusal && <Button type="button" disabled={send.isPending || restoring || (!draft.attempt && !draft.decision && (stale || !!validation))} onClick={() => send.mutate(draft)}>
+          {!finalRejection && !draft.confirmedRefusal && <Button type="button" disabled={proposalRefreshing || send.isPending || restoring || (!draft.attempt && !draft.decision && (stale || !!validation))} onClick={() => send.mutate(draft)}>
             {send.isPending ? "Sending…" : draft.decision && ["stored", "send_failed"].includes(draft.decision.delivery_state) ? "Retry delivery" : draft.attempt ? "Retry submission" : "Send"}
           </Button>}
           {!draft.attempt && validation && <span className="text-sm text-pw-text-muted">{validation}</span>}

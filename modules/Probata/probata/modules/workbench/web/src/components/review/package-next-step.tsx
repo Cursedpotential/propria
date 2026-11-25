@@ -15,7 +15,7 @@ import { useContainerPaths } from "@/components/review/use-container-paths";
 import { readableTime } from "@/components/review/review-time";
 import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
 import { newRequestKey, readLatestPackageRun, readPackageProcess, runIsOpen, startPackageProcess } from "@/lib/intake-client";
-import { readPendingReviews } from "@/lib/review-client";
+import { detectSMSMetadataAgain, isSMSMetadataRefresh, readPendingReviews } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import { activityFailure, placementApi } from "@/lib/studio-placement-client";
@@ -51,7 +51,8 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const chosen = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
   const latest = useQuery({ queryKey: ["intake-package-latest-run", packageId], queryFn: ({ signal }) => readLatestPackageRun(packageId, signal), enabled: !chosen, retry: false });
   const workflowId = chosen || latest.data?.workflow_id || "";
-  const pause = runs.find(run => run.workflow_id === workflowId)?.pending?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
+  const pendingRun = runs.find(run => run.workflow_id === workflowId)?.pending;
+  const pause = pendingRun?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
   const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
     enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
   const proposalRun = useQuery({ queryKey: ["studio", "proposal-run", proposal?.proposal_id], queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
@@ -67,6 +68,24 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   });
   const [processKey] = useState(newRequestKey);
   const process = useMutation({ mutationFn: () => startPackageProcess(packageId, processKey), onSuccess: receipt => setWorkflow(receipt.workflow_id) });
+  const verifiedSMS = (fileKey: string) => run.data?.package_id === packageId && run.data.members.some(member =>
+    member.file_key === fileKey && member.detected_format === "smsbackuprestore_sms_xml" && member.verify_result === "verified");
+  const interruptedRefresh = pendingRun?.restartable?.find(item => isSMSMetadataRefresh(item) && verifiedSMS(item.file_key));
+  const refreshTarget = pause?.pause === "P1" && pause.proposal && !pause.proposal.sms && verifiedSMS(pause.file_key)
+    ? { fileKey: pause.file_key, revision: pause.revision }
+    : interruptedRefresh ? { fileKey: interruptedRefresh.file_key } : undefined;
+  const redetect = useMutation({
+    mutationFn: (target: { fileKey: string; revision?: number }) =>
+      detectSMSMetadataAgain({ packageId, workflowId, ...target }, newRequestKey()),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ["review", "pending"] }), run.refetch()]),
+  });
+  const detectAgain = refreshTarget && <div className="space-y-2">
+    <button type="button" className="pw-button" disabled={redetect.isPending} onClick={() => redetect.mutate(refreshTarget)}>
+      {redetect.isPending ? "Detecting again…" : "Detect again"}
+    </button>
+    <p className="text-sm text-pw-text-muted">Rebuild the metadata proposal from the verified messages already stored for this backup.</p>
+    {redetect.isError && <p className="pk-bad" role="alert">{redetect.error.message}</p>}
+  </div>;
 
   const title = pkg ? pathOf(packageId, pkg.group_key) : proposal ? proposalSummary(proposal) : packageId;
   const runState = run.data?.state?.toLowerCase() ?? "";
@@ -110,7 +129,14 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
        confirm (device, whose device, threads, dates; 17:17). Both wait on the backend; until then the file details show. */
     body = <div className="pk-next">
       <p className="pk-sentence">{isMessages ? "Confirm where this came from." : "Confirm the file to keep it moving."} Waiting for you since {readableTime(pause.waiting_since)}.</p>
-      {containerId && <MetadataDecision containerId={containerId} expanded />}
+      {detectAgain}
+      {containerId && <MetadataDecision containerId={containerId} expanded
+        onlyFile={{ packageId, workflowId, fileKey: pause.file_key }} proposalRefreshing={redetect.isPending} />}
+    </div>;
+  } else if (interruptedRefresh) {
+    body = <div className="pk-next">
+      <p className="pk-sentence">The metadata refresh can continue.</p>
+      {detectAgain}
     </div>;
   } else if (run.data && runIsOpen(run.data.state)) {
     body = <div className="pk-next"><p className="pk-sentence">{current?.started_at ? `Reading and splitting it, since ${readableTime(current.started_at)}.` : "Reading and splitting it now."}</p></div>;

@@ -22,11 +22,17 @@ export interface PendingReview {
   file_key: string; batch_key?: string; path: string; pause: ReviewPause; revision: number;
   waiting_since: string; reminders_sent: number; proposal?: MetadataProposal; plan_ref?: string;
 }
+export interface RestartableReview {
+  file_key: string;
+  rejected_pause: ReviewPause | "commit";
+  reason?: string;
+  default_stage: "metadata" | "chunks";
+}
 export interface PendingRun {
   workflow_id: string; run_id: string | null;
   /** When the run started (list call only; null when unknown). Picks a package's current run. */
   started_at?: string | null;
-  pending: { workflow_id: string; package_id: string; reviews: PendingReview[] } | null;
+  pending: { workflow_id: string; package_id: string; reviews: PendingReview[]; restartable?: RestartableReview[] } | null;
   error: string | null;
 }
 export interface PendingResponse { runs: PendingRun[]; truncated: boolean }
@@ -34,10 +40,11 @@ export interface MetadataCorrection { field: MetadataField; value: JsonValue; ta
 export interface MetadataDecisionBody {
   request_key: string; file_key: string; revision: number; approved_fields: MetadataField[];
   corrections: MetadataCorrection[]; relevance: Relevance;
+  reject?: true; reason?: string;
 }
 export interface DecisionOutcome {
   decision_id: string; pause: ReviewPause; file_key?: string; batch_key?: string; revision: number;
-  outcome: "released" | "rechunk" | "committing"; next_stage: string; actor: string; actor_kind: string;
+  outcome: "released" | "rechunk" | "committing" | "rejected"; next_stage: string; actor: string; actor_kind: string;
 }
 export interface DecisionView {
   decision_id: string; workflow_id: string; pause: "metadata" | "chunks" | "candidates";
@@ -179,6 +186,53 @@ export async function readPendingReviews(workflowId?: string, signal?: AbortSign
  */
 export function sendMetadataDecision(workflowId: string, body: MetadataDecisionBody): Promise<DecisionView> {
   return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/metadata-decision`, "POST", body);
+}
+
+const smsMetadataRefreshReason = "Detect SMS backup metadata again";
+
+export function isSMSMetadataRefresh(restart: RestartableReview): boolean {
+  return restart.rejected_pause === "P1" && restart.default_stage === "metadata" && restart.reason === smsMetadataRefreshReason;
+}
+
+/** Replace one stale SMS proposal using the existing owner decision and metadata-only restart.
+ * Resume a previously applied Detect again rejection if delivery of the restart was interrupted.
+ */
+export async function detectSMSMetadataAgain(
+  target: { packageId: string; workflowId: string; fileKey: string; revision?: number },
+  requestKey: string,
+): Promise<void> {
+  const { packageId, workflowId, fileKey, revision } = target;
+  const { runs } = await readPendingReviews(workflowId);
+  const run = runs.find(item => item.workflow_id === workflowId);
+  if (run?.error) throw new Error(run.error);
+  const pending = run?.pending;
+  if (pending?.workflow_id !== workflowId || pending.package_id !== packageId) {
+    throw new Error("This package review has changed. Open the current review before trying again.");
+  }
+  const restartable = pending.restartable?.some(item => item.file_key === fileKey && isSMSMetadataRefresh(item));
+  if (!restartable) {
+    const current = pending.reviews.find(item => item.file_key === fileKey && item.pause === "P1");
+    if (current?.proposal?.sms) return;
+    if (revision === undefined || !current?.proposal || current.revision !== revision || current.proposal.revision !== revision) {
+      throw new Error("This metadata proposal has changed. Open the current proposal before trying again.");
+    }
+    const receipt = await sendMetadataDecision(workflowId, {
+      request_key: requestKey, file_key: fileKey, revision, reject: true, reason: smsMetadataRefreshReason,
+      approved_fields: [], corrections: [], relevance: "unmarked",
+    });
+    if (receipt.delivery_state !== "applied" || receipt.outcome?.outcome !== "rejected" ||
+        receipt.outcome.file_key !== fileKey || receipt.outcome.revision !== revision) {
+      throw new Error(receipt.error || "Workbench could not replace the previous metadata proposal.");
+    }
+  }
+  const restart = await reviewRequest<{ outcome?: { outcome: string; file_key: string; stage: string } }>(
+    `/runs/${encodeURIComponent(workflowId)}/restart`, "POST", {
+      request_key: requestKey, file_key: fileKey, stage: "metadata", reason: smsMetadataRefreshReason,
+    },
+  );
+  if (restart.outcome?.outcome !== "restarting" || restart.outcome.file_key !== fileKey || restart.outcome.stage !== "metadata") {
+    throw new Error("Workbench could not confirm the metadata restart.");
+  }
 }
 
 /** Retry an existing stored decision without replacing its payload or request key.
