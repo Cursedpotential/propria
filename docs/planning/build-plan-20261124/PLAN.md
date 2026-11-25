@@ -176,3 +176,7 @@ Each is a view over the records above, not a new store. `H` "Each view is a quer
 - Step 2.4 as a separate confirm step for sender names found in a thread.
 - "When done, Matt can" lines.
 - Item 10 in "Not decided".
+
+## Addition, 2026-11-24 23:06
+
+Classification, hindsight and the reference datasets are in [CLASSIFICATION-AND-DATASETS.md](CLASSIFICATION-AND-DATASETS.md). It is unsigned, like this plan.
