@@ -20,6 +20,14 @@ This note reconciles that proposal with the governing specification: the origina
 | 23:05 | MentalManip and the gaslighting pair "should mostly cover the emotional abuse one ... I will try and see if I can get access to the gated mental health one. But we can start with this." | The starting dataset set in section 6. |
 | 23:06 | The streaming approach in the Google script is wanted. | Datasets are streamed, not downloaded. |
 
+| 23:38 | "If we tell it to judge the group rather than a single one, it should judge the group, but it's able to utilize those examples to pull from." | The reader judges the whole exchange. Dataset rows are examples it draws on, not a judge of single messages. |
+| 23:48 | Sworn-statement field: "not needed right now". | Not built. |
+| 23:48 | Love bombing, deceit and DARVO-like: "this is a post analysis pass". | They are later-pass definitions. The staged seed that lists them as first-pass is being corrected. |
+| 23:48 | Hashing: "I was gonna wait on the hashing until we submitted it to the evidence side of the platform ... I just want to get the shit in the database." | No hashing, sealing or locking in working steps. It waits for the evidence side. |
+| 23:48 | The undefined `call` table: "so define it. We have the schema." | Being defined in a schema file. Not applied. |
+| 23:48 | Two messages in the same second colliding: "Pretty unlikely." | Ignored. |
+| 23:48 | "The role should be included. That's going to come in handy for the triangulation and alienation ... but maybe not the same graph." | A person's role is recorded, not used as the key. Which graph holds it is open. |
+
 His correction, 22:54: stitching a conversation across apps by time is not new. It is the merged time-ordered view he ruled at 13:24.
 
 ## 3. The two passes
