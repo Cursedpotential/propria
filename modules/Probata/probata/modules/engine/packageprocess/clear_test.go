@@ -201,4 +201,7 @@ func registerClearStub(env *testsuite.TestWorkflowEnvironment) {
 	env.RegisterWorkflowWithOptions(func(workflow.Context, ClearRequest) (ClearResult, error) {
 		return ClearResult{Outcome: "skipped"}, nil
 	}, workflow.RegisterOptions{Name: PackageRunClearWorkflowName})
+	env.RegisterActivityWithOptions(func(context.Context, OlderRunsRequest) ([]string, error) {
+		return []string{}, nil
+	}, activity.RegisterOptions{Name: OlderRunsActivityName})
 }

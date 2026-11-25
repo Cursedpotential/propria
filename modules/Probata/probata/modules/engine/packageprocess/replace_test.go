@@ -1,0 +1,40 @@
+package packageprocess
+
+import (
+	"context"
+	"testing"
+
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
+)
+
+// A new run clears its package's older open run with AllowOpen and waits for that clear (Matt 2026-11-25 14:23).
+func TestNewRunClearsTheOlderRunOfItsPackage(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	var asked OlderRunsRequest
+	env.RegisterActivityWithOptions(func(_ context.Context, in OlderRunsRequest) ([]string, error) {
+		asked = in
+		return []string{clearRun}, nil
+	}, activity.RegisterOptions{Name: OlderRunsActivityName})
+	var cleared []ClearRequest
+	env.RegisterWorkflowWithOptions(func(_ workflow.Context, in ClearRequest) (ClearResult, error) {
+		cleared = append(cleared, in)
+		return ClearResult{Outcome: "cleared"}, nil
+	}, workflow.RegisterOptions{Name: PackageRunClearWorkflowName})
+	env.RegisterWorkflowWithOptions(func(ctx workflow.Context) error {
+		return replaceOlderRuns(ctx, "pkg_one")
+	}, workflow.RegisterOptions{Name: "replace_under_test"})
+
+	env.ExecuteWorkflow("replace_under_test")
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if asked.PackageID != "pkg_one" || asked.WorkflowID == "" {
+		t.Fatalf("older runs asked for %+v", asked)
+	}
+	if len(cleared) != 1 || cleared[0].WorkflowID != clearRun || !cleared[0].AllowOpen || cleared[0].Auto {
+		t.Fatalf("clears = %+v, want one AllowOpen clear of the older run", cleared)
+	}
+}

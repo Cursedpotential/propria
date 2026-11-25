@@ -614,8 +614,6 @@ a.pw-brand { text-decoration: none; }
 .pw-chunk-turn > p { margin: 0; white-space: pre-wrap; }
 .pw-shell .pw-chunk-browser .ds-field select { color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); border-color: var(--pw-color-border-control); }
 
-.pw-waiting-actions { display: inline-flex; align-items: center; gap: 10px; }
-.pw-waiting-older-link { color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Analysis graph card (2026-11-24). */
 .ag { display: grid; gap: 12px; padding: 0 20px 20px; }

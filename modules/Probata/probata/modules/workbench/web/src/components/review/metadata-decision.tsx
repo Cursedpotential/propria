@@ -15,7 +15,7 @@ import {
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
 import { typeLabel } from "@/lib/labels";
-import { deciderName, formatReviewWait, isOlderRun, plainStage, readableTime } from "./review-time";
+import { deciderName, formatReviewWait, plainStage, readableTime } from "./review-time";
 import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
@@ -312,7 +312,7 @@ export function MetadataDecision({
     </li>)}</ul> : <>
       {files.length > 0 && <div className="space-y-2"><label htmlFor={selectorId} className="text-sm">Package / file</label>
         <select id={selectorId} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelected(event.target.value)}>
-          {files.filter(target => !isOlderRun(target, files)).map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{pathOf(target.packageId, target.path)}</option>)}
+          {files.map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{pathOf(target.packageId, target.path)}</option>)}
         </select></div>}
       {file && draft && <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={plainStage(file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable"))} /></div>

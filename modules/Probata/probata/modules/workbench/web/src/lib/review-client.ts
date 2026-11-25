@@ -313,14 +313,3 @@ export function sendCandidateDecision(workflowId: string, body: CandidateDecisio
   return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/candidate-decision`, "POST", body);
 }
 
-/** The engine's answer to a run clear (engine/packageprocess/clear.go:156): outcome, why, and per-table counts. */
-export interface ClearAnswer {
-  workflow_id: string; package_id?: string; run_status?: string; outcome?: "dry_run" | "cleared" | "refused" | "skipped" | string;
-  reason?: string; stopped?: string; step?: { tables?: unknown; kept?: unknown }; audit?: unknown; audit_error?: string;
-}
-export interface ClearResponse { workflow_id: string; state?: string; answer?: ClearAnswer; error?: string }
-
-/** Clear one package run (Matt only, server/review/clear_routes.py). A dry run first lists what would go. 202 means still running. */
-export function clearRun(workflowId: string, dryRun: boolean, reason: string): Promise<ClearResponse> {
-  return reviewRequest<ClearResponse>(`/runs/${encodeURIComponent(workflowId)}/clear`, "POST", { dry_run: dryRun, reason });
-}

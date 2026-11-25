@@ -33,7 +33,8 @@ from .unit_catalog import project as project_unit_source
 
 WORKFLOW_PREFIX = "package-process-"
 WORKFLOW_NAME = "PackageProcessWorkflow"
-# Memo key naming the package a run belongs to; the latest-run read finds a package's runs by it.
+# Memo key naming the package a run belongs to. The run writes it itself at its start (engine packageprocess
+# replace.go, RunPackageMemo), so runs the queue or the agent started are found too; the latest-run read uses it.
 RUN_PACKAGE_MEMO = "package_id"
 MEMBER_PAGE = 500
 SOURCE_KINDS = frozenset({"ai_conversation", "human_messaging", "document", "image", "geodata"})
@@ -541,7 +542,6 @@ async def start_processing(
             payload,
             id=wf_id,
             task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
-            memo={RUN_PACKAGE_MEMO: package_id},
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
         )

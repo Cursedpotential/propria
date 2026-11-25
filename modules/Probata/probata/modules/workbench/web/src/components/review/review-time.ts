@@ -20,14 +20,6 @@ export function readableTime(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** "current run" or "older run" for a file reviewed in more than one run, judged by when its wait began. */
-export function runLabel<T extends { packageId: string; fileKey: string; workflowId: string; review?: { waiting_since: string } }>(file: T, all: T[]): string {
-  const same = all.filter(other => other.packageId === file.packageId && other.fileKey === file.fileKey);
-  if (same.length < 2) return "";
-  const newest = same.reduce((a, b) => (Date.parse(b.review?.waiting_since ?? "") || 0) > (Date.parse(a.review?.waiting_since ?? "") || 0) ? b : a);
-  return newest.workflowId === file.workflowId ? " · current run" : " · older run";
-}
-
 /** A run's stage in plain words; never the machine name (Matt 2026-11-23 17:03: the labels read as junk). */
 export function plainStage(stage: string | null | undefined): string {
   const value = (stage ?? "").toLowerCase();
@@ -35,11 +27,6 @@ export function plainStage(stage: string | null | undefined): string {
   if (["completed", "succeeded", "done", "published"].some(word => value.startsWith(word))) return "Done";
   if (value.includes("fail") || value.includes("error")) return "Failed";
   return value ? "In progress" : "";
-}
-
-/** Whether another run of the same file started its wait later, making this one an older run. */
-export function isOlderRun<T extends { packageId: string; fileKey: string; workflowId: string; review?: { waiting_since: string } }>(file: T, all: T[]): boolean {
-  return runLabel(file, all) === " · older run";
 }
 
 export function formatReviewWait(since: string, readAt: number): string {

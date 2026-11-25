@@ -34,8 +34,8 @@ const STEPS: Record<ReviewPause, { label: string; action: string; section: Works
 export interface WaitingItem {
   key: string; pause: ReviewPause; packageId: string; packageName: string;
   containerId?: string; containerName?: string; files: string[]; since: string; heldBatch?: HeldBatchReference;
-  /** The run this wait belongs to; a package can have an older run still waiting beside its current one. */
-  workflowId: string; olderRun?: boolean;
+  /** The run this wait belongs to. A new run of a package clears its older runs, so each package has one. */
+  workflowId: string;
 }
 
 
@@ -75,12 +75,6 @@ function useWaitingItems() {
       items.set(key, item);
     }
   }
-  /* A package's current run is the one that started last (`started_at`); without it, the run whose wait began last. */
-  const startedAt = new Map((pending.data?.runs ?? []).map(run => [run.workflow_id, Date.parse(run.started_at ?? "") || 0]));
-  const order = (item: WaitingItem) => startedAt.get(item.workflowId) || Date.parse(item.since);
-  const newest = new Map<string, number>();
-  for (const item of items.values()) newest.set(item.packageId, Math.max(newest.get(item.packageId) ?? 0, order(item)));
-  for (const item of items.values()) item.olderRun = order(item) < (newest.get(item.packageId) ?? 0);
   const resolving = views.some(result => result.isPending && result.fetchStatus !== "idle") || listing.isPending;
   return {
     pending, resolving,
@@ -111,11 +105,9 @@ export function WaitingOnYou() {
   const { proposals, waiting } = useWaitingProposals();
   const pathOf = useContainerPaths(items.map(item => item.containerId ?? ""));
   const rows: Row[] = [
-    ...items.filter(item => !item.olderRun).map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
+    ...items.map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
     ...waiting.map(proposal => ({ key: "proposal:" + proposal.proposal_id, since: proposal.proposed_at, kind: "proposal" as const, proposal })),
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-  /* An older run of the same file is not a second job for Matt; its row folds into the current one (17:03). */
-  const older = new Map(items.filter(item => item.olderRun).map(item => [item.packageId, item.workflowId]));
   if (!rows.length && !pending.data?.truncated && !failedRuns && !pending.isError && !proposals.isError) return null;
   return <section className="pw-waiting" aria-labelledby="pw-waiting-title">
     <header className="pw-waiting-heading"><Hourglass size={16} aria-hidden="true" />
@@ -152,10 +144,7 @@ export function WaitingOnYou() {
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting for you since {readableTime(item.since)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
-            : <span className="pw-waiting-actions">
-              {older.get(item.packageId) && <AppLink className="pw-waiting-older-link" href={packageHref(item.packageId, { container: item.containerId, workflow: older.get(item.packageId), step: "add", clear: "1" })}>Clear older run</AppLink>}
-              <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : "review" })}>{step.action}</AppLink>
-            </span>}
+            : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : "review" })}>{step.action}</AppLink>}
         </li>;
       })}
     </ul>}

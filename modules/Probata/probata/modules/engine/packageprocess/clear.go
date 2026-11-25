@@ -699,4 +699,5 @@ func RegisterClear(r Registrar, a *ClearActivities) {
 	r.RegisterActivityWithOptions(a.Inspect, activity.RegisterOptions{Name: RunClearInspectActivityName})
 	r.RegisterActivityWithOptions(a.Stop, activity.RegisterOptions{Name: RunClearStopActivityName})
 	r.RegisterActivityWithOptions(a.ListForCleanSlate, activity.RegisterOptions{Name: CleanSlateListActivityName})
+	r.RegisterActivityWithOptions(a.OlderRuns, activity.RegisterOptions{Name: OlderRunsActivityName})
 }

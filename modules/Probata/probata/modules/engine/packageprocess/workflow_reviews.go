@@ -263,6 +263,11 @@ func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, e
 	// Read once, before any file coroutine starts: a run that replays from before this marker keeps P1 and the commit
 	// pause for its AI chats.
 	run.aiChatP2Only = workflow.GetVersion(ctx, aiChatP2OnlyChangeID, workflow.DefaultVersion, 1) == 1
+	// A new run replaces the package's older open runs before it reads anything (replace.go).
+	if err := replaceOlderRuns(ctx, in.PackageID); err != nil {
+		progress.State, progress.Error = StateFailed, "clearing the older run of this package failed: "+failureMessage(err)
+		return progress.snapshot(), err
+	}
 	// Python steps run on this Go worker (pymove); activity_task_queue only passes through to the children.
 	queue := in.ActivityTaskQueue
 	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
