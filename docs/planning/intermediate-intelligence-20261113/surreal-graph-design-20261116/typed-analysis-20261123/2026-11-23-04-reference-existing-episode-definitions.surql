@@ -1,10 +1,13 @@
 -- Proposed seed. Copy existing episode definitions verbatim. No detectors or findings.
+-- 2026-11-24 (Matt 23:48): definitions that name a motive, a pattern or a judgement are the later pass,
+--   kind broader_hypothesis: love bombing, deceit, DARVO-like, reality destabilisation, commitment/withdrawal cycle,
+--   triangulation. The plain ones stay descriptive_category. Only `kind` changed; the pack text is verbatim.
 USE NS reference DB case;
 BEGIN TRANSACTION;
 LET $definition = type::record('behavior_definition', ['ep_love_bombing', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: love bombing",
     description: "ADMIT  intense affection, gifts or promises, out of proportion and shortly before or after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["intense affection, gifts or promises, out of proportion and shortly before or after conflict"],
@@ -23,7 +26,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
 LET $definition = type::record('behavior_definition', ['ep_deceit', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: deceit",
     description: "ADMIT  a statement in the episode that another source in the record contradicts\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["a statement in the episode that another source in the record contradicts"],
@@ -80,7 +83,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
 LET $definition = type::record('behavior_definition', ['ep_darvo_like', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: DARVO-like",
     description: "ADMIT  deny, attack, reverse victim and offender within one exchange\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["deny, attack, reverse victim and offender within one exchange"],
@@ -99,7 +102,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
 LET $definition = type::record('behavior_definition', ['ep_reality_destabilization', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: reality destabilisation",
     description: "ADMIT  disputing the other person's memory or perception of a shared event\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["disputing the other person's memory or perception of a shared event"],
@@ -118,7 +121,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
 LET $definition = type::record('behavior_definition', ['ep_commitment_withdrawal_cycle', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: commitment/withdrawal cycle",
     description: "ADMIT  repeated commitment followed by withdrawal across linked episodes\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["repeated commitment followed by withdrawal across linked episodes"],
@@ -194,7 +197,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
 LET $definition = type::record('behavior_definition', ['ep_triangulation', '0.3.0']);
 IF (SELECT VALUE id FROM ONLY $definition) = NONE {
   CREATE ONLY $definition CONTENT {
-    kind: "descriptive_category",
+    kind: "broader_hypothesis",
     name: "episode: triangulation",
     description: "ADMIT  a third person brought in to pressure or relay\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
     inclusion_criteria: ["a third person brought in to pressure or relay"],

@@ -19,7 +19,7 @@ The 07:17 follow-up defines publishing as a single output filter. The predicate 
 | [2026-11-23-01-reference-works-and-definitions.surql](2026-11-23-01-reference-works-and-definitions.surql) | `reference/case` | `144b319320c40a97838129406b84f15f22c53eee89b75d37a88b8ca98081fead` |
 | [2026-11-23-02-analysis-typed-records.surql](2026-11-23-02-analysis-typed-records.surql) | `analysis/main` | `625e1f8bb85d6bd2dd5c3c8af46bb5d4c4e6c94555ed220cfbe01ee9e8368b58` |
 | [2026-11-23-03-analysis-relationships.surql](2026-11-23-03-analysis-relationships.surql) | `analysis/main` | `48f0c733bc57188e82d3d4f87d9ee16d30830338bc143c46a6ec11bf39f51fb2` |
-| [2026-11-23-04-reference-existing-episode-definitions.surql](2026-11-23-04-reference-existing-episode-definitions.surql) | `reference/case` | `b77f01a02c9106b6fdcb7760a3a9129b295ab935a5aaa99382f3602530767e88` |
+| [2026-11-23-04-reference-existing-episode-definitions.surql](2026-11-23-04-reference-existing-episode-definitions.surql) | `reference/case` | `3d71548d0638b3a0832398796646391481d1d97d5e238272da657bbe23d40ef8` (2026-11-24: six definitions moved to `broader_hypothesis` per Matt 23:48; was `b77f01a0…`) |
 
 The installed SurrealDB **4.0.1** executable validated these four streams using `validate --stdin --json`. The VPS computed the same SHA-256 on each stream. This ran the parser without sending a query to the database. DDL evaluation, field constraints, reference behavior and live record writes still need readback.
 
