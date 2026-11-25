@@ -6,7 +6,7 @@
 
 | System | Status | Date Killed | Replacement | Notes |
 |--------|--------|-------------|-------------|-------|
-| **Superindex** | DEAD | 2026-11-17 09:18 | Holdings (Unity-based) | Owner: "Kill the Super index. It needs to just go." Coolify app stopped, containers gone. Intake `temporal_worker.py` "superindex" queue has no live worker. |
+| **Superindex** | DEAD | 2026-11-17 09:18 | Holdings (Unity-based) | Owner: "Kill the Super index. It needs to just go." Coolify app stopped, containers gone. Intake `temporal_worker.py` "superindex" queue has no live worker. Callers removed 2026-11-25 (Matt 14:22, "Remove all of it"): the Platform API search (`/v1/context/retrieve*`, `server/core/retrieval_*`), the Workbench `/api/retrieval/*`, `/api/intake` roots/tree/search/containers relays and `/api/datasets` relay, the Datasets screen, the Source Package browser, the Read search panel, the n8n `wf-read-retrieval` flow, and the `CONTEXT_RETRIEVAL_*`/`INTAKE_DISCOVERY_INDEX_URL` settings (deploy files and 14 Coolify entries on `propria-platform-api`). Commits 141fa408e (deletions), d99571d39, da62d172f, 860523f80. Still to do outside Git: delete the stopped Coolify app `f12skzwshwp85b1k4lbgm0pp` (owner). |
 | **Walk process / as-live walks** | DEAD | 2026-11-17 | Tri-temporal system | Owner: "Get rid of references to the walk situation through the walk process or the walk steps... We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter." |
 | **Agno** | RETIRED | 2026-10-31 | — | Platform orchestration retired. Agent stack and settings in Git history only. |
 | **AgentOS** | RETIRED | 2026-10-31 | — | Platform orchestration retired. |

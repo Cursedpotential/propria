@@ -1320,3 +1320,12 @@ From URGENT-TODO "Packages by dependency (owner 2026-11-13)".
 - Done: STUB `web/src/app/package/page.tsx` "Look inside": the SBV summary (count, people, first and last date) and the first-page preview are not shown until the backend session ships them.
 - Done: STUB `web/src/app/package/page.tsx` "Move into place": the physical move cannot be read. A SurrealDB specialist is designing the read (`docs/planning/workbench-review-20261122/PHYSICAL-HOME-LOOKUP.md`). Matt 08:42: one DB read should prove both moved and registered.
 - Proof: "Move into place" reads placement-status?verify=head (9c1d75938). "Look inside" reads the package's SBV sms_summaries and the SBV first-page read-preview (this commit). Devbox tsc, eslint and smoke pass (158 aside). Not deployed.
+
+## Dead Superindex callers removed (found 2026-11-25 14:05 EST, removed 14:22–14:50, Claude Code · Opus 5.5)
+
+- [x] The Superindex app (`f12skzwshwp85b1k4lbgm0pp`, port `100.91.190.107:8765`) has been stopped since 2026-11-16 (dead 2026-11-17). These still call it, and fail at run time:
+  - Search API `server/core/retrieval_readers.py`: the `intake` leg (collection `IntakeCorpus`, a Weaviate name) and the `casebible` leg (`/chunks/search`). `GET /v1/context/retrieval-capabilities` reports both legs as "configured". Behind them: `retrieval_adapters.py` and `retrieval_casebible.py`, and the tests `test_context_retrieval_*.py`.
+  - Workbench relays: `modules/workbench/api/app/runtime/intake_containers.py` (`/api/intake/roots`, `/tree`, `/search`, `/containers`…; live: 503 "Intake container service is unavailable") and `runtime/datasets.py` (`/api/datasets/*`).
+  - Web screens built on them: `app/datasets/*` (8 files), `components/intake/use-intake-tree.ts` and `intake-source-package.tsx`, `components/read/context-search.tsx` and `read-search.tsx`, `components/sources/dataset-source-entry.tsx`.
+  - Settings on `propria-platform-api`: `CONTEXT_RETRIEVAL_INTAKE_URL`, `INTAKE_DISCOVERY_INDEX_URL`, `CONTEXT_RETRIEVAL_INTAKE_COLLECTION`, `CONTEXT_RETRIEVAL_INTAKE_VECTOR`, `CONTEXT_RETRIEVAL_INTAKE_KEY_FILE`, `CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION` (each appears twice in Coolify), and the same keys in `deploy/exec.yaml`.
+  - Matt 14:22: "Remove all of it". Done: code deleted in 141fa408e (swept into that commit), registrations d99571d39, settings da62d172f (+14 Coolify entries deleted), screens/clients/tests 860523f80; also the container marking-run reads, the n8n `wf-read-retrieval` flow and the Read search panel. API redeployed (deployment dkpdvlbxfktinvn9sz5qrqfk).
