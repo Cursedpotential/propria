@@ -77,7 +77,8 @@ class UnitySourceIndex:
             db.execute("SET memory_limit='512MB'")
             db.execute("SET threads=2")
             db.execute("SET temp_directory=''")
-            db.register("indexed_files", table.to_pyarrow_dataset())
+            db.register("candidate_rows", _candidate_rows(table.to_pyarrow_dataset(), sources))
+            db.execute("CREATE VIEW indexed_files AS SELECT DISTINCT * FROM candidate_rows")
             for source in sources:
                 observation = source["observation_id"]
                 if observation in result:
@@ -146,6 +147,47 @@ class UnitySourceIndex:
         if source.get("provider_version") and source["provider_version"] != row["object_version_id"]:
             raise HTTPException(409, "Indexed version differs from adopted source; review membership")
         return {**row, "resolution_basis": basis}
+
+
+def _candidate_rows(dataset, sources: list[dict]):
+    """The few index rows the batch's sources can match, read in one streamed pass over the needed columns only.
+
+    Loading the whole index (3.2 million rows, 727 MB of Parquet) and scanning it once per source killed the move step
+    under its 1 GiB cap (2026-11-25: "memory allocation of 31419433 bytes failed"). Here each source's key, location,
+    file ID or path suffix becomes one filter, the scan keeps only matching rows, and a second pass adds the intact twins
+    (``good_copy_sha1``) those rows name. ``_match`` and ``_intact_twin`` then query this small table unchanged.
+    """
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.dataset as pads
+
+    keys, locations, ids, suffixes = set(), set(), set(), set()
+    for source in sources:
+        parsed = urlsplit(source.get("source_locator") or "")
+        if source.get("source_occurrence_id"):
+            ids.add(source["source_occurrence_id"])
+        if parsed.scheme in ("b2", "s3"):
+            key = unquote(parsed.path).lstrip("/")
+            keys.add(key)
+            locations.add("b2:salem-data/" + key)
+        elif suffix := source.get("catalog_path") or "":
+            keys.add(suffix)
+            suffixes.add("/" + suffix)
+    columns = [*COLUMNS.split(", "), "provider"]
+    def text(values: set[str]):
+        return pa.array(sorted(values), pa.string())
+
+    wanted = (pads.field("key").isin(text(keys)) | pads.field("file_id").isin(text(ids))
+              | pads.field("original_location").isin(text(locations))
+              | pads.field("current_location").isin(text(locations)))
+    for suffix in sorted(suffixes):
+        wanted = wanted | pc.ends_with(pads.field("key"), pattern=suffix)
+    rows = dataset.to_table(columns=columns, filter=wanted, use_threads=False)
+    twins = sorted({sha for sha in rows.column("good_copy_sha1").to_pylist() if sha})
+    if twins:
+        rows = pa.concat_tables([rows, dataset.to_table(columns=columns, filter=pads.field("sha1").isin(text(set(twins))),
+                                                        use_threads=False)])
+    return rows
 
 
 def _intact_twin(db, where: str, row: dict, policy) -> dict:
