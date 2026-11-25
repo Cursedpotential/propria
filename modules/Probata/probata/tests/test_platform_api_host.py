@@ -53,15 +53,14 @@ def test_create_app_returns_plain_fastapi_with_native_routes() -> None:
         "/v1/ingest",
         "/v1/entities",
         "/v1/matters",
-        "/v1/context/retrieve",
     } <= paths
-    assert not ({"/v1/evidence/import", "/v1/ingest/path", "/v1/knowledge/reindex", "/agents", "/mcp"} & paths)
+    assert not ({"/v1/context/retrieve", "/v1/context/retrieval-capabilities", "/v1/evidence/import", "/v1/ingest/path", "/v1/knowledge/reindex", "/agents", "/mcp"} & paths)
 
 
 def test_no_route_requires_a_credential() -> None:
     client = TestClient(create_app())
     assert client.get("/health").json() == {"status": "ok"}
-    assert client.get("/v1/context/retrieval-capabilities").status_code != 401
+    assert client.get("/v1/runs").status_code != 401
 
 
 def test_evidence_search_answers_with_a_clear_not_enabled_error() -> None:

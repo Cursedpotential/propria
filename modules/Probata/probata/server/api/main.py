@@ -53,7 +53,6 @@ def create_app() -> FastAPI:
         return _evidence_search_not_enabled()
 
     from server.api.case_management_routes import register_case_management_routes
-    from server.api.context_retrieval_routes import register_context_retrieval_routes
     from server.api.entity_routes import register_entity_routes
     from server.api.ingest_routes import register_ingest_routes
     from server.api.inspect_routes import register_inspect_routes
@@ -66,7 +65,6 @@ def create_app() -> FastAPI:
     register_ingest_routes(app)
     register_entity_routes(app)
     register_case_management_routes(app)
-    register_context_retrieval_routes(app)
     register_knowledge_reconcile_routes(app)
     app.include_router(repair_router)
 
