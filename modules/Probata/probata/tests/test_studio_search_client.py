@@ -28,6 +28,7 @@ def test_quality_and_copies_never_leave_the_process(monkeypatch):
 
     client._quality = quality
     client._copies = lambda sha1, md5, limit, include_bad: {"items": [{"key": "x"}], "omitted_bad": 0}
+    assert client._search_module() == (client._copies, quality)  # once set, never re-imported
     keys = [f"k{i}" for i in range(catalog.QUALITY_BATCH + 10)]
     answer = client.quality(keys)
     assert [n for _b, n in batches] == [catalog.QUALITY_BATCH, 10]

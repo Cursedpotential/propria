@@ -93,12 +93,11 @@ class StudioMount:
             from server.studio.home import home_writer
 
             # The kit's search client answers in this process (Matt 2026-11-25 00:02: previews took seconds because
-            # each copy-quality lookup went out through the public front door and back). Built once now, so a
-            # missing search module fails the mount loudly. Claude Code · Opus 5.5 · 2026-11-25.
+            # each copy-quality lookup went out through the public front door and back). It imports the search module
+            # on first use: the Workbench API's package is on sys.path only after this mount. Claude Code · Opus 5.5.
             from propria_containerkit.catalog import use_search_client
             from server.studio.search_client import InProcessSearchClient
 
-            InProcessSearchClient()
             use_search_client(InProcessSearchClient)
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)

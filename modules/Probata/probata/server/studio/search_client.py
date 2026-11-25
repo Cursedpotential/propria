@@ -22,19 +22,25 @@ class InProcessSearchClient(WorkbenchSearchClient):
     """``WorkbenchSearchClient`` whose ``quality`` and ``copies_answer`` call the search module in this process."""
 
     def __init__(self, **kwargs: Any):
-        # The search module is imported here so a missing Workbench API package fails at mount, loudly.
-        from app.service.search_copies import copies_sync, quality_by_key_sync
-
         super().__init__(**kwargs)
-        self._copies, self._quality = copies_sync, quality_by_key_sync
+        self._copies = self._quality = None
+
+    def _search_module(self):
+        """The search module's functions, imported on first use: the Workbench API's ``app`` package is put on
+        ``sys.path`` after Container Studio mounts (``server/api/main.py``). A missing one raises ImportError."""
+        if self._quality is None:
+            from app.service.search_copies import copies_sync, quality_by_key_sync
+            self._copies, self._quality = copies_sync, quality_by_key_sync
+        return self._copies, self._quality
 
     def quality(self, keys: list[str], bucket: str | None = None) -> dict[str, dict]:
         """Copy quality of these B2 keys, keyed by key (absent: not in Unity's index). Raises RuntimeError."""
         bucket = bucket or os.environ.get("CS_SOURCE_BUCKET") or DEFAULT_BUCKET
         keys = sorted(set(keys))
         out: dict[str, dict] = {}
+        _copies, quality = self._search_module()
         for start in range(0, len(keys), QUALITY_BATCH):
-            for row in self._quality(bucket, keys[start:start + QUALITY_BATCH]):
+            for row in quality(bucket, keys[start:start + QUALITY_BATCH]):
                 out[row["key"]] = {k: row.get(k) for k in QUALITY_FIELDS}
         return out
 
@@ -43,5 +49,6 @@ class InProcessSearchClient(WorkbenchSearchClient):
         """The ``/v1/search/copies`` answer for one content, computed in this process."""
         if not sha1 and not md5:
             raise ValueError("Pass sha1 or md5")
-        answer = self._copies(sha1, md5, limit, include_bad)
+        copies, _quality = self._search_module()
+        answer = copies(sha1, md5, limit, include_bad)
         return {**answer, "count": len(answer["items"])}
