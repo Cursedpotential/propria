@@ -338,7 +338,10 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
         raise SystemExit(
             "the table changed while the listing ran (another writer); nothing written"
         )
-    result = con.execute(f"SELECT {cols} FROM stamped")
+    # Written in key order: each file and row group then holds one narrow key range, so the per-file and per-row-group
+    # min/max statistics let a reader that looks up a key skip everything else (Container Studio's source lookup read
+    # all 3.2 million rows of the unordered table and ran out of memory, 2026-11-25).
+    result = con.execute(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
     # DuckDB 1.x calls the streaming reader fetch_record_batch; 2.x (the worker image) calls it to_arrow_reader.
     stream = getattr(result, "fetch_record_batch", None) or result.to_arrow_reader
     reader = stream(100_000)
