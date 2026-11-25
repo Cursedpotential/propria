@@ -10,6 +10,9 @@ Columns added to every files row (all providers):
                   NULL means no check found anything: unchecked, NOT proven good.
   quality_basis   which record said so.
   good_copy_sha1  for a scrambled copy whose survey found an intact twin (same name and size, intact head): its sha1.
+                  Otherwise, for a scrambled or zero-filled copy: the one good content (no bad mark, sha1 known) that
+                  shares its file name and size, when exactly one exists (Matt 2026-11-24 16:05: "I need. One good
+                  fucking copy."). Several different good contents of that name and size = left empty, never guessed.
 Precedence: empty > scrambled > zero_filled (unless verified_good) > scrambled_suspect > verified_good.
 Matching is by content (sha1 + size; md5 + size for zero-filled), so renames and moves never lose a mark.
 
@@ -143,11 +146,29 @@ def stamp_sql(src):
 
 def stamp(con, src, out, log=print):
     """Create table *out* = *src* with quality columns; refuse when the row count changed; print counts."""
-    con.execute(f"CREATE OR REPLACE TABLE {out} AS {stamp_sql(src)}")
+    con.execute(f"CREATE OR REPLACE TABLE {out}_q AS {stamp_sql(src)}")
+    # The one good copy of a damaged file without a surveyed twin: same file name and size, exactly one good content.
+    con.execute(f"""CREATE OR REPLACE TABLE q_good_by_name AS
+      SELECT regexp_extract("key", '[^/]+$') fname, size, min(lower(sha1)) sha1 FROM {out}_q
+      WHERE (copy_quality IS NULL OR copy_quality = 'verified_good') AND sha1 IS NOT NULL AND size > 0
+      GROUP BY 1, 2 HAVING count(DISTINCT lower(sha1)) = 1""")
+    con.execute(f"""CREATE OR REPLACE TABLE {out} AS
+      SELECT t.* EXCLUDE (good_copy_sha1, quality_basis),
+             CASE WHEN t.good_copy_sha1 IS NULL AND g.sha1 IS NOT NULL AND t.copy_quality IN ('scrambled', 'zero_filled')
+                  THEN t.quality_basis || '; good copy by same file name and size' ELSE t.quality_basis END quality_basis,
+             CASE WHEN t.copy_quality IN ('scrambled', 'zero_filled') THEN coalesce(t.good_copy_sha1, g.sha1)
+                  ELSE t.good_copy_sha1 END good_copy_sha1
+      FROM {out}_q t LEFT JOIN q_good_by_name g
+        ON t.copy_quality IN ('scrambled', 'zero_filled') AND g.size = t.size
+       AND g.fname = regexp_extract(t."key", '[^/]+$')""")
+    con.execute(f"DROP TABLE {out}_q")
     a = con.execute(f"SELECT count(*) FROM {src}").fetchone()[0]
     b = con.execute(f"SELECT count(*) FROM {out}").fetchone()[0]
     if a != b:
         raise SystemExit(f"quality stamp changed the row count {a} -> {b}; nothing written")
+    for r in con.execute(f"SELECT copy_quality, count(*), count(good_copy_sha1) FROM {out} "
+                         "WHERE copy_quality IN ('scrambled', 'zero_filled') GROUP BY 1").fetchall():
+        log(f"   {r[0]}: {r[1]} rows, {r[2]} with a good copy")
     log("copy_quality by provider:")
     for r in con.execute(f"SELECT provider, coalesce(copy_quality, '(unchecked)'), count(*), sum(size) FROM {out} "
                          "GROUP BY ALL ORDER BY 1, 3 DESC").fetchall():
