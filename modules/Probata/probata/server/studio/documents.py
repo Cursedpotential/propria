@@ -78,8 +78,10 @@ def register_documents(app: FastAPI, studio: Any) -> None:
 
     if documents_router is not None and studio.workspace is not None:
         roots = {str(k): Path(v).expanduser().resolve() for k, v in configured_roots(os.environ).items()}
+        # The kit app's copy-quality gate (Matt 2026-11-24 16:05: candidates never list a bad copy).
         app.include_router(documents_router(workspace, operation_prefix="v1_studio", roots=roots,
-                                            prefixes=superindex_prefixes, decoder=decode_conversation),
+                                            prefixes=superindex_prefixes, decoder=decode_conversation,
+                                            gate=getattr(getattr(studio.app, "state", None), "copy_quality_gate", None)),
                            prefix=V1_STUDIO)
 
     @app.get(f"{V1_STUDIO}/openapi.json", include_in_schema=False)

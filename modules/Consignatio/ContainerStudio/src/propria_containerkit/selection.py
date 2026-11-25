@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
-from typing import Mapping
+from typing import Callable, Mapping
 
 from .membership import (
     DEPENDENT_FOLDERS,
@@ -30,6 +30,9 @@ from .membership import (
     _STEM_SEPARATORS,
     _archive_stem,
 )
+
+# Folder-relative paths -> (those Unity marks excluded, counts): ``quality.CopyQualityGate.paths`` bound to one folder.
+Hide = Callable[[list[str]], tuple[set[str], dict]]
 
 MAX_ITEMS = 100          # items in one package block
 LIST_LIMIT = 2000        # files returned for display by ``expand``; the count is always complete
@@ -138,7 +141,7 @@ def _common_folder(paths: list[str]) -> str:
 
 
 def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool = False,
-           list_limit: int = LIST_LIMIT) -> dict:
+           list_limit: int = LIST_LIMIT, hide: Callable[[str, list[str]], tuple[set[str], dict]] | None = None) -> dict:
     """What one package block made from ``items`` holds: the selected files and folders, and their dependents.
 
     Inputs: the authorized roots and ``items`` ``[{"root_id", "path"}]`` (a path inside a root, not the root itself).
@@ -148,7 +151,9 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
     ``folder`` is the deepest folder holding everything (root-relative), ``include`` the paths under it that the
     package takes whole, ``files`` the first ``list_limit`` files ``{path, size, dependent}`` (``path`` relative to
     ``folder``; ``dependent`` True for a file that came in because the selection depends on it), ``file_count`` and
-    ``bytes`` over every file, and ``include_hidden``. Raises MembershipError 422 for an empty, mixed-root or out-of-root selection and 404 for
+    ``bytes`` over every file, and ``include_hidden``. With ``hide`` (``CopyQualityGate.paths``: root ID and
+    root-relative paths in, excluded paths and counts out) files Unity marks excluded are left out and counted in
+    ``excluded_bad_copies`` (Matt 2026-11-24 16:05: bad copies are never offered). Raises MembershipError 422 for an empty, mixed-root or out-of-root selection and 404 for
     a path that does not exist. Reads names and sizes only; writes nothing.
     """
     from .api import resolve_scoped
@@ -198,10 +203,11 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
             own = any(rel == s or rel.startswith(s + "/") for s in chosen)
             files.append({"path": inside, "size": size, "dependent": not own})
 
+    listed: list[tuple[str, int]] = []
     for path in wanted:
         local = base.joinpath(*path.split("/"))
         if local.is_file():
-            note(path, local.stat().st_size)
+            listed.append((path, local.stat().st_size))
             continue
         for directory, dirs, names in os.walk(local, followlinks=False):
             if not include_hidden:
@@ -214,20 +220,27 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
                 full = Path(directory) / name
                 if full.is_symlink():
                     continue
-                note(f"{here}/{name}", full.stat().st_size)
-    return {"root_id": root_id, "folder": folder,
+                listed.append((f"{here}/{name}", full.stat().st_size))
+    gone, excluded = hide(root_id, [rel for rel, _ in listed]) if hide else (set(), None)
+    for rel, size in listed:
+        if rel not in gone:
+            note(rel, size)
+    return {"root_id": root_id, "folder": folder, "excluded_bad_copies": excluded,
             "include": [p[len(folder) + 1:] if folder else p for p in wanted],
             "items": [{"root_id": root_id, "path": s} for s in chosen],
             "files": files, "file_count": count, "bytes": total, "truncated": count > len(files),
             "include_hidden": include_hidden}
 
 
-def enumerate_expansion(ws, roots: Mapping[str, Path], expanded: dict, *, actor: str, request_key: str) -> dict:
+def enumerate_expansion(ws, roots: Mapping[str, Path], expanded: dict, *, actor: str, request_key: str,
+                        hide: Hide | None = None) -> dict:
     """Record an expansion's files as one saved enumeration and return its page header (``enumeration_id``, ``count``).
 
     Uses ``MembershipEnumeration.enumerate`` on ``expanded["folder"]`` with ``include`` set, so only the package's
     paths are listed and every row's ``path`` is relative to that one folder. The same ``request_key`` gives the same
-    enumeration back. Effects: ``cs_meta`` and ``cs_occurrence`` rows only (listing metadata; no file is read).
+    enumeration back. ``hide`` (folder-relative paths) leaves out the same bad copies ``expand`` left out, so the
+    saved listing matches the expansion's count. Effects: ``cs_meta`` and ``cs_occurrence`` rows only (listing
+    metadata; no file is read).
     """
     from .membership_enumeration import MembershipEnumeration
 
@@ -236,7 +249,7 @@ def enumerate_expansion(ws, roots: Mapping[str, Path], expanded: dict, *, actor:
     request = {"request_key": request_key, "root_id": expanded["root_id"], "subpath": expanded["folder"],
                "scope": "recursive", "include_hidden": bool(expanded.get("include_hidden")),
                "include": list(expanded["include"])}
-    return MembershipEnumeration(ws).enumerate(request, folder, actor=actor)
+    return MembershipEnumeration(ws).enumerate(request, folder, actor=actor, hide=hide)
 
 
 def enumeration_files(ws, enumeration_id: str) -> list[dict]:

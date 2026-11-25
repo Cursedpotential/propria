@@ -318,8 +318,11 @@ class RenameRequest(Command):
 
 
 def membership_router(available, config, roots, home_writer=None, volumes=None, *,
-                      source_resolver=None, package_types=None) -> APIRouter:
+                      source_resolver=None, package_types=None, gate=None) -> APIRouter:
     """Build in-process membership routes on the existing workspace.
+
+``gate`` (2026-11-24): returns the app's ``quality.CopyQualityGate``; selection expansion, saved enumerations and
+``/vault/locate`` leave out or refuse files Unity marks excluded (Matt 2026-11-24 16:05). None checks nothing.
 
 ``package_types`` (2026-11-21): a ``package_types.PackageTypes`` over the host's format registry; it lists the
 package types (``GET /api/package-types``) and checks the type Matt chooses at approval.
@@ -423,6 +426,31 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         return SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
                                retired_prefixes=retired_key_prefixes())
 
+    def root_hide():
+        """``CopyQualityGate.paths`` (root ID, root-relative paths) with a failed lookup as a 502 MembershipError."""
+        if gate is None:
+            return None
+        from .quality import CopyQualityUnavailable
+
+        def hide(root_id: str, paths: list[str]):
+            try:
+                return gate().paths(root_id, paths)
+            except CopyQualityUnavailable as exc:
+                raise MembershipError("copy_quality_unavailable", str(exc), 502) from None
+        return hide
+
+    def folder_hide(root_id: str, folder: str):
+        """``root_hide`` for paths relative to ``folder`` inside ``root_id`` (what an enumeration records)."""
+        inner = root_hide()
+        if inner is None:
+            return None
+        lead = folder.strip("/") + "/" if folder.strip("/") else ""
+
+        def hide(paths: list[str]):
+            gone, summary = inner(root_id, [lead + p for p in paths])
+            return {g[len(lead):] for g in gone}, summary
+        return hide
+
     @router.get("/package-types", tags=["proposals"])
     def list_package_types():
         """The package types Matt can assign: the format registry's IDs, read from the file now (read-only).
@@ -452,6 +480,14 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         root_id, local, rel = hit
         if not local.exists():
             raise HTTPException(404, "Nothing is at this key now")
+        if gate is not None and local.is_file():
+            from .quality import CopyQualityUnavailable
+            try:
+                row = gate().excluded_path(root_id, rel)
+            except CopyQualityUnavailable as exc:
+                raise HTTPException(502, str(exc)) from None
+            if row is not None:  # Matt 2026-11-24 16:05: a bad copy is never offered for packaging
+                raise HTTPException(409, f"This copy is {row['copy_quality']}; Container Studio keeps bad copies out")
         return {"root_id": root_id, "path": rel, "kind": "directory" if local.is_dir() else "file"}
 
     @router.post("/selections/expand", tags=["proposals"])
@@ -463,7 +499,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         2026-11-21.
         """
         from .selection import expand
-        return invoke(expand, roots, [item.model_dump() for item in body.items])
+        return invoke(expand, roots, [item.model_dump() for item in body.items], hide=root_hide())
 
     def expand_blocks(request: dict, subject: str) -> dict:
         """Turn each selection block of a block proposal into its stored shape before it is recorded.
@@ -479,8 +515,9 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             if block.get("block") != "selection":
                 out.append(block)
                 continue
-            expanded = expand(roots, block["items"])
+            expanded = expand(roots, block["items"], hide=root_hide())
             listed = enumerate_expansion(available(), roots, expanded, actor=subject,
+                                         hide=folder_hide(expanded["root_id"], expanded["folder"]),
                                          request_key=f"{request['request_key']}:selection:{index}")
             # Every file the expansion found must be on the saved listing, or the package would silently lack some.
             found = len(enumeration_files(available(), listed["enumeration_id"]))
@@ -505,12 +542,13 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         from .api import resolve_scoped
         from .membership_enumeration import MembershipEnumeration
         try:
-            _, _, folder = resolve_scoped(roots, body.root_id, body.subpath)
+            root_id, sub, folder = resolve_scoped(roots, body.root_id, body.subpath)
         except (PermissionError, ValueError) as exc:
             raise HTTPException(403, str(exc)) from exc
         if not folder.is_dir():
             raise HTTPException(404, "Source directory is unavailable")
-        return invoke(MembershipEnumeration(available()).enumerate, body.model_dump(), folder, actor=actor(request))
+        return invoke(MembershipEnumeration(available()).enumerate, body.model_dump(), folder, actor=actor(request),
+                      hide=folder_hide(root_id, sub))
 
     @router.get("/membership/enumerations/{enumeration_id}")
     def enumeration_page(enumeration_id: str, after: str = "", limit: int = Query(250, ge=1, le=1000)):

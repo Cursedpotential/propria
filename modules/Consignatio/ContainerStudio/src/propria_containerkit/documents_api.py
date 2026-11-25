@@ -38,13 +38,16 @@ def error(status: int, code: str, message: str) -> JSONResponse:
 
 def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                      roots: Mapping[str, FsPath] | None = None, prefixes: Callable[[], Mapping[str, str]] | None = None,
-                     decoder: Callable | None = None) -> APIRouter:
+                     decoder: Callable | None = None, gate: Callable | None = None) -> APIRouter:
     """Build the document read routes over a workspace accessor.
 
     Inputs: ``workspace`` returns the connected SurrealWorkspace (or raises the host's own 503);
     ``operation_prefix`` keeps operationIds unique per mount (``studio`` for the kit, ``v1_studio`` for the
     Platform API); ``roots``/``prefixes`` locate package files on the read-only vault mount; ``decoder`` is the
-    host's conversation decoder for the turns route (None: that route answers 501). Output: an APIRouter with five
+    host's conversation decoder for the turns route (None: that route answers 501); ``gate`` returns the kit app's
+    ``quality.CopyQualityGate`` (2026-11-24): a candidate package's members leave out files Unity marks excluded
+    (Matt 2026-11-24 16:05), counted in ``excluded_bad_copies``; adopted packages are answered as stored (what a
+    package does about a bad member is Matt's open decision). Output: an APIRouter with five
     GET document routes and four GET candidate routes; the caller chooses the prefix. Effects: none until called; every route is read-only and runs its
     work in a worker thread.
     """
@@ -205,8 +208,16 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
         404 when no candidate package has that ID. Read-only; detects nothing.
         """
         found = await run("candidate_package_document", candidate_package_id, member_limit=member_limit)
-        return (error(404, "candidate_not_found", f"No candidate package {candidate_package_id}")
-                if found is None else found)
+        if found is None:
+            return error(404, "candidate_not_found", f"No candidate package {candidate_package_id}")
+        if gate is None or not isinstance(found, dict):
+            return found
+        from .quality import CopyQualityUnavailable
+        try:
+            kept, summary = await asyncio.to_thread(gate().members, list(found.get("members") or []))
+        except CopyQualityUnavailable as exc:
+            return error(502, "copy_quality_unavailable", str(exc))
+        return {**found, "members": kept, "excluded_bad_copies": summary}
 
     @router.get("/documents/packages/{package_id}/turns", response_model=PackageTurns, responses=ERRORS,
                 operation_id=f"{operation_prefix}_get_package_turns", summary="Read a package's conversation turns")

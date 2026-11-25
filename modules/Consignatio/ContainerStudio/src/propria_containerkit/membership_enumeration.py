@@ -13,7 +13,7 @@ class MembershipEnumeration(MembershipStore):
     """Store bounded listing pages in existing Studio observations and metadata."""
 
     @serialized
-    def enumerate(self, request: dict, folder: Path, *, actor: str) -> dict:
+    def enumerate(self, request: dict, folder: Path, *, actor: str, hide=None) -> dict:
         """List a declared direct/recursive scope completely, recording every inaccessible entry.
 
 Input folder must already pass the app's authorized-root resolver. Output: stable
@@ -21,6 +21,8 @@ enumeration header and first page. Effects: metadata only; no content reads or m
 Optional ``include`` (paths relative to ``folder``; ``selection.enumerate_expansion``, 2026-11-21): only entries
 equal to or under one of them are recorded, and only folders on the way to them are entered, so a package made
 from a selection lists exactly its files with paths relative to one folder.
+Optional ``hide`` (folder-relative file paths -> (excluded paths, counts); ``quality.CopyQualityGate``): files Unity
+marks excluded are never recorded, and the header counts them in ``excluded_bad_copies`` (Matt 2026-11-24 16:05).
 """
         key = request.get("request_key")
         if not key or not actor:
@@ -48,6 +50,26 @@ from a selection lists exactly its files with paths relative to one folder.
             return inside, inside or any(p.startswith(relative + "/") for p in include)
 
         stack, pending, errors, count = [folder], [], [], 0
+        excluded = {"checked": 0, "excluded": 0, "by_quality": {}, "with_good_copy": 0} if hide else None
+
+        def flush() -> None:
+            """Write the pending rows, minus the files ``hide`` marks excluded."""
+            nonlocal pending, count
+            files = [row["path"] for _oid, row in pending if row["kind"] == "file"]
+            if hide is not None and files:
+                gone, summary = hide(files)
+                for field in ("checked", "excluded", "with_good_copy"):
+                    excluded[field] += summary.get(field, 0)
+                for quality, n in summary.get("by_quality", {}).items():
+                    excluded["by_quality"][quality] = excluded["by_quality"].get(quality, 0) + n
+                if summary.get("error"):
+                    excluded["error"] = summary["error"]
+                kept = [(oid, row) for oid, row in pending if not (row["kind"] == "file" and row["path"] in gone)]
+                count -= len(pending) - len(kept)
+                pending = kept
+            if pending:
+                self.ws._write_many("cs_occurrence", pending)
+            pending = []
         while stack:
             directory = stack.pop()
             try:
@@ -86,16 +108,15 @@ from a selection lists exactly its files with paths relative to one folder.
                         pending.append((oid, row))
                         count += 1
                         if len(pending) >= 500:
-                            self.ws._write_many("cs_occurrence", pending)
-                            pending = []
+                            flush()
                         if kind == "directory" and request["scope"] == "recursive":
                             stack.append(path)
             except OSError as exc:
                 errors.append({"path": directory.relative_to(folder).as_posix(),
                                "code": "listing_failed", "message": str(exc)})
-        if pending:
-            self.ws._write_many("cs_occurrence", pending)
+        flush()
         header.update(state="complete" if not errors else "partial", entry_count=count,
+                      excluded_bad_copies=excluded,
                       coverage="complete" if not errors else "partial", findings=errors, completed_at=utcnow())
         self.ws._write("cs_meta", eid, header)
         return self.page_enumeration(eid)
@@ -118,5 +139,6 @@ from a selection lists exactly its files with paths relative to one folder.
         return {"enumeration_id": enumeration_id, "scope": header["scope"], "state": header["state"],
                 "coverage": header.get("coverage", "incomplete"), "count": header.get("entry_count", 0),
                 "observation_basis": header["observation_basis"], "findings": header.get("findings", []),
+                "excluded_bad_copies": header.get("excluded_bad_copies"),
                 "entries": entries, "source_files_modified": False,
                 "next_cursor": prefix + entries[-1]["unit_id"] if len(rows) > limit else None}
