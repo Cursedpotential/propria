@@ -66,8 +66,8 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
     mutationFn: () => proposalApi.approve(proposal!.proposal_id, approvalBody(proposal!, NO_EDITS)),
     onSuccess: () => { void client.invalidateQueries({ queryKey: PROPOSALS_KEY }); },
   });
-  const [processKey] = useState(newRequestKey);
-  const process = useMutation({ mutationFn: () => startPackageProcess(packageId, processKey), onSuccess: receipt => setWorkflow(receipt.workflow_id) });
+  /* Every press is a new run; a new run clears this package's older open run itself (engine packageprocess replace.go). */
+  const process = useMutation({ mutationFn: () => startPackageProcess(packageId, newRequestKey()), onSuccess: receipt => setWorkflow(receipt.workflow_id) });
   const verifiedSMS = (fileKey: string) => run.data?.package_id === packageId && run.data.members.some(member =>
     member.file_key === fileKey && member.detected_format === "smsbackuprestore_sms_xml" && member.verify_result === "verified");
   const interruptedRefresh = pendingRun?.restartable?.find(item => isSMSMetadataRefresh(item) && verifiedSMS(item.file_key));
@@ -100,6 +100,8 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
       <button type="button" className="pw-button" onClick={() => { void proposals.refetch(); void view.refetch(); void pending.refetch(); }}>Try again</button></Failed>;
   } else if (proposal && (proposal.state === "failed" || proposal.state === "rejected" || (proposal.state === "approving" && proposalFailure))) {
     body = <Failed what={proposal.state === "rejected" ? "You turned this package down." : `Adding it to ${containerName} failed. ${proposalFailure ?? ""}`}>
+      {proposal.state !== "rejected" && <button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Try again"}</button>}
+      {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
       <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>Open the proposal</AppLink></Failed>;
   } else if (proposal?.state === "pending") {
     body = <div className="pk-next">
@@ -113,7 +115,8 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
     body = <div className="pk-next"><p className="pk-sentence">Adding it to {containerName}{since(proposalRun.data?.pending[0]?.last_started_at)}.</p></div>;
   } else if (runFailed) {
     body = <Failed what={`Processing stopped. ${run.error?.message ?? run.data?.error ?? ""}`}>
-      <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>Process it again</button></Failed>;
+      <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>{process.isPending ? "Starting…" : "Process it again"}</button>
+      {process.isError && <p className="pk-bad" role="alert">{process.error.message}</p>}</Failed>;
   } else if (pause?.pause === "P2" && pause.plan_ref) {
     body = <div className="pk-next">
       <p className="pk-sentence">Check the chunks. Waiting for you since {readableTime(pause.waiting_since)}.</p>
