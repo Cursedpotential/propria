@@ -812,3 +812,7 @@ Matt, verbatim: "I'm gonna go ahead and just create this package with a generic 
   - Web screens built on them: `app/datasets/*` (8 files), `components/intake/use-intake-tree.ts` and `intake-source-package.tsx`, `components/read/context-search.tsx` and `read-search.tsx`, `components/sources/dataset-source-entry.tsx`.
   - Settings on `propria-platform-api`: `CONTEXT_RETRIEVAL_INTAKE_URL`, `INTAKE_DISCOVERY_INDEX_URL`, `CONTEXT_RETRIEVAL_INTAKE_COLLECTION`, `CONTEXT_RETRIEVAL_INTAKE_VECTOR`, `CONTEXT_RETRIEVAL_INTAKE_KEY_FILE`, `CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION` (each appears twice in Coolify), and the same keys in `deploy/exec.yaml`.
   - Waiting on Matt: remove the screens with the code, or keep the search screen for a SurrealDB search leg (not built yet).
+
+## Rename copy-quality (Matt 2026-11-25 14:27 EST)
+
+- [ ] Matt, verbatim: "quality_copy is the most ai slop bull shit file/table name ever" / "just fyi". The name `copy_quality` (registry `modules/Probata/probata/registry/copy_quality.yaml`, env `COPY_QUALITY_REGISTRY_FILE`, catalog fields `copy_quality`/`quality_basis`, `propria_containerkit/quality.py`) needs a plain name. Queued; ask Matt for the word before renaming.
