@@ -28,6 +28,9 @@ This note reconciles that proposal with the governing specification: the origina
 | 23:48 | Two messages in the same second colliding: "Pretty unlikely." | Ignored. |
 | 23:48 | "The role should be included. That's going to come in handy for the triangulation and alienation ... but maybe not the same graph." | A person's role is recorded, not used as the key. Which graph holds it is open. |
 
+| 23:52 | "I feel like we will have other graphs too." On a people graph separate from the message graph (who is who to whom, with dates, who passed what to whom; the handoff's information paths): "i like it". | A people graph is planned, separate from the message graph. More graphs are expected; none designed yet. |
+| 23:57 | "yea add" to six missing first-pass definitions. | Added to the definition pack (`ai-chat.pack.json`, version 0.4.0) and to the staged seed file. Not applied. "A message passed through a third party" was not on his list and was not added. |
+
 His correction, 22:54: stitching a conversation across apps by time is not new. It is the merged time-ordered view he ruled at 13:24.
 
 ## 3. The two passes
