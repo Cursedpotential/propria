@@ -77,6 +77,12 @@ Review chat closed the batch investigation and directed the repair to the existi
 - `b138e0142` puts **Detect again** beside the exact stale verified SMS review. It uses the existing `metadata-decision` and `restart` handlers. The client checks the live package, file and revision, and resumes an interrupted restart only for a rejection from this action. The VPS Workbench production build passed. The release owner received the API/Workbench-only release request. The verifier worker already runs the SMS proposal generator.
 - Coolify API/Workbench release `ymppdmnfaug9mmqaisdt0n71` finished at 03:09:33 UTC from `b138e0142`. A signed-in Edge session navigated **Activity → Waiting on you → Review metadata** and showed the enabled **Detect again** button next to `sms-20251102230302.xml` in the exact pending run. The review remained at P1 and a live status read returned the original verified 9,841-record draft. The tab was left open for Matt. The button was not pressed. Review chat received the result and the bridge task completed.
 
+## Selected SMS source links
+
+- The owner confirmed the existing workflow and whole-thread selection. For SMS, Analysis receives raw records and adjusted message rows for those selections. Brain does not run on this path.
+- `16c6be998` removes the record-SHA requirement from original links in Messages and selected SBV. Both link builders use the existing pinned source and record position. The shared original reader is unchanged. The selected writer now accepts the verified backup's supported SMS 1.6 generation.
+- Platform API release `59wt373h3qumxpmkstt6ixqr` and worker release `jafg4q0nrrn7gwvw7pbrppoh` completed at 05:57 UTC. Both live containers imported the corrected code. The same 9,841-record verified draft remains at P1 revision 1, and Messages returned zero rows. No whole thread has been selected and no real published SMS original link has been exercised.
+
 ## Resume
 
 1. After Matt chooses **Detect again**, verify the same run gets a new P1 proposal and retains its verified generation. Keep the draft in place while Matt confirms the device and commits the exact generation as current.
