@@ -13,8 +13,8 @@ SELECT id, occurred_at, body, platform, kind,
     thread.selection.anchor AS source_anchor,
     thread.selection.decided_value.v AS selection,
     fn::sbr_label([sender]) AS sender,
-    (SELECT record_sha256, kept_in FROM $parent.sms_records) AS sms_raw,
-    (SELECT record_sha256, kept_in FROM $parent.mms_records) AS mms_raw,
+    (SELECT kept_in FROM $parent.sms_records) AS sms_raw,
+    (SELECT kept_in FROM $parent.mms_records) AS mms_raw,
     (SELECT package_id, occurrence_id, version_id, generation, context_ordinal, source_pos,
         b2_version_id, byte_start, byte_end, record_sha256
         FROM array::concat($parent.facebook_messenger_json_records ?? [],
@@ -32,14 +32,9 @@ ORDER BY occurred_at ASC, id ASC LIMIT $limit START $offset;
 """
 
 
-def original_record_url(
-    ordinal: int, coordinates: Mapping[str, str], *, sha256: str | None = None,
-) -> str:
+def original_record_url(ordinal: int, coordinates: Mapping[str, str]) -> str:
     """Use the version-pinned original reader shared with the SBV Analysis copy."""
-    pins = dict(coordinates)
-    if sha256:
-        pins["sha256"] = sha256
-    return f"/api/context-reader/records/{ordinal}/original?{urlencode(pins)}"
+    return f"/api/context-reader/records/{ordinal}/original?{urlencode(coordinates)}"
 
 
 def _phone_sources(row: Mapping) -> Iterator[dict]:
@@ -62,9 +57,9 @@ def _phone_sources(row: Mapping) -> Iterator[dict]:
             for occurrence in kept.get("occurrences") or []:
                 ordinal = occurrence.get("context_ordinal")
                 position = occurrence.get("source_pos")
-                if type(ordinal) is int and position == f"element:{ordinal}" and raw.get("record_sha256"):
+                if type(ordinal) is int and position == f"element:{ordinal}":
                     yield {
-                        "url": original_record_url(ordinal, pins, sha256=raw["record_sha256"]),
+                        "url": original_record_url(ordinal, pins),
                         "position": position,
                         "byte_start": None,
                         "byte_end": None,

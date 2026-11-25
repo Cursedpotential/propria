@@ -20,7 +20,10 @@ import httpx
 from temporalio.exceptions import ApplicationError
 
 CONVERSATION_KEY_RULE = "07-B0 fn::sbr_conversation_key"
-SMS_PARSERS = {"sbv_streaming:smsbackuprestore_sms_xml", "sbv_streaming:smsbackuprestore_xml"}
+SMS_PARSERS = {
+    "sbv_streaming:smsbackuprestore_sms_xml": {"1.5.0", "1.6.0"},
+    "sbv_streaming:smsbackuprestore_xml": {"1.5.0"},
+}
 SMS_FIELDS = frozenset(
     "protocol address date date_sent type subject body toa sc_toa service_center read status locked "
     "sub_id readable_date contact_name s_chat".split()
@@ -251,8 +254,8 @@ async def _pages(client: httpx.AsyncClient, selection: Selection) -> AsyncIterat
             and source.get("occurrence_id") == selection.occurrence and source.get("version_id") == selection.version
             and source.get("provider_version_id") == selection.b2_version and source.get("source_kind") == "human_messaging"
             and generation.get("generation_id") == selection.generation
-            and generation.get("parser_id") in SMS_PARSERS and generation.get("parser_version") == "1.5.0",
-            "Pinned Intake generation does not match the selected native SBV v1.5.0 SMS/MMS source",
+            and generation.get("parser_version") in SMS_PARSERS.get(generation.get("parser_id"), ()),
+            "Pinned Intake generation does not match the selected native SBV SMS/MMS source",
         )
         items = envelope.get("items")
         _require(isinstance(items, list), "Pinned Intake generation page lacks native items")

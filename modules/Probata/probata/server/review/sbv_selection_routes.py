@@ -337,7 +337,7 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                      r" AND $part.text != NONE).map(|$part| $part.text), '\n')"),
                 ):
                     results.append(_analysis_rows(await store.query(
-                        f"SELECT address, date, {box} AS box, kept_in, message.id AS message_id, record_sha256, "
+                        f"SELECT address, date, {box} AS box, kept_in, message.id AS message_id, "
                         f"IF message.id != NONE {{ message.body }} ELSE {{ {native_text} }} AS text "
                         f"FROM {table} WHERE device = $device AND conversation_key = $conversation "
                         "AND kept_in.*.generation_key CONTAINS $key ORDER BY id LIMIT 201;",
@@ -372,10 +372,8 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                             "ordinal": ordinal,
                             "source_pos": position,
                         }
-                        sha = row.get("record_sha256")
-                        if (type(ordinal) is int and ordinal > 0 and position == f"element:{ordinal}"
-                                and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha)):
-                            record["original_url"] = original_record_url(ordinal, coordinates, sha256=sha)
+                        if type(ordinal) is int and ordinal > 0 and position == f"element:{ordinal}":
+                            record["original_url"] = original_record_url(ordinal, coordinates)
                             if row.get("message_id") is not None:
                                 record["message_id"] = row["message_id"]
                         records.append(record)
