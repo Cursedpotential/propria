@@ -253,7 +253,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
           aria-busy={loading}
         >
           <CardHeader>
-            <CardTitle>Weaviate projection search</CardTitle>
+            <CardTitle>Knowledge search</CardTitle>
             <CardDescription>
               {matterContext
                 ? "Projection results are prefiltered to this Matter's explicit Knowledge partition before vector ranking. PostgreSQL remains canonical and evidence promotion remains custody-gated."

@@ -14,14 +14,12 @@ module docstring):
   record browser (parse-quality review — requirements addendum 1).
 - `PATCH /v1/records/{id}/meta` -> curation edits (title/labels/attrs_patch;
   analysis-lane metadata ONLY, never evidence blobs — addendum 3).
-- `GET /v1/inspect/schemas` -> raw PG schema/table/row counts and Weaviate
-  collection/index metadata.
+- `GET /v1/inspect/schemas` -> raw PG schema/table/row counts.
 - `GET /v1/inspect/tables/{schema}/{table}` -> bounded row/field/index preview.
-- `GET /v1/inspect/weaviate/{collection}` -> bounded vector/property preview.
 - `POST /v1/verify/{sha256}` -> active hash verification, walking the
   H1/H2/H3 custody chain for full-tier runs (addendum 2).
 
-Never touches PostgreSQL/Weaviate directly — every read goes through the spine,
+Never touches PostgreSQL directly — every read goes through the spine,
 same single-writer/single-reader discipline as app/service/runs.py.
 """
 
@@ -169,12 +167,11 @@ def create_entity(payload: dict) -> dict:
 
 
 def get_schemas() -> dict:
-    """GET /v1/inspect/schemas passthrough -> `{pg: {...}, weaviate: ...}`.
+    """GET /v1/inspect/schemas passthrough -> `{pg: {...}}`.
 
-    Each top-level section (PostgreSQL schemas and Weaviate collections) can
-    independently carry its own `{"error": ...}` per the contract — this
-    module doesn't unwrap or validate that, it's the Schemas page's job to
-    render whichever sections came back healthy.
+    The PostgreSQL section can carry its own `{"error": ...}` per the contract —
+    this module doesn't unwrap or validate that, it's the Schemas page's job to
+    render it.
     """
     result = spine_json("GET", "/v1/inspect/schemas")
     if not isinstance(result, dict):

@@ -13,7 +13,7 @@
 Sources (steps 1-4) browses the configured object stores, inspects and hashes
 a file, and starts Proffer runs on the Go engine. Review (steps 5-6) reads a
 run's preview, its receipts and the owner's overlays, and proxies the run
-event stream. Knowledge search reads the Weaviate projection through the
+event stream. Knowledge search reads native evidence search through the
 Platform API. Graphiti is retired (D-070) and Milvus serves memsearch only;
 the Workbench wires neither. It never chunks, embeds or writes a store itself.
 """

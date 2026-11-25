@@ -86,11 +86,11 @@ def test_ai_chat_uses_unqueried_native_route_without_pg_generation_requirement(m
     source = payload["results"]["source_version_id"]
     payload.pop("correlation")
     payload.pop("receipts")
-    payload["results"] = {"status": "not_queried", "content_store": "weaviate", "source_kind": "ai_chat", "source_ref": "b2://synthetic/conversations.json", "source_version_id": source, "preview_available": False, "reason": "Historical operation has no verified current native index reference; Weaviate availability was not queried."}
+    payload["results"] = {"status": "not_queried", "content_store": "source", "source_kind": "ai_chat", "source_ref": "b2://synthetic/conversations.json", "source_version_id": source, "preview_available": False, "reason": "Historical operation has no verified current native index reference; its original source was not queried."}
     preview = ProfferPreviewResponse.model_validate(payload)
     _wire(monkeypatch, preview, _operation("failed"))
     result = asyncio.run(proffer_operator.operator_snapshot(HANDLE, mode="LIVE"))
-    assert result.storage_state.context_target.ref == "weaviate"
+    assert result.storage_state.context_target.ref == "source"
     assert result.surfaces["records"].count is None
     assert "not queried" in result.surfaces["records"].reason
     assert not {"select_handler", "retain_original", "approve_preview", "reject_preview"} & {action.action for action in result.valid_actions}

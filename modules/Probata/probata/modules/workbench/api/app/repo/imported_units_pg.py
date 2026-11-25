@@ -47,7 +47,7 @@ def message_page(matter: str, generations: list[str], *, q: str, after_time: str
 
     Input: exact server-selected generation IDs, literal text and cursor. Output:
     normalized records and their source keys, including complete normalized payloads.
-    SELECT only; no body/time deduplication and no Weaviate or Super Index call.
+    SELECT only; no body/time deduplication and no vector-store or Super Index call.
     """
     return pg._query(f"""WITH {pg._SV}, filtered AS (
       SELECT n.id, n.occurred_at, n.source_version_id, n.normalized_generation_id,

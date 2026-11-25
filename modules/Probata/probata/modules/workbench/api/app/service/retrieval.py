@@ -3,16 +3,15 @@
 Inputs are validated browser choices; outputs retain the Platform's cited results
 and per-source failures. Effects are read requests only. Use this for combined
 content search instead of catalog-only discovery. Byline: Codex · 2026-10-06.
+Byline: Claude Code · Opus 5.5 · 2026-11-25 (the Proffer and AI-chat legs and their navigation removed; their store is
+dead, owner 2026-11-24).
 """
 from urllib.parse import urlencode, urlsplit, unquote
-from uuid import UUID
-import re
 
 from app.repo.spine_client import spine_json
 from app.repo.object_store_client import validate_source_key
 from app.types.source_roots import configured_source_roots
 from app.repo.intake_discovery import DiscoveryError
-from app.service import imported
 from app.types.retrieval import GraphResolveRequest, SearchRequest
 
 
@@ -28,80 +27,7 @@ def search(payload: SearchRequest) -> dict:
         "scope": source_scope,
         "per_leg_limit": min(100, max(50, payload.limit)), "leg_timeout_seconds": 25.0,
     })
-    return _attach_ai_locations(_attach_read_locations(_attach_file_locations(result)))
-
-
-def _is_ai_hit(item: dict) -> bool:
-    """Recognize native AI citations without resolving a PostgreSQL conversation.
-
-    Input: one indexed hit. Output: AI identity flag. Effects: none; use before
-    attaching any human conversation navigation to combined search results.
-    """
-    citation = item.get("citation", {})
-    return ("ai" in item.get("legs", []) or citation.get("record_kind") == "ai_conversation_chunk"
-            or citation.get("locator", {}).get("source_kind") == "ai_chat")
-
-
-def _attach_ai_locations(result: dict) -> dict:
-    """Link native AI matches to their recorded workflow without a PG content lookup.
-
-    Input: original cited result. Output: optional actor-checked review link.
-    Effects: none; the destination checks actual workflow ownership on open.
-    """
-    for item in result.get("items", []):
-        if not _is_ai_hit(item):
-            continue
-        citation = item.get("citation", {})
-        locator = citation.get("locator", {})
-        workflow = locator.get("workflow_id", "")
-        sources = []
-        if re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", workflow):
-            versions = citation.get("source_version_ids", [])
-            sources.append({"source_version_id": versions[0] if versions else "",
-                            "source_uri": locator.get("source_ref", ""),
-                            "name": locator.get("conversation_title") or "AI chat extraction",
-                            "href": "/read?" + urlencode({"context_workflow": workflow})})
-        item["navigation"] = {"status": "resolved" if sources else "unresolved", "sources": sources}
-    return result
-
-
-def _attach_read_locations(result: dict) -> dict:
-    """Resolve cited Proffer versions through the matter-scoped reader before offering navigation.
-
-    Input is Platform's cited response; output adds original source and conversation
-    links while preserving citations. Reads PostgreSQL only. Missing mappings remain
-    missing; a reader outage marks navigation unavailable without hiding search hits.
-    """
-    candidates = [item for item in result.get("items", []) if "proffer" in item.get("legs", []) and not _is_ai_hit(item)]
-    if not candidates:
-        return result
-    ids = set()
-    for item in candidates:
-        for version in item["citation"].get("source_version_ids", []):
-            try:
-                ids.add(str(UUID(version)))
-            except (ValueError, TypeError, AttributeError):
-                continue
-    try:
-        rows = imported.pg.versions_to_threads(imported.live_matter(), sorted(ids)) if ids else []
-    except imported.ImportedError:
-        for item in candidates:
-            item["navigation"] = {"status": "unavailable", "sources": []}
-        return result
-    by_version = {row["id"]: row for row in rows}
-    for item in candidates:
-        sources = []
-        for version in item["citation"].get("source_version_ids", []):
-            row = by_version.get(version)
-            if not row:
-                continue
-            # Open the source's actual conversation; do not assume the chunk's
-            # first message belongs to every version represented by that chunk.
-            sources.append({"source_version_id": version, "source_uri": row["export_key"],
-                            "name": row["export_key"].rsplit("/", 1)[-1],
-                            "href": "/read?" + urlencode({"thread": imported.encode_id(row["export_key"], row["conv"])})})
-        item["navigation"] = {"status": "resolved" if sources else "unresolved", "sources": sources}
-    return result
+    return _attach_file_locations(result)
 
 
 def capabilities() -> dict:
@@ -114,7 +40,7 @@ def capabilities() -> dict:
 
 
 async def resolve_graph(payload: GraphResolveRequest) -> dict:
-    """Report that the pre-intake graph bridge is gone (Find-6 removed the Superindex/Weaviate path).
+    """Report that the pre-intake graph bridge is gone (Find-6 removed the Superindex path).
 
     Input is the old graph-resolve request; output never arrives — this raises a DiscoveryError (410) that
     says what replaced the bridge. Effects: none. The graph of the pre-intake filesystem retired with the

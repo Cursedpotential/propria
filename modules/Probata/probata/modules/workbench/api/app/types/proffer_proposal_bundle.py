@@ -41,7 +41,6 @@ class FrozenProposalDestination(BaseModel):
     destination: Literal[
         "postgres_control",
         "postgres_messages",
-        "weaviate_context",
         "neo4j_graph",
         "context_index",
     ]

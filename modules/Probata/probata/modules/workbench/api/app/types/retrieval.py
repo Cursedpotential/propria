@@ -19,8 +19,8 @@ class SearchRequest(BaseModel):
     request_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     query: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     mode: Literal["keyword", "hybrid", "vector"] = "hybrid"
-    legs: list[Literal["intake", "proffer", "casebible"]] = Field(
-        default_factory=lambda: ["intake", "proffer"], min_length=1, max_length=3
+    legs: list[Literal["intake", "casebible"]] = Field(
+        default_factory=lambda: ["intake"], min_length=1, max_length=2
     )
     # Explicit, limited Super Index pre-ranking filters. Neither is a case or authority selector.
     source_id: str | None = Field(default=None, min_length=1, max_length=255, pattern=r"\S")

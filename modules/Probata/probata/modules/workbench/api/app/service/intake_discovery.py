@@ -2,7 +2,7 @@
 
 Search itself no longer lives here: ``/api/intake/discovery/search`` calls ``app.service.search_core.search``
 (Find-5) over the SurrealDB vectors and the Unity file list. The old bridge to the Superindex service and
-Weaviate (``search_index``, ``neighbors``, ``INTAKE_DISCOVERY_INDEX_URL``) was removed by Find-6; the catalog
+The vector index (``search_index``, ``neighbors``, ``INTAKE_DISCOVERY_INDEX_URL``) was removed by Find-6; the catalog
 tree and unit lookups still read PostgreSQL ``si`` until their own conversion.
 
 Byline: Codex · 2026-09-20; Find-6 rewrite Claude Code · Fable 5 · 2026-11-10.

@@ -186,7 +186,7 @@ async def search_endpoint(
     platform (files container placement registered; rows carry container_id), analysis and evidence (501 until their stage records
     exist), code (the platform code index, Unity platform_bldr.code.entries; rows carry code_kind, summary, commit). Output: rows in the one search shape plus legacy aliases (``id``/``rel``/``name``), the scope and a
     ``scope_note`` on what a scoped result can leave out. Side effects: read-only calls to LiteLLM, SurrealDB, Unity
-    and the Delta table on B2. No read of the Superindex service, PostgreSQL ``si`` or Weaviate. Folder, cursor,
+    and the Delta table on B2. No read of the Superindex service, PostgreSQL ``si`` or a vector store. Folder, cursor,
     unit and type filters are not supported yet. Byline: Find-6 2026-11-10; scopes Claude Code · Opus 5.5 · 2026-11-16
     """
     if not q.strip():

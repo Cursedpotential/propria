@@ -95,7 +95,7 @@ class ProfferOperationResults(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
     status: Literal["available", "missing", "inconsistent", "not_queried"]
-    content_store: Literal["postgres", "weaviate"] = "postgres"
+    content_store: Literal["postgres", "source"] = "postgres"
     source_kind: Literal["unknown", "ai_chat"] = "unknown"
     source_ref: NonBlank | None = None
     reason: BoundedReason = ""
@@ -159,8 +159,8 @@ class ProfferPreviewResponse(BaseModel):
     @model_validator(mode="after")
     def validate_snapshot_shape(self) -> ProfferPreviewResponse:
         if self.results and self.results.source_kind == "ai_chat":
-            if self.results.content_store != "weaviate" or self.correlation is not None or self.results.raw_generation_id is not None or self.results.normalized_generation_id is not None or self.results.preview_available:
-                raise ValueError("AI content uses native Weaviate references, never PostgreSQL chat generations")
+            if self.results.content_store != "source" or self.correlation is not None or self.results.raw_generation_id is not None or self.results.normalized_generation_id is not None or self.results.preview_available:
+                raise ValueError("AI content is read from its original source, never PostgreSQL chat generations")
         if self.fingerprint and self.fingerprint.status == "available":
             value = self.fingerprint
             expected = self.correlation.source_version_id if self.correlation else self.results.source_version_id if self.results else None

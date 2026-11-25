@@ -161,7 +161,7 @@ export function ReviewActionsPanel({
   if (preview.results?.source_kind === "ai_chat") return (
     <aside aria-label="Actions" className={cn("space-y-3 border bg-pw-surface p-3", className)} data-testid="review-actions-panel">
       <h2 className="text-sm font-semibold">AI context</h2>
-      <p className="text-xs">AI chat content uses the existing native Weaviate context workflow. Human-message extraction and legacy parser, repair, or approval controls do not apply to this operation.</p>
+      <p className="text-xs">AI chat content uses the native AI context workflow. Human-message extraction and legacy parser, repair, or approval controls do not apply to this operation.</p>
       <p className="text-xs text-pw-text-muted">{preview.results.reason}</p>
     </aside>
   );

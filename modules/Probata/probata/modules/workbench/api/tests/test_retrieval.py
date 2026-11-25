@@ -23,19 +23,19 @@ def test_search_retains_partial_status_and_all_citations(client, monkeypatch):
     reply = {"status": "partial", "items": [{"citation": {
         "source_version_ids": ["synthetic-a", "synthetic-b"]}}],
         "legs": [{"name": "intake", "status": "failed", "error": "timeout"},
-                 {"name": "proffer", "status": "success", "count": 1}]}
+                 {"name": "casebible", "status": "success", "count": 1}]}
     monkeypatch.setattr(service, "spine_json", lambda *args, **kwargs: seen.append((args, kwargs)) or reply)
     result = client.post("/api/retrieval/search", json={"request_id": "test-1", "query": "synthetic"})
     assert result.status_code == 200 and result.json() == reply
     args, kwargs = seen[0]
     assert args == ("POST", "/v1/context/retrieve")
-    assert kwargs["json"]["legs"] == ["intake", "proffer"]
+    assert kwargs["json"]["legs"] == ["intake"]
     assert kwargs["json"]["scope"] == {}
 
 
 @pytest.mark.parametrize("extra", [
     {"scope": {"matter_id": "another-case"}}, {"url": "http://untrusted/"},
-    {"legs": ["evidence"]}, {"legs": ["intake", "intake"]},
+    {"legs": ["evidence"]}, {"legs": ["intake", "intake"]}, {"legs": ["proffer"]},
     {"query": "   "}, {"limit": 1000},
 ])
 def test_search_rejects_client_authority_and_invalid_bounds(client, monkeypatch, extra):
@@ -53,52 +53,6 @@ def test_upstream_failure_is_not_empty_search_success(client, monkeypatch):
     assert response.json() == {"detail": "retrieval unavailable"}
 
 
-def test_navigation_uses_canonical_matter_scoped_versions_without_trusting_locator_urls(monkeypatch):
-    """Resolve original source links from canonical rows, never from an index-supplied URL."""
-    version = "11111111-1111-4111-8111-111111111111"
-    seen = []
-    monkeypatch.setattr(service.imported, "live_matter", lambda: "configured-matter")
-    monkeypatch.setattr(service.imported.pg, "versions_to_threads", lambda matter, ids:
-                        seen.append((matter, ids)) or [{"id": version, "export_key": "b2://synthetic/original.txt", "conv": "thread"}])
-    citation = {"source_version_ids": [version], "locator": {"href": "https://untrusted.example/"}}
-    result = service._attach_read_locations({"items": [{"legs": ["proffer"], "citation": citation}]})
-    item = result["items"][0]
-    assert item["citation"] == citation
-    assert seen == [("configured-matter", [version])]
-    source = item["navigation"]["sources"][0]
-    assert source["href"].startswith("/read?thread=")
-    assert source["source_uri"] == "b2://synthetic/original.txt"
-
-
-def test_navigation_failure_keeps_results_with_explicit_unavailable_state(monkeypatch):
-    """A canonical-reader outage does not turn a successful search into missing results."""
-    monkeypatch.setattr(service.imported, "live_matter", lambda: "configured-matter")
-    def fail(*args):
-        raise service.imported.ImportedError("reader unavailable")
-    monkeypatch.setattr(service.imported.pg, "versions_to_threads", fail)
-    result = service._attach_read_locations({"items": [{"legs": ["proffer"], "text": "synthetic",
-        "citation": {"source_version_ids": ["11111111-1111-4111-8111-111111111111"]}}]})
-    assert result["items"][0]["text"] == "synthetic"
-    assert result["items"][0]["navigation"] == {"status": "unavailable", "sources": []}
-
-
-def test_ai_navigation_uses_recorded_workflow_and_never_pg_chat_lookup(monkeypatch):
-    """Keep native AI excerpts in search and open only their actual recorded workflow.
-
-    Inputs: synthetic native hit. Outputs: citation-preserving result and review link.
-    Effects: fake upstream only; a PostgreSQL conversation lookup fails this test.
-    """
-    monkeypatch.setattr(service.imported.pg, "versions_to_threads", lambda *_args: pytest.fail("AI chat reached PG conversation lookup"))
-    citation = {"source_version_ids": ["11111111-1111-4111-8111-111111111111"],
-                "record_kind": "ai_conversation_chunk", "locator": {
-                    "source_kind": "ai_chat", "source_ref": "b2://fixture/export.json",
-                    "workflow_id": "context-source:fixture", "conversation_title": "Synthetic chat"}}
-    reply = {"status": "success", "items": [{"legs": ["ai", "proffer"], "text": "synthetic", "citation": citation}], "legs": []}
-    item = service._attach_ai_locations(service._attach_read_locations(reply))["items"][0]
-    assert item["citation"] == citation and item["text"] == "synthetic"
-    assert item["navigation"]["sources"][0]["href"] == "/read?context_workflow=context-source%3Afixture"
-
-
 def test_combined_search_routes_native_ai_to_its_separate_reader(client, monkeypatch):
     """Reject legacy AI legs before any combined search or PostgreSQL lookup.
 
@@ -106,16 +60,8 @@ def test_combined_search_routes_native_ai_to_its_separate_reader(client, monkeyp
     native topic search is covered by test_ai_topic_search with its own router.
     """
     monkeypatch.setattr(service, "spine_json", lambda *_args, **_kwargs: pytest.fail("legacy AI leg reached combined search"))
-    monkeypatch.setattr(service.imported.pg, "versions_to_threads", lambda *_args: pytest.fail("AI chat reached PG conversation lookup"))
     response = client.post("/api/retrieval/search", json={"request_id": "ai-test", "query": "synthetic", "legs": ["ai"]})
     assert response.status_code == 422
-
-
-@pytest.mark.parametrize("workflow", ["", "https://untrusted/", "../human-thread", "x" * 161])
-def test_ai_navigation_never_guesses_a_missing_or_invalid_workflow(workflow):
-    """Leave unsupported workflow coordinates unresolved while retaining native citations."""
-    result = service._attach_ai_locations({"items": [{"legs": ["ai"], "citation": {"locator": {"workflow_id": workflow}}}]})
-    assert result["items"][0]["navigation"] == {"status": "unresolved", "sources": []}
 
 
 def test_relationships_reports_removed_graph_bridge(client):

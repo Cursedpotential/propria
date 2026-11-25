@@ -531,7 +531,7 @@ export async function patchRecordMeta(recordId: string, patch: RecordMetaPatch) 
 }
 
 // ---------------------------------------------------------------------------
-// Data Explorer (read-only PostgreSQL + Weaviate inspection views)
+// Data Explorer (read-only PostgreSQL inspection views)
 // ---------------------------------------------------------------------------
 
 export async function getSchemas() {
@@ -637,7 +637,7 @@ export async function updateFlag(flagId: string, patch: FlagUpdateRequest) {
 }
 
 // ---------------------------------------------------------------------------
-// Knowledge (Weaviate projection search + canonical PostgreSQL browse/detail)
+// Knowledge (native evidence search + canonical PostgreSQL browse/detail)
 // ---------------------------------------------------------------------------
 
 export interface SearchKnowledgeParams {

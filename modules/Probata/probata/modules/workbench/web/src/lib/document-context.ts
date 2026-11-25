@@ -17,7 +17,7 @@ export interface DocumentSourceRequest {
 export interface DocumentProgress {
   workflow_id: string; run_id?: string; status: string; reason?: string;
   source_version_ref?: string; retained_ref?: string; decoded_ref?: string; body_ref?: string;
-  search_status?: string; verification_ref?: string; publication_ref?: string;
+  search_status?: string;
   [key: string]: unknown;
 }
 export interface RetainedDocument {
@@ -80,9 +80,8 @@ export function documentReadHref(location: DocumentLocation, mode: MatterMode = 
  * Input: actual workflow response. Output: operator status text. Effects: none.
  */
 export function documentStatusText(progress: DocumentProgress) {
-  if (progress.search_status === "verified" && progress.verification_ref) return "Search publication verified";
   if (progress.status === "partial" || progress.status === "failed") return "Processing incomplete; retained text remains available when decoded";
-  if (progress.status === "complete") return "Processing finished; search verification is not confirmed";
+  if (progress.status === "complete") return "Processing finished; not searchable yet";
   return progress.retained_ref ? "Document retained; processing continues" : "Processing requested; document retention is not yet confirmed";
 }
 

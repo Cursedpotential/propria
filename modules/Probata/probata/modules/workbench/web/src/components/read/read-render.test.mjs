@@ -100,7 +100,7 @@ function conversation(head, threadResult = {}, params = "source=wrong&thread=ori
 
 test("shared content search preserves abort, selected indexes and supplied original record links", async () => {
   const { html, options, calls } = search({ isSuccess: true, data: { status: "ok", legs: [], items: [{
-    text: "Message <script>unsafe</script>", legs: ["proffer"],
+    text: "Message <script>unsafe</script>", legs: ["intake"],
     citation: { collection: "fixture", object_id: "chunk", source_version_ids: ["version"], locator: { record_type: "message" } },
     navigation: { status: "available", sources: [{ source_version_id: "version", name: "export.json", href: "/read?source=original&thread=thread%2F%2B%3D%3D&around=record-id" }] },
   }] } });
@@ -108,7 +108,7 @@ test("shared content search preserves abort, selected indexes and supplied origi
   await options.queryFn({ signal });
   assert.equal(calls[0][0], "hearing");
   assert.equal(calls[0][1], "hybrid");
-  assert.deepEqual(Array.from(calls[0][2]), ["intake", "proffer"]);
+  assert.deepEqual(Array.from(calls[0][2]), ["intake"]);
   assert.match(calls[0][3], /^[0-9a-f-]{36}$/);
   assert.equal(calls[0][4], signal);
   assert.match(html, /thread=thread%2F%2B%3D%3D&amp;around=record-id/);
@@ -126,14 +126,14 @@ test("search reports pending, unavailable and successful empty states distinctly
   assert.doesNotMatch(failed, /No matches/);
   const empty = search({ isSuccess: true, data: { status: "ok", items: [], legs: [] } }).html;
   assert.match(empty, /No matches in the indexes that answered/);
-  const unavailable = search({ isSuccess: true, data: { status: "failed", items: [], legs: [{ name: "proffer", status: "failed", error: "timeout" }] } }).html;
+  const unavailable = search({ isSuccess: true, data: { status: "failed", items: [], legs: [{ name: "intake", status: "failed", error: "timeout" }] } }).html;
   assert.match(unavailable, /search timed out/);
   assert.doesNotMatch(unavailable, /No matches/);
 });
 
 test("unmapped search results retain declared source kinds without inventing conversation links", () => {
   for (const kind of ["conversation", undefined, "call_log"]) {
-    const { html } = search({ isSuccess: true, data: { status: "ok", legs: [], items: [{ text: "Indexed content", legs: ["proffer"],
+    const { html } = search({ isSuccess: true, data: { status: "ok", legs: [], items: [{ text: "Indexed content", legs: ["intake"],
       citation: { collection: "fixture", object_id: "unmapped", source_version_ids: [], locator: kind ? { record_type: kind } : {} },
     }] } });
     assert.doesNotMatch(html, /href="\/read/);

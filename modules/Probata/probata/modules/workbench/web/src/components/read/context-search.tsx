@@ -12,7 +12,7 @@ import { nativeSearchTargets } from "@/lib/search-read-target";
 import { attemptReadHref } from "@/lib/workflow-links";
 
 const families: { id: RetrievalLeg; label: string }[] = [
-  { id: "intake", label: "Case Bible / Intake" }, { id: "proffer", label: "Imported material" },
+  { id: "intake", label: "Case Bible / Intake" },
   { id: "casebible", label: "Super Index" },
 ];
 
@@ -29,7 +29,7 @@ export interface ContextSearchSelection {
 }
 
 export function ContextSearch({
-  initialQuery = "", initialMode = "hybrid", initialLegs = ["intake", "proffer"],
+  initialQuery = "", initialMode = "hybrid", initialLegs = ["intake"],
   initialPathPrefix = "", initialSourceId = "", onSubmit,
 }: {
   initialQuery?: string; initialMode?: RetrievalMode; initialLegs?: RetrievalLeg[];

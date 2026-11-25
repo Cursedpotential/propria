@@ -11,8 +11,6 @@ Step 5 of the six steps (Preview). What it reads, and from where:
 - Run state (running, awaiting review, parked, failed): the Proffer starter's operation list, the
   same read the desktop Review queue uses. A source with an approved decision is committed whatever
   the operation list says; if the list is unreachable the view says so instead of guessing.
-- Message search: Weaviate ProfferChunks20261002 (conversation chunks and call-log files; the messages themselves
-  stay in Postgres), queried with a dict `where` filter.
 
 An export is the original file (for example one SMS Backup & Restore XML); the Proffer run split it
 into one derived file per conversation, and each derived file is its own source version. The view

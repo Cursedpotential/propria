@@ -500,7 +500,7 @@ export interface RecordMetaPatch {
 }
 
 // ---------------------------------------------------------------------------
-// Data Explorer (read-only PostgreSQL + Weaviate inspection views)
+// Data Explorer (read-only PostgreSQL inspection views)
 // ---------------------------------------------------------------------------
 
 export interface SchemaColumn {
@@ -524,34 +524,14 @@ export type PgSchemas = Partial<Record<PgSchemaName, SchemaTable[]>> & {
   error?: string;
 };
 
-export interface WeaviateField {
-  name: string;
-  type: string;
-  index_filterable?: boolean | null;
-  index_searchable?: boolean | null;
-}
-
-export interface WeaviateCollection {
-  name: string;
-  description?: string | null;
-  num_entities?: number | null;
-  fields: WeaviateField[];
-  vectorizer?: unknown;
-  vector_index_type?: string | null;
-  vector_index_config?: Record<string, unknown> | null;
-  named_vectors?: Record<string, unknown> | null;
-}
-
 export interface InspectorError {
   error: string;
 }
 
-/** `GET /api/schemas` response — either section may independently carry
- * `{error}` instead of its normal shape; a down Weaviate projection never
- * blocks PostgreSQL's canonical schema view. */
+/** `GET /api/schemas` response — the PostgreSQL section may carry `{error}`
+ * instead of its normal shape. */
 export interface SchemasResponse {
   pg: PgSchemas;
-  weaviate: WeaviateCollection[] | InspectorError;
 }
 
 export interface TableDetailColumn extends SchemaColumn {
@@ -574,25 +554,6 @@ export interface TableDetail {
   columns: TableDetailColumn[];
   indexes: TableDetailIndex[];
   rows: Array<Record<string, unknown>>;
-}
-
-export interface VectorPreview {
-  name: string;
-  dimensions: number;
-  preview: number[];
-  truncated: boolean;
-}
-
-export interface VectorObjectPreview {
-  uuid: string;
-  properties: unknown;
-  vectors: VectorPreview[];
-}
-
-export interface WeaviateDetail {
-  collection: string;
-  limit: number;
-  objects: VectorObjectPreview[];
 }
 
 // ---------------------------------------------------------------------------
@@ -702,7 +663,7 @@ export interface FlagUpdateRequest {
 }
 
 // ---------------------------------------------------------------------------
-// Knowledge: Weaviate projection search plus canonical PostgreSQL source,
+// Knowledge: native evidence search plus canonical PostgreSQL source,
 // chunk, metadata, and custody-provenance inspection.
 // ---------------------------------------------------------------------------
 
@@ -1376,7 +1337,7 @@ export interface ProfferRepairDecisionResponse {
 /** Exact receipt-linked artifacts; availability never implies approval or write eligibility. */
 export interface ProfferOperationResults {
   status: "available" | "missing" | "inconsistent" | "not_queried";
-  content_store: "postgres" | "weaviate";
+  content_store: "postgres" | "source";
   source_kind: "unknown" | "ai_chat";
   source_ref?: string | null;
   reason?: string;

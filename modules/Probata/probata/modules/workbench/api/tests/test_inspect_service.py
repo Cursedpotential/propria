@@ -2,7 +2,7 @@
 # Byline: Codex · GPT-5 · 2026-08-18 (record projection compatibility coverage)
 # Byline amendment: Codex · GPT-5 · 2026-08-18 (third-party review proxy coverage)
 # Byline: Codex · GPT-5 · 2026-08-18 (governed entity proxy coverage)
-"""Unit coverage for PostgreSQL and Weaviate Data Explorer proxy paths."""
+"""Unit coverage for PostgreSQL Data Explorer proxy paths."""
 
 from __future__ import annotations
 
@@ -97,7 +97,6 @@ def test_schema_catalog_labels_mixed_postgresql_authority(monkeypatch):
                     {"table": "message_projection_route", "columns": []},
                 ],
             },
-            "weaviate": [],
         }
 
     monkeypatch.setattr(inspect, "spine_json", fake_spine_json)

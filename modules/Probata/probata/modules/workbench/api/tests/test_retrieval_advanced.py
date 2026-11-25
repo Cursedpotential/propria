@@ -43,7 +43,7 @@ def test_superindex_exact_filters_are_forwarded_before_ranking(client, monkeypat
 
 @pytest.mark.parametrize("bad_filter", [
     {"legs": ["intake", "casebible"], "path_prefix": "folder/"},
-    {"legs": ["proffer"], "path_prefix": "folder/"},
+    {"legs": ["proffer"]},
     {"legs": ["casebible"], "path_prefix": "../folder"},
     {"legs": ["casebible"], "path_prefix": "/absolute"},
     {"legs": ["casebible"], "path_prefix": "b2://other/folder"},
@@ -66,7 +66,7 @@ def test_legacy_two_source_search_still_has_empty_scope(client, monkeypatch):
     })
     result = client.post("/api/retrieval/search", json={"request_id": "default1", "query": "synthetic"})
     assert result.status_code == 200
-    assert observed[0]["json"]["legs"] == ["intake", "proffer"]
+    assert observed[0]["json"]["legs"] == ["intake"]
     assert observed[0]["json"]["scope"] == {}
 
 

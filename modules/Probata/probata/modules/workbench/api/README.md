@@ -1,6 +1,6 @@
 # Probata Workbench API
 
-> _Byline: Claude Code · Sonnet (agent) · 2026-07-19 (drift-fix 2026-08-14 Claude Code · glm-5.2:cloud: Milvus → Weaviate per ADR-0040; note data-vector DOWN since 2026-08-10)_
+> _Byline: Claude Code · Sonnet (agent) · 2026-07-19 (drift-fix 2026-08-14 Claude Code · glm-5.2:cloud: Milvus retired per ADR-0040; note data-vector DOWN since 2026-08-10)_
 > _Current-product repair: Codex · GPT-5 · 2026-08-15._
 > _Neutral streaming chat: Codex · GPT-5 · 2026-08-16; LiteLLM route replaces Portkey and Agno: Claude Code · Opus 5.5 · 2026-10-31._
 > _Runtime R2 and current inbound-auth contract: Codex · GPT-5.6-Sol · 2026-08-30._
@@ -11,13 +11,13 @@ The backend of the Workbench's Sources and Review screens (the six steps,
 `docs/PURPOSE.md`). The older staging + promote routes below (LanceDB
 whole-file store) are the legacy Operator Console design, which is not the
 approved product (`../AGENT_MEMORY.md`). It never chunks, embeds, or writes the vector/PG stores itself
-(~~Milvus~~ → Weaviate per ADR-0040; `data-vector`/Milvus DOWN deliberately since 2026-08-10) —
+(vectors live in SurrealDB, owner 2026-11-24; `data-vector`/Milvus DOWN deliberately since 2026-08-10) —
 see `deploy/workbench.yaml` for the Coolify deployment manifest and
 `docs/PROJECT_CANON.md` for where this fits in the wider platform.
 
 > **Implementation status — 2026-08-15:** the case-scoped Knowledge page and its
 > Workbench API/service changes are committed and pushed to `main`, but not deployed or
-> verified against live Weaviate services. See the R9 handoff for current gates.
+> verified against live services. See the R9 handoff for current gates.
 
 > **Additional held slice:** the Matter/CourtCase BFF and Knowledge-to-Evidence flow are
 > locally tested, committed, and pushed. Migration
@@ -58,10 +58,7 @@ present and enforces this boundary. SDK-facing clients remain under `app/repo/`.
 - `POST /api/runs/{id}/continue`, `POST /api/runs/{id}/abort`, `POST /api/runs/{id}/retry` — C2 supervised-gate controls
 - `POST /api/runs/parse-dryrun` (json `{sha256}` or multipart `file`) — C3 dry-run parse (which parser would claim this file), no run created
 - `GET /api/records`, `PATCH /api/records/{id}/meta` — C3 per-run record browser (parse-quality review) + curation edits
-- `GET /api/schemas` — C3 raw PG table/column/count views plus **Weaviate** collection
-  inspection. The spine currently also returns the same vector result under a deprecated
-  `milvus` compatibility key because the Workbench schema component/types still use that
-  name; the label is stale, not a live Milvus read.
+- `GET /api/schemas` — C3 raw PG table/column/count views.
 - `POST /api/verify/{sha256}` — C3 active hash verification (re-fetch + recompute, walks the H1/H2/H3 custody chain for full-tier runs)
 - `POST /api/flags`, `GET /api/flags`, `PATCH /api/flags/{id}` — C3 corroboration flags ("needs corroborating evidence")
 - `GET /api/knowledge/search` — evidence-only owner search through the native,

@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api", tags=["knowledge"])
 
 
 # ---------------------------------------------------------------------------
-# Knowledge search (Weaviate projection) and browse (canonical PostgreSQL)
+# Knowledge search (native evidence search) and browse (canonical PostgreSQL)
 # ---------------------------------------------------------------------------
 
 

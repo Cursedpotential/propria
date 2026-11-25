@@ -16,11 +16,11 @@ export function ReadSearch({ params }: { params: URLSearchParams }) {
   const mode = params.get("search_mode");
   const initialMode: RetrievalMode =
     mode === "keyword" || mode === "vector" || mode === "hybrid" ? mode : "hybrid";
-  const accepted: RetrievalLeg[] = ["intake", "proffer", "casebible"];
+  const accepted: RetrievalLeg[] = ["intake", "casebible"];
   const parsed = (params.get("search_legs") ?? "").split(",").filter(
     (candidate): candidate is RetrievalLeg => accepted.includes(candidate as RetrievalLeg),
   );
-  const initialLegs = parsed.length ? [...new Set(parsed)] : ["intake", "proffer"] as RetrievalLeg[];
+  const initialLegs = parsed.length ? [...new Set(parsed)] : ["intake"] as RetrievalLeg[];
 
   return <ContextSearch
     initialQuery={params.get("q")?.trim() ?? ""}

@@ -4,7 +4,7 @@
 # Byline: Codex · GPT-5 · 2026-08-18 (owner-only evidence-search capability)
 # Byline: Codex · GPT-5 · 2026-08-29 (runtime-read Platform API bearer file)
 # Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: machine-client JWT settings)
-# Byline: Claude Code · Sonnet · 2026-10-02 (mobile Imported view: read-only platform login + Weaviate settings)
+# Byline: Claude Code · Sonnet · 2026-10-02 (mobile Imported view: read-only platform login + search settings)
 # Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy identity headers, Keycloak SA tokens)
 """Workbench settings for the fixed Case Bible source and governed Platform services.
 
