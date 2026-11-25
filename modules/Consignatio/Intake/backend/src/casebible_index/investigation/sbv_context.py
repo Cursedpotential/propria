@@ -510,7 +510,9 @@ async def verify_sbv_context(request: dict) -> dict:
     so Temporal retries it.
     """
     operation_key(request)
-    selection = Selection.model_validate({k: request[k] for k in Selection.model_fields})
+    selection = Selection.model_validate(
+        {key: value for key, value in request.items() if key in Selection.model_fields}
+    )
     parser_id = request.get("parser_id")
     try:
         parser_format(parser_id)
