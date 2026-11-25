@@ -163,7 +163,6 @@ services:
       INTAKE_DISCOVERY_PG_DATABASE: casebible
       INTAKE_DISCOVERY_PG_USER: metabase_ro
       INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
-      INTAKE_DISCOVERY_INDEX_URL: ${INTAKE_DISCOVERY_INDEX_URL:-}
       # Mobile Imported view (/m, Claude Code · Sonnet · 2026-10-02): reads context.* and working.* on the
       # platform database (ovh-files) through its own SELECT-only login, workbench_reader
       # (sql/bootstrap/workbench_reader_20261002.sql).

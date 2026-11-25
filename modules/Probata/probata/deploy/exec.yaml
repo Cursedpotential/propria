@@ -194,23 +194,6 @@ services:
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: root
       SEARCH_UNITY_URL: http://100.91.190.107:8078/api/2.1/unity-catalog
       SEARCH_B2_KEY_FILE: /run/secrets/casebible-b2.json
-      # Bounded context read inputs: the existing Intake API.
-      # Outputs preserve source coordinates; only HTTP reads/query embeddings occur.
-      # Pick these for /v1/context/*, never evidence search or publishing/indexing.
-      # Source aliases match workbench.yaml, temporal-worker.yaml and Intake's
-      # superindex.compose.yml. Missing Intake origin fails only the Intake leg.
-      CONTEXT_RETRIEVAL_INTAKE_URL: ${CONTEXT_RETRIEVAL_INTAKE_URL:-${INTAKE_DISCOVERY_INDEX_URL:-}}
-      CONTEXT_RETRIEVAL_INTAKE_COLLECTION: ${CONTEXT_RETRIEVAL_INTAKE_COLLECTION:-IntakeCorpus}
-      CONTEXT_RETRIEVAL_INTAKE_VECTOR: ${CONTEXT_RETRIEVAL_INTAKE_VECTOR:-text_vector}
-      # CaseBible leg (2026-11-05): the Superindex's POST /chunks/search on CONTEXT_RETRIEVAL_INTAKE_URL,
-      # Postgres full-text + pgvector over this table (owner decision 2026-11-05; the vector-store collection was empty).
-      CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION: ${CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION:-si.si_chunk_text_20261015}
-      # Query embedding model, endpoint and dimensions come from registry/embedding.yaml (one definition).
-      # Reuse the existing Coolify NIM credential. If a file is selected it
-      # must already be mounted in this service; do not assume the worker's
-      # ovh-files host-secret path exists on this execution host.
-      CONTEXT_RETRIEVAL_EMBED_KEY_FILE: ${CONTEXT_RETRIEVAL_EMBED_KEY_FILE:-${CONTEXT_CHUNKS_EMBED_API_KEY_FILE:-}}
-      CONTEXT_RETRIEVAL_INTAKE_KEY_FILE: ${CONTEXT_RETRIEVAL_INTAKE_KEY_FILE:-}
       # Milvus (ADR-0026/0027) — vector store on OVH-3; defaults to the data box's
       # gRPC port over the tailnet. Override MILVUS_ADDRESS/TOKEN in env if needed.
       # NB 2026-08-12: ADR-0026/0027 SUPERSEDED by ADR-0040 (vector store locked
@@ -298,7 +281,6 @@ services:
       INTAKE_DISCOVERY_PG_DATABASE: casebible
       INTAKE_DISCOVERY_PG_USER: metabase_ro
       INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
-      INTAKE_DISCOVERY_INDEX_URL: ${INTAKE_DISCOVERY_INDEX_URL:-}
       IMPORTED_PG_HOST: ${IMPORTED_PG_HOST:-100.91.190.107}
       IMPORTED_PG_PORT: ${IMPORTED_PG_PORT:-5432}
       IMPORTED_PG_DATABASE: platform
