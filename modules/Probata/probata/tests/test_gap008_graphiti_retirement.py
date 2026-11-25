@@ -1,24 +1,19 @@
-"""Graphiti retirement guards for active context ingestion and projection.
+"""Retirement guards for active context ingestion: no projection outbox rows, no projection drain.
 
-Retired Agno provider-roster tests were quarantined with their original file;
-framework-neutral outbox, no-op projection and ingest assertions remain.
+Retired Agno provider-roster tests were quarantined with their original file. The projection outbox and its drain
+were removed 2026-11-25 because both of their sink stores are dead (owner 2026-11-24; see docs/DEAD-PIVOTED.md).
 """
 
 from __future__ import annotations
 
 import asyncio
-import sys
+import json
 from types import SimpleNamespace
 from typing import Any
 
 import server.analysis.context_chat_ingest as ingest_mod
-from server.analysis.context_chat_ingest import _project_graphiti, _store_classifications, sync_pending_context
+from server.analysis.context_chat_ingest import _store_classifications
 from server.contracts.records import ChatLane, LaneClassification
-
-
-# ---------------------------------------------------------------------------
-# 2. Outbox producer: only "weaviate" projection rows are ever written.
-# ---------------------------------------------------------------------------
 
 
 class _CapturingConnection:
@@ -31,7 +26,7 @@ class _CapturingConnection:
         return SimpleNamespace()
 
 
-def test_store_classifications_never_writes_graphiti_sink_row():
+def test_store_classifications_writes_lanes_and_no_projection_row():
     conn = _CapturingConnection()
     chunk_ids = {"hash-1": "chunk-1"}
     classifications = {
@@ -40,65 +35,18 @@ def test_store_classifications_never_writes_graphiti_sink_row():
 
     _store_classifications(conn, chunk_ids, classifications, classifier_id="test-classifier")
 
-    projection_inserts = [p for p in conn.insert_params if "sink" in p]
-    assert projection_inserts, "expected at least one projection-row insert for an eligible classification"
-    sinks_written = {p["sink"] for p in projection_inserts}
-    assert sinks_written == {"weaviate"}
-    assert "graphiti" not in sinks_written
+    assert [p["lane"] for p in conn.insert_params] == ["platform"]
+    assert not [p for p in conn.insert_params if "sink" in p]
 
 
-# ---------------------------------------------------------------------------
-# 3 + 4. _project_graphiti / sync_pending_context("graphiti") are inert.
-# ---------------------------------------------------------------------------
+def test_the_projection_drain_is_gone():
+    for name in ("sync_pending_context", "sync_pending_chat", "load_pending_projections", "_project_graphiti"):
+        assert not hasattr(ingest_mod, name), name
 
 
-def test_project_graphiti_is_a_permanent_noop_and_never_imports_client(monkeypatch):
-    # Guarantee no accidental import: fail loudly if anything tries to import
-    # the (still-present, otherwise-unused) Graphiti client module.
-    monkeypatch.setitem(sys.modules, "server.analysis.graphiti_case_client", None)
-
-    result = _project_graphiti(items=["not-a-real-PendingProjection-but-unused"])  # type: ignore[list-item]
-
-    assert result == (0, 0)
-
-
-def test_sync_pending_context_graphiti_routes_to_noop_with_pending_legacy_rows(monkeypatch):
-    """Even if legacy sink='graphiti' rows exist from before this change,
-    draining them performs zero live calls and reports zero-synced."""
-
-    fake_pending = [object(), object(), object()]
-    monkeypatch.setattr(ingest_mod, "load_pending_projections", lambda sink: fake_pending)
-
-    synced, chunks = asyncio.run(sync_pending_context("graphiti"))
-
-    assert (synced, chunks) == (0, 0)
-
-
-def test_sync_pending_context_graphiti_dry_run_still_counts_pending_without_syncing(monkeypatch):
-    fake_pending = [SimpleNamespace(chunk_id="a"), SimpleNamespace(chunk_id="b")]
-    monkeypatch.setattr(ingest_mod, "load_pending_projections", lambda sink: fake_pending)
-
-    count, distinct_chunks = asyncio.run(sync_pending_context("graphiti", dry_run=True))
-
-    assert (count, distinct_chunks) == (2, 2)
-
-
-# ---------------------------------------------------------------------------
-# 5. ingest_chat_file no longer calls sync_pending_context("graphiti").
-# ---------------------------------------------------------------------------
-
-
-def test_ingest_chat_file_never_requests_graphiti_sink(monkeypatch, tmp_path):
-    calls: list[str] = []
-
-    async def _fake_sync(sink: str, **_kwargs: Any) -> tuple[int, int]:
-        calls.append(sink)
-        return (0, 0)
-
-    monkeypatch.setattr(ingest_mod, "sync_pending_context", _fake_sync)
-    monkeypatch.setattr(ingest_mod, "store_chat_batch", lambda *a, **k: 1)
-
-    import json
+def test_ingest_chat_file_stores_without_projecting(monkeypatch, tmp_path):
+    stored: list[int] = []
+    monkeypatch.setattr(ingest_mod, "store_chat_batch", lambda *a, **k: stored.append(1) or 1)
 
     path = tmp_path / "conversations.json"
     path.write_text(
@@ -115,7 +63,7 @@ def test_ingest_chat_file_never_requests_graphiti_sink(monkeypatch, tmp_path):
         )
     )
 
-    asyncio.run(ingest_mod.ingest_chat_file(path, project=True, dry_run=False, classify=False))
+    report = asyncio.run(ingest_mod.ingest_chat_file(path, dry_run=False, classify=False))
 
-    assert "graphiti" not in calls
-    assert calls == ["weaviate"]
+    assert stored == [1] and report.records_stored == 1
+    assert not any(field.endswith(("_chunks", "_records_synced")) for field in vars(report))

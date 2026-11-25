@@ -1,6 +1,6 @@
 """The CaseBible context leg over the Superindex's POST /chunks/search (Postgres full-text + pgvector).
 
-Byline: Claude Code · Opus 5.5 · 2026-11-05 (rewritten for the Postgres search; the Weaviate collection was empty).
+Byline: Claude Code · Opus 5.5 · 2026-11-05 (rewritten for the Postgres search; the vector-store collection was empty).
 The HTTP transport stands in for the Superindex so the request and response contracts are checked exactly; the live
 check runs against the deployed Superindex.
 """

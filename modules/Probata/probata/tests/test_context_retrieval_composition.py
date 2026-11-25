@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from server.core.retrieval_adapters import intake_hits, proffer_hits, weaviate_score
+from server.core.retrieval_adapters import intake_hits, ranking_score
 from server.core.retrieval_composition import RetrievalLeg, retrieve_context, retrieve_flow
 from server.core.retrieval_contracts import (
     Citation,
@@ -242,42 +242,14 @@ def test_intake_adapter_preserves_existing_vault_coordinates():
     assert adapted.citation.vector_name == "text_vector"
 
 
-def test_proffer_adapter_keeps_versions_message_and_real_object_id():
-    """Adapt a synthetic Proffer row; preserve every returned version and message locator, refusing fabricated object IDs."""
-    row = {
-        "text": "example",
-        "source_version_ids": ["version-1", "version-2"],
-        "source_version_id": "version-3",
-        "first_message_id": "message-1",
-        "last_message_id": "message-2",
-        "message_ids": ["message-1", "message-2"],
-        "normalized_record_ids": ["record-1", "record-2"],
-        "chunk_index": 3,
-        "thread_id": "thread-1",
-        "content_hash": "supplied-content-hash",
-        "_additional": {"id": "obj", "score": 2},
-    }
-    adapted = proffer_hits("SyntheticProffer", [row], vector_name="text_nim")[0]
-    assert adapted.citation.source_version_ids == ("version-1", "version-2", "version-3")
-    assert adapted.citation.first_message_id == "message-1"
-    assert adapted.citation.object_id == "obj"
-    assert adapted.citation.message_ids == ("message-1", "message-2")
-    assert adapted.citation.normalized_record_ids == ("record-1", "record-2")
-    assert adapted.citation.chunk_index == 3
-    assert adapted.citation.thread_id == "thread-1"
-    assert adapted.citation.content_hash == "supplied-content-hash"
-    with pytest.raises(KeyError):
-        proffer_hits("SyntheticProffer", [{**row, "_additional": {"score": 2}}])
-
-
 def test_named_flow_contract_accepts_scalar_knobs_and_rejects_payloads():
     """Validate the wrapper's actual compact input; reject unknown fields, duplicate legs and source-body payloads."""
     payload = {
         "flow": "read_retrieval",
         "request_id": "synthetic",
-        "inputs": {"query": "example", "leg_names": "intake,proffer"},
+        "inputs": {"query": "example", "leg_names": "intake,casebible"},
     }
-    assert request_from_flow(payload).legs == ("intake", "proffer")
+    assert request_from_flow(payload).legs == ("intake", "casebible")
     scoped = {
         **payload,
         "inputs": {
@@ -400,53 +372,14 @@ if(!rejected) throw new Error('hidden partial failure accepted');
     assert completed.returncode == 0, completed.stderr
 
 
-def test_call_log_and_conversation_mix_keeps_both_actual_version_locators():
-    """Fuse a conversation and locator-less call-log row; retain both exact source versions without invented thread/URI."""
-    rows = [
-        {
-            "text": "conversation",
-            "source_version_ids": ["conversation-version"],
-            "first_message_id": "message-1",
-            "record_kind": "conversation",
-            "_additional": {"id": "conversation-object", "score": 3},
-        },
-        {
-            "text": "call log",
-            "source_version_id": "call-log-version",
-            "record_kind": "call_log_file",
-            "_additional": {"id": "call-object", "score": 2},
-        },
-    ]
-    result = run({"proffer": reader(*proffer_hits("SyntheticProffer", rows))})
-    assert result.status == "success"
-    assert result.legs[0].count == 2
-    call = next(item for item in result.items if item.citation.record_kind == "call_log_file")
-    assert call.citation.source_version_ids == ("call-log-version",)
-    assert call.citation.locator == {"source_version_id": "call-log-version"}
-    assert call.citation.first_message_id is None
-
-
-def test_vector_distance_only_results_fuse_nearest_first():
-    """Adapt score-less vector results using negative finite distance; library fusion retains nearest-first ordering and IDs."""
-    rows = [
-        {
-            "text": "same",
-            "source_version_id": version,
-            "record_kind": "call_log_file",
-            "_additional": {"id": version, "distance": distance},
-        }
-        for version, distance in (("far", 0.8), ("near", 0.1))
-    ]
-    hits = proffer_hits("SyntheticProffer", rows, vector_name="text_nim", mode="vector")
-    leg = reader(*hits)
-    result = run({"proffer": RetrievalLeg(leg.read, frozenset({"vector"}))}, mode="vector")
-    assert [item.citation.object_id for item in result.items] == ["near", "far"]
-    assert all(item.citation.vector_name == "text_nim" for item in result.items)
+def test_ranking_score_uses_negative_finite_distance_for_vector_mode():
+    """Vector mode ranks by negative distance and refuses nonfinite or missing distance metadata."""
+    assert ranking_score({"distance": 0.1}, "vector") > ranking_score({"distance": 0.8}, "vector")
     for invalid in (float("inf"), float("nan")):
         with pytest.raises(ValueError, match="nonfinite"):
-            weaviate_score({"distance": invalid}, "vector")
+            ranking_score({"distance": invalid}, "vector")
     with pytest.raises(KeyError):
-        weaviate_score({"score": 1}, "vector")
+        ranking_score({"score": 1}, "vector")
 
 
 def test_intake_vector_adapter_accepts_null_score_and_requires_finite_distance():

@@ -29,13 +29,13 @@ def test_composition_root_has_no_agno_import() -> None:
     assert not any(name == "agno" or name.startswith("agno.") for name in imported)
 
 
-def test_fresh_import_loads_no_agno_weaviate_or_database_settings() -> None:
+def test_fresh_import_loads_no_agno_or_database_settings() -> None:
     environment = os.environ.copy()
     for name in ("PLATFORM_DB_URL", "INFISICAL_HOST", "DB_PASS"):
         environment.pop(name, None)
     code = (
         "import sys; import server.api.main; "
-        "loaded = sorted(n for n in sys.modules if n.split('.')[0] in {'agno', 'weaviate'}); "
+        "loaded = sorted(n for n in sys.modules if n.split('.')[0] in {'agno'}); "
         "assert not loaded, loaded"
     )
     result = subprocess.run([sys.executable, "-c", code], cwd=_ROOT, env=environment, capture_output=True, text=True)

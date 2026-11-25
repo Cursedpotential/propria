@@ -26,7 +26,7 @@ Public surface
                            "one fact, one home").
 ``record_read()``        — the ``read`` INTERFACE (ADR-0047 decision 4 /
                            S5 handoff task 5): S6 lands the per-lane hooks
-                           (Postgres wrapper, KnowledgeHandle/Weaviate,
+                           (Postgres wrapper, KnowledgeHandle,
                            Graphiti client, MCP doors) that call this.
 ``record_approval()``    — approval-resolution logging. agno's native
                            ``/approvals`` router is auto-mounted from
@@ -359,7 +359,7 @@ def record_read(
     * Postgres wrapper — around every agent-facing SELECT (or the
       ``working.horizon_visible``-filtered views/functions from
       ``sql/0018_retrieval_axes.sql``).
-    * ``KnowledgeHandle`` (Weaviate) — around every ``search``/``asearch``
+    * ``KnowledgeHandle`` — around every ``search``/``asearch``
       that returns results to an agent.
     * Graphiti client — around every query against the evidence graph.
     * MCP doors — around every tool call that crosses an MCP boundary into

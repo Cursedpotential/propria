@@ -11,8 +11,8 @@ is mapped back to the message it falls in, so each method becomes "message index
 Methods (chonkie 1.7.0 exports): Token, Fast, Sentence, Recursive, Semantic (3 settings), Late, Neural (2 models),
 Slumber (kimi-k3 on NVIDIA NIM). Not run: Code (source code only), Table (markdown tables only), TeraflopAI (sends the text to
 a third-party segmentation API: case messages are not sent out).
-Semantic embeds one message per sentence with the vector already stored in Weaviate MsgEvents20260918 (text_nim); the
-embedder only falls back to NIM for texts that have none (grouped windows, the f2024 stretch). Weaviate is only read.
+Semantic embeds one message per sentence with NIM (cached in <outdir>/embed_cache.jsonl); the vectors once read
+from the dead vector store are no longer reused (2026-11-25).
 Slumber's LLM is moonshotai/kimi-k3 (response_format json_object, max_tokens 2500, thinking off first; an empty, junk or
 unparsable reply is retried once with thinking on; a call that still fails is counted and shown, never silent).
 
@@ -294,15 +294,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     print(f"chonkie {chonkie.__version__}", flush=True)
     windows = load_windows(a.limit)
-    ids = [i for w in windows for i in (w["msg_ids"] or [])]
-    vecs = C.stored_vectors(ids)
-    by_text = {}
-    for w in windows:
-        for t, i in zip(w["plain"], w["msg_ids"] or [None] * w["n"]):
-            if i in vecs and t != "(attachment)":
-                by_text[t] = vecs[i]
-    print(f"{len(windows)} windows, {sum(w['n'] for w in windows)} messages, stored vectors for {len(by_text)} texts", flush=True)
-    emb = C.StoredThenNim(by_text, out / "embed_cache.jsonl")
+    print(f"{len(windows)} windows, {sum(w['n'] for w in windows)} messages", flush=True)
+    emb = C.StoredThenNim({}, out / "embed_cache.jsonl")
     methods = build_methods(emb)
     only = [x for x in a.only.split(",") if x]
     for name, spec in methods.items():

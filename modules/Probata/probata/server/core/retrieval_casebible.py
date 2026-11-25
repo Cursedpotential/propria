@@ -1,8 +1,8 @@
 """Adapt CaseBible chunk hits from the Superindex's Postgres search to exact context citations.
 
-Byline: Codex · GPT-6.1-Sol · 2026-10-06 (Weaviate adapter); Claude Code · Opus 5.5 · 2026-11-05 (moved to the
+Byline: Codex · GPT-6.1-Sol · 2026-10-06 (vector-store adapter); Claude Code · Opus 5.5 · 2026-11-05 (moved to the
 Superindex's POST /chunks/search over si.si_chunk_text_20261015, owner decision 2026-11-05: full-text search and
-pgvector replace the empty Weaviate collection; plan D7: the Workbench talks to the Superindex for search).
+pgvector replace the empty vector-store collection; plan D7: the Workbench talks to the Superindex for search).
 
 Inputs are the /chunks/search response and the requested mode; output keeps the chunk's own source/document/version
 identity, SHA-1 source fingerprint, chunk-text hash and character offsets. No I/O happens here.

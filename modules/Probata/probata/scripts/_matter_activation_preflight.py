@@ -1,13 +1,13 @@
 """Fail-closed, read-only activation preflight for the Matter MVP.
 
-Byline: Codex · GPT-5 · 2026-08-15; native Weaviate amendment 2026-08-18;
+Byline: Codex · GPT-5 · 2026-08-15; native vector-store amendment 2026-08-18 (removed 2026-11-25: that store is dead);
 Platform API bearer-file cutover 2026-08-29
 
 The command never applies migrations, writes database rows, deploys services, or
 prints secret values. Static mode verifies the release contract in the checkout.
 Database mode validates a canonical PostgreSQL target without requiring deployed
 services. Activation mode additionally requires credentials and live
-Workbench/spine/Weaviate/Graphiti paths.
+Workbench and Platform API paths.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Literal, TypedDict, cast
+from typing import Literal, TypedDict, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
@@ -31,38 +31,9 @@ Status = Literal["PASS", "FAIL", "BLOCKED"]
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = tuple(range(26, 31))
 REQUIRED_EXTENSIONS = frozenset({"pg_duckdb", "pgcrypto", "postgis", "vector"})
-NATIVE_EVIDENCE_COLLECTION_VERSION = 1
-NATIVE_EVIDENCE_COLLECTION = "EvidenceChunkV1"
-NATIVE_EVIDENCE_ALIAS = "EvidenceChunks"
-MIN_WEAVIATE_SERVER_VERSION = (1, 26, 0)
 DEFAULT_PLATFORM_API_BEARER_FILE = Path("/run/secrets/platform-api-bearer")
 _BEARER_TOKEN = re.compile(r"[A-Za-z0-9\-._~+/]+={0,}")
 _MAX_BEARER_BYTES = 4096
-REQUIRED_NATIVE_PROPERTIES = {
-    "chunk_id": ("uuid", False),
-    "artifact_id": ("uuid", False),
-    "source_sha256": ("text", False),
-    "case_id": ("text", False),
-    "disclosure_tier": ("text", False),
-    "source_kind": ("text", False),
-    "projection_kind": ("text", False),
-    "authority_state": ("text", False),
-    "source_availability_complete": ("boolean", False),
-    "occurred_at": ("date", True),
-    "source_available_from": ("date", True),
-    "source_available_from_epoch": ("int", True),
-    "normalized_record_id": ("uuid", False),
-    "conversation_id": ("text", False),
-    "chunker_id": ("text", False),
-    "embed_model": ("text", False),
-    "embed_dimension": ("int", False),
-    "embedder_version": ("text", False),
-    "projection_version": ("text", False),
-    "projection_hash": ("text", False),
-    "content_hash": ("text", False),
-    "source_content_hash": ("text", False),
-    "content": ("text", False),
-}
 
 
 @dataclass(frozen=True)
@@ -84,79 +55,8 @@ def _check(check_id: str, passed: bool, summary: str, failure: str) -> Check:
     return Check(check_id, "PASS" if passed else "FAIL", summary if passed else failure)
 
 
-def _data_type_name(property_: Any) -> str:
-    data_type = getattr(property_, "dataType", None)
-    return str(getattr(data_type, "value", data_type)).lower()
-
-
-def evaluate_native_evidence_contract(module: Any) -> list[Check]:
-    """Evaluate the local native schema without creating a client or contacting Weaviate."""
-
-    properties = {property_.name: property_ for property_ in module.evidence_vector_properties()}
-    identity_matches = (
-        module.EVIDENCE_VECTOR_COLLECTION_VERSION == NATIVE_EVIDENCE_COLLECTION_VERSION
-        and module.EVIDENCE_VECTOR_COLLECTION == NATIVE_EVIDENCE_COLLECTION
-        and module.EVIDENCE_VECTOR_ALIAS == NATIVE_EVIDENCE_ALIAS
-        and module.EVIDENCE_EMBED_MODEL == "nvidia/nv-embed-v1"
-        and module.EVIDENCE_EMBED_DIM == 4096
-    )
-    required_properties_match = all(
-        name in properties
-        and _data_type_name(properties[name]) == expected_type
-        and (not requires_range or getattr(properties[name], "indexRangeFilters", False) is True)
-        for name, (expected_type, requires_range) in REQUIRED_NATIVE_PROPERTIES.items()
-    )
-    return [
-        _check(
-            "weaviate.native_contract_identity",
-            identity_matches,
-            "Native evidence collection is V1 with stable alias and pinned self-provided embedding contract",
-            "Native evidence collection name, version, alias, embedder, or dimension does not match V1",
-        ),
-        _check(
-            "weaviate.native_contract_properties",
-            required_properties_match and "realized_at" not in properties,
-            "Native evidence properties include typed, range-indexed source clocks and no realized_at field",
-            "Native evidence properties lost a required type/range index or introduced realized_at",
-        ),
-    ]
-
-
-def native_evidence_contract_checks() -> list[Check]:
-    try:
-        from server.core import evidence_vector_store
-
-        return evaluate_native_evidence_contract(evidence_vector_store)
-    except Exception as error:
-        return [
-            Check(
-                "weaviate.native_contract_import",
-                "FAIL",
-                "Native evidence collection contract could not be evaluated",
-                type(error).__name__,
-            )
-        ]
-
-
-def pinned_weaviate_version_checks(root: Path = PROJECT_ROOT) -> list[Check]:
-    """Validate the declared server image only; this function performs no network I/O."""
-
-    deploy_path = root / "deploy" / "data-weaviate.yaml"
-    deploy = deploy_path.read_text(encoding="utf-8") if deploy_path.exists() else ""
-    match = re.search(r"image:\s*[^\s#]*weaviate:(\d+)\.(\d+)\.(\d+)", deploy)
-    version = tuple(int(part) for part in match.groups()) if match else None
-    return [
-        _check(
-            "weaviate.server_version_floor",
-            version is not None and version >= MIN_WEAVIATE_SERVER_VERSION,
-            f"Pinned Weaviate server {'.'.join(map(str, version or ()))} meets the >=1.26 contract",
-            "Pinned Weaviate server image is missing, unparseable, or older than 1.26",
-        )
-    ]
-
-
 def static_checks(root: Path = PROJECT_ROOT) -> list[Check]:
-    checks: list[Check] = native_evidence_contract_checks() + pinned_weaviate_version_checks(root)
+    checks: list[Check] = []
     migration_paths: list[Path] = []
     for number in MIGRATIONS:
         matches = sorted((root / "sql").glob(f"{number:04d}_*.sql"))
@@ -389,7 +289,6 @@ def service_checks(args: argparse.Namespace) -> list[Check]:
                 bearer,
             )
         )
-    checks.append(_probe("service.weaviate", args.weaviate_url, "/v1/.well-known/ready"))
     return checks
 
 
@@ -428,7 +327,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--platform-api-bearer-file",
         default=os.environ.get("PLATFORM_API_BEARER_SECRET_FILE", str(DEFAULT_PLATFORM_API_BEARER_FILE)),
     )
-    parser.add_argument("--weaviate-url", default=os.environ.get("WEAVIATE_URL", ""))
     parser.add_argument("--json", action="store_true", dest="as_json")
     return parser.parse_args(argv)
 
@@ -451,10 +349,10 @@ def run(args: argparse.Namespace) -> tuple[list[Check], int]:
 
     if args.scope == "activation":
         checks.extend(credential_checks(args.platform_api_bearer_file))
-        if args.workbench_url and args.platform_api_url and args.weaviate_url:
+        if args.workbench_url and args.platform_api_url:
             checks.extend(service_checks(args))
         else:
-            checks.append(_blocked("service.probes", "Workbench, Platform API, and Weaviate URLs are required"))
+            checks.append(_blocked("service.probes", "Workbench and Platform API URLs are required"))
 
     exit_code = 0 if all(check.status == "PASS" for check in checks) else 2
     return checks, exit_code

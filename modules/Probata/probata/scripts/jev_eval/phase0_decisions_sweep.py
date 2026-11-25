@@ -6,14 +6,14 @@ with behavioural questions (docs/receipts/jev-eval/RUNLOG.md, 2026-10-26 entry).
 
 Inputs (all on ovh-files, nothing from git):
 - argv[1] = work dir (default the devbox jev-eval folder).
-- Text cases: real conversation stretches read from Weaviate `MsgEvents20260918` around seed messages found
-  by keyword search. Only the seed object ids live in this file; message text never enters git.
+- Text cases: removed 2026-11-25. They read conversation stretches from the dead vector store by its object ids;
+  the reviewed stretches of phase1_reviewed_sweep.py are the text cases now.
 - Image cases: real images already copied into <workdir>/examples/images/ (vault originals checked against
   their catalog SHA-256, plus the two reviewed classifier reference screenshots).
 - A LiteLLM API key from environment or root-only file, never printed.
 Outputs: <workdir>/raw/phase0_sweep_<stamp>/ with one raw record per call (request, response verbatim, status,
 latency), cases.json (the exact states sent), and summary.json / summary.tsv (one row per model x case).
-Side effects: HTTP calls through LiteLLM to the selected OpenRouter model and read-only Weaviate queries.
+Side effects: HTTP calls through LiteLLM to the selected OpenRouter model.
 Each call goes to LiteLLM /v1/systemone; failures are retained without a direct-provider fallback.
 At most 6 calls run at once.
 Pick this over phase0_smoke.py (the single-model synthetic 09-23 smoke, kept as its record) to compare
@@ -35,15 +35,10 @@ import urllib.request
 from litellm_decisions import gateway_key, gateway_model, gateway_url
 
 ROUTES = {"systemone": gateway_url("systemone")}
-WEAVIATE = "http://100.91.190.107:8082"
-COLLECTION = "MsgEvents20260918"
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
 RERUN_FORMATS = len(sys.argv) > 2 and sys.argv[2] == "rerun-formats"  # argv[2]: only re-ask format-affected calls
 RERUN_SPAN01 = len(sys.argv) > 2 and sys.argv[2] == "rerun-span01"  # argv[2]: Span-01 family, text, yes/no only
 QUESTION_SET = "phase0-real-behaviour-v1"
-WINDOW_MIN = 40  # minutes either side of the seed message
-MAX_MESSAGES = 40
-PEOPLE = {"Katrina Kinzel": "Katrina", "Matt Salem": "Matt"}  # Facebook thread names; unambiguous senders
 
 # Owner's 2026-10-26 picks first, then the rest of the OpenRouter decision models in his listing.
 PRIORITY = [
@@ -66,14 +61,6 @@ OTHERS = [
 
 # Seed messages from Katrina, found 2026-10-26 by BM25 search of the message index. `kind` is the
 # searcher's reason for the pick, not a label: the comparison reference is Opus plus the owner.
-TEXT_SEEDS = [
-    {"case": "t1_lying_insult", "seed": "40a6c3b5-b0b3-5c7b-b3d5-5b0613eb93ba", "kind": "insult hit"},
-    {"case": "t2_curses_third_parties", "seed": "0004f6c2-2a9e-5dbe-b5bc-c30cc757ecb5", "kind": "profanity hit, third parties named"},
-    {"case": "t3_easter_slurs", "seed": "40862c81-3f02-5ebc-81e9-0b85075ad124", "kind": "slur hit, holiday"},
-    {"case": "t4_worthless_self", "seed": "18f8e12b-864d-519b-b59d-0f157eb0e151", "kind": "'worthless' hit; may be self-directed"},
-    {"case": "t5_police_escort", "seed": "125742ce-ea68-511a-a381-2b20f4476222", "kind": "police hit"},
-    {"case": "t6_pickup_logistics", "seed": "0bd5f429-a745-5a51-ae30-398516535891", "kind": "control: ordinary pickup question"},
-]
 IMAGE_CASES = [
     {"case": "i1_ref_messages", "file": "ref_messages_screenshot.jpg", "kind": "reviewed reference: Messages screenshot"},
     {"case": "i2_ref_snapchat", "file": "ref_snapchat_screenshot.jpg", "kind": "reviewed reference: Snapchat screenshot"},
@@ -161,44 +148,6 @@ IMAGE_QUESTIONS = {
 def read_key() -> str:
     """Read the LiteLLM key, never an upstream provider key."""
     return gateway_key()
-
-def gql(query: str) -> dict:
-    """Run one read-only GraphQL query against the case Weaviate and return its data block."""
-    req = urllib.request.Request(WEAVIATE + "/v1/graphql", data=json.dumps({"query": query}).encode(),
-                                 headers={"Content-Type": "application/json"})
-    body = json.load(urllib.request.urlopen(req, timeout=60))
-    if body.get("errors"):
-        raise RuntimeError(body["errors"][0].get("message", "weaviate error")[:300])
-    return body["data"]
-
-
-def text_case(seed: dict) -> dict:
-    """Build one conversation state: the seed's Katrina/Matt thread within WINDOW_MIN minutes, deduplicated."""
-    obj = json.load(urllib.request.urlopen(f"{WEAVIATE}/v1/objects/{COLLECTION}/{seed['seed']}", timeout=60))
-    ts = datetime.datetime.fromisoformat(obj["properties"]["sort_ts"].replace("Z", "+00:00"))
-    lo = (ts - datetime.timedelta(minutes=WINDOW_MIN)).isoformat().replace("+00:00", "Z")
-    hi = (ts + datetime.timedelta(minutes=WINDOW_MIN)).isoformat().replace("+00:00", "Z")
-    names = json.dumps(list(PEOPLE))
-    where = ('{operator:And,operands:[{path:["sort_ts"],operator:GreaterThanEqual,valueDate:%s},'
-             '{path:["sort_ts"],operator:LessThanEqual,valueDate:%s},'
-             '{path:["sender"],operator:ContainsAny,valueText:%s}]}') % (json.dumps(lo), json.dumps(hi), names)
-    rows = gql('{Get{%s(where:%s,limit:400,sort:[{path:["sort_ts"],order:asc}]){body sender sort_ts _additional{id}}}}'
-               % (COLLECTION, where))["Get"][COLLECTION]
-    seen, msgs = set(), []
-    for r in rows:
-        body = (r.get("body") or "").strip()
-        dedup = (r["sort_ts"][:19], r["sender"], body)
-        if not body or dedup in seen:
-            continue
-        seen.add(dedup)
-        msgs.append({"id": r["_additional"]["id"], "sender": PEOPLE[r["sender"]], "ts": r["sort_ts"][:19], "text": body})
-    centre = next((i for i, m in enumerate(msgs) if m["id"] == seed["seed"]), len(msgs) // 2)
-    start = max(0, min(centre - MAX_MESSAGES // 2, len(msgs) - MAX_MESSAGES))
-    window = msgs[start:start + MAX_MESSAGES]
-    state = {"conversation": [{"i": i, "sender": m["sender"], "ts": m["ts"], "text": m["text"]} for i, m in enumerate(window)]}
-    return {"case": seed["case"], "kind": seed["kind"], "seed": seed["seed"], "n_messages": len(window),
-            "message_ids": [m["id"] for m in window], "state": state, "questions": TEXT_QUESTIONS}
-
 
 def image_case(spec: dict) -> dict:
     """Build one image state: the real file downscaled to a JPEG data URL (long side 1024, quality 75)."""
@@ -296,7 +245,7 @@ def main() -> None:
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = WORKDIR / "raw" / f"phase0_sweep_{stamp}"
     out.mkdir(parents=True, exist_ok=True)
-    cases = [text_case(s) for s in TEXT_SEEDS] + [image_case(s) for s in IMAGE_CASES]
+    cases = [image_case(s) for s in IMAGE_CASES]
     (out / "cases.json").write_text(json.dumps(
         [{k: v for k, v in c.items() if k != "questions"} | {"question_ids": sorted(c["questions"])} for c in cases],
         indent=1), encoding="utf-8")

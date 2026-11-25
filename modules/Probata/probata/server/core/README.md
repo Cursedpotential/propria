@@ -8,7 +8,6 @@
 db/
   __init__.py          <- Re-exports: create_knowledge, db_url, ensure_duckdb_r2_secret, get_agno_db.
   url.py               <- Database URL builder from env vars.
-  session.py           <- Agno DB setup: SurrealDB (operational store), Weaviate (vectors, ADR-0040).
   embedder.py          <- NVIDIA NIM embedder (asymmetric query/passage).
   reranker.py          <- NVIDIA NIM reranker (native ranking API).
 ```
@@ -18,7 +17,7 @@ db/
 | Database | Technology | Role |
 |---|---|---|
 | Operational store | **SurrealDB** (via `agno.db.surrealdb`) | Sessions, memory, metrics, eval, culture, traces, knowledge contents |
-| Knowledge vectors | **Weaviate** (ADR-0040, owner-locked; cutover = HANDOFF-2026-07-27 Phase 1) | Embeddings for knowledge engine; Milvus SIDELINED (memsearch only, no new writers) |
+| Vectors | **SurrealDB** (owner 2026-11-24; the former vector store is dead, see docs/DEAD-PIVOTED.md at the Propria root) | Embeddings; Milvus SIDELINED (memsearch only, no new writers) |
 
 > pgvector is in the PG image but is **no longer the knowledge store**.
 > PostgreSQL holds the evidence + analysis schemas (relational).

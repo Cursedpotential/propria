@@ -3,6 +3,7 @@
 Inputs are fabricated API/GraphQL replies; outputs prove scope, auth, source preservation and vector contract behavior.
 All remote requests use MockTransport. No real matter, service, corpus, workflow or index is touched.
 Byline: Codex · GPT-6.1-Sol · 2026-10-06.
+Byline: Claude Code · Opus 5.5 · 2026-11-25 (the Proffer and AI legs are removed; their store is dead).
 """
 
 from __future__ import annotations
@@ -21,16 +22,11 @@ from server.core.retrieval_composition import retrieve_context
 from server.core.retrieval_contracts import RetrievalRequest, RetrievalScope
 from server.core.retrieval_readers import ContextReaders, ReaderConfig
 
-MATTER = "11111111-1111-4111-8111-111111111111"
 FOREIGN_MATTER = "22222222-2222-4222-8222-222222222222"
 CONFIG = ReaderConfig(
     intake_url="https://intake.invalid",
     intake_collection="SyntheticIntake",
     intake_vector="text_vector",
-    weaviate_url="https://weaviate.invalid",
-    proffer_collection="SyntheticProffer",
-    proffer_vector="text_nim",
-    proffer_matter_id=MATTER,
     embed_url="https://embed.invalid/v1",
     embed_model="synthetic-model",
     embed_dimensions="2",
@@ -58,18 +54,7 @@ def intake_payload() -> dict:
     }
 
 
-def proffer_row(*, matter: str = MATTER) -> dict:
-    """Return a fabricated call-log projection with only actual version coordinates; perform no I/O."""
-    return {
-        "matter_id": matter,
-        "text": "same",
-        "source_version_id": "proffer-version",
-        "record_kind": "call_log_file",
-        "_additional": {"id": "proffer-object", "score": 2, "distance": 0.1},
-    }
-
-
-def readers_fixture(monkeypatch, *, config: ReaderConfig = CONFIG, foreign: bool = False):
+def readers_fixture(monkeypatch, *, config: ReaderConfig = CONFIG):
     """Build mock-only reader ports and captured requests; no real credentials, upstream or store are used."""
     monkeypatch.setenv("NVIDIA_API_KEY", "synthetic-key")
     calls = []
@@ -89,14 +74,6 @@ def readers_fixture(monkeypatch, *, config: ReaderConfig = CONFIG, foreign: bool
             else:
                 assert "vector" not in body
             return httpx.Response(200, json=payload)
-        query = body["query"]
-        if "SyntheticProffer(" in query:
-            assert 'path: ["matter_id"]' in query and MATTER in query
-            row = proffer_row(matter=FOREIGN_MATTER if foreign else MATTER)
-            # Pure-vector providers need not include score.
-            if "nearVector" in query:
-                del row["_additional"]["score"]
-            return httpx.Response(200, json={"data": {"Get": {"SyntheticProffer": [row]}}})
         raise AssertionError("unexpected upstream read")
 
     return ContextReaders(config, transport=httpx.MockTransport(handle)), calls
@@ -104,58 +81,38 @@ def readers_fixture(monkeypatch, *, config: ReaderConfig = CONFIG, foreign: bool
 
 def compose(readers: ContextReaders, **kwargs):
     """Invoke the real libraries with synthetic HTTP ports; return composed results without external effects."""
-    request = RetrievalRequest(request_id="synthetic", query="same", legs=("intake", "proffer"), **kwargs)
+    request = RetrievalRequest(request_id="synthetic", query="same", legs=("intake",), **kwargs)
     return asyncio.run(retrieve_context(request, readers.legs()))
 
 
 @pytest.mark.parametrize("mode", ["keyword", "hybrid", "vector"])
-def test_modes_preserve_two_origins_and_proffer_scope(monkeypatch, mode):
-    """Read equal text from two origins in every mode; assert named-vector queries and pre-ranking Proffer matter filters."""
+def test_modes_preserve_the_intake_origin(monkeypatch, mode):
+    """Read the Intake origin in every mode; vector mode sends the query embedding, keyword mode embeds nothing."""
     readers, calls = readers_fixture(monkeypatch)
     result = compose(readers, mode=mode)
-    assert result.status == "success" and len(result.items) == 2
-    assert {item.citation.collection for item in result.items} == {"SyntheticIntake", "SyntheticProffer"}
-    intake = next(item for item in result.items if item.citation.source_id)
-    assert intake.citation.locator["vault_key"] == "synthetic/vault"
-    queries = [body["query"] for url, body in calls if url.endswith("/v1/graphql")]
+    assert result.status == "success" and len(result.items) == 1
+    assert {item.citation.collection for item in result.items} == {"SyntheticIntake"}
+    assert result.items[0].citation.locator["vault_key"] == "synthetic/vault"
     if mode == "vector":
-        assert len(queries) == 1
-        assert all("nearVector:" in query and "id distance" in query and "id score" not in query for query in queries)
-        assert any('targetVectors: ["text_nim"]' in query for query in queries)
         assert any(url.endswith("/filesystem/search") and body["mode"] == "vector" for url, body in calls)
     if mode == "keyword":
         assert not any(url.endswith("/embeddings") for url, _ in calls)
 
 
-def test_scope_failure_is_local_and_version_filter_precedes_limit(monkeypatch):
-    """Request exact source versions; Intake fails unsupported scope while Proffer applies actual array/single-version filters."""
+def test_unsupported_scope_fails_the_leg_without_a_read(monkeypatch):
+    """Request exact source versions; Intake fails the unsupported scope instead of broadening it, and reads nothing."""
     readers, calls = readers_fixture(monkeypatch)
-    result = compose(readers, scope=RetrievalScope(source_version_ids=("proffer-version",)))
-    assert result.status == "partial"
+    result = compose(readers, scope=RetrievalScope(source_version_ids=("some-version",)))
+    assert result.status == "failed"
     assert result.legs[0].error == "unsupported_scope"
-    assert result.legs[1].status == "success"
-    assert len(calls) == 1
-    assert 'operator: ContainsAny, valueText: ["proffer-version"]' in calls[0][1]["query"]
-    assert 'path: ["source_version_id"], operator: Equal' in calls[0][1]["query"]
-
-
-def test_cross_case_reply_and_missing_matter_fail_only_proffer(monkeypatch):
-    """Reject a foreign Proffer row and an unconfigured matter; global Intake stays readable without broader Proffer fallback."""
-    readers, _ = readers_fixture(monkeypatch, foreign=True)
-    result = compose(readers)
-    assert result.status == "partial" and result.legs[1].error == "invalid_result"
-    assert [item.citation.collection for item in result.items] == ["SyntheticIntake"]
-    readers, calls = readers_fixture(monkeypatch, config=replace(CONFIG, proffer_matter_id=""))
-    result = compose(readers)
-    assert result.status == "partial" and result.legs[1].error == "unavailable"
-    assert all(url.endswith("/filesystem/search") for url, _ in calls)
+    assert not calls
 
 
 def test_collection_mismatch_and_missing_embedding_do_not_fallback(monkeypatch):
     """Reject an unallowlisted Intake response and missing vector config; neighboring keyword data remains separately accounted."""
     readers, _ = readers_fixture(monkeypatch, config=replace(CONFIG, intake_collection="WrongCollection"))
     result = compose(readers)
-    assert result.status == "partial" and result.legs[0].error == "invalid_result"
+    assert result.status == "failed" and result.legs[0].error == "invalid_result"
     readers, calls = readers_fixture(monkeypatch, config=replace(CONFIG, embed_model=""))
     result = compose(readers, mode="vector")
     assert result.status == "failed" and not calls
@@ -175,7 +132,8 @@ def test_capabilities_make_no_reads(monkeypatch):
     response = client.get("/v1/context/retrieval-capabilities")
     assert response.status_code == 200 and not calls
     body = response.json()
-    assert body["legs"]["proffer"]["scope_policy"] == "server_matter"
+    assert body["legs"]["intake"]["scope_policy"] == "global_index" and "proffer" not in body["legs"]
+    assert body["default_legs"] == ["intake"]
     assert body["graph"]["available"] is False and body["evidence"]["available"] is False
     assert "https://" not in response.text and "synthetic-key" not in response.text
 
@@ -185,19 +143,15 @@ def test_default_query_and_flow_reject_caller_authority(monkeypatch):
     client, calls = client_fixture(monkeypatch)
     headers: dict[str, str] = {}
     response = client.post("/v1/context/retrieve", json={"query": "same"}, headers=headers)
-    # The AI-chat leg is on by default; this fixture configures no AI collection, so only that leg reports failure.
-    assert response.status_code == 200 and response.json()["status"] == "partial"
-    assert [leg["name"] for leg in response.json()["legs"]] == ["intake", "proffer", "ai"]
-    assert {leg["name"]: leg["status"] for leg in response.json()["legs"]} == {
-        "intake": "success",
-        "proffer": "success",
-        "ai": "failed",
-    }
+    assert response.status_code == 200 and response.json()["status"] == "success"
+    assert [leg["name"] for leg in response.json()["legs"]] == ["intake"]
     calls.clear()
     for body in (
         {"query": "same", "matter_id": FOREIGN_MATTER},
         {"query": "same", "scope": {"matter_id": FOREIGN_MATTER}},
         {"query": "same", "legs": ["evidence"]},
+        {"query": "same", "legs": ["proffer"]},
+        {"query": "same", "legs": ["ai"]},
         {"query": "same", "url": "https://untrusted.invalid"},
         {"query": "same", "credentials": "forbidden"},
     ):
@@ -206,7 +160,7 @@ def test_default_query_and_flow_reject_caller_authority(monkeypatch):
     flow = {
         "flow": "read_retrieval",
         "request_id": "synthetic-flow",
-        "inputs": {"query": "same", "leg_names": "intake,proffer", "mode": "vector"},
+        "inputs": {"query": "same", "leg_names": "intake", "mode": "vector"},
     }
     response = client.post("/v1/context/retrieve-flow", json=flow, headers=headers)
     assert response.status_code == 200

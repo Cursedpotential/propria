@@ -1,8 +1,8 @@
 """Exercise the context-only AI contract without custody or live services.
 
-Inputs: synthetic native exports and in-memory provider/search doubles.
+Inputs: synthetic native exports and in-memory provider doubles.
 Outputs: bounded assertions. Effects: none outside test memory. Choose to prove
-that exact source locators and partial enrichment preserve publishable chunks.
+that exact source locators and partial enrichment preserve the prepared chunks.
 """
 
 from __future__ import annotations
@@ -353,11 +353,11 @@ def test_b2_exact_version_without_evidence_pins(monkeypatch):
         context._source_bytes(_request())
 
 
-def test_native_pointers_and_partial_candidates_remain_searchable(monkeypatch):
-    """Retain Claude pointers, role/time and publishable partial search text.
+def test_native_pointers_and_partial_candidates_are_grounded(monkeypatch):
+    """Retain Claude pointers and role/time, and ground only quotes the source holds.
 
-    Inputs: synthetic Claude export and failed optional model. Outputs: exact
-    native coordinates and search object. Effects: in-memory module mocks only.
+    Inputs: synthetic Claude export and model candidates. Outputs: exact native
+    coordinates and grounded candidates. Effects: in-memory module mocks only.
     Choose for context continuity after enrichment failure.
     """
     context = _module()
@@ -414,20 +414,7 @@ def test_native_pointers_and_partial_candidates_remain_searchable(monkeypatch):
     )
     assert len(accepted) == rejected == 1
     assert accepted[0]["occurrences"][0]["start"] == 0
-    prepared = {"original_ref": "file:///synthetic/original.json", "chunks": [chunk]}
-    candidates = {"chunks": [{"status": "partial_enrichment"}]}
-    embedded = {"vectors": None}
-    request = {
-        **_request(),
-        "prepared_ref": "file:///synthetic/prepared.json",
-        "candidates_ref": "file:///synthetic/candidates.json",
-        "work_products_ref": "file:///synthetic/works.json",
-    }
-    obj = context.search_objects(request, prepared, candidates, embedded, "AiChatEvents20260918", "text_nim")[0]
-    assert obj["properties"]["body"] == chunk["text"]
-    assert obj["properties"]["promotion_policy"] == "forbidden"
-    assert "vectors" not in obj
-    assert "source_sha256" not in obj["properties"]["provenance"][0]
+
 
 
 def test_chatgpt_conversation_id_is_retained():
@@ -451,11 +438,11 @@ def test_chatgpt_conversation_id_is_retained():
     assert records[0]["native_json_pointer"] == "/0/mapping/turn-1/message/content/parts/0"
 
 
-def test_failed_candidate_provider_still_publishes_chunks(monkeypatch):
-    """Publish prepared context after optional extraction fails.
+def test_failed_candidate_provider_keeps_partial_enrichment(monkeypatch):
+    """Record partial enrichment when optional extraction fails, keeping the prepared chunks.
 
-    Inputs: in-memory stage bundles, failing model and search store. Outputs:
-    partial publication with one searchable chunk. Effects: memory only. Choose
+    Inputs: in-memory stage bundles and a failing model. Outputs: a partial
+    candidates bundle with the failure reason. Effects: memory only. Choose
     to protect the core context path from enrichment availability.
     """
     context = _module()
@@ -533,44 +520,6 @@ def test_failed_candidate_provider_still_publishes_chunks(monkeypatch):
     assert result["status"] == "partial_enrichment"
     assert bundles["candidates"]["chunks"][0]["reason"] == "RuntimeError"
 
-    class Store:
-        """Hold one additive search object in memory.
-
-        Inputs: context object. Outputs: readback. Effects: memory write.
-        Choose to prove publication without a production search service.
-        """
-
-        collection = "AiChatEvents20260918"
-        vector_name = "text_nim"
-
-        def __init__(self):
-            """Initialize an empty object map.
-
-            Inputs: none. Outputs: store. Effects: memory allocation. Choose
-            for a fresh additive publish test.
-            """
-            self.objects = {}
-
-        def get(self, object_id):
-            """Read a synthetic search object.
-
-            Inputs: object ID. Outputs: object or absence. Effects: none. Choose
-            for publish collision checks.
-            """
-            return self.objects.get(object_id)
-
-        def add(self, obj):
-            """Insert a synthetic search object.
-
-            Inputs: object. Outputs: none. Effects: memory write. Choose for
-            in-memory partial publication proof.
-            """
-            self.objects[obj["id"]] = obj
-
-    store = Store()
-    result = context.publish(params, store=store)
-    assert result["status"] == "partial_enrichment" and result["objects_written"] == 1
-    assert next(iter(store.objects.values()))["properties"]["body"] == "source text"
 
 
 def test_rate_limit_defers_remaining_enrichment_calls(monkeypatch):

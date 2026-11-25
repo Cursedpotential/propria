@@ -2,7 +2,7 @@
 
 The worker never imports this module. The PostgreSQL adapter can write only the
 existing ``working.extraction_run`` and ``working.candidate_*`` tables. It has
-no custody, Neo4j, Weaviate, Surreal, or promotion operation.
+no custody, Neo4j, Surreal, or promotion operation.
 
 Byline: Codex · GPT-5 · 2026-08-16
 """

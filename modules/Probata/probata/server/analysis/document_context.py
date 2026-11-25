@@ -18,7 +18,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import httpx
 
-from server.analysis.ai_context import ContextInvalid, ContextSearchStore, _bound
+from server.analysis.ai_context import ContextInvalid, _bound
 
 VERSION = "document-context-v1"
 MAX_SOURCE_BYTES = 33554432
@@ -175,7 +175,6 @@ def _generation(params, *, create=False, allow_unretained=False):
         "split_ref": "split",
         "prepared_ref": "prepared",
         "embeddings_ref": "embedded",
-        "publication_ref": "published",
     }.items():
         if params.get(key) and params[key] != (directory / f"{name}.json").as_uri():
             raise ContextInvalid(
@@ -363,8 +362,6 @@ def _read(params, stage, ref=None):
         "split": ("decoded_ref", "scan_tag_ref"),
         "prepared": ("decoded_ref", "scan_tag_ref", "split_ref"),
         "embedded": ("prepared_ref",),
-        "published": ("prepared_ref", "embeddings_ref"),
-        "verified": ("publication_ref",),
     }
     if _recipe(params) == PIPELINE_RECIPE:
         generation = _generation(params)[1]
@@ -757,7 +754,7 @@ def _vectors(vectors, count):
 
 def _embedder():
     """Create strict NIM transport with exact inputs and indices; output adapter, effects client allocation only."""
-    from server.context_chunks.config import load_config
+    from server.context_chunks.config import load_embed_config
     from server.context_chunks.embed import NimEmbedder
 
     class ExactNimEmbedder(NimEmbedder):
@@ -803,50 +800,25 @@ def _embedder():
             _vectors(vectors, len(texts))
             return vectors
 
-    config = load_config()
+    config = load_embed_config()
     adapter = ExactNimEmbedder(config)
     adapter.batch_size = config.embed_batch
     adapter.provider_url = config.embed_base_url.rstrip("/") + "/embeddings"
     return adapter
 
 
-def _target_configuration():
-    """Read the explicit existing publication target before model or store writes.
-
-    Inputs: server environment. Output: endpoint, existing collection and named
-    vector. Effects: none. No collection, source identity or credential is invented.
-    """
-    base = (os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", "")).rstrip(
-        "/"
-    )
-    collection = os.environ.get("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "")
-    uri = urlsplit(base)
-    if (
-        uri.scheme not in {"http", "https"}
-        or not uri.hostname
-        or uri.username
-        or uri.password
-        or uri.path not in {"", "/"}
-        or uri.query
-        or uri.fragment
-        or re.fullmatch(r"[A-Z][A-Za-z0-9]*", collection) is None
-    ):
-        raise ContextInvalid("an explicit existing document publication target is required before model work")
-    return {"weaviate_url": base, "collection": collection, "vector_name": "text_nim"}
-
-
-def _publication_plan(params, *, embedder=None):
-    """Freeze target/model/batch/original-workflow pins before the first embedding.
+def _embedding_plan(params, *, embedder=None):
+    """Freeze model/batch/original-workflow pins before the first embedding.
 
     Inputs: prepared generation and, on first creation, exact adapter metadata.
     Output: immutable plan. Effects: bounded retained read or additive metadata
-    write. Changed configuration blocks processing, rather than writing another
-    target or changing already published properties on a resumed attempt.
+    write. Changed configuration blocks processing on a resumed attempt. The file keeps its
+    historical name, publication-plan.json, so retained generations resume; plans written before
+    2026-11-25 also carry the dead search store's target, which nothing reads any more.
     """
     if _recipe(params) != PIPELINE_RECIPE:
-        raise ContextInvalid("legacy provider/publication target is unpinned; reconcile the original generation")
+        raise ContextInvalid("legacy provider plan is unpinned; reconcile the original generation")
     generation = _generation(params)[1]
-    target = _target_configuration()
     expected = {
         "source": identity(params),
         "request_id": params["request_id"],
@@ -860,12 +832,11 @@ def _publication_plan(params, *, embedder=None):
                 "source_workflow_id",
             )
         },
-        **target,
     }
     path = _path(params, "publication-plan.json")
     if path.exists():
         if path.is_symlink() or path.stat().st_size > 65536:
-            raise ContextInvalid("document publication plan is unavailable")
+            raise ContextInvalid("document embedding plan is unavailable")
         plan = json.loads(path.read_bytes())
         if (
             not isinstance(plan, dict)
@@ -876,10 +847,10 @@ def _publication_plan(params, *, embedder=None):
             or not 1 <= plan["batch_size"] <= 256
             or plan.get("dimensions") != 2048
         ):
-            raise ContextInvalid("document publication target, model or generation pins changed")
+            raise ContextInvalid("document embedding model or generation pins changed")
         return plan
     if embedder is None:
-        raise ContextInvalid("document generation has no immutable provider/publication plan")
+        raise ContextInvalid("document generation has no immutable provider plan")
     model = getattr(embedder, "model", None)
     batch_size = getattr(embedder, "batch_size", 32)
     if not isinstance(model, str) or not model or type(batch_size) is not int or not 1 <= batch_size <= 256:
@@ -903,8 +874,8 @@ def _batch_request(plan, inputs):
     """Describe one exact embedding request independently of current attempt IDs.
 
     Inputs: frozen plan and literal source passages. Output: journal identity.
-    Effects: none. Keep model, endpoint, dimensions and publication target bound
-    so changed provider settings cannot accidentally reuse another vector space.
+    Effects: none. Keep model, endpoint and dimensions bound so changed provider
+    settings cannot accidentally reuse another vector space.
     """
     return {
         "plan": plan,
@@ -918,10 +889,10 @@ def _batch_request(plan, inputs):
 def embed(params, *, embedder=None):
     """Embed exact prepared passages through durable per-batch leases and outcomes.
 
-    Inputs: prepared_ref and frozen v2 generation/target. Output: embeddings_ref
+    Inputs: prepared_ref and frozen v2 generation. Output: embeddings_ref
     via bundle_ref. Effects: model calls only after exclusive durable intent;
     successful batches survive later failure, and unknown outcomes block replay.
-    No provider substitution, target switching or new request ID is a retry path.
+    No provider substitution or new request ID is a retry path.
     """
     prepared = _read(params, "prepared", params.get("prepared_ref"))
     if _recipe(params) != PIPELINE_RECIPE:
@@ -930,12 +901,11 @@ def embed(params, *, embedder=None):
     adapter = embedder
     created = False
     if not path.exists():
-        _target_configuration()
         if adapter is None:
             adapter, created = _embedder(), True
-        plan = _publication_plan(params, embedder=adapter)
+        plan = _embedding_plan(params, embedder=adapter)
     else:
-        plan = _publication_plan(params)
+        plan = _embedding_plan(params)
     cached = _cached(params, "embedded")
     journal = _journal(params)
     texts = [item["text"] for item in prepared["chunks"]]
@@ -992,150 +962,3 @@ def embed(params, *, embedder=None):
     finally:
         if created and adapter is not None and hasattr(adapter, "_http"):
             adapter._http.close()
-
-
-def _store():
-    """Open the explicitly configured existing document collection; output store, effects client allocation."""
-    collection = os.environ.get("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "")
-    return ContextSearchStore(
-        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
-        collection,
-        "text_nim",
-    )
-
-
-def _objects(params, store):
-    """Build document objects against exact prerequisite refs; input request/store, output objects/bundle, effects bounded reads."""
-    prepared = _read(params, "prepared", params.get("prepared_ref"))
-    embedded = _read(params, "embedded", params.get("embeddings_ref"))
-    plan = _publication_plan(params)
-    if (
-        embedded.get("publication_plan") != plan
-        or embedded.get("model_id") != plan["model_id"]
-        or store.collection != plan["collection"]
-        or store.vector_name != plan["vector_name"]
-        or store.base.rstrip("/") != plan["weaviate_url"]
-    ):
-        raise ContextInvalid("document publication store/model differs from the immutable target plan")
-    if embedded.get("prepared_ref") != params["prepared_ref"]:
-        raise ContextInvalid("document embedding predecessor differs")
-    _vectors(embedded["vectors"], len(prepared["chunks"]))
-    source = identity(params)
-    objects = []
-    for index, passage in enumerate(prepared["chunks"]):
-        key = json.dumps(
-            [
-                VERSION,
-                source,
-                params["request_id"],
-                prepared["chunker_id"],
-                passage["start"],
-                passage["end"],
-                store.collection,
-            ],
-            sort_keys=True,
-        )
-        provenance = {
-            **source,
-            **{key: value for key, value in passage.items() if key != "text"},
-            "body_ref": prepared["body_ref"],
-            "prepared_ref": params["prepared_ref"],
-            "request_id": params["request_id"],
-            "workflow_id": plan["source_workflow_id"],
-            "source_workflow_id": plan["source_workflow_id"],
-            "pipeline_recipe": plan["pipeline_recipe"],
-            "generation_ref": plan["generation_ref"],
-            "chunker_id": plan["chunker_id"],
-        }
-        properties = {
-            "body": passage["text"],
-            "search_text": passage["text"],
-            "source_version_id": source["source_version_id"],
-            "source_format": source["source_format"],
-            "record_kind": "document",
-            "origin_system": "probata",
-            "extractor": VERSION,
-            "ingest_run_id": params["request_id"],
-            "embed_model": embedded["model_id"],
-            "provenance": [json.dumps(provenance, ensure_ascii=False, sort_keys=True)],
-        }
-        objects.append(
-            {
-                "id": str(uuid5(NAMESPACE_URL, key)),
-                "class": store.collection,
-                "properties": properties,
-                "vectors": {"text_nim": embedded["vectors"][index]},
-            }
-        )
-    return objects, prepared
-
-
-def _matches(actual, expected):
-    """Compare properties and finite named vectors allowing float32 readback; output bool, no side effects."""
-    if actual is None or actual.get("properties") != expected["properties"]:
-        return False
-    actual_vector = actual.get("vectors", {}).get("text_nim")
-    expected_vector = expected["vectors"]["text_nim"]
-    return (
-        isinstance(actual_vector, list)
-        and len(actual_vector) == 2048
-        and any(value != 0 for value in actual_vector)
-        and all(
-            isinstance(a, (float, int))
-            and not isinstance(a, bool)
-            and math.isfinite(a)
-            and math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-7)
-            for a, b in zip(actual_vector, expected_vector)
-        )
-    )
-
-
-def publish(params, *, store=None, beat=lambda _: None):
-    """Publish complete document vectors additively; input refs, output publication ref, effects existing collection inserts/readback."""
-    store = store or _store()
-    objects, prepared = _objects(params, store)
-    for obj in objects:
-        beat("publishing document passage")
-        prior = store.get(obj["id"])
-        if prior is None:
-            store.add(obj)
-        elif not _matches(prior, obj):
-            raise RuntimeError("existing document object or vector differs")
-        if not _matches(store.get(obj["id"]), obj):
-            raise RuntimeError("document publication readback differs")
-    return _save(
-        params,
-        "published",
-        prepared_ref=params["prepared_ref"],
-        embeddings_ref=params["embeddings_ref"],
-        body_ref=prepared["body_ref"],
-        collection=store.collection,
-        vector_name="text_nim",
-        object_ids=[obj["id"] for obj in objects],
-        counts={**prepared["counts"], "objects_written": len(objects)},
-    )
-
-
-def verify(params, *, store=None, beat=lambda _: None):
-    """Read back every published document passage and vector; input publication ref, output verified ref, effects GETs and receipt write."""
-    published = _read(params, "published", params.get("publication_ref"))
-    store = store or _store()
-    objects, prepared = _objects(params, store)
-    if (
-        published.get("prepared_ref") != params["prepared_ref"]
-        or published.get("embeddings_ref") != params["embeddings_ref"]
-        or published.get("collection") != store.collection
-        or published.get("object_ids") != [obj["id"] for obj in objects]
-    ):
-        raise ContextInvalid("document publication coordinates differ")
-    for obj in objects:
-        beat("verifying document passage")
-        if not _matches(store.get(obj["id"]), obj):
-            raise RuntimeError("document object or vector readback differs")
-    return _save(
-        params,
-        "verified",
-        publication_ref=params["publication_ref"],
-        body_ref=prepared["body_ref"],
-        counts={**published["counts"], "objects_verified": len(objects)},
-    )

@@ -80,8 +80,7 @@ def test_case_id_is_carried():
 
 
 def test_axes_are_flat_scalars_for_dict_filters():
-    """agno's Weaviate adapter silently DROPS FilterExpr lists — dict filters
-    only — so every axis value must be a comparable primitive."""
+    """Dict filters need comparable primitives, so every axis value must be one."""
     axes = horizon_axes([rec("c", 1)])
     assert all(isinstance(v, (str, int, float, bool)) for v in axes.values()), axes
 

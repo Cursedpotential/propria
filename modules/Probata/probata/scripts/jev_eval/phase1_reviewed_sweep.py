@@ -7,7 +7,7 @@ blocks-time question first." Record: docs/receipts/jev-eval/RUNLOG.md (2026-10-2
 Inputs (on ovh-files, run from the jev-eval work dir so the relative bout paths resolve):
 - prompts/h2h_items_v2.json (35 items: 24 with the owner's review notes, 10 hostile stretches picked from Opus's tone
   pass, 1 Messenger stretch) and bouts/c2024_bouts_v2.jsonl, bouts/f2024_bouts_v1.jsonl (message text; never in git).
-- argv[1] = work dir. argv[2] optional "t6" adds the phase0 pickup stretch as a check of the reworded blocks-time question.
+- argv[1] = work dir. (The "t6" option, which read the phase0 pickup stretch from the dead vector store, was removed 2026-11-25.)
 - The LiteLLM gateway key, through phase0_decisions_sweep.read_key (root-only env file, regex-parsed, never printed).
 Outputs: raw/phase1_reviewed_<stamp>/ with one raw record per model x item (request, verbatim response, status,
 latency), cases.json (the states sent) and summary.json. Score with score_phase1_reviewed.py.
@@ -29,7 +29,6 @@ import phase0_decisions_sweep as P0
 
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
 MODE = sys.argv[2] if len(sys.argv) > 2 else ""
-WITH_T6 = MODE == "t6"
 # "background-v2": only the owner's 24 reviewed 2024 stretches, with BACKGROUND_V2 added to the state.
 # "whole-day" / "whole-day-bg" (owner 10-26): only the six stretches every model read against his call, with every
 # message of the stretch's day as context instead of 10 either side; "-bg" adds BACKGROUND_V2 too.
@@ -244,7 +243,7 @@ def run_one(key: str, model: str, case: dict) -> dict:
 
 
 def main() -> None:
-    """Build the 35 cases (plus t6 if asked), run every shortlisted model on each, write raw records and a summary."""
+    """Build the 35 cases, run every shortlisted model on each, write raw records and a summary."""
     key = P0.read_key()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = WORKDIR / "raw" / f"phase1_reviewed_{stamp}"
@@ -256,12 +255,6 @@ def main() -> None:
     if WHOLE_DAY:
         items = [it for it in items if (it.get("id") or it["bout_id"]) in DISPUTED]
     cases = [build_case(it, streams[it["source"]]) for it in items]
-    if WITH_T6:
-        seed = next(s for s in P0.TEXT_SEEDS if s["case"] == "t6_pickup_logistics")
-        t6 = P0.text_case(seed)
-        conv = t6["state"]["conversation"]
-        cases.append({"case": "t6_pickup_logistics", "group": "wording check", "why": seed["kind"], "n_stretch": len(conv),
-                      "state": {"stretch": conv, "context_before": [], "context_after": []}, "questions": QUESTIONS})
     (out / "cases.json").write_text(json.dumps([{k: v for k, v in c.items() if k != "questions"} for c in cases],
                                                indent=1), encoding="utf-8")
     print("cases:", len(cases), "stretch sizes:", [c["n_stretch"] for c in cases], flush=True)

@@ -1,10 +1,12 @@
-"""Read configured Intake and Proffer context without indexing, case writes or evidence-store access.
+"""Read configured Intake and CaseBible context without indexing, case writes or evidence-store access.
 
 Inputs are bounded requests and server-only endpoint/collection/vector configuration; outputs retain supplied citations.
 Only bounded HTTP reads and remote query embeddings occur. Pick these ports for direct or Temporal-owned composition.
 Every CONTEXT_RETRIEVAL_* URL/name is an explicit server allowlist, never a request field. Missing configuration
 fails its leg. Query embeddings must match the published named vectors; no provider or default-vector fallback exists.
 Byline: Codex · GPT-6.1-Sol · 2026-10-06.
+Byline: Claude Code · Opus 5.5 · 2026-11-25 (the Proffer-chunk and AI-chat legs, which read the dead vector
+store, removed; owner 2026-11-24, vectors live in SurrealDB).
 """
 
 from __future__ import annotations
@@ -18,20 +20,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import UUID
 
 import httpx
 
-from server.core.retrieval_adapters import intake_hits, proffer_hits
-from server.core.retrieval_ai import (
-    AI_EMBED_DIMENSIONS,
-    AI_EMBED_MODEL,
-    AI_FIELDS,
-    AI_SCOPES,
-    AI_VECTOR,
-    ai_hits,
-    ai_where,
-)
+from server.core.retrieval_adapters import intake_hits
 from server.core.retrieval_casebible import (
     CASEBIBLE_MODES,
     CASEBIBLE_SCOPES,
@@ -99,36 +91,18 @@ class ReaderConfig:
     intake_url: str = ""
     intake_collection: str = ""
     intake_vector: str = ""
-    weaviate_url: str = ""
     casebible_collection: str = ""
-    proffer_collection: str = ""
-    proffer_vector: str = ""
-    ai_collection: str = ""
-    ai_vector: str = ""
-    proffer_matter_id: str = ""
     embed_url: str = ""
     embed_model: str = ""
     embed_dimensions: str = ""
     embed_key_file: str = ""
-    weaviate_key_file: str = ""
     intake_key_file: str = ""
 
     @classmethod
     def from_environment(cls) -> ReaderConfig:
         """Read explicit server allowlists without provider calls; return settings, never accept callback URLs in requests."""
         values = {name: os.getenv(f"CONTEXT_RETRIEVAL_{name.upper()}", "") for name in cls.__dataclass_fields__}
-        values["proffer_matter_id"] = os.getenv("PROFFER_MATTER_ID", "")
         return cls(**values)
-
-    def matter(self) -> str:
-        """Validate the configured Proffer UUID; return exact canonical scope without choosing a caller's case."""
-        try:
-            value = UUID(self.proffer_matter_id)
-        except ValueError as exc:
-            raise RuntimeError("Proffer matter is not configured") from exc
-        if not value.int or str(value).startswith(("deadbeef-", "cafebabe-")):
-            raise RuntimeError("Proffer matter is not configured")
-        return str(value)
 
     def embedding_settings(self) -> tuple[str, str, int]:
         """Validate explicit remote embedding configuration; return endpoint/model/dimension without provider discovery."""
@@ -208,59 +182,6 @@ class ContextReaders:
             raise ValueError("query embedding dimension/value mismatch")
         return vector
 
-    async def graphql(
-        self,
-        request: RetrievalRequest,
-        collection: str,
-        vector_name: str,
-        where: str,
-        fields: str,
-        *,
-        lexical_properties: tuple[str, ...] | None = ("text",),
-    ) -> list[dict[str, Any]]:
-        """Query one configured collection with pre-ranking scope and explicit vector target; return original rows.
-
-        Inputs are the bounded request, server collection/vector, GraphQL scope/fields and optional lexical property list.
-        Effects are one bounded Weaviate read plus a query embedding for vector modes. Set lexical_properties=None only
-        when matching a collection's native BM25/hybrid contract; existing context readers retain their `text` default.
-        """
-        origin = configured_origin(self.config.weaviate_url)
-        collection = configured_name(collection, collection=True)
-        query = json.dumps(request.query)
-        properties = f", properties: {json.dumps(lexical_properties)}" if lexical_properties is not None else ""
-        additional = "id score"
-        if request.mode == "keyword":
-            operator = f"bm25: {{query: {query}{properties}}}"
-        else:
-            target = json.dumps(configured_name(vector_name))
-            vector = json.dumps(await self.embedding(request), allow_nan=False)
-            if request.mode == "vector":
-                operator = f"nearVector: {{vector: {vector}, targetVectors: [{target}]}}"
-                additional = "id distance"
-            else:
-                # Keep the selected reader's alpha and target-vector contract explicit.
-                operator = (
-                    f"hybrid: {{query: {query}, alpha: {HYBRID_ALPHA}{properties}, "
-                    f"vector: {vector}, targetVectors: [{target}]}}"
-                )
-        result = await self.post(
-            origin + "/v1/graphql",
-            {
-                "query": (
-                    f"{{ Get {{ {collection}(limit: {request.per_leg_limit}, {operator}, where: {where}) "
-                    f"{{ {fields} _additional {{ {additional} }} }} }} }}"
-                )
-            },
-            bearer_headers(self.config.weaviate_key_file),
-            request.leg_timeout_seconds,
-        )
-        if result.get("errors"):
-            raise RuntimeError("context GraphQL read rejected")
-        rows = result["data"]["Get"][collection]
-        if not isinstance(rows, list) or len(rows) > request.per_leg_limit:
-            raise ValueError("invalid context result list")
-        return rows
-
     async def intake(self, request: RetrievalRequest) -> list[ReadHit]:
         """Read the allowlisted filesystem index; return exact Intake locators without unsupported source-scope broadening."""
         if request.scope.requested_fields():
@@ -281,42 +202,6 @@ class ContextReaders:
         if request.mode != "keyword" and result.get("target_vector") != configured_name(self.config.intake_vector):
             raise ValueError("Intake vector differs from server allowlist")
         return intake_hits(result, mode=request.mode)
-
-    async def proffer(self, request: RetrievalRequest) -> list[ReadHit]:
-        """Read configured-matter Proffer chunks; return versions/message locators without cross-case or evidence reads."""
-        if request.scope.requested_fields() - {"source_version_ids"}:
-            raise ValueError("Proffer scope is unsupported")
-        matter = self.config.matter()
-        where = '{path: ["matter_id"], operator: Equal, valueText: ' + json.dumps(matter) + "}"
-        versions = request.scope.source_version_ids
-        if versions:
-            version_filters = [
-                '{path: ["source_version_ids"], operator: ContainsAny, valueText: ' + json.dumps(versions) + "}",
-                *['{path: ["source_version_id"], operator: Equal, valueText: ' + json.dumps(v) + "}" for v in versions],
-            ]
-            where = (
-                "{operator: And, operands: ["
-                + where
-                + ",{operator: Or, operands: ["
-                + ",".join(version_filters)
-                + "]}]}"
-            )
-        rows = await self.graphql(
-            request,
-            self.config.proffer_collection,
-            self.config.proffer_vector,
-            where,
-            "matter_id text thread_id first_message_id last_message_id message_ids "
-            "normalized_record_ids chunk_index content_hash source_version_ids source_version_id record_kind",
-        )
-        if any(row.get("matter_id") != matter for row in rows):
-            raise ValueError("Proffer returned an out-of-scope object")
-        return proffer_hits(
-            self.config.proffer_collection,
-            rows,
-            mode=request.mode,
-            vector_name=self.config.proffer_vector if request.mode != "keyword" else None,
-        )
 
     async def casebible(self, request: RetrievalRequest) -> list[ReadHit]:
         """Search CaseBible chunks through the Superindex's POST /chunks/search (Postgres full-text and pgvector).
@@ -340,60 +225,25 @@ class ContextReaders:
         )
         return casebible_hits(collection, result, mode=mode, limit=request.per_leg_limit)
 
-    async def ai(self, request: RetrievalRequest) -> list[ReadHit]:
-        """Read native AI chat content from its configured Weaviate collection.
-
-        Inputs: bounded query and native version scope. Output: original excerpts.
-        Effects: Weaviate reads only. CaseBible and Proffer stay separate legs.
-        """
-        if request.scope.requested_fields() - AI_SCOPES:
-            raise ValueError("AI source scope is unsupported")
-        if request.mode != "keyword":
-            _, model, dimensions = self.config.embedding_settings()
-            if model != AI_EMBED_MODEL or dimensions != AI_EMBED_DIMENSIONS or self.config.ai_vector != AI_VECTOR:
-                raise RuntimeError("AI query embedding does not match its published vector")
-        rows = await self.graphql(
-            request,
-            self.config.ai_collection,
-            self.config.ai_vector,
-            ai_where(request.scope),
-            AI_FIELDS,
-            lexical_properties=("search_text",),
-        )
-        if request.scope.source_version_ids and any(
-            row.get("source_version_id") not in request.scope.source_version_ids for row in rows
-        ):
-            raise ValueError("AI search returned a different source version")
-        return ai_hits(
-            self.config.ai_collection,
-            rows,
-            mode=request.mode,
-            vector_name=self.config.ai_vector if request.mode != "keyword" else None,
-        )
-
     def legs(self) -> Mapping[str, RetrievalLeg]:
-        """Return the Intake/CaseBible/Proffer/AI allowlist without I/O; evidence and unbound graph readers stay excluded."""
+        """Return the Intake/CaseBible allowlist without I/O; evidence and unbound graph readers stay excluded."""
         return {
             "intake": RetrievalLeg(self.intake, MODES),
-            "proffer": RetrievalLeg(self.proffer, MODES, frozenset({"source_version_ids"})),
             "casebible": RetrievalLeg(self.casebible, CASEBIBLE_MODES, CASEBIBLE_SCOPES),
-            "ai": RetrievalLeg(self.ai, MODES, AI_SCOPES),
         }
 
     def capabilities(self) -> dict[str, Any]:
         """Describe configured support without network health claims or credential/endpoint disclosure; never infer coverage."""
         result = {}
-        for name in ("intake", "proffer", "ai"):
+        for name in ("intake",):
             modes = []
             for mode in sorted(MODES):
                 try:
                     configured_name(getattr(self.config, name + "_collection"), collection=True)
-                    if name == "proffer":
-                        self.config.matter()
-                    configured_origin(self.config.intake_url if name == "intake" else self.config.weaviate_url)
+                    configured_origin(self.config.intake_url)
                     if mode != "keyword":
                         configured_name(getattr(self.config, name + "_vector"))
-                        if name == "proffer" or mode == "vector":
+                        if mode == "vector":
                             self.config.embedding_settings()
                     modes.append(mode)
                 except (ValueError, RuntimeError):
@@ -401,7 +251,7 @@ class ContextReaders:
             result[name] = {
                 "configured_modes": modes,
                 "supported_scopes": sorted(self.legs()[name].supported_scopes),
-                "scope_policy": "server_matter" if name == "proffer" else "global_index",
+                "scope_policy": "global_index",
                 "coverage": "unknown",
                 "live_verified": False,
             }

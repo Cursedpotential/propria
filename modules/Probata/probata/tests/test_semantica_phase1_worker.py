@@ -173,7 +173,7 @@ def test_postgres_adapter_executes_only_working_candidate_allowlist() -> None:
     assert "working.candidate_entity" in sql
     assert "working.candidate_fact" in sql
     assert "working.candidate_event" in sql
-    for forbidden in ("evidence.", "analysis.", "neo4j", "weaviate", "surreal", "promotion"):
+    for forbidden in ("evidence.", "analysis.", "neo4j", "surreal", "promotion"):
         assert forbidden not in sql
 
 
@@ -188,7 +188,7 @@ def test_worker_source_has_no_persistence_provider_or_projection_door() -> None:
                 imported.update(alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.add(node.module)
-    for forbidden in ("sqlalchemy", "server.core.session", "neo4j", "weaviate", "surrealdb", "agno", "graphiti"):
+    for forbidden in ("sqlalchemy", "server.core.session", "neo4j", "surrealdb", "agno", "graphiti"):
         assert all(not module.startswith(forbidden) for module in imported)
     assert "server.vendored.semantica" not in contract_source
     assert "horizon_context" not in ExtractionBatch.model_fields

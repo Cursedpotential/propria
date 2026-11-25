@@ -327,45 +327,12 @@ def test_native_markdown_role_style_keeps_exporter_like_body_headings():
     assert len(records) == 2 and records[1]["body"] == "## Prompt:\nexample\n"
 
 
-class _Store:
-    """Hold additive synthetic search objects for independent readback.
-
-    Inputs: expected objects. Outputs: exact readback. Effects: memory only;
-    choose to exercise real publication code without a live search mutation.
-    """
-
-    collection = "AiChatEvents20260918"
-    vector_name = "text_nim"
-
-    def __init__(self):
-        """Allocate a fresh memory store.
-
-        Inputs: none. Output: store; effects: memory only. Pick per proof run.
-        """
-        self.objects = {}
-
-    def get(self, key):
-        """Read one exact object.
-
-        Inputs: UUID. Output: object or none; effects: none. Pick for verification.
-        """
-        return self.objects.get(key)
-
-    def add(self, obj):
-        """Insert one absent object.
-
-        Inputs: object. Output: none; effects: memory. Pick for additive proof.
-        """
-        assert obj["id"] not in self.objects
-        self.objects[obj["id"]] = obj
-
-
-def test_publication_precedes_enrichment_and_retains_actual_models_and_pins(tmp_path, monkeypatch):
-    """Publish and verify all chunks without an optional candidate bundle.
+def test_embedding_precedes_enrichment_and_retains_actual_models_and_pins(tmp_path, monkeypatch):
+    """Embed all chunks without an optional candidate bundle, then record a failed enrichment honestly.
 
     Inputs: real decoded files plus named embedding double and failed model.
-    Outputs: stable search readback, actual model metadata and honest failure.
-    Effects: synthetic files/memory only; never claims real model extraction.
+    Outputs: retained embedding bundle with the actual model, and a partial candidates bundle.
+    Effects: synthetic files only; never claims real model extraction.
     """
     params, _ = _source(tmp_path, monkeypatch, _chatgpt())
     params["decoded_ref"] = context.decode(params)["bundle_ref"]
@@ -378,43 +345,22 @@ def test_publication_precedes_enrichment_and_retains_actual_models_and_pins(tmp_
     embedded = context.embed(params, embedder=embedder)
     assert embedded["model_id"] == embedder.model and embedded["model_calls"] == 1
     params["embeddings_ref"] = embedded["bundle_ref"]
-    store = _Store()
-    published = context.publish(params, store=store)
-    params["publication_ref"] = published["bundle_ref"]
-    verified = context.verify_publication(params, store=store)
-    assert published["objects_written"] == verified["objects_verified"] == prepared_receipt["chunks"]
-    assert published["status"] == "complete"
-    publication = context._read(params["publication_ref"], params, "published")
-    assert publication["candidate_status"] == "not_run" and "candidates_ref" not in publication
-    before = json.dumps(store.objects, sort_keys=True)
-    for obj in store.objects.values():
-        props = obj["properties"]
-        assert props["embed_model"] == embedder.model
-        assert props["source_version_id"] == params["source_version_id"]
-        provenance = json.loads(props["provenance"][0])
-        assert provenance["historical_source_version_id"] == params["historical_source_version_id"]
-        assert provenance["workflow_id"] == params["workflow_id"]
-        assert provenance["temporal_run_id"] == params["temporal_run_id"]
-        assert "source_version_ids" not in props
-        assert provenance["source_sha256"] == params["source_sha256"]
-        assert provenance["enrichment_status"] == "not_run" and "candidates_ref" not in provenance
+    bundle = context._read(params["embeddings_ref"], params, "embedded")
+    assert len(bundle["vectors"]) == prepared_receipt["chunks"]
     model = SimpleNamespace(model_id="synthetic-failing-model")
 
     def fail(prompt):
-        """Simulate provider failure after core publication.
+        """Simulate provider failure after embedding.
 
         Inputs: synthetic prompt. Output: exception; effects: none. Pick to
-        prove optional extraction cannot alter already verified search objects.
+        prove optional extraction cannot alter the retained embedding bundle.
         """
         raise RuntimeError("synthetic offline")
 
     fail.model_id = model.model_id
     extracted = context.extract_candidates(params, model=fail)
     assert extracted["status"] == "partial_enrichment" and extracted["model_id"] == model.model_id
-    params["candidates_ref"] = extracted["bundle_ref"]
-    assert context.verify_publication(params, store=store)["objects_verified"] == verified["objects_verified"]
-    assert context.publish(params, store=store) == published
-    assert json.dumps(store.objects, sort_keys=True) == before
+    assert context._read(params["embeddings_ref"], params, "embedded") == bundle
 
 
 def test_real_candidate_unit_reports_grounded_typed_held_and_model_coverage(tmp_path, monkeypatch):

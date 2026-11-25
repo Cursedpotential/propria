@@ -12,7 +12,7 @@ run one partial root through the full-source app because omitted components can 
 retired. A registry entry is discoverability and intent until a verified worker
 receipt proves its ingestion status.
 
-CCC is CocoIndex Code for individual codebases. Intake is the multifaceted CocoIndex/Weaviate/SurrealDB file workstation, with OCR, STT, video processing, advanced SLM and multiple libraries/example patterns. Do not import that entire stack into Docstore or apply Docstore helper limits to Intake.
+CCC is CocoIndex Code for individual codebases. Intake is the multifaceted CocoIndex/SurrealDB file workstation, with OCR, STT, video processing, advanced SLM and multiple libraries/example patterns. Do not import that entire stack into Docstore or apply Docstore helper limits to Intake.
 
 Preserve existing Docstore App/environment/tracking ownership unless a separately verified migration changes it. Never use ccc commands or codebase tracking state to run this documentation pipeline. Memory/evidence stores remain separate destinations.
 

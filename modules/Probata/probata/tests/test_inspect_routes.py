@@ -1,5 +1,5 @@
 """Unit tests for server/api/inspect_routes.py — the C3 operator-console
-inspectors + curation routes (records browser, PG/Weaviate schema introspection,
+inspectors + curation routes (records browser, PG schema introspection,
 hash verify + H1/H2/H3 chain-walk, parse-dryrun, record/flag curation).
 
 Same style as tests/test_run_ledger.py and tests/test_custody.py: a fake

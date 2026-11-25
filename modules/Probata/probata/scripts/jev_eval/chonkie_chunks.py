@@ -1,12 +1,12 @@
-"""Chonkie chunking of the 2024 Katrina text stream, reusing the vectors already in Weaviate.
+"""Chonkie chunking of the 2024 Katrina text stream.
 
-Byline: Claude Code · Opus 5.5 · 2026-09-24. Owner 22:03 "try chonky?"; 22:05 "aren't these indexed? didn't we put them
-into Weaviate? aren't these searchable semantically?"; 22:02 the 30-minute bouts were never real chunks.
+Byline: Claude Code · Opus 5.5 · 2026-09-24. Owner 22:03 "try chonky?"; 22:02 the 30-minute bouts were never real chunks.
+Byline: Claude Code · Opus 5.5 · 2026-11-25 (the reuse of vectors stored in the dead vector store removed; every text is
+embedded with NIM and cached).
 - Stream: bouts/c2024_bouts_v2.jsonl flattened in time order: the same order and indexes items_h2h.py uses.
-- semantic: chonkie SemanticChunker, one message per sentence. A single message's vector is the one already stored in
-  MsgEvents20260918 (named vector text_nim = nvidia/nemotron-3-embed-1b, input_type=passage, over the stripped body),
-  found by content_key = msg_id. Chonkie also embeds the window and group texts it builds; those are embedded with the
-  same NIM model and settings and cached in <outdir>/embed_cache.jsonl, so a rerun re-embeds nothing.
+- semantic: chonkie SemanticChunker, one message per sentence. Every text Chonkie embeds (messages, windows and
+  groups) is embedded with NIM (input_type=passage) and cached in <outdir>/embed_cache.jsonl, so a rerun re-embeds
+  nothing.
 - slumber (--slumber <gemini model>): chonkie SlumberChunker, an LLM choosing the split points, on the head-to-head
   windows (time + speaker lines, as the models saw them; read from <h2h_run.json>).
 - Output: <outdir>/stream.json (index -> msg_id, day, time, who) and <outdir>/<run>.json per configuration, chunks as
@@ -20,7 +20,6 @@ import base64
 import json
 import os
 import pathlib
-import urllib.request
 
 import numpy as np
 from chonkie import BaseEmbeddings, SemanticChunker, SlumberChunker
@@ -28,8 +27,6 @@ from chonkie.genie import BaseGenie
 
 import block_review_llm as B
 
-WV = os.environ.get("WEAVIATE_URL", "http://100.91.190.107:8082").rstrip("/")
-COLL = "MsgEvents20260918"
 NIM = "https://integrate.api.nvidia.com/v1/embeddings"
 MODEL = "nvidia/nemotron-3-embed-1b"
 DIM = 2048
@@ -51,34 +48,8 @@ def load_stream() -> list[dict]:
             for k, (b, m) in enumerate((b, m) for b in bouts for m in b["messages"])]
 
 
-def gql(query: str) -> dict:
-    req = urllib.request.Request(f"{WV}/v1/graphql", data=json.dumps({"query": query}).encode(),
-                                 headers={"content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        d = json.loads(r.read().decode())
-    if d.get("errors"):
-        raise RuntimeError(json.dumps(d["errors"])[:500])
-    return d["data"]
-
-
-def stored_vectors(msg_ids: list[str]) -> dict[str, np.ndarray]:
-    """content_key -> stored text_nim vector. Several records can share a content_key (the same message from another
-    backup or device: corroboration, not duplicates); their vectors are the same body embedded the same way."""
-    out = {}
-    for i in range(0, len(msg_ids), 40):
-        ids = msg_ids[i:i + 40]
-        q = ('{Get{%s(limit:400, where:{path:["content_key"],operator:ContainsAny,valueText:%s})'
-             '{content_key _additional{vectors{text_nim}}}}}' % (COLL, json.dumps(ids)))
-        for o in gql(q)["Get"][COLL]:
-            v = (o["_additional"].get("vectors") or {}).get("text_nim")
-            if v and o["content_key"] not in out:
-                out[o["content_key"]] = np.asarray(v, dtype=np.float32)
-    return out
-
-
 class StoredThenNim(BaseEmbeddings):
-    """One message's text -> its stored Weaviate vector; any other text (Chonkie's windows and groups) -> NIM with the
-    settings the stored vectors were made with, cached on disk."""
+    """A text in ``by_text`` -> that supplied vector; any other text -> NIM, cached on disk."""
 
     def __init__(self, by_text: dict[str, np.ndarray], cache_path: pathlib.Path):
         super().__init__()
@@ -177,10 +148,8 @@ def main() -> int:
     stream = load_stream()
     (out / "stream.json").write_text(json.dumps([{k: m[k] for k in ("k", "msg_id", "day", "ts_local", "who")}
                                                  for m in stream]), encoding="utf-8")
-    vecs = stored_vectors([m["msg_id"] for m in stream])
-    by_text = {m["text"]: vecs[m["msg_id"]] for m in stream if m["msg_id"] in vecs and m["text"] != "(attachment)"}
-    print(f"stream {len(stream)} messages; stored vectors found for {len(vecs)}", flush=True)
-    emb = StoredThenNim(by_text, out / "embed_cache.jsonl")
+    print(f"stream {len(stream)} messages", flush=True)
+    emb = StoredThenNim({}, out / "embed_cache.jsonl")
     lines = [m["text"] for m in stream]
     text = "\n".join(lines)
     starts, pos = [], 0

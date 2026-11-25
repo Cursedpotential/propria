@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 import httpx
 
-from server.context_chunks.config import ChunkConfig
+from server.context_chunks.config import EmbedConfig
 from server.context_chunks.render import nim_input
 
 
@@ -25,7 +25,7 @@ class EmbedError(RuntimeError):
 class NimEmbedder:
     def __init__(
         self,
-        config: ChunkConfig,
+        config: EmbedConfig,
         *,
         http: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,

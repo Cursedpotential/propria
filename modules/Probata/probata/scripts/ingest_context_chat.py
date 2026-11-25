@@ -1,18 +1,14 @@
 """CLI: ingest AI-chat exports and their created works/attachments, PG-first.
 
 The canonical path is parse -> conversation/message -> message-safe chunks ->
-multi-label classification -> selective review -> projection. PostgreSQL is
-the source of truth; each canonical chunk is embedded once and its vector may
-be reused across platform, legal, personal_history, and context collections.
-AI-chat material never enters the evidence lane.
+multi-label classification -> selective review. PostgreSQL is the source of
+truth. AI-chat material never enters the evidence lane.
 
 Usage (uv-managed venv, never a bare python — CONVENTIONS.md):
     uv run --no-sync python scripts/ingest_context_chat.py <path> --dry-run
     uv run --no-sync python scripts/ingest_context_chat.py <path> \\
         --conversation-id <id> [--conversation-id <id> ...] \\
         --db-host 100.119.96.29
-    # PG-only (write the source of truth now, let a worker project later):
-    uv run --no-sync python scripts/ingest_context_chat.py <path> --no-project
 
 `--db-host` overrides DB_HOST for this process only: both the chat source-of-
 truth write and Agno's Knowledge contents_db need Postgres, and the
@@ -53,14 +49,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="restrict to this conversation_id (repeatable); omit to ingest every conversation in the file",
     )
-    ap.add_argument("--dry-run", action="store_true", help="parse+preview only; no PG write, no projection")
-    ap.add_argument(
-        "--no-project",
-        dest="project",
-        action="store_false",
-        default=True,
-        help="write the PG source of truth only; leave Weaviate/Graphiti projection for a later worker",
-    )
+    ap.add_argument("--dry-run", action="store_true", help="parse+preview only; no PG write")
     ap.add_argument("--max-chars", type=int, default=6000, help="per-chunk character budget (default 6000)")
     ap.add_argument(
         "--chunker",
@@ -131,7 +120,6 @@ def main(argv: list[str] | None = None) -> int:
                     conversation_ids=conversation_ids,
                     max_chars=args.max_chars,
                     dry_run=args.dry_run,
-                    project=args.project,
                     chunker=args.chunker,
                     classify=args.classify,
                     classify_mode=args.classify_mode,
@@ -147,7 +135,6 @@ def main(argv: list[str] | None = None) -> int:
                     conversation_ids=conversation_ids,
                     max_chars=args.max_chars,
                     dry_run=args.dry_run,
-                    project=args.project,
                     engine=args.engine,
                     format=args.format,
                     chunker=args.chunker,

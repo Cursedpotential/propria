@@ -17,8 +17,8 @@ to the engine-dynamic `ingest_chat_file`. Every other payload is inventoried
 and, by default, materialized through the context-asset store after chat rows
 land. Original bytes stay distinct from derived OCR/transcript representations.
 
-Downstream, each conversation log flows through the canonical chat tables,
-post-chunk multi-label routing, and durable Weaviate/Graphiti projections.
+Downstream, each conversation log flows through the canonical chat tables and
+post-chunk multi-label routing.
 """
 # Byline: Claude Code · Opus 4.8 · 2026-08-12
 # Byline: Codex · GPT-5 · 2026-08-13 (ADR-0053 whole-archive ingest)
@@ -144,7 +144,6 @@ async def ingest_chat_archive(
     conversation_ids: set[str] | None = None,
     max_chars: int | None = None,
     dry_run: bool = False,
-    project: bool = True,
     materialize_assets: bool = True,
     chunker: str = "chonkie-semantic",
     classify: bool = True,
@@ -181,7 +180,6 @@ async def ingest_chat_archive(
                 conversation_ids=conversation_ids,
                 max_chars=max_chars if max_chars is not None else DEFAULT_MAX_CHARS,
                 dry_run=dry_run,
-                project=project,
                 engine=engine,
                 format=format,
                 chunker=chunker,

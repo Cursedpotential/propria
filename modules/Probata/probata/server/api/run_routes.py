@@ -13,7 +13,7 @@ POST /v1/runs and POST /v1/runs/{run_id}/retry were removed on 2026-10-31: both 
 server/evidence/run_ledger.py is the write side; this module never touches the DB directly.
 """
 # Byline: Claude Code · Sonnet (agent) · 2026-07-22
-# Byline: Claude Code · Opus 5.5 · 2026-10-31 (start/retry routes, Weaviate health check and knowledge plumbing removed)
+# Byline: Claude Code · Opus 5.5 · 2026-10-31 (start/retry routes, vector-store health check and knowledge plumbing removed)
 
 from __future__ import annotations
 

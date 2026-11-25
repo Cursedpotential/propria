@@ -3,7 +3,7 @@
 Byline: Codex · GPT-5 · 2026-08-16 · ADR-0059 amendment 2026-08-18
 
 These tests validate the accepted logical contract and synthetic gold fixture. They do
-not prove any live PostgreSQL, Weaviate, Neo4j, Graphiti, or Surreal adapter.
+not prove any live PostgreSQL, Neo4j, Graphiti, or Surreal adapter.
 Each later adapter must run this behavior against its real pre-ranking filter.
 """
 
@@ -19,7 +19,7 @@ from typing import Any, Literal
 import pytest
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "surreal_investigation_phase0_horizon.json"
-SURFACES = ("postgresql", "weaviate", "neo4j", "surreal")
+SURFACES = ("postgresql", "neo4j", "surreal")
 AGENT_VISIBLE_SURFACES = (
     "retrieval",
     "prompt",
@@ -37,7 +37,6 @@ FORBIDDEN_IMPORT_ROOTS = {
     "neo4j",
     "psycopg",
     "surrealdb",
-    "weaviate",
 }
 
 

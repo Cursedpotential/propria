@@ -31,8 +31,8 @@ REPO_ROOT="$(dirname "${CURR_DIR}")"
 # the resulting image was missing packages the code imports at module scope.
 #
 # That caused two separate agentos-api boot crash-loops:
-#   * 2026-08-01 — authlib/validators (deps of weaviate-client); agno masked it
-#     as "Weaviate is not installed", sending the diagnosis the wrong way.
+#   * 2026-08-01 — authlib/validators (deps of the then vector-store client); agno
+#     masked it as "client is not installed", sending the diagnosis the wrong way.
 #   * 2026-08-02 — fastmcp (required by AgentOS.get_app() when mcp_server=True)
 #     was found orphaned in the image with an EMPTY `pip show` Required-by,
 #     i.e. one rebuild away from being swept out.

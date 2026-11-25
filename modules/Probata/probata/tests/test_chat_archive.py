@@ -94,7 +94,7 @@ def test_ingest_archive_only_extracts_logs(tmp_path, monkeypatch):
         return _Rep(record_count=1, records_stored=1)
 
     monkeypatch.setattr("server.analysis.context_chat_ingest.ingest_chat_file", _fake_ingest)
-    report = asyncio.run(arch.ingest_chat_archive(z, project=False, materialize_assets=False))
+    report = asyncio.run(arch.ingest_chat_archive(z, materialize_assets=False))
     assert len(report.logs_ingested) == 1
     assert report.deferred_assets == 1
     assert report.deferred_metadata == ["users.json"]

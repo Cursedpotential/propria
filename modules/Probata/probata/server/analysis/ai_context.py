@@ -16,7 +16,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import unquote, urlsplit
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -1041,11 +1041,11 @@ def _provider_cooldown(error: Exception) -> bool:
 
 
 def extract_candidates(params: dict[str, Any], *, model: Any = None) -> dict[str, Any]:
-    """Extract optional grounded candidates while preserving publishable chunks.
+    """Extract optional grounded candidates while preserving the prepared chunks.
 
     Inputs: prepared/work-product refs and model budget. Outputs: candidate
     bundle with per-chunk status. Effects: bounded remote calls and derived file.
-    Choose after preparation; model errors do not block search publication.
+    Choose after preparation; model errors do not block the retained chunks.
     """
     path = _bundle_path(params, "candidates")
     if path.exists():
@@ -1142,8 +1142,8 @@ def embed(params: dict[str, Any], *, embedder: Any = None) -> dict[str, Any]:
     """Embed prepared topics using the configured remote NIM passage model.
 
     Inputs: prepared ref and optional injected embedder. Outputs: vector bundle.
-    Effects: remote embedding and derived file. Choose before vector publication;
-    provider failures leave lexical chunks available.
+    Effects: remote embedding and derived file; provider failures leave lexical
+    chunks available.
     """
     path = _bundle_path(params, "embedded")
     if path.exists():
@@ -1152,10 +1152,10 @@ def embed(params: dict[str, Any], *, embedder: Any = None) -> dict[str, Any]:
     vectors, status, reason, model_id = None, "complete", None, None
     try:
         if embedder is None:
-            from server.context_chunks.config import load_config
+            from server.context_chunks.config import load_embed_config
             from server.context_chunks.embed import NimEmbedder
 
-            embedder = NimEmbedder(load_config())
+            embedder = NimEmbedder(load_embed_config())
         model_id = getattr(embedder, "model", None)
         vectors = embedder.embed([chunk.get("context", "") + chunk["text"] for chunk in prepared["chunks"]])
         if len(vectors) != len(prepared["chunks"]) or any(
@@ -1188,7 +1188,7 @@ def _products_match(products: dict[str, Any], prepared: dict[str, Any], params: 
     """Match complete works to the same decoded source or historical prepared bundle.
 
     Inputs: work/prepared bundles and request. Output: exact predecessor match;
-    effects: none. Pick before publication or enrichment, without fabricating a
+    effects: none. Pick before enrichment, without fabricating a
     prepared predecessor for work extracted before chunking.
     """
     if params.get("decoded_ref"):
@@ -1196,292 +1196,8 @@ def _products_match(products: dict[str, Any], prepared: dict[str, Any], params: 
     return products.get("prepared_ref") == params["prepared_ref"]
 
 
-def search_objects(
-    params: dict[str, Any],
-    prepared: dict[str, Any],
-    candidates: dict[str, Any],
-    embedded: dict[str, Any],
-    collection: str,
-    vector_name: str,
-) -> list[dict[str, Any]]:
-    """Build context-only search objects from topic chunks and native locators.
 
-    Inputs: validated bundles and search target. Outputs: deterministic objects.
-    Effects: none. Choose for publication and independent readback.
-    """
-    source = identity(params)
-    objects = []
-    for index, chunk in enumerate(prepared["chunks"]):
-        provenance = {
-            "source_ref": source["source_ref"],
-            "provider_version_id": source["provider_version_id"],
-            "package_ref": source["package_ref"],
-            "original_ref": prepared["original_ref"],
-            "prepared_ref": params["prepared_ref"],
-            "work_products_ref": params["work_products_ref"],
-            "conversation_index": chunk["conversation_index"],
-            "conversation_id": chunk["conversation_id"],
-            "chunk_index": chunk["chunk_index"],
-            "segments": [
-                {key: value for key, value in segment.items() if key != "text"} for segment in chunk["segments"]
-            ],
-            "enrichment_status": "not_run" if params.get("decoded_ref") else candidates["chunks"][index]["status"],
-        }
-        if params.get("decoded_ref"):
-            provenance["decoded_ref"] = params["decoded_ref"]
-            if prepared.get("workflow_id"):
-                provenance["workflow_id"] = prepared["workflow_id"]
-            if prepared.get("temporal_run_id"):
-                provenance["temporal_run_id"] = prepared["temporal_run_id"]
-        else:
-            provenance["candidates_ref"] = params["candidates_ref"]
-        for name in ("source_version_id", "historical_source_version_id"):
-            if source.get(name):
-                provenance[name] = source[name]
-        if source.get("source_sha256"):
-            provenance["source_sha256"] = source["source_sha256"]
-        elif params.get("decoded_ref"):
-            provenance["source_sha256"] = prepared["original_sha256"]
-        properties = {
-            "body": chunk["text"],
-            "search_text": chunk["text"],
-            "conversation_id": str(chunk["conversation_id"] or ""),
-            "conversation_title": str(chunk["segments"][0].get("conversation_title") or ""),
-            "source_format": source["source_format"] or "native_ai_export",
-            "extractor": VERSION,
-            "ingest_run_id": str(params.get("temporal_run_id") or params.get("request_id")),
-            "record_kind": "ai_conversation_chunk",
-            "service": source["source_format"] or "ai_chat",
-            "embed_model": str(embedded.get("model_id") or params.get("embed_model") or ""),
-            "provenance": [json.dumps(provenance, ensure_ascii=False, sort_keys=True)],
-            "topics": [],
-            "chunk_index": chunk["chunk_index"],
-            "chunk_count": sum(
-                item["conversation_index"] == chunk["conversation_index"] for item in prepared["chunks"]
-            ),
-            "promotion_policy": "forbidden",
-        }
-        if source.get("source_version_id"):
-            properties["source_version_id"] = source["source_version_id"]
-        if chunk.get("segment_id"):
-            # Segment fields (2026-10-16): fetch every chunk of one conversation segment by
-            # segment_id; filter by primary or secondary domain. Older chunks keep their shape.
-            properties.update(
-                {
-                    "segment_id": chunk["segment_id"],
-                    "segment_index": chunk["segment_index"],
-                    "segment_chunk_index": chunk["segment_chunk_index"],
-                    "segment_chunk_count": chunk["segment_chunk_count"],
-                    "segment_domain": chunk["domain"] or "",
-                    "segment_secondary_domain": chunk["secondary_domain"] or "",
-                    "segment_topic": chunk["topic"] or "",
-                    "segment_status": chunk["segment_status"],
-                }
-            )
-            properties["topics"] = [chunk["topic"]] if chunk["topic"] else []
-            provenance.update(
-                {
-                    "segment_id": chunk["segment_id"],
-                    "text_start": chunk["text_start"],
-                    "text_end": chunk["text_end"],
-                    "context_start": chunk["context_start"],
-                }
-            )
-            properties["provenance"] = [json.dumps(provenance, ensure_ascii=False, sort_keys=True)]
-        locator = json.dumps(
-            [
-                VERSION,
-                source,
-                params.get("temporal_run_id") or params.get("request_id"),
-                chunk["conversation_index"],
-                chunk["chunk_index"],
-                collection,
-            ],
-            sort_keys=True,
-        )
-        obj = {"id": str(uuid5(NAMESPACE_URL, locator)), "class": collection, "properties": properties}
-        if embedded["vectors"] is not None:
-            obj["vectors"] = {vector_name: embedded["vectors"][index]}
-        objects.append(obj)
-    return objects
-
-
-class ContextSearchStore:
-    """Add and read AI context objects in an existing Weaviate collection.
-
-    Inputs: REST URL, collection and named vector. Outputs: object readback.
-    Effects: bounded GET/POST only; no schema, evidence or delete writes.
-    Choose for the context path, including lexical chunks without vectors.
-    """
-
-    def __init__(self, base_url: str, collection: str, vector_name: str, *, http: Any = None):
-        """Set exact existing search target and allocate a bounded client.
-
-        Inputs: URL, collection/vector and optional test HTTP client. Outputs:
-        store. Effects: client allocation. Choose before search publication.
-        """
-        import httpx
-
-        if not base_url.startswith(("http://", "https://")) or not collection.isalnum() or not vector_name:
-            raise ContextInvalid("AI context search target is unconfigured")
-        self.base = base_url.rstrip("/")
-        self.collection = collection
-        self.vector_name = vector_name
-        self.http = http or httpx.Client(timeout=120.0)
-
-    def get(self, object_id: str) -> dict[str, Any] | None:
-        """Read an exact object and any supplied vector.
-
-        Inputs: object UUID. Outputs: object or absence. Effects: one REST GET.
-        Choose for collision checks and independent publication readback.
-        """
-        response = self.http.get(f"{self.base}/v1/objects/{self.collection}/{object_id}", params={"include": "vector"})
-        if response.status_code == 404:
-            return None
-        if response.status_code != 200:
-            raise RuntimeError(f"AI context search read failed: HTTP {response.status_code}")
-        return response.json()
-
-    def add(self, obj: dict[str, Any]) -> None:
-        """Insert one absent context object without replacing earlier content.
-
-        Inputs: search object. Outputs: none. Effects: one REST POST. Choose
-        instead of upsert so a retry cannot overwrite a prior source version.
-        """
-        response = self.http.post(f"{self.base}/v1/objects", json=obj)
-        if response.status_code not in {200, 201}:
-            prior = self.get(obj["id"])
-            if prior is None or prior.get("properties") != obj["properties"]:
-                raise RuntimeError(f"AI context search insertion failed: HTTP {response.status_code}")
-
-
-def _store() -> ContextSearchStore:
-    """Create a REST client for the existing AI search collection.
-
-    Inputs: context search environment. Outputs: configured store. Effects:
-    client allocation only. Choose for publication and readback.
-    """
-    return ContextSearchStore(
-        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
-        os.environ.get("CONTEXT_SEARCH_AI_COLLECTION", "AiChatEvents20260918"),
-        os.environ.get("CONTEXT_SEARCH_AI_VECTOR", "text_nim"),
-    )
-
-
-def _publication_inputs(params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """Read all context prerequisite bundles and their direct references.
-
-    Inputs: prepared/work/embedded refs and optional historical candidate ref.
-    Outputs: prepared, candidate status and embedded bundles. Effects: bounded
-    reads. Pick before publication; new decoded-ref requests never need or read
-    optional candidates, keeping publication identity stable after enrichment.
-    """
-    prepared = _read(str(params.get("prepared_ref") or ""), params, "prepared")
-    products = _read(str(params.get("work_products_ref") or ""), params, "work_products")
-    candidates = (
-        {"status": "not_run", "chunks": [{"status": "not_run"} for _ in prepared["chunks"]]}
-        if params.get("decoded_ref")
-        else _read(str(params.get("candidates_ref") or ""), params, "candidates")
-    )
-    embedded = _read(str(params.get("embeddings_ref") or ""), params, "embedded")
-    if (
-        not _products_match(products, prepared, params)
-        or embedded.get("prepared_ref") != params["prepared_ref"]
-        or (
-            not params.get("decoded_ref")
-            and (
-                candidates.get("prepared_ref") != params["prepared_ref"]
-                or candidates.get("work_products_ref") != params["work_products_ref"]
-            )
-        )
-    ):
-        raise ContextInvalid("context prerequisite references differ")
-    return prepared, candidates, embedded
-
-
-def publish(
-    params: dict[str, Any], *, store: Any = None, beat: Callable[[str], None] = lambda _: None
-) -> dict[str, Any]:
-    """Publish AI context chunks even when optional enrichment is partial.
-
-    Inputs: prerequisite refs and search target. Outputs: publication receipt.
-    Effects: additive Weaviate inserts and derived file. Choose after embedding;
-    no case admission or evidence write is performed.
-    """
-    prepared, candidates, embedded = _publication_inputs(params)
-    store = store or _store()
-    objects = search_objects(params, prepared, candidates, embedded, store.collection, store.vector_name)
-    for obj in objects:
-        beat("publishing AI context chunk")
-        prior = store.get(obj["id"])
-        if prior is None:
-            store.add(obj)
-        elif prior.get("properties") != obj["properties"]:
-            raise ContextInvalid("existing context search object differs")
-    bundle = {
-        "contract_version": VERSION,
-        "stage": "published",
-        "source": identity(params),
-        "prepared_ref": params["prepared_ref"],
-        "work_products_ref": params["work_products_ref"],
-        "embeddings_ref": params["embeddings_ref"],
-        "collection": store.collection,
-        "vector_name": store.vector_name,
-        "object_ids": [obj["id"] for obj in objects],
-        "status": "partial_enrichment"
-        if embedded["status"] != "complete" or (not params.get("decoded_ref") and candidates["status"] != "complete")
-        else "complete",
-        "counts": {**prepared["counts"], "objects_written": len(objects)},
-    }
-    if params.get("decoded_ref"):
-        bundle["decoded_ref"] = params["decoded_ref"]
-        bundle["candidate_status"] = "not_run"
-    else:
-        bundle["candidates_ref"] = params["candidates_ref"]
-    ref = _write(_bundle_path(params, "published"), bundle)
-    return _receipt(ref, bundle)
-
-
-def verify_publication(
-    params: dict[str, Any], *, store: Any = None, beat: Callable[[str], None] = lambda _: None
-) -> dict[str, Any]:
-    """Read back each expected context object from search.
-
-    Inputs: publication and prerequisite refs. Outputs: verification receipt.
-    Effects: REST reads and derived file. Choose after publication to establish
-    observable search projection without evidence custody claims.
-    """
-    prepared, candidates, embedded = _publication_inputs(params)
-    published = _read(str(params.get("publication_ref") or ""), params, "published")
-    store = store or _store()
-    objects = search_objects(params, prepared, candidates, embedded, store.collection, store.vector_name)
-    if published["object_ids"] != [obj["id"] for obj in objects]:
-        raise ContextInvalid("publication objects differ")
-    for obj in objects:
-        beat("verifying AI context search object")
-        actual = store.get(obj["id"])
-        if (
-            actual is None
-            or actual.get("properties") != obj["properties"]
-            or (
-                "vectors" in obj
-                and actual.get("vectors", {}).get(store.vector_name) != obj["vectors"][store.vector_name]
-            )
-        ):
-            raise ContextInvalid("context search readback differs")
-    bundle = {
-        "contract_version": VERSION,
-        "stage": "verified",
-        "source": identity(params),
-        "publication_ref": params["publication_ref"],
-        "status": published["status"],
-        "counts": {**published["counts"], "objects_verified": len(objects)},
-    }
-    ref = _write(_bundle_path(params, "verified"), bundle)
-    return _receipt(ref, bundle)
-
-
-# Portable master stages from U01. Publication and ai-context-v1 above stay in place.
+# Portable master stages from U01. ai-context-v1 above stays in place.
 # Grok Build · Grok 4.6 · 2026-10-22
 
 PORTABLE_VERSION = "portable-ai-context/v1"
@@ -1760,7 +1476,7 @@ def portable_chunk(params: dict) -> dict:
 
     Inputs: split_ref and exact master_ref. Output: chunk_ref receipt. Effects:
     bounded U03/stage reads, local Chonkie computation and one retained plan file.
-    Pick as the chunk Activity; embedding and Weaviate publication stay separate.
+    Pick as the chunk Activity; embedding stays separate.
     """
     from server.analysis.ai_context_segments import chunk_split_records
     from server.context_chunks.portable_ai import from_segment_chunks

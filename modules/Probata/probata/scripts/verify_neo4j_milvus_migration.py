@@ -69,8 +69,8 @@ def check_milvus() -> bool:
         client = MilvusClient(uri=uri, token=token)
         cols = client.list_collections()
         print(f"  collections: {cols}")
-        # platform_knowledge was migrated to Weaviate and sidelined here per
-        # ADR-0040 (see migrate_milvus_to_weaviate.py) - the collection that
+        # platform_knowledge was migrated off this instance and sidelined per
+        # ADR-0040 - the collection that
         # matters on THIS instance now is agent_session_memory (memsearch's
         # store; queried live on every message, verified live 2026-08-01).
         for collection, vector_field, id_field in [
@@ -81,7 +81,7 @@ def check_milvus() -> bool:
                 continue
             # Exact live count - NOT get_collection_stats()['row_count'],
             # which includes soft-deleted rows (lied 2x, verified live
-            # 2026-08-01 per the migrate_milvus_to_weaviate.py precedent).
+            # 2026-08-01 per the Milvus migration precedent).
             res = client.query(collection_name=collection, filter="", output_fields=["count(*)"])
             count = int(str(res[0]["count(*)"]))
             print(f"  {collection} live row count: {count}")

@@ -1,4 +1,4 @@
-"""Prove document v2 upload, lease, target and generation boundaries synthetically."""
+"""Prove document v2 upload, lease and generation boundaries synthetically."""
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from server.analysis import document_context as context
-from tests.test_document_context import Embedder, Store, advance, prepared
+from tests.test_document_context import Embedder, advance, prepared
 from tests import test_document_context as fixtures
 
 
@@ -104,20 +104,6 @@ def test_two_activity_attempts_cannot_own_the_same_provider_lease(request_params
     assert len(calls) == 1
 
 
-def test_target_changes_stop_before_any_provider_or_publication_write(request_params, monkeypatch):
-    params = request_params
-    prepared(params)
-    advance(params, "embed", embedder=Embedder())
-    store = Store()
-    monkeypatch.setenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "AnotherDocumentCollection")
-    replacement = Embedder()
-    with pytest.raises(context.ContextInvalid, match="pins changed"):
-        advance(params, "embed", embedder=replacement)
-    with pytest.raises(context.ContextInvalid, match="pins changed"):
-        advance(params, "publish", store=store)
-    assert not hasattr(replacement, "texts") and store.objects == {}
-
-
 def test_unknown_initial_lease_stays_unknown_without_an_outcome(request_params):
     params = request_params
     prepared(params)
@@ -132,16 +118,6 @@ def test_unknown_initial_lease_stays_unknown_without_an_outcome(request_params):
     with pytest.raises(context.ContextInvalid, match="outcome is unknown"):
         advance(params, "embed", embedder=replacement)
     assert not hasattr(replacement, "texts")
-
-
-def test_missing_target_blocks_before_adapter_creation(request_params, monkeypatch):
-    params = request_params
-    prepared(params)
-    monkeypatch.delenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION")
-    monkeypatch.setattr(context, "_embedder", lambda: pytest.fail("no adapter should be built"))
-    with pytest.raises(context.ContextInvalid, match="before model work"):
-        advance(params, "embed")
-    assert context._journal(params).consumed() == 0
 
 
 def test_frozen_generation_cannot_switch_original_workflow_or_chunk_recipe(request_params, monkeypatch):
@@ -265,50 +241,6 @@ def test_model_budget_is_durable_across_batches(request_params):
     with pytest.raises(context.ContextInvalid, match="outcome is unknown"):
         advance(params, "embed", embedder=Small())
     assert len(calls) == 1 and context._journal(params).consumed() == 1
-
-
-def test_publication_unknown_ack_reconciles_without_changing_ids_or_sentinel(
-    request_params,
-):
-    params = request_params
-    prepared(params)
-    advance(params, "embed", embedder=Embedder())
-
-    class UnknownAck(Store):
-        def __init__(self):
-            super().__init__()
-            self.calls = []
-            self.fail = True
-
-        def add(self, obj):
-            self.calls.append(obj["id"])
-            super().add(obj)
-            if self.fail:
-                self.fail = False
-                raise TimeoutError("synthetic lost write acknowledgement")
-
-    store = UnknownAck()
-    store.objects["unrelated-sentinel"] = {
-        "source": "unselected",
-        "text": "must remain unchanged",
-    }
-    sentinel = deepcopy(store.objects["unrelated-sentinel"])
-    with pytest.raises(TimeoutError):
-        advance(params, "publish", store=store)
-    resumed = {
-        **params,
-        "workflow_id": "context-source:another-attempt",
-        "temporal_run_id": "another-run",
-    }
-    receipt = advance(resumed, "publish", store=store)
-    assert len(store.calls) == len(set(store.calls)) == receipt["objects_written"]
-    assert store.objects["unrelated-sentinel"] == sentinel
-    assert advance(resumed, "verify", store=store)["objects_verified"] == receipt["objects_written"]
-    for obj in store.objects.values():
-        if "properties" in obj:
-            source = json.loads(obj["properties"]["provenance"][0])
-            assert source["source_workflow_id"] == params["source_workflow_id"]
-            assert source["workflow_id"] == params["source_workflow_id"]
 
 
 def test_concurrent_scan_cannot_replace_confirmed_labels_with_unavailable(

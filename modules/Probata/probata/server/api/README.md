@@ -8,7 +8,6 @@
 server/api/
   main.py              <- Plain FastAPI composition root and lifespan.
   platform_auth.py     <- Runtime-mounted, request-time owner bearer checks.
-  runtime_support.py   <- Neutral R2 and native Weaviate startup helpers.
   *_routes.py          <- Platform-owned HTTP capabilities.
   mcp_main.py          <- Retired AgentOS-era historical module. Do not deploy.
 ```

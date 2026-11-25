@@ -41,17 +41,6 @@ from temporalio.worker import Worker
 
 from server.temporal.ai_content_activities import AI_CONTENT_ACTIVITIES, AI_CONTEXT_ACTIVITIES
 from server.temporal.ai_context_graph_activities import AI_CONTEXT_GRAPH_ACTIVITIES
-from server.temporal.chunk_activities import (
-    chunk_context_threads_activity,
-    publish_call_log_files_activity,
-    publish_context_chunks_activity,
-)
-from server.temporal.chunk_backfill_activities import (
-    estimate_context_chunks_activity,
-    list_context_threads_activity,
-    remove_per_message_objects_activity,
-    verify_chunk_coverage_activity,
-)
 from server.temporal.classification_workflow import ClassificationBatchPipeline
 from server.temporal.discovery_registration import optional_discovery_activities
 from server.temporal.document_context_activities import DOCUMENT_CONTEXT_ACTIVITIES
@@ -82,8 +71,8 @@ def worker_activities() -> list[Callable[..., Any]]:
     """
     return [
         *optional_discovery_activities(),
-        # Six independent AI content operations, external retained payloads.
-        # Codex / GPT-6.1-Sol / 2026-10-06.
+        # Independent AI content operations, external retained payloads (Codex / GPT-6.1-Sol / 2026-10-06);
+        # the search publish/verify operations were removed 2026-11-25 (their store is dead, owner 2026-11-24).
         *AI_CONTENT_ACTIVITIES,
         # Context-only AI source stages; historical names stay registered
         # for Temporal replay while new requests use ai-context-v1.
@@ -102,18 +91,8 @@ def worker_activities() -> list[Callable[..., Any]]:
         build_timeline_generation_activity,
         # One Activity per HTML text-extraction library (Claude Code · Sonnet · 2026-10-02).
         *HTML_TOOL_ACTIVITIES,
-        # chunk_context_threads_activity / publish_context_chunks_activity /
-        # publish_call_log_files_activity: the conversation-chunk units the Go ProfferWorkflow calls once
-        # the first-party context is proposed and BEFORE the preview (Claude Code · Sonnet 5.5 · 2026-10-02).
-        # list/estimate/verify/remove: the re-chunk and the per-message removal, as Activities of two Go workflows.
-        chunk_context_threads_activity,
+        # The native SMS chunk plan of the Go context-human workflow.
         chunk_context_human_source_activity,
-        publish_context_chunks_activity,
-        publish_call_log_files_activity,
-        list_context_threads_activity,
-        estimate_context_chunks_activity,
-        verify_chunk_coverage_activity,
-        remove_per_message_objects_activity,
         # The selectable entity/event extractors the Go extraction_request_workflow schedules, one per
         # library (Claude Code · Sonnet 5.5 · 2026-10-02).
         extract_entities_events_semantica_activity,

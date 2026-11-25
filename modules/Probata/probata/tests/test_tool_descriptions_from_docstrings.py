@@ -21,14 +21,13 @@ import pytest
 
 from server.tools.registry import docstring_description, load_builtin_tools, register, registry
 
-# 41 tools registered before the docstring rule, still described by a typed ``description=``. Converting one means giving
+# 40 tools registered before the docstring rule, still described by a typed ``description=``. Converting one means giving
 # its function a docstring (first paragraph = the description; then formats, side effects, when to pick) and deleting
 # the ``description=`` argument, then deleting its id here.
 LEGACY_EXPLICIT_DESCRIPTION = frozenset(
     {
         "documents.extract-docling",
         "documents.extract-text",
-        "ingest.context-drain",
         "transcripts.chatgpt-custom-gpt-md",
         "transcripts.chatgpt-official",
         "transcripts.chatgpt-share",

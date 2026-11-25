@@ -1,4 +1,4 @@
-"""Run actual document Activities from Go-compatible JSON with synthetic provider/store ports.
+"""Run actual document Activities from Go-compatible JSON with a synthetic provider port.
 
 Inputs: explicit VPS fixture root, one stage name and reference-only request on
 stdin. Output: the real Activity receipt JSON. Effects: retained synthetic files
@@ -18,11 +18,11 @@ from pathlib import Path
 
 
 def install(root: Path):
-    """Bind deterministic recorded provider/store ports inside an isolated VPS task.
+    """Bind a deterministic recorded provider port inside an isolated VPS task.
 
     Inputs: owned U01/U09 fixture directory. Output: producer module. Effects:
     process-local injection and synthetic file writes only. Real Activities,
-    source/receipt validation, Chonkie, journals and publication code stay intact.
+    source/receipt validation, Chonkie and journals stay intact.
     """
     from server.analysis import ai_context_segments
     from server.analysis import document_context as context
@@ -39,8 +39,6 @@ def install(root: Path):
     os.environ.update(
         DOCUMENT_CONTEXT_ROOT=str(root / "derived"),
         AI_CONTEXT_SOURCE_ROOT=str(root),
-        CONTEXT_SEARCH_WEAVIATE_URL="https://synthetic-store.invalid",
-        CONTEXT_SEARCH_DOCUMENT_COLLECTION="WbDocumentV2Fixture",
     )
 
     class Embedder:
@@ -73,36 +71,7 @@ def install(root: Path):
                 for text in texts
             ]
 
-    class Store:
-        """Keep additive fixture objects across separate Activity subprocesses."""
-
-        collection = "WbDocumentV2Fixture"
-        vector_name = "text_nim"
-        base = "https://synthetic-store.invalid"
-
-        def get(self, object_id):
-            """Read one immutable synthetic publication object by exact UUID."""
-            from uuid import UUID
-
-            if str(UUID(object_id)) != object_id:
-                raise ValueError("invalid fixture object identity")
-            path = root / "derived" / "fixture-store" / f"{object_id}.json"
-            return (
-                json.loads(path.read_bytes())
-                if path.is_file() and not path.is_symlink()
-                else None
-            )
-
-        def add(self, value):
-            """Publish one immutable local fixture object, never a real index record."""
-            self.get(value["id"])
-            path = root / "derived" / "fixture-store" / f"{value['id']}.json"
-            context._write_bytes(
-                path, json.dumps(value, ensure_ascii=False, sort_keys=True).encode()
-            )
-
     context._embedder = Embedder
-    context._store = Store
     ai_context_segments.default_segmenter = lambda: None
     return context
 
@@ -126,8 +95,6 @@ def main():
             "split",
             "chunk",
             "embed",
-            "publish",
-            "verify",
         ),
     )
     args = parser.parse_args()

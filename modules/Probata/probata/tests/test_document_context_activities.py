@@ -14,11 +14,11 @@ from server.analysis import document_context
 from server.temporal import document_context_activities as activities
 
 
-def test_eight_atomic_activity_names_preserve_legacy_and_reference_request():
+def test_six_atomic_activity_names_preserve_legacy_and_reference_request():
     """Keep the Go schedule names exact; input registry, output assertions, no effects."""
     assert [activity._Definition.must_from_callable(item).name for item in activities.DOCUMENT_CONTEXT_ACTIVITIES] == [
         f"document_context_{stage}_activity"
-        for stage in ("retain", "decode", "scan_tag", "split", "chunk", "embed", "publish", "verify")
+        for stage in ("retain", "decode", "scan_tag", "split", "chunk", "embed")
     ]
     request = activities.DocumentContextParams()
     assert request.contract_version == "document-context-v1"
@@ -62,7 +62,7 @@ def test_dataclass_converter_accepts_go_shared_bounds():
     assert result.max_records == 1024 and result.max_model_calls == 512
 
 
-@pytest.mark.parametrize("stage", ("retain", "decode", "scan_tag", "split", "chunk", "embed", "publish", "verify"))
+@pytest.mark.parametrize("stage", ("retain", "decode", "scan_tag", "split", "chunk", "embed"))
 def test_v2_wrapper_forwards_original_generation_without_orchestration(monkeypatch, stage):
     """Forward Go JSON pins through one actual wrapper; output one producer call, no services or bodies."""
     from dataclasses import asdict
@@ -92,7 +92,7 @@ def test_v2_wrapper_forwards_original_generation_without_orchestration(monkeypat
         yield lambda _: None
 
     def producer(request, **kwargs):
-        assert ("beat" in kwargs) == (stage in {"scan_tag", "publish", "verify"})
+        assert ("beat" in kwargs) == (stage == "scan_tag")
         called.append(request)
         return {
             "stage": stage,

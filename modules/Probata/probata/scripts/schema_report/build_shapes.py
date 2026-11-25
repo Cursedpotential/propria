@@ -81,7 +81,7 @@ B_svg=lanes_svg([
 
 C_svg=lanes_svg([
  ("raw",[("raw","evidence.raw_*","")]),
- ("spine",[("nr","normalized_record (trimmed)","occurred_at · source_available_from"),("conv","conversation","first_party | third_party | ai_chat"),("chunk","record_chunk to Weaviate","one chunk table")]),
+ ("spine",[("nr","normalized_record (trimmed)","occurred_at · source_available_from"),("conv","conversation","first_party | third_party | ai_chat"),("chunk","record_chunk to vector index","one chunk table")]),
  ("message",[("msg","message · third_party_message · chat_message","THREE tables, owner-ruled separate 03:07"),("mp","message_participant","role · conduct_party · entity_id"),("ent","entity + phone/handle/email","address book (D2)")]),
  ("realization",[("re","realization_event(_record)","plural, append-only"),("walk","walk_run / walk_step","gates on source_available_from")]),
  ("court",[("ei","analysis.evidence_item","D7, unchanged"),("fc","factor_citation / custody_factor",""),("task","evidence_task · legal_timeline_event","")]),
@@ -92,7 +92,7 @@ C_svg=lanes_svg([
 F_svg=lanes_svg([
  ("1 · intake",[("file","source file","R2 / upload / export"),("cust","custody.py: H1","sha256 of the whole file"),("src","evidence.source + acquisition","who / when / how"),("hash","evidence_hash (H1 row)","append-only"),("audit","ops.audit_ledger","hash-chained, reads too")]),
  ("2 · split + hash",[("parser","parser (Go SBV / Python)","splits file into records"),("raw","raw_* landing → CONTEXT (D-069)","1 row / record · fingerprinted, not custody"),("h2","H1/H2 fingerprint per record","custody starts at promotion (D-069)"),("h3","H3 chain over H2s","at promotion, into evidence.* (D-069)"),("rej","raw_rejected + ingest_run","refusals + attempts")]),
- ("3 · derive",[("derive","derivation engine","re-runnable from raw"),("nr","normalized_record","occurred_at · source_available_from"),("msg","message tables (3, separate)","sender/recipients on the row"),("ent","entity address book","phone / handle to person"),("weav","record_chunk to Weaviate","clock filter before top-k")]),
+ ("3 · derive",[("derive","derivation engine","re-runnable from raw"),("nr","normalized_record","occurred_at · source_available_from"),("msg","message tables (3, separate)","sender/recipients on the row"),("ent","entity address book","phone / handle to person"),("weav","record_chunk to vector index","clock filter before top-k")]),
  ("4 · analyze",[("walk","walk_run / walk_step","ignorant agent · horizon advances"),("real","realization_event","HITL approve · plural"),("det","detection.py","reference.detection_pattern"),("pf","pattern_finding","hypotheses only"),("cls","chunk_classification","n8n + Temporal")]),
  ("5 · conclude",[("prom","promote","knowledge hit to evidence"),("ei","evidence_item","exhibit · tier"),("fc","factor_citation","MCL (a)-(l)"),("vce","vw_court_export","tier AND approved AND safe"),("delta","as-lived vs hindsight DELTA","the deliverable")]),
 ],[("file","cust","bytes"),("cust","src","registers"),("src","hash","H1"),("hash","audit","logs all"),

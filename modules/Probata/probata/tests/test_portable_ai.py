@@ -1,8 +1,8 @@
 """Test U09 against U03's retained portable fixture; no original data or deletion.
 
-Run directly with module PYTHONPATH and uv-managed jsonschema/httpx. The recording
-engine tests mapping, not Neural inference. The live verifier separately exercises
-the same adapter against an isolated Weaviate collection with fixed test vectors.
+Run directly with module PYTHONPATH and uv-managed jsonschema. The recording
+engine tests mapping, not Neural inference. The search-collection store adapter and its
+tests were removed 2026-11-25 (that store is dead, owner 2026-11-24).
 """
 
 from __future__ import annotations
@@ -16,8 +16,6 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-import httpx
-
 from server.context_chunks.portable_ai import (
     delta,
     from_segment_chunks,
@@ -25,7 +23,6 @@ from server.context_chunks.portable_ai import (
     open_source,
     prepare,
 )
-from server.context_chunks.portable_ai_store import PortableAIStore
 
 FIXTURE = Path(__file__).parent / "fixtures" / "u09-portable-master"
 RECIPE = "controlled-boundary-fixture/v1; no neural inference"
@@ -47,48 +44,6 @@ class RecordingEngine:
 
 def prepared(manifest, units):
     return prepare(manifest, units, engine=RecordingEngine(), recipe=RECIPE)
-
-
-def publish_fixture(store, plan, recipe, calls):
-    """Prepare synthetic vectors separately from publishing; no embedding provider."""
-    needed = store.vector_requirements(plan, embedding_recipe=recipe)
-    calls.extend(needed)
-    return store.publish(plan, embedding_recipe=recipe, vectors={key: [1.0, 0.0] for key in needed})
-
-
-class RecordingStore:
-    """Record exact existing ChunkStore REST calls without contacting a service."""
-
-    def __init__(self):
-        self.objects = {}
-        self.writes = 0
-        self.unknown_after_write = False
-        self.client = httpx.Client(transport=httpx.MockTransport(self.request))
-        self.store = PortableAIStore(
-            "http://synthetic",
-            "WbU09Fixture",
-            vector_name="text_fixture",
-            http=self.client,
-        )
-
-    def request(self, request):
-        if request.method == "GET":
-            key = request.url.path.rsplit("/", 1)[1]
-            obj = self.objects.get(key)
-            return httpx.Response(200 if obj else 404, json=obj or {})
-        if request.url.path == "/v1/batch/objects":
-            body = json.loads(request.content)
-            for obj in body["objects"]:
-                self.objects[obj["id"]] = copy.deepcopy(obj)
-                self.writes += 1
-            if self.unknown_after_write:
-                self.unknown_after_write = False
-                raise httpx.ReadTimeout("synthetic timeout after accepted write")
-            return httpx.Response(
-                200,
-                json=[{"id": obj["id"], "result": {"status": "SUCCESS"}} for obj in body["objects"]],
-            )
-        raise AssertionError("unexpected transport path")
 
 
 class PortableAITests(unittest.TestCase):
@@ -465,79 +420,6 @@ class PortableAITests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.manifest, self.units, engine=Broken(), recipe="broken fixture")
 
-    def test_replay_metadata_delta_and_changed_chunk_have_bounded_vector_work(self):
-        transport = RecordingStore()
-        calls = []
-
-        before = prepared(self.manifest, self.units)
-        self.assertTrue(publish_fixture(transport.store, before, "fixed-test-vector/2d", calls)["complete"])
-        count = len(calls)
-        self.assertEqual(count, 3)
-        receipt = publish_fixture(transport.store, before, "fixed-test-vector/2d", calls)
-        self.assertTrue(all(r["action"] == "reused" for r in receipt["items"]))
-        self.units[0]["source_refs"].append({"source_id": "source:browser", "locator": "heading:User:0"})
-        publish_fixture(
-            transport.store,
-            prepared(self.manifest, self.units),
-            "fixed-test-vector/2d",
-            calls,
-        )
-        self.assertEqual(len(calls), count)
-        self.manifest["generation"] = 2
-        self.units[3]["content"][0]["text"] += " changed"
-        publish_fixture(
-            transport.store,
-            prepared(self.manifest, self.units),
-            "fixed-test-vector/2d",
-            calls,
-        )
-        self.assertEqual(len(calls), count + 1)
-        self.assertEqual(len(transport.objects), 4)  # old generation retained, no DELETE
-
-    def test_unknown_write_reconciles_before_retry_without_duplicate_embedding(self):
-        transport = RecordingStore()
-        transport.unknown_after_write = True
-        plan = prepared(self.manifest, self.units)
-        calls = []
-
-        first = publish_fixture(transport.store, plan, "fixed/2d", calls)
-        self.assertFalse(first["complete"])
-        self.assertEqual(first["items"][0]["status"], "failed_or_unknown")
-        count = len(calls)
-        self.assertTrue(publish_fixture(transport.store, plan, "fixed/2d", calls)["complete"])
-        self.assertEqual(len(calls), count)
-        self.assertEqual(transport.writes, len(plan["chunks"]))
-
-    def test_publisher_never_dispatches_embeddings_and_missing_vectors_are_explicit(
-        self,
-    ):
-        transport = RecordingStore()
-        plan = prepared(self.manifest, self.units)
-        receipt = transport.store.publish(plan, embedding_recipe="missing/2d", vectors={})
-        self.assertFalse(receipt["complete"])
-        self.assertEqual(transport.writes, 0)
-        self.assertTrue(all(r["status"] == "failed_or_unknown" for r in receipt["items"]))
-        publish_fixture(transport.store, plan, "old/2d", [])
-        self.assertEqual(len(transport.store.vector_requirements(plan, embedding_recipe="new/2d")), 3)
-
-    def test_search_rejects_foreign_or_changed_provider_objects(self):
-        from server.context_chunks.store import StoreError
-
-        transport = RecordingStore()
-        plan = prepared(self.manifest, self.units)
-        chunk = plan["chunks"][0]
-        for row in (
-            {**chunk["properties"], "_additional": {"id": "foreign-id"}},
-            {
-                **chunk["properties"],
-                "text": "changed serving bytes",
-                "_additional": {"id": chunk["id"]},
-            },
-        ):
-            transport.store._graphql = lambda query, row=row: {"Get": {"WbU09Fixture": [row]}}
-            with self.assertRaises(StoreError):
-                transport.store.search(plan, "Again")
-
     def test_asset_only_source_remains_accounted_for_without_vacuous_index_success(
         self,
     ):
@@ -545,11 +427,7 @@ class PortableAITests(unittest.TestCase):
             unit["content"] = [{"type": "asset", "asset_id": "asset:shared", "role": "attachment"}]
         plan = prepared(self.manifest, self.units)
         self.assertEqual(len(plan["unindexed_blocks"]), 4)
-        transport = RecordingStore()
-        receipt = transport.store.publish(plan, embedding_recipe="fixed/2d", vectors={})
-        self.assertFalse(receipt["complete"])
-        self.assertTrue(receipt["empty_projection"])
-        self.assertEqual(transport.writes, 0)
+        self.assertFalse(plan["chunks"])
 
 
 if __name__ == "__main__":

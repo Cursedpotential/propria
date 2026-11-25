@@ -18,7 +18,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-import httpx
 import pytest
 
 from server.analysis import ai_content as ai
@@ -486,83 +485,6 @@ def prepared(scope, monkeypatch, records=None):
     return ref, ai._read(ref, scope, "prepared")
 
 
-def dependencies(scope, monkeypatch):
-    """Retain the three exact linked prerequisites without remote side effects.
-
-    Inputs: scope. Outputs: publication request/bundles. Effects: retained files;
-    choose for independent mutation and readback boundary tests.
-    """
-    ref, prep = prepared(scope, monkeypatch)
-    product_ref = ai.extract_work_products({**scope, "prepared_ref": ref})["bundle_ref"]
-    candidate = {
-        "source": prep["source"],
-        "prepared_ref": ref,
-        "work_products_ref": product_ref,
-        "model_id": "moonshotai/kimi-k3",
-        "candidates": [],
-    }
-    candidate_ref = ai._save(ai._path(scope, "candidates", "fixture"), scope, "candidates", candidate)
-    embedded = {
-        "source": prep["source"],
-        "prepared_ref": ref,
-        "model_id": "nvidia/nemotron-3-embed-1b",
-        "vectors": [[0.25] * 2048 for _ in prep["chunks"]],
-    }
-    embed_ref = ai._save(ai._path(scope, "embedded", "fixture"), scope, "embedded", embedded)
-    return (
-        {
-            **scope,
-            "prepared_ref": ref,
-            "work_products_ref": product_ref,
-            "candidates_ref": candidate_ref,
-            "embeddings_ref": embed_ref,
-        },
-        prep,
-        candidate,
-        embedded,
-    )
-
-
-class MemoryStore:
-    """Model the existing additive REST contract with visible read/write counts.
-
-    Inputs: test objects. Outputs: deep-copied reads. Effects: in-memory only;
-    choose for immutable collision and independent verification tests.
-    """
-
-    base, collection, vector_name = "http://synthetic", "AiChatEvents20260918", "text_nim"
-
-    def __init__(self):
-        """Initialize empty synthetic search state.
-
-        Inputs: none. Outputs: store. Effects: memory allocation; choose for tests.
-        """
-        self.objects, self.adds, self.reads = {}, 0, 0
-
-    def schema(self):
-        """Accept the known fixture schema.
-
-        Inputs: none. Outputs: none. Effects: none; REST schema has separate tests.
-        """
-
-    def get(self, key):
-        """Read independent object bytes from fixture state.
-
-        Inputs: UUID. Outputs: copied object or absence. Effects: read counter.
-        """
-        self.reads += 1
-        return deepcopy(self.objects.get(key))
-
-    def add(self, value):
-        """Add an absent fixture object and forbid replacement.
-
-        Inputs: object. Outputs: none. Effects: state/count; choose over upsert.
-        """
-        assert value["id"] not in self.objects
-        self.adds += 1
-        self.objects[value["id"]] = deepcopy(value)
-
-
 def test_windows_preserve_every_text_occurrence_without_per_message_objects(scope, monkeypatch):
     """Prove complete source reconstruction and coherent grouping; input fixture scope, output assertions, no external effects; choose over object-count-only tests."""
     from server.context_chunks import chunker
@@ -752,120 +674,12 @@ def test_embed_remote_only_exact_count_finite_and_cache(scope, monkeypatch):
             ai.embed_content(params, embedder=SimpleNamespace(calls=1, embed=lambda _: [vector]), config=bad_config)
 
 
-def test_publication_and_fresh_readback_preserve_retained_source_and_no_turn_objects(scope, monkeypatch):
-    """Prove additive conversation publication and fresh full readback; inputs fixture/store, output assertions, effects retained files; choose for publication integrity."""
-    params, prep, candidates, embedded = dependencies(scope, monkeypatch)
-    from server.temporal import chunk_write_guard
-
-    admitted = []
-    monkeypatch.setattr(chunk_write_guard, "require_live_chunk_write", lambda *p: admitted.append(p))
-    store = MemoryStore()
-    result = ai.publish_content(params, store=store)
-    assert result["stage"] == "published" and result["objects_written"] == result["chunks"] == 1
-    assert result["records"] == 2 and store.adds == 1 and admitted
-    assert ai.publish_content(params, store=store)["bundle_ref"] == result["bundle_ref"] and store.adds == 1
-    obj = next(iter(store.objects.values()))
-    assert obj["properties"]["record_kind"] == "ai_conversation_chunk"
-    assert not {"turn_index", "pg_row_id", "vault_key", "sha1", "catalog_path"} & obj["properties"].keys()
-    citation = json.loads(obj["properties"]["provenance"][0])
-    assert citation["source"]["original_sha256"] == "a" * 64
-    assert citation["candidates_ref"] == params["candidates_ref"] and citation["pins"] == scope
-    assert citation["method"] == ai.METHOD and len(citation["segments"]) == 2
-    before = store.reads
-    verify = {**params, "publication_ref": result["bundle_ref"]}
-    verified = ai.verify_publication(verify, store=store)
-    assert verified["stage"] == "verified" and verified["objects_verified"] == 1 and store.reads > before
-    obj["vectors"]["text_nim"][0] = 0.75
-    with pytest.raises(ai.ContentInvalid):
-        ai.verify_publication(verify, store=store)
-    with pytest.raises(ai.ContentInvalid):
-        ai.publish_content(params, store=store)
-    assert store.adds == 1
-
-
-def test_publication_denied_before_bundle_or_search_read(scope, monkeypatch):
-    """Prove LIVE authority precedes content access; input denied fixture scope, output assertions, no external effects; choose for write fence order."""
-    from server.temporal import chunk_write_guard
-
-    monkeypatch.setattr(ai, "publication_inputs", lambda _: pytest.fail("read content before authority"))
-
-    def denied(*_):
-        """Reject fixture authority before any content access.
-
-        Inputs: scope. Outputs: exception. Effects: none; tests write fence order.
-        """
-        raise ai.ContentInvalid("fixture authority denied")
-
-    monkeypatch.setattr(chunk_write_guard, "require_live_chunk_write", denied)
-    with pytest.raises(ai.ContentInvalid):
-        ai.publish_content(scope)
-
-
 def test_scope_dev_nil_and_mismatched_source_rejected(scope, monkeypatch):
     """Reject mismatched scope before downstream use; inputs invalid pins, output assertions, effects retained fixtures; choose for independent admission."""
     with pytest.raises(ai.ContentInvalid):
         ai.pins({**scope, "operating_mode": "DEV"})
     with pytest.raises(ai.ContentInvalid):
         ai.pins({**scope, "source_version_id": "00000000-0000-0000-0000-000000000000"})
-    params, _, _, _ = dependencies(scope, monkeypatch)
-    with pytest.raises(ai.ContentInvalid):
-        ai.publication_inputs({**params, "source_version_id": str(uuid4())})
-
-
-def test_rest_schema_read_only_incompatible_type_and_add_contract(scope):
-    """Prove REST schema and additive collision contracts; input mocked HTTP, output assertions, no network effects; choose for client serialization."""
-    calls, objects = [], {}
-    schema = {
-        "properties": [
-            {
-                "name": n,
-                "dataType": [t],
-                **({"indexFilterable": True, "tokenization": "field"} if n in ai.SEARCH_SCOPE_FIELDS else {}),
-            }
-            for n, t in ai.SEARCH_PROPERTIES.items()
-        ],
-        "vectorConfig": {"text_nim": {"vectorizer": {"none": {}}}},
-    }
-
-    def handle(request):
-        """Serve a synthetic read-only schema and additive object endpoint.
-
-        Inputs: REST request. Outputs: response. Effects: fixture call/object log;
-        choose for actual httpx request and named-vector contract validation.
-        """
-        calls.append((request.method, request.url.path))
-        if "/schema/" in request.url.path:
-            return httpx.Response(200, json=schema)
-        if request.method == "POST":
-            obj = json.loads(request.content)
-            if obj["id"] in objects:
-                return httpx.Response(422, json={"error": "already exists"})
-            objects[obj["id"]] = obj
-            return httpx.Response(200, json=obj)
-        key = request.url.path.rsplit("/", 1)[-1]
-        return httpx.Response(200 if key in objects else 404, json=objects.get(key))
-
-    store = ai.AIChatStore(
-        "http://synthetic", "AiChatEvents20260918", "text_nim", http=httpx.Client(transport=httpx.MockTransport(handle))
-    )
-    store.schema()
-    assert all(method == "GET" for method, _ in calls)
-    obj = {
-        "id": str(uuid4()),
-        "class": store.collection,
-        "properties": {"body": "synthetic complete conversation"},
-        "vectors": {"text_nim": [0.25] * 2048},
-    }
-    store.add(obj)
-    ai.compare_object(store.get(obj["id"]), obj, store.vector_name)
-    store.add(obj)  # duplicate POST is rejected, independent GET proves identical
-    assert len(objects) == 1
-    with pytest.raises(ai.ContentInvalid):
-        store.add({**obj, "properties": {"body": "different output"}})
-    assert objects[obj["id"]] == obj
-    schema["properties"][0]["dataType"] = ["object"]
-    with pytest.raises(ai.ContentInvalid):
-        store.schema()
 
 
 def test_temporal_names_shared_go_fields_and_permanent_errors(scope, monkeypatch):
@@ -879,8 +693,6 @@ def test_temporal_names_shared_go_fields_and_permanent_errors(scope, monkeypatch
         "ai_extract_work_products_activity",
         "ai_extract_candidates_activity",
         "ai_embed_content_activity",
-        "ai_publish_content_activity",
-        "ai_verify_content_publication_activity",
     )
     assert tuple(activity._Definition.must_from_callable(f).name for f in activities.AI_CONTENT_ACTIVITIES) == expected
     params = activities.AIContentParams(
@@ -892,7 +704,6 @@ def test_temporal_names_shared_go_fields_and_permanent_errors(scope, monkeypatch
         prepared_ref="file:///prepared",
         candidates_ref="file:///candidates",
         embeddings_ref="file:///embeddings",
-        publication_ref="file:///publication",
     )
 
     def invalid(_):
@@ -1038,32 +849,6 @@ def test_source_binding_original_membership_and_durable_case_scope(scope):
     row["admission"]["operating_mode"] = "DEV"
     with pytest.raises(ai.ContentInvalid):
         ai.source_binding(Connection(), scope)
-
-
-def test_per_record_projection_cannot_cross_publication_gate(scope, monkeypatch):
-    """Reject fully rebound per-record projections at the conversation guard; input forged fixtures, output assertions, effects retained files; choose for an independent anti-message fence."""
-    params, prep, _, _ = dependencies(scope, monkeypatch)
-    bad_chunks = [ai.conversation_windows([r], 128)[0] for r in prep["records"]]
-    bad = {k: v for k, v in prep.items() if k not in {"version", "stage", "pins", "bundle_fingerprint"}}
-    bad["chunks"] = bad_chunks
-    bad["counts"] = {**bad["counts"], "chunks": len(bad_chunks)}
-    ref = ai._save(ai._path(scope, "prepared", "forged-per-message"), scope, "prepared", bad)
-    forged = {**params, "prepared_ref": ref}
-    for stage, field in (
-        ("work_products", "work_products_ref"),
-        ("candidates", "candidates_ref"),
-        ("embedded", "embeddings_ref"),
-    ):
-        original = ai._read(params[field], scope, stage)
-        rebound = {k: v for k, v in original.items() if k not in {"version", "stage", "pins", "bundle_fingerprint"}}
-        rebound["prepared_ref"] = ref
-        if stage == "candidates":
-            rebound["work_products_ref"] = forged["work_products_ref"]
-        if stage == "embedded":
-            rebound["vectors"] = [original["vectors"][0] for _ in bad_chunks]
-        forged[field] = ai._save(ai._path(scope, stage, "forged-per-message"), scope, stage, rebound)
-    with pytest.raises(ai.ContentInvalid, match="prepared native topic chunks"):
-        ai.publication_inputs(forged)
 
 
 def test_prepare_uses_exact_reader_ordinals_and_accounts_empty_records(scope, monkeypatch):
@@ -1628,26 +1413,6 @@ def test_routed_primaries_keep_exact_winners_and_reuse_all_checkpoints(scope, mo
     assert candidates["model_id"] is None and candidates["model_ids"] == sorted(provider.PRIMARY_MODELS)
     assert all(reply["reply"].startswith("```json\n") for reply in candidates["replies"])
     assert result["new_model_calls"] == result["model_calls"] == 2
-    prep = ai._read(params["prepared_ref"], scope, "prepared")
-    embedded = {"model_id": "synthetic-remote-embed", "vectors": [[0.25] * 2048 for _ in prep["chunks"]]}
-    objects = ai.search_objects(
-        {**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic-embedding"},
-        prep,
-        candidates,
-        embedded,
-        "AiChatEvents20260918",
-        "text_nim",
-    )
-    citations = [json.loads(obj["properties"]["provenance"][0]) for obj in objects]
-    assert [citation["extraction_model"] for citation in citations] == list(provider.PRIMARY_MODELS)
-    assert all(
-        citation["extraction_provider"] == "nvidia" and citation["extraction_reply_ref"] for citation in citations
-    )
-    assert all(
-        obj["properties"]["source_version_id"] == scope["source_version_id"]
-        and obj["properties"]["promotion_policy"] == "forbidden"
-        for obj in objects
-    )
     cached = ai.extract_candidates(params, router=router)
     assert cached["new_model_calls"] == 0 and cached["cached_chunks"] == 2 and len(calls) == 2
 
@@ -1941,20 +1706,6 @@ def test_semantic_failure_preserves_windows_alternates_primary_and_reports_rejec
     assert len(first["rejected_candidates"]) == 1 and len(first["reply_validations"]) == 2
     assert all(item["provider_attempt_ref"] for item in first["reply_validations"])
     assert bundle["replies"][1]["enrichment_status"] == "grounded_candidates"
-    prep = ai._read(params["prepared_ref"], scope, "prepared")
-    embedded = {"model_id": "synthetic", "vectors": [[0.25] * 2048 for _ in prep["chunks"]]}
-    objects = ai.search_objects(
-        {**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic"},
-        prep,
-        bundle,
-        embedded,
-        "AiChatEvents20260918",
-        "text_nim",
-    )
-    assert len(objects) == 2
-    citation = json.loads(objects[0]["properties"]["provenance"][0])
-    assert citation["enrichment_status"] == first["enrichment_status"] and citation["rejected_model_candidates"]
-    assert len(citation["enrichment_reply_validations"]) == 2
     again = ai.extract_candidates(params, router=router)
     assert again["new_model_calls"] == 0 and len(calls) == 3
 

@@ -1,10 +1,11 @@
-"""Expose six independent, bounded AI content stages to the evidence worker.
+"""Expose independent, bounded AI content stages to the evidence worker.
 
 Inputs: exact retained-source/case pins, optional legacy generation pins and file refs.
 Outputs: bounded stage receipts. Effects: delegated per Activity, never source
 payloads in Temporal history. Pick for verified standard AI exports rather than
 human chunks or the legacy chat-file/pending projector.
 Byline: Codex / GPT-6.1-Sol / 2026-10-06.
+Byline: Claude Code · Opus 5.5 · 2026-11-25 (the search publish and readback stages removed; their store is dead, owner 2026-11-24).
 """
 
 from __future__ import annotations
@@ -45,7 +46,6 @@ class AIContentParams:
     work_products_ref: str = ""
     candidates_ref: str = ""
     embeddings_ref: str = ""
-    publication_ref: str = ""
     max_records: int = 1024
     max_text_bytes: int = 2097152
     max_chunks: int = 256
@@ -110,7 +110,7 @@ def _run(name: str, params: AIContentParams) -> dict[str, Any]:
     try:
         with _heartbeats() as beat:
             function = getattr(ai_content, name)
-            if name in {"extract_candidates", "publish_content", "verify_publication"}:
+            if name == "extract_candidates":
                 return function(asdict(params), beat=beat)
             return function(asdict(params))
     except ai_content.ContentInvalid as error:
@@ -166,32 +166,10 @@ def ai_embed_content_activity(params: AIContentParams) -> dict[str, Any]:
     """Embed prepared conversation windows using the configured remote provider.
 
     Inputs: pins and prepared_ref. Outputs: embedded bundle_ref and counts.
-    Effects: remote NIM calls and retained vectors; choose separately from
-    publication so retries reuse a pinned model/content embedding bundle.
+    Effects: remote NIM calls and retained vectors; retries reuse a pinned
+    model/content embedding bundle.
     """
     return _run("embed_content", params)
-
-
-@activity.defn(name="ai_publish_content_activity")
-def ai_publish_content_activity(params: AIContentParams) -> dict[str, Any]:
-    """Add coherent AI conversation chunks to the existing AI search collection.
-
-    Inputs: pins and four prerequisite refs. Outputs: published bundle_ref and
-    complete object count. Effects: fresh LIVE authority and additive search
-    inserts; choose after providers, never publish one object per message.
-    """
-    return _run("publish_content", params)
-
-
-@activity.defn(name="ai_verify_content_publication_activity")
-def ai_verify_content_publication_activity(params: AIContentParams) -> dict[str, Any]:
-    """Independently verify published AI properties, citations, models and vectors.
-
-    Inputs: pins, prerequisites and publication_ref. Outputs: verified bundle_ref
-    and exact readback count. Effects: read-only search/DB and retained proof;
-    choose after publication, never equate successful writes with verification.
-    """
-    return _run("verify_publication", params)
 
 
 AI_CONTENT_ACTIVITIES = (
@@ -199,8 +177,6 @@ AI_CONTENT_ACTIVITIES = (
     ai_extract_work_products_activity,
     ai_extract_candidates_activity,
     ai_embed_content_activity,
-    ai_publish_content_activity,
-    ai_verify_content_publication_activity,
 )
 
 
@@ -230,7 +206,6 @@ class AIContextParams:
     work_products_ref: str = ""
     candidates_ref: str = ""
     embeddings_ref: str = ""
-    publication_ref: str = ""
     max_source_bytes: int = 33554432
     max_records: int = 1024
     max_text_bytes: int = 2097152
@@ -248,10 +223,8 @@ def _run_context(name: str, params: AIContextParams) -> dict[str, Any]:
     from server.analysis import ai_context
 
     try:
-        with _heartbeats() as beat:
+        with _heartbeats():
             function = getattr(ai_context, name)
-            if name in {"publish", "verify_publication"}:
-                return function(asdict(params), beat=beat)
             return function(asdict(params))
     except ai_context.ContextInvalid as error:
         raise ApplicationError(str(error), type="AIContextInvalid", non_retryable=True) from None
@@ -301,32 +274,12 @@ def ai_context_extract_candidates_activity(params: AIContextParams) -> dict[str,
 
 @activity.defn(name="ai_context_embed_activity")
 def ai_context_embed_activity(params: AIContextParams) -> dict[str, Any]:
-    """Embed AI topic chunks for semantic search when provider is available.
+    """Embed AI topic chunks when the provider is available.
 
     Inputs: prepared_ref. Outputs: embedding ref and status. Effects: remote
-    embedding and derived file. Choose before publication.
+    embedding and retained derived file.
     """
     return _run_context("embed", params)
-
-
-@activity.defn(name="ai_context_publish_activity")
-def ai_context_publish_activity(params: AIContextParams) -> dict[str, Any]:
-    """Publish context search chunks including partially enriched chunks.
-
-    Inputs: four prerequisite refs. Outputs: publication ref. Effects: additive
-    search writes. Choose after preparation, works, candidates and embedding.
-    """
-    return _run_context("publish", params)
-
-
-@activity.defn(name="ai_context_verify_publication_activity")
-def ai_context_verify_publication_activity(params: AIContextParams) -> dict[str, Any]:
-    """Verify every published AI context object through search readback.
-
-    Inputs: publication and prerequisite refs. Outputs: verification ref.
-    Effects: read-only search calls and proof file. Choose after publication.
-    """
-    return _run_context("verify_publication", params)
 
 
 AI_CONTEXT_ACTIVITIES = (
@@ -335,6 +288,4 @@ AI_CONTEXT_ACTIVITIES = (
     ai_context_extract_work_products_activity,
     ai_context_extract_candidates_activity,
     ai_context_embed_activity,
-    ai_context_publish_activity,
-    ai_context_verify_publication_activity,
 )

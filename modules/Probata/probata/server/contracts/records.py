@@ -483,7 +483,7 @@ def finalize(records: Iterable[NormalizedRecord]) -> list[NormalizedRecord]:
     It is stamped here for backward compatibility only. The horizon clock is
     ``working.visible_from(record_id)`` (COALESCE of the earliest APPROVED
     realization_event.realized_at with occurred_at); see
-    ``server/evidence/store.horizon_axes`` for the Weaviate projection. No
+    ``server/evidence/store.horizon_axes`` for the document projection. No
     behavior change in this function — it still stamps the audit field.
     """
     now = datetime.now(timezone.utc)

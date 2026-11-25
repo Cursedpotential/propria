@@ -1,7 +1,8 @@
-"""Expose eight atomic document stages while preserving the six legacy Activity names.
+"""Expose the atomic document stages (retain, decode, scan/tag, split, chunk, embed).
 
 Inputs and outputs contain references only. Effects belong to the named stage;
 choose these Activities for text documents, independently of AI chat decoding.
+The search publish and readback stages were removed 2026-11-25 (their store is dead, owner 2026-11-24).
 """
 
 from dataclasses import asdict, dataclass
@@ -40,7 +41,6 @@ class DocumentContextParams:
     decoded_ref: str = ""
     prepared_ref: str = ""
     embeddings_ref: str = ""
-    publication_ref: str = ""
     max_source_bytes: int = 33554432
     max_text_bytes: int = 2097152
     max_chunks: int = 256
@@ -55,7 +55,7 @@ def _run(stage: str, params: DocumentContextParams) -> dict[str, Any]:
     try:
         with _heartbeats() as beat:
             function = getattr(document_context, stage)
-            if stage in {"scan_tag", "publish", "verify"}:
+            if stage == "scan_tag":
                 return function(asdict(params), beat=beat)
             return function(asdict(params))
     except document_context.ContextInvalid as error:
@@ -106,18 +106,6 @@ def document_context_embed_activity(params: DocumentContextParams) -> dict[str, 
     return _run("embed", params)
 
 
-@activity.defn(name="document_context_publish_activity")
-def document_context_publish_activity(params: DocumentContextParams) -> dict[str, Any]:
-    """Publish document objects and vectors; input stage refs, output publication ref, effects additive search writes."""
-    return _run("publish", params)
-
-
-@activity.defn(name="document_context_verify_activity")
-def document_context_verify_activity(params: DocumentContextParams) -> dict[str, Any]:
-    """Verify exact document search readback; input publication ref, output verified ref, effects GETs and receipt write."""
-    return _run("verify", params)
-
-
 DOCUMENT_CONTEXT_ACTIVITIES = (
     document_context_retain_activity,
     document_context_decode_activity,
@@ -125,6 +113,4 @@ DOCUMENT_CONTEXT_ACTIVITIES = (
     document_context_split_activity,
     document_context_chunk_activity,
     document_context_embed_activity,
-    document_context_publish_activity,
-    document_context_verify_activity,
 )

@@ -33,7 +33,7 @@ def _receipt(request: IngestRequest) -> IngestReceipt:
         chunker_id="chonkie.recursive@1.7.0:1500-chars",
         record_count=1,
         chunk_count=0,
-        projections=[ProjectionResult(sink="weaviate", status="skipped")],
+        projections=[ProjectionResult(sink="none", status="skipped")],
         started_at=now,
         completed_at=now,
     )

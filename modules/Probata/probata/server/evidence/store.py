@@ -1,17 +1,10 @@
 """
-evidence/store.py — persist normalized records + feed the knowledge engine.
+evidence/store.py — persist normalized records.
 
-Two sinks (P2 scope):
-  1. working.normalized_record — the relational home of every canonical record,
-     carrying the bitemporal fields (occurred_at / knowledge_time / disclosure_tier).
-  2. The domain-partitioned KNOWLEDGE engine (Weaviate collection `Platform_knowledge`,
-     ADR-0040 — vectors in Weaviate, contents in Postgres): transcripts are re-rendered
-     as conversation markdown and inserted with a `domain` metadata tag
-     (timeline_relationship | personal_history | platform_design | legal_strategy) so
-     agents filter to their domains (native knowledge_filters — see docs/DEBT.md).
-
-P3 extends this module with the Graphiti bitemporal episode writes; the
-relational + vector sinks here are complete for P2.
+The sink is working.normalized_record — the relational home of every canonical record,
+carrying the bitemporal fields (occurred_at / knowledge_time / disclosure_tier).
+The second sink, the knowledge-engine insert into the vector store, was removed
+2026-11-25 (that store is dead, owner 2026-11-24; vectors live in SurrealDB).
 
 C2.6 (resilience + observability, 2026-07-20/21) additions:
   - `load_records_for_artifact()` — the read-side counterpart to
@@ -19,14 +12,14 @@ C2.6 (resilience + observability, 2026-07-20/21) additions:
     (server/evidence/workflows.py's `run_knowledge_from_store`, wired off
     `POST /v1/runs/{id}/retry {"from_stage": "knowledge"}`) to rebuild
     NormalizedRecord objects from already-stored rows instead of re-parsing.
-  - Bounded exponential-backoff retry (`_retry_async`/`_retry_sync`) around
-    the knowledge-engine insert and the store insert, transient-errors-only
-    (Milvus 503/timeout/connection, DB connection errors) — see
+  - Bounded exponential-backoff retry (`_retry_sync`) around the store insert,
+    transient-errors-only (DB connection errors) — see
     `_is_transient_error`. Every attempt is recorded so the run ledger's
     stage output can show exactly what was retried and why.
 """
 # Byline: Claude Code · Sonnet (agent) · 2026-07-21 (C2.6: retry/backoff + load_records_for_artifact + logging)
-# Byline: Claude Code · Fable 5 · 2026-07-31 (Milvus→Weaviate doc-drift cleanup (ADR-0040))
+# Byline: Claude Code · Fable 5 · 2026-07-31 (vector-store doc-drift cleanup (ADR-0040))
+# Byline: Claude Code · Opus 5.5 · 2026-11-25 (knowledge-engine insert and its async retry removed; store dead)
 # Byline: Codex · GPT-5 · 2026-08-13 (ADR-0053 five-lane alignment)
 # Byline: Codex · GPT-5 · 2026-08-16 (matter/domain-aware neutral ingest writer)
 # Byline: Codex · GPT-5 · 2026-08-18 (authored source rows + derived chunk table)
@@ -50,8 +43,7 @@ import logging
 import time
 from collections import defaultdict
 from datetime import datetime
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from sqlalchemy import create_engine, text
 from uuid6 import uuid7
@@ -65,19 +57,6 @@ if TYPE_CHECKING:
 _engine = None
 
 logger = logging.getLogger("evidence.runs")
-
-# ADR-0053 (2026-08-13): the unified five-lane vocabulary — replaces the legacy
-# four-domain set (timeline_relationship / personal_history / platform_design /
-# legal_strategy). Migration map lives in ADR-0050 §3. `lane` is written to
-# vector metadata alongside `doc_type` / `source` / `case_id` (flat scalars —
-# Weaviate dict filters only).
-KNOWLEDGE_DOMAINS = (
-    "platform",
-    "legal",
-    "personal_history",
-    "context",
-    "evidence",
-)
 
 # ---------------------------------------------------------------------------
 # Transient-aware retry (C2.6 requirement 2) — bounded exponential backoff
@@ -104,11 +83,9 @@ def _truncate_error(exc: BaseException) -> str:
 def _is_transient_error(exc: BaseException) -> bool:
     """Classify an exception as transient (worth retrying) vs. not.
 
-    Transient: vector-store 503/UNAVAILABLE/timeout — Weaviate (v4 client's
-    weaviate.exceptions, ADR-0040 cutover) and legacy pymilvus, both duck-typed
-    by module+class name so this module never hard-imports either client (they
-    may not be installed on every path that imports store.py) —
-    plain connection/timeout errors, and SQLAlchemy's OperationalError/
+    Transient: legacy pymilvus 503/UNAVAILABLE/timeout (duck-typed by
+    module+class name so this module never hard-imports the client), plain
+    connection/timeout errors, and SQLAlchemy's OperationalError/
     DBAPIError (DB connection drops, not data errors like IntegrityError).
     Deliberately does NOT treat bare OSError as transient — FileNotFoundError
     and PermissionError are OSError subclasses and are emphatically NOT
@@ -117,15 +94,6 @@ def _is_transient_error(exc: BaseException) -> bool:
     """
     module = type(exc).__module__ or ""
     name = type(exc).__name__
-    if "weaviate" in module:
-        # v4 client: WeaviateConnectionError / WeaviateTimeoutError /
-        # WeaviateGRPCUnavailableError etc. are retryable; schema/query errors
-        # (UnexpectedStatusCodeError 4xx, WeaviateInvalidInputError) are not.
-        if any(marker in name for marker in ("Connection", "Timeout", "Unavailable", "GRPCUnavailable")):
-            return True
-        status = str(getattr(exc, "message", "") or exc).upper()
-        if "UNAVAILABLE" in status or "DEADLINE_EXCEEDED" in status or "503" in status:
-            return True
     if "pymilvus" in module and "Milvus" in name:
         code = getattr(exc, "code", None)
         if code in (503, "503"):
@@ -159,55 +127,9 @@ def _is_transient_error(exc: BaseException) -> bool:
     return any(marker in marker_text for marker in markers)
 
 
-async def _sleep_backoff_async(seconds: float) -> None:
-    """Indirection over asyncio.sleep so tests can monkeypatch just this
-    module's retry delay without mutating the real asyncio module (mirrors
-    server/evidence/workflows.py's `_gate_sleep` pattern)."""
-    await asyncio.sleep(seconds)
-
-
 def _sleep_backoff_sync(seconds: float) -> None:
-    """Sync counterpart to `_sleep_backoff_async`, same indirection reason."""
+    """Indirection over time.sleep so tests can monkeypatch just this module's retry delay."""
     time.sleep(seconds)
-
-
-async def _retry_async(
-    label: str,
-    fn: Callable[[], Awaitable[_T]],
-    attempts_log: list[dict[str, Any]] | None = None,
-) -> _T:
-    """Call an async zero-arg callable with bounded exponential backoff on
-    TRANSIENT errors only. A non-transient error, or a transient error past
-    the last backoff slot, raises immediately (no further retry). Every
-    attempt is appended to `attempts_log` (when given) as
-    {n, error (None on success, else truncated to 200 chars), waited_s}."""
-    delay = 0.0
-    n = 1
-    while True:
-        if delay:
-            logger.warning("%s: retrying after transient error, waiting %ss (attempt %s)", label, delay, n)
-            await _sleep_backoff_async(delay)
-        try:
-            result = await fn()
-        except Exception as exc:
-            if attempts_log is not None:
-                attempts_log.append({"n": n, "error": _truncate_error(exc), "waited_s": delay})
-            transient = _is_transient_error(exc)
-            if not transient or n > len(_TRANSIENT_BACKOFFS_S):
-                logger.error(
-                    "%s: failed on attempt %s (%s): %s",
-                    label,
-                    n,
-                    "retries exhausted" if transient else "non-transient error",
-                    exc,
-                )
-                raise
-            delay = _TRANSIENT_BACKOFFS_S[n - 1]
-            n += 1
-            continue
-        if attempts_log is not None:
-            attempts_log.append({"n": n, "error": None, "waited_s": delay})
-        return result
 
 
 def _retry_sync(
@@ -215,7 +137,10 @@ def _retry_sync(
     fn: Callable[[], _T],
     attempts_log: list[dict[str, Any]] | None = None,
 ) -> _T:
-    """Sync counterpart to `_retry_async` — same semantics, `time.sleep`."""
+    """Call a zero-arg callable with bounded exponential backoff on TRANSIENT errors only.
+
+    A non-transient error, or a transient error past the last backoff slot, raises immediately. Every attempt is
+    appended to `attempts_log` (when given) as {n, error (None on success, else truncated), waited_s}."""
     delay = 0.0
     n = 1
     while True:
@@ -667,7 +592,7 @@ def horizon_axes(
       approved PostgreSQL acquisition clock for acquired third-party messages. A document
       is not knowable until its last bundled source became available;
       taking the minimum would expose a future message hidden inside an older
-      thread. This is the PROJECTION written into Weaviate metadata; the
+      thread. This is the PROJECTION carried in document metadata; the
       AUTHORITATIVE per-record clock lives in PG as
       ``working.source_available_from(record_id)``. Realization events are
       separate horizon atoms and never move a raw source's availability.
@@ -679,9 +604,8 @@ def horizon_axes(
     * ``occurred_at_min``/``max`` describe the span for display and for
       valid-time queries; they are NOT the horizon filter.
 
-    Emitted as flat scalars — epoch ints alongside ISO text — because agno's
-    Weaviate adapter applies DICT filters only (FilterExpr lists are silently
-    dropped, AGENTS.md landmine) and dict filters need comparable primitives.
+    Emitted as flat scalars — epoch ints alongside ISO text — so dict filters
+    have comparable primitives.
     """
     ktimes = [r.knowledge_time for r in recs if r.knowledge_time]
     otimes = [r.occurred_at for r in recs if r.occurred_at]
@@ -766,81 +690,6 @@ def render_conversations_markdown(records: list[NormalizedRecord]) -> dict[str, 
             lines += [f"**{(r.role or 'unknown').upper()}{stamp}:**", "", r.content, "", "---", ""]
         docs[conv_id] = "\n".join(lines)
     return docs
-
-
-async def ingest_into_knowledge(
-    knowledge,
-    records: list[NormalizedRecord],
-    artifact: ArtifactRef,
-    domain: str,
-    derived_dir: str | Path = "data/derived/transcripts",
-    attempts_log: list[dict[str, Any]] | None = None,
-    case_id: str = "primary",
-    authoritative_source_available_from: dict[str, datetime] | None = None,
-) -> int:
-    """Render per-conversation markdown, persist under ``derived_dir``, and
-    ainsert into the engine with the domain tag (agents filter on
-    metadata.domain).
-
-    ``derived_dir`` default moved OUT of the knowledge/ ingest roots
-    (ADR-0050 Phase 1, was ``knowledge/platform/transcripts``): the old
-    location was re-walked by ``scripts/ingest_knowledge.py`` and
-    double-indexed every evidence-derived transcript under a second,
-    incompatible domain tag. Derived artifacts are pipeline output, never
-    folder-walk ingest input.
-
-    `attempts_log` (C2.6 requirement 2, optional): when given, each
-    document's `knowledge.ainsert()` call is retried with bounded
-    exponential backoff on a transient error (Milvus 503/timeout/connection
-    — see `_is_transient_error`), and every attempt across every document is
-    appended to it (shared across documents when a run has more than one
-    conversation — `n` restarts at 1 for each document's own retry loop, so
-    a multi-doc run's attempts_log can show more than one entry with the
-    same `n`; the task's stage-output contract is exactly
-    `{n, error, waited_s}` with no per-document key, so this stays literal
-    to that shape rather than inventing an extra field)."""
-    if domain not in KNOWLEDGE_DOMAINS:
-        raise ValueError(f"unknown knowledge domain {domain!r}; expected one of {KNOWLEDGE_DOMAINS}")
-    docs = render_conversations_markdown(records)
-    by_conv = group_by_conversation(records)
-    out_dir = Path(derived_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    count = 0
-    for conv_id, markdown in docs.items():
-        safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in conv_id)[:80] or "conv"
-        doc_path = out_dir / f"{artifact.sha256[:12]}-{safe}.md"
-        doc_path.write_text(markdown, encoding="utf-8")
-        # C-01: every vector document carries the horizon axes, or no agent
-        # read can pre-filter on them. Computed from THIS conversation's own
-        # records so text and metadata can never disagree.
-        axes = horizon_axes(
-            by_conv.get(conv_id, []),
-            case_id=case_id,
-            authoritative_source_available_from=authoritative_source_available_from,
-        )
-
-        async def _do_insert(doc_path: Path = doc_path, conv_id: str = conv_id, axes: dict[str, Any] = axes) -> None:
-            await knowledge.ainsert(
-                name=doc_path.stem,
-                path=str(doc_path),
-                # ADR-0050 §3 unified flat-scalar metadata: `lane` replaces the
-                # legacy `domain` key; doc_type/source/case_id are the shared
-                # facets; horizon axes ride along for the evidence lane.
-                metadata={
-                    "lane": domain,
-                    "doc_type": "transcript",
-                    "source": conv_id,
-                    "artifact_id": artifact.artifact_id,
-                    "sha256": artifact.sha256,
-                    "conversation_id": conv_id,
-                    **axes,
-                },
-            )
-
-        await _retry_async(f"knowledge.ainsert[{artifact.artifact_id}:{conv_id}]", _do_insert, attempts_log)
-        count += 1
-    return count
 
 
 def record_counts(artifact_id: str) -> dict[str, Any]:

@@ -6,7 +6,7 @@ the directory containing exports, created works, and attachments, then run::
     $env:CHAT_SAMPLE_DIR = "$env:USERPROFILE\OneDrive\Desktop\chat sample"
     uv run pytest -q -m local_samples tests/test_local_chat_samples.py
 
-Every ingest call is a dry run: no PostgreSQL, R2, Weaviate, or Graphiti write
+Every ingest call is a dry run: no PostgreSQL or R2 write
 is possible. Test failures identify samples by a short content hash rather than
 printing private filenames or conversation text.
 
@@ -111,7 +111,6 @@ def test_local_archives_complete_dry_run() -> None:
             ingest_chat_archive(
                 path,
                 dry_run=True,
-                project=False,
                 materialize_assets=True,
                 chunker="message-window",
             )

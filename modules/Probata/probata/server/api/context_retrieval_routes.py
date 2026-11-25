@@ -44,15 +44,15 @@ class ContextQuery(ReadModel):
     query: str = Field(min_length=1, pattern=r"\S")
     mode: Literal["keyword", "hybrid", "vector"] = "keyword"
     scope: PublicScope = Field(default_factory=PublicScope)
-    legs: tuple[LegName, ...] = Field(default=("intake", "proffer", "ai"), min_length=1)
+    legs: tuple[LegName, ...] = Field(default=("intake",), min_length=1)
     limit: int = Field(default=20, ge=1, strict=True)
     per_leg_limit: int = Field(default=50, ge=1, strict=True)
     leg_timeout_seconds: float = Field(default=10, gt=0, strict=True)
 
     def internal(self) -> RetrievalRequest:
-        """Return a validated internal request without selecting authority; Proffer's reader injects configured matter only."""
+        """Return a validated internal request without selecting authority."""
         request = RetrievalRequest.model_validate(self.model_dump())
-        if set(request.legs) - {"intake", "proffer", "casebible", "ai"}:
+        if set(request.legs) - {"intake", "casebible"}:
             raise ValueError("reader is not allowlisted")
         if (
             "casebible" in request.legs
@@ -107,7 +107,7 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
     async def retrieve(request: Request) -> dict[str, Any]:
         """Read allowlisted context for a bounded query; return original citations and partial failures without writes.
 
-        Inputs: ContextQuery JSON and Platform owner bearer. Output: RetrievalResponse; default legs intake/proffer.
+        Inputs: ContextQuery JSON and Platform owner bearer. Output: RetrievalResponse; default leg intake.
         CaseBible is optional and requires an explicit server collection allowlist; no evidence access is provided.
         """
         body = await request_body(request)
@@ -126,7 +126,7 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
         """
         return {
             "modes": ["keyword", "hybrid", "vector"],
-            "default_legs": ["intake", "proffer", "ai"],
+            "default_legs": ["intake"],
             "composition_available": dependencies_available(),
             **configured_readers().capabilities(),
         }
@@ -136,7 +136,7 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
         """Read the compact named-flow contract for n8n/Temporal; return citations without excerpt bodies or durable retries.
 
         Input: read_retrieval FlowRequest and Platform owner bearer. Output: bounded FlowResult with explicit partial status.
-        Only allowlisted Intake/CaseBible/Proffer readers run. Server matter is never accepted through scope_json or other caller knobs.
+        Only allowlisted Intake/CaseBible readers run. Server matter is never accepted through scope_json or other caller knobs.
         """
         body = await request_body(request)
         try:

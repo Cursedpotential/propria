@@ -8,10 +8,8 @@ batches and emits candidates only. It receives no store credentials. The
 historical graph/vector helpers below describe later platform-owned projectors;
 they are not passed to ``server.analysis.semantica_worker``.
 
-  * Vector projection → OUR Weaviate (data-weaviate on ovh-files, REST :8081 /
-    gRPC :50051, `vectorizer: none` — we bring embeddings). Platform vector
-    contract is nv-embed-v1 4096-d. Milvus is SIDELINED (ADR-0040): it stays
-    up for memsearch only — no new platform writers, Semantica included.
+  * Vector projection → none here. The former vector store is dead (owner
+    2026-11-24; see docs/DEAD-PIVOTED.md); vectors live in SurrealDB.
   * Graph projection → OUR Neo4j `evidence` database only after candidate
     approval. Graphiti owns `memory`. The extraction worker writes neither.
   * Seed-first    → before Semantica extracts, we SEED it from Postgres: the
@@ -26,11 +24,13 @@ custody->parse->normalize path does not cover.
 This module builds config DICTS only. It performs NO writes and bakes NO
 secrets. Worker deployment and all projection activation remain approval-gated.
 
-> Byline: Claude Code · Fable 5 · 2026-07-29 — ADR-0036/0040 rewrite: Weaviate
-> vector lane (4096-d) and isolated evidence/memory databases. Its original
+> Byline: Claude Code · Fable 5 · 2026-07-29 — ADR-0036/0040 rewrite: vector
+> lane (4096-d) and isolated evidence/memory databases. Its original
 > direct-writer assignment is superseded by ADR-0043 and the correction below.
 > Byline: Codex · GPT-5 · 2026-08-16 — ADR-0043 correction: worker is
 > credential-free and candidate-only; graph/vector configs are projector-only.
+> Byline: Claude Code · Opus 5.5 · 2026-11-25 — the vector projector config and its key name removed (that store
+> is dead, owner 2026-11-24).
 """
 
 from __future__ import annotations
@@ -38,58 +38,9 @@ from __future__ import annotations
 from os import getenv
 from typing import Any
 
-# Platform embedding contract for the vector lane (ADR-0040 / handoff):
-# nv-embed-v1, 4096-d, embeddings supplied by us (Weaviate vectorizer=none).
-EMBED_PLATFORM_ID = getenv("EMBED_PLATFORM_ID", "nvidia/nv-embed-v1")
-EMBED_PLATFORM_DIM = int(getenv("EMBED_PLATFORM_DIM", "4096"))
-
-# Named default-host constants (2026-08-09, S2 build-and-test-green task 3):
-# extracted out of the getenv() calls below so tests can assert AGAINST these
-# constants instead of hardcoding the IP a second time. The prior test file
-# hardcoded the RETIRED host (100.119.96.29, ovh-data) and went stale silently
-# when the defaults below were corrected to ovh-files on 2026-08-06 — the same
-# stale-host failure shape this module's own docstrings warn about. Asserting
-# against the constant means a future host move is a one-line change here with
-# zero test edits, instead of re-arming the same trap with a second literal.
-_DEFAULT_WEAVIATE_HOST = "100.91.190.107"  # ovh-files (data-weaviate-files)
+# Named default-host constant (2026-08-09, S2 build-and-test-green task 3): tests assert against this constant
+# instead of hardcoding the IP a second time.
 _DEFAULT_NEO4J_HOST = "100.91.190.107"  # ovh-files (data-neo4j-files)
-
-
-def _weaviate_host_ports() -> tuple[str, int, int]:
-    """Host + REST/gRPC ports for data-weaviate (compose exposes 8081/50051).
-
-    Defaults corrected 2026-08-06: ~~100.119.96.29 (ovh-data)~~ -> 100.91.190.107
-    (ovh-files). Same stale-host bug that silently broke the platform Weaviate
-    client — `data-weaviate` on ovh-data is exited:unhealthy, `data-weaviate-files`
-    on ovh-files is the live one. See server/core/session.py::WEAVIATE_HTTP_HOST.
-    """
-    url = getenv("WEAVIATE_URL", f"http://{_DEFAULT_WEAVIATE_HOST}:8081")
-    hostport = url.split("://", 1)[-1].split("/", 1)[0]
-    host, _, port = hostport.partition(":")
-    return host or _DEFAULT_WEAVIATE_HOST, int(port or "8081"), int(getenv("WEAVIATE_GRPC_PORT", "50051"))
-
-
-def vector_store_config() -> dict[str, Any]:
-    """Approval-gated downstream vector-projector config, never worker config.
-
-    Milvus is deliberately absent: sidelined for memsearch only, no new writers.
-    """
-    host, rest_port, grpc_port = _weaviate_host_ports()
-    return {
-        "default_backend": "weaviate",  # VECTOR_STORE_DEFAULT_BACKEND
-        "dimension": EMBED_PLATFORM_DIM,  # MUST match the platform contract (4096)
-        "embedding_model": EMBED_PLATFORM_ID,  # we bring embeddings; vectorizer=none
-        "metric": "cosine",  # VECTOR_STORE_METRIC
-        "enable_hybrid_search": True,  # Weaviate-native BM25 + vector
-        "weaviate_host": host,
-        "weaviate_rest_port": rest_port,  # 8081 (8080 is coolify-proxy)
-        "weaviate_grpc_port": grpc_port,
-        "weaviate_api_key_env": "WEAVIATE_API_KEY",  # SECRET read at runtime (Phase-1 auth hardening)
-        # A separately approved platform projector may write promoted outputs
-        # into these collections. The Semantica worker never receives this config.
-        "target_collections": ["forensic_records", "forensic_findings", "forensic_patterns"],
-        "namespace": "casebible",
-    }
 
 
 def graph_store_config() -> dict[str, Any]:
@@ -143,7 +94,7 @@ def worker_wiring() -> dict[str, Any]:
             "working.candidate_event",
         ],
         "store_credentials": [],
-        "forbidden_writes": ["evidence.*", "neo4j", "weaviate", "surrealdb", "graphiti"],
+        "forbidden_writes": ["evidence.*", "neo4j", "surrealdb", "graphiti"],
         "fabricated_adjacency": False,
         "deploy": "APPROVALS-gated; fixture/in-process adapter only",
     }
@@ -152,9 +103,8 @@ def worker_wiring() -> dict[str, Any]:
 def projection_wiring() -> dict[str, Any]:
     """Later approved projectors; not imported or passed to the worker."""
     return {
-        "adr": "0036 (graph isolation) + 0040 (Weaviate) + 0043 (approval first)",
+        "adr": "0036 (graph isolation) + 0043 (approval first)",
         "mode": "approved_candidate_projection",
-        "vector_store": vector_store_config(),
         "graph_store": graph_store_config(),
         "seed": seed_config(),
         "deploy": "APPROVALS-gated; worker cannot load this config",
@@ -173,7 +123,7 @@ def secrets_referenced() -> list[str]:
 
 def projection_secrets_referenced() -> list[str]:
     """Credential env names reserved for separately approved projectors."""
-    return ["WEAVIATE_API_KEY", "PLATFORM_NEO4J_PROJECTOR_PASSWORD"]
+    return ["PLATFORM_NEO4J_PROJECTOR_PASSWORD"]
 
 
 if __name__ == "__main__":  # pragma: no cover

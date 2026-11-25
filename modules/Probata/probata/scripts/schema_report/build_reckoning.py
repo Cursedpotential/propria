@@ -24,7 +24,7 @@ def verdict(d):
     if q in LAYERMAP: return "keep","Listed on evidence.vw_layer_map, the designed layer inventory."
     if q in SYS: return "keep","Owned by a Postgres extension (PostGIS / pg_stat_statements / pg_duckdb), not ours."
     if d["schema"]=="ai" and (d["table"].startswith("agno_") or d["table"]=="api_keys"): return "keep","Agno runtime table (sessions, traces, approvals). Created and owned by agno."
-    if d["schema"]=="ai" and d["table"].endswith("_contents"): return "keep","Agno Knowledge contents ledger for an ADR-0050 lane; its Weaviate twin collection exists live (verified 2026-08-25). Corrected from drop after owner question."
+    if d["schema"]=="ai" and d["table"].endswith("_contents"): return "keep","Agno Knowledge contents ledger for an ADR-0050 lane; its vector-store twin collection existed (verified 2026-08-25; that store is dead since 2026-11-24). Corrected from drop after owner question."
     return "review","No code reference, not on the layer map, not in a named drop family. Needs your ruling."
 ai=cat["ai"]
 for d in ai: d["verdict"],d["reason"]=verdict(d)

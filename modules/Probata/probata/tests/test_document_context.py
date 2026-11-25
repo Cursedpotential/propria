@@ -4,8 +4,6 @@ Inputs: temporary UTF-8 files and deterministic doubles. Outputs: assertions.
 Effects: temporary stage writes only; choose for retry/locator/vector contracts.
 """
 
-import json
-from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,26 +33,6 @@ class Embedder:
         return [[(index + 1) / 10] * 2048 for index, _ in enumerate(texts)]
 
 
-class Store:
-    """Model additive search publication, independent reads and transient failures."""
-
-    collection = "DocEvents20261001"
-    vector_name = "text_nim"
-    base = "https://synthetic.invalid"
-
-    def __init__(self):
-        self.objects = {}
-        self.fail_after = None
-
-    def get(self, key):
-        return deepcopy(self.objects.get(key))
-
-    def add(self, obj):
-        if self.fail_after is not None and len(self.objects) >= self.fail_after:
-            raise RuntimeError("transient write failure")
-        self.objects[obj["id"]] = deepcopy(obj)
-
-
 @pytest.fixture
 def request_params(tmp_path, monkeypatch):
     """Bind synthetic source and derived roots; output params, effects isolated temporary files."""
@@ -66,8 +44,6 @@ def request_params(tmp_path, monkeypatch):
     )
     monkeypatch.setenv("AI_CONTEXT_SOURCE_ROOT", str(source))
     monkeypatch.setenv("DOCUMENT_CONTEXT_ROOT", str(tmp_path / "derived"))
-    monkeypatch.setenv("CONTEXT_SEARCH_WEAVIATE_URL", Store.base)
-    monkeypatch.setenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION", Store.collection)
     return {
         "contract_version": context.VERSION,
         "pipeline_recipe": context.PIPELINE_RECIPE,
@@ -94,7 +70,6 @@ def advance(params, name, **kwargs):
         "split": "split_ref",
         "chunk": "prepared_ref",
         "embed": "embeddings_ref",
-        "publish": "publication_ref",
     }.get(name)
     if key:
         params[key] = result["bundle_ref"]
@@ -133,17 +108,8 @@ def test_complete_unicode_coverage_and_document_projection(request_params):
     embedded = advance(params, "embed", embedder=embedder)
     assert embedded["vectors"] == result["chunks"] and embedded["dimensions"] == 2048
     assert embedder.texts == [chunk["text"] for chunk in bundle["chunks"]]
-    store = Store()
-    advance(params, "publish", store=store)
-    verified = advance(params, "verify", store=store)
-    assert verified["objects_verified"] == result["chunks"]
-    assert verified["body_ref"] == retained["body_ref"]
-    assert all(obj["properties"]["record_kind"] == "document" for obj in store.objects.values())
-    assert all("pg_table" not in obj["properties"] for obj in store.objects.values())
-    assert all(
-        json.loads(obj["properties"]["provenance"][0])["attribution"] == "mixed" for obj in store.objects.values()
-    )
-    assert "text" not in verified and "vectors" not in verified
+    assert context._read(params, "embedded", embedded["bundle_ref"])["body_ref"] == retained["body_ref"]
+    assert "text" not in embedded
 
 
 def test_retained_retry_uses_saved_bytes_without_source(request_params, monkeypatch):
@@ -188,29 +154,6 @@ def test_embedding_failure_is_retained_and_never_repeated_automatically(request_
     assert not hasattr(replacement, "texts")
 
 
-def test_publication_partial_retry_and_missing_vectors(request_params):
-    params = request_params
-    prepared(params)
-    advance(params, "embed", embedder=Embedder())
-    store = Store()
-    store.fail_after = 1
-    with pytest.raises(RuntimeError, match="transient"):
-        advance(params, "publish", store=store)
-    assert len(store.objects) == 1
-    assert not context._path(params, "published.json").exists()
-    store.fail_after = None
-    publication = advance(params, "publish", store=store)
-    assert publication["objects_written"] == len(store.objects)
-    assert advance(params, "publish", store=store) == publication
-    first = next(iter(store.objects.values()))
-    vectors = first.pop("vectors")
-    with pytest.raises(RuntimeError, match="readback"):
-        advance(params, "verify", store=store)
-    assert not context._path(params, "verified.json").exists()
-    first["vectors"] = vectors
-    assert advance(params, "verify", store=store)["objects_verified"] == len(store.objects)
-
-
 def test_decode_is_strict_and_preserves_retention(request_params, monkeypatch):
     monkeypatch.setattr(context, "_source_bytes", lambda _: b"invalid\xffUTF8")
     params = request_params
@@ -241,25 +184,6 @@ def test_cross_source_references_are_rejected(request_params):
         advance(changed, "embed", embedder=Embedder())
 
 
-def test_explicit_document_collection_required(monkeypatch):
-    monkeypatch.delenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION", raising=False)
-    monkeypatch.setenv("CONTEXT_SEARCH_WEAVIATE_URL", "http://synthetic.invalid")
-    with pytest.raises(context.ContextInvalid):
-        context._store()
-
-
-def test_float32_vector_tolerance_and_missing_vector():
-    expected = {
-        "properties": {"record_kind": "document"},
-        "vectors": {"text_nim": [0.1] * 2048},
-    }
-    actual = deepcopy(expected)
-    actual["vectors"]["text_nim"] = [0.10000000149011612] * 2048
-    assert context._matches(actual, expected)
-    actual["vectors"]["text_nim"][0] = float("inf")
-    assert not context._matches(actual, expected)
-
-
 @pytest.mark.parametrize("indices", [[0, 0], [0], [0, 2], [False, 1], [1, 0]])
 def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices):
     """Exercise exact NIM payload and index validation; inputs synthetic HTTP, output assertions, no network effects."""
@@ -278,8 +202,8 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
 
     monkeypatch.setattr(
         config,
-        "load_config",
-        lambda: config.ChunkConfig(weaviate_url="http://synthetic.invalid", api_key="synthetic"),
+        "load_embed_config",
+        lambda: config.EmbedConfig(api_key="synthetic"),
     )
     original = embed.NimEmbedder.__init__
 
@@ -300,7 +224,7 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
 
 
 def test_interrupted_atomic_retention_retries_without_poisoned_reference(request_params, monkeypatch):
-    """Simulate failure before publication link; output complete retry, effects retained staging files only."""
+    """Simulate failure before the retention link; output complete retry, effects retained staging files only."""
     params = request_params
     link = context.os.link
     attempts = []
@@ -322,9 +246,8 @@ def test_interrupted_atomic_retention_retries_without_poisoned_reference(request
 
 
 def test_new_temporal_run_reuses_stable_request_generation(request_params, monkeypatch):
-    """Reuse every successful stage across runs; inputs one request, output identical refs/objects, no second provider call."""
+    """Reuse every successful stage across runs; inputs one request, output identical refs, no second provider call."""
     params = request_params
-    store = Store()
     first = [
         advance(params, "retain"),
         advance(params, "decode"),
@@ -332,10 +255,7 @@ def test_new_temporal_run_reuses_stable_request_generation(request_params, monke
         advance(params, "split"),
         advance(params, "chunk"),
         advance(params, "embed", embedder=Embedder()),
-        advance(params, "publish", store=store),
-        advance(params, "verify", store=store),
     ]
-    original = deepcopy(store.objects)
     rerun = {
         **params,
         "temporal_run_id": "replacement-temporal-run",
@@ -354,21 +274,12 @@ def test_new_temporal_run_reuses_stable_request_generation(request_params, monke
         advance(rerun, "split"),
         advance(rerun, "chunk"),
         advance(rerun, "embed", embedder=SimpleNamespace(embed=unavailable)),
-        advance(rerun, "publish", store=store),
-        advance(rerun, "verify", store=store),
     ]
     assert [item["bundle_ref"] for item in first] == [item["bundle_ref"] for item in second]
     assert [item["body_ref"] for item in first] == [item["body_ref"] for item in second]
-    assert store.objects == original
     assert first[0]["attempt"]["temporal_run_id"] == "synthetic-run"
     assert second[0]["attempt"]["temporal_run_id"] == "replacement-temporal-run"
     assert second[0]["attempt"]["temporal_activity_id"] == "replacement-activity"
-    for obj in store.objects.values():
-        provenance = json.loads(obj["properties"]["provenance"][0])
-        assert "temporal_run_id" not in provenance
-        assert provenance["workflow_id"] == params["source_workflow_id"]
-        assert provenance["source_workflow_id"] == params["source_workflow_id"]
-        assert obj["properties"]["ingest_run_id"] == params["request_id"]
 
 
 @pytest.mark.parametrize(
@@ -381,19 +292,15 @@ def test_new_temporal_run_reuses_stable_request_generation(request_params, monke
     ],
 )
 def test_distinct_generation_never_merges_accounts(request_params, change):
-    """Keep changed identity in separate storage and objects; inputs changed coordinates, output disjoint IDs, effects test stores."""
+    """Keep changed identity in separate storage; inputs changed coordinates, output disjoint bundles, effects temp files."""
     first_params = request_params
     second_params = {**first_params, **change}
     assert context._path(first_params, "body.raw") != context._path(second_params, "body.raw")
-    store = Store()
+    refs = []
     for params in (first_params, second_params):
         prepared(params)
-        advance(params, "embed", embedder=Embedder())
-        advance(params, "publish", store=store)
-    first_objects, _ = context._objects(first_params, store)
-    second_objects, _ = context._objects(second_params, store)
-    assert {item["id"] for item in first_objects}.isdisjoint(item["id"] for item in second_objects)
-    assert len(store.objects) == len(first_objects) + len(second_objects)
+        refs.append(advance(params, "embed", embedder=Embedder())["bundle_ref"])
+    assert refs[0] != refs[1]
 
 
 def test_chunker_configuration_changes_generation(request_params, monkeypatch):
@@ -401,19 +308,6 @@ def test_chunker_configuration_changes_generation(request_params, monkeypatch):
     original = context._path(request_params, "body.raw")
     monkeypatch.setattr(context, "_chunker_id", lambda: "synthetic-updated-chunk-config")
     assert context._path(request_params, "body.raw") != original
-
-
-def test_zero_vector_readback_cannot_verify():
-    """Reject zero readback even within numeric tolerance; input tiny nonzero expected vector, output false, no effects."""
-    expected = {
-        "properties": {"record_kind": "document"},
-        "vectors": {"text_nim": [1e-10] * 2048},
-    }
-    actual = {
-        "properties": expected["properties"],
-        "vectors": {"text_nim": [0.0] * 2048},
-    }
-    assert not context._matches(actual, expected)
 
 
 def test_optional_source_hash_matches_exact_bytes_and_survives_identity(request_params):

@@ -9,8 +9,7 @@ handed to the SBV Go service (the universal, memory-safe decoder — ADR-0049),
 which parses it with whichever Go importer matches (or the `format` override),
 and the canonical records are read back and mapped to the SAME
 `NormalizedRecord` shape the Python path emits. Downstream is byte-for-byte
-identical — PG `working.context_record` → change-detection → Weaviate/Graphiti
-— so the ONLY thing the engine choice changes is who does the parsing (exactly
+identical — PG `working.context_record` — so the ONLY thing the engine choice changes is who does the parsing (exactly
 the owner's invariant: destination fixed, parser swappable).
 
 CONTEXT tier = LIGHT custody (ADR-0051: custody tier is the only evidence/

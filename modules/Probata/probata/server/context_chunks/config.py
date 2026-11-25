@@ -1,6 +1,7 @@
-"""Configuration for the chunk collection. Secrets are read from a mounted file, never printed.
+"""Chunker settings and the NIM embedder's configuration. Secrets are read from a mounted file, never printed.
 
-Byline: Claude Code · Sonnet 5.5 · 2026-10-02
+Byline: Claude Code · Sonnet 5.5 · 2026-10-02; Claude Code · Opus 5.5 · 2026-11-25 (the search-collection settings left
+with the dead vector store, owner 2026-11-24; the embedder config is its own, read from the shared embedding registry)
 """
 
 from __future__ import annotations
@@ -12,9 +13,6 @@ from pathlib import Path
 
 from server.core.embedding_model import embedding_settings
 
-# Owner-approved collection name (2026-10-02). Vector-store collection names have no other default.
-COLLECTION = "ProfferChunks20261002"
-VECTOR_NAME = "text_nim"
 _embedding = embedding_settings()
 EMBED_MODEL = _embedding.model
 EMBED_DIMENSIONS = _embedding.dimensions
@@ -39,27 +37,20 @@ DEFAULT_OVERLAP = 2
 
 
 @dataclass(frozen=True)
-class ChunkConfig:
-    weaviate_url: str
-    collection: str = COLLECTION
-    vector_name: str = VECTOR_NAME
+class EmbedConfig:
+    """The NIM passage embedder's settings: the shared registry's model, endpoint and dimensions, and the key."""
+
     embed_base_url: str = EMBED_BASE_URL
     embed_model: str = EMBED_MODEL
     embed_batch: int = EMBED_BATCH
     api_key: str = field(default="", repr=False)
-    # A collection of chunks cut elsewhere (the Case Bible's CaseBibleChunks20261002) whose objects, with their
-    # vectors, are copied instead of chunked and embedded again when the content key matches. Empty: no reuse.
-    reuse_collection: str = ""
     embed_dimensions: int = EMBED_DIMENSIONS
     embed_input_type: str = EMBED_INPUT_TYPE
 
 
-def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
-    """Read CONTEXT_CHUNKS_*; the NIM key comes from CONTEXT_CHUNKS_EMBED_API_KEY_FILE, else NVIDIA_API_KEY."""
+def load_embed_config(env: Mapping[str, str] | None = None) -> EmbedConfig:
+    """Read the embedding registry and the NIM key: CONTEXT_CHUNKS_EMBED_API_KEY_FILE, else NVIDIA_API_KEY."""
     env = os.environ if env is None else env
-    url = env.get("CONTEXT_CHUNKS_WEAVIATE_URL", "").strip().rstrip("/")
-    if not url.startswith(("http://", "https://")):
-        raise RuntimeError("CONTEXT_CHUNKS_WEAVIATE_URL must be an absolute http(s) URL")
     key_file = env.get("CONTEXT_CHUNKS_EMBED_API_KEY_FILE", "").strip()
     if key_file:
         try:
@@ -71,13 +62,10 @@ def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
     if not key:
         raise RuntimeError("no NIM API key: set CONTEXT_CHUNKS_EMBED_API_KEY_FILE (or NVIDIA_API_KEY)")
     embedding = embedding_settings(env)
-    return ChunkConfig(
-        weaviate_url=url,
-        collection=env.get("CONTEXT_CHUNKS_COLLECTION", "").strip() or COLLECTION,
-        embed_base_url=(env.get("CONTEXT_CHUNKS_EMBED_BASE_URL", "").strip() or embedding.base_url).rstrip("/"),
+    return EmbedConfig(
+        embed_base_url=embedding.base_url.rstrip("/"),
         embed_model=embedding.model,
         embed_dimensions=embedding.dimensions,
         embed_input_type=embedding.input_type("passage"),
         api_key=key,
-        reuse_collection=env.get("CONTEXT_CHUNKS_REUSE_COLLECTION", "").strip(),
     )
