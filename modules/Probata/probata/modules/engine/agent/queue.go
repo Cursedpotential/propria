@@ -178,6 +178,20 @@ func runState(ctx context.Context, temporalClient client.Client, ref QueueRunRef
 	if err != nil {
 		var notFound *serviceerror.NotFound
 		if errors.As(err, &notFound) {
+			// A run of this package started another way (the Process button) is this package's run: the queue never
+			// starts a second one, because a new run clears the older open run (packageprocess replace.go).
+			open, err := packageprocess.OpenRunsOf(ctx, temporalClient, ref.PackageID)
+			if err != nil {
+				return state, err
+			}
+			for other := range open {
+				found, err := runState(ctx, temporalClient, QueueRunRef{PackageID: ref.PackageID, WorkflowID: other})
+				if err != nil {
+					return state, err
+				}
+				state.State, state.Waiting = found.State, found.Waiting
+				return state, nil
+			}
 			state.State = RunNotStarted
 			return state, nil
 		}

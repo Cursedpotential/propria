@@ -12,8 +12,12 @@ package packageprocess
 
 import (
 	"context"
+	"fmt"
+	"sort"
+	"time"
 
 	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -26,34 +30,66 @@ const (
 	replaceOlderRunsChangeID = "package-process-replace-older-runs-v1"
 )
 
-// OlderRunsRequest names the new run and its package.
+// OlderRunsRequest names the new run, when it started and its package.
 type OlderRunsRequest struct {
-	WorkflowID string `json:"workflow_id"`
-	PackageID  string `json:"package_id"`
+	WorkflowID string    `json:"workflow_id"`
+	StartedAt  time.Time `json:"started_at"`
+	PackageID  string    `json:"package_id"`
 }
 
-// OlderRuns lists the open runs of one package other than the new run (Activity package_older_runs_activity).
-// Inputs: the new run's workflow ID and its package ID. Output: the other open runs' workflow IDs. Effects: one
-// visibility list of open package runs and one history read per run (its start request names its package).
+// startedBefore orders two runs by start time, then by workflow ID, so of two runs started together exactly one is
+// the older and only the newer clears it.
+func startedBefore(aID string, aStart time.Time, bID string, bStart time.Time) bool {
+	if !aStart.Equal(bStart) {
+		return aStart.Before(bStart)
+	}
+	return aID < bID
+}
+
+// OpenRunsOf lists the open runs of one package with their start times. Inputs: a Temporal client and the package
+// ID. Output: workflow ID -> start time. Effects: one visibility list of open package runs and one history read per run
+// (its start request names its package). The new-run clear (OlderRuns) and the processing queue (agent/queue.go) use it.
+func OpenRunsOf(ctx context.Context, c runClient, packageID string) (map[string]time.Time, error) {
+	query := "WorkflowType = '" + PackageProcessWorkflowName + "' AND ExecutionStatus = 'Running'"
+	runs := map[string]time.Time{}
+	var token []byte
+	for {
+		page, err := c.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{Query: query, PageSize: 200, NextPageToken: token})
+		if err != nil {
+			return nil, fmt.Errorf("list open package runs: %w", err)
+		}
+		for _, execution := range page.GetExecutions() {
+			id := execution.GetExecution().GetWorkflowId()
+			request, err := startRequest(ctx, c, id)
+			if err != nil {
+				return nil, err
+			}
+			if request.PackageID == packageID {
+				runs[id] = execution.GetStartTime().AsTime()
+			}
+		}
+		token = page.GetNextPageToken()
+		if len(token) == 0 {
+			return runs, nil
+		}
+	}
+}
+
+// OlderRuns lists the open runs of one package that started before the new run (Activity
+// package_older_runs_activity). Inputs: the new run's workflow ID, start time and package ID. Output: those runs'
+// workflow IDs. Effects: OpenRunsOf.
 func (a *ClearActivities) OlderRuns(ctx context.Context, in OlderRunsRequest) ([]string, error) {
-	c := a.client(ctx)
-	open, err := openPackageRuns(ctx, c)
+	runs, err := OpenRunsOf(ctx, a.client(ctx), in.PackageID)
 	if err != nil {
 		return nil, err
 	}
 	older := []string{}
-	for _, id := range open {
-		if id == in.WorkflowID {
-			continue
-		}
-		request, err := startRequest(ctx, c, id)
-		if err != nil {
-			return nil, err
-		}
-		if request.PackageID == in.PackageID {
+	for id, started := range runs {
+		if id != in.WorkflowID && startedBefore(id, started, in.WorkflowID, in.StartedAt) {
 			older = append(older, id)
 		}
 	}
+	sort.Strings(older)
 	return older, nil
 }
 
@@ -71,7 +107,7 @@ func replaceOlderRuns(ctx workflow.Context, packageID string) error {
 	self := workflow.GetInfo(ctx).WorkflowExecution.ID
 	var older []string
 	actx := workflow.WithActivityOptions(ctx, clearActivityOptions)
-	if err := workflow.ExecuteActivity(actx, OlderRunsActivityName, OlderRunsRequest{WorkflowID: self, PackageID: packageID}).Get(ctx, &older); err != nil {
+	if err := workflow.ExecuteActivity(actx, OlderRunsActivityName, OlderRunsRequest{WorkflowID: self, StartedAt: workflow.GetInfo(ctx).WorkflowStartTime, PackageID: packageID}).Get(ctx, &older); err != nil {
 		return err
 	}
 	clears := make([]workflow.ChildWorkflowFuture, 0, len(older))
