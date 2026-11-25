@@ -179,6 +179,29 @@ def in_configured_root(value: str) -> bool:
     )
 
 
+def locate_source_ref(value: str) -> tuple[SourceRoot, str] | None:
+    """The configured root and root-relative key a plain object locator names, or None (the inverse of ``source_ref``).
+
+    Inputs: a ``<scheme>://<bucket>/<key>`` locator without query or fragment. Output: the root with the longest
+    ``key_prefix`` that contains the key (two roots can share a bucket) and the key relative to it, or None when no
+    configured root holds it. Side effects: reads SOURCE_ROOTS_JSON. Choose it to open a stored member address (a
+    package member's ``b2://`` URI) in a root-scoped reader such as the SBV message preview (2026-11-25).
+    """
+    parsed = urlsplit(value)
+    if parsed.query or parsed.fragment or "@" in parsed.netloc or not parsed.netloc:
+        return None
+    key = unquote(parsed.path.removeprefix("/"))
+    if not key or key.startswith("/") or "\\" in key or ".." in key.split("/"):
+        return None
+    holders = [root for root in configured_source_roots().values()
+               if root.scheme == parsed.scheme.lower() and root.bucket == parsed.netloc
+               and key.startswith(root.key_prefix) and len(key) > len(root.key_prefix)]
+    if not holders:
+        return None
+    root = max(holders, key=lambda r: len(r.key_prefix))
+    return root, key[len(root.key_prefix):]
+
+
 def validate_authorized_source_ref(value: str) -> str:
     """Validate a current acquisition locator and reject retired R2 references.
 

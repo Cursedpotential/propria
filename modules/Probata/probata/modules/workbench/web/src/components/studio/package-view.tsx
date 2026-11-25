@@ -15,6 +15,8 @@ import {
   type StudioPackage, type StudioPackageArchivePage, type StudioPackageFile, type StudioPackageTree, type StudioPreviewKind, type StudioTextPreview,
 } from "@/lib/studio-client";
 import { PackageHtmlPreview } from "./package-html-preview";
+import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
+import { locateSourcePreview } from "@/lib/source-message-preview-client";
 
 const CHILD_CAP = 500;
 
@@ -338,7 +340,16 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
   const [page, setPage] = useState(1);
   const [windowView, setWindowView] = useState<"head" | "tail" | "page">("page");
   const windowCapable = !!source.window && !!file && (file.kind === "text" || file.kind === "html");
-  const viaPreview = !!file && STRUCTURED.has(file.kind);
+  // SMS Backup & Restore files (sms and calls) open through SBV, read straight from B2 one page at a time (Matt
+  // 2026-11-23 08:22 "SBV ... the preview engine"; 2026-11-25 00:04 "yea use sbv"), not as raw XML text.
+  const viaSbv = !!file && file.role === "sms_backup_xml" && !!file.source_ref && !file.entry;
+  const viaPreview = !!file && !viaSbv && STRUCTURED.has(file.kind);
+  const located = useQuery({
+    queryKey: ["sbv-locate", file?.source_ref ?? ""],
+    enabled: viaSbv,
+    queryFn: ({ signal }) => locateSourcePreview(file!.source_ref!, signal),
+    staleTime: 60_000, retry: false,
+  });
   const preview = useQuery({
     queryKey: [...source.key, "preview", file?.member ?? "", file?.entry ?? "", page, windowView],
     enabled: viaPreview,
@@ -360,7 +371,11 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
   const meta = [typeLabel(file), formatSize(file.size ?? data?.size), file.version ? `B2 version ${file.version.slice(0, 10)}` : null,
     pages > 1 ? `page ${page} of ${pages.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
   let body;
-  if (viaPreview) {
+  if (viaSbv) {
+    if (located.error) body = <PreviewError error={located.error} />;
+    else if (!located.data) body = <Pending />;
+    else body = <SourceMessagePreview selection={located.data} />;
+  } else if (viaPreview) {
     if (preview.error) body = <PreviewError error={preview.error} />;
     else if (!data) body = <Pending />;
     else if (data.table) body = <TableView table={data.table} />;
