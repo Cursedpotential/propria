@@ -1,6 +1,6 @@
 {
   "id": "ai_chat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Retained AI conversation context, role attribution, topic chunks, created work lineage, personal recollections and events, relations between people and episode-level behaviour hypotheses.",
   "predicates": [
     {
@@ -372,6 +372,66 @@
       "decayHalfLifeDays": null,
       "piiClass": "sensitive",
       "status": "active"
+    },
+    {
+      "localId": "ep_affection",
+      "displayLabel": "episode: affection or reassurance",
+      "description": "ADMIT  affectionate, caring, reassuring or appreciative words, gifts or gestures, with no judgment of sincerity; name who expressed it and to whom\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_refusal",
+      "displayLabel": "episode: refusal",
+      "description": "ADMIT  a request, proposal or plan is declined or not agreed to, with no judgment of whether the refusal was justified; name who refused what\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_demand_condition",
+      "displayLabel": "episode: demand or condition on access",
+      "description": "ADMIT  a demand, or a condition placed on access to a child, a meeting, money, property or information (\"if you do X, then Y\"), with no judgment of motive; name who set it and what it was\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_denial_changed_account",
+      "displayLabel": "episode: denial or changed account",
+      "description": "ADMIT  a party denies saying or doing something, or gives an account that differs from an earlier one in the record, with no judgment of which is true; quote both versions when both are present\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_promise",
+      "displayLabel": "episode: promise about the future",
+      "description": "ADMIT  a commitment or promise about future conduct, a plan or a change, with no judgment of whether it was kept; name who promised what and any stated time\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_logistics",
+      "displayLabel": "episode: logistics",
+      "description": "ADMIT  practical arrangements: schedules, exchanges, pickups, times, places, payments, appointments, with no conflict or judgment; name the arrangement and the parties\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
     }
   ],
   "extractionProfile": {
@@ -485,7 +545,9 @@
   "indexer": {
     "mode": "dedicated",
     "relevance": {
-      "verticals": ["propria_ai_context"],
+      "verticals": [
+        "propria_ai_context"
+      ],
       "description": "AI-chat topic chunks for claims, events, timeline, entities, and episode-level behaviour hypotheses",
       "threshold": 0.3,
       "alwaysRun": true
