@@ -807,3 +807,7 @@ Matt, verbatim: "I'm gonna go ahead and just create this package with a generic 
 ## Rename copy-quality (Matt 2026-11-25 14:27 EST)
 
 - [ ] Matt, verbatim: "quality_copy is the most ai slop bull shit file/table name ever" / "just fyi". The name `copy_quality` (registry `modules/Probata/probata/registry/copy_quality.yaml`, env `COPY_QUALITY_REGISTRY_FILE`, catalog fields `copy_quality`/`quality_basis`, `propria_containerkit/quality.py`) needs a plain name. Queued; ask Matt for the word before renaming.
+
+## Sources screen redesign — next after the workflow works (Matt 2026-11-25 14:25 EST)
+
+- [ ] Matt, verbatim: "and next is the sources screen cause its god awful but first make it work". Starts once the workflow pass (restart clears the old run, failed proposal retry, Process key) is verified live.
