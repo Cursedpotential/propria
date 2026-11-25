@@ -78,7 +78,7 @@ Listings and dataset cards were read. Data rows were opened only for MentalManip
 
 | Use | Dataset | What its labels are |
 |---|---|---|
-| First-pass tone, both directions | `google-research-datasets/go_emotions` | 27 emotions, including love, caring, gratitude, admiration, remorse, anger, disapproval, neutral |
+| First-pass tone, both directions, **Matt's pick for person-to-person messages (23:36)** | `sebdg/go_emotions` | 27 emotions plus neutral, including love, caring, gratitude, admiration, remorse, anger, disapproval. 211,214 rows (168,971 train, 42,243 test), each with the label names spelled out and several labels allowed per text. Rows opened 2026-11-24. The Google original is `google-research-datasets/go_emotions` |
 | First-pass, reassuring language | `thu-coai/esconv` | support strategies, including affirmation and reassurance |
 | Mechanics | `li2017dailydialog/daily_dialog`, `cgpotts/swda` | what a turn does: question, answer, non-answer, promise, refusal, apology |
 | Later-pass vocabulary | `audreyeleven/MentalManip` | manipulation present or not, technique, targeted vulnerability |
