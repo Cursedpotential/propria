@@ -107,7 +107,8 @@ def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
     monkeypatch.setattr(VaultListing, "find_name", lambda self, name, limit=20: [])
     ws, _ = store(tmp_path)
     roots = {f"vault-v1/{d.name}": d for d in vault.iterdir() if d.is_dir()}
-    app = create_app(config=config(tmp_path), workspace=ws, scan_roots=roots)
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots=roots,
+                     quality_lookup=lambda keys: {})  # files made here: not in Unity
     with TestClient(app) as client:
         listing = client.get("/api/takeout/sets").json()
         assert listing["count"] == 2 and listing["parts"] == 4

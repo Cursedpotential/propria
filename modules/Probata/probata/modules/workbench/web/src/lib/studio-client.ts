@@ -113,7 +113,9 @@ export interface StudioRosterEntry { group_key: string; packages: number; contai
 /** What the preview pane can show for a file. */
 export type StudioPreviewKind = "text" | "html" | "image" | "pdf" | "audio" | "video" | "archive" | "other";
 /** One file of a package as it sits in its container; ZIP entries carry `entry` and the path `<archive>/<entry>`. */
-export interface StudioPackageFile { path: string; member: string; entry: string; kind: StudioPreviewKind; size: number | null; version: string | null }
+export interface StudioPackageFile { path: string; member: string; entry: string; kind: StudioPreviewKind; size: number | null; version: string | null;
+  /** The member's stored role (e.g. `sms_backup_xml`) and its own B2 address, on whole members only (2026-11-25). */
+  role?: string; source_ref?: string }
 /** A package's member files (`GET /packages/{id}/tree`), with the members that could not be read and why. */
 export interface StudioPackageTree {
   entries: StudioPackageFile[];

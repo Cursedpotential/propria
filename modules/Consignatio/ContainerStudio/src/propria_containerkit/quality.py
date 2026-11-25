@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import contextlib
 import os
+import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -46,6 +48,8 @@ class CopyQualityPolicy:
     excluded: frozenset[str]
     flagged: frozenset[str]
     source: str
+    memo_seconds: float = 0.0  # ``lookup_memo.seconds``: how long ``QualityMemo`` keeps an answer per key
+    memo_max_keys: int = 0     # ``lookup_memo.max_keys``: at most this many keys are kept
 
     def is_excluded(self, quality: object) -> bool:
         """True when a copy with this ``copy_quality`` stays out. None (unchecked) never does."""
@@ -85,7 +89,13 @@ def _load(path: Path, _stamp: int) -> CopyQualityPolicy:
         raise RuntimeError(f"copy-quality registry {path} needs copy_quality.excluded and .flagged as lists of names")
     if not excluded or set(excluded) & set(flagged):
         raise RuntimeError(f"copy-quality registry {path}: excluded must be non-empty and share nothing with flagged")
-    return CopyQualityPolicy(frozenset(excluded), frozenset(flagged), str(path))
+    memo = item.get("lookup_memo")
+    seconds = memo.get("seconds") if isinstance(memo, dict) else None
+    max_keys = memo.get("max_keys") if isinstance(memo, dict) else None
+    if not (isinstance(seconds, (int, float)) and seconds >= 0 and isinstance(max_keys, int) and max_keys > 0):
+        raise RuntimeError(f"copy-quality registry {path} needs copy_quality.lookup_memo.seconds (>= 0) and "
+                           ".max_keys (> 0)")
+    return CopyQualityPolicy(frozenset(excluded), frozenset(flagged), str(path), float(seconds), max_keys)
 
 
 def excluded_by_key(keys: Iterable[str], lookup: QualityLookup,
@@ -158,6 +168,38 @@ def hidden_paths(paths: Iterable[str], key_prefix: str, lookup: QualityLookup,
     paths = list(paths)
     hidden = excluded_by_key((key_prefix + p for p in paths), lookup, policy)
     return {k[len(key_prefix):] for k in hidden}, exclusion_summary(hidden, len(paths))
+
+
+class QualityMemo:
+    """A quality lookup that remembers Unity's answer per key, so one page's tree, preview and raw share one lookup.
+
+    Each cold lookup reads the Delta table (about 3 s live, 2026-11-25; the search cache is off since 2026-11-13).
+    Keys Unity does not hold are remembered as absent too. A failed lookup raises and stores nothing. Limits come from
+    the registry (``lookup_memo``: ``seconds``, ``max_keys``); when full, the memo starts over. Thread-safe.
+    """
+
+    def __init__(self, lookup: QualityLookup, policy: CopyQualityPolicy | None = None,
+                 clock: Callable[[], float] = time.monotonic):
+        self._lookup, self._clock = lookup, clock
+        self._policy = policy
+        self._rows: dict[str, tuple[float, dict[str, Any] | None]] = {}
+        self._lock = threading.Lock()
+
+    def __call__(self, keys: Iterable[str]) -> dict[str, dict[str, Any]]:
+        policy = self._policy or copy_quality_policy()
+        now, wanted = self._clock(), set(keys)
+        with self._lock:
+            known = {k: self._rows[k] for k in wanted
+                     if k in self._rows and now - self._rows[k][0] < policy.memo_seconds}
+        missing = sorted(wanted - known.keys())
+        if missing:
+            found = self._lookup(missing)  # raises: nothing is remembered
+            with self._lock:
+                if len(self._rows) + len(missing) > policy.memo_max_keys:
+                    self._rows.clear()
+                for key in missing:
+                    known[key] = self._rows[key] = (now, found.get(key))
+        return {k: row for k, (_t, row) in known.items() if row is not None}
 
 
 class CopyQualityUnavailable(RuntimeError):

@@ -25,6 +25,12 @@ BUILD_STATUS: PASS (devbox, 2026-11-24 ~16:30 EST; the only failures also fail o
 
 - None. Everything is on `origin/main` (last: 218121f40 plus the merge that carries this file). Worktree `.claude/worktrees/copyq-exclude` (branch `claude/copyq-exclude`, merged, never pushed as a branch) still exists; remove it once this session ends (`git worktree remove .claude/worktrees/copyq-exclude` from the main checkout, then `git branch -d claude/copyq-exclude`).
 
+> **Correction 2026-11-25 (Claude Code · Opus 5.5):** the UNCOMMITTED and BLOCKED lines below are out of date. The
+> `copyq-exclude` worktree is gone. The Platform API and proffer-worker were deployed on Matt's "Deploy it" (16:41,
+> main d02c67d1; `modules/Consignatio/docs/LOG.md`). Container Studio's other listings were filtered on 2026-11-24
+> night (b4cebafc0, deployed), and the quality lookup runs in-process with a memo since 2026-11-25 (LOG.md, same
+> dates).
+
 ## BLOCKED ON OWNER
 
 - **Deploy.** Nothing deployed (work order: deploys go to Matt first). Needs Platform API **and** proffer-worker rebuilds (both Dockerfiles changed: they ship `registry/copy_quality.yaml` and set `COPY_QUALITY_REGISTRY_FILE`).

@@ -41,6 +41,8 @@ def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
             monkeypatch.delenv(name, raising=False)
     for name, value in values.items():
         monkeypatch.setenv(name, value)
+    # The mounted kit's search client needs the Platform API's internal address (2026-11-25); loopback in the image.
+    monkeypatch.setenv("PLATFORM_API_URL", "http://127.0.0.1:8000")
 
 
 def test_backend_starts_with_database_unreachable(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:

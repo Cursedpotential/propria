@@ -36,9 +36,9 @@ from .engine import discover
 from .storage import LocalStorage
 from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
-from .catalog import WorkbenchSearchClient
+from .catalog import WorkbenchSearchClient, search_client
 from .mount_listing import SEARCH_CAP, VaultListing
-from .quality import CopyQualityGate, CopyQualityUnavailable, filter_storage, mark_members
+from .quality import CopyQualityGate, CopyQualityUnavailable, QualityMemo, filter_storage, mark_members
 
 
 class ScanRequest(BaseModel):
@@ -467,7 +467,9 @@ def create_app(
         description="Read-only source scans Matt starts, candidates from them, and the containers he creates.",
     )
 
-    quality = quality_lookup or (lambda keys: WorkbenchSearchClient().quality(keys))
+    # One memo per app, so the tree, preview and raw requests of one page share one Unity lookup (2026-11-25: a cold
+    # lookup reads the Delta table, about 3 s); its limits are in copy_quality.yaml. Failures are never remembered.
+    quality = QualityMemo(quality_lookup or (lambda keys: search_client().quality(keys)))
 
     def gate() -> CopyQualityGate:
         """The copy-quality filter for one request (a fresh ``SourceLocations``, so its stat cache is per request)."""
@@ -681,7 +683,7 @@ def create_app(
         path for the screen; the Superindex itself is dead (Matt 2026-11-16). Byline: Claude Code · Opus 5.5 · 2026-11-16
         """
         try:
-            client = WorkbenchSearchClient()
+            client = search_client()
             caps = client.capabilities()
             return {
                 "configured": bool(caps.get("unity_configured")),
@@ -710,7 +712,7 @@ def create_app(
         Platform API call. Byline: count fixed and scope added, Claude Code · Opus 5.5 · 2026-11-16
         """
         try:
-            client = WorkbenchSearchClient()
+            client = search_client()
             rows = client.search(q, kind, limit, scope)
             return {"items": rows, "count": len(rows), "query": q, "kind": kind, "scope": scope}
         except Exception as exc:
@@ -729,7 +731,7 @@ def create_app(
         if not sha1 and not md5:
             raise HTTPException(422, "Pass sha1 or md5")
         try:
-            answer = WorkbenchSearchClient().copies_answer(sha1=sha1, md5=md5, limit=limit)
+            answer = search_client().copies_answer(sha1=sha1, md5=md5, limit=limit)
             return {**answer, "count": len(answer.get("items") or [])}
         except Exception as exc:
             raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
@@ -755,7 +757,7 @@ def create_app(
                 409,
                 detail=f"No scan root on the vault mount matches {root_id} (CS_SCAN_ROOTS_JSON)",
             )
-        return VaultListing(base, key_prefix=prefix), prefix, base
+        return VaultListing(base, key_prefix=prefix, quality=quality), prefix, base
 
     takeout_listings: dict[str, list] = {}  # each root's Takeout part names, walked once per process or on ?refresh
 
@@ -1117,7 +1119,7 @@ def create_app(
                 detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
             )
         prefix = base + (sub + "/" if sub else "")
-        catalog = VaultListing(folder, key_prefix=prefix)
+        catalog = VaultListing(folder, key_prefix=prefix, quality=quality)
         rows = catalog.scan()
         if not rows:
             raise HTTPException(404, detail="The folder lists no files: " + (sub or root_id))
@@ -1152,7 +1154,7 @@ def create_app(
                     }
                 )
         stats["excluded_bad_copies"] = catalog.excluded  # counted by VaultListing.rows (Matt 2026-11-24 16:05)
-        stats["copy_quality"] = mark_members(report, prefix, catalog.search.quality)
+        stats["copy_quality"] = mark_members(report, prefix, quality)
         outcome = available().save_report(report, source_label="scan:" + label)
         return found(
             report,
@@ -1193,7 +1195,7 @@ def create_app(
             raise HTTPException(409, detail="No B2 key prefix configured for root " + root_id)
         prefix = base + sub + "/"
         try:
-            rows = VaultListing(folder, key_prefix=prefix).scan(limit=2_000_000)
+            rows = VaultListing(folder, key_prefix=prefix, quality=quality).scan(limit=2_000_000)
         except RuntimeError:
             raise HTTPException(
                 422, detail="Select a narrower export folder; the folder listing is incomplete"

@@ -16,6 +16,8 @@ from propria_containerkit.mount_listing import (
 from propria_containerkit.sms_sets import census
 
 PREFIX = "archive/vault/v1/"
+# These files were made here, so Unity's copy-quality index holds none of them (2026-11-25: no hidden live call).
+NOT_IN_UNITY = lambda keys: {}  # noqa: E731
 SMS = (b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><smses count="3" backup_date="1708000000000" '
        b'backup_set="x"><sms address="+15555550101" body="hi" type="1"/><mms msg_box="2" date="1"><addrs>'
        b'<addr address="+19062044529" type="137"/></addrs></mms></smses>')
@@ -65,7 +67,7 @@ def test_name_patterns_cover_backups_and_resources():
 
 def test_rows_keep_b2_keys_and_carry_no_hashes_or_versions(tmp_path):
     build(tmp_path)
-    listing = VaultListing(tmp_path, key_prefix=PREFIX)
+    listing = VaultListing(tmp_path, key_prefix=PREFIX, quality=NOT_IN_UNITY)
     rows = listing.sms_backups()
     keys = [r["key"] for r in rows]
     assert PREFIX + "Phone Records/sms-20250218101010.xml" in keys
@@ -86,7 +88,7 @@ def test_rows_keep_b2_keys_and_carry_no_hashes_or_versions(tmp_path):
 def test_listing_refuses_a_partial_answer(tmp_path):
     build(tmp_path)
     with pytest.raises(RuntimeError):
-        VaultListing(tmp_path, key_prefix=PREFIX).rows(limit=2)
+        VaultListing(tmp_path, key_prefix=PREFIX, quality=NOT_IN_UNITY).rows(limit=2)
     with pytest.raises(ValueError):
         VaultListing(tmp_path, key_prefix="archive/vault/v1")
 
@@ -97,12 +99,12 @@ def test_a_symlinked_file_is_not_listed(tmp_path):
         (tmp_path / "sms-20990101000000.xml").symlink_to(tmp_path / "Phone Records" / "sms-20250218101010.xml")
     except OSError:
         pytest.skip("symlinks not available")
-    assert PREFIX + "sms-20990101000000.xml" not in [r["key"] for r in VaultListing(tmp_path, key_prefix=PREFIX).rows()]
+    assert PREFIX + "sms-20990101000000.xml" not in [r["key"] for r in VaultListing(tmp_path, key_prefix=PREFIX, quality=NOT_IN_UNITY).rows()]
 
 
 def test_census_reads_message_count_and_backup_date_from_the_root_element_only(tmp_path):
     build(tmp_path)
-    listing = VaultListing(tmp_path, key_prefix=PREFIX)
+    listing = VaultListing(tmp_path, key_prefix=PREFIX, quality=NOT_IN_UNITY)
     rows = listing.sms_backups()
     reads: dict = {}
     result = census(rows, key_prefix=PREFIX, opener=lambda rel: open(tmp_path / rel, "rb"), reads=reads)

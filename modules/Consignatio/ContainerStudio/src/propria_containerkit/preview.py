@@ -155,7 +155,7 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
     """List a package's or container's files as they sit, archive entries included, with kind and size.
 
     ``unit`` is a package, or a container shaped the same way (``payload.members``). Output:
-    ``{entries: [{path, member, entry, kind, size, version}], truncated, unreadable}``. ``path`` is the display
+    ``{entries: [{path, member, entry, kind, size, version, role?, source_ref?}], truncated, unreadable}``; a whole member carries its stored ``role`` and, when it lives in B2, its ``source_ref`` (the member's ``b2://`` URI). ``path`` is the display
     path (an archive's entries appear under ``<archive>/``); ``member`` and ``entry`` are what /preview takes.
     Sizes come from the catalog when it has them; only files without one are statted, and archives are opened to
     list their entries, both in parallel because every mount call is a B2 round trip. Containment is enforced
@@ -198,6 +198,12 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
         seen.add((member, ""))
         row = {"path": member, "member": member, "entry": "", "kind": kind_of(member), "size": meta.get("size"),
                "version": meta.get("version_id") if m.get("uri", "").startswith("b2://") else None}
+        # The member's role and its own B2 address, so the viewer can open an SMS Backup & Restore file through SBV
+        # (Matt 2026-11-25 00:04 "yea use sbv"; 2026-11-23 08:22 SBV is the preview engine) instead of raw text.
+        if m.get("role"):
+            row["role"] = m["role"]
+        if m.get("uri", "").startswith("b2://"):
+            row["source_ref"] = m["uri"]
         entries.append(row)
         if row["size"] is None or row["kind"] == "archive":
             need_local.append((m, row))

@@ -92,6 +92,14 @@ class StudioMount:
             from propria_containerkit.unity import volume_from_environment
             from server.studio.home import home_writer
 
+            # The kit's search client answers in this process (Matt 2026-11-25 00:02: previews took seconds because
+            # each copy-quality lookup went out through the public front door and back). Built once now, so a
+            # missing search module fails the mount loudly. Claude Code · Opus 5.5 · 2026-11-25.
+            from propria_containerkit.catalog import use_search_client
+            from server.studio.search_client import InProcessSearchClient
+
+            InProcessSearchClient()
+            use_search_client(InProcessSearchClient)
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
             from server.studio.documents import decode_conversation
@@ -129,7 +137,8 @@ class StudioMount:
             from server.studio.queue import register_queue_schedule
 
             register_queue_schedule(app, env)
-        except ValueError as exc:
+        except (ValueError, RuntimeError, ImportError) as exc:  # RuntimeError/ImportError: PLATFORM_API_URL unset or
+            # the search module missing (InProcessSearchClient); the API keeps running and /api/studio says why.
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"
         app.state.database_error = f"Container Studio is connecting to its working database at {target}"

@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .catalog import WorkbenchSearchClient
+from .catalog import WorkbenchSearchClient, search_client
 from .inventory import inventory_from_records
 from .quality import QUALITY_FIELDS, copy_quality_policy, exclusion_summary
 from .models import InventoryRow
@@ -79,12 +79,15 @@ class VaultListing:
     """
 
     def __init__(self, folder: Path, *, key_prefix: str, bucket: str = BUCKET,
-                 search: WorkbenchSearchClient | None = None):
+                 search: WorkbenchSearchClient | None = None, quality=None):
         if not key_prefix.endswith("/"):
             raise ValueError("key_prefix must end with /")
         self.folder = Path(folder)
         self.key_prefix, self.bucket = key_prefix, bucket
         self._search = search
+        # The host's copy-quality lookup (keys -> rows; the API passes its memoized one, 2026-11-25); None: the search
+        # client's ``quality``.
+        self._quality = quality
         # Counts of the bad copies the last listing left out (Matt 2026-11-24 16:05); None when not checked.
         self.excluded: dict[str, Any] | None = None
 
@@ -92,7 +95,7 @@ class VaultListing:
     def search(self) -> WorkbenchSearchClient:
         """The platform's one search module client, created on first use."""
         if self._search is None:
-            self._search = WorkbenchSearchClient()
+            self._search = search_client()
         return self._search
 
     def rows(self, match: Callable[[str], bool] | None = None, *, limit: int | None = None) -> list[dict[str, Any]]:
@@ -134,10 +137,15 @@ class VaultListing:
         registry ``copy_quality.yaml``). Matt 2026-11-24 16:05: Container Studio never pulls them up. Each kept row
         carries its ``copy_quality`` fields; ``self.excluded`` holds the counts. A search client without a quality
         lookup (a test double) skips this; a failing lookup raises, so no listing is ever half-checked."""
-        lookup = getattr(self.search, "quality", None)
-        if lookup is None or not rows:
+        if not rows:
             return rows
-        found = lookup([r["key"] for r in rows], self.bucket)
+        if self._quality is not None:
+            found = self._quality([r["key"] for r in rows])
+        else:
+            lookup = getattr(self.search, "quality", None)
+            if lookup is None:
+                return rows
+            found = lookup([r["key"] for r in rows], self.bucket)
         policy = copy_quality_policy()
         bad = {k: v for k, v in found.items() if policy.is_excluded(v.get("copy_quality"))}
         self.excluded = exclusion_summary(bad, len(rows))

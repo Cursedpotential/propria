@@ -407,7 +407,8 @@ def test_the_census_and_the_in_process_proposal_never_read_a_provisional_takeout
     ws = SurrealWorkspace(cfg(tmp_path)).connect()
     try:
         ws.save_report(takeout, source_label="vault-v1/Google Export")
-        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": vault})
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": vault},
+                         quality_lookup=lambda keys: {})  # files made here: not in Unity
         with TestClient(app) as client:
             assert client.post("/api/sms/sets/census?root_id=vault-v1").status_code == 202
             listed = _wait(client, "/api/sms/sets?root_id=vault-v1", lambda r: r.status_code == 200)
