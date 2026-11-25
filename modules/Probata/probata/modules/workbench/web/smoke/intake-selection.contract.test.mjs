@@ -1,5 +1,6 @@
-// Contract checks for the intake selection surface: the /api/intake client, the ADR-0101 selection rules, the adapter onto Dremio shapes,
-// polling, the no-format-picker rule and the Source Package wiring. No browser, no live services.
+// Contract checks for package processing: the /api/intake process client, the adapter onto Dremio shapes,
+// polling, the no-format-picker rule and the Sources wiring. No browser, no live services.
+// The marking/browse surface that read the dead Superindex was removed 2026-11-25, with its tests.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -26,49 +27,31 @@ const client = (status = 200, body = {}, seen = []) => load("../src/lib/intake-c
 test("every call uses the contract path, method and query", async () => {
   const seen = [];
   const api = client(200, {}, seen);
-  await api.listIntakeRoots();
-  await api.readIntakeTree({ root: "b2:vault", prefix: "Messenger/inbox/", cursor: "c1" });
-  await api.searchIntake({ q: "katrina sms", root: "b2:vault" });
-  await api.searchIntake({ q: "katrina sms", cursor: "s2" });
-  await api.listIntakeContainers("k2");
-  await api.readIntakeContainer("c/1", "m3");
-  await api.readContainerWorkflow("c/1", "wf 1");
+  await api.readLatestPackageRun("p/1");
   await api.readPackageProcess("p/1", "wf 2");
   assert.deepEqual(seen.map((s) => s.url), [
-    "/api/intake/roots",
-    "/api/intake/tree?root=b2%3Avault&prefix=Messenger%2Finbox%2F&cursor=c1",
-    "/api/intake/search?q=katrina+sms&root=b2%3Avault",
-    "/api/intake/search?q=katrina+sms&cursor=s2",
-    "/api/intake/containers?cursor=k2",
-    "/api/intake/containers/c%2F1?members_cursor=m3",
-    "/api/intake/containers/c%2F1/workflow/wf%201",
+    "/api/intake/packages/p%2F1/process",
     "/api/intake/packages/p%2F1/process/wf%202",
   ]);
   assert.ok(seen.every((s) => s.init.method === "GET" && s.init.credentials === "same-origin"));
 });
 
-test("marking and processing POST the contract bodies with the request key as the Idempotency-Key", async () => {
+test("processing POSTs with the request key as the Idempotency-Key", async () => {
   const seen = [];
-  const api = client(202, { container_id: "c", workflow_id: "w" }, seen);
-  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
-  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
+  const api = client(202, { workflow_id: "w" }, seen);
   await api.startPackageProcess("p/1", "rk-3");
   assert.deepEqual(seen.map((s) => [s.url, s.init.method, s.init.headers["Idempotency-Key"]]), [
-    ["/api/intake/containers", "POST", "rk-1"],
-    ["/api/intake/containers/c%2F1/packages", "POST", "rk-2"],
     ["/api/intake/packages/p%2F1/process", "POST", "rk-3"],
   ]);
-  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
-  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
   assert.equal(api.newRequestKey(), "uuid-1");
 });
 
 test("no intake call carries a mode, and a server refusal keeps its real text", async () => {
   const seen = [];
   const api = client(409, { detail: "Package p/1 is already processing" }, seen);
-  await assert.rejects(api.markContainer({ root: "b2:vault", path: "Facebook/", request_key: "rk-1" }), (e) => e.name === "IntakeError" && e.status === 409 && /already processing \(409\)/.test(e.message));
+  await assert.rejects(api.startPackageProcess("p/1", "rk-1"), (e) => e.name === "IntakeError" && e.status === 409 && /already processing \(409\)/.test(e.message));
   assert.ok(seen.every((s) => !s.url.includes("mode=")));
-  for (const file of ["mark-dialogs.tsx", "container-page.tsx", "package-process-panel.tsx"]) {
+  for (const file of ["package-process-panel.tsx"]) {
     const source = text(`../src/components/intake/${file}`);
     assert.doesNotMatch(source, /useOperatingMode|"LIVE"|"DEV"/, file);
   }
@@ -84,9 +67,9 @@ test("the process request carries only request_key: there is no format or parser
 
 test("errors carry status and the upstream detail verbatim", async () => {
   const api = client(409, { detail: "name already used in this container" });
-  await assert.rejects(api.markPackage("c", { name: "x", members: [], request_key: "k" }, "LIVE"), (error) => error.name === "IntakeError" && error.status === 409 && /name already used in this container \(409\)/.test(error.message));
+  await assert.rejects(api.startPackageProcess("c", "k"), (error) => error.name === "IntakeError" && error.status === 409 && /name already used in this container \(409\)/.test(error.message));
   const object = client(422, { detail: { message: "path outside root" } });
-  await assert.rejects(object.markContainer({ root: "r", path: "p", request_key: "k" }, "LIVE"), /path outside root \(422\)/);
+  await assert.rejects(object.startPackageProcess("p", "k"), /path outside root \(422\)/);
 });
 
 test("runIsOpen keeps polling for unknown states and stops on closed ones", () => {
@@ -110,162 +93,15 @@ test("members link to the reader as soon as the ids exist, with exact package, m
 
 const selection = load("../src/lib/intake-selection.ts");
 const entry = (path, kind = "file", marks = []) => ({ name: path.split("/").filter(Boolean).pop(), path, kind, marks });
-const item = (path, kind, marks, root = "b2:vault") => ({ root, entry: entry(path, kind, marks) });
 const container = (id, path, label = id, root = "b2:vault") => ({ container_id: id, label, root, path, member_count: 3, package_count: 0, manifest_status: "written" });
 
-test("Mark container needs exactly one folder or archive, not already marked, not inside a container", () => {
-  const known = [container("c1", "Facebook/", "Facebook")];
-  assert.deepEqual(plain(selection.validateMarkContainer([], known)), { ok: false, reason: "Select one folder or archive" });
-  assert.equal(selection.validateMarkContainer([item("a/x.json", "file")], known).reason, "Select one folder or archive");
-  assert.equal(selection.validateMarkContainer([item("a/", "folder"), item("b/", "folder")], known).reason, "Select one folder or archive");
-  assert.equal(selection.validateMarkContainer([item("SMS/", "folder")], known).ok, true);
-  assert.equal(selection.validateMarkContainer([item("SMS/backup.zip", "archive")], known).ok, true);
-  assert.equal(selection.validateMarkContainer([item("Facebook/", "folder", [{ kind: "container", id: "c1", name: "Facebook" }])], known).reason, "Already marked as container Facebook");
-  assert.equal(selection.validateMarkContainer([item("Facebook/inbox/", "folder")], known).reason, "Inside container Facebook");
-});
-
-test("an archive and its extracted sibling are one container selection", () => {
-  const known = [];
-  const pair = [item("SMS/backup.zip", "archive"), item("SMS/backup/", "folder")];
-  assert.equal(selection.validateMarkContainer(pair, known).ok, true);
-  assert.equal(selection.archivePair(pair).folder.entry.path, "SMS/backup/");
-  assert.equal(selection.validateMarkContainer([item("SMS/backup.zip", "archive"), item("SMS/other/", "folder")], known).ok, false);
-});
-
-test("Mark package needs everything inside one marked container and allows overlap", () => {
-  const known = [container("c1", "Facebook/", "Facebook"), container("c2", "SMS/", "SMS")];
-  assert.equal(selection.validateMarkPackage([], known).ok, false);
-  assert.equal(selection.validateMarkPackage([item("Elsewhere/a.json", "file")], known).reason, "Selection is outside any container: mark the container first");
-  const spans = selection.validateMarkPackage([item("Facebook/a.json", "file"), item("SMS/b.xml", "file")], known);
-  assert.equal(spans.ok, false);
-  assert.equal(spans.reason, "Selection spans 2 containers: a package never spans containers");
-  const overlap = selection.validateMarkPackage([item("Facebook/a.json", "file", [{ kind: "package", id: "p9", name: "Other" }]), item("Facebook/images/", "folder")], known);
-  assert.equal(overlap.ok, true);
-  assert.equal(overlap.container.container_id, "c1");
-});
-
-test("check state is mixed when only descendants are checked", () => {
-  const map = new Map([["b2:vault::Facebook/inbox/a.json", item("Facebook/inbox/a.json", "file")]]);
-  assert.equal(selection.checkStateFor("b2:vault", "Facebook/inbox/a.json", map), "true");
-  assert.equal(selection.checkStateFor("b2:vault", "Facebook/", map), "mixed");
-  assert.equal(selection.checkStateFor("b2:vault", "SMS/", map), "false");
-  assert.equal(selection.checkStateFor("other", "Facebook/", map), "false");
-});
-
 test("text helpers follow the content constraints", () => {
-  assert.equal(selection.countsText([item("a", "file"), item("b", "file"), item("c", "file"), item("d/", "folder")]), "3 files, 1 folder");
   assert.equal(selection.middleTruncate("b2:vault", "a/b/c"), "b2:vault/a/b/c");
   assert.equal(selection.middleTruncate("b2:vault", "a/b/c/d/e"), "b2:vault/a/…/d/e");
   assert.equal(selection.shortId("0123456789abcdef"), "01234567");
   assert.equal(selection.pollIntervalMs(0), 1000);
   assert.equal(selection.pollIntervalMs(9999), 1000);
   assert.equal(selection.pollIntervalMs(10000), 3000);
-});
-
-test("folder members are expanded to files by following every cursor, without a cap", async () => {
-  const pages = {
-    "Facebook/": [{ entries: [entry("Facebook/a.json"), entry("Facebook/images/", "folder")], next_cursor: "n1" }, { entries: [entry("Facebook/b.json")], next_cursor: null }],
-    "Facebook/images/": [{ entries: Array.from({ length: 2500 }, (_, i) => entry(`Facebook/images/${i}.jpg`)), next_cursor: null }],
-  };
-  const calls = [];
-  const read = async ({ prefix, cursor }) => { calls.push([prefix, cursor ?? null]); return { root: "r", prefix, ...pages[prefix][cursor ? 1 : 0] }; };
-  const paths = await selection.collectMemberPaths([item("Facebook/", "folder"), item("Facebook/a.json", "file")], read);
-  assert.equal(paths.length, 2 + 2500);
-  assert.deepEqual(calls, [["Facebook/", null], ["Facebook/images/", null], ["Facebook/", "n1"]]);
-  assert.equal(new Set(paths).size, paths.length, "duplicates are removed");
-});
-
-test("package selectors keep folders as trailing-slash prefixes and checked files as their own paths", () => {
-  // The tree API lists folders without a trailing slash; the backend resolves a selector ending in "/" against the container's members, page by page.
-  const picked = [item("Exports/FB", "folder"), item("Exports/FB/", "folder"), item("Exports/FB/message_1.json", "file"), item("Exports/Other/readme.txt", "file"), item("Exports/Other/bundle.zip", "archive"), item("Exports/Other/readme.txt", "file")];
-  assert.deepEqual(plain(selection.packageSelectors(picked)), [{ path: "Exports/FB/" }, { path: "Exports/Other/readme.txt" }, { path: "Exports/Other/bundle.zip" }]);
-  assert.deepEqual(plain(selection.packageSelectors([item("a", "folder"), item("ab/x.json", "file")])), [{ path: "a/" }, { path: "ab/x.json" }], "a folder does not swallow a sibling that merely shares its prefix");
-  assert.deepEqual(plain(selection.packageSelectors([])), []);
-});
-
-test("a huge folder is submitted as one selector: the request body stays far below Intake's 1.5 MiB bound", async () => {
-  // 100,000 files under one folder would be about 6 MB as expanded paths; as a selector it is a few dozen bytes.
-  const selectors = selection.packageSelectors([item("Messenger/inbox/huge", "folder")]);
-  assert.deepEqual(plain(selectors), [{ path: "Messenger/inbox/huge/" }]);
-  const seen = [];
-  await client(202, { package_id: "p", workflow_id: "w" }, seen).markPackage("c1", { name: "Huge", members: selectors, request_key: "rk" }, "LIVE");
-  assert.ok(seen[0].init.body.length < 200, seen[0].init.body);
-  assert.deepEqual(plain(JSON.parse(seen[0].init.body).members), [{ path: "Messenger/inbox/huge/" }]);
-  // The dialog submits selectors; folder expansion is only used to show a count and never feeds the request.
-  const dialogs = text("../src/components/intake/mark-dialogs.tsx");
-  assert.match(dialogs, /members: selectors/);
-  assert.doesNotMatch(dialogs, /members: files\.paths|paths\.map\(\(path\) => \(\{ path \}\)\)/);
-  assert.match(dialogs, /disabled=\{invalid \|\| selectors\.length === 0 \|\| mutation\.isPending\}/, "Mark does not wait for the count walk");
-});
-
-test("search hits are mapped back to their configured B2 root and the root prefix is removed", () => {
-  const roots = [{ id: "b2-vault", label: "Vault", kind: "b2" }, { id: "b2-other", label: "Other", kind: "b2" }, { id: "catalog", label: "Superindex catalog", kind: "catalog" }];
-  const hit = (path, extra = {}) => ({ ...entry(path), ...extra });
-  // Unscoped: the server sent the full key as `path` and the root-relative path as `root_path`.
-  const placed = selection.placeSearchHit(hit("consignatio/casevault/Exports/FB/message_1.json", { root: "b2-vault", root_path: "Exports/FB/message_1.json" }), "catalog", roots);
-  assert.equal(placed.root.id, "b2-vault");
-  assert.equal(placed.entry.path, "Exports/FB/message_1.json");
-  assert.equal("root_path" in placed.entry || "root" in placed.entry, false, "server-only fields are not kept on the entry");
-  // A second root is chosen by the hit, not by position.
-  assert.equal(selection.placeSearchHit(hit("x/y.json", { root: "b2-other", root_path: "y.json" }), "catalog", roots).root.id, "b2-other");
-  // No configured root covers the key: shown, not markable.
-  for (const unplaced of [hit("elsewhere/a.json", { root: null, root_path: null }), hit("elsewhere/a.json"), hit("p/a.json", { root: "catalog", root_path: "a.json" }), hit("p/a.json", { root: "gone", root_path: "a.json" })]) {
-    const result = selection.placeSearchHit(unplaced, "catalog", roots);
-    assert.equal(result.root, null, JSON.stringify(unplaced));
-    assert.equal(result.entry.path, unplaced.path, "an unplaced hit keeps the path the server sent");
-  }
-  // A search scoped to a B2 root already returns root-relative paths.
-  const scoped = selection.placeSearchHit(hit("Exports/FB/message_1.json"), "b2-vault", roots);
-  assert.deepEqual(plain([scoped.root.id, scoped.entry.path]), ["b2-vault", "Exports/FB/message_1.json"]);
-});
-
-test("a placed hit is checkable under its B2 root and an unplaced hit or catalog entry is shown but not checkable, with the reason as text", () => {
-  const strings = load("../src/components/intake/intake-strings.ts");
-  const b2 = { id: "b2-vault", label: "Vault", kind: "b2" };
-  const parent = { id: "b2-vault::", fullPath: ["Vault"], meta: { ancestors: [] } };
-  const good = adapter.entryToNode(entry("Exports/FB/message_1.json"), b2, parent, {});
-  assert.equal(good.meta.root, "b2-vault");
-  assert.equal(good.meta.unselectableReason, undefined);
-  const stray = adapter.entryToNode(entry("elsewhere/a.json"), { id: "catalog", label: "Superindex catalog", kind: "catalog" }, parent, { unselectableReason: strings.S.hitOutsideRoots });
-  assert.match(stray.meta.unselectableReason, /not under any configured B2 root/);
-  // The surface prints the reason and never offers the checkbox for it.
-  const source = text("../src/components/intake/intake-source-package.tsx");
-  assert.match(source, /function isCheckableNode\(node: DremioNode\): boolean \{[^}]*!node\.meta\?\.unselectableReason/);
-  assert.match(source, /role="note"[^>]*>\{reason\}/);
-  assert.match(source, /placeSearchHit\(hit, page\.root, known\)/);
-  assert.doesNotMatch(source, /rootById\.get\(page\.root/, "the whole page is no longer pinned to one fallback root");
-  const treeSource = text("../src/components/intake/use-intake-tree.ts");
-  assert.match(treeSource, /root\.kind === "catalog" \? \{ unselectableReason: S\.catalogEntry \}/, "catalog tree rows cannot be marked either");
-});
-
-test("marking refreshes when its workflow closes, for container and package marks alike", () => {
-  const api = client();
-  // Settled means closed, or that the read failed; an unread or open run keeps the watcher alive.
-  assert.equal(api.markingSettled(undefined, false), false);
-  assert.equal(api.markingSettled({ state: "running" }, false), false);
-  assert.equal(api.markingSettled({ state: "completed" }, false), true);
-  assert.equal(api.markingSettled({ state: "completed_with_warnings" }, false), true);
-  assert.equal(api.markingSettled({ state: "failed" }, false), true);
-  assert.equal(api.markingSettled(undefined, true), true, "a failed read still refreshes once");
-  // What is invalidated: the container list and the container the mark changed.
-  assert.deepEqual(plain(api.markingRefreshKeys({ kind: "container", id: "c1" })), [["intake-containers"], ["intake-container", "c1"]]);
-  assert.deepEqual(plain(api.markingRefreshKeys({ kind: "package", id: "p1", containerId: "c9" })), [["intake-containers"], ["intake-container", "c9"]]);
-  const source = text("../src/components/intake/intake-source-package.tsx");
-  // The receipt's workflow id is kept for both kinds and polled with the shared helper; the refresh runs on close, not on the POST.
-  assert.match(source, /usePolledRun\(\{ queryKey: \["intake-container-workflow", containerId, result\.workflowId\]/);
-  assert.match(source, /readContainerWorkflow\(containerId, result\.workflowId, signal\)/);
-  assert.match(source, /isOpen: \(data\) => !data \|\| runIsOpen\(data\.state\)/);
-  assert.match(source, /markingSettled\(run\.data, !!run\.error\)/);
-  assert.match(source, /<MarkingWatcher key=\{result\.workflowId\}/);
-  const onMarked = /const onMarked = useCallback\(\(result: MarkedResult\) => \{([\s\S]*?)\}, \[go\]\);/.exec(source)?.[1] ?? "";
-  assert.match(onMarked, /setMarking/);
-  assert.doesNotMatch(onMarked, /invalidateQueries|tree\.refresh|refreshTree/, "no refresh at POST time: nothing is persisted yet");
-  const onSettled = /const onMarkSettled = useCallback\(\(result: MarkedResult\) => \{([\s\S]*?)\}, \[refreshTree, queryClient\]\);/.exec(source)?.[1] ?? "";
-  assert.match(onSettled, /refreshTree\(\)/);
-  assert.match(onSettled, /markingRefreshKeys\(result\)/);
-  // The shared helper keeps the 1 s then 3 s schedule.
-  const polled = text("../src/components/intake/use-polled-run.ts");
-  assert.match(polled, /pollIntervalMs/);
 });
 
 const adapter = load("../src/donors/dremio/adapter.ts");
@@ -314,7 +150,7 @@ test("the manifest and member status text follow the spec", () => {
 });
 
 test("no component on this surface offers a format picker or a move, rename, delete or split control", () => {
-  const files = ["intake-source-package", "selection-tray", "mark-dialogs", "package-process-panel", "package-page", "container-page", "intake-status", "intake-compact-card"].map((name) => [name, text(`../src/components/intake/${name}.tsx`)]);
+  const files = ["package-process-panel", "intake-status"].map((name) => [name, text(`../src/components/intake/${name}.tsx`)]);
   for (const [name, source] of files) {
     assert.doesNotMatch(source, /<select\b|<option\b/, `${name} has no select`);
     assert.doesNotMatch(source, /Choose format|chatgpt_json_array|claude_ai_export_json|PROCESS_FORMATS|UnresolvedFormatError/, `${name} has no format prompt`);
@@ -323,11 +159,10 @@ test("no component on this surface offers a format picker or a move, rename, del
   }
 });
 
-test("the Sources card mounts the native Sources module and the old picker and unit browser are gone", () => {
+test("the Sources card mounts the native Sources module and the old picker, unit browser and Superindex browser are gone", () => {
   const workspace = text("../src/components/units/unit-intake-workspace.tsx");
-  assert.ok(workspace.includes("IntakeSourcePackage"));
-  assert.doesNotMatch(workspace, /VaultUnitPicker|LogicalUnitBrowser/);
-  for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx"]) assert.throws(() => text(gone), /ENOENT/);
+  assert.doesNotMatch(workspace, /IntakeSourcePackage|DatasetPanels|VaultUnitPicker|LogicalUnitBrowser/);
+  for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx", "../src/components/intake/intake-source-package.tsx", "../src/app/datasets/page.tsx"]) assert.throws(() => text(gone), /ENOENT/);
   const page = text("../src/app/unit-workspace/page.tsx");
   // The approved workspace shell retains the operational panels in expansion and uses read-only overview summaries.
   assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesScreen />") && !page.includes("IntakeCompactCard"));
@@ -379,8 +214,6 @@ test("polling, request keys and tree ARIA are wired as the spec says", () => {
   assert.match(polled, /state\.error \|\| !isOpen/);
   const panel = text("../src/components/intake/package-process-panel.tsx");
   assert.match(panel, /requestKey\.current \?\?= newRequestKey\(\)/, "one key per intent, reused by retries");
-  const dialogs = text("../src/components/intake/mark-dialogs.tsx");
-  assert.match(dialogs, /useState\(\(\) => newRequestKey\(\)\)/, "minted when the dialog opens");
   const node = text("../src/donors/dremio/tree-node.tsx");
   for (const aria of ["aria-level", "aria-setsize", "aria-posinset", "aria-expanded", "aria-checked", "aria-busy", 'role="treeitem"']) assert.ok(node.includes(aria), aria);
   const tree = text("../src/donors/dremio/resource-tree.tsx");
@@ -397,15 +230,4 @@ test("no-worker warning and declared counts follow the backend fields", () => {
   assert.deepEqual(plain(api.recordCountText({ record_count: 1199, native_count: 1200 })), { text: "1,199 of 1,200 declared", mismatch: true });
   assert.deepEqual(plain(api.recordCountText({ record_count: 5 })), { text: "5", mismatch: false });
   assert.deepEqual(plain(api.recordCountText({})), { text: "—", mismatch: false });
-});
-
-test("search follows next_cursor: the box offers more matches instead of presenting page one as complete", () => {
-  const page = text("../src/components/intake/intake-source-package.tsx");
-  assert.match(page, /searchIntake\(\{ q, cursor \}/);
-  assert.match(page, /page\.next_cursor/);
-  assert.match(page, /next: next \? \(nextSignal\) => read\(next, nextSignal\) : undefined/);
-  const box = text("../src/donors/dremio/resource-tree.tsx");
-  assert.match(box, /export interface SearchResultsPage \{ results: DremioNode\[\]; next\?:/);
-  assert.match(box, /More matches/);
-  assert.match(box, /\[\.\.\.previous\.results, \.\.\.page\.results\]/, "the next page is appended, never replacing what was shown");
 });

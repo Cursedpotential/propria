@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import SourcesPage from "@/app/sources/page";
 import { FixedCaseProvider } from "@/lib/fixed-case-context";
 import ReadPage from "@/app/read/page";
 
@@ -15,7 +14,6 @@ function DocumentRoute({ scenario }: { scenario: string }) {
   const [router] = useState(() => {
     const root = createRootRoute();
     const read = createRoute({ getParentRoute: () => root, path: "/read", component: ReadPage });
-    const sources = createRoute({ getParentRoute: () => root, path: "/sources", component: SourcesPage });
     const params = new URLSearchParams({ document_workflow: "context-source:" + scenario, mode: "LIVE" });
     params.set("document_body_ref", scenario === "wrong-body" ? "file:///wrong/body.txt" : "file:///synthetic/document/body.txt");
     if (scenario === "passage") params.set("return_to", "/m/search?search_corpus=document&document_q=first");
@@ -24,7 +22,7 @@ function DocumentRoute({ scenario }: { scenario: string }) {
       params.set("document_start", scenario === "invalid-range" ? "-1" : "3");
       params.set("document_end", "8");
     }
-    return createRouter({ routeTree: root.addChildren([read, sources]), history: createMemoryHistory({ initialEntries: [scenario === "sources-selected" ? "/sources?" + new URLSearchParams({ mode: "LIVE", root: "synthetic-root", prefix: "selected/", file: "记 account.md" }) : scenario === "sources" ? "/sources?mode=LIVE" : "/read?" + params] }) });
+    return createRouter({ routeTree: root.addChildren([read]), history: createMemoryHistory({ initialEntries: ["/read?" + params] }) });
   });
   return <QueryClientProvider client={client}><FixedCaseProvider><RouterProvider router={router} /></FixedCaseProvider></QueryClientProvider>;
 }
@@ -37,7 +35,4 @@ export const Partial: Story = { args: { scenario: "partial" } };
 export const Retry: Story = { args: { scenario: "retry" } };
 export const WrongVersion: Story = { args: { scenario: "wrong-version" } };
 export const InvalidRange: Story = { args: { scenario: "invalid-range" } };
-export const Sources: Story = { args: { scenario: "sources" } };
 export const WrongBody: Story = { args: { scenario: "wrong-body" } };
-
-export const SourcesSelected: Story = { args: { scenario: "sources-selected" } };

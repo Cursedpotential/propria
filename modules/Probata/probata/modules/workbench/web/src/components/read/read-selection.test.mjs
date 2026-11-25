@@ -58,7 +58,6 @@ test("Read reuses complete-conversation selection and forwards exact selected ID
     "@/components/mobile/mobile-format": { formatCount: String, statusLabel: String },
     "@/components/mobile/mobile-ui": { Empty: ({ children }) => React.createElement("p", null, children) },
     "@/components/read/read-conversation": { ReadConversation: () => null },
-    "@/components/read/read-search": { ReadSearch: () => null },
     "@/components/read/read-location": load("./read-location.ts", {}),
     "@/components/ui/button": { Button },
     "@/lib/imported-client": { importedApi: {} },

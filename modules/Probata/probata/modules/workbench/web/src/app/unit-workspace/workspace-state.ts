@@ -16,7 +16,7 @@ const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_containe
  * Inputs: current URL, route and verified native source kind. Output: selected module or overview.
  * Effects: none; compatibility reader links use the source's real domain instead of relabeling AI as human messages.
  */
-export function workspaceSection(params: URLSearchParams, pathname: string, sourceKind?: string): WorkspaceSection | null {
+export function workspaceSection(params: URLSearchParams, sourceKind?: string): WorkspaceSection | null {
   const view = params.get("view");
   if (view === "overview") return null;
   if (view === "chat") return "chat";
@@ -28,7 +28,6 @@ export function workspaceSection(params: URLSearchParams, pathname: string, sour
   const explicit = (Object.entries(sectionViews) as [WorkspaceSection, string][]).find(([, value]) => value === view)?.[0];
   if (explicit) return explicit;
   if (native.kind === "selected") return "context";
-  if (view === "datasets" || params.has("dataset") || pathname === "/datasets") return "chunks";
   if (params.has("source_selection") || sourcesParams.some(key => params.has(key))) return "package";
   return params.has("package") || params.has("preview_handle") || params.has("resource") ? "chunks" : null;
 }

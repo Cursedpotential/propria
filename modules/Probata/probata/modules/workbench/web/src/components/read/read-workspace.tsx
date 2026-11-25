@@ -5,13 +5,12 @@ import { ImportedLibrary } from "@/components/library/imported-library";
 import { ErrorBox, Loading } from "@/components/mobile/mobile-ui";
 import { UnitWorkspace } from "@/components/read/unit-workspace";
 import { readHref } from "@/components/read/read-location";
-import { ReadSearch } from "@/components/read/read-search";
 import { Button } from "@/components/ui/button";
 import { importedApi } from "@/lib/imported-client";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { ReadAnalysis } from "@/components/read/read-analysis";
 
-/** Open selected sources in the unit workspace; reserve global search for discovery.
+/** Open selected sources in the unit workspace.
  * Input: existing source/thread/around URL context. Output: one working state.
  * Effects: child reads and explicit user navigation. No automatic data mutation.
  */
@@ -28,10 +27,7 @@ export function ReadWorkspace() {
       </div>
       <Button asChild variant="outline"><AppLink href={readHref(params, { view: "review" })}>Processing previews</AppLink></Button>
     </header>
-    <div className="grid items-start gap-5 xl:grid-cols-[27rem_minmax(0,1fr)]">
-      <ImportedLibrary params={params} selectedSourceId={null} />
-      <ReadSearch params={params} />
-    </div>
+    <ImportedLibrary params={params} selectedSourceId={null} />
     <ReadAnalysis params={params} />
   </div>;
 }

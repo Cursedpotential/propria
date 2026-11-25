@@ -13,7 +13,7 @@ import type { LucideIcon } from "lucide-react";
 import { useSourcesCounts } from "@/components/sources/use-sources-counts";
 import { contextSourceTitle } from "@/components/context/context-source-metadata";
 import { readContextRecords, type ContextRecord, type ContextSelection, type ContextSourceEnvelope } from "@/lib/context-reader-client";
-import { packageProcessParam, readContainerWorkflow, readPackageProcess, runIsOpen } from "@/lib/intake-client";
+import { packageProcessParam, readPackageProcess, runIsOpen } from "@/lib/intake-client";
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
@@ -292,11 +292,8 @@ function GraphSummary(props: WorkspaceSummaryProps) {
 function WorkflowSummary({ params, source }: WorkspaceSummaryProps) {
   const packageId = params.get("context_unit") || params.get("unit") || "";
   const workflowId = packageId ? params.get(packageProcessParam(packageId)) || "" : "";
-  const containerId = params.get("container") || "";
-  const markId = params.get("mark_wf") || "";
   const process = useQuery({ queryKey: ["workspace-process-summary", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal), enabled: !!packageId && !!workflowId, retry: false, refetchInterval: query => runIsOpen(query.state.data?.state) ? 5000 : false });
-  const marking = useQuery({ queryKey: ["workspace-mark-summary", containerId, markId], queryFn: ({ signal }) => readContainerWorkflow(containerId, markId, signal), enabled: !!containerId && !!markId, retry: false, refetchInterval: query => runIsOpen(query.state.data?.state) ? 5000 : false });
-  const run = workflowId ? process.data?.state : marking.data?.state;
+  const run = workflowId ? process.data?.state : undefined;
   const runState: "complete" | "running" | "pending" | "failed" = !run ? "pending" : /fail|error/i.test(run) ? "failed" : runIsOpen(run) ? "running" : "complete";
   const registered = !!source;
   const steps = [

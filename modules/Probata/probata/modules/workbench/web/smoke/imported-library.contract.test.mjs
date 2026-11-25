@@ -61,11 +61,10 @@ test("same-name imports are candidates only and never silently deduplicated", ()
   assert.equal(rows.length, 4);
 });
 
-test("Read keeps the existing analysis discovery alongside the imported library and search", () => {
+test("Read keeps the existing analysis discovery alongside the imported library", () => {
   const root = new URL("../src/components/", import.meta.url);
   const read = readFileSync(new URL("read/read-workspace.tsx", root), "utf8");
   const library = readFileSync(new URL("library/imported-library.tsx", root), "utf8");
-  const search = readFileSync(new URL("read/context-search.tsx", root), "utf8");
   assert.match(read, /<ImportedLibrary /);
   assert.match(read, /<UnitWorkspace /);
   const unit = readFileSync(new URL("read/unit-workspace.tsx", root), "utf8");
@@ -76,6 +75,4 @@ test("Read keeps the existing analysis discovery alongside the imported library 
   assert.match(library, /importedApi\.sources/);
   assert.match(library, /Load more recorded imports/);
   assert.match(library, /Name match only/);
-  assert.match(search, /"casebible"/);
-  assert.match(search, /Advanced search · exact source filters/);
 });

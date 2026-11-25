@@ -81,7 +81,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   const selection = contextSelectionFromParams(legacyParams);
   const raw = rawMessageSelection(legacyParams);
   const handle = legacyParams.get("package") || legacyParams.get("preview_handle") || legacyParams.get("resource") || "";
-  const expanded = workspaceSection(params, pathname, source?.source.source_kind);
+  const expanded = workspaceSection(params, source?.source.source_kind);
   const active = allSections.find(section => section.id === expanded);
   const [visited, setVisited] = useState<WorkspaceSection[]>(expanded ? [expanded] : []);
   const [knowledgeView, setKnowledgeView] = useState<"proposed" | "completed">("completed");
@@ -269,7 +269,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
     if (section === "viewer") {
       const scoped = props.containerId || handle || props.params.get("context_unit") || props.params.get("unit") ||
         props.params.has("raw_message_source") || props.params.get("view") === "reader";
-      return scoped ? <UnitIntakeWorkspace embedded initialView="reader" /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />;
+      return scoped ? <UnitIntakeWorkspace /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />;
     }
     return <div className="pw-module-state"><SummaryState title="Select a source">{section === "context"
       ? "Choose an AI conversation in Sources to view its original and any retained content."
@@ -280,7 +280,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
       {(["proposed", "completed"] as const).map(view => <button type="button" key={view} aria-pressed={knowledgeView === view} onClick={() => onKnowledgeView(view)}>{view === "proposed" ? "Proposed" : "Completed"}</button>)}
     </div>
     <div hidden={knowledgeView !== "proposed"}>{props.containerId ? <ChunkDecision containerId={props.containerId} expanded /> : <SummaryState title="Select a container">Choose the package's container in Sources.</SummaryState>}</div>
-    <div hidden={knowledgeView !== "completed"}>{handle && !selection ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />}</div>
+    <div hidden={knowledgeView !== "completed"}>{handle && !selection ? <WorkspaceChunkReader key={handle} handle={handle} /> : <SummaryState title="Select a package">Choose a package in Sources to read its completed chunks.</SummaryState>}</div>
   </div>;
   return <div className="pw-module-state">
     <WorkspaceSummary {...props} />

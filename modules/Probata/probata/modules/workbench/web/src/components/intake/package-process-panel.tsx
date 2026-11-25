@@ -1,4 +1,6 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (actual E1 per-file stages).
+// Its styles were loaded by the retired Source Package browser until 2026-11-25; it loads them itself now.
+import "./intake.css";
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/donors/dremio/dremio-ui";

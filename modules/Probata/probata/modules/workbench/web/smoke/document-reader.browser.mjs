@@ -202,78 +202,6 @@ try {
     const navigate = async scenario => {
       await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-document-reader-routing--${scenario}&viewMode=story` }, session);
     };
-    if (width === 1440) await evaluate('sessionStorage.clear()');
-    await navigate('sources');
-    await waitFor(`document.querySelector('[data-testid="document-context-entry"] summary')`);
-    await evaluate(`document.querySelector('[data-testid="document-context-entry"] summary').focus()`);
-    await key('Enter', 'Enter', 13);
-    await waitFor(`document.querySelector('[data-testid="document-context-entry"]').open`);
-    if (width === 390) {
-      await evaluate(`document.querySelector('[data-testid="document-context-entry"] textarea').focus()`);
-      await command('Input.insertText', { text: exactBody }, session);
-    } else {
-      await evaluate(`[...document.querySelectorAll('[name="document-input"]')][1].focus()`);
-      await key(' ', 'Space', 32);
-      await waitFor(`document.querySelector('[data-testid="document-context-entry"] input[type="file"]')`);
-      const inputDocument = await command('DOM.getDocument', {}, session);
-      const inputNode = await command('DOM.querySelector', { nodeId: inputDocument.root.nodeId, selector: '[data-testid="document-context-entry"] input[type="file"]' }, session);
-      const sourcePath = join(profile, 'synthetic-original.md');
-      await writeFile(sourcePath, exactBody);
-      await command('DOM.setFileInputFiles', { nodeId: inputNode.nodeId, files: [sourcePath] }, session);
-    }
-    await activate('Add document to context');
-    if (width === 390) {
-      await waitFor(`document.body.textContent.includes('Synthetic starter unavailable')`);
-      await activate('Retry document submission');
-    }
-    await waitFor(`document.body.textContent.includes('Search publication verified') && [...document.querySelectorAll('a')].some(e => e.textContent === 'Open full document')`);
-    await screenshot(`document-sources-${width}.png`);
-    await evaluate(`[...document.querySelectorAll('a')].find(e => e.textContent === 'Open full document').focus()`);
-    await key('Enter', 'Enter', 13);
-    await waitFor(`document.querySelector('[aria-label="Full document text"]')`);
-    assert.equal(await evaluate(`document.querySelector('[aria-label="Full document text"]').textContent`), width === 390 ? exactBody.replaceAll('\r\n', '\n') : exactBody);
-    results.push({ width, scenario: width === 390 ? 'sources-paste-retry' : 'sources-file', passed: true });
-    for (const selectionCase of width === 390 ? ['current', 'historical', 'changed', 'deleted', 'missing', 'mismatched-pin', 'forbidden'] : ['current']) {
-      versionScenario = selectionCase;
-      await evaluate('sessionStorage.clear()');
-      if (selectionCase === 'historical' || selectionCase === 'mismatched-pin') {
-        const navigationKey = 'sources-navigation-v1:' + JSON.stringify(['LIVE', 'synthetic-root', 'selected/', '记 account.md']);
-        const navigation = { selectedRef: selectedObject.source_ref, selectedFolder: null, checkedRefs: [], selectedObject, providerVersion: 'provider-historical-1', query: '记 account.md', appliedFilter: '', scrollRow: 0 };
-        await evaluate('sessionStorage.setItem(' + JSON.stringify(navigationKey) + ', ' + JSON.stringify(JSON.stringify(navigation)) + ')');
-      }
-      const beforeVersions = versions.length;
-      const beforeSubmissions = selectedSubmissions.length;
-      await navigate('sources-selected');
-      await waitFor(`document.body.textContent.includes('Selected document context') && [...document.querySelectorAll('button')].some(e => e.textContent.trim() === 'Process' && !e.disabled)`);
-      await activate('Process');
-      if (['current', 'historical'].includes(selectionCase)) {
-        if (width === 390 && selectionCase === 'current') {
-          await waitFor(`document.body.textContent.includes('Synthetic selected starter unavailable')`);
-          await activate('Retry document submission');
-        }
-        await waitFor(`document.querySelector('[data-testid="document-context-entry"]').textContent.includes('Search publication verified')`);
-        assert.equal(versions.length, beforeVersions + 1, 'transport retry must not repin latest');
-        const sent = selectedSubmissions.at(-1).body;
-        assert.equal(sent.provider_version_id, selectionCase === 'historical' ? 'provider-historical-1' : 'provider-current-1');
-        assert.equal(sent.source_ref, selectedObject.source_ref);
-        assert.equal(sent.source_kind, 'document'); assert.equal(sent.declared_format, 'markdown');
-        const acceptedCount = selectedSubmissions.length;
-        await command('Page.reload', {}, session);
-        await waitFor(`document.querySelector('[data-testid="document-context-entry"]')?.textContent.includes('Search publication verified')`);
-        await activate('Process');
-        assert.equal(selectedSubmissions.length, acceptedCount, 'reload/repeat must retain accepted request');
-        assert.equal(versions.length, beforeVersions + 1);
-        await screenshot('document-selected-' + selectionCase + '-' + width + '.png');
-        await evaluate(`[...document.querySelectorAll('a')].find(e => e.textContent === 'Open full document').focus()`); await key('Enter', 'Enter', 13);
-        await waitFor(`document.querySelector('[aria-label="Full document text"]')`);
-        assert.equal(await evaluate(`document.querySelector('[aria-label="Full document text"]').textContent`), exactBody);
-      } else {
-        await waitFor(`document.querySelector('[data-testid="document-context-entry"] [role="alert"]')`);
-        assert.equal(versions.length, beforeVersions + 1);
-        assert.equal(selectedSubmissions.length, beforeSubmissions, 'failed version resolution must not dispatch');
-      }
-      results.push({ width, scenario: 'selected-' + selectionCase, passed: true });
-    }
     for (const scenario of ['full', 'passage', 'partial', 'retry', 'wrong-version', 'wrong-body', 'invalid-range']) {
       if (scenario === 'retry') attempts.delete('retry');
       await navigate(scenario);
@@ -325,21 +253,10 @@ try {
     assert.equal(await evaluate(`document.querySelector('[aria-label="Full document text"]').textContent`), exactBody);
     await screenshot(`document-passage-${width}.png`);
   }
-  assert.equal(selectedSubmissions.length, 4);
-  assert.deepEqual(selectedSubmissions[0], selectedSubmissions[1]);
-  assert.ok(versions.every(v => v.root_id === 'synthetic-root' && v.key === selectedObject.key && v.expected_byte_length === 123 && v.expected_etag === 'synthetic-etag'));
-  assert.ok(selectedSubmissions.every(s => s.body.source_ref === selectedObject.source_ref && !('source_sha256' in s.body)));
   assert.deepEqual(requests.filter(r => /source-preview|source-inspection|reference-import/.test(new URL(r.url).pathname)), []);
   assert.equal(resumes.length, 2);
   assert.deepEqual(resumes[0], resumes[1]);
   assert.deepEqual(resumes[0].body, { run_id: 'synthetic-partial-run', source_version_ref: 'document-version-1' });
-  assert.equal(uploads.length, 2);
-  assert.deepEqual(uploads, [exactBody.replaceAll('\r\n', '\n'), exactBody]);
-  assert.equal(submissions.length, 3);
-  assert.equal(submissions[0].key, submissions[1].key);
-  assert.deepEqual(submissions[0].body, submissions[1].body);
-  assert.equal(submissions[2].body.declared_format, 'markdown');
-  assert.ok(submissions.every(s => s.body.source_kind === 'narrative' && s.body.source_ref === 'upload://' + 'a'.repeat(64) && !('text' in s.body) && !('source_sha256' in s.body)));
   assert.deepEqual(requests.filter(r => r.method !== 'GET' && !['/api/proffer/upload', '/api/context/sources', '/api/proffer/source-version', '/api/proffer/decoded/exists', '/api/intake/discovery/unit-lookup'].includes(new URL(r.url).pathname) && !new URL(r.url).pathname.endsWith('/document/resume')), []);
   await writeFile(join(receiptRoot, 'browser.json'), JSON.stringify({ passed: true, results, requests: requests.filter(r => new URL(r.url).pathname.startsWith('/api/')), scope: 'Actual Read route and document clients; synthetic HTTP responses; no production writes' }, null, 2));
   console.log(JSON.stringify({ passed: true, results }));

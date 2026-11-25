@@ -15,7 +15,7 @@ interface StudioTreeState {
 /** Own the lazy vault tree for the Intake mode: which folders are open, their loaded children and per-folder load status.
  * Inputs: the scan roots from `/scan-roots`. Output: the root nodes with loaded children attached, `toggle`, `retry`, `isExpanded`,
  * `loading` and `truncated`. Effects: one `GET /api/studio/api/tree` per folder the first time it opens, aborted on unmount.
- * It fills the role of Dremio's `ResourceTreeController`, as `components/intake/use-intake-tree.ts` does for the retiring marks screen;
+ * It fills the role of Dremio's `ResourceTreeController`;
  * the kit lists a folder in one response, so there is no paging. Choose it once per Intake mode.
  */
 export function useStudioTree(roots: StudioScanRoot[] | undefined) {

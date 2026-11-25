@@ -38,31 +38,6 @@ const common = {
   "@/lib/router-compat": { AppLink: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) },
 };
 
-/** Render ReadSearch with supplied query state and a recorded existing API boundary.
- * Input: query result. Output: HTML plus captured query options and API calls.
- * Effects: in-memory rendering only. Pick for search error/empty/navigation regression checks.
- */
-function search(result) {
-  let options;
-  const calls = [];
-  const { ContextSearch } = load("./context-search.tsx", {
-    ...common,
-    "@tanstack/react-query": { useQuery: (value) => { options = value; return result; } },
-    "@/lib/api-client": { searchContext: (...args) => { calls.push(args); return Promise.resolve({}); } },
-    "@/components/read/search-relationships": { SearchRelationships: () => null },
-    "@/lib/search-read-target": { nativeSearchTargets: () => ({ native: false, handles: [] }) },
-    "@/lib/workflow-links": { attemptReadHref: () => { throw new Error("Legacy fixture must use its supplied navigation"); } },
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
-  });
-  const { ReadSearch } = load("./read-search.tsx", {
-    ...common,
-    "@tanstack/react-router": { useRouter: () => ({ navigate() {} }) },
-    "@/components/read/context-search": { ContextSearch },
-  });
-  const html = renderToStaticMarkup(React.createElement(ReadSearch, { params: new URLSearchParams("q=hearing&source=other&mode=LIVE") }));
-  return { html, options, calls };
-}
-
 /** Render a cited conversation using isolated messages and exact-thread participant pages.
  * Inputs: message header, thread result and route context. Output: HTML, rows and API captures.
  * Effects: in-memory rendering only. Pick for title/content regressions without corpus access.
@@ -97,50 +72,6 @@ function conversation(head, threadResult = {}, params = "source=wrong&thread=ori
   const html = renderToStaticMarkup(React.createElement(ReadConversation, { threadId: "original-thread", around: "original-record", params: new URLSearchParams(params) }));
   return { html, options, calls, threadOptions, threadCalls, bubbleRows };
 }
-
-test("shared content search preserves abort, selected indexes and supplied original record links", async () => {
-  const { html, options, calls } = search({ isSuccess: true, data: { status: "ok", legs: [], items: [{
-    text: "Message <script>unsafe</script>", legs: ["intake"],
-    citation: { collection: "fixture", object_id: "chunk", source_version_ids: ["version"], locator: { record_type: "message" } },
-    navigation: { status: "available", sources: [{ source_version_id: "version", name: "export.json", href: "/read?source=original&thread=thread%2F%2B%3D%3D&around=record-id" }] },
-  }] } });
-  const signal = new AbortController().signal;
-  await options.queryFn({ signal });
-  assert.equal(calls[0][0], "hearing");
-  assert.equal(calls[0][1], "hybrid");
-  assert.deepEqual(Array.from(calls[0][2]), ["intake"]);
-  assert.match(calls[0][3], /^[0-9a-f-]{36}$/);
-  assert.equal(calls[0][4], signal);
-  assert.match(html, /thread=thread%2F%2B%3D%3D&amp;around=record-id/);
-  assert.match(html, /source=original/);
-  assert.doesNotMatch(html, /source=other/);
-  assert.match(html, /&lt;script&gt;unsafe&lt;\/script&gt;/);
-  assert.match(html, /1 ranked results/);
-  assert.match(html, /Source version/);
-});
-
-test("search reports pending, unavailable and successful empty states distinctly", () => {
-  assert.match(search({ isPending: true }).html, /Loading content/);
-  const failed = search({ isError: true, error: new Error("Search unavailable") }).html;
-  assert.match(failed, /role="alert"[^>]*>Search unavailable/);
-  assert.doesNotMatch(failed, /No matches/);
-  const empty = search({ isSuccess: true, data: { status: "ok", items: [], legs: [] } }).html;
-  assert.match(empty, /No matches in the indexes that answered/);
-  const unavailable = search({ isSuccess: true, data: { status: "failed", items: [], legs: [{ name: "intake", status: "failed", error: "timeout" }] } }).html;
-  assert.match(unavailable, /search timed out/);
-  assert.doesNotMatch(unavailable, /No matches/);
-});
-
-test("unmapped search results retain declared source kinds without inventing conversation links", () => {
-  for (const kind of ["conversation", undefined, "call_log"]) {
-    const { html } = search({ isSuccess: true, data: { status: "ok", legs: [], items: [{ text: "Indexed content", legs: ["intake"],
-      citation: { collection: "fixture", object_id: "unmapped", source_version_ids: [], locator: kind ? { record_type: kind } : {} },
-    }] } });
-    assert.doesNotMatch(html, /href="\/read/);
-    assert.match(html, new RegExp(kind ?? "type not supplied by index"));
-    if (kind !== "call_log") assert.doesNotMatch(html, /call_log/);
-  }
-});
 
 test("focused reading uses around only on the first page and canonical source for citations", async () => {
   const head = { conversation: "Conversation", source: { id: "canonical/+", file_name: "original.json", format: "Other" }, items: [
