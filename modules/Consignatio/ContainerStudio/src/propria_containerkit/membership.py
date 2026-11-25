@@ -421,9 +421,14 @@ class MembershipStore:
         rid = digest_id("membership-command", kind, target, key)
         digest = fingerprint({"kind": kind, "target": target, "request": request, "actor": actor})
         old = self.ws._read("cs_audit", rid)
-        if old and old.get("fingerprint") != digest:
+        if not old:
+            return rid, digest, None
+        # A retry names the same command by its key and input; who retries it may differ (Matt approving again, or an
+        # agent on his explicit direction, Matt 2026-11-25 14:19). The receipt keeps the actor who first ran it.
+        first = fingerprint({"kind": kind, "target": target, "request": request, "actor": old.get("actor") or actor})
+        if old.get("fingerprint") != first:
             raise MembershipError("idempotency_key_reused", "Request key already names different input")
-        return rid, digest, (old["result"] | {"idempotent": True} if old else None)
+        return rid, digest, old["result"] | {"idempotent": True}
 
     @serialized
     def create(self, request: dict, *, actor: str, approved_by: str,

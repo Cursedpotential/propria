@@ -81,6 +81,9 @@ def test_retry_conflict_and_restart_readback(membership):
     first = membership.edit(cid, edit, actor="owner", approved_by="matt")
     assert membership.edit(cid, edit, actor="owner", approved_by="matt") == first | {"idempotent": True}
     assert membership.create(command, actor="owner", approved_by="matt")["membership_revision"] == 1
+    # Another caller retrying the same command replays it (Matt 2026-11-25 14:19: an agent on his direction).
+    again = membership.edit(cid, edit, actor="tailscale:100.65.61.2", approved_by="matt")
+    assert again == first | {"idempotent": True}
     with pytest.raises(MembershipError, match="different input"):
         membership.create(command | {"label": "changed"}, actor="owner", approved_by="matt")
     with pytest.raises(MembershipError, match="Reload"):
