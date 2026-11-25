@@ -157,24 +157,35 @@ class PlacementStore:
         self.ws = workspace
         self.membership = MembershipStore(workspace)
 
+    def saved(self, container_id: str, request: dict, *, actor: str) -> dict | None:
+        """The plan this exact request already saved, or None. A request key naming another plan raises.
+
+        The caller asks before resolving and checking sources, so asking again for a move that already ran (its
+        source now hidden) returns that move's plan instead of failing the source check (2026-11-25).
+        """
+        key = request.get("request_key")
+        if not key or not actor or len(key) > 256:
+            raise MembershipError("invalid_request", "Request key and signed-in actor are required", 422)
+        plan_id = "placement_" + digest_id(container_id, actor, key)
+        old = self.ws._read("cs_meta", plan_id)
+        if not old:
+            return None
+        if old["request_digest"] != fingerprint({"container_id": container_id, "request": request, "actor": actor}):
+            raise MembershipError("idempotency_key_reused", "Request key already names another placement")
+        return self.get(plan_id)
+
     @serialized
     def plan(self, container_id: str, request: dict, volume: dict, *, actor: str,
              resolved_sources: dict | None = None) -> dict:
         """Save a reviewed exact-revision plan; does not reserve destinations or copy bytes.
 
         Inputs: request key/revision/directory and trusted actor. Output: durable plan.
-        Writes cs_meta only; exact request retries return the original stored plan.
+        Writes cs_meta only; exact request retries return the original stored plan (``saved``).
         """
-        key = request.get("request_key")
-        if not key or not actor or len(key) > 256:
-            raise MembershipError("invalid_request", "Request key and signed-in actor are required", 422)
-        plan_id = "placement_" + digest_id(container_id, actor, key)
+        if (old := self.saved(container_id, request, actor=actor)) is not None:
+            return old
+        plan_id = "placement_" + digest_id(container_id, actor, request["request_key"])
         request_digest = fingerprint({"container_id": container_id, "request": request, "actor": actor})
-        old = self.ws._read("cs_meta", plan_id)
-        if old:
-            if old["request_digest"] != request_digest:
-                raise MembershipError("idempotency_key_reused", "Request key already names another placement")
-            return self.get(plan_id)
         revision = request["membership_revision"]
         self.membership._check_expected(self.membership._head(container_id), revision)
         bundle = self.membership.bundle(container_id, revision)

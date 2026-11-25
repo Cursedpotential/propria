@@ -312,6 +312,10 @@ class PlacementService:
         from propria_containerkit.pins import PLACEMENT_MOVE, placed_pins
 
         store = self.store()
+        # The same request again (the start route and the run's resolve step both ask for one approved move) gets the
+        # plan already saved; its sources may be hidden by that move by now, so they are not checked again.
+        if (saved := await asyncio.to_thread(store.saved, container_id, request, actor=actor)) is not None:
+            return saved
         bundle = await asyncio.to_thread(store.membership.bundle, container_id, request["membership_revision"])
         scope = request.get("package_ids")
         included = [item for item in bundle["included_associations"]
