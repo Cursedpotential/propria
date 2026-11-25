@@ -48,7 +48,7 @@ Previous handoff from this chat: `docs/handoffs/HANDOFF-2026-11-24-backend-brain
 
 1. **Why the calls preview took ~90 s** (API log, 05:00:17 → 05:01:05Z on Matt's first open):
    - the tree took 6 s, mostly the copy-quality lookup;
-   - the preview took about 36 s for a cold first read of the file through the vault mount;
+   - ~~the preview took about 36 s for a cold first read of the file through the vault mount;~~ _Correction 2026-11-25 15:35 EST: the 36 s was inferred from gaps between log lines, never measured. Measured on ovh-app: a cold 281 KB read through the mount takes 0.59 s, listing the 1,302-entry v1 folder 0.03–0.86 s. The raw-text preview endpoint for this file answered in 7.5 s on its first call, then 0.9 s and 0.3 s;_
    - every copy-quality lookup cost 2.7–3.6 s, because `WorkbenchSearchClient().quality` (`ContainerStudio api.py:470`) called `https://workbench.tilapia-skilift.ts.net`, the API's own front door;
    - the text came back cut at 100,000 bytes, page 1 of 2.
 2. **SBV preview (7ff3d523f).**
@@ -65,7 +65,7 @@ Previous handoff from this chat: `docs/handoffs/HANDOFF-2026-11-24-backend-brain
 
 ## UNRESOLVED
 - `TEXT_PAGE` hard-coded cut: see BLOCKED ON OWNER.
-- The ~90 s first open of non-SBV files: the cold vault-mount read (about 36 s) is not addressed; only SBV files skip it. **Not investigated:** why a cold mount read of 127 KB takes 36 s (rclone cache or VFS settings on the API host).
+- ~~The ~90 s first open of non-SBV files: the cold vault-mount read (about 36 s) is not addressed; only SBV files skip it. **Not investigated:** why a cold mount read of 127 KB takes 36 s (rclone cache or VFS settings on the API host).~~ _Correction 2026-11-25 15:35 EST: measured, the mount is fast (see Findings 1). The first raw-text preview call took 7.5 s, later calls under 1 s. The ~90 s is not reproduced; the likely cause, slow copy-quality calls queued in front of it, was fixed in c668f631. Not confirmed until Matt opens a non-SBV file and it loads quickly._
 - The worker still runs the older copy-quality lookup code until its next deploy, as the copy-quality session reported.
 - The A2A duplicate name, and this agent missing from the directory.
 - The matt_sms_boost re-approve result is unknown.
