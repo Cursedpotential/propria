@@ -214,11 +214,11 @@ type normalizedMessagePayload struct {
 
 // readMessages reads the generation's records in ordinal order. Message
 // records become SourceMessages; every record of any kind contributes its
-// stated identifiers, because the one participant resolution serves the
-// Weaviate-first stage too, which publishes calls as well as messages.
+// stated identifiers, because the one participant resolution also covers
+// calls as well as messages.
 //
-// A participant of role "unknown" counts as a recipient, matching the
-// Weaviate-first stage (2026-10-02), unless it repeats the sender.
+// A participant of role "unknown" counts as a recipient (2026-10-02), unless
+// it repeats the sender.
 func (s *FirstPartyContextStore) readMessages(ctx context.Context, generationID uuid.UUID) ([]firstparty.SourceMessage, []string, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id::text, record_type, record_ordinal, occurred_at, normalized_payload
@@ -356,7 +356,7 @@ func (s *FirstPartyContextStore) ResolveParticipants(ctx context.Context, identi
 }
 
 // LoadParticipantResolution implements activities.FirstPartyContextStore with
-// the shared reader the Weaviate-first stage uses.
+// the shared participant-resolution reader.
 func (s *FirstPartyContextStore) LoadParticipantResolution(ctx context.Context, ref proffer.Ref) (disclosure.Resolution, error) {
 	return LoadParticipantResolution(ctx, s.db, string(ref))
 }

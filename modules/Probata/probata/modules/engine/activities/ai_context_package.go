@@ -148,7 +148,7 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 		m.Members = append(m.Members, member)
 		return b, nil
 	}
-	stages := []struct{ ref, name, stage string }{{in.DecodedRef, "decoded.json", "decoded"}, {in.PreparedRef, "prepared.json", "prepared"}, {in.WorkProductsRef, "work_products.json", "work_products"}, {in.CandidatesRef, "candidates.json", "candidates"}, {in.EmbeddingsRef, "embedded.json", "embedded"}, {in.PublicationRef, "published.json", "published"}, {in.VerificationRef, "verified.json", "verified"}}
+	stages := []struct{ ref, name, stage string }{{in.DecodedRef, "decoded.json", "decoded"}, {in.PreparedRef, "prepared.json", "prepared"}, {in.WorkProductsRef, "work_products.json", "work_products"}, {in.CandidatesRef, "candidates.json", "candidates"}, {in.EmbeddingsRef, "embedded.json", "embedded"}}
 	var prepared, works aiContextPackageBundle
 	for _, s := range stages {
 		if s.ref == "" {

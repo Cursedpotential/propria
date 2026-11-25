@@ -36,7 +36,7 @@ func TestAIResultRouteNeverReadsPGChatGenerations(t *testing.T) {
 	// The registration identity is a real UUID, while the stored source format independently identifies AI.
 	sourceRef = source.String()
 	result, err := (&ProfferPreviewStore{db: db}).ResolveOperationResults(context.Background(), "handle")
-	if err != nil || result.SourceVersionID != source || result.Status != "not_queried" || result.ContentStore != "weaviate" || result.SourceKind != "ai_chat" || result.RawGenerationID != uuid.Nil || result.NormalizedGenerationID != uuid.Nil {
+	if err != nil || result.SourceVersionID != source || result.Status != "not_queried" || result.ContentStore != "source" || result.SourceKind != "ai_chat" || result.RawGenerationID != uuid.Nil || result.NormalizedGenerationID != uuid.Nil {
 		t.Fatalf("AI route=%+v %v", result, err)
 	}
 	if len(db.queries) != 2 {

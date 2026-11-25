@@ -11,10 +11,10 @@ import (
 	"go.temporal.io/sdk/testsuite"
 )
 
-// TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment verifies real sequential SDK command composition.
+// TestAtomicAISeparatesDecodeAndPreservesEmbeddingBeforeEnrichment verifies real sequential SDK command composition.
 // Inputs: successful or failed enrichment plus exact registration refs. Outputs: durable upstream refs and truthful counts.
-// Effects: in-memory Activities only; choose to detect a failed model stage hiding a successful index publication.
-func TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment(t *testing.T) {
+// Effects: in-memory Activities only; choose to detect a failed model stage hiding a successful embedding.
+func TestAtomicAISeparatesDecodeAndPreservesEmbeddingBeforeEnrichment(t *testing.T) {
 	for _, fixture := range []struct {
 		name string
 		fail bool
@@ -29,7 +29,7 @@ func TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment(t *testing.T)
 				order = append(order, contextRegisterActivityName)
 				return ContextSourceRegistrationResult{Status: "registered", SourceVersionRef: "registered", ReceiptRef: "receipt", HistoricalSourceVersionID: in.HistoricalSourceVersionID, SourceSHA256: in.SourceSHA256}, nil
 			}, activity.RegisterOptions{Name: contextRegisterActivityName})
-			for _, item := range []struct{ name, stage string }{{contextDecodeActivityName, "decoded"}, {contextWorkProductsActivityName, "work_products"}, {contextPrepareActivityName, "prepared"}, {contextEmbedActivityName, "embedded"}, {contextPublishActivityName, "published"}, {contextVerifyActivityName, "verified"}, {contextCandidatesActivityName, "candidates"}} {
+			for _, item := range []struct{ name, stage string }{{contextDecodeActivityName, "decoded"}, {contextWorkProductsActivityName, "work_products"}, {contextPrepareActivityName, "prepared"}, {contextEmbedActivityName, "embedded"}, {contextCandidatesActivityName, "candidates"}} {
 				step := item
 				env.RegisterActivityWithOptions(func(_ context.Context, in aiContextRequest) (aiContextReceipt, error) {
 					order = append(order, step.name)
@@ -42,13 +42,13 @@ func TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment(t *testing.T)
 					if step.stage == "work_products" && in.PreparedRef != "" {
 						t.Fatal("work products blocked behind chunker")
 					}
-					if (step.stage == "published" || step.stage == "verified") && in.CandidatesRef != "" {
-						t.Fatal("index depends on model candidate bundle")
+					if step.stage == "embedded" && in.CandidatesRef != "" {
+						t.Fatal("embedding depends on model candidate bundle")
 					}
 					if step.stage == "candidates" && failCandidate {
 						return aiContextReceipt{}, temporal.NewNonRetryableApplicationError("synthetic model failure", "fixture", nil)
 					}
-					return aiContextReceipt{ContractVersion: "ai-context-v1", Stage: step.stage, BundleRef: "file:///unit/" + step.stage + ".json", Status: "complete", Records: 2, Conversations: 1, Chunks: 1, WorkProducts: 1, Candidates: 1, ObjectsWritten: 1, ObjectsVerified: 1, ModelID: "actual-fixture-model", ModelCalls: 1, GroundedCandidates: 1}, nil
+					return aiContextReceipt{ContractVersion: "ai-context-v1", Stage: step.stage, BundleRef: "file:///unit/" + step.stage + ".json", Status: "complete", Records: 2, Conversations: 1, Chunks: 1, WorkProducts: 1, Candidates: 1, ModelID: "actual-fixture-model", ModelCalls: 1, GroundedCandidates: 1}, nil
 				}, activity.RegisterOptions{Name: step.name})
 			}
 			env.RegisterActivityWithOptions(func(_ context.Context, in ContextReviewRequest) (ContextReviewResult, error) {
@@ -57,7 +57,7 @@ func TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment(t *testing.T)
 			}, activity.RegisterOptions{Name: "stage_ai_candidate_bundle_activity"})
 			env.RegisterActivityWithOptions(func(_ context.Context, in ContextPackageRequest) (ContextPackageResult, error) {
 				order = append(order, "retain_ai_context_package_activity")
-				if in.DecodedRef == "" || in.VerificationRef == "" {
+				if in.DecodedRef == "" || in.EmbeddingsRef == "" {
 					t.Fatal("retention omitted successful upstream result")
 				}
 				return ContextPackageResult{Complete: true, ManifestRef: "b2://fixture/package", ManifestSHA256: "manifest", CatalogStatus: "complete", CatalogReceiptRef: "catalog", CatalogReceiptSHA256: "cataloghash"}, nil
@@ -74,11 +74,11 @@ func TestAtomicAISeparatesDecodeAndPreservesSearchBeforeEnrichment(t *testing.T)
 			if err := env.GetWorkflowResult(&result); err != nil {
 				t.Fatal(err)
 			}
-			prefix := []string{contextRegisterActivityName, contextDecodeActivityName, contextWorkProductsActivityName, contextPrepareActivityName, contextEmbedActivityName, contextPublishActivityName, contextVerifyActivityName, contextCandidatesActivityName}
+			prefix := []string{contextRegisterActivityName, contextDecodeActivityName, contextWorkProductsActivityName, contextPrepareActivityName, contextEmbedActivityName, contextCandidatesActivityName}
 			if len(order) < len(prefix) || !reflect.DeepEqual(order[:len(prefix)], prefix) {
 				t.Fatalf("order=%v", order)
 			}
-			if result.Context == nil || result.Context.DecodedRef == "" || result.Context.ObjectsVerified != 1 || result.Context.VerificationRef == "" {
+			if result.Context == nil || result.Context.DecodedRef == "" || result.Context.EmbeddingsRef == "" {
 				t.Fatalf("lost upstream refs: %+v", result.Context)
 			}
 			if failCandidate {

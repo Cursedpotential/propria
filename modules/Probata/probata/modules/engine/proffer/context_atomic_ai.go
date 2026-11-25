@@ -9,7 +9,8 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// contextAtomicAIWorkflow preserves decoded records and search publication before optional candidate enrichment.
+// contextAtomicAIWorkflow preserves decoded records, topic chunks and their embeddings before optional candidate enrichment.
+// The search-collection publication and readback stages were removed 2026-11-25 (that store is dead, owner 2026-11-24).
 // Inputs: registered immutable source, explicit bounds and enclosing package finisher. Outputs: actual refs and separate stage outcomes.
 // Effects: sequential named Activities only; choose through the version marker so recorded legacy histories keep their commands.
 func contextAtomicAIWorkflow(ctx workflow.Context, in WorkflowInput, registered ContextSourceRegistrationResult, summary *ContextSummary, limits ContextResourceBounds, finish func(string, string) (WorkflowResult, error)) (WorkflowResult, error) {
@@ -58,27 +59,6 @@ func contextAtomicAIWorkflow(ctx workflow.Context, in WorkflowInput, registered 
 		request.EmbeddingsRef, summary.EmbeddingsRef = embedded.BundleRef, embedded.BundleRef
 		summary.EmbeddingModelID, summary.EmbeddingCalls = embedded.ModelID, embedded.ModelCalls
 	}
-	if embedErr == nil {
-		summary.Status = "publishing"
-		published, publishErr := step(contextPublishActivityName, "published")
-		if publishErr != nil {
-			failures = append(failures, "publication_failed")
-		} else {
-			request.PublicationRef, summary.PublicationRef = published.BundleRef, published.BundleRef
-			summary.ObjectsWritten = published.ObjectsWritten
-			summary.Status = "verifying"
-			verified, verifyErr := step(contextVerifyActivityName, "verified")
-			if verifyErr != nil {
-				failures = append(failures, "publication_readback_failed")
-			} else {
-				summary.VerificationRef, summary.ObjectsVerified = verified.BundleRef, verified.ObjectsVerified
-				if published.ObjectsWritten != summary.Chunks || verified.ObjectsVerified != summary.Chunks {
-					failures = append(failures, "publication_count_mismatch")
-				}
-			}
-		}
-	}
-	// Enrichment never supplies prerequisites to the already-published immutable search objects.
 	summary.Status = "enriching"
 	candidates, candidateErr := step(contextCandidatesActivityName, "candidates")
 	if candidateErr != nil {

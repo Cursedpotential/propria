@@ -96,7 +96,7 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 			if c.ActorSubjectUID != input.ActorSubjectUID || c.SourceVersionRef != "registered-version" || c.Human.Chunks != 2 || c.Human.Pending != pending || c.Human.ExtractedRef == "" || c.Human.ChunkManifestRef == "" {
 				t.Fatalf("native outcome lost: %+v", c)
 			}
-			if c.Package != nil || c.PreparedRef != "" || c.WorkProductsRef != "" || c.PublicationRef != "" || c.VerificationRef != "" || result.AIContent != nil {
+			if c.Package != nil || c.PreparedRef != "" || c.WorkProductsRef != "" || c.EmbeddingsRef != "" || result.AIContent != nil {
 				t.Fatal("human output populated AI fields")
 			}
 			if (pending == 0 && (c.Status != "complete" || result.Status != StatusSuccess)) || (pending > 0 && (c.Status != "partial" || c.Reason != "native_records_pending")) {

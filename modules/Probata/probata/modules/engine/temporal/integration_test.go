@@ -81,18 +81,8 @@ func registerRealActivities(t *testing.T, env *testsuite.TestWorkflowEnvironment
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.ProposeFirstPartyContext)})
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.ResolveContextParticipants)})
-	// The conversation-chunk Activities live on the Python worker; a run with nothing to chunk gets empty answers.
-	// commit_call_log is likewise optional and has no call record to commit here.
+	// commit_call_log is optional and has no call record to commit here.
 	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	env.RegisterActivityWithOptions(func(context.Context, proffer.ChunkThreadsRequest) (proffer.ChunkThreadsResult, error) {
-		return proffer.ChunkThreadsResult{}, nil
-	}, activity.RegisterOptions{Name: proffer.ChunkContextThreadsActivityName})
-	env.RegisterActivityWithOptions(func(context.Context, proffer.PublishChunksRequest) (proffer.PublishChunksResult, error) {
-		return proffer.PublishChunksResult{}, nil
-	}, activity.RegisterOptions{Name: proffer.PublishContextChunksActivityName})
-	env.RegisterActivityWithOptions(func(context.Context, proffer.PublishCallLogFilesRequest) (proffer.PublishCallLogFilesResult, error) {
-		return proffer.PublishCallLogFilesResult{}, nil
-	}, activity.RegisterOptions{Name: proffer.PublishCallLogFilesActivityName})
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.CommitCallLog)})
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.MatchMessageOccurrences)})
 	// Preserve the historical parser/preview scenarios; dedicated placement tests enforce new-history admission.

@@ -12,21 +12,19 @@ import (
 )
 
 const (
-	aiContentChangeID                      = "proffer-ai-conversation-content-v1"
-	aiContentVersion                       = workflow.Version(1)
-	aiContentBoundsChangeID                = "proffer-ai-content-bounds-v2"
-	aiContentProviderRetryChangeID         = "proffer-ai-provider-cooldown-v1"
-	aiContentBundleHashChangeID            = "proffer-ai-content-bundle-sha256-v1"
-	aiContentNativeSourceChangeID          = "proffer-ai-native-source-only-v1"
-	aiContentMaxRecords                    = 1024
-	aiContentMaxChunks                     = 256
-	aiContentMaxModelCalls                 = 512
-	AIPrepareContentActivityName           = "ai_prepare_content_activity"
-	AIExtractWorkProductsActivityName      = "ai_extract_work_products_activity"
-	AIExtractCandidatesActivityName        = "ai_extract_candidates_activity"
-	AIEmbedContentActivityName             = "ai_embed_content_activity"
-	AIPublishContentActivityName           = "ai_publish_content_activity"
-	AIVerifyContentPublicationActivityName = "ai_verify_content_publication_activity"
+	aiContentChangeID                 = "proffer-ai-conversation-content-v1"
+	aiContentVersion                  = workflow.Version(1)
+	aiContentBoundsChangeID           = "proffer-ai-content-bounds-v2"
+	aiContentProviderRetryChangeID    = "proffer-ai-provider-cooldown-v1"
+	aiContentBundleHashChangeID       = "proffer-ai-content-bundle-sha256-v1"
+	aiContentNativeSourceChangeID     = "proffer-ai-native-source-only-v1"
+	aiContentMaxRecords               = 1024
+	aiContentMaxChunks                = 256
+	aiContentMaxModelCalls            = 512
+	AIPrepareContentActivityName      = "ai_prepare_content_activity"
+	AIExtractWorkProductsActivityName = "ai_extract_work_products_activity"
+	AIExtractCandidatesActivityName   = "ai_extract_candidates_activity"
+	AIEmbedContentActivityName        = "ai_embed_content_activity"
 )
 
 // AIContentRequest pins one bounded AI-content operation to its verified source generation.
@@ -50,7 +48,6 @@ type AIContentRequest struct {
 	WorkProductsRef        Ref     `json:"work_products_ref,omitempty"`
 	CandidatesRef          Ref     `json:"candidates_ref,omitempty"`
 	EmbeddingsRef          Ref     `json:"embeddings_ref,omitempty"`
-	PublicationRef         Ref     `json:"publication_ref,omitempty"`
 	MaxRecords             int     `json:"max_records,omitempty"`
 	MaxTextBytes           int     `json:"max_text_bytes,omitempty"`
 	MaxChunks              int     `json:"max_chunks,omitempty"`
@@ -80,8 +77,6 @@ type AIContentResult struct {
 	Candidates             int     `json:"candidates"`
 	WorkProducts           int     `json:"work_products"`
 	ModelCalls             int     `json:"model_calls"`
-	ObjectsWritten         int     `json:"objects_written"`
-	ObjectsVerified        int     `json:"objects_verified"`
 	ModelID                string  `json:"model_id"`
 	Method                 string  `json:"method"`
 }
@@ -94,14 +89,10 @@ type AIContentSummary struct {
 	WorkProductsRef     Ref     `json:"work_products_ref"`
 	CandidatesRef       Ref     `json:"candidates_ref"`
 	EmbeddingsRef       Ref     `json:"embeddings_ref"`
-	PublicationRef      Ref     `json:"publication_ref"`
-	VerificationRef     Ref     `json:"verification_ref"`
 	PreparedSHA256      string  `json:"prepared_sha256,omitempty"`
 	WorkProductsSHA256  string  `json:"work_products_sha256,omitempty"`
 	CandidatesSHA256    string  `json:"candidates_sha256,omitempty"`
 	EmbeddingsSHA256    string  `json:"embeddings_sha256,omitempty"`
-	PublicationSHA256   string  `json:"publication_sha256,omitempty"`
-	VerificationSHA256  string  `json:"verification_sha256,omitempty"`
 	SourceObjectID      string  `json:"source_object_id,omitempty"`
 	SourceSHA256        string  `json:"source_sha256,omitempty"`
 	VersionID           *string `json:"version_id,omitempty"`
@@ -140,7 +131,7 @@ func (out AIContentResult) validate(req AIContentRequest, stage string, requireB
 			return fmt.Errorf("AI content %s changed the prepared source pin", stage)
 		}
 	}
-	if out.Conversations < 0 || out.Records < 0 || out.Records > req.MaxRecords || out.Chunks < 0 || out.Chunks > req.MaxChunks || out.Candidates < 0 || out.ModelCalls < 0 || out.ModelCalls > req.MaxModelCalls || out.ObjectsWritten < 0 || out.ObjectsWritten > req.MaxChunks || out.ObjectsVerified < 0 || out.ObjectsVerified > req.MaxChunks {
+	if out.Conversations < 0 || out.Records < 0 || out.Records > req.MaxRecords || out.Chunks < 0 || out.Chunks > req.MaxChunks || out.Candidates < 0 || out.ModelCalls < 0 || out.ModelCalls > req.MaxModelCalls {
 		return fmt.Errorf("AI content %s returned out-of-bounds counts", stage)
 	}
 	return nil
@@ -158,17 +149,18 @@ func sameAIVersionID(a, b *string) bool {
 	return *a == *b
 }
 
-// execAIContent schedules separate prepare, extraction, embedding, publication and readback Activities.
+// execAIContent schedules separate prepare, extraction and embedding Activities.
 // Inputs: this run's exact normalized generation and verification receipt. Outputs: retained result references.
-// Effects: Python workers persist scoped derived bundles and additive conversation-chunk search objects.
+// Effects: Python workers persist scoped derived bundles. The search-collection publication and readback stages were
+// removed 2026-11-25 (that store is dead, owner 2026-11-24); the embedding bundle stays retained for SurrealDB.
 // Choose after verified AI applicability; it replaces the per-record context-search publisher entirely.
 func (r *run) execAIContent(ctx workflow.Context, generation, verification Ref) (*AIContentSummary, error) {
 	return r.execAIContentWithSource(ctx, generation, verification, "")
 }
 
-// execAIContentWithSource runs the six bounded Activities directly on a retained native export.
-// Inputs: either verified generation pins or the retained original object ID. Outputs: six bundle references.
-// Effects: Python workers persist derived bundles and chunk search projections. Choose the original form
+// execAIContentWithSource runs the four bounded Activities directly on a retained native export.
+// Inputs: either verified generation pins or the retained original object ID. Outputs: four bundle references.
+// Effects: Python workers persist derived bundles. Choose the original form
 // only for the version-gated native AI route before parser selection.
 func (r *run) execAIContentWithSource(ctx workflow.Context, generation, verification, original Ref) (*AIContentSummary, error) {
 	req := AIContentRequest{
@@ -197,8 +189,6 @@ func (r *run) execAIContentWithSource(ctx workflow.Context, generation, verifica
 		{AIExtractWorkProductsActivityName, "work_products"},
 		{AIExtractCandidatesActivityName, "candidates"},
 		{AIEmbedContentActivityName, "embedded"},
-		{AIPublishContentActivityName, "published"},
-		{AIVerifyContentPublicationActivityName, "verified"},
 	}
 	for _, step := range steps {
 		id := stagegraph.StageID(step.name)
@@ -216,14 +206,8 @@ func (r *run) execAIContentWithSource(ctx workflow.Context, generation, verifica
 		if err == nil && step.stage == "prepared" && (out.Conversations < 1 || out.Chunks < 1) {
 			err = fmt.Errorf("AI content preparation returned no conversation chunks")
 		}
-		if err == nil && (step.stage == "embedded" || step.stage == "published" || step.stage == "verified") && out.Chunks != summary.Chunks {
+		if err == nil && step.stage == "embedded" && out.Chunks != summary.Chunks {
 			err = fmt.Errorf("AI content %s changed the prepared chunk count", step.stage)
-		}
-		if err == nil && step.stage == "published" && out.ObjectsWritten != summary.Chunks {
-			err = fmt.Errorf("AI content publication did not account for every chunk")
-		}
-		if err == nil && step.stage == "verified" && out.ObjectsVerified != summary.Chunks {
-			err = fmt.Errorf("AI content readback did not verify every chunk")
 		}
 		if err != nil {
 			r.results = append(r.results, StageResult{Stage: id, Status: StatusFailed, Reason: err.Error()})
@@ -266,13 +250,6 @@ func (r *run) execAIContentWithSource(ctx workflow.Context, generation, verifica
 			req.EmbeddingsRef = out.BundleRef
 			summary.EmbeddingsRef = out.BundleRef
 			summary.EmbeddingsSHA256 = out.BundleSHA256
-		case "published":
-			req.PublicationRef = out.BundleRef
-			summary.PublicationRef = out.BundleRef
-			summary.PublicationSHA256 = out.BundleSHA256
-		case "verified":
-			summary.VerificationRef = out.BundleRef
-			summary.VerificationSHA256 = out.BundleSHA256
 		}
 	}
 	return summary, nil

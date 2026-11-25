@@ -435,7 +435,7 @@ func runBatchItem(ctx workflow.Context, in BatchInput, item *BatchItem) {
 			}
 			// Re-running a batch to retry its failed items must not start a
 			// second run of an item still running or waiting in Review: that
-			// would write a second copy to Weaviate and a second preview.
+			// would write a second copy and a second preview.
 			// Histories recorded before this marker replay unchanged.
 			// Byline: Claude Code · Opus 5.5 · 2026-10-02
 			if state.Available && !state.Terminal &&

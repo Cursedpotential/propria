@@ -42,7 +42,7 @@ func testManifest() Manifest {
 		},
 		Destinations: []DestinationPlan{
 			{Destination: DestinationNeo4jGraph, Selected: true, OperationCount: 19, SnapshotDigest: strings.Repeat("f", 64)},
-			{Destination: DestinationWeaviateContext, Selected: true, OperationCount: 17, SnapshotDigest: digest},
+			{Destination: DestinationContextIndex, Selected: true, OperationCount: 17, SnapshotDigest: digest},
 		},
 	}
 	for _, table := range LogicalContentTables {

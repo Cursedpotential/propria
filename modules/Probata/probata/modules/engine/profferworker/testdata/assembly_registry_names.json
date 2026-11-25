@@ -633,14 +633,6 @@
   },
   {
     "kind": "workflow",
-    "name": "proffer_conversation_chunks_backfill_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "proffer_conversation_chunks_removal_workflow"
-  },
-  {
-    "kind": "workflow",
     "name": "proffer_source_integrity_workflow"
   },
   {
@@ -662,10 +654,6 @@
   {
     "kind": "workflow",
     "name": "SourceReadPreviewWorkflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "SuperIndexCycleWorkflow"
   },
   {
     "kind": "workflow",

@@ -19,8 +19,8 @@ import (
 
 // TestDocumentActualPythonStages checks Go/JSON/Python stage compatibility with installed Chonkie and NIM.
 // Inputs: explicitly enabled server-side runner; outputs: real stage references and counts.
-// Effects: synthetic retained files and paid provider calls only when opted in. The runner uses a test publication sink.
-// This SDK integration does not claim production Temporal polling or a live Weaviate write.
+// Effects: synthetic retained files and paid provider calls only when opted in.
+// This SDK integration does not claim production Temporal polling.
 func TestDocumentActualPythonStages(t *testing.T) {
 	runner := os.Getenv("NARRATIVE_STAGE_RUNNER")
 	if runner == "" {
@@ -70,8 +70,8 @@ func TestDocumentActualPythonStages(t *testing.T) {
 	if err := env.GetWorkflowResult(&result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Context.Status != "complete" || result.Context.ObjectsVerified != result.Context.Chunks || result.Context.Chunks < 1 || result.Context.EmbeddingModelID != "nvidia/nemotron-3-embed-1b" {
+	if result.Context.Status != "complete" || result.Context.EmbeddingsRef == "" || result.Context.Chunks < 1 || result.Context.EmbeddingModelID != "nvidia/nemotron-3-embed-1b" {
 		t.Fatalf("actual stage integration incomplete: %+v", result.Context)
 	}
-	t.Logf("real Chonkie/NIM stage integration: chunks=%d written=%d verified=%d model=%s; SDK orchestration and test publication sink", result.Context.Chunks, result.Context.ObjectsWritten, result.Context.ObjectsVerified, result.Context.EmbeddingModelID)
+	t.Logf("real Chonkie/NIM stage integration: chunks=%d model=%s; SDK orchestration", result.Context.Chunks, result.Context.EmbeddingModelID)
 }

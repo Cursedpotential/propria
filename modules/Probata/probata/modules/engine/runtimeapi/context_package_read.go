@@ -153,7 +153,7 @@ func (h *ContextSourceHTTPHandler) packageContent(w http.ResponseWriter, r *http
 		previewError(w, 422, errors.New("unknown package section"))
 		return
 	}
-	refs := []string{status.PreparedRef, status.WorkProductsRef, status.CandidatesRef, status.EmbeddingsRef, status.PublicationRef, status.VerificationRef}
+	refs := []string{status.PreparedRef, status.WorkProductsRef, status.CandidatesRef, status.EmbeddingsRef}
 	counts := map[string]int{}
 	available := map[string]bool{}
 	rows := []any{}

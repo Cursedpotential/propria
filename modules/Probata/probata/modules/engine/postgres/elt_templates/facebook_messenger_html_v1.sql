@@ -2,7 +2,7 @@
 -- facebook_messenger_html_v1: one thread file (message_N.html) of a Facebook "Download your information"
 -- export, read with the DuckDB webbed extension (parse_html + XPath). One row per message block, oldest
 -- first, in the SMS native_fields shape the SMS routes and facebook_messenger_json_v1 emit, so the generic
--- normalizer, participant resolution, the Weaviate-first stage and the first-party split treat it alike.
+-- normalizer, participant resolution and the first-party split treat it alike.
 --
 -- Two export layouts are read by the same XPath (class tests are token-exact):
 --   2024: div._a6-g > div._2ph_._a6-h (sender) + div._2ph_._a6-p (body) + div._3-94._a6-o (timestamp)

@@ -27,22 +27,15 @@ func documentResumeFixture(missing int) DocumentContextResumeInput {
 			in.Prior.DecodedRef = r.BundleRef
 		case 2:
 			in.Prior.PreparedRef, in.Prior.Chunks = r.BundleRef, r.Chunks
-		case 3:
-			in.Prior.EmbeddingsRef = r.BundleRef
-		case 4:
-			in.Prior.PublicationRef, in.Prior.SearchStatus = r.BundleRef, "verification_pending"
 		}
-	}
-	if missing == 4 {
-		in.Prior.SearchStatus = "publication_partial_or_unknown"
 	}
 	return in
 }
 
 // documentResumeReceipt supplies complete bounded synthetic receipts for workflow scheduling assertions.
-// Inputs: stage. Outputs: reference-only receipt. Effects: none; no claims of real embedding or publication.
+// Inputs: stage. Outputs: reference-only receipt. Effects: none; no claims of real embedding.
 func documentResumeReceipt(stage string) DocumentContextReceipt {
-	return DocumentContextReceipt{ContractVersion: DocumentContextContract, Stage: stage, Status: "complete", BundleRef: "file:///fixture/" + stage + ".json", BodyRef: "file:///fixture/body.txt", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "recorded-model", ModelCalls: 1, ChunkerID: "recorded-chonkie", ObjectsWritten: 2, ObjectsVerified: 2}
+	return DocumentContextReceipt{ContractVersion: DocumentContextContract, Stage: stage, Status: "complete", BundleRef: "file:///fixture/" + stage + ".json", BodyRef: "file:///fixture/body.txt", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "recorded-model", ModelCalls: 1, ChunkerID: "recorded-chonkie"}
 }
 
 // TestDocumentResumeSuffix proves completed stages are never called and original generation pins survive.
@@ -77,7 +70,7 @@ func TestDocumentResumeSuffix(t *testing.T) {
 				if len(called) != 0 || result.Context.Status != "partial" || result.Context.Reason != in.Prior.Reason || result.Context.SearchStatus != in.Prior.SearchStatus {
 					t.Fatalf("unknown outcome retried or lost: %v %+v", called, result.Context)
 				}
-			} else if !reflect.DeepEqual(called, documentStages[missing:]) || result.Context.Status != "complete" || result.Context.SearchStatus != "verified" || result.Context.Reason != "" {
+			} else if !reflect.DeepEqual(called, documentStages[missing:]) || result.Context.Status != "complete" || result.Context.SearchStatus != "not_searchable" || result.Context.Reason != "" {
 				t.Fatalf("wrong suffix or terminal result: %v %+v", called, result.Context)
 			}
 		})
@@ -119,11 +112,11 @@ func TestDocumentResumeRejectsAlteredPrefix(t *testing.T) {
 		func(in *DocumentContextResumeInput) { in.Completed[0].Stage = "decoded" },
 		func(in *DocumentContextResumeInput) { in.Request.SourceVersionID = "replacement" },
 		func(in *DocumentContextResumeInput) { in.Prior.PreparedRef = "different" },
-		func(in *DocumentContextResumeInput) { in.Prior.VerificationRef = "unconfirmed" },
-		func(in *DocumentContextResumeInput) { in.Completed[3].Vectors = 0 },
+		func(in *DocumentContextResumeInput) { in.Prior.EmbeddingsRef = "unconfirmed" },
+		func(in *DocumentContextResumeInput) { in.Completed[2].ChunkerID = "" },
 		func(in *DocumentContextResumeInput) { in.Request.MaxChunks = 0 },
 	} {
-		in := documentResumeFixture(5)
+		in := documentResumeFixture(3)
 		mutate(&in)
 		if in.Validate() == nil {
 			t.Fatal("accepted changed document receipt graph")

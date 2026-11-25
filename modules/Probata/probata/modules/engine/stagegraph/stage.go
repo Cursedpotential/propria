@@ -153,8 +153,7 @@ const DeriveSMSThreads StageID = "derive_sms_threads_activity"
 
 // The first-party context import (D04, DF-02/DF-03/DF-04): a verified message
 // generation becomes working.* spine rows and first-party context threads, on
-// the owner's extract -> confirm -> commit order (2026-09-26) and after the
-// Weaviate-first search stage. Propose runs before the preview and writes no
+// the owner's extract -> confirm -> commit order (2026-09-26). Propose runs before the preview and writes no
 // working.* row; confirm and both commits run only after the owner's preview
 // decision and before seal_generation, so a refused commit blocks the seal.
 // They are optional for the same replay reason as PublishContextSearch, and a
@@ -167,8 +166,7 @@ const DeriveSMSThreads StageID = "derive_sms_threads_activity"
 // identifier the generation states against registry.entity_alias_current
 // once, and both publish_context_search_activity and the propose / confirm /
 // commit stages read that one recorded resolution (ref
-// "participant_resolution"), so the disclosure tier in Weaviate and in
-// PostgreSQL is the same answer.
+// "participant_resolution"), so every disclosure tier is the same answer.
 const (
 	ResolveContextParticipants     StageID = "resolve_context_participants_activity"
 	ProposeFirstPartyContext       StageID = "propose_first_party_context_activity"
@@ -198,8 +196,7 @@ const CommitCallLog StageID = "commit_call_log_activity"
 
 // MatchMessageOccurrences (owner 2026-10-02: "both Facebook exports, deduped")
 // finds the generation's messages another source version already committed,
-// before the Weaviate-first stage, so neither search nor commit makes a second
-// copy. Byline: Claude Code · Opus 5.5 · 2026-10-02
+// before the commit, so the commit makes no second copy. Byline: Claude Code · Opus 5.5 · 2026-10-02
 const MatchMessageOccurrences StageID = "match_message_occurrences_activity"
 
 // AutoApprovalActor is the decided_by value of every automatic approval.

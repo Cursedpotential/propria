@@ -9,7 +9,7 @@ import (
 
 const DocumentContextResumeWorkflowName = "document_context_resume_workflow_v1"
 
-var documentStages = []string{"retained", "decoded", "prepared", "embedded", "published", "verified"}
+var documentStages = []string{"retained", "decoded", "prepared", "embedded"}
 
 // DocumentContextResumeInput carries a completed run's authoritative request and receipt prefix.
 // Inputs: server-read Temporal history and result, never caller-supplied source replacements.
@@ -39,7 +39,7 @@ func (in DocumentContextResumeInput) Validate() error {
 		!isDocumentContextFormat(r.SourceFormat) || in.Prior.ActorSubjectUID == "" ||
 		in.Prior.SourceVersionRef != r.SourceVersionID || in.Prior.Status != "partial" ||
 		len(in.Completed) >= len(stages) || r.RetainedRef != "" || r.DecodedRef != "" ||
-		r.PreparedRef != "" || r.EmbeddingsRef != "" || r.PublicationRef != "" || r.ScanTagRef != "" || r.SplitRef != "" || r.GenerationRef != "" || r.ChunkerID != "" {
+		r.PreparedRef != "" || r.EmbeddingsRef != "" || r.ScanTagRef != "" || r.SplitRef != "" || r.GenerationRef != "" || r.ChunkerID != "" {
 		return errors.New("document continuation requires the original bounded terminal partial")
 	}
 	if r.PipelineRecipe != "" && (r.SourceWorkflowID == "" || r.SourceWorkflowID != r.WorkflowID || in.Prior.SourceWorkflowID != r.SourceWorkflowID || in.Prior.PipelineRecipe != r.PipelineRecipe) {
@@ -61,7 +61,7 @@ func (in DocumentContextResumeInput) Validate() error {
 		return errors.New("document continuation requires the original resolved bounds")
 	}
 	chunks := 0
-	refs := map[string]string{"retained": in.Prior.RetainedRef, "decoded": in.Prior.DecodedRef, "scan_tag": in.Prior.ScanTagRef, "split": in.Prior.SplitRef, "prepared": in.Prior.PreparedRef, "embedded": in.Prior.EmbeddingsRef, "published": in.Prior.PublicationRef, "verified": in.Prior.VerificationRef}
+	refs := map[string]string{"retained": in.Prior.RetainedRef, "decoded": in.Prior.DecodedRef, "scan_tag": in.Prior.ScanTagRef, "split": in.Prior.SplitRef, "prepared": in.Prior.PreparedRef, "embedded": in.Prior.EmbeddingsRef}
 	for i, stage := range stages {
 		if i >= len(in.Completed) {
 			if refs[stage] != "" {
@@ -97,7 +97,7 @@ func (in DocumentContextResumeInput) Validate() error {
 
 // ResumeBlockReason identifies uncertain operations without claiming that a retry is exactly once.
 // Inputs: a validated partial receipt prefix. Outputs: a stable recovery reason or empty string.
-// Effects: none; choose before dispatch until provider checkpoints and publication target pins exist.
+// Effects: none; choose before dispatch until provider checkpoints exist.
 func (in DocumentContextResumeInput) ResumeBlockReason() string {
 	stages, _, err := DocumentContextPipeline(in.Request.PipelineRecipe)
 	if err != nil || len(in.Completed) >= len(stages) {
@@ -110,15 +110,13 @@ func (in DocumentContextResumeInput) ResumeBlockReason() string {
 		if in.Request.PipelineRecipe == "" {
 			return "document_provider_outcome_unknown"
 		}
-	case "published":
-		return "document_publication_target_unpinned"
 	}
 	return ""
 }
 
 // DocumentContextResumeWorkflow continues an exact document generation without registration or extraction retry.
-// Inputs: history-derived original request and successful receipt prefix. Outputs: retained partial or verified result.
-// Effects: missing bounded document Activities only; uncertain provider/publication attempts dispatch nothing.
+// Inputs: history-derived original request and successful receipt prefix. Outputs: retained partial or complete result.
+// Effects: missing bounded document Activities only; uncertain provider attempts dispatch nothing.
 func DocumentContextResumeWorkflow(ctx workflow.Context, in DocumentContextResumeInput) (WorkflowResult, error) {
 	if err := in.Validate(); err != nil {
 		return WorkflowResult{}, err

@@ -5,7 +5,7 @@
 // completed before the call-log stage existed (owner 2026-10-02: back-fill the
 // call logs already imported). It re-uses that run's own references (source
 // version, normalized generation, participant resolution and approved preview),
-// so nothing is parsed, normalized or published to Weaviate a second time; the
+// so nothing is parsed, normalized or published a second time; the
 // Activity's own gate still requires the approved decision on that run's
 // preview of that generation.
 package proffer

@@ -13,7 +13,7 @@ import (
 
 // buildHumanContext composes native human bundles (framing and DuckDB extraction) using existing configured transports.
 // Inputs: platform metadata/DuckDB pool, worker scratch root and object-store configuration.
-// Outputs: the Frame and Extract Activities. Search publication is not a worker concern: Weaviate is retired for the Go engine.
+// Outputs: the Frame and Extract Activities. Search publication is not a worker concern.
 // Effects: reads existing credential configuration only; no source reads, database queries, schema creation or model calls.
 // Choose for registered native human sources rather than legacy normalized SQL, retained originals or AI packages.
 func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Stores) (*humancontext.Activities, error) {

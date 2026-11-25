@@ -6,8 +6,8 @@
 //
 // Who calls what (parent ruling 2026-10-02): resolve_context_participants_activity
 // (the first-party context import lane) calls LoadOwner and ResolveParticipants
-// once per run and records the Resolution in its receipt; the Weaviate-first
-// publish and the first-party commit both read it back with
+// once per run and records the Resolution in its receipt; the first-party
+// commit reads it back with
 // LoadParticipantResolution and never re-resolve.
 //
 // Byline: Claude Code · Opus 5.5 · 2026-10-02

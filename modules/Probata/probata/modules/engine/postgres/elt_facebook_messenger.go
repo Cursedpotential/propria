@@ -5,8 +5,8 @@
 // information" export and does nothing more: one MESSAGE row per entry of
 // messages[], oldest first, in the same native_fields shape the SMS routes
 // emit (record_kind, body, sender, recipients, participants, occurred_at,
-// attachments), so the generic normalizer, participant resolution, the
-// Weaviate-first stage and the first-party split treat it exactly like an SMS.
+// attachments), so the generic normalizer, participant resolution and the
+// first-party split treat it exactly like an SMS.
 //
 // Attachments are plain files beside the thread file in the export (no base64
 // to decode). Each is linked by its locator under the source's configured

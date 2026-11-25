@@ -20,21 +20,17 @@ func registerAIContentMocks(env *testsuite.TestWorkflowEnvironment, badStage str
 	for _, step := range []struct{ name, stage string }{
 		{AIPrepareContentActivityName, "prepared"}, {AIExtractCandidatesActivityName, "candidates"},
 		{AIExtractWorkProductsActivityName, "work_products"},
-		{AIEmbedContentActivityName, "embedded"}, {AIPublishContentActivityName, "published"},
-		{AIVerifyContentPublicationActivityName, "verified"},
+		{AIEmbedContentActivityName, "embedded"},
 	} {
 		stage := step.stage
 		env.RegisterActivityWithOptions(func(_ context.Context, req AIContentRequest) (AIContentResult, error) {
 			if stage != "prepared" && req.PreparedRef == "" {
 				return AIContentResult{}, fmt.Errorf("missing prepared reference")
 			}
-			if (stage == "published" || stage == "verified") && (req.CandidatesRef == "" || req.EmbeddingsRef == "") {
-				return AIContentResult{}, fmt.Errorf("missing extraction/embed references")
+			if stage == "embedded" && req.CandidatesRef == "" {
+				return AIContentResult{}, fmt.Errorf("missing extraction reference")
 			}
-			if stage == "verified" && req.PublicationRef == "" {
-				return AIContentResult{}, fmt.Errorf("missing publication reference")
-			}
-			out := AIContentResult{RequestID: req.RequestID, OperatingMode: req.OperatingMode, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID, Stage: stage, BundleRef: Ref("file:///retained/" + stage + ".json"), SourceVersionID: req.SourceVersionID, NormalizedGenerationID: req.NormalizedGenerationID, VerificationID: req.VerificationID, Conversations: 8, Records: 132, Chunks: 24, Candidates: 7, ObjectsWritten: 24, ObjectsVerified: 24}
+			out := AIContentResult{RequestID: req.RequestID, OperatingMode: req.OperatingMode, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID, Stage: stage, BundleRef: Ref("file:///retained/" + stage + ".json"), SourceVersionID: req.SourceVersionID, NormalizedGenerationID: req.NormalizedGenerationID, VerificationID: req.VerificationID, Conversations: 8, Records: 132, Chunks: 24, Candidates: 7}
 			if stage == badStage {
 				out.NormalizedGenerationID = "wrong-generation"
 			}
@@ -47,7 +43,7 @@ func registerAIContentMocks(env *testsuite.TestWorkflowEnvironment, badStage str
 // Inputs: verified AI applicability, legacy replay marker, and malformed stage receipts. Outputs: assertions.
 // Effects: mocked Temporal history only. Choose as regression protection against AI per-message publication.
 func TestAIContentPathReplacesPerMessageSearchAndRejectsDrift(t *testing.T) {
-	for _, bad := range []string{"", "prepared", "work_products", "candidates", "embedded", "published", "verified", "legacy"} {
+	for _, bad := range []string{"", "prepared", "work_products", "candidates", "embedded", "legacy"} {
 		t.Run("stage-"+bad, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
@@ -67,7 +63,7 @@ func TestAIContentPathReplacesPerMessageSearchAndRejectsDrift(t *testing.T) {
 				}
 				return
 			}
-			if order.contains(ChunkContextThreadsActivityName) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
+			if order.contains(string(stagegraph.CommitFirstPartyMessages)) {
 				t.Fatalf("AI entered message pipeline: %v", order.snapshot())
 			}
 			if bad != "" {
@@ -80,7 +76,7 @@ func TestAIContentPathReplacesPerMessageSearchAndRejectsDrift(t *testing.T) {
 				t.Fatal(err)
 			}
 			prior := -1
-			for _, name := range []string{AIPrepareContentActivityName, AIExtractWorkProductsActivityName, AIExtractCandidatesActivityName, AIEmbedContentActivityName, AIPublishContentActivityName, AIVerifyContentPublicationActivityName, string(stagegraph.PublishPreview)} {
+			for _, name := range []string{AIPrepareContentActivityName, AIExtractWorkProductsActivityName, AIExtractCandidatesActivityName, AIEmbedContentActivityName, string(stagegraph.PublishPreview)} {
 				at := order.indexOf(name)
 				if at <= prior {
 					t.Fatalf("stage order %v", order.snapshot())
@@ -91,8 +87,8 @@ func TestAIContentPathReplacesPerMessageSearchAndRejectsDrift(t *testing.T) {
 			if err := env.GetWorkflowResult(&result); err != nil {
 				t.Fatal(err)
 			}
-			if result.AIContent == nil || result.AIContent.Chunks != 24 || result.AIContent.Candidates != 7 || result.AIContent.VerificationRef == "" {
-				t.Fatalf("missing verified content result: %+v", result.AIContent)
+			if result.AIContent == nil || result.AIContent.Chunks != 24 || result.AIContent.Candidates != 7 || result.AIContent.EmbeddingsRef == "" {
+				t.Fatalf("missing embedded content result: %+v", result.AIContent)
 			}
 		})
 	}

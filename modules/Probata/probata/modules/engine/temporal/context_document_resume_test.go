@@ -30,7 +30,7 @@ func resumeHistoryRecipeFixture(t *testing.T, missing int, recipe string) (proff
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary := proffer.ContextSummary{ActorSubjectUID: "owner", SourceVersionRef: r.SourceVersionID, ReceiptRef: "registration", Status: "partial", Reason: "document_" + stages[missing] + "_failed", SearchStatus: "verification_pending"}
+	summary := proffer.ContextSummary{ActorSubjectUID: "owner", SourceVersionRef: r.SourceVersionID, ReceiptRef: "registration", Status: "partial", Reason: "document_" + stages[missing] + "_failed", SearchStatus: "not_searchable"}
 	if recipe != "" {
 		r.PipelineRecipe, r.SourceWorkflowID = recipe, r.WorkflowID
 		summary.PipelineRecipe, summary.SourceWorkflowID = recipe, r.WorkflowID
@@ -48,7 +48,7 @@ func resumeHistoryRecipeFixture(t *testing.T, missing int, recipe string) (proff
 		if i == missing {
 			break
 		}
-		receipt := proffer.DocumentContextReceipt{ContractVersion: proffer.DocumentContextContract, Stage: stages[i], Status: "complete", BundleRef: "file:///fixture/" + stages[i] + ".json", BodyRef: "file:///fixture/body.raw", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "recorded-model", ModelCalls: 1, ChunkerID: "recorded-chonkie", ObjectsWritten: 2, ObjectsVerified: 2}
+		receipt := proffer.DocumentContextReceipt{ContractVersion: proffer.DocumentContextContract, Stage: stages[i], Status: "complete", BundleRef: "file:///fixture/" + stages[i] + ".json", BodyRef: "file:///fixture/body.raw", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "recorded-model", ModelCalls: 1, ChunkerID: "recorded-chonkie"}
 		if recipe != "" {
 			receipt.PipelineRecipe, receipt.SourceWorkflowID, receipt.GenerationRef = recipe, r.SourceWorkflowID, "file:///fixture/generation"
 		}
@@ -70,8 +70,6 @@ func resumeHistoryRecipeFixture(t *testing.T, missing int, recipe string) (proff
 			r.PreparedRef, summary.PreparedRef, summary.Chunks = receipt.BundleRef, receipt.BundleRef, receipt.Chunks
 		case "embedded":
 			r.EmbeddingsRef, summary.EmbeddingsRef = receipt.BundleRef, receipt.BundleRef
-		case "published":
-			r.PublicationRef, summary.PublicationRef = receipt.BundleRef, receipt.BundleRef
 		case "scan_tag":
 			r.ScanTagRef, summary.ScanTagRef = receipt.BundleRef, receipt.BundleRef
 		case "split":
@@ -81,16 +79,16 @@ func resumeHistoryRecipeFixture(t *testing.T, missing int, recipe string) (proff
 	return base, summary, events
 }
 
-// TestDocumentV2HistoryPins preserves the eight-stage graph and rejects changed generation requests.
+// TestDocumentV2HistoryPins preserves the six-stage graph and rejects changed generation requests.
 // Inputs: reference-only recorded v2 history. Outputs: exact original recipe/prefix or error.
 // Effects: none; no inferred upgrade of legacy receipts.
 func TestDocumentV2HistoryPins(t *testing.T) {
-	base, summary, events := resumeHistoryRecipeFixture(t, 7, proffer.DocumentContextV2Recipe)
+	base, summary, events := resumeHistoryRecipeFixture(t, 5, proffer.DocumentContextV2Recipe)
 	in, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, summary, events)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(in.Completed) != 7 || in.Request.PipelineRecipe != proffer.DocumentContextV2Recipe || in.Request.SourceWorkflowID != base.WorkflowID || in.Request.GenerationRef != "" || in.Completed[2].Stage != "scan_tag" || in.Completed[3].Stage != "split" {
+	if len(in.Completed) != 5 || in.Request.PipelineRecipe != proffer.DocumentContextV2Recipe || in.Request.SourceWorkflowID != base.WorkflowID || in.Request.GenerationRef != "" || in.Completed[2].Stage != "scan_tag" || in.Completed[3].Stage != "split" {
 		t.Fatalf("lost immutable v2 prefix: %+v", in)
 	}
 	var request proffer.DocumentContextRequest
@@ -105,12 +103,12 @@ func TestDocumentV2HistoryPins(t *testing.T) {
 // TestDocumentResumeHistoryPins rejects source replacement, missing receipts and wrong execution pins.
 // Inputs: recorded Temporal event fixtures. Outputs: exact prefix or error. Effects: none.
 func TestDocumentResumeHistoryPins(t *testing.T) {
-	base, summary, events := resumeHistoryFixture(t, 5)
+	base, summary, events := resumeHistoryRecipeFixture(t, 4, proffer.DocumentContextV2Recipe)
 	in, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, summary, events)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(in.Completed) != 5 || in.Request.RequestID != base.RequestID || in.Request.ProviderVersionID != base.ProviderVersionID || in.ResumeBlockReason() != "" {
+	if len(in.Completed) != 4 || in.Request.RequestID != base.RequestID || in.Request.ProviderVersionID != base.ProviderVersionID || in.ResumeBlockReason() != "" {
 		t.Fatalf("lost exact prefix: %+v", in)
 	}
 	for _, mutate := range []func(*proffer.ContextSummary, []*historypb.HistoryEvent){
@@ -126,7 +124,7 @@ func TestDocumentResumeHistoryPins(t *testing.T) {
 			e[4].GetActivityTaskScheduledEventAttributes().Input, _ = converter.GetDefaultDataConverter().ToPayloads(r)
 		},
 	} {
-		_, s, e := resumeHistoryFixture(t, 5)
+		_, s, e := resumeHistoryRecipeFixture(t, 4, proffer.DocumentContextV2Recipe)
 		mutate(&s, e)
 		if _, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, s, e); err == nil {
 			t.Fatal("accepted altered history")
@@ -137,11 +135,11 @@ func TestDocumentResumeHistoryPins(t *testing.T) {
 	}
 }
 
-// TestDocumentResumeHistoryChain reuses the inherited prefix after a verification continuation also fails.
+// TestDocumentResumeHistoryChain reuses the inherited prefix after a chunking continuation also fails.
 // Inputs: original and continuation start/schedule histories. Outputs: unchanged original generation and new parent.
 // Effects: protobuf conversion only; no Activity dispatch or providers.
 func TestDocumentResumeHistoryChain(t *testing.T) {
-	base, summary, events := resumeHistoryFixture(t, 5)
+	base, summary, events := resumeHistoryRecipeFixture(t, 4, proffer.DocumentContextV2Recipe)
 	previous, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, summary, events)
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +234,7 @@ func (c *documentClient) ExecuteWorkflow(_ context.Context, options client.Start
 // Inputs: fake Temporal service containing recorded history. Outputs: deterministic ID and reject-duplicate policy.
 // Effects: recorded client calls only, never live workflow execution.
 func TestDocumentResumeStarterDeduplicatesParent(t *testing.T) {
-	base, summary, events := resumeHistoryFixture(t, 5)
+	base, summary, events := resumeHistoryFixture(t, 1)
 	c := &documentClient{summary: summary, events: events, owner: "owner"}
 	s, _ := NewContextStarter(c, "proffer-v1")
 	a, err := s.ResumeDocument(context.Background(), "owner", base.WorkflowID, base.TemporalRunID, base.SourceVersionID)
@@ -256,10 +254,10 @@ func TestDocumentResumeStarterDeduplicatesParent(t *testing.T) {
 	if _, err = s.ResumeDocument(context.Background(), "owner", base.WorkflowID, base.TemporalRunID, "replacement"); err == nil || len(c.starts) != 2 {
 		t.Fatal("replacement source started")
 	}
-	for _, missing := range []int{2, 3, 4} {
+	for _, missing := range []int{2, 3} {
 		_, c.summary, c.events = resumeHistoryFixture(t, missing)
 		if _, err = s.ResumeDocument(context.Background(), "owner", base.WorkflowID, base.TemporalRunID, base.SourceVersionID); err == nil || len(c.starts) != 2 {
-			t.Fatal("uncertain provider/publication repeated")
+			t.Fatal("uncertain provider attempt repeated")
 		}
 	}
 }
@@ -278,7 +276,7 @@ func TestDocumentColdMetadataUsesOriginalStart(t *testing.T) {
 	if summary.SourceWorkflowID != "context-source:original" || summary.Title != in.DocumentTitle || summary.SourceRef != string(in.SourceRef) || summary.GenerationRef != "" {
 		t.Fatalf("metadata drift: %+v", summary)
 	}
-	base, prior, events := resumeHistoryFixture(t, 5)
+	base, prior, events := resumeHistoryFixture(t, 1)
 	resume, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, prior, events)
 	if err != nil {
 		t.Fatal(err)

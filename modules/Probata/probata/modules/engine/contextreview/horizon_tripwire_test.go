@@ -18,7 +18,7 @@ var hindsightOnlyNames = []string{
 }
 
 // hindsightReaders is every file allowed to name those relations. A new
-// reader — a Weaviate or SurrealDB projection, an agent tool, a report — must
+// reader — a SurrealDB projection, an agent tool, a report — must
 // be added here deliberately, after its own horizon pre-filter is in place.
 // AGENTS.md "WHY THIS EXISTS": a leak is silent; this tripwire makes it loud.
 var hindsightReaders = map[string]bool{

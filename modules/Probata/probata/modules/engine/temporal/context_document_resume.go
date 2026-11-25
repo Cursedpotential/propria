@@ -163,8 +163,6 @@ func documentResumeFromHistory(workflowID, runID string, prior proffer.ContextSu
 					expected.PreparedRef = receipt.BundleRef
 				case "embedded":
 					expected.EmbeddingsRef = receipt.BundleRef
-				case "published":
-					expected.PublicationRef = receipt.BundleRef
 				case "scan_tag":
 					expected.ScanTagRef = receipt.BundleRef
 				case "split":

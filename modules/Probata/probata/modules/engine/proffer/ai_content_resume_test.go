@@ -25,7 +25,7 @@ func aiResumeFixture() AIContentResumeInput {
 		VerificationID:         "33333333-3333-4333-8333-333333333333"}
 }
 
-// TestAIContentResumeReusesVerifiedPinsAndVersionedBounds verifies six independent stages without reacquisition.
+// TestAIContentResumeReusesVerifiedPinsAndVersionedBounds verifies four independent stages without reacquisition.
 // Inputs: synthetic receipts at both supported limit versions. Outputs: final pinned summary.
 // Effects: test workflow history only; choose to protect resumed source identity and legacy replay limits.
 func TestAIContentResumeReusesVerifiedPinsAndVersionedBounds(t *testing.T) {
@@ -44,7 +44,6 @@ func TestAIContentResumeReusesVerifiedPinsAndVersionedBounds(t *testing.T) {
 			for _, step := range []struct{ name, stage string }{
 				{AIPrepareContentActivityName, "prepared"}, {AIExtractWorkProductsActivityName, "work_products"},
 				{AIExtractCandidatesActivityName, "candidates"}, {AIEmbedContentActivityName, "embedded"},
-				{AIPublishContentActivityName, "published"}, {AIVerifyContentPublicationActivityName, "verified"},
 			} {
 				stage := step.stage
 				env.RegisterActivityWithOptions(func(_ context.Context, req AIContentRequest) (AIContentResult, error) {
@@ -59,22 +58,22 @@ func TestAIContentResumeReusesVerifiedPinsAndVersionedBounds(t *testing.T) {
 					return AIContentResult{RequestID: req.RequestID, OperatingMode: req.OperatingMode, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID,
 						SourceVersionID: req.SourceVersionID, NormalizedGenerationID: req.NormalizedGenerationID, VerificationID: req.VerificationID,
 						Stage: stage, BundleRef: Ref("file:///retained/" + stage + ".json"), Records: records, Conversations: 23,
-						Chunks: chunks, ObjectsWritten: chunks, ObjectsVerified: chunks, WorkProducts: 2, Candidates: 5}, nil
+						Chunks: chunks, WorkProducts: 2, Candidates: 5}, nil
 				}, activity.RegisterOptions{Name: step.name})
 			}
 			env.ExecuteWorkflow(AIContentResumeWorkflow, in)
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}
-			if fmt.Sprint(order) != "[prepared work_products candidates embedded published verified]" {
+			if fmt.Sprint(order) != "[prepared work_products candidates embedded]" {
 				t.Fatalf("unexpected content sequence %v", order)
 			}
 			var out AIContentSummary
-			if err := env.GetWorkflowResult(&out); err != nil || out.Chunks != chunks || out.VerificationRef == "" {
-				t.Fatalf("missing verified resume result: %+v %v", out, err)
+			if err := env.GetWorkflowResult(&out); err != nil || out.Chunks != chunks || out.EmbeddingsRef == "" {
+				t.Fatalf("missing embedded resume result: %+v %v", out, err)
 			}
 			state := queryOperation(t, env)
-			if state.OperatingMode != in.OperatingMode || !state.Terminal || state.Lifecycle != OperationCompleted || state.CurrentStage != "" || state.Wait != "" || len(state.ActiveStages) != 0 || state.CompletedStageCount != 6 {
+			if state.OperatingMode != in.OperatingMode || !state.Terminal || state.Lifecycle != OperationCompleted || state.CurrentStage != "" || state.Wait != "" || len(state.ActiveStages) != 0 || state.CompletedStageCount != 4 {
 				t.Fatalf("invalid completed resume state: %+v", state)
 			}
 		})

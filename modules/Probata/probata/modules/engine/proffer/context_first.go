@@ -24,8 +24,6 @@ const (
 	contextWorkProductsActivityName = "ai_context_extract_work_products_activity"
 	contextCandidatesActivityName   = "ai_context_extract_candidates_activity"
 	contextEmbedActivityName        = "ai_context_embed_activity"
-	contextPublishActivityName      = "ai_context_publish_activity"
-	contextVerifyActivityName       = "ai_context_verify_publication_activity"
 )
 
 // ContextSummary reports a registered context source and compact derivative references.
@@ -70,15 +68,11 @@ type ContextSummary struct {
 	WorkProductsRef           string                       `json:"work_products_ref,omitempty"`
 	CandidatesRef             string                       `json:"candidates_ref,omitempty"`
 	EmbeddingsRef             string                       `json:"embeddings_ref,omitempty"`
-	PublicationRef            string                       `json:"publication_ref,omitempty"`
-	VerificationRef           string                       `json:"verification_ref,omitempty"`
 	Conversations             int                          `json:"conversations,omitempty"`
 	Records                   int                          `json:"records,omitempty"`
 	Chunks                    int                          `json:"chunks,omitempty"`
 	WorkProducts              int                          `json:"work_products,omitempty"`
 	Candidates                int                          `json:"candidates,omitempty"`
-	ObjectsWritten            int                          `json:"objects_written,omitempty"`
-	ObjectsVerified           int                          `json:"objects_verified,omitempty"`
 	Operation                 string                       `json:"operation,omitempty"`
 	WorkflowID                string                       `json:"workflow_id,omitempty"`
 	RunID                     string                       `json:"run_id,omitempty"`
@@ -198,7 +192,6 @@ type aiContextRequest struct {
 	WorkProductsRef           string `json:"work_products_ref,omitempty"`
 	CandidatesRef             string `json:"candidates_ref,omitempty"`
 	EmbeddingsRef             string `json:"embeddings_ref,omitempty"`
-	PublicationRef            string `json:"publication_ref,omitempty"`
 	ContextResourceBounds
 }
 
@@ -212,8 +205,6 @@ type aiContextReceipt struct {
 	Chunks             int    `json:"chunks"`
 	WorkProducts       int    `json:"work_products"`
 	Candidates         int    `json:"candidates"`
-	ObjectsWritten     int    `json:"objects_written"`
-	ObjectsVerified    int    `json:"objects_verified"`
 	ModelID            string `json:"model_id,omitempty"`
 	ModelCalls         int    `json:"model_calls,omitempty"`
 	GroundedCandidates int    `json:"grounded_candidates,omitempty"`
@@ -228,7 +219,7 @@ type aiContextReceipt struct {
 func (r aiContextReceipt) validate(stage string, bounds ContextResourceBounds) error {
 	if r.ContractVersion != "ai-context-v1" || r.Stage != stage || r.BundleRef == "" || len(r.BundleRef) > 4096 ||
 		r.Records < 0 || r.Records > bounds.MaxRecords || r.Chunks < 0 || r.Chunks > bounds.MaxChunks ||
-		r.WorkProducts < 0 || r.Candidates < 0 || r.ObjectsWritten < 0 || r.ObjectsVerified < 0 || r.ModelCalls < 0 || (stage == "candidates" && r.ModelCalls > bounds.MaxModelCalls) || r.GroundedCandidates < 0 || r.TypedCandidates < 0 || r.HeldCandidates < 0 || r.RejectedCandidates < 0 || len(r.ModelID) > 512 {
+		r.WorkProducts < 0 || r.Candidates < 0 || r.ModelCalls < 0 || (stage == "candidates" && r.ModelCalls > bounds.MaxModelCalls) || r.GroundedCandidates < 0 || r.TypedCandidates < 0 || r.HeldCandidates < 0 || r.RejectedCandidates < 0 || len(r.ModelID) > 512 {
 		return fmt.Errorf("context %s returned an invalid bounded receipt", stage)
 	}
 	return nil
@@ -257,10 +248,10 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 		return WorkflowResult{}, fmt.Errorf("register context status query: %w", err)
 	}
 	finish := func(status, reason string) (WorkflowResult, error) {
-		// A partial enrichment/publication still retains all complete native outputs available.
+		// A partial enrichment still retains all complete native outputs available.
 		if summary.PreparedRef != "" && summary.WorkProductsRef != "" {
 			info := workflow.GetInfo(ctx)
-			request := ContextPackageRequest{RequestID: in.RequestID, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID, SourceRef: string(in.SourceRef), ProviderVersionID: in.ProviderVersionID, PackageRef: string(in.PackageRef), SourceFormat: in.DeclaredFormat, SourceVersionRef: summary.SourceVersionRef, RegistrationReceiptRef: summary.ReceiptRef, PreparedRef: summary.PreparedRef, WorkProductsRef: summary.WorkProductsRef, CandidatesRef: summary.CandidatesRef, EmbeddingsRef: summary.EmbeddingsRef, PublicationRef: summary.PublicationRef, VerificationRef: summary.VerificationRef, DecodedRef: summary.DecodedRef, HistoricalSourceVersionID: summary.HistoricalSourceVersionID, SourceSHA256: summary.SourceSHA256}
+			request := ContextPackageRequest{RequestID: in.RequestID, WorkflowID: info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID, SourceRef: string(in.SourceRef), ProviderVersionID: in.ProviderVersionID, PackageRef: string(in.PackageRef), SourceFormat: in.DeclaredFormat, SourceVersionRef: summary.SourceVersionRef, RegistrationReceiptRef: summary.ReceiptRef, PreparedRef: summary.PreparedRef, WorkProductsRef: summary.WorkProductsRef, CandidatesRef: summary.CandidatesRef, EmbeddingsRef: summary.EmbeddingsRef, DecodedRef: summary.DecodedRef, HistoricalSourceVersionID: summary.HistoricalSourceVersionID, SourceSHA256: summary.SourceSHA256}
 			options := workflow.ActivityOptions{StartToCloseTimeout: 20 * time.Minute, ScheduleToCloseTimeout: 30 * time.Minute, HeartbeatTimeout: time.Minute, WaitForCancellation: true, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}}
 			var packageResult ContextPackageResult
 			err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, options), "retain_ai_context_package_activity", request).Get(ctx, &packageResult)
@@ -406,26 +397,12 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 	if candidateErr != nil || embedErr != nil {
 		return finish("partial", "candidate_or_embedding_failed")
 	}
-	summary.Status = "publishing"
-	published, err := step(contextPublishActivityName, "published", request)
-	if err != nil {
-		return finish("partial", "publication_failed")
-	}
-	request.PublicationRef, summary.PublicationRef = published.BundleRef, published.BundleRef
-	summary.ObjectsWritten = published.ObjectsWritten
-	summary.Status = "verifying"
-	verified, err := step(contextVerifyActivityName, "verified", request)
-	if err != nil {
-		return finish("partial", "publication_readback_failed")
-	}
-	summary.VerificationRef, summary.ObjectsVerified = verified.BundleRef, verified.ObjectsVerified
-	if summary.ObjectsWritten != summary.Chunks || summary.ObjectsVerified != summary.Chunks {
-		return finish("partial", "publication_count_mismatch")
-	}
+	// The search-collection publication and readback stages were removed 2026-11-25 (that store is dead, owner
+	// 2026-11-24); the embedding bundle stays in the retained package.
 	if reviewErr != nil {
 		return finish("partial", "candidate_review_failed")
 	}
-	if published.Status == "partial_enrichment" || verified.Status == "partial_enrichment" {
+	if embedded.Status == "partial_enrichment" {
 		return finish("partial_enrichment", "optional_enrichment_unavailable")
 	}
 	return finish("complete", "")

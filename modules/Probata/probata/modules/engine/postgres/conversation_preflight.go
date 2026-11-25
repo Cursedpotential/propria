@@ -51,7 +51,7 @@ func (s *EntityExtractionStore) PreflightConversations(ctx context.Context, matt
 			return out, err
 		}
 		if ai {
-			out.Blockers = append(out.Blockers, ref.Label()+": AI chat content belongs to the Weaviate context/results lane; the human conversation extractor does not admit it and no PostgreSQL normalization is required")
+			out.Blockers = append(out.Blockers, ref.Label()+": AI chat content belongs to the AI context lane; the human conversation extractor does not admit it and no PostgreSQL normalization is required")
 			out.Targets = append(out.Targets, target)
 			continue
 		}
@@ -139,7 +139,7 @@ func (s *EntityExtractionStore) PreflightConversations(ctx context.Context, matt
 
 // aiConversationDeclaredFormat recognizes retained declared AI formats without guessing JSON.
 // Input: source_version.declared_format. Output: route discriminator; no effects.
-// Pick before generation lookup so AI content stays in its existing Weaviate lane.
+// Pick before generation lookup so AI content stays in its own AI context lane.
 func aiConversationDeclaredFormat(format string) bool {
 	format = strings.ToLower(strings.TrimSpace(format))
 	return contextsearch.IsAIChatFormat(format) || format == "chatgpt" || format == "claude" || sourceformat.CanonicalFormatID(format) == sourceformat.GeminiMarkdown

@@ -250,9 +250,9 @@ func lockParties(ctx context.Context, tx pgx.Tx, plan firstparty.Plan, conversat
 	return err
 }
 
-// MessageMatchStore implements activities.MessageMatchStore: the pre-publish
-// look-up that tells the Weaviate-first stage which messages already have a
-// working row (and search object) from another source.
+// MessageMatchStore implements activities.MessageMatchStore: the pre-commit
+// look-up that finds which messages already have a working row from another
+// source.
 type MessageMatchStore struct {
 	db  DB
 	now func() time.Time

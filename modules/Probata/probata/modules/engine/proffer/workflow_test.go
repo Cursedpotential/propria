@@ -219,9 +219,6 @@ func registerAllStages(env *testsuite.TestWorkflowEnvironment) {
 	}
 	env.RegisterActivityWithOptions(placeholderHandlerRecommendation, activity.RegisterOptions{Name: RecommendHandlerActivityName})
 	env.RegisterActivityWithOptions(placeholderHandlerValidation, activity.RegisterOptions{Name: ValidateHandlerSelectionActivityName})
-	// The conversation-chunk Activities live on the Python worker; here they take their no-thread, no-file body,
-	// and the tests that exercise them mock them with OnActivity. Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	registerContextChunkActivities(env)
 }
 
 func mockContextChunkSucceeds(env *testsuite.TestWorkflowEnvironment) {
@@ -353,7 +350,7 @@ func TestGoldenPathRunsEveryStageExactlyOnce(t *testing.T) {
 		t.Errorf("result.SourceVersionRef = %q, want the register_source stage's stub ref", result.SourceVersionRef)
 	}
 
-	// Every required stage plus the Weaviate-first stage and the first-party
+	// Every required stage plus the participant resolution and the first-party
 	// propose stage, which every new history schedules (the default propose
 	// body is not_applicable, so confirm/commit are skipped here).
 	// (Claude Code · Opus 5.5 · 2026-10-01).
@@ -1898,7 +1895,7 @@ func mockFirstPartyContextCollecting(env *testsuite.TestWorkflowEnvironment, req
 
 // TestFirstPartyContextIsProposedBeforeThePreviewAndCommittedAfterTheDecision
 // proves the D04 extract -> confirm -> commit order: propose after the
-// Weaviate-first stage and before the preview, then confirm, the spine commit
+// participant resolution and before the preview, then confirm, the spine commit
 // and the thread commit after the owner's decision and before the seal, each
 // handed only references -- including the explicit person ids.
 // Byline: Claude Code · Opus 5.5 · 2026-10-01

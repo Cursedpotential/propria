@@ -112,8 +112,6 @@ func documentV2ResumeFixture(missing int) DocumentContextResumeInput {
 			in.Prior.PreparedRef, in.Prior.Chunks = r.BundleRef, r.Chunks
 		case "embedded":
 			in.Prior.EmbeddingsRef = r.BundleRef
-		case "published":
-			in.Prior.PublicationRef = r.BundleRef
 		}
 	}
 	return in
@@ -121,7 +119,7 @@ func documentV2ResumeFixture(missing int) DocumentContextResumeInput {
 
 // TestDocumentV2ResumeRetainsRecipe skips successful scans and partitions without changing source provenance.
 // Inputs: each v2 terminal partial. Outputs: exact remaining stages or explicit zero-dispatch uncertain result.
-// Effects: SDK and fake Activities only; provider/publication blocks remain until producer proof.
+// Effects: SDK and fake Activities only; provider blocks remain until producer proof.
 func TestDocumentV2ResumeRetainsRecipe(t *testing.T) {
 	stages, descriptors, _ := DocumentContextPipeline(DocumentContextV2Recipe)
 	for missing := range stages {
@@ -160,7 +158,7 @@ func TestDocumentV2ResumeRetainsRecipe(t *testing.T) {
 			}
 		})
 	}
-	in := documentV2ResumeFixture(7)
+	in := documentV2ResumeFixture(5)
 	in.Completed[2].GenerationRef = "file:///replacement"
 	if in.Validate() == nil {
 		t.Fatal("changed recipe generation accepted")

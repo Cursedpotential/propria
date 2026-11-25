@@ -110,7 +110,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		}
 		seen[key] = true
 	}
-	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
+	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity"} {
 		if seen["activity:"+name] {
 			t.Fatalf("Python activity registered on Go queue: %s", name)
 		}

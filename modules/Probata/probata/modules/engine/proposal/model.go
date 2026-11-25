@@ -36,7 +36,6 @@ type Destination string
 const (
 	DestinationPostgresControl Destination = "postgres_control"
 	DestinationPostgresMessage Destination = "postgres_messages"
-	DestinationWeaviateContext Destination = "weaviate_context"
 	DestinationNeo4jGraph      Destination = "neo4j_graph"
 	DestinationContextIndex    Destination = "context_index"
 	DestinationSurrealDBManual Destination = "surrealdb_manual_projection"
@@ -48,7 +47,6 @@ const (
 var AutomaticDestinations = []Destination{
 	DestinationPostgresControl,
 	DestinationPostgresMessage,
-	DestinationWeaviateContext,
 	DestinationNeo4jGraph,
 	DestinationContextIndex,
 }

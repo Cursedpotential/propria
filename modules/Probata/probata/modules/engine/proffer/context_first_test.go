@@ -32,7 +32,6 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 	steps := []struct{ name, stage string }{
 		{contextPrepareActivityName, "prepared"}, {contextWorkProductsActivityName, "work_products"},
 		{contextCandidatesActivityName, "candidates"}, {contextEmbedActivityName, "embedded"},
-		{contextPublishActivityName, "published"}, {contextVerifyActivityName, "verified"},
 	}
 	for _, item := range steps {
 		step := item
@@ -47,7 +46,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 			if step.stage != "prepared" && step.stage != "work_products" && in.WorkProductsRef != "file:///private/work_products.json" {
 				t.Fatal("Activity lacks work-product predecessor")
 			}
-			return aiContextReceipt{ContractVersion: "ai-context-v1", Stage: step.stage, BundleRef: "file:///private/" + step.stage + ".json", Status: "complete", Records: 8, Conversations: 1, Chunks: 2, WorkProducts: 1, Candidates: 1, ObjectsWritten: 2, ObjectsVerified: 2}, nil
+			return aiContextReceipt{ContractVersion: "ai-context-v1", Stage: step.stage, BundleRef: "file:///private/" + step.stage + ".json", Status: "complete", Records: 8, Conversations: 1, Chunks: 2, WorkProducts: 1, Candidates: 1}, nil
 		}, activity.RegisterOptions{Name: step.name})
 	}
 	env.RegisterActivityWithOptions(func(_ context.Context, in ContextReviewRequest) (ContextReviewResult, error) {
@@ -59,7 +58,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 	}, activity.RegisterOptions{Name: "stage_ai_candidate_bundle_activity"})
 	env.RegisterActivityWithOptions(func(_ context.Context, in ContextPackageRequest) (ContextPackageResult, error) {
 		order = append(order, "retain_ai_context_package_activity")
-		if in.SourceVersionRef != "version" || in.PreparedRef != "file:///private/prepared.json" || in.WorkProductsRef != "file:///private/work_products.json" || in.VerificationRef != "file:///private/verified.json" {
+		if in.SourceVersionRef != "version" || in.PreparedRef != "file:///private/prepared.json" || in.WorkProductsRef != "file:///private/work_products.json" || in.EmbeddingsRef != "file:///private/embedded.json" {
 			t.Fatal("package lost actual source/complete bundle lineage")
 		}
 		return ContextPackageResult{Complete: true, ManifestRef: "b2://salem-data/unit/package-manifest.json?versionId=exact", ManifestSHA256: "actual", CatalogStatus: "pending"}, nil
@@ -79,7 +78,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 	if err := env.GetWorkflowResult(&result); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{contextRegisterActivityName, contextPrepareActivityName, contextWorkProductsActivityName, contextCandidatesActivityName, "stage_ai_candidate_bundle_activity", contextEmbedActivityName, contextPublishActivityName, contextVerifyActivityName, "retain_ai_context_package_activity", "catalog_ai_context_package_activity"}
+	want := []string{contextRegisterActivityName, contextPrepareActivityName, contextWorkProductsActivityName, contextCandidatesActivityName, "stage_ai_candidate_bundle_activity", contextEmbedActivityName, "retain_ai_context_package_activity", "catalog_ai_context_package_activity"}
 	if !reflect.DeepEqual(order, want) || result.Context == nil || result.Context.Status != "partial" || result.Context.Reason != "catalog_pending" || result.Context.Package == nil || result.Context.Records != 8 || result.Context.Review == nil || result.Context.Review.RunID != "review-run" || result.Context.Review.RequestDigest != "review-digest" || !reflect.DeepEqual(result.Context.Review.CandidateIDs, []string{"real-staged-id"}) || result.Context.ReviewSource == nil || result.Context.ReviewSource.SourceSHA256 != "verified-original-hash" || result.Context.ReviewSource.SourceObjectID != "" || result.Context.CandidateStage == nil || result.Context.CandidateStage.Status != "staged" || result.Context.CandidateStage.Staged != 1 {
 		t.Fatalf("unexpected context completion/sequence: %+v %v", result.Context, order)
 	}

@@ -5,12 +5,11 @@
 //	whose role_in_case is 'user') was a participant in the record, as sender
 //	or recipient; discovered when he was not.
 //
-// Every stage that writes a disclosure tier calls this package: the
-// Weaviate-first publish (activities/publish_context_search.go) and the
+// Every stage that writes a disclosure tier calls this package, today the
 // first-party context import. Participants are resolved ONCE per run, by
 // resolve_context_participants_activity, into a Resolution that both stages
 // read by reference, so an alias added between the two stages can never make
-// the Weaviate tier and the PostgreSQL tier disagree (parent ruling
+// two writers' tiers disagree (parent ruling
 // 2026-10-02).
 //
 // The package is pure. The registry reads and registry.norm_identifier live in

@@ -65,7 +65,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		sourcepreview.WorkflowName, proffer.PreviewAdmissionRepairWorkflowName, proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName, proffer.BatchWorkflowName, atomictool.WorkflowName, superindex.ContainerWorkflowName,
 		packageprocess.PackageProcessWorkflowName, packageprocess.MemberExtractWorkflowName, repairplan.WorkflowName,
-		contacts.WorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.IntakeUnitWorkflowName,
+		contacts.WorkflowName, dedupe.WorkflowName, superindex.IntakeUnitWorkflowName,
 		superindex.NativeChatGPTExportWorkflowName,
 		superindex.ContainerPlacementWorkflowName,
 		studioproposal.WorkflowName,           // S4, 2026-11-16
@@ -167,7 +167,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		t.Errorf("the SMS thread cutter is removed but %q is registered", stagegraph.DeriveSMSThreads)
 	}
 	if registered["publish_context_search_activity"] != 0 {
-		t.Errorf("the Weaviate search stage is removed but publish_context_search_activity is registered")
+		t.Errorf("the search-publish stage is removed but publish_context_search_activity is registered")
 	}
 	// The four first-party context stages (D04). Byline: Claude Code · Opus 5.5 · 2026-10-01
 	for _, id := range []stagegraph.StageID{
@@ -184,18 +184,6 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	}
 	if registered["run_n8n_flow_activity"] != 1 {
 		t.Errorf("generic n8n flow activity registered %d times", registered["run_n8n_flow_activity"])
-	}
-	// The conversation-chunk Activities run on the Python worker's queue (server/temporal/worker.py); the Go worker
-	// registers none of them, so the total above is unchanged and the Python worker alone polls them.
-	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	for _, name := range []string{
-		proffer.ChunkContextThreadsActivityName, proffer.PublishContextChunksActivityName, proffer.PublishCallLogFilesActivityName,
-		proffer.ListContextThreadsActivityName, proffer.EstimateContextChunksActivityName,
-		proffer.VerifyChunkCoverageActivityName, proffer.RemovePerMessageObjectsActivityName,
-	} {
-		if registered[name] != 0 {
-			t.Errorf("python-queue activity %q is registered on the Go worker %d times; it belongs to the Python worker", name, registered[name])
-		}
 	}
 	for name, count := range registered {
 		if count != 1 {

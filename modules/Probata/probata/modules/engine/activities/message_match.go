@@ -2,7 +2,7 @@
 //
 // match_message_occurrences_activity (owner 2026-10-02: "both Facebook
 // exports, deduped"; decision C, messages present in more than one source match
-// up). Before the Weaviate-first stage, it plans the generation exactly as the
+// up). Before the first-party commit, it plans the generation exactly as the
 // first-party proposal does and looks up which of its messages another source
 // version already committed (same platform, parties, sender, sent time to the
 // second and body hash). It records that list and writes nothing else: the

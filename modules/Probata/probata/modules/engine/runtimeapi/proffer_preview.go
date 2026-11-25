@@ -668,7 +668,7 @@ func (h *PreviewHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
 					return
 				}
 				if result.SourceKind == "ai_chat" {
-					previewError(w, http.StatusConflict, errors.New("AI chat processing uses the native Weaviate context workflow; no legacy parser, repair or approval decision was recorded"))
+					previewError(w, http.StatusConflict, errors.New("AI chat processing uses the native AI context workflow; no legacy parser, repair or approval decision was recorded"))
 					return
 				}
 			}

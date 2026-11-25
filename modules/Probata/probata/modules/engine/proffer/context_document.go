@@ -69,7 +69,6 @@ type DocumentContextRequest struct {
 	DecodedRef         string `json:"decoded_ref,omitempty"`
 	PreparedRef        string `json:"prepared_ref,omitempty"`
 	EmbeddingsRef      string `json:"embeddings_ref,omitempty"`
-	PublicationRef     string `json:"publication_ref,omitempty"`
 	ContextResourceBounds
 }
 
@@ -91,11 +90,9 @@ type DocumentContextReceipt struct {
 	Dimensions       int    `json:"dimensions,omitempty"`
 	ModelID          string `json:"model_id,omitempty"`
 	ModelCalls       int    `json:"model_calls,omitempty"`
-	ObjectsWritten   int    `json:"objects_written,omitempty"`
-	ObjectsVerified  int    `json:"objects_verified,omitempty"`
 }
 
-// validate rejects incomplete chunks, placeholder vectors and count-only publication claims.
+// validate rejects incomplete chunks and placeholder vectors.
 // Inputs: expected stage and limits. Outputs: error or nil. Effects: none.
 func (r DocumentContextReceipt) validate(stage string, limits ContextResourceBounds, chunks int) error {
 	if r.ContractVersion != DocumentContextContract || r.Stage != stage || r.Status != "complete" ||
@@ -116,19 +113,15 @@ func (r DocumentContextReceipt) validate(stage string, limits ContextResourceBou
 	if stage == "embedded" && (r.Chunks != chunks || r.Vectors != chunks || r.Dimensions != 2048 || r.ModelID == "") {
 		return errors.New("document embedding coverage or model differs")
 	}
-	if stage == "published" && (r.Chunks != chunks || r.ObjectsWritten != chunks) {
-		return errors.New("document publication coverage differs")
-	}
-	if stage == "verified" && (r.Chunks != chunks || r.ObjectsVerified != chunks) {
-		return errors.New("document publication readback differs")
-	}
 	return nil
 }
 
 // contextDocumentWorkflow owns every narrative processing transition through Temporal Activities.
 // Inputs: registered source and bounds. Outputs: stage references, truthful search state and receipt counts.
-// Effects: durable retention, Chonkie, provider embedding and existing document publication via Activities only.
-// Optional model enrichment cannot become a prerequisite for retained/searchable narrative context.
+// Effects: durable retention, Chonkie and provider embedding via Activities only. The search-collection publication
+// and readback stages were removed 2026-11-25 (that store is dead, owner 2026-11-24), so no document is searchable
+// until a SurrealDB search writer exists; SearchStatus says so.
+// Optional model enrichment cannot become a prerequisite for retained narrative context.
 func contextDocumentWorkflow(ctx workflow.Context, in WorkflowInput, registered ContextSourceRegistrationResult, summary *ContextSummary, limits ContextResourceBounds) (WorkflowResult, error) {
 	info := workflow.GetInfo(ctx)
 	attribution := in.DocumentAttribution
@@ -150,7 +143,7 @@ func contextDocumentWorkflow(ctx workflow.Context, in WorkflowInput, registered 
 // Effects: one bounded Activity per missing stage; resume attempts never automatically repeat provider calls.
 func runDocumentStages(ctx workflow.Context, request DocumentContextRequest, summary *ContextSummary, completed []DocumentContextReceipt, resume bool) (WorkflowResult, error) {
 	limits := request.ContextResourceBounds
-	summary.EnrichmentStatus, summary.SearchStatus = "not_run", "pending"
+	summary.EnrichmentStatus, summary.SearchStatus = "not_run", "not_searchable"
 	summary.Reason = ""
 	stages, descriptors, err := DocumentContextPipeline(request.PipelineRecipe)
 	if err != nil {
@@ -181,13 +174,6 @@ func runDocumentStages(ctx workflow.Context, request DocumentContextRequest, sum
 		}
 		if err != nil {
 			summary.Status, summary.Reason = "partial", "document_"+stage+"_failed"
-			summary.SearchStatus = "not_searchable"
-			if stage == "published" {
-				summary.SearchStatus = "publication_partial_or_unknown"
-			}
-			if summary.PublicationRef != "" {
-				summary.SearchStatus = "verification_pending"
-			}
 			return WorkflowResult{SourceVersionRef: Ref(summary.SourceVersionRef), Status: StatusNotApplicable, Context: summary}, nil
 		}
 		switch stage {
@@ -203,17 +189,13 @@ func runDocumentStages(ctx workflow.Context, request DocumentContextRequest, sum
 			request.PreparedRef, summary.PreparedRef, summary.Chunks, summary.ChunkerID = receipt.BundleRef, receipt.BundleRef, receipt.Chunks, receipt.ChunkerID
 		case "embedded":
 			request.EmbeddingsRef, summary.EmbeddingsRef, summary.EmbeddingModelID, summary.EmbeddingCalls = receipt.BundleRef, receipt.BundleRef, receipt.ModelID, receipt.ModelCalls
-		case "published":
-			request.PublicationRef, summary.PublicationRef, summary.ObjectsWritten = receipt.BundleRef, receipt.BundleRef, receipt.ObjectsWritten
-		case "verified":
-			summary.VerificationRef, summary.ObjectsVerified = receipt.BundleRef, receipt.ObjectsVerified
 		case "scan_tag":
 			request.ScanTagRef, summary.ScanTagRef = receipt.BundleRef, receipt.BundleRef
 		case "split":
 			request.SplitRef, summary.SplitRef = receipt.BundleRef, receipt.BundleRef
 		}
 	}
-	summary.Status, summary.SearchStatus = "complete", "verified"
+	summary.Status = "complete"
 	return WorkflowResult{SourceVersionRef: Ref(summary.SourceVersionRef), Status: StatusSuccess, Context: summary}, nil
 }
 
@@ -225,7 +207,7 @@ func DocumentContextPipeline(recipe string) ([]string, []stagegraph.Descriptor, 
 	case "":
 		return documentStages, stagegraph.DocumentContextStages, nil
 	case DocumentContextV2Recipe:
-		return []string{"retained", "decoded", "scan_tag", "split", "prepared", "embedded", "published", "verified"}, stagegraph.DocumentContextV2Stages, nil
+		return []string{"retained", "decoded", "scan_tag", "split", "prepared", "embedded"}, stagegraph.DocumentContextV2Stages, nil
 	default:
 		return nil, nil, errors.New("unsupported document pipeline recipe")
 	}

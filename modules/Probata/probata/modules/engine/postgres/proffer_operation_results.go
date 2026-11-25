@@ -15,7 +15,7 @@ import (
 
 // ResolveOperationResults routes exact source identity to its existing content store before resolving artifacts.
 // Inputs: opaque operation handle. Outputs: source-kind/store discriminator and truthful availability.
-// Effects: SELECT only. Human/other legacy generations use receipt pins; AI chats use native Weaviate references, never PG chat rows.
+// Effects: SELECT only. Human/other legacy generations use receipt pins; AI chats point at their original source, never PG chat rows.
 func (s *ProfferPreviewStore) ResolveOperationResults(ctx context.Context, handle string) (previewmodel.OperationResults, error) {
 	binding, err := s.Binding(ctx, handle)
 	if err != nil {
@@ -62,7 +62,7 @@ func (s *ProfferPreviewStore) ResolveOperationResults(ctx context.Context, handl
 }
 
 // aiOperationResults identifies only registered AI formats and refuses a guessed historical-to-native mapping.
-// Inputs: exact source binding and stored declared format. Outputs: Weaviate route with unqueried availability.
+// Inputs: exact source binding and stored declared format. Outputs: original-source route with unqueried availability.
 // Effects: none. Choose before any generation lookup; JSON filenames and generic message formats are not AI proof.
 func aiOperationResults(binding previewmodel.Binding, declaredFormat string) (previewmodel.OperationResults, bool) {
 	format := strings.ToLower(strings.TrimSpace(declaredFormat))
@@ -70,7 +70,7 @@ func aiOperationResults(binding previewmodel.Binding, declaredFormat string) (pr
 	if !nativeAI && !contextsearch.IsAIChatFormat(format) {
 		return previewmodel.OperationResults{}, false
 	}
-	return previewmodel.OperationResults{Status: "not_queried", ContentStore: "weaviate", SourceKind: "ai_chat", SourceRef: string(binding.SourceRef), SourceVersionID: binding.SourceVersionID, Reason: "AI chat content uses the native Weaviate context reader. This historical operation has no verified current index reference; inspect its original source or use context search. PostgreSQL chat generations are not applicable. No Weaviate availability check was performed."}, true
+	return previewmodel.OperationResults{Status: "not_queried", ContentStore: "source", SourceKind: "ai_chat", SourceRef: string(binding.SourceRef), SourceVersionID: binding.SourceVersionID, Reason: "AI chat content is read from its original source. This historical operation has no verified current index reference; inspect its original source. PostgreSQL chat generations are not applicable."}, true
 }
 
 // validateOperationResultLineage verifies source and generation membership for exact receipt pins.

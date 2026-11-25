@@ -40,7 +40,8 @@ const (
 	// Byline: Claude Code · Opus 5 · 2026-09-20
 	deriveStructuredTextChangeID = "proffer-derive-structured-text-route-v1"
 	deriveStructuredTextVersion  = workflow.Version(1)
-	// Weaviate-first publish before approval (PR-07, OD-06).
+	// Retired search-publish stage (PR-07, OD-06; removed 2026-10-31). The change ID is a recorded Temporal
+	// version marker and must keep its exact text for replay.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
 	contextSearchChangeID = "proffer-weaviate-first-context-search-v1"
 	contextSearchVersion  = workflow.Version(1)
@@ -49,8 +50,8 @@ const (
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
 	firstPartyContextChangeID = "proffer-first-party-context-import-v1"
 	firstPartyContextVersion  = workflow.Version(1)
-	// One participant resolution per run, before the Weaviate-first stage, read
-	// by it and by the first-party context stages (owner 2026-10-02).
+	// One participant resolution per run, read by the first-party context
+	// stages (owner 2026-10-02).
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	participantResolutionChangeID = "proffer-context-participant-resolution-v1"
 	participantResolutionVersion  = workflow.Version(1)
@@ -708,17 +709,10 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 		r.operation.ChunkReceiptRef = chunkReceiptRef
 	}
 
-	// Weaviate first (owner 2026-09-18 "IT ALL GOES TO WEAVIATE FIRST",
-	// 2026-09-26 extract -> searchable -> confirm -> commit; OD-06 answered
-	// 2026-10-01: MsgEvents20260918). Every verified generation becomes
-	// searchable before the preview, the owner's approval and the canonical
-	// seal/publish. A failure stops the run here, before any commit, with the
-	// stage's own reason. Histories recorded before this marker replay without
-	// it. Byline: Claude Code · Opus 5.5 · 2026-10-01
 	// Participant resolution (2026-10-02): every identifier the generation
 	// states is resolved against the registry once, and the recorded
-	// resolution is what the Weaviate-first stage and the first-party context
-	// stages apply, so both write the same disclosure tier. A generation with
+	// resolution is what the first-party context stages apply, so every
+	// writer uses the same disclosure tier. A generation with
 	// no message records settles not_applicable and passes no resolution.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	resolutionRefs := map[string]Ref{}
@@ -747,31 +741,25 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 	}
 
 	// Message match-up (owner 2026-10-02, decision C): find the messages
-	// another source version already committed, so the Weaviate-first stage
-	// skips them and the commit records them as further occurrences.
+	// another source version already committed, so the commit records them as
+	// further occurrences.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
-	var messageMatchRef Ref
 	if resolution := resolutionRefs["participant_resolution"]; resolution != "" &&
 		workflow.GetVersion(ctx, messageMatchChangeID, workflow.DefaultVersion, messageMatchVersion) != workflow.DefaultVersion {
-		matchRef, err := r.exec(ctx, stagegraph.MatchMessageOccurrences, in.DeclaredFormat, in.personRefs(map[string]Ref{
+		if _, err := r.exec(ctx, stagegraph.MatchMessageOccurrences, in.DeclaredFormat, in.personRefs(map[string]Ref{
 			"normalized_generation":   normalizedGenerationRef,
 			"normalized_verification": normalizedVerificationRef,
 			"participant_resolution":  resolution,
-		}))
-		if err != nil {
+		})); err != nil {
 			r.operation.Reason = err.Error()
 			return r.result(""), err
 		}
-		if r.lastStatus(stagegraph.MatchMessageOccurrences) == StatusSuccess {
-			messageMatchRef = matchRef
-		}
 	}
 
-	// Conversation chunks (owner 2026-10-02): Postgres holds every message and call; Weaviate holds only chunks and
-	// one entry per call-log file, published after the commit (below). On this path the Weaviate-first stage leaves
-	// messages and calls to it. Histories recorded before this marker replay unchanged.
-	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	chunksOn := workflow.GetVersion(ctx, contextChunksChangeID, workflow.DefaultVersion, contextChunksVersion) != workflow.DefaultVersion
+	// The conversation-chunk stage (chunks and call-log entries written to the search collection) was removed
+	// 2026-11-25: that store is dead (owner 2026-11-24) and vectors live in SurrealDB. The version marker is still read
+	// so histories recorded with it keep replaying their marker.
+	_ = workflow.GetVersion(ctx, contextChunksChangeID, workflow.DefaultVersion, contextChunksVersion)
 
 	// AI content has its own chunk/extraction path; the previous per-record publisher must never run on it.
 	// The version marker preserves recorded commands on replay. New AI histories use independent Python Activities.
@@ -784,7 +772,7 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 			return r.result(""), err
 		}
 	}
-	// The Weaviate-first search stage was removed 2026-10-31 (Weaviate is retired; data belongs in SurrealDB).
+	// The search-publish stage was removed 2026-10-31 (its store is dead; data belongs in SurrealDB).
 	// The version marker is still read so histories recorded with it keep replaying their marker.
 	_ = workflow.GetVersion(ctx, contextSearchChangeID, workflow.DefaultVersion, contextSearchVersion)
 
@@ -809,29 +797,6 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 			r.operation.Reason = err.Error()
 			return r.result(""), err
 		}
-	}
-
-	// Conversation chunks and call-log files, BEFORE the preview and the owner's decision (owner 2026-10-02:
-	// everything goes to Weaviate first, so it is searchable before review and before the Postgres commit). They are
-	// cut from this run's normalized generation, not from working.*: every id a chunk carries is a normalized record
-	// id, which the first-party import copies unchanged into working.message, so nothing is rewritten after the
-	// commit. Conversations are grouped as the import groups them, and a message the match-up found already held by an
-	// earlier source is left to that source's chunks. A rejected run leaves its chunks exactly as it leaves its other
-	// search objects (they carry ingest_run_id and the generation id; nothing marks or removes them today).
-	// A failure stops the run here, before the preview, with the Activity's own reason; every write is idempotent.
-	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	if chunksOn && contextChunkingInput == nil && !aiChatSource {
-		summary, err := r.execContextChunks(ctx, ContextChunksTarget{
-			SourceVersionID: string(r.sourceVersionRef), NormalizedGenerationID: string(normalizedGenerationRef),
-			ParticipantResolutionID: string(resolutionRefs["participant_resolution"]), MessageMatchesID: string(messageMatchRef),
-		})
-		if err != nil {
-			r.operation.Reason = err.Error()
-			return r.result(""), err
-		}
-		workflow.GetLogger(ctx).Info("conversation chunks published", "threads", summary.Threads, "chunks", summary.Chunks,
-			"stale_deleted", summary.StaleDeleted, "embed_requests", summary.EmbedRequests,
-			"call_files", summary.CallFiles, "calls", summary.Calls)
 	}
 
 	// The browser-facing preview is projected only after normalized validation

@@ -13,11 +13,11 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// TestDocumentContextStages verifies actual Temporal scheduling and rejects missing embeddings/readback.
+// TestDocumentContextStages verifies actual Temporal scheduling and rejects missing embeddings.
 // Inputs: synthetic reference-only stage responses. Outputs: ordered commands and truthful partial results.
 // Effects: SDK in-memory Activities; this does not claim deployed Chonkie/provider functionality.
 func TestDocumentContextStages(t *testing.T) {
-	for _, fail := range []string{"", "retained", "prepared", "embedded", "published", "verified", "vectors_missing", "readback_missing"} {
+	for _, fail := range []string{"", "retained", "prepared", "embedded", "vectors_missing"} {
 		t.Run("failure_"+fail, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
@@ -27,7 +27,7 @@ func TestDocumentContextStages(t *testing.T) {
 				order = append(order, "registered")
 				return ContextSourceRegistrationResult{SourceVersionRef: "source-version", ReceiptRef: "receipt", Status: "registered"}, nil
 			}, activity.RegisterOptions{Name: contextRegisterActivityName})
-			stages := []string{"retained", "decoded", "prepared", "embedded", "published", "verified"}
+			stages := []string{"retained", "decoded", "prepared", "embedded"}
 			for index, descriptor := range stagegraph.DocumentContextStages {
 				stage, name := stages[index], string(descriptor.ID)
 				env.RegisterActivityWithOptions(func(_ context.Context, in DocumentContextRequest) (DocumentContextReceipt, error) {
@@ -41,21 +41,12 @@ func TestDocumentContextStages(t *testing.T) {
 					if stage == "embedded" && in.PreparedRef == "" {
 						t.Fatal("embedding before chunks")
 					}
-					if stage == "published" && in.EmbeddingsRef == "" {
-						t.Fatal("publication before embeddings")
-					}
-					if stage == "verified" && in.PublicationRef == "" {
-						t.Fatal("verification before publication")
-					}
 					if fail == stage {
 						return DocumentContextReceipt{}, temporal.NewNonRetryableApplicationError("synthetic stage failure", "fixture", nil)
 					}
-					r := DocumentContextReceipt{ContractVersion: DocumentContextContract, Stage: stage, Status: "complete", BundleRef: "file:///fixture/" + stage + ".json", BodyRef: "file:///fixture/body.txt", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "fixture-nim", ModelCalls: 1, ChunkerID: "fixture-chonkie", ObjectsWritten: 2, ObjectsVerified: 2}
+					r := DocumentContextReceipt{ContractVersion: DocumentContextContract, Stage: stage, Status: "complete", BundleRef: "file:///fixture/" + stage + ".json", BodyRef: "file:///fixture/body.txt", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "fixture-nim", ModelCalls: 1, ChunkerID: "fixture-chonkie"}
 					if fail == "vectors_missing" && stage == "embedded" {
 						r.Vectors = 0
-					}
-					if fail == "readback_missing" && stage == "verified" {
-						r.ObjectsVerified = 1
 					}
 					return r, nil
 				}, activity.RegisterOptions{Name: name})
@@ -70,14 +61,11 @@ func TestDocumentContextStages(t *testing.T) {
 			}
 			if fail == "" {
 				want := append([]string{"registered"}, stages...)
-				if !reflect.DeepEqual(order, want) || result.Context.Status != "complete" || result.Context.SearchStatus != "verified" || result.Context.EmbeddingModelID != "fixture-nim" || result.Context.ChunkerID == "" || result.Context.BodyRef == "" {
+				if !reflect.DeepEqual(order, want) || result.Context.Status != "complete" || result.Context.SearchStatus != "not_searchable" || result.Context.EmbeddingModelID != "fixture-nim" || result.Context.ChunkerID == "" || result.Context.BodyRef == "" {
 					t.Fatalf("incomplete document: order=%v result=%+v", order, result.Context)
 				}
-			} else if result.Context.Status != "partial" || result.Context.SearchStatus == "verified" {
+			} else if result.Context.Status != "partial" || result.Context.SearchStatus != "not_searchable" {
 				t.Fatalf("false success: %+v", result.Context)
-			}
-			if fail == "published" && result.Context.SearchStatus != "publication_partial_or_unknown" {
-				t.Fatal("partial publication reported absent")
 			}
 			if fail != "retained" && result.Context.RetainedRef == "" {
 				t.Fatal("lost successful retained body on downstream failure")

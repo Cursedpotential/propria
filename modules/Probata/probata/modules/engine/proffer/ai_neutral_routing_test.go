@@ -15,13 +15,13 @@ import (
 // Effects: Temporal test history only. Choose alongside Activity/store tests; these synthetic flags are not source proof.
 func TestAINeutralRoutingUsesRecordedApplicabilityAndKeepsLegacyCommands(t *testing.T) {
 	for _, tc := range []struct {
-		name                           string
-		verifiedAI, legacy, wantChunks bool
-		declared                       string
+		name               string
+		verifiedAI, legacy bool
+		declared           string
 	}{
-		{"verified-AI-request-human", true, false, false, "smsbackuprestore_sms_xml"},
-		{"legacy-AI-commands", true, true, true, "chatgpt_official_json"},
-		{"request-AI-no-verified-AI", false, false, true, "chatgpt_official_json"},
+		{"verified-AI-request-human", true, false, "smsbackuprestore_sms_xml"},
+		{"legacy-AI-commands", true, true, "chatgpt_official_json"},
+		{"request-AI-no-verified-AI", false, false, "chatgpt_official_json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
@@ -47,13 +47,8 @@ func TestAINeutralRoutingUsesRecordedApplicabilityAndKeepsLegacyCommands(t *test
 			if err := env.GetWorkflowError(); err != nil {
 				t.Fatal(err)
 			}
-			for _, activity := range []string{ChunkContextThreadsActivityName, PublishCallLogFilesActivityName} {
-				if order.contains(activity) != tc.wantChunks {
-					t.Fatalf("%s commands=%v wantChunks=%v", activity, order.snapshot(), tc.wantChunks)
-				}
-			}
 			wantAIContent := tc.verifiedAI && !tc.legacy
-			if order.contains(AIVerifyContentPublicationActivityName) != wantAIContent || !order.contains(string(stagegraph.PublishPreview)) || order.contains(string(stagegraph.MatchMessageOccurrences)) || order.contains(string(stagegraph.ConfirmFirstPartyContext)) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
+			if order.contains(AIEmbedContentActivityName) != wantAIContent || !order.contains(string(stagegraph.PublishPreview)) || order.contains(string(stagegraph.MatchMessageOccurrences)) || order.contains(string(stagegraph.ConfirmFirstPartyContext)) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
 				t.Fatalf("AI flow commands=%v", order.snapshot())
 			}
 		})

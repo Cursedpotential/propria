@@ -20,8 +20,6 @@ type ContextPackageRequest struct {
 	WorkProductsRef           string `json:"work_products_ref"`
 	CandidatesRef             string `json:"candidates_ref,omitempty"`
 	EmbeddingsRef             string `json:"embeddings_ref,omitempty"`
-	PublicationRef            string `json:"publication_ref,omitempty"`
-	VerificationRef           string `json:"verification_ref,omitempty"`
 }
 
 // ContextPackageResult reports exact physical placement separately from catalog admission.
@@ -101,7 +99,7 @@ type ContextCandidateStage struct {
 
 // ContextCatalogRequest pins a verified physical package for the existing catalog functions.
 // Inputs: registered source request and immutable physical readback. Outputs: compact Activity coordinates.
-// Effects: none; choose after package retention, separately from Weaviate publication or graph approval.
+// Effects: none; choose after package retention, separately from graph approval.
 type ContextCatalogRequest struct {
 	Request ContextPackageRequest `json:"request"`
 	Package ContextPackageResult  `json:"package"`
