@@ -33,6 +33,7 @@ Byline: Claude Code · Opus 5.5 · 2026-11-23
 import hashlib
 import os
 import subprocess
+import time
 
 import pyarrow as pa
 from deltalake import DeltaTable
@@ -96,7 +97,7 @@ def load_inputs(con, work, src, prev, opts, log=print, dry=False):
                 f"FROM '{zfile}'")
     missing = [r[0] for r in con.execute(
         f"SELECT DISTINCT size FROM {src} WHERE size > 0 AND size NOT IN (SELECT size FROM q_zero)").fetchall()]
-    log(f"zero-hash reference ({basis}): {con.execute('SELECT count(*) FROM q_zero').fetchone()[0]} sizes; "
+    log(f"zero-hash reference ({basis}): {con.execute('SELECT count(*) FROM q_zero').fetchall()[0][0]} sizes; "
         f"computing {len(missing)} more (largest {max(missing) if missing else 0} bytes)")
     rows = list(zero_hashes(missing))
     if rows:
@@ -145,25 +146,35 @@ def stamp_sql(src):
 
 
 def stamp(con, src, out, log=print):
-    """Create table *out* = *src* with quality columns; refuse when the row count changed; print counts."""
+    """Create table *out* = *src* with quality columns; refuse when the row count changed; print counts and timings."""
+    t0 = time.monotonic()
     con.execute(f"CREATE OR REPLACE TABLE {out}_q AS {stamp_sql(src)}")
+    log(f"quality marks: {time.monotonic() - t0:.0f} s")
     # The one good copy of a damaged file without a surveyed twin: same file name and size, exactly one good content.
+    # Only the names and sizes of damaged files are looked up (tens of thousands), never the whole table grouped.
+    t0 = time.monotonic()
+    con.execute(f"""CREATE OR REPLACE TABLE q_damaged_names AS
+      SELECT DISTINCT regexp_extract("key", '[^/]+$') fname, size FROM {out}_q
+      WHERE copy_quality IN ('scrambled', 'zero_filled') AND good_copy_sha1 IS NULL""")
     con.execute(f"""CREATE OR REPLACE TABLE q_good_by_name AS
-      SELECT regexp_extract("key", '[^/]+$') fname, size, min(lower(sha1)) sha1 FROM {out}_q
-      WHERE (copy_quality IS NULL OR copy_quality = 'verified_good') AND sha1 IS NOT NULL AND size > 0
-      GROUP BY 1, 2 HAVING count(DISTINCT lower(sha1)) = 1""")
+      SELECT c.fname, c.size, min(c.sha1) sha1 FROM (
+        SELECT regexp_extract("key", '[^/]+$') fname, size, lower(sha1) sha1 FROM {out}_q
+        WHERE (copy_quality IS NULL OR copy_quality = 'verified_good') AND sha1 IS NOT NULL
+          AND size IN (SELECT DISTINCT size FROM q_damaged_names)) c
+      JOIN q_damaged_names d ON d.fname = c.fname AND d.size = c.size
+      GROUP BY 1, 2 HAVING count(DISTINCT c.sha1) = 1""")
     con.execute(f"""CREATE OR REPLACE TABLE {out} AS
-      SELECT t.* EXCLUDE (good_copy_sha1, quality_basis),
-             CASE WHEN t.good_copy_sha1 IS NULL AND g.sha1 IS NOT NULL AND t.copy_quality IN ('scrambled', 'zero_filled')
-                  THEN t.quality_basis || '; good copy by same file name and size' ELSE t.quality_basis END quality_basis,
-             CASE WHEN t.copy_quality IN ('scrambled', 'zero_filled') THEN coalesce(t.good_copy_sha1, g.sha1)
-                  ELSE t.good_copy_sha1 END good_copy_sha1
-      FROM {out}_q t LEFT JOIN q_good_by_name g
-        ON t.copy_quality IN ('scrambled', 'zero_filled') AND g.size = t.size
-       AND g.fname = regexp_extract(t."key", '[^/]+$')""")
+      SELECT t.* EXCLUDE (good_copy_sha1, quality_basis, fname),
+             CASE WHEN g.sha1 IS NOT NULL THEN t.quality_basis || '; good copy by same file name and size'
+                  ELSE t.quality_basis END quality_basis,
+             coalesce(t.good_copy_sha1, g.sha1) good_copy_sha1
+      FROM (SELECT *, CASE WHEN copy_quality IN ('scrambled', 'zero_filled') AND good_copy_sha1 IS NULL
+                           THEN regexp_extract("key", '[^/]+$') END fname FROM {out}_q) t
+      LEFT JOIN q_good_by_name g ON g.fname = t.fname AND g.size = t.size""")
     con.execute(f"DROP TABLE {out}_q")
-    a = con.execute(f"SELECT count(*) FROM {src}").fetchone()[0]
-    b = con.execute(f"SELECT count(*) FROM {out}").fetchone()[0]
+    log(f"good copies by file name and size: {time.monotonic() - t0:.0f} s")
+    a = con.execute(f"SELECT count(*) FROM {src}").fetchall()[0][0]
+    b = con.execute(f"SELECT count(*) FROM {out}").fetchall()[0][0]
     if a != b:
         raise SystemExit(f"quality stamp changed the row count {a} -> {b}; nothing written")
     for r in con.execute(f"SELECT copy_quality, count(*), count(good_copy_sha1) FROM {out} "
