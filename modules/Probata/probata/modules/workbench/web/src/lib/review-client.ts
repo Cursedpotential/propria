@@ -11,7 +11,13 @@ export type Relevance = "relevant" | "irrelevant" | "unmarked";
 export const METADATA_FIELDS = ["file_created_at", "device_timezone", "tz_source", "discovered_at", "source_type", "source_party", "device_holder", "device_id", "platform", "export_tool", "acquired_at", "acquisition_method", "identifier_person", "document_author", "document_date", "document_court", "document_type"] as const;
 export type MetadataField = typeof METADATA_FIELDS[number];
 export interface ProposedField { field: string; value: JsonValue; source: string; targets?: string[] }
-export interface MetadataProposal { file_key: string; revision: number; fields: ProposedField[] }
+export interface SMSMetadata {
+  counts?: { messages: number; conversations: number };
+  counts_source: string;
+  own_line?: string;
+  own_line_source: string;
+}
+export interface MetadataProposal { file_key: string; revision: number; fields: ProposedField[]; sms?: SMSMetadata }
 export interface PendingReview {
   file_key: string; batch_key?: string; path: string; pause: ReviewPause; revision: number;
   waiting_since: string; reminders_sent: number; proposal?: MetadataProposal; plan_ref?: string;

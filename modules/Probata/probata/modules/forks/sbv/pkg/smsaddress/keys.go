@@ -1,0 +1,71 @@
+// Package smsaddress groups SMS Backup & Restore records using the B0 address rule.
+package smsaddress
+
+import (
+	"sort"
+	"strings"
+)
+
+// Party normalizes one address as fn::sbr_party does. The raw address stays on the record.
+func Party(address string) string {
+	t := strings.ToLower(strings.TrimSpace(address))
+	if strings.Contains(t, "@") {
+		return t
+	}
+	var b strings.Builder
+	for _, r := range t {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	d := b.String()
+	switch {
+	case len(d) == 0:
+		return t
+	case len(d) == 10:
+		return "+1" + d
+	case len(d) == 11 && strings.HasPrefix(d, "1"):
+		return "+" + d
+	case strings.HasPrefix(t, "+"):
+		return "+" + d
+	}
+	return d
+}
+
+// JoinParties drops missing and own addresses, then sorts and joins distinct parties.
+func JoinParties(list []string, own []string) string {
+	ownSet := make(map[string]bool, len(own))
+	for _, line := range own {
+		ownSet[line] = true
+	}
+	seen := map[string]bool{}
+	parties := []string{}
+	for _, raw := range list {
+		if raw == "" || raw == "null" || raw == "insert-address-token" {
+			continue
+		}
+		p := Party(raw)
+		if ownSet[p] || seen[p] {
+			continue
+		}
+		seen[p] = true
+		parties = append(parties, p)
+	}
+	if len(parties) == 0 {
+		return "self"
+	}
+	sort.Strings(parties)
+	return strings.Join(parties, "~")
+}
+
+// ConversationKey uses the export's address or its MMS addrs, and preserves RCS chat addresses.
+func ConversationKey(address string, addrs []string, own []string) string {
+	a := strings.TrimSpace(address)
+	if strings.HasSuffix(strings.ToLower(a), "rcs.google.com") {
+		return strings.ToLower(a)
+	}
+	if a != "" && a != "null" && a != "insert-address-token" {
+		return JoinParties(strings.Split(a, "~"), own)
+	}
+	return JoinParties(addrs, own)
+}

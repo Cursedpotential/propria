@@ -10,7 +10,7 @@ import { newRequestKey, packageProcessParam } from "@/lib/intake-client";
 import {
   METADATA_FIELDS, ReviewError, decisionInResponse, readPendingReviews, readReviewDecision,
   retryStoredDecision, sendMetadataDecision, type DecisionView, type JsonValue, type MetadataCorrection,
-  type MetadataDecisionBody, type MetadataField, type ProposedField, type Relevance,
+  type MetadataDecisionBody, type MetadataField, type ProposedField, type Relevance, type SMSMetadata,
 } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
@@ -56,6 +56,21 @@ function sourceNote(source: string): string {
   return source;
 }
 function fieldLabel(field: string): string { return fieldNames[field as MetadataField] ?? field; }
+
+function SMSBackupFacts({ sms }: { sms: SMSMetadata }) {
+  return <dl className="space-y-2 text-sm" aria-label="SMS backup details">
+    <div>
+      <dt className="font-medium">Messages and conversations</dt>
+      <dd>{sms.counts ? `${sms.counts.messages.toLocaleString()} messages in ${sms.counts.conversations.toLocaleString()} conversations` : "Unavailable"}</dd>
+      <dd className="text-pw-text-muted">{sms.counts_source}</dd>
+    </div>
+    <div>
+      <dt className="font-medium">Phone’s own line</dt>
+      <dd>{sms.own_line ?? "Needs confirmation"}</dd>
+      <dd className="text-pw-text-muted">{sms.own_line_source}</dd>
+    </div>
+  </dl>;
+}
 
 /** Render JSON without collapsing null, empty text, false, zero or object structure.
  * Input: source JSON. Output: readable literal; effects: none. Pick for proposal and applied values.
@@ -294,6 +309,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
         <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>
         {file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}{file.member?.error && <p role="alert">{file.member.error}</p>}
         {stale && current?.pause === "P1" && <p role="alert">Metadata review changed. The package draft is retained.</p>}
+        {draft.file.review?.proposal?.sms && !applied && <SMSBackupFacts sms={draft.file.review.proposal.sms} />}
         {draft.file.review?.proposal && !applied && <div className="overflow-x-auto"><table className="w-full text-left text-sm" aria-label="Proposed file metadata">
           <thead><tr className="border-b border-pw-border-subtle"><th className="p-2">Field</th><th className="p-2">Proposed value / source</th><th className="p-2">Approve</th><th className="p-2">Correction</th></tr></thead>
           <tbody>{draft.file.review.proposal.fields.map(field => {

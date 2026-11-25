@@ -17,6 +17,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/lowcarbdev/sbv/pkg/parseonly"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 )
@@ -27,6 +28,10 @@ const (
 	BrainStagesEnv   = "PACKAGE_BRAIN_STAGES"
 	ReviewAPIURLEnv  = "PLATFORM_API_URL"
 )
+
+var messagingMetadataProposers = map[string]func(*Activities, context.Context, MetadataProposalRequest) MetadataProposal{
+	parseonly.FormatSMSBackupXML: (*Activities).proposeSMSMetadata,
+}
 
 // ObjectHeader answers a version-pinned HEAD; acquisition.LazyObjectClient and *s3.Client both satisfy it.
 type ObjectHeader interface {
@@ -118,6 +123,9 @@ const notProposedYet = "not proposed yet: the B4 labels Activity (D9) fills it; 
 func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposalRequest) (MetadataProposal, error) {
 	if strings.TrimSpace(in.FileKey) == "" || strings.TrimSpace(in.PackageID) == "" {
 		return MetadataProposal{}, temporal.NewNonRetryableApplicationError("file key and package required", "PackageProcessSelection", nil)
+	}
+	if propose := messagingMetadataProposers[in.DetectedFormat]; in.SourceType == "messaging" && propose != nil {
+		return propose(a, ctx, in), nil
 	}
 	null := json.RawMessage("null")
 	created, createdSource := null, "no B2 object pin for this member"

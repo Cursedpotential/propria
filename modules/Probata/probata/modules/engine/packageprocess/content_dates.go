@@ -116,33 +116,47 @@ type conversationAcc struct {
 // tailnet (the route the chunk plan reads; it serves draft generations), with a heartbeat per page when run as an
 // Activity. Nothing is written. Choose it only from ProposeFileMetadata for ai_chat files.
 func (a *Activities) readContentDates(ctx context.Context, in MetadataProposalRequest) (ContentDates, error) {
+	acc := newContentAccumulator()
+	if err := readMetadataRecords(ctx, a, in, acc.add); err != nil {
+		return ContentDates{}, err
+	}
+	dates := acc.result()
+	dates.Source = "the parsed records of generation " + in.GenerationID + ": each message's own create_time (occurred_at) and each " +
+		"conversation's create_time and update_time from its envelope; the file date is not used (Matt 2026-11-16 22:15)"
+	return dates, nil
+}
+
+// readMetadataRecords visits one exact draft generation in source order without retaining full records.
+func readMetadataRecords[T any](ctx context.Context, a *Activities, in MetadataProposalRequest, visit func(T)) error {
+	if a == nil {
+		return fmt.Errorf("the parsed records cannot be read: no worker settings")
+	}
 	base := strings.TrimRight(strings.TrimSpace(a.ReviewAPIURL), "/")
 	if base == "" {
-		return ContentDates{}, fmt.Errorf("the parsed records cannot be read: set %s on the Go worker", ReviewAPIURLEnv)
+		return fmt.Errorf("the parsed records cannot be read: set %s on the Go worker", ReviewAPIURLEnv)
 	}
 	if in.MatterID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
-		return ContentDates{}, fmt.Errorf("the file has no parsed generation pins (matter, occurrence, version, generation)")
+		return fmt.Errorf("the file has no parsed generation pins (matter, occurrence, version, generation)")
 	}
 	client := a.HTTP
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	acc := newContentAccumulator()
 	after := int64(-1)
 	for page := 0; ; page++ {
 		query := url.Values{"matter_id": {in.MatterID}, "occurrence_id": {in.OccurrenceID}, "version_id": {in.VersionID},
 			"generation_id": {in.GenerationID}, "after_ordinal": {strconv.FormatInt(after, 10)}, "limit": {strconv.Itoa(contentPageSize)}}
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/context/records?"+query.Encode(), nil)
 		if err != nil {
-			return ContentDates{}, fmt.Errorf("records URL is invalid: %w", err)
+			return fmt.Errorf("records URL is invalid: %w", err)
 		}
 		response, err := client.Do(request)
 		if err != nil {
-			return ContentDates{}, fmt.Errorf("Platform API unreachable for /context/records: %w", err)
+			return fmt.Errorf("Platform API unreachable for /context/records: %w", err)
 		}
 		var body struct {
-			Items            []contentRow `json:"items"`
-			NextAfterOrdinal *int64       `json:"next_after_ordinal"`
+			Items            []T    `json:"items"`
+			NextAfterOrdinal *int64 `json:"next_after_ordinal"`
 		}
 		status := response.StatusCode
 		if status >= 200 && status < 300 {
@@ -151,29 +165,26 @@ func (a *Activities) readContentDates(ctx context.Context, in MetadataProposalRe
 		_, _ = io.Copy(io.Discard, response.Body)
 		response.Body.Close()
 		if status < 200 || status >= 300 {
-			return ContentDates{}, fmt.Errorf("Platform API answered HTTP %d for /context/records", status)
+			return fmt.Errorf("Platform API answered HTTP %d for /context/records", status)
 		}
 		if err != nil {
-			return ContentDates{}, fmt.Errorf("/context/records answer is not a records page: %w", err)
+			return fmt.Errorf("/context/records answer is not a records page: %w", err)
 		}
 		for _, row := range body.Items {
-			acc.add(row)
+			visit(row)
 		}
 		if activity.IsActivity(ctx) {
-			activity.RecordHeartbeat(ctx, fmt.Sprintf("content dates: page %d, after ordinal %d", page, after))
+			activity.RecordHeartbeat(ctx, fmt.Sprintf("metadata records: page %d, after ordinal %d", page, after))
 		}
 		if body.NextAfterOrdinal == nil {
 			break
 		}
 		if *body.NextAfterOrdinal <= after {
-			return ContentDates{}, fmt.Errorf("/context/records cursor did not advance (after %d, next %d)", after, *body.NextAfterOrdinal)
+			return fmt.Errorf("/context/records cursor did not advance (after %d, next %d)", after, *body.NextAfterOrdinal)
 		}
 		after = *body.NextAfterOrdinal
 	}
-	dates := acc.result()
-	dates.Source = "the parsed records of generation " + in.GenerationID + ": each message's own create_time (occurred_at) and each " +
-		"conversation's create_time and update_time from its envelope; the file date is not used (Matt 2026-11-16 22:15)"
-	return dates, nil
+	return nil
 }
 
 // contentAccumulator folds record rows into per-conversation dates, holding one small entry per conversation.

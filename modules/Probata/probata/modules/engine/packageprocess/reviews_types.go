@@ -383,6 +383,7 @@ type MetadataProposal struct {
 	Revision     int             `json:"revision"`
 	Fields       []ProposedField `json:"fields"`
 	ContentRange *ContentRange   `json:"content_range,omitempty"`
+	SMS          *SMSMetadata    `json:"sms,omitempty"`
 }
 
 // MetadataProposalRequest is the input of package_file_metadata_proposal_activity.
