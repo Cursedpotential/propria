@@ -63,6 +63,7 @@ Covers the review chat from 2026-11-24 17:00 to 2026-11-25 13:50 EST. Earlier pa
 |---|---|
 | main | e937f1a6f (pushed) |
 | propria-platform-api `rz41wqhpjfh1rj796ixvjhfs` | container 20261125T141804, healthy; 0 Weaviate settings inside |
+| _Correction 2026-11-25 14:10 EST (Claude Code · Opus 5.5)_ | "0 Weaviate settings" counted only names containing "weaviate". The API still carries the dead Superindex search settings (`CONTEXT_RETRIEVAL_INTAKE_URL`, `INTAKE_DISCOVERY_INDEX_URL` = `100.91.190.107:8765`; `CONTEXT_RETRIEVAL_INTAKE_COLLECTION`/`_VECTOR` whose values name `INTAKE_WEAVIATE_COLLECTION`/`INTAKE_WEAVIATE_TEXT_VECTOR`; `CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION`). Port 8765 was the Superindex app, stopped 2026-11-16. See URGENT-TODO "Dead Superindex callers". |
 | proffer-worker `d24bb9eoo47qtw9eq1xc6u64` | container 20261125T141752, healthy; 0 Weaviate settings inside |
 | proffer-starter `r1084s1lsm80fsv4ol9ocij0` | container 20261125T140406, healthy |
 | Workbench | 200 |
