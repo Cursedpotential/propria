@@ -35,8 +35,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # This image uses the pg_duckdb base and PGDG extensions above, without that hub.
 #
 # PostgreSQL remains canonical (D-080), with pg_duckdb for analytical/object-store
-# access. Weaviate is the project search projection, Neo4j the semantic graph,
-# and SurrealDB the governed analytical/walk target (D-107/D-151). Only the old
+# access. SurrealDB holds the vectors, the graph and the governed analytical
+# target (D-107/D-151; owner 2026-11-24). Only the old
 # Agno operational Surreal adapter/instance was retired, not that analytical role.
 # Temporal owns durable execution; n8n owns the visual business/integration flow.
 #

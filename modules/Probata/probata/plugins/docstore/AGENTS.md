@@ -2,7 +2,7 @@
 
 <!-- Updated by: Codex | Date: 2026-09-12 | Rev: 3 | Platform: Codex / win32 | Changes: establish canonical plugin package and federation gate | Context: universal Docstore cutover implementation -->
 
-Inherit repository instructions. **Docstore = CocoIndex + SurrealDB for documentation**, with tools/resources/skills and Surrealist/Studio graph access. It is distinct from **CCC = project-local CocoIndex Code**, and **Intake = multifaceted CocoIndex + Weaviate + SurrealDB filesystem organization with multimodal libraries and processing**.
+Inherit repository instructions. **Docstore = CocoIndex + SurrealDB for documentation**, with tools/resources/skills and Surrealist/Studio graph access. It is distinct from **CCC = project-local CocoIndex Code**, and **Intake = multifaceted CocoIndex + SurrealDB filesystem organization with multimodal libraries and processing**.
 
 Probata hosts Docstore, but the service and governed corpus are Propria-wide. All
 Propria project documentation is progressively registered through the root

@@ -4,7 +4,7 @@
 # Byline amendment: Codex · GPT-5 · 2026-09-12 (owner-authorized public Traefik ingress).
 #
 # Why DOCKER-USER: Docker DNATs before FORWARD and bypasses ufw/INPUT for published ports
-# (lessons recorded 2026-07-29, memory weaviate-public-exposure). Rules here are evaluated before
+# (lessons recorded 2026-07-29, memory note on a vector store exposed on the public NIC). Rules here are evaluated before
 # Docker's own FORWARD rules. RELATED,ESTABLISHED must be first or container replies die.
 # Effect: TCP 80/443 and UDP 443 arriving on the public NIC ($PUB_IF) may reach the existing
 # Traefik ingress. Every other new public connection to a published container port is dropped.

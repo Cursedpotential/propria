@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Opus 5.5 · 2026-09-24
 # Move ovh-files' container stores onto its blank 500 GB disk (owner 2026-09-24 ~13:15: "Yes, now", start once the
-# Weaviate publish finishes; same method as the ovh-app move of 06:06-06:40 the same day).
+# vector-store publish finishes; same method as the ovh-app move of 06:06-06:40 the same day).
 #   /dev/sdb (blank, 500 GB) -> ext4, label ovhfiles-data, mounted at /mnt/data (fstab by UUID, nofail)
 #   /var/lib/containerd (57 GB) and /var/lib/docker (51 GB, mostly named volumes) -> /mnt/data/{containerd,docker},
 #   bind-mounted back in fstab; systemd drop-ins make containerd and docker wait for the disk.

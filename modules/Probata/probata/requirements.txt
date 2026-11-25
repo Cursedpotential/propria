@@ -190,7 +190,6 @@ uvicorn==0.52.1
 uvloop==0.22.1
 validators==0.35.0
 watchfiles==1.2.0
-weaviate-client==4.22.0
 websockets==16.1.1
 wrapt==2.5.0
 xxhash==4.0.1

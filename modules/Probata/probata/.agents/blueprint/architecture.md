@@ -18,7 +18,7 @@ flowchart TB
     ROUTER --> PK["Portkey gateway"]
     ROUTER --> OC["OpenCode provider/workspace"]
     PG --> PROJ["CDC / outbox projectors"]
-    PROJ --> WV[("Weaviate")]
+    PROJ --> SV[("SurrealDB vectors")]
     PROJ --> NEO[("Neo4j evidence graph")]
     PG --> BEL["Belief projector"]
     BEL --> GM[("Graphiti / Neo4j belief groups")]
@@ -75,7 +75,7 @@ flowchart LR
     Browser --> WEB["Workbench web"]
     WEB --> WAPI["Workbench API"]
     WAPI --> PAPI["Platform / AgentOS API"]
-    PAPI --> Data["PostgreSQL, R2, Weaviate, Neo4j"]
+    PAPI --> Data["PostgreSQL, R2, SurrealDB, Neo4j"]
     PAPI --> Models["Portkey and model providers"]
     WAPI --> OpenCode["Persistent OpenCode service"]
     OpenCode --> Jobs["Ephemeral sandboxed code jobs"]
@@ -93,6 +93,6 @@ Use a strangler: freeze `OrchestrationPort`, `ProviderRegistry`, `BeliefMemoryPo
 
 - `%% UNVERIFIED` Current live topology, image digests, and Coolify watch paths need a read-only deployment inventory.
 - `%% UNVERIFIED` Graphiti MCP currently uses a floating image in repository configuration; actual deployed release must be discovered.
-- Deployment files still contain retired `100.119.96.29` host defaults (`deploy/data-weaviate.yaml:18`, `deploy/data-graphiti-case.yaml:68`); confirm live overrides before correction.
+- Deployment files still contain retired `100.119.96.29` host defaults (`deploy/data-graphiti-case.yaml:68`); confirm live overrides before correction.
 - Final data residency and credential policy for subscription-backed OpenCode providers is undecided.
 - Exact PostgreSQL schema for `belief_event`, neutral event stream, and route audit awaits ADRs.

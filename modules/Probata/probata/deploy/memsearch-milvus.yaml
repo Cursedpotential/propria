@@ -29,7 +29,7 @@
 # NB 2026-08-12 (Kimi K3): this app was DOWN DELIBERATELY since 2026-08-10 (6th
 # embedded-etcd corruption). ~~Do NOT deploy/restart without owner sign-off.~~
 # SUPERSEDED 2026-08-12 (Fable 5): owner directed a FRESH REBUILD dedicated to
-# MEMSEARCH ONLY (the platform stays on Weaviate, ADR-0040). Deploy target ovh-files.
+# MEMSEARCH ONLY (the platform never uses it, ADR-0040). Deploy target ovh-files.
 # ~~R2 object store~~ backed out 2026-08-23 (storageType=local). R2 creds (MINIO_*)
 # remain as Coolify envs, UNUSED. BIND_IP is a Coolify app env var, not in git.
 # Split from compose.data.yaml 2026-06-25 so a Milvus crash-loop cannot take the

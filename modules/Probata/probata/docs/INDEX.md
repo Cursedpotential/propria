@@ -42,9 +42,9 @@ ContextForge federates MCP tools and Portkey routes models. AgentOS is retired;
 Agno remains only the bounded disabled library adapter described by D-107.
 
 PostgreSQL retains canonical state and metadata, with the source-configured
-pg_duckdb/PostGIS/pgvector extensions. Weaviate serves governed search, Neo4j
-serves the independent Semantica/SAT graph projections, and SurrealDB serves
-governed temporal analysis. Graphiti is retired. LlamaIndex and LangGraph
+pg_duckdb/PostGIS/pgvector extensions. SurrealDB holds the vectors and serves
+governed temporal analysis (owner 2026-11-24), and Neo4j served the independent
+Semantica/SAT graph projections. Graphiti is retired. LlamaIndex and LangGraph
 have the accepted roles in D-143/D-144. Current context-source rules and each
 store's scope are in [PROJECT_CANON.md](PROJECT_CANON.md#4-current-stack).
 

@@ -22,7 +22,6 @@ dependencies = [
   "boto3==1.43.98",
   "botocore==1.43.98",
   "pgvector",
-  "weaviate-client",
   "psycopg[binary]",
   "sqlalchemy",
   # --- streaming repair layer (server/tools/repair/) ---
@@ -182,7 +181,6 @@ explicit_package_bases = true
 # deps that aren't installed in CI and are lazy-imported in the segmenters).
 module = [
   "pgvector.*",
-  "weaviate.*",
   "httpx.*",
   "mcp.*",
   "sqlalchemy.*",

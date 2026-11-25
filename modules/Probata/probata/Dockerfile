@@ -46,7 +46,7 @@ WORKDIR /app
 ENV PYTHONPATH=/app
 COPY requirements.txt ./
 RUN uv pip sync requirements.txt --system
-# pymilvus REMOVED 2026-08-09 (D-042): owner ruled the Milvus->Weaviate cutover verified
+# pymilvus REMOVED 2026-08-09 (D-042): owner ruled the Milvus cutover verified
 # (ADR-0040), and its transitive grpcio pin was what made requirements.txt unsatisfiable.
 # Legacy Milvus paths (server/analysis/milvus_forensic.py, vendored semantica milvus_store)
 # import pymilvus lazily and raise a helpful install message if ever invoked.

@@ -190,7 +190,7 @@ four-box table is not a deployment inventory.
 | Unity Catalog | All catalogs and searching move here (owner, 2026-11-08/09): one index, search as a function over it, Delta tables, a managed volume per container and the whole B2 drive as the external volume. Not started on 2026-11-09; until then the Superindex catalog stays in PostgreSQL `si`. |
 | PostgreSQL 18 | Process and metadata journaling: processing runs, status, move and verification receipts (owner, 2026-10-30, 2026-11-04). Vectors do not go here. |
 | DuckDB | A separate DuckDB 2.0 server for ELT and analysis (owner, 2026-10-31). |
-| Weaviate, Neo4j | Weaviate is retired for the platform (whether the Superindex keeps its Weaviate data is undecided); Neo4j is dead. No new work routes to either (owner, 2026-10-31, 2026-11-09). |
+| Weaviate, Neo4j | Both are dead. Weaviate's app is stopped and its code, settings and deploy files are removed from Probata and Consignatio; vectors live in SurrealDB (owner, 2026-11-24). No new work routes to either (owner, 2026-10-31, 2026-11-09, 2026-11-24). |
 | Temporal + n8n + Go | Durable execution, visual integration and bounded tool invocation as described in §2; D-107/D-130 and October 8. |
 | LlamaIndex + LangGraph | Accepted retrieval/indexing, stitching, SAT extraction and bounded assembly/state-machine roles; D-143/D-144. They consume canonical truth and produce derived results. |
 | ContextForge + LiteLLM | MCP federation, and model routing through the LiteLLM proxy on the server (owner, 2026-10-31; primary model `nvidia/nemotron-3-ultra-550b-a55b`, 2026-11-05). |

@@ -41,7 +41,7 @@ flowchart LR
     MODEL --> P1["Portkey adapter"]
     MODEL --> P2["OpenCode adapter"]
     MEMORY --> G1["Postgres + Graphiti adapter"]
-    RETRIEVE --> S1["Postgres / Weaviate / Neo4j adapters"]
+    RETRIEVE --> S1["Postgres / SurrealDB / Neo4j adapters"]
 ```
 
 _Figure 2 — Planned anti-corruption structure. Provenance: `docs/HANDOFF-2026-08-15-R4-graphiti-zep-memory.md`, R5, and R6._
@@ -65,7 +65,7 @@ _Figure 3 — Mixed observed/planned domain ERD. `NORMALIZED_RECORD` and realiza
 |---|---|---|---|
 | PostgreSQL | Normalized records, realization events, approvals, audit | Domain services and ordered ingestion | Canonical; restore from backups/originals, not projections. |
 | R2/object storage | Originals and created work products | Intake/export services | Content-address and manifest. |
-| Weaviate | Searchable evidence chunks | CDC/outbox projector | Rebuild from approved canonical records; dict prefilters required. |
+| SurrealDB | Vectors and searchable evidence chunks (owner 2026-11-24) | Governed projector | Rebuild from approved canonical records; prefilters required. |
 | Neo4j evidence | Approved entity/claim projection | Governed projector | Rebuild from candidate approvals. |
 | Graphiti belief graph | One agent run’s accumulated beliefs | Belief projector | Rebuild from PostgreSQL belief events. |
 

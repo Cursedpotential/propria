@@ -21,7 +21,7 @@ and P3 (observability).
   `8080` — `coolify-proxy` owns host port 8080 on every node).
 - **`temporal-worker`** (`../../docker/temporal-worker/Dockerfile`) — the
   Python worker process. Carries the full `server/` dependency stack (agno,
-  sqlalchemy, weaviate client, chonkie, temporalio) because Activities call
+  sqlalchemy, chonkie, temporalio) because Activities call
   the existing pipeline code (custody, store, knowledge ingest) directly.
   Joins task queue `evidence-pipeline`. This is its **own** Coolify app, per
   separate-everything-separable — it is not declared in `compose.temporal.yaml`.
@@ -44,7 +44,6 @@ and P3 (observability).
    `requirements.txt`.
    - Env: everything `agentos-api` already gets in `deploy/exec.yaml`
      (`DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASS`/`DB_DATABASE`,
-     `WEAVIATE_HTTP_HOST`/`WEAVIATE_HTTP_PORT`/`WEAVIATE_GRPC_PORT`,
      `PORTKEY_BASE_URL`/`PORTKEY_PROVIDER`/`PORTKEY_API_KEY`/etc. — see
      `deploy/exec.yaml` and `deploy/workbench.yaml` for the exact names in
      use), **plus**:

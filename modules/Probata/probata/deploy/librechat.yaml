@@ -3,7 +3,7 @@
 # 100.91.190.107), Coolify project "Propria" / production, beside the app
 # `librechat-mongo` (deploy/librechat-mongo.yaml). Minimal profile: app + mongo
 # ONLY — NO Meilisearch (SEARCH=false), NO rag_api/vector store (knowledge lives
-# in the platform spine → Weaviate, ADR-0040); a second RAG lane would violate
+# in the platform spine, ADR-0040); a second RAG lane would violate
 # single-writer.
 #
 # Model backend = Coolify-managed LiteLLM gateway (ovh-app :4110) on the tailnet

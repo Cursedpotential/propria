@@ -1,7 +1,7 @@
 # Indicia Probata
 
 > _Byline: Claude Code · Sonnet 5 · 2026-08-09 (docs/registers true-up — plan-link fix;
-> drift-fix 2026-08-12 Claude Code · Kimi K3: stack line LiteLLM→Portkey/Weaviate per ADR-0040/0042; deploy section marked pre-4-box)_
+> drift-fix 2026-08-12 Claude Code · Kimi K3: stack line LiteLLM→Portkey per ADR-0040/0042; deploy section marked pre-4-box)_
 > _Current-entry-point repair: Codex · GPT-5 · 2026-08-15._
 > _Byline: Claude Code · Fable 5.1 · 2026-09-05 — renamed to **Indicia Probata** / `probata` under the **propria** umbrella (D-137, D-138); see `docs/NAMING.md`._
 > _Byline: Claude Code · Opus 5.5 · 2026-09-25 — infrastructure line: glm-5.1 banned, NVIDIA NIM `moonshotai/kimi-k3` primary._
@@ -143,7 +143,7 @@ The older infrastructure description retained here includes PostgreSQL 18 (pg_du
 evidence/analysis schema) · Neo4j + Graphiti (bitemporal temporal graph) · Portkey model
 gateway (~~Ollama Cloud primary, NVIDIA embed/rerank/backup~~ **corrected 2026-09-25: NVIDIA
 NIM `moonshotai/kimi-k3` primary, NVIDIA also embed/rerank; glm-5.1 banned by the owner, Ollama
-Cloud a non-default option**; LiteLLM RETIRED 2026-07-29, ADR-0042) · Weaviate vectors (locked ADR-0040) · OpenCode · Cloudflare R2 (blob storage)
+Cloud a non-default option**; LiteLLM RETIRED 2026-07-29, ADR-0042) · SurrealDB vectors (owner 2026-11-24; the former vector store is dead) · OpenCode · Cloudflare R2 (blob storage)
 · isolated agent sandbox · Kasm desktop · n8n (separate server). See the canon for the
 verified service map; working-tree features are not implied to be deployed.
 

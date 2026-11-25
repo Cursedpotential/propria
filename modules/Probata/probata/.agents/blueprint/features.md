@@ -135,7 +135,7 @@ _Figure 6 — Planned desktop comparison surface. Provenance: product promise an
 
 ```text
 +-------------------------------------------------------------------------------+
-| Health: PG OK | Weaviate OK | Graphiti ? | CDC lag 14s | Backup age 3h       |
+| Health: PG OK | SurrealDB OK | Graphiti ? | CDC lag 14s | Backup age 3h      |
 +----------------------+-----------------------+--------------------------------+
 | Approval inbox       | Active runs           | Provider routes                |
 | 3 evidence candidates| 2 horizon-delta runs  | strict-extract -> model X      |

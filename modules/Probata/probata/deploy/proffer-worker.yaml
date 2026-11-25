@@ -300,7 +300,7 @@ services:
       SURREAL_CASE_AUTH_LEVEL: database
       SURREAL_CASE_USER_FILE: /run/secrets/surreal-case-user
       SURREAL_CASE_PASSWORD_FILE: /run/secrets/surreal-case-password
-      # Weaviate is retired for the Go worker (owner 2026-10-31): no CONTEXT_SEARCH_* or CONTEXT_CHUNKS_COLLECTION settings.
+      # The Go worker has no search-collection settings (owner 2026-10-31; that store is dead since 2026-11-24).
     volumes:
       # Python platform worker: NIM key (chunk embeddings, AI content NIM fallbacks) and the AI content provider keys.
       - /data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro
