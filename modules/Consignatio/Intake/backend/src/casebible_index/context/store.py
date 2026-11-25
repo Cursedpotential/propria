@@ -44,9 +44,9 @@ IF $old_generation != NONE AND $old_generation.payload_json = NONE {
     UPDATE $generation_id SET payload_json = $generation_document.payload_json;
 };
 FOR $entry IN $entries {
-    -- Found by position, not by record ID: a row stored under an older key is the same record.
-    LET $old = (SELECT * FROM context_record WHERE generation_key = $entry.document.generation_key
-        AND ordinal = $entry.document.ordinal LIMIT 1)[0];
+    -- Read by record ID, which is the generation and ordinal. A WHERE on generation_key and ordinal took
+    -- 176 ms per record at ordinal 4,000 (17.6 s per 100) against 0.17 ms by ID, measured live 2026-11-24.
+    LET $old = (SELECT * FROM ONLY $entry.rid);
     IF $old != NONE AND $old.digest != $entry.document.digest {
         THROW 'context_record_conflict';
     };
@@ -83,8 +83,7 @@ def record_id(generation: str, ordinal: int) -> RecordID:
     the same ID, so it never duplicates; the same payload there is a no-op and a different payload
     raises ContextConflict. Two occurrences that share a version and generation ID have different
     generation keys, so each keeps its own records (Codex P1, PR 49). native_id is a field, not
-    part of the key. Rows stored under the earlier (unit, version, generation, ordinal) key are
-    found by position at ingest, so they are never duplicated.
+    part of the key.
     """
     return RecordID("context_record", _digest(["record", generation, ordinal]))
 

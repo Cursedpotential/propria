@@ -276,30 +276,3 @@ async def test_two_occurrences_sharing_a_version_and_generation_keep_their_own_r
             data.generation.generation_id,
         )
         assert [r["ordinal"] for r in page["items"]] == [r.ordinal for r in data.records]
-
-
-async def test_rows_stored_under_the_old_key_are_found_by_position_not_duplicated(store):
-    """A record written before the key change is the same record on re-ingest."""
-    from surrealdb import RecordID
-
-    from casebible_index.context.store import _digest
-
-    data = batch()
-    await store.ingest_batch(data)
-    # Re-home the stored rows under the earlier (unit, version, generation, ordinal) key.
-    rows = (await store._query("SELECT * FROM context_record;"))[0]
-    await store._query("DELETE context_record;")
-    for row in rows:
-        old = RecordID(
-            "context_record",
-            _digest([row["unit_id"], row["version_id"], row["generation_id"], row["ordinal"]]),
-        )
-        body = {k: v for k, v in row.items() if k != "id"}
-        await store._query("CREATE $id CONTENT $body;", {"id": old, "body": body})
-    await store.ingest_batch(data)
-    assert await count_records(store) == len(data.records)
-    changed = data.model_copy(
-        update={"records": [data.records[0].model_copy(update={"content": "x"}), *data.records[1:]]}
-    )
-    with pytest.raises(ContextConflict):
-        await store.ingest_batch(changed)
