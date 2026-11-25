@@ -25,9 +25,9 @@ committed, whose chunk plan he approved at P2, and only while the run pinned ``P
    conversation and chunk, ``span_basis: submitted_text`` and the chunk's own first time. A chunk Matt marked
    ``leave_behind`` at P2 is not sent; a chunk with no source time is not sent either (the Brain requires a document
    time and the file date is never one); both are counted and named in the answer. A chunk the router matched to no
-   domain pack is counted and named too. A 429 waits and posts again; any other refusal stops the step, and so does a
-   routed pack run that failed, or a plan none of whose chunks reached any domain pack (DOCUMENT_MULTI_INDEXER_ENABLED
-   off or no domain pack installed).
+   domain pack is counted and named too: a development or unrelated conversation can reach none (Matt 2026-11-25
+   00:58), so that is an outcome Matt reads at P3, not an error. A 429 waits and posts again; any other refusal stops
+   the step, and so does a routed pack run that failed.
 
 ``package_extract_held_activity`` (S4) re-reads the pinned plan and reads exactly the documents S3c recorded
 (``GET /v1/documents/{id}/held``), checks each one's record locator and chunk against the plan, and answers the batch
@@ -379,19 +379,15 @@ def submit(
             packs[pack] = packs.get(pack, 0) + 1
         if beat:
             beat(f"chunk {sequence}/{len(handoff.chunks)} sent")
-    if pairs and len(no_pack) == len(pairs):
-        raise _refuse(
-            f"the Brain routed none of the {len(pairs)} chunks to a domain pack: install the domain packs and set "
-            "DOCUMENT_MULTI_INDEXER_ENABLED=1 on the Brain",
-            "BrainIndexerMissing",
-        )
     return {
         "chunk_count": len(handoff.chunks),
         "submitted_count": len(pairs),
         "deduplicated_count": deduplicated,
         "held_count": held,
         "run_statuses": runs,
-        # Chunks per domain pack the Brain's router chose; a chunk can reach more than one.
+        # Chunks per domain pack the Brain's router chose; a chunk can reach more than one. When no_pack_count equals
+        # submitted_count no pack read anything: expected for a development file, and also what DOCUMENT_MULTI_INDEXER_
+        # ENABLED off or no installed domain pack looks like.
         "routed_packs": packs,
         "no_pack_count": len(no_pack),
         "no_pack": no_pack[:20],
@@ -459,7 +455,7 @@ def package_brain_documents_activity(params: BrainStageParams) -> dict[str, Any]
     chunk (the Brain stores the document, its router picks the domain packs that read it, and it holds their
     candidates); Platform API and platform store reads. Errors: non-retryable ``BrainSourceTypeRefused``,
     ``BrainStageInvalid``, ``BrainStageUnconfigured``, ``BrainHoldOff``, ``BrainPlanNotFound``, ``BrainHandoffMismatch``,
-    ``BrainRefused``, ``BrainAnswerInvalid``, ``BrainIndexerFailed``, ``BrainIndexerMissing``, or the chunk plan reader's ``ChunkPlan*`` refusals; transport, 5xx and repeated 429 retry
+    ``BrainRefused``, ``BrainAnswerInvalid``, ``BrainIndexerFailed``, or the chunk plan reader's ``ChunkPlan*`` refusals; transport, 5xx and repeated 429 retry
     (a retry re-posts: the Brain deduplicates on the record locator and its indexer runs are idempotent per document).
     """
     validate(params, DOCUMENTS_ACTIVITY)  # refuse a bad request before any setting is read

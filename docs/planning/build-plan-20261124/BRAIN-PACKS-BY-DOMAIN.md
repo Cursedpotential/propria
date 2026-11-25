@@ -131,7 +131,7 @@ Fetched with the Hugging Face datasets-server rows and filter API, a few rows ea
 | personal history: relevance description | counsel-chat 874 | as above |
 | personal history: evalFixtures | counsel-chat 1204 (expects observes_conduct) | as above |
 | legal strategy: fewShot, relevance, evalFixtures | legalbench `learned_hands_family` test rows 5, 1, 38 | CC BY 4.0 (card) |
-| every AI pack: "extract nothing" examples | WildChat-1M train 5039, 5045, 5086 (coding requests) | ODC-BY |
+| "extract nothing" examples | WildChat-1M train 5039 (personal history), 5045 (legal); coding requests | ODC-BY |
 | messaging (parked): fewShot | the four go_emotions rows plus the three later-pass rows | as above |
 
 Fit, plainly: go_emotions rows are Reddit comments; only a handful read like a person talking about another person. The gaslighting set is machine-written therapy talk. MentalManip comes from film scripts. Personal history itself (dates, events) has no good dataset; NarrativeQA and Persona-Chat were rejected earlier as poor fits. The go_emotions-to-category pairings are mine and unreviewed. No `keywords` were added: a keyword match selects a pack outright and skips the similarity check.
@@ -156,7 +156,7 @@ Fit, plainly: go_emotions rows are Reddit comments; only a handful read like a p
 |---|---|
 | `server/context_chunks/brain_handoff.py:29-36` | One definition of the AI-chat source name, the `"auto"` selection and the Brain's generalist id. |
 | `server/temporal/package_brain_activities.py:325` | `indexers: "auto"` (was `["ai_chat"]`). Removed `PACK_ID` and the local `VERTICAL`. |
-| `package_brain_activities.py:349-397` | Counts chunks per routed pack (`routed_packs`) and chunks no pack took (`no_pack`). Stops on a failed routed run (`BrainIndexerFailed`), or when no chunk of the plan reached any pack (`BrainIndexerMissing`: flag off or packs not installed). |
+| `package_brain_activities.py:349-394` | Counts chunks per routed pack (`routed_packs`) and chunks no pack took (`no_pack`, `no_pack_count`). Stops on a failed routed run (`BrainIndexerFailed`). A file none of whose chunks reached a pack is not an error (a development conversation does that); it shows as `no_pack_count` equal to `submitted_count`, which is also what a Brain with the flag off or no packs installed looks like. The Go side (`modules/engine/packageprocess/reviews_types.go:475-479`) decodes named fields and ignores the new keys. |
 | `server/ai_chat_pilot/brain_extract.py:13,47-48` | Same shared values; the pilot now also sends `"auto"`. |
 | `server/temporal/package_analysis_publish.py:147` | Accepts a candidate from any routed pack run (was `ai_chat` only); a generalist-pass candidate is still refused. |
 | `server/temporal/package_analysis_projection.py:67` | Strips whichever pack namespace the predicate carries (was `ai_chat__` only). It still maps only asserts/reports/quotes → claim and event_occurred → event; the other predicates stay held until the publisher maps them (plan step 3.4). |
@@ -177,6 +177,8 @@ Two facts in the code stop the smallest version:
 Design for when Matt approves it: in the chunk plan step, embed each chunk with the platform's embedding model and compare it with three sets of examples: the WildChat coding rows, the personal-history pack's examples and the legal pack's examples. If the nearest example is a coding row, or neither pack's examples are nearer than the coding rows, propose `irrelevant`. That rule picks the nearest set and needs no invented cut-off number. The handoff then skips chunks whose final mark is `irrelevant`. Cost: one embedding call per chunk inside the chunk plan Activity.
 
 ## 8. Live Brain: what to change, after Matt sees this
+
+Order matters. Deploy this code first: the old code sends `["ai_chat"]` and stops once that pack is gone, while the new code still works with `ai_chat` 0.3.0 installed (its `alwaysRun` selects it under "auto"). Before uninstalling `ai_chat`, read-only count held `candidate` rows and open `indexer_run` rows in `brain_tenant_context`, since a run of Matt's may be waiting. Then swap the packs.
 
 Tenant `brain_tenant_context` (ns `brain`):
 
@@ -201,7 +203,8 @@ Do not install `p2p_messaging` or `ai_chat` 0.5.0. Confirm `DOCUMENT_MULTI_INDEX
 
 - `scripts/validate-pack.ts` passes for ai_personal_history 0.2.0, ai_legal_strategy 0.1.1, p2p_messaging 0.1.2 and ai_chat 0.5.0.
 - Fork unit specs, one file each: `test/propria-packs.unit-spec.ts` 5/5; `test/industry-packs.unit-spec.ts` 57/57.
-- Python, three files: `tests/test_package_brain_activities.py`, `tests/test_ai_chat_pilot.py`, `tests/test_intermediate_integration.py`: 41 passed. Ruff clean on the changed files except an unused `datetime` import in `package_analysis_publish.py:8` that predates this change.
+- Python, three files: `tests/test_package_brain_activities.py`, `tests/test_ai_chat_pilot.py`, `tests/test_intermediate_integration.py`: 41 passed; after the no-pack change, `tests/test_package_brain_activities.py` 7 passed. No test file imports `package_analysis_publish` or `package_analysis_projection`, so the two publisher edits are untested.
+- Nothing in code reads `propria/pack-mapping.json` except the fork spec; older docs describe its previous contents (graphCatalog, adapterContracts) and are history. Ruff clean on the changed files except an unused `datetime` import in `package_analysis_publish.py:8` that predates this change.
 - Not run: any extraction with a model, any routing against the live Brain, the eval fixtures.
 
 ## 10. What I assumed that Matt did not say

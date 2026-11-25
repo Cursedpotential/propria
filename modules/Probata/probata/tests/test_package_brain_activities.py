@@ -140,11 +140,11 @@ def test_sends_labelled_chunks_held_paced_and_skips_left_behind_and_undated(monk
     assert again["submission_digest"] == answer["submission_digest"]
 
 
-def test_refuses_when_no_chunk_reached_a_domain_pack(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_counts_chunks_no_domain_pack_took_without_failing(monkeypatch: pytest.MonkeyPatch) -> None:
     _, _, pin = _ready(monkeypatch)
-    with pytest.raises(ApplicationError, match="DOCUMENT_MULTI_INDEXER_ENABLED") as refused:
-        pba.brain_documents(_params(pin), brain=FakeBrain(general_only=True).client())
-    assert refused.value.type == "BrainIndexerMissing" and refused.value.non_retryable
+    answer = pba.brain_documents(_params(pin), brain=FakeBrain(general_only=True).client())
+    assert answer["routed_packs"] == {}
+    assert answer["no_pack_count"] == answer["submitted_count"] > 0
 
 
 def test_refuses_when_a_routed_pack_run_failed(monkeypatch: pytest.MonkeyPatch) -> None:
