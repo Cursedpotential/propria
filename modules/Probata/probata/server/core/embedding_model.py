@@ -20,10 +20,18 @@ class EmbeddingSettings:
     litellm_alias_prefix: str
     compatible_stored_models: frozenset[str]
     cache_identity_model: str
+    input_types: tuple[tuple[str, str], ...]
 
     @property
     def litellm_model(self) -> str:
         return self.litellm_alias_prefix + self.model
+
+    def input_type(self, side: str) -> str:
+        """The provider's ``input_type`` for one side of the search: ``query`` or ``passage``. No default."""
+        for name, value in self.input_types:
+            if name == side:
+                return value
+        raise RuntimeError(f"Embedding registry has no input_type for {side!r}")
 
     def accepts_stored_model(self, model: object) -> bool:
         return isinstance(model, str) and (model == self.model or model in self.compatible_stored_models)
@@ -68,4 +76,12 @@ def _load(path: Path) -> EmbeddingSettings:
     if not isinstance(cache_identity, str) or cache_identity not in {model, *stored}:
         raise RuntimeError(f"Embedding registry {path} requires a cache_identity_model from the same vector space")
 
-    return EmbeddingSettings(model, dimensions, base_url.rstrip("/"), alias_prefix, frozenset(stored), cache_identity)
+    input_types = item.get("input_types")
+    if (not isinstance(input_types, dict) or set(input_types) != {"query", "passage"}
+            or any(not isinstance(value, str) or not value.strip() for value in input_types.values())):
+        raise RuntimeError(f"Embedding registry {path} requires input_types for query and passage")
+
+    return EmbeddingSettings(
+        model, dimensions, base_url.rstrip("/"), alias_prefix, frozenset(stored), cache_identity,
+        tuple(sorted(input_types.items())),
+    )

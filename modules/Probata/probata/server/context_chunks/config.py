@@ -19,6 +19,7 @@ _embedding = embedding_settings()
 EMBED_MODEL = _embedding.model
 EMBED_DIMENSIONS = _embedding.dimensions
 EMBED_BASE_URL = _embedding.base_url
+EMBED_INPUT_TYPE = _embedding.input_type("passage")  # chunks are stored text: the passage side
 # One NIM request embeds a whole batch (probed 2026-09-18 and 2026-09-26: a real array in, N vectors out).
 EMBED_BATCH = 32
 # The Case Bible writers' and the Go embedder's 8000-character cut for one input.
@@ -50,6 +51,7 @@ class ChunkConfig:
     # vectors, are copied instead of chunked and embedded again when the content key matches. Empty: no reuse.
     reuse_collection: str = ""
     embed_dimensions: int = EMBED_DIMENSIONS
+    embed_input_type: str = EMBED_INPUT_TYPE
 
 
 def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
@@ -75,6 +77,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
         embed_base_url=(env.get("CONTEXT_CHUNKS_EMBED_BASE_URL", "").strip() or embedding.base_url).rstrip("/"),
         embed_model=embedding.model,
         embed_dimensions=embedding.dimensions,
+        embed_input_type=embedding.input_type("passage"),
         api_key=key,
         reuse_collection=env.get("CONTEXT_CHUNKS_REUSE_COLLECTION", "").strip(),
     )

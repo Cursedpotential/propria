@@ -48,8 +48,9 @@ async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = N
     first locator; ``path`` is where the file is now (resolved through the catalog by the rename-stable keys
     ``fn::vector_search`` returns), ``recorded_path`` is the key recorded at embed time, ``resolved`` says how
     (original_location, sha1, or unresolved, which keeps the recorded path). Side effects: one embeddings call, one
-    SurrealDB SQL call and one filtered catalog read. No ``input_type`` is sent, because the stored vectors were
-    embedded without it. Raises RuntimeError naming the failing step.
+    SurrealDB SQL call and one filtered catalog read. The words are embedded as a query (``input_type`` from the
+    embedding registry): the registered model is asymmetric and refuses a request without it (2026-11-24); its
+    passage side reproduces the stored vectors. Raises RuntimeError naming the failing step.
     Byline: Claude Code · Sonnet 5.5 · 2026-11-10; current paths via chunk_file: Claude Code · Opus 5.5 · 2026-11-12
     """
     label = "vectors side"
@@ -67,7 +68,11 @@ async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = N
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
         try:
             response = await client.post(
-                f"{base}/embeddings", headers=headers, json={"model": settings.search_embed_model, "input": [words]}
+                f"{base}/embeddings", headers=headers, json={
+                    "model": settings.search_embed_model,
+                    "input": [words],
+                    "input_type": settings.search_embed_input_type,
+                },
             )
         except httpx.HTTPError as error:
             raise RuntimeError(

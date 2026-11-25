@@ -781,7 +781,7 @@ def _embedder():
                 json={
                     "model": self.model,
                     "input": texts,
-                    "input_type": "passage",
+                    "input_type": self._config.embed_input_type,
                     "encoding_format": "float",
                     "truncate": "NONE",
                 },

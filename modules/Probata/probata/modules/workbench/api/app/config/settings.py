@@ -190,6 +190,10 @@ class Settings(BaseSettings):
         return embedding_settings().litellm_model
 
     @property
+    def search_embed_input_type(self) -> str:
+        return embedding_settings().input_type("query")
+
+    @property
     def mcp_servers_parsed(self) -> list[dict]:
         """Parse MCP_SERVERS (json) into [{key, label, url, token?}, ...].
 
