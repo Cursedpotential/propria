@@ -227,7 +227,7 @@
         "source_role": "source_role"
       }
     },
-    "ai_psych_processing__recollects_experience": {
+    "ai_personal_history__recollects_experience": {
       "record_type": "recollection",
       "table": "analysis/main.recollection",
       "fields": {
@@ -240,7 +240,7 @@
         "source_role": "speaker_role"
       }
     },
-    "ai_psych_processing__interprets": {
+    "ai_personal_history__interprets": {
       "record_type": "interpretation",
       "table": "analysis/main.interpretation",
       "fields": {
@@ -251,7 +251,7 @@
         "thought_function": "thought_function"
       }
     },
-    "ai_psych_processing__observes_conduct": {
+    "ai_personal_history__observes_conduct": {
       "record_type": "behavior_observation",
       "table": "analysis/main.behavior_observation",
       "fields": {
@@ -263,7 +263,7 @@
         "account_statement_refs": "the source span"
       }
     },
-    "ai_psych_processing__ep_parental_blocking": {
+    "ai_personal_history__ep_parental_blocking": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -275,7 +275,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_conflict": {
+    "ai_personal_history__ep_conflict": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -287,7 +287,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_communication_restriction": {
+    "ai_personal_history__ep_communication_restriction": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -299,7 +299,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_cooperation": {
+    "ai_personal_history__ep_cooperation": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -311,7 +311,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_repair": {
+    "ai_personal_history__ep_repair": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -323,7 +323,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_threat": {
+    "ai_personal_history__ep_threat": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -335,7 +335,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_affection": {
+    "ai_personal_history__ep_affection": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -347,7 +347,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_refusal": {
+    "ai_personal_history__ep_refusal": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -359,7 +359,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_demand_condition": {
+    "ai_personal_history__ep_demand_condition": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -371,7 +371,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_denial_changed_account": {
+    "ai_personal_history__ep_denial_changed_account": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -383,7 +383,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_promise": {
+    "ai_personal_history__ep_promise": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {
@@ -395,7 +395,7 @@
         "said_by": "parties[].name -> person via identifier"
       }
     },
-    "ai_psych_processing__ep_logistics": {
+    "ai_personal_history__ep_logistics": {
       "record_type": "behavior_annotation",
       "table": "analysis/main.behavior_annotation",
       "fields": {

@@ -1,7 +1,7 @@
 {
   "id": "ai_chat",
   "version": "0.5.0",
-  "description": "DECOMMISSIONED 2026-11-25 (Matt 00:51): superseded by ai_personal_history, ai_legal_strategy and ai_psych_processing; not selected, not routed, not to be installed. Kept for its history: Retained AI conversation context, role attribution, topic chunks, created work lineage, personal recollections and events, relations between people and episode-level behaviour hypotheses.",
+  "description": "DECOMMISSIONED 2026-11-25 (Matt 00:51): superseded by ai_personal_history and ai_legal_strategy; not selected, not routed, not to be installed. Kept for its history: Retained AI conversation context, role attribution, topic chunks, created work lineage, personal recollections and events, relations between people and episode-level behaviour hypotheses.",
   "predicates": [
     {
       "localId": "asserts",

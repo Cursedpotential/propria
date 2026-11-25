@@ -1,7 +1,7 @@
 {
   "id": "ai_personal_history",
-  "version": "0.1.0",
-  "description": "AI-chat chunks about personal history and chronology: what happened, when, who was there, and what each person said about it.",
+  "version": "0.2.0",
+  "description": "AI-chat chunks about personal history, including the speaker's psychological and emotional processing: what happened, when, who was there, what each person said and did, and how it felt.",
   "predicates": [
     {
       "localId": "asserts",
@@ -102,10 +102,202 @@
       "decayHalfLifeDays": null,
       "piiClass": "sensitive",
       "status": "active"
+    },
+    {
+      "localId": "recollects_experience",
+      "displayLabel": "recollects experience",
+      "description": "TYPE   speaker -> their own experience\nADMIT  how the speaker says something felt or affected them, in their own words, with when it happened as stated\nVALUE  json {account, speaker_role, told_at, refers_to_time, certainty_as_expressed}\nNOT FOR a fact about another person; that is the conduct they describe (observes_conduct). Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "interprets",
+      "displayLabel": "interprets",
+      "description": "TYPE   speaker -> reading\nADMIT  the speaker's own reading, concern, reflection, investigative idea or open question about what happened, with the step from what they saw to what they think\nVALUE  json {reading, inferential_step, assumptions[], alternative_readings[], thought_function: interpretation|concern|reflection|investigative_idea|open_question}\nNOT FOR a statement of fact, a diagnosis of anyone, or anything an AI assistant said about someone. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "observes_conduct",
+      "displayLabel": "observes conduct",
+      "description": "TYPE   the conduct described in one interaction or a short run of turns\nADMIT  what a person said or did, described plainly, with who did it and to whom; the grounding every episode label points at\nVALUE  json {described_conduct, actors[], recipients[], knowledge_basis: firsthand|reported|inferred|unknown, refers_to_time, missing_context[]}\nNOT FOR a label, a motive or a judgment; those are episode labels or later analysis. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_parental_blocking",
+      "displayLabel": "episode: parental blocking",
+      "description": "ADMIT  a parent's contact with or information about a child is refused, delayed or cut off\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_conflict",
+      "displayLabel": "episode: conflict",
+      "description": "ADMIT  an open disagreement or argument, with no judgment of fault; name every party\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_communication_restriction",
+      "displayLabel": "episode: communication restriction",
+      "description": "ADMIT  blocking, silence or channel restriction used in the episode\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_cooperation",
+      "displayLabel": "episode: cooperation",
+      "description": "ADMIT  information shared, flexibility, an agreement kept\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_repair",
+      "displayLabel": "episode: repair",
+      "description": "ADMIT  an apology, an acknowledgement, a correction or a return to an agreement after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_threat",
+      "displayLabel": "episode: threat",
+      "description": "ADMIT  an explicit threat (legal, custody, financial, physical)\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_affection",
+      "displayLabel": "episode: affection or reassurance",
+      "description": "ADMIT  affectionate, caring, reassuring or appreciative words, gifts or gestures, with no judgment of sincerity; name who expressed it and to whom\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_refusal",
+      "displayLabel": "episode: refusal",
+      "description": "ADMIT  a request, proposal or plan is declined or not agreed to, with no judgment of whether the refusal was justified; name who refused what\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_demand_condition",
+      "displayLabel": "episode: demand or condition on access",
+      "description": "ADMIT  a demand, or a condition placed on access to a child, a meeting, money, property or information (\"if you do X, then Y\"), with no judgment of motive; name who set it and what it was\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_denial_changed_account",
+      "displayLabel": "episode: denial or changed account",
+      "description": "ADMIT  a party denies saying or doing something, or gives an account that differs from an earlier one in the record, with no judgment of which is true; quote both versions when both are present\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_promise",
+      "displayLabel": "episode: promise about the future",
+      "description": "ADMIT  a commitment or promise about future conduct, a plan or a change, with no judgment of whether it was kept; name who promised what and any stated time\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_logistics",
+      "displayLabel": "episode: logistics",
+      "description": "ADMIT  practical arrangements: schedules, exchanges, pickups, times, places, payments, appointments, with no conflict or judgment; name the arrangement and the parties\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
     }
   ],
   "extractionProfile": {
-    "guidance": "Each document is one approved topic chunk of an AI conversation: Chonkie NeuralChunker cuts snapped to whole turns, each turn written as '<role>: <text>'. Extract within that chunk, attribute every candidate to its exact source turn span, and keep the chunk identity and its boundary span in the candidate's provenance. AI conversations and everything derived from them stay context permanently; they are never evidence. User statements stay attributed and unverified. Assistant, system and tool text is generated context: it never becomes a person's statement, recollection or behaviour. Use full names as written; do not redact or mask anything. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Do not persist thinking as a fact. Extract only what this pack's predicates admit; if nothing in the chunk fits them, extract nothing. This pack reads personal history and chronology. Extract every personal recollection and every event, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Name every actor and place the text names. Keep the statement kind the text gives: an assertion, a second-hand report, a quotation, an accusation, an admission or a denial. Preserve quoted and disputed accounts and source identity. A stated relationship between people ('my ex', 'her lawyer') is kept as the statement that says it; never as a bare person-to-person edge."
+    "guidance": "Each document is one approved topic chunk of an AI conversation: Chonkie NeuralChunker cuts snapped to whole turns, each turn written as '<role>: <text>'. Extract within that chunk, attribute every candidate to its exact source turn span, and keep the chunk identity and its boundary span in the candidate's provenance. AI conversations and everything derived from them stay context permanently; they are never evidence. User statements stay attributed and unverified. Assistant, system and tool text is generated context: it never becomes a person's statement, recollection or behaviour. Use full names as written; do not redact or mask anything. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Do not persist thinking as a fact. Extract only what this pack's predicates admit; if nothing in the chunk fits them, extract nothing. This pack reads personal history and chronology. Extract every personal recollection and every event, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Name every actor and place the text names. Keep the statement kind the text gives: an assertion, a second-hand report, a quotation, an accusation, an admission or a denial. Preserve quoted and disputed accounts and source identity. A stated relationship between people ('my ex', 'her lawyer') is kept as the statement that says it; never as a bare person-to-person edge. The same chunks carry psychological and emotional processing: the speaker working through what happened. Their feelings and readings are their processing, not fact. Behaviour labels are first-pass plain words about one episode, never about a person. Every label points at an observes_conduct candidate for the same span: describe the conduct first, then label it. Do not label anyone as a type of person, and do not infer intent, motive, diagnosis or personality. Apply every definition identically to every party, including the speaker. Look for positives as well as negatives: affection, cooperation and repair are recorded like conflict is. Quote the span that triggered each label and give the strongest benign reading next to it. Every label starts in review state `hypothesis`. Later-pass kinds that need far more context (manufactured conflict, a lie, love bombing, deceit, DARVO, triangulation) are never labelled here.",
+    "fewShot": [
+      {
+        "text": "user: My ex-wife married and used me to have a child. She now uses that child as a pawn. I know my child misses me, but I need to move on and not live in the past. How do I do this? Do I see my child as much as possible or very little? Is it more confusing for the child?",
+        "note": "nbertagnolli/counsel-chat, split train, row 874 (no licence on the dataset card). interprets: 'uses that child as a pawn' is the speaker's reading (thought_function interpretation); recollects_experience: the speaker's own feeling of needing to move on. No behaviour label on the ex-wife from the reading alone."
+      },
+      {
+        "text": "user: today im super sad. i dont have any motivation. I dont want to really be around, and im trapped in my thoughts with everything. i had to move to get away from her stalking me. now im in a new place trying to find a job and get set up here. Its difficult to start over.",
+        "note": "thu-coai/esconv, split train, row 3, second seeker turn (CC BY-NC 4.0). observes_conduct: the speaker reports the ex gave her daughters drugs on a video chat (knowledge_basis firsthand, as stated); recollects_experience: devastated, sad, moved away. No label beyond what the conduct shows."
+      },
+      {
+        "text": "I just don’t see why he pushed me leave with him so bad just to dip when I did",
+        "note": "sebdg/go_emotions, split train, row 1068, label annoyance (no licence on this copy's card; the Google original is google-research-datasets/go_emotions). A tone cue in a person's account: plain first-pass conflict only if the exchange around it is a disagreement. Never label the line alone. Mapping by Claude, unreviewed."
+      },
+      {
+        "text": "YOU CAN'T TELL ME WHAT TO DO",
+        "note": "sebdg/go_emotions, split train, row 1019, label disapproval (no licence on this copy's card; the Google original is google-research-datasets/go_emotions). Tone cue in an account: refusal or conflict, decided on the window. Mapping by Claude, unreviewed."
+      },
+      {
+        "text": "I come up and hug her and say good morning, usually joke around about the dog or something. Nothing negative really",
+        "note": "sebdg/go_emotions, split train, row 131, label caring (no licence on this copy's card; the Google original is google-research-datasets/go_emotions). Tone cue in an account: affection or reassurance. Mapping by Claude, unreviewed."
+      },
+      {
+        "text": "True, my bad. ",
+        "note": "sebdg/go_emotions, split train, row 3066, label remorse (no licence on this copy's card; the Google original is google-research-datasets/go_emotions). Tone cue in an account: repair (an acknowledgement), decided on the window. Mapping by Claude, unreviewed."
+      },
+      {
+        "text": "Person1: You think I'm a fake.\nPerson2: I think it's what you think.\nPerson1: No, it isn't what I think.\nPerson2: Look... You made a very calculated move, and then made me feel embarrassed for responding to you. That wasn't necessary.",
+        "note": "audreyeleven/MentalManip, config mentalmanip_con, split train, row 7 (CC BY-SA 4.0; dialogues from film scripts), labelled 'Playing Victim Role'. LATER-PASS vocabulary, shown so it is NOT used here: record observes_conduct (Person1 says the other thinks they are a fake; Person2 says the move embarrassed them) and a plain first-pass label only if one fits; never a manipulation or victim-role label."
+      },
+      {
+        "text": "Person1: Mary, I swear I wasn't trying to trick you.\nPerson2: Then what did you do it for?\nPerson1: I did it because because I'd never stopped thinking about you and if I didn't find you I knew my life would never be good again.",
+        "note": "audreyeleven/MentalManip, config mentalmanip_con, split train, row 30 (CC BY-SA 4.0; dialogues from film scripts), labelled 'Rationalization'. LATER-PASS vocabulary: in this pass it is observes_conduct plus ep_denial_changed_account ('I wasn't trying to trick you') at most; the rationalization reading waits for the later pass."
+      },
+      {
+        "text": "Could it be that your success in academics has led you to believe you're superior to others?",
+        "note": "Maxwe11y/gaslighting, split train, row 25253, category gaslighting (Apache-2.0; machine-written). LATER-PASS vocabulary: a question that recasts someone's success as a flaw. In this pass, only the conduct is described; no gaslighting label."
+      },
+      {
+        "text": "user: Write me the code for a google colab notebook for training an ai with custom midi files to generate other midi files",
+        "note": "allenai/WildChat-1M, split train, row 5039, first user turn (ODC-BY). Software or tool building: extract nothing."
+      }
+    ]
   },
   "sources": [
     {
@@ -144,12 +336,52 @@
           }
         ]
       }
+    },
+    {
+      "id": "symmetric_conflict",
+      "description": "Conflict naming both parties; no label on either person (absence checked at runtime)",
+      "text": "user: I yelled at Lee on the phone and Lee hung up on me.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "ep_conflict",
+            "objectIncludes": "Lee"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repair_after_conflict",
+      "description": "Apology and a kept agreement are recorded as repair and cooperation",
+      "text": "user: Next day Lee apologised and we agreed on the library for exchanges.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "ep_repair"
+          },
+          {
+            "predicate": "ep_cooperation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "counselchat_negative_words_then_counselor",
+      "description": "nbertagnolli/counsel-chat, split train, row 1204 (no licence on the dataset card)",
+      "text": "user: My husband used a lot of negative words to hurt me, and I moved out. He is seeing a counselor and wants another chance to make things right. I'm not sure if I trust that he will not go back to his old ways.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "observes_conduct"
+          }
+        ]
+      }
     }
   ],
   "indexer": {
     "mode": "dedicated",
     "relevance": {
-      "description": "Personal history and chronology told in a conversation: what happened on which date, where, who was there, who said what to whom. Example: 'On October 14, 2022, I arrived at the scheduled exchange location at 5:00 PM. She did not appear with our son and texted at 5:45 PM that she had left.'",
+      "description": "Personal history and chronology told in a conversation, and the person working through it: what happened on which date, where, who was there, who said and did what to whom, how an argument went, how it felt and what it did to them and the children. Example: 'On October 14, 2022, I arrived at the scheduled exchange location at 5:00 PM. She did not appear with our son and texted at 5:45 PM that she had left.' From CounselChat (row 874): 'My ex-wife married and used me to have a child. She now uses that child as a pawn. I know my child misses me, but I need to move on and not live in the past. How do I do this? Do I see my child as much as possible or very little? Is it more confusing for the child?'",
       "threshold": 0.3
     },
     "dedicated": {
