@@ -31,6 +31,10 @@ This note reconciles that proposal with the governing specification: the origina
 | 23:52 | "I feel like we will have other graphs too." On a people graph separate from the message graph (who is who to whom, with dates, who passed what to whom; the handoff's information paths): "i like it". | A people graph is planned, separate from the message graph. More graphs are expected; none designed yet. |
 | 23:57 | "yea add" to six missing first-pass definitions. | Added to the definition pack (`ai-chat.pack.json`, version 0.4.0) and to the staged seed file. Not applied. "A message passed through a third party" was not on his list and was not added. |
 
+| 00:29 | "I want the messages parsed in raw tables. That's it. No more, no less." | Every parsed message is written to the raw SMS/MMS tables right after parsing, with nothing in front of it. |
+| 00:33 | "Device is optional, but it should be added. And it definitely [should] have a sha, maybe sha the file ... but not per record. When it goes to evidence, the entire file gets submitted ... we can check that sha, and as long as it's still good, it still hasn't been touched." | One hash per file (the catalog's initial hash). No per-record hash. A device row is added for each backup. |
+| 00:30–00:31 | He did not say messages go through the Brain, nor that the messaging pack be dropped: "Leave the pack. I don't know what we're gonna do with it right now." | The messaging pack is kept as a file, not wired and not installed. The 11-22 rule (AI chats only to the Brain) stands. |
+
 His correction, 22:54: stitching a conversation across apps by time is not new. It is the merged time-ordered view he ruled at 13:24.
 
 ## 3. The two passes
