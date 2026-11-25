@@ -218,6 +218,9 @@ class CandidatePackageDocument(CandidatePackageSummary):
     export_coverage: ExportCoverage | None = None
     related_export_forms: list[ExportFormCandidate] = Field(default_factory=list)
     related_export_forms_truncated: bool = False
+    excluded_bad_copies: dict[str, Any] | None = Field(
+        None, description="Counts of the members left out because Unity marks their file excluded (scrambled, "
+                          "zero-filled, empty; copy_quality.yaml). Matt 2026-11-24 16:05. None when not checked.")
 
 
 class TurnSource(BaseModel):

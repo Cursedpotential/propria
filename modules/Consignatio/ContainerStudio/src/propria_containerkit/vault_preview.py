@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, Mapping
+from typing import Callable, Literal, Mapping
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
@@ -10,10 +10,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from .preview import PreviewWindowUnavailable, preview_raw, preview_text, unit_tree
 
 
-def vault_preview_router(roots: Mapping[str, Path]) -> APIRouter:
+def vault_preview_router(roots: Mapping[str, Path], gate: Callable | None = None) -> APIRouter:
     """Build file browsing routes for the host's authorized source roots.
 
-    Inputs: root IDs and mounted directories. Output: a router under /api/vault.
+    Inputs: root IDs and mounted directories, and ``gate`` (returns the app's ``quality.CopyQualityGate``): a file
+    Unity marks excluded (scrambled, zero-filled, empty) is refused with 409, so Container Studio never opens a bad
+    copy (Matt 2026-11-24 16:05); a failed lookup answers 502. Output: a router under /api/vault.
     Reads source bytes only; no working catalog or discovery record is required or written.
     Choose this for files selected in the vault rather than members of a discovered package.
     """
@@ -34,7 +36,23 @@ def vault_preview_router(roots: Mapping[str, Path]) -> APIRouter:
                 raise HTTPException(404, detail="File not found: " + (member or root))
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
+        refuse_bad_copy(_root_id, _subpath)
         return {"payload": {"members": [{"path": member, "uri": local.as_uri()}]}}, member
+
+    def refuse_bad_copy(root_id: str, path: str) -> None:
+        """409 when Unity marks this file excluded by the copy-quality policy; 502 when the lookup fails."""
+        from .quality import CopyQualityUnavailable
+
+        if gate is None:
+            return
+        try:
+            row = gate().excluded_path(root_id, path)
+        except CopyQualityUnavailable as exc:
+            raise HTTPException(502, detail=str(exc)) from None
+        if row is not None:
+            raise HTTPException(409, detail=f"This copy is {row['copy_quality']}; Container Studio keeps bad copies "
+                                            "out (copy_quality.yaml)" + (" and a good copy exists" if
+                                                                          row.get("good_copy_sha1") else ""))
 
     @router.get("/tree")
     def vault_tree(root: str, path: str):

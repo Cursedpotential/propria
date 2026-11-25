@@ -144,10 +144,78 @@ def filter_storage(storage, key_prefix: str, lookup: QualityLookup,
     """The storage without the files Unity marks excluded, and the counts. Paths are relative to the scanned folder;
     ``key_prefix`` is the B2 key that folder stands for. Raises when the lookup fails (a scan never runs half-checked).
     """
-    paths = [info.key for info in storage.list("")]
+    hidden, summary = hidden_paths([info.key for info in storage.list("")], key_prefix, lookup, policy)
+    return QualityFilteredStorage(storage, hidden), summary
+
+
+def hidden_paths(paths: Iterable[str], key_prefix: str, lookup: QualityLookup,
+                 policy: CopyQualityPolicy | None = None) -> tuple[set[str], dict[str, Any]]:
+    """The paths (relative to the folder ``key_prefix`` stands for) Unity marks excluded, and the counts.
+
+    The one filter Container Studio's folder listings use: the scan (``filter_storage``), the folder tree, a
+    selection's expansion and its saved enumeration (through ``CopyQualityGate``). Raises whatever ``lookup`` raises.
+    """
+    paths = list(paths)
     hidden = excluded_by_key((key_prefix + p for p in paths), lookup, policy)
-    relative = {k[len(key_prefix):] for k in hidden}
-    return QualityFilteredStorage(storage, relative), exclusion_summary(hidden, len(paths))
+    return {k[len(key_prefix):] for k in hidden}, exclusion_summary(hidden, len(paths))
+
+
+class CopyQualityUnavailable(RuntimeError):
+    """Unity's quality lookup failed, so a listing cannot be shown without risking a bad copy (routes answer 502)."""
+
+
+class CopyQualityGate:
+    """Container Studio's one copy-quality filter for what it lists, opens or expands (Matt 2026-11-24 16:05).
+
+    Inputs: ``lookup`` (``WorkbenchSearchClient.quality``), ``key_prefix_of(root_id)`` (the B2 key prefix a root
+    stands for; None when it has none) and ``key_of_uri(uri)`` (the B2 key of a stored member's file:// or b2:// URI;
+    None when unknown). A root or member without a B2 key is not checked, and the answer says so. A failed lookup
+    raises ``CopyQualityUnavailable``. Answers carry counts only, never the bad files.
+    """
+
+    def __init__(self, lookup: QualityLookup, key_prefix_of: Callable[[str], str | None],
+                 key_of_uri: Callable[[str], str | None]):
+        self._lookup, self._prefix_of, self._key_of_uri = lookup, key_prefix_of, key_of_uri
+
+    def _excluded(self, keys: Iterable[str]) -> dict[str, dict[str, Any]]:
+        policy = copy_quality_policy()  # a broken registry raises here, as a configuration error
+        try:
+            return excluded_by_key(keys, self._lookup, policy)
+        except Exception as exc:  # noqa: BLE001 - any lookup failure would leave the listing unchecked
+            raise CopyQualityUnavailable(f"Copy-quality lookup failed, so nothing is listed (bad copies must stay "
+                                         f"out): {exc}") from None
+
+    def paths(self, root_id: str, paths: Iterable[str]) -> tuple[set[str], dict[str, Any]]:
+        """The root-relative ``paths`` that stay out, and the counts (with ``error`` when the root has no B2 key)."""
+        paths = list(paths)
+        prefix = self._prefix_of(root_id)
+        if prefix is None:
+            return set(), {"checked": 0, "excluded": 0, "by_quality": {}, "with_good_copy": 0,
+                           "error": f"no B2 key prefix configured for root {root_id}; copy quality not checked"}
+        hidden = self._excluded(prefix + p for p in paths)
+        return {k[len(prefix):] for k in hidden}, exclusion_summary(hidden, len(paths))
+
+    def members(self, members: list[dict]) -> tuple[list[dict], dict[str, Any]]:
+        """Stored members (``{uri, ...}``) without those whose file Unity marks excluded, and the counts.
+
+        Every member pointing into an excluded file goes (a record inside a bad ZIP too). A member whose URI maps to
+        no B2 key is kept and counted as ``unchecked``. Display only: stored membership is never changed here.
+        """
+        keys = [self._key_of_uri(m.get("uri") or "") for m in members]
+        bad = self._excluded({k for k in keys if k})
+        kept = [m for m, k in zip(members, keys) if k not in bad]
+        summary = exclusion_summary(bad, len({k for k in keys if k}))
+        summary.update(unchecked=sum(1 for k in keys if not k), members_hidden=len(members) - len(kept))
+        return kept, summary
+
+    def excluded_key(self, key: str | None) -> dict[str, Any] | None:
+        """Unity's row for ``key`` when that copy stays out; None otherwise (also when ``key`` is None)."""
+        return self._excluded([key]).get(key) if key else None
+
+    def excluded_path(self, root_id: str, path: str) -> dict[str, Any] | None:
+        """Unity's row for a root-relative file when that copy stays out; None otherwise or when the root has no key."""
+        prefix = self._prefix_of(root_id)
+        return None if prefix is None else self.excluded_key(prefix + path.strip("/"))
 
 
 def mark_members(report: DiscoveryReport, key_prefix: str, lookup: QualityLookup) -> dict[str, Any]:

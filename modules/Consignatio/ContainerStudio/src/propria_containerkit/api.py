@@ -38,7 +38,7 @@ from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient
 from .mount_listing import SEARCH_CAP, VaultListing
-from .quality import filter_storage, mark_members
+from .quality import CopyQualityGate, CopyQualityUnavailable, filter_storage, mark_members
 
 
 class ScanRequest(BaseModel):
@@ -401,8 +401,13 @@ def create_app(
     package_decoder=None,
     source_resolver=None,
     format_registry=None,
+    quality_lookup=None,
 ) -> FastAPI:
     """Build the Container Studio API.
+
+    ``quality_lookup`` (2026-11-24): keys -> Unity copy-quality rows (``WorkbenchSearchClient.quality``, the default);
+    every listing, expansion and preview goes through one ``quality.CopyQualityGate`` built on it, so bad copies stay
+    out of everything Container Studio shows (Matt 2026-11-24 16:05).
 
     Inputs: workspace config, an optional workspace instance and scan roots. ``package_decoder`` is the host's
     AI-conversation decoder for ``/api/documents/packages/{id}/turns`` (the Platform API passes Probata's
@@ -462,9 +467,24 @@ def create_app(
         description="Read-only source scans Matt starts, candidates from them, and the containers he creates.",
     )
 
+    quality = quality_lookup or (lambda keys: WorkbenchSearchClient().quality(keys))
+
+    def gate() -> CopyQualityGate:
+        """The copy-quality filter for one request (a fresh ``SourceLocations``, so its stat cache is per request)."""
+        from .locations import SourceLocations, retired_key_prefixes
+        from .preview import mount_aliases
+
+        prefixes = superindex_prefixes()
+        place = SourceLocations(roots=roots, prefixes=prefixes, mount_aliases=mount_aliases(),
+                                retired_prefixes=retired_key_prefixes())
+        return CopyQualityGate(quality, lambda root_id: superindex_prefix(root_id, roots, prefixes),
+                               place.key_for_uri)
+
+    app.state.copy_quality_gate = gate
+
     from .vault_preview import vault_preview_router
 
-    app.include_router(vault_preview_router(roots))
+    app.include_router(vault_preview_router(roots, gate))
 
     app.state.protected_paths = [str(value) for value in roots.values()] + [str(config.data_dir)]
     if config.embedded_path is not None:
@@ -480,7 +500,7 @@ def create_app(
     from .package_types import PackageTypes
 
     membership = membership_router(available, config, roots, home_writer, volumes, source_resolver=source_resolver,
-                                   package_types=PackageTypes(format_registry))
+                                   package_types=PackageTypes(format_registry), gate=gate)
     app.include_router(membership)
     # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
     app.state.proposal_runner = membership.proposal_runner
@@ -498,6 +518,7 @@ def create_app(
             roots=roots,
             prefixes=superindex_prefixes,
             decoder=package_decoder,
+            gate=gate,
         ),
         prefix="/api",
     )
@@ -567,13 +588,21 @@ def create_app(
             raise HTTPException(403, detail=str(exc)) from exc
         if not folder.is_dir():
             raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
-        entries = list_folder(folder, sub)
+        entries = list_folder(folder, sub)  # cached unfiltered; the quality filter runs on every request
+        # Bad copies stay out (Matt 2026-11-24 16:05): files Unity marks excluded (registry copy_quality.yaml) are not
+        # listed; ``excluded_bad_copies`` counts them. A failed lookup lists nothing (502), like the scan.
+        try:
+            hidden, excluded = gate().paths(root_id, [e["path"] for e in entries if e["kind"] == "file"])
+        except CopyQualityUnavailable as exc:
+            raise HTTPException(502, str(exc)) from None
+        entries = [e for e in entries if e["kind"] != "file" or e["path"] not in hidden]
         return {
             "root": root_id,
             "path": sub,
             "entries": entries[:limit],
             "truncated": len(entries) > limit,
             "count": len(entries),
+            "excluded_bad_copies": excluded,
         }
 
     def found(report, outcome, label: str, **extra) -> dict:
@@ -617,7 +646,7 @@ def create_app(
         excluded: dict = {"error": f"no B2 key prefix configured for root {root_id}; copy quality not checked"}
         if prefix is not None:
             try:
-                storage, excluded = filter_storage(storage, prefix, WorkbenchSearchClient().quality)
+                storage, excluded = filter_storage(storage, prefix, quality)
             except Exception as exc:
                 raise HTTPException(502, "Copy-quality lookup failed, so the scan did not run (bad copies must stay "
                                          f"out): {exc}") from None
@@ -627,7 +656,7 @@ def create_app(
             inspect_zip=request.inspect_zip,
             source_id=location_identity(root_id, sub, recursive=request.recursive),
         )
-        quality = (mark_members(report, prefix, WorkbenchSearchClient().quality) if prefix is not None
+        quality_marks = (mark_members(report, prefix, quality) if prefix is not None
                    else {"error": excluded["error"]})
         outcome = available().save_report(report, source_label=label)
         return found(
@@ -635,7 +664,7 @@ def create_app(
             outcome,
             label,
             excluded_bad_copies=excluded,
-            copy_quality=quality,
+            copy_quality=quality_marks,
             scope_findings=[
                 {**row, "paths": row.get("paths", [])[:200]}
                 for row in report.unresolved
@@ -1049,7 +1078,7 @@ def create_app(
         return rescan_candidates(available(), locations, apply=request.apply,
                                  container_ids=request.container_ids or None,
                                  finder=unity_copies_finder() if request.unity else None,
-                                 quality=WorkbenchSearchClient().quality if request.unity else None)
+                                 quality=quality if request.unity else None)
 
     @app.get("/api/candidates/rescan/{workflow_id}")
     def candidates_rescan_run(workflow_id: str, http: Request):
@@ -1267,6 +1296,39 @@ def create_app(
             raise HTTPException(404, detail="This package no longer exists (merged or removed)")
         return item
 
+    def checked_members(members: list[dict]) -> tuple[list[dict], dict]:
+        """``gate().members`` with a failed lookup answered 502 (nothing is shown unchecked)."""
+        try:
+            return gate().members(members)
+        except CopyQualityUnavailable as exc:
+            raise HTTPException(502, detail=str(exc)) from None
+
+    def shown(unit: dict) -> dict:
+        """A stored package, container or selection without the members whose file Unity marks excluded.
+
+        Matt 2026-11-24 16:05: Container Studio never pulls bad copies up. Display only: the stored membership is not
+        changed (what a package does about a bad dependent file is Matt's open decision). ``excluded_bad_copies``
+        carries the counts.
+        """
+        kept, summary = checked_members(list((unit.get("payload") or {}).get("members") or []))
+        return {**unit, "payload": {**(unit.get("payload") or {}), "members": kept}, "excluded_bad_copies": summary}
+
+    def tree_of(unit: dict, **options) -> dict:
+        """``preview.unit_tree`` over the shown members, with the hidden counts."""
+        from .preview import unit_tree
+
+        visible = shown(unit)
+        return {**unit_tree(visible, roots, superindex_prefixes(), **options),
+                "excluded_bad_copies": visible["excluded_bad_copies"]}
+
+    def refuse_bad_member(unit: dict, path: str) -> None:
+        """409 when the member at ``path`` is a file Unity marks excluded, so a bad copy is never opened."""
+        same = [m for m in (unit.get("payload") or {}).get("members") or [] if m.get("path") == path]
+        _kept, summary = checked_members(same[:1])
+        if summary["members_hidden"]:
+            raise HTTPException(409, detail=f"This copy is {', '.join(summary['by_quality'])}; Container Studio "
+                                            "keeps bad copies out (copy_quality.yaml)")
+
     @app.get("/api/packages/{package_id}/tree")
     def package_tree_route(package_id: str, archives: bool = False):
         """List a package's files as they sit in its container, ZIP entries included (kind, size, B2 version).
@@ -1277,14 +1339,11 @@ def create_app(
         of ``conversations.json``), so the whole ZIP can be reviewed before adoption (Claude Code · Opus 5.5 ·
         2026-11-12).
         """
-        from .preview import package_tree
-
-        return package_tree(
-            _package_or_404(package_id), roots, superindex_prefixes(), list_archives=archives
-        )
+        return tree_of(_package_or_404(package_id), list_archives=archives)
 
     def archive_page(unit: dict, member: str, offset: int):
         from .preview import package_archive_page
+        refuse_bad_member(unit, member)
         try:
             return package_archive_page(unit, member, offset, roots, superindex_prefixes())
         except PermissionError as exc:
@@ -1308,6 +1367,7 @@ def create_app(
         """
         from .preview import preview_text
 
+        refuse_bad_member(unit, path)
         try:
             return preview_text(
                 unit, path, entry, page, roots, superindex_prefixes()
@@ -1334,6 +1394,7 @@ def create_app(
         from fastapi.responses import FileResponse, StreamingResponse
         from .preview import preview_raw
 
+        refuse_bad_member(unit, path)
         try:
             local, stream, media, size = preview_raw(
                 unit, path, entry, roots, superindex_prefixes()
@@ -1374,8 +1435,7 @@ def create_app(
     @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/tree")
     def selection_tree(proposal_id: str, selection_id: str):
         """Browser file tree for the stored proposal selection, not a live expansion."""
-        from .preview import unit_tree
-        return unit_tree(selection_unit(proposal_id, selection_id), roots, superindex_prefixes())
+        return tree_of(selection_unit(proposal_id, selection_id))
 
     @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/tree/archive")
     def selection_archive_tree(proposal_id: str, selection_id: str, member: str, offset: int = Query(ge=0)):
@@ -1402,9 +1462,7 @@ def create_app(
         Read-only: stats, ZIP central directories and TAR headers through the vault mount. The container view's
         file tree; /api/containers/{id}/preview and /raw take its member and entry (owner request 2026-11-04).
         """
-        from .preview import unit_tree
-
-        return unit_tree(_container_files_or_404(container_id), roots, superindex_prefixes())
+        return tree_of(_container_files_or_404(container_id))
 
     @app.get("/api/containers/{container_id}/preview")
     def container_preview(
@@ -1417,9 +1475,11 @@ def create_app(
         """
         from .preview import preview_text
 
+        files = _container_files_or_404(container_id)
+        refuse_bad_member(files, path)
         try:
             return preview_text(
-                _container_files_or_404(container_id),
+                files,
                 path,
                 entry,
                 page,
@@ -1443,10 +1503,10 @@ def create_app(
         from fastapi.responses import FileResponse, StreamingResponse
         from .preview import preview_raw
 
+        files = _container_files_or_404(container_id)
+        refuse_bad_member(files, path)
         try:
-            local, stream, media, size = preview_raw(
-                _container_files_or_404(container_id), path, entry, roots, superindex_prefixes()
-            )
+            local, stream, media, size = preview_raw(files, path, entry, roots, superindex_prefixes())
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:

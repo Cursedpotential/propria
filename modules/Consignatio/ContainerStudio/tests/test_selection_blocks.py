@@ -59,7 +59,9 @@ def client(tmp_path, source, monkeypatch):
     monkeypatch.setenv("CS_OWNER_SUBJECTS", "matt-uid")
     monkeypatch.setenv("CS_SUPERINDEX_PREFIXES_JSON", '{"src": ""}')
     ws = connected(tmp_path)
-    app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"src": source}, format_registry=REGISTRY)
+    # These files were made here, so Unity's copy-quality index holds none of them (2026-11-24: every listing asks).
+    app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"src": source}, format_registry=REGISTRY,
+                     quality_lookup=lambda keys: {})
 
     @app.middleware("http")
     async def subject(request: Request, call_next):

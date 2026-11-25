@@ -220,6 +220,21 @@ class SourceLocations:
             return self.local_for_key(current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes))
         return None
 
+    def key_for_uri(self, uri: str | None) -> str | None:
+        """The current B2 key a stored member's URI stands for, or None.
+
+        A ``b2://``/``s3://`` URI names its key (a retired prefix read as its current one); a ``file://`` path counts
+        when a root with a key prefix holds it. Used by the copy-quality gate (``quality.CopyQualityGate``).
+        """
+        if not uri:
+            return None
+        parsed = urlparse(uri)
+        if parsed.scheme in ("b2", "s3"):
+            return current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes) or None
+        hit = self._from_uri(uri) if parsed.scheme == "file" else None
+        prefix = None if hit is None else self._key_prefix(hit[0])
+        return None if prefix is None else prefix + hit[2]
+
     def _uri_for(self, root_id: str, relative: str, local: Path, scheme: str) -> str:
         """The current URI in the stored URI's scheme: ``b2://bucket/<current prefix><path>`` or the local file URI."""
         if scheme in ("b2", "s3"):
