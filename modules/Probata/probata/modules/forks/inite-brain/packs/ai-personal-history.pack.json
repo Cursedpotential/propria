@@ -1,0 +1,160 @@
+{
+  "id": "ai_personal_history",
+  "version": "0.1.0",
+  "description": "AI-chat chunks about personal history and chronology: what happened, when, who was there, and what each person said about it.",
+  "predicates": [
+    {
+      "localId": "asserts",
+      "displayLabel": "asserts",
+      "description": "TYPE   speaker -> statement of fact\nADMIT  a person's own statement of fact about their life, the case or other people, in their own words\nVALUE  json {statement, speaker, stance: affirmed|denied|qualified|uncertain, hedge, knowledge_basis: firsthand|reported|inferred|unknown, told_at, refers_to_time}\nNOT FOR opinions or readings (an interpretation), questions, plans, or a memory told as a memory (recollects). Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "reports",
+      "displayLabel": "reports",
+      "description": "TYPE   speaker -> what another person said or did, as told to the speaker\nADMIT  a second-hand account ('she told me', 'the teacher said'), naming who it came from when the text does\nVALUE  json {statement, speaker, came_from, knowledge_basis: 'reported', told_at, refers_to_time}\nNOT FOR the speaker's own first-hand account (asserts) or exact quoted words (quotes). Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "quotes",
+      "displayLabel": "quotes",
+      "description": "TYPE   speaker -> another person's exact words\nADMIT  a quotation of someone's words as the speaker gives them, with who said them\nVALUE  json {quoted_words, quoted_person, speaker, said_when_text}\nNOT FOR a paraphrase (reports). Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "alleges",
+      "displayLabel": "alleges",
+      "description": "TYPE   speaker -> accusation\nADMIT  the speaker says someone did something wrong, with no judgment of whether it is true; name who is accused of what\nVALUE  json {statement, speaker, accused, knowledge_basis: firsthand|reported|inferred|unknown, told_at, refers_to_time}\nNOT FOR a behaviour label or a finding. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "admits",
+      "displayLabel": "admits",
+      "description": "TYPE   speaker -> acknowledgement\nADMIT  the speaker acknowledges their own act, statement or fault\nVALUE  json {statement, speaker, told_at, refers_to_time}\nNOT FOR an apology inside a described exchange between other people. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "denies",
+      "displayLabel": "denies",
+      "description": "TYPE   speaker -> denial\nADMIT  the speaker denies an act, a statement or a claim, quoting what is denied\nVALUE  json {statement, denied, speaker, told_at, refers_to_time}\nNOT FOR a changed account between two parties (that is a behaviour episode). Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "recollects",
+      "displayLabel": "recollects",
+      "description": "TYPE   speaker -> the event they lived through\nADMIT  a person's own account of something they lived through, in their own words, including how sure they say they are ('I think it was spring 2021')\nVALUE  json {account, speaker_role, told_at, refers_to_time, certainty_as_expressed, hedge_text} Keep the uncertainty instead of a false date. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_occurred",
+      "displayLabel": "event occurred",
+      "description": "TYPE   an event that happened\nADMIT  what happened, with the date or date range exactly as stated, its temporal precision, the actors and the place\nVALUE  json {what, date_text, date_start, date_end, precision: exact|day|month|year|season|relative|unknown, actors[], place, stated_by}. Never invent or normalise a date the text does not give. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "participated_in",
+      "displayLabel": "participated in",
+      "description": "TYPE   person -> event\nADMIT  a person took part in an event, with their role in it\nVALUE  json {role: actor|witness|recipient|mentioned, stated_by} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_before",
+      "displayLabel": "event before",
+      "description": "TYPE   event -> later event\nADMIT  an ordering stated in the text ('the week before court'); timeline support without inventing dates\nVALUE  json {relation_text} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    }
+  ],
+  "extractionProfile": {
+    "guidance": "Each document is one approved topic chunk of an AI conversation: Chonkie NeuralChunker cuts snapped to whole turns, each turn written as '<role>: <text>'. Extract within that chunk, attribute every candidate to its exact source turn span, and keep the chunk identity and its boundary span in the candidate's provenance. AI conversations and everything derived from them stay context permanently; they are never evidence. User statements stay attributed and unverified. Assistant, system and tool text is generated context: it never becomes a person's statement, recollection or behaviour. Use full names as written; do not redact or mask anything. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Do not persist thinking as a fact. Extract only what this pack's predicates admit; if nothing in the chunk fits them, extract nothing. This pack reads personal history and chronology. Extract every personal recollection and every event, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Name every actor and place the text names. Keep the statement kind the text gives: an assertion, a second-hand report, a quotation, an accusation, an admission or a denial. Preserve quoted and disputed accounts and source identity. A stated relationship between people ('my ex', 'her lawyer') is kept as the statement that says it; never as a bare person-to-person edge."
+  },
+  "sources": [
+    {
+      "id": "propria_ai_context",
+      "kind": "external",
+      "shape": "conversation",
+      "title": "Approved AI-chat chunks (Chonkie NeuralChunker cuts)"
+    }
+  ],
+  "evalFixtures": [
+    {
+      "id": "user_attributed_assertion",
+      "description": "Explicit user assertion stays attributed context",
+      "text": "user: I report that the meeting was postponed.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "asserts",
+            "objectIncludes": "meeting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recollection_with_range",
+      "description": "Own account with a stated, imprecise date range becomes a recollection and an event",
+      "text": "user: Sometime in spring 2021, maybe April, Dana kept Sam an extra weekend without telling me.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "recollects"
+          },
+          {
+            "predicate": "event_occurred",
+            "objectIncludes": "2021"
+          }
+        ]
+      }
+    }
+  ],
+  "indexer": {
+    "mode": "dedicated",
+    "relevance": {
+      "description": "Personal history and chronology told in a conversation: what happened on which date, where, who was there, who said what to whom. Example: 'On October 14, 2022, I arrived at the scheduled exchange location at 5:00 PM. She did not appear with our son and texted at 5:45 PM that she had left.'",
+      "threshold": 0.3
+    },
+    "dedicated": {
+      "includeCorePredicates": true,
+      "scPasses": 3
+    }
+  }
+}

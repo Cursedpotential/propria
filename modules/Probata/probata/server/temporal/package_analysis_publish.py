@@ -144,7 +144,7 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
             header = headers[document_id]
             run = next((run for run in header.get("runs", []) if run.get("runId") == candidate.get("runId")), None)
             meta = header.get("objectMeta") or {}
-            if (header.get("id") != document_id or not run or run.get("packId") != "ai_chat"
+            if (header.get("id") != document_id or not run or run.get("packId") in (None, bh.GENERAL_INDEXER_ID)
                 or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")
                 or run.get("status") == "failed" or meta.get("span_basis") != "submitted_text"
                 or meta.get("record_locator") != document["record_locator"]

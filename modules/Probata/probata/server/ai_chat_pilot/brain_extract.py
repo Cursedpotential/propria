@@ -10,10 +10,10 @@ from typing import Any
 from server.ai_chat_pilot.meta import chunk_meta
 from server.ai_chat_pilot.models import BrainEndpoint, Chunk, ChunkPlan, Conversation, ExtractResult
 from server.ai_chat_pilot.transport import join_url, read_secret, request_json
+from server.context_chunks.brain_handoff import AI_CONTEXT_VERTICAL, ROUTED_INDEXERS
 
 DOC_TEXT_CAP = 512_000  # fork src/documents/dto/ingest-document.dto.ts DOC_TEXT_HARD_CAP
 KIND = "ai_chat"
-VERTICAL = "propria_ai_context"  # the ai_chat pack's source name (packs/ai-chat.pack.json)
 RECORDER = "ai_chat_pilot"
 
 
@@ -29,7 +29,8 @@ def origin_uri(conv: Conversation, chunk: Chunk) -> str:
 def build_document_request(conv: Conversation, plan: ChunkPlan, chunk: Chunk) -> dict[str, Any]:
     """The exact ``POST /v1/ingest/document`` body for one chunk (no secret in it; safe to print in a dry run).
 
-    ``mode: 'sync'`` runs every chunk through extraction inside the request with no triage (background mode leaves
+    ``indexers: 'auto'`` lets the Brain's router pick the domain packs for the chunk. ``mode: 'sync'`` runs every
+    chunk through extraction inside the request with no triage (background mode leaves
     events and stories unread, BRAIN-DEEP-DIVE section 3.2). ``occurredAt`` is the chunk's first dated turn, which the
     Brain uses as the facts' ``validFrom``. ``meta`` carries container, package, chunk and turn provenance.
     """
@@ -43,7 +44,8 @@ def build_document_request(conv: Conversation, plan: ChunkPlan, chunk: Chunk) ->
         "title": title[:512],
         "meta": chunk_meta(conv, plan, chunk),
         "occurredAt": chunk.occurred_at,
-        "contextRef": {"vertical": VERTICAL, "recorder": RECORDER},
+        "contextRef": {"vertical": AI_CONTEXT_VERTICAL, "recorder": RECORDER},
+        "indexers": ROUTED_INDEXERS,
         "mode": "sync",
     }
 

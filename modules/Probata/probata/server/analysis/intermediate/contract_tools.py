@@ -37,7 +37,6 @@ def main() -> int:
     parser.add_argument("--write-schemas", type=Path)
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--external", type=Path)
-    parser.add_argument("--write-brain-pack", type=Path)
     parser.add_argument("--write-openapi", type=Path)
     args = parser.parse_args()
     result: dict[str, Any] = {}
@@ -50,14 +49,6 @@ def main() -> int:
         args.write_openapi.parent.mkdir(parents=True, exist_ok=True)
         args.write_openapi.write_text(json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         result["openapi"] = str(args.write_openapi.resolve())
-    if args.write_brain_pack:
-        from server.analysis.intermediate.brain_adapter import pack_manifest
-
-        args.write_brain_pack.parent.mkdir(parents=True, exist_ok=True)
-        args.write_brain_pack.write_text(
-            json.dumps(pack_manifest(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        result["brain_pack"] = str(args.write_brain_pack.resolve())
     if args.write_schemas:
         args.write_schemas.mkdir(parents=True, exist_ok=True)
         result["schemas"] = []

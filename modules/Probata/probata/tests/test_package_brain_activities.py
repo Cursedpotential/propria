@@ -44,8 +44,9 @@ class FakeBrain:
     """Answers the Brain routes the steps call and records each request."""
 
     def __init__(self, *, hold: bool = True, throttle_first: int = 0, held: dict[str, dict[str, Any]] | None = None,
-                 general_only: bool = False):
+                 general_only: bool = False, routed_status: str = "done"):
         self.hold, self.throttle_left, self.held, self.general_only = hold, throttle_first, held or {}, general_only
+        self.routed_status = routed_status
         self.requests: list[httpx.Request] = []
         self.sleeps: list[float] = []
 
@@ -61,9 +62,9 @@ class FakeBrain:
                 return httpx.Response(429, headers={"retry-after": "7"}, json={})
             body = json.loads(request.content)
             doc = "source_document:" + body["objectMeta"]["chunk_id"][:12]
-            runs = [{"runId": "g", "packId": "general", "status": "done"}]
+            runs = [{"runId": "g", "packId": bh.GENERAL_INDEXER_ID, "status": "done"}]
             if not self.general_only:
-                runs.append({"runId": "r", "packId": "ai_chat", "status": "done"})
+                runs.append({"runId": "r", "packId": "ai_personal_history", "status": self.routed_status})
             return httpx.Response(200, json={"documentId": doc, "deduplicated": False, "mode": "sync", "runs": runs, "held": 2})
         if path.startswith("/v1/documents/") and path.endswith("/held"):
             doc = self.held.get(unquote(path.removeprefix("/v1/documents/").removesuffix("/held")))
@@ -119,7 +120,7 @@ def test_sends_labelled_chunks_held_paced_and_skips_left_behind_and_undated(monk
     assert 7.0 in brain.sleeps
     first = posts[1]
     assert first["text"] == "user: 同じ 🧭\n\nassistant: 同じ 🧭"
-    assert first["mode"] == "sync" and first["indexers"] == ["ai_chat"] and first["storeContent"] is True
+    assert first["mode"] == "sync" and first["indexers"] == "auto" and first["storeContent"] is True
     assert first["occurredAt"] == sendable[0].occurred_from
     meta = first["objectMeta"]
     assert meta["span_basis"] == "submitted_text" and meta["record_locator"] == sendable[0].record_locator
@@ -139,11 +140,25 @@ def test_sends_labelled_chunks_held_paced_and_skips_left_behind_and_undated(monk
     assert again["submission_digest"] == answer["submission_digest"]
 
 
-def test_refuses_when_the_ai_chat_pack_did_not_read_the_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refuses_when_no_chunk_reached_a_domain_pack(monkeypatch: pytest.MonkeyPatch) -> None:
     _, _, pin = _ready(monkeypatch)
     with pytest.raises(ApplicationError, match="DOCUMENT_MULTI_INDEXER_ENABLED") as refused:
         pba.brain_documents(_params(pin), brain=FakeBrain(general_only=True).client())
     assert refused.value.type == "BrainIndexerMissing" and refused.value.non_retryable
+
+
+def test_refuses_when_a_routed_pack_run_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, _, pin = _ready(monkeypatch)
+    with pytest.raises(ApplicationError, match="packs it routed it to") as refused:
+        pba.brain_documents(_params(pin), brain=FakeBrain(routed_status="failed").client())
+    assert refused.value.type == "BrainIndexerFailed" and refused.value.non_retryable
+
+
+def test_counts_the_packs_the_router_chose(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, _, pin = _ready(monkeypatch)
+    answer = pba.brain_documents(_params(pin), brain=FakeBrain().client())
+    assert answer["routed_packs"] == {"ai_personal_history": answer["submitted_count"]}
+    assert answer["no_pack_count"] == 0
 
 
 def test_held_batch_reads_exactly_the_recorded_documents_and_keys_an_empty_batch(monkeypatch: pytest.MonkeyPatch) -> None:

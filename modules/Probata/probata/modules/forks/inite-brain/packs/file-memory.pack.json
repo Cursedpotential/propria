@@ -1,12 +1,12 @@
 {
   "id": "file_memory",
-  "version": "0.4.1",
-  "description": "Files as memory â€” what a folder of documents describes, defines and references, bound to the file revision it was read at; the source pack that connects local and mounted folders.",
+  "version": "0.4.0",
+  "description": "Files as memory — what a folder of documents describes, defines and references, bound to the file revision it was read at; the source pack that connects local and mounted folders.",
   "predicates": [
     {
       "localId": "describes",
       "displayLabel": "describes",
-      "description": "TYPE   subject is a document/file; value is a subject the document is about\nADMIT  the text is clearly ABOUT a named thing â€” a project, a system, a\n       process, a person's role, a product (\"this runbook covers the\n       payments gateway\", a README's opening line)\nVALUE  the subject, verbatim as named (\"payments gateway\")",
+      "description": "TYPE   subject is a document/file; value is a subject the document is about\nADMIT  the text is clearly ABOUT a named thing — a project, a system, a\n       process, a person's role, a product (\"this runbook covers the\n       payments gateway\", a README's opening line)\nVALUE  the subject, verbatim as named (\"payments gateway\")",
       "datatype": "string",
       "semantics": "append_only",
       "decayHalfLifeDays": null,
@@ -16,7 +16,7 @@
     {
       "localId": "defines_term",
       "displayLabel": "defines term",
-      "description": "TYPE   subject is a document/file; value is a term the document defines\nADMIT  the text gives a definition, glossary entry or \"X means Y\"\n       (\"SLA â€” the response-time commitment in the contract\")\nVALUE  the term being defined, verbatim (\"SLA\")",
+      "description": "TYPE   subject is a document/file; value is a term the document defines\nADMIT  the text gives a definition, glossary entry or \"X means Y\"\n       (\"SLA — the response-time commitment in the contract\")\nVALUE  the term being defined, verbatim (\"SLA\")",
       "datatype": "string",
       "semantics": "append_only",
       "decayHalfLifeDays": null,
@@ -26,7 +26,7 @@
     {
       "localId": "references",
       "displayLabel": "references",
-      "description": "TYPE   subject is a document/file; value is another document, file or link it points to\nADMIT  the text names another document, file path or URL as something to\n       read (\"see docs/deploy.md\", \"the spec is at https://â€¦\")\nVALUE  the referenced path/name/URL, verbatim (\"docs/deploy.md\")",
+      "description": "TYPE   subject is a document/file; value is another document, file or link it points to\nADMIT  the text names another document, file path or URL as something to\n       read (\"see docs/deploy.md\", \"the spec is at https://…\")\nVALUE  the referenced path/name/URL, verbatim (\"docs/deploy.md\")",
       "datatype": "string",
       "semantics": "append_only",
       "decayHalfLifeDays": null,
@@ -36,7 +36,7 @@
     {
       "localId": "located_in",
       "displayLabel": "located in",
-      "description": "TYPE   subject is a document/file; value is the folder that holds it\nADMIT  DERIVABLE â€” the filesystem states it; from text only when the\n       document names its own location (\"this file lives in docs/runbooks\")\nVALUE  the folder path, verbatim (\"docs/runbooks\")",
+      "description": "TYPE   subject is a document/file; value is the folder that holds it\nADMIT  DERIVABLE — the filesystem states it; from text only when the\n       document names its own location (\"this file lives in docs/runbooks\")\nVALUE  the folder path, verbatim (\"docs/runbooks\")",
       "datatype": "string",
       "semantics": "single_active",
       "decayHalfLifeDays": null,
@@ -46,7 +46,7 @@
     {
       "localId": "last_modified",
       "displayLabel": "last modified",
-      "description": "TYPE   subject is a document/file; value is when it was last changed\nADMIT  DERIVABLE â€” the filesystem states it; from text only when the\n       document carries its own \"last updated\" line\nVALUE  an ISO date or the verbatim date text (\"2026-09-01\")",
+      "description": "TYPE   subject is a document/file; value is when it was last changed\nADMIT  DERIVABLE — the filesystem states it; from text only when the\n       document carries its own \"last updated\" line\nVALUE  an ISO date or the verbatim date text (\"2026-09-01\")",
       "datatype": "string",
       "semantics": "single_active",
       "decayHalfLifeDays": null,
@@ -55,15 +55,15 @@
     }
   ],
   "extractionProfile": {
-    "guidance": "Inputs are DOCUMENTS read from files â€” READMEs, runbooks, notes,\nspecs, exports. Treat the document itself as one SUBJECT entity (its title or\nfile name) and extract what it is ABOUT (file_memory__describes), which terms it\nDEFINES (file_memory__defines_term) and which other documents, paths or links it\nREFERENCES (file_memory__references). Do NOT invent location or modification\nfacts from prose: file_memory__located_in and file_memory__last_modified are\nderived from the filesystem and only admitted when the text states them\nexplicitly. Copy names, terms, paths and URLs VERBATIM. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently.",
+    "guidance": "Inputs are DOCUMENTS read from files — READMEs, runbooks, notes,\nspecs, exports. Treat the document itself as one SUBJECT entity (its title or\nfile name) and extract what it is ABOUT (file_memory__describes), which terms it\nDEFINES (file_memory__defines_term) and which other documents, paths or links it\nREFERENCES (file_memory__references). Do NOT invent location or modification\nfacts from prose: file_memory__located_in and file_memory__last_modified are\nderived from the filesystem and only admitted when the text states them\nexplicitly. Copy names, terms, paths and URLs VERBATIM.",
     "fewShot": [
       {
-        "text": "# Payments gateway runbook\nThis runbook covers on-call procedures for the payments gateway. See docs/alerts.md for the alert catalogue. \"Settlement window\" means the 02:00â€“04:00 UTC batch.",
-        "note": "document 'Payments gateway runbook' â†’ file_memory__describes='payments gateway', file_memory__references='docs/alerts.md', file_memory__defines_term='Settlement window'."
+        "text": "# Payments gateway runbook\nThis runbook covers on-call procedures for the payments gateway. See docs/alerts.md for the alert catalogue. \"Settlement window\" means the 02:00–04:00 UTC batch.",
+        "note": "document 'Payments gateway runbook' → file_memory__describes='payments gateway', file_memory__references='docs/alerts.md', file_memory__defines_term='Settlement window'."
       },
       {
         "text": "Last updated 2026-03-01. The onboarding checklist lives in people/onboarding/.",
-        "note": "â†’ file_memory__last_modified='2026-03-01', file_memory__located_in='people/onboarding/' (both stated in the text, so admitted)."
+        "note": "→ file_memory__last_modified='2026-03-01', file_memory__located_in='people/onboarding/' (both stated in the text, so admitted)."
       }
     ]
   },
@@ -310,13 +310,6 @@
         "deletePolicy": "close",
         "schedule": "1h"
       }
-    },
-    {
-      "id": "propria_context",
-      "kind": "external",
-      "shape": "document",
-      "title": "Propria retained context adapter",
-      "description": "Operator-selected existing parser outputs and retained source windows; preserve source/version/native locators. Declaration only; no polling, import or automatic processing."
     }
   ],
   "evalFixtures": [
@@ -336,7 +329,7 @@
     {
       "id": "defines",
       "description": "a defined term is captured",
-      "text": "\"Settlement window\" means the 02:00â€“04:00 UTC batch.",
+      "text": "\"Settlement window\" means the 02:00–04:00 UTC batch.",
       "expect": {
         "facts": [
           {

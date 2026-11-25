@@ -17,7 +17,6 @@ from server.analysis.intermediate.overview import GenerationSummary, publication
 from server.analysis.intermediate.service import prepare_resolved_context
 from server.analysis.intermediate.source_reader import export_documents, native_conversations
 from server.analysis.intermediate.agent import PlanRequest, RoutingDecision, plan_context
-from server.analysis.intermediate.brain_adapter import build_candidate_batch, pack_manifest
 from server.api.intermediate_routes import register_intermediate_routes
 from server.contracts.intermediate import CapturedInputSnapshot, ExternalObject, IntermediateBundle
 from server.contracts.intermediate_graph import RevisionRef
@@ -320,26 +319,6 @@ def test_bounded_langgraph_selection_preserves_unselected_sources_and_work_recov
         )
 
 
-def test_native_brain_handoff_quotes_source_and_retains_platform_records():
-    prepared = prepared_fixture()
-    bundle = IntermediateBundle.model_validate(prepared["bundle"])
-    external = [ExternalObject.model_validate(x) for x in prepared["external"]]
-    text = "\n".join(turn.text for turn in loaded_fixture()["turns"])
-    handoff = build_candidate_batch(bundle, external, document_text=text)
-    assert handoff["native_body"]["indexerId"] == pack_manifest()["id"]
-    assert handoff["native_body"]["facts"]
-    for fact in handoff["native_body"]["facts"]:
-        assert fact["object"] in text
-        assert not fact["object"].startswith('{"payload"')
-        assert len(fact["object"].encode("utf-16-le")) // 2 <= 2000
-    assert all(x["source_role"] in {"user", "assistant"} for x in handoff["record_bridge"])
-    packet_ids = {r.item_id for r in bundle.records if r.type == "conversation_analysis_packet"}
-    assert any(x["record_ref"]["item_id"] in packet_ids for x in handoff["deferred"])
-    absent = build_candidate_batch(bundle, external, document_text="An unrelated document")
-    assert absent["native_body"]["facts"] == []
-    assert len(absent["deferred"]) == len(bundle.records)
-
-
 def test_whole_zip_preview_preserves_member_and_conversation_pointers_without_expanding_files():
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -356,25 +335,3 @@ def test_whole_zip_preview_preserves_member_and_conversation_pointers_without_ex
     buffer.seek(0)
     with pytest.raises(ValueError, match="bounded read budget"):
         export_documents(buffer, zipped=True, max_bytes=10)
-
-
-def test_brain_native_utf16_limit_defers_full_work_without_truncating_platform_text():
-    read = loaded_fixture()
-    source = read["turns"][0].model_copy(update={"text": "😀" * 1100})
-    read["turns"] = [source]
-    read["native_times"] = []
-    prepared = prepare_resolved_context(
-        read,
-        {"container_id": "fixture-container", "membership_revision": 4},
-        package_id="fixture-package",
-        matter_ref="fixture-matter",
-        actor="owner-fixture",
-    )
-    bundle = IntermediateBundle.model_validate(prepared["bundle"])
-    handoff = build_candidate_batch(
-        bundle, [ExternalObject.model_validate(x) for x in prepared["external"]], document_text=source.text
-    )
-    assert handoff["native_body"]["facts"] == []
-    assert any("UTF-16" in row["reason"] for row in handoff["deferred"])
-    account = next(record for record in bundle.records if record.type == "source_account")
-    assert account.payload.content == source.text

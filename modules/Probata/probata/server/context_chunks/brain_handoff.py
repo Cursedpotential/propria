@@ -26,6 +26,15 @@ from typing import Any
 
 from . import package_plan as pp
 
+# How an AI-chat chunk reaches the Brain's domain packs; one definition for every caller
+# (docs/planning/build-plan-20261124/BRAIN-PACKS-BY-DOMAIN.md, 2026-11-25).
+# The AI-chat source name each document carries as contextRef.vertical. No pack routes on it.
+AI_CONTEXT_VERTICAL = "propria_ai_context"
+# The Brain's relevance router picks the domain pack(s) for each chunk (inite-brain src/indexers/routing.ts).
+ROUTED_INDEXERS = "auto"
+# The Brain's generalist union pass (inite-brain src/indexers/candidate.types.ts:19), never a routed domain pack.
+GENERAL_INDEXER_ID = "_general"
+
 
 class HandoffInputError(ValueError):
     """The retained plan and source turns do not match the supplied run pins."""

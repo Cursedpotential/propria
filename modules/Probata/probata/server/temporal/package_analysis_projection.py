@@ -63,7 +63,8 @@ def scoped_id(value: Any) -> Any:
 
 def selected_type(candidate: dict, corrections: dict) -> tuple[str | None, str | None]:
     payload = candidate.get("payload") or {}
-    predicate = (text(payload.get("predicate")) or text(payload.get("kind")) or "").removeprefix("ai_chat__")
+    # The routed domain pack namespaces the predicate as <packId>__<localId>; the local id names the record.
+    predicate = (text(payload.get("predicate")) or text(payload.get("kind")) or "").rpartition("__")[2]
     label = corrections.get("kind")
     if label == "event" or (label is None and predicate == "event_occurred"):
         return "event", None

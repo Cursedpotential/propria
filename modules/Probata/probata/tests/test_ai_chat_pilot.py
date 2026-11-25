@@ -173,6 +173,7 @@ def test_document_request_carries_provenance_and_sync_mode():
     chunk = Chunk(chunk_id("pkg_a", 0, text), 0, text, ["pkg_a#0", "pkg_a#1"], 0, 1, "2024-03-05T14:07:09Z", len(text))
     body = build_document_request(conv, plan_with([chunk]), chunk)
     assert body["mode"] == "sync" and body["kind"] == "ai_chat"
+    assert body["indexers"] == "auto"  # the Brain's router picks the domain packs
     assert body["occurredAt"] == "2024-03-05T14:07:09Z"
     assert body["originUri"] == origin_uri(conv, chunk) == "propria://containers/ctr_b/packages/pkg_a#turns=0-1"
     meta = body["meta"]

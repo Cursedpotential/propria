@@ -1,7 +1,7 @@
 {
   "id": "legal",
-  "version": "0.4.1",
-  "description": "Legal / contracts ontology â€” governing law, parties, obligations, and term of agreements, with a domain extraction profile and memory model.",
+  "version": "0.4.0",
+  "description": "Legal / contracts ontology — governing law, parties, obligations, and term of agreements, with a domain extraction profile and memory model.",
   "predicates": [
     {
       "localId": "governed_by",
@@ -55,19 +55,19 @@
     }
   ],
   "extractionProfile": {
-    "guidance": "Legal inputs describe AGREEMENTS or contractual relationships.\nTreat the named agreement (or the parties) as the SUBJECT entity. Prefer the\nlegal__* predicates for governing law (legal__governed_by), parties\n(legal__party_to), obligations/covenants (legal__obligation), effective date\n(legal__effective_from), and termination (legal__terminates_on). Copy\njurisdictions, party names, dates, and obligation clauses VERBATIM â€” \"England\nand Wales\" not \"UK law\", \"30 days\" not \"a month\". When two named parties are in\nan agreement, emit an edge between them in addition to the party facts. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently.",
+    "guidance": "Legal inputs describe AGREEMENTS or contractual relationships.\nTreat the named agreement (or the parties) as the SUBJECT entity. Prefer the\nlegal__* predicates for governing law (legal__governed_by), parties\n(legal__party_to), obligations/covenants (legal__obligation), effective date\n(legal__effective_from), and termination (legal__terminates_on). Copy\njurisdictions, party names, dates, and obligation clauses VERBATIM — \"England\nand Wales\" not \"UK law\", \"30 days\" not \"a month\". When two named parties are in\nan agreement, emit an edge between them in addition to the party facts.",
     "fewShot": [
       {
         "text": "This Agreement between Acme Corp and Beta LLC is governed by the laws of Delaware and effective 1 January 2026.",
-        "note": "â†’ legal__party_to='Acme Corp', legal__party_to='Beta LLC', legal__governed_by='Delaware', legal__effective_from='1 January 2026'; edge (Acme Corp, party_with, Beta LLC)."
+        "note": "→ legal__party_to='Acme Corp', legal__party_to='Beta LLC', legal__governed_by='Delaware', legal__effective_from='1 January 2026'; edge (Acme Corp, party_with, Beta LLC)."
       },
       {
         "text": "The Supplier shall deliver within 30 days and must maintain insurance.",
-        "note": "â†’ legal__obligation='deliver within 30 days', legal__obligation='maintain insurance'."
+        "note": "→ legal__obligation='deliver within 30 days', legal__obligation='maintain insurance'."
       },
       {
         "text": "The contract terminates on 90 days written notice.",
-        "note": "â†’ legal__terminates_on='90 days written notice'."
+        "note": "→ legal__terminates_on='90 days written notice'."
       }
     ]
   },
@@ -403,15 +403,6 @@
           }
         ]
       }
-    }
-  ],
-  "sources": [
-    {
-      "id": "propria_context",
-      "kind": "external",
-      "shape": "document",
-      "title": "Propria retained context adapter",
-      "description": "Operator-selected existing parser outputs and retained source windows; preserve source/version/native locators. Declaration only; no polling, import or automatic processing."
     }
   ]
 }

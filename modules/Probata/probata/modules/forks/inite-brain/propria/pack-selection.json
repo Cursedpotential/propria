@@ -1,41 +1,36 @@
 {
-  "schemaVersion": 1,
-  "upstreamRevision": "5ee96b159f31d3830187c4e784bc5acbe763ba17",
+  "schemaVersion": 2,
   "packs": [
     {
-      "id": "chat_memory",
-      "path": "packs/chat-memory.pack.json",
-      "version": "0.1.1"
+      "id": "ai_personal_history",
+      "path": "packs/ai-personal-history.pack.json",
+      "version": "0.1.0"
     },
     {
-      "id": "file_memory",
-      "path": "packs/file-memory.pack.json",
-      "version": "0.4.1"
+      "id": "ai_legal_strategy",
+      "path": "packs/ai-legal-strategy.pack.json",
+      "version": "0.1.0"
     },
     {
-      "id": "legal",
-      "path": "packs/legal.pack.json",
-      "version": "0.4.1"
-    },
+      "id": "ai_psych_processing",
+      "path": "packs/ai-psych-processing.pack.json",
+      "version": "0.1.0"
+    }
+  ],
+  "parked": [
     {
-      "id": "mail_memory",
-      "path": "packs/mail-memory.pack.json",
-      "version": "0.1.1"
-    },
-    {
-      "id": "relationship",
-      "path": "packs/relationship.pack.json",
-      "version": "0.2.1"
-    },
-    {
-      "id": "web_memory",
-      "path": "packs/web-memory.pack.json",
-      "version": "0.3.1"
-    },
+      "id": "p2p_messaging",
+      "path": "packs/p2p-messaging.pack.json",
+      "version": "0.1.0",
+      "reason": "Matt 2026-11-25 00:31: leave the pack; not routed, not installed"
+    }
+  ],
+  "decommissioned": [
     {
       "id": "ai_chat",
       "path": "packs/ai-chat.pack.json",
-      "version": "0.3.0"
+      "version": "0.5.0",
+      "reason": "superseded by the three AI-chat domain packs (Matt 2026-11-25 00:19, 00:51); every predicate deprecated, no routing"
     }
   ],
   "automaticImport": false,

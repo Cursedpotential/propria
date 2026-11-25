@@ -20,12 +20,14 @@ committed, whose chunk plan he approved at P2, and only while the run pinned ``P
 3. Materializes the chunks (``server.context_chunks.brain_handoff``): each piece is submitted as ``"<role>: <text>"``
    so the extractor sees who said what, with an exact code-point map back to every native turn.
 4. Posts each chunk, in plan order and paced under the Brain's ingest throttle, to ``POST /v1/ingest/document``:
-   ``mode: sync``, ``indexers: ["ai_chat"]``, ``objectMeta`` with the record locator, the package, occurrence,
-   version, generation, conversation and chunk, ``span_basis: submitted_text`` and the chunk's own first time. A chunk
-   Matt marked ``leave_behind`` at P2 is not sent; a chunk with no source time is not sent either (the Brain requires
-   a document time and the file date is never one); both are counted and named in the answer. A 429 waits and posts
-   again; any other refusal stops the step, and so does an answer without a non-failed ``ai_chat`` indexer run (the
-   dedicated pack did not read the chunk: DOCUMENT_MULTI_INDEXER_ENABLED off or the pack not installed).
+   ``mode: sync``, ``indexers: "auto"`` (the Brain's relevance router picks the domain pack or packs for each chunk;
+   this code names no domain), ``objectMeta`` with the record locator, the package, occurrence, version, generation,
+   conversation and chunk, ``span_basis: submitted_text`` and the chunk's own first time. A chunk Matt marked
+   ``leave_behind`` at P2 is not sent; a chunk with no source time is not sent either (the Brain requires a document
+   time and the file date is never one); both are counted and named in the answer. A chunk the router matched to no
+   domain pack is counted and named too. A 429 waits and posts again; any other refusal stops the step, and so does a
+   routed pack run that failed, or a plan none of whose chunks reached any domain pack (DOCUMENT_MULTI_INDEXER_ENABLED
+   off or no domain pack installed).
 
 ``package_extract_held_activity`` (S4) re-reads the pinned plan and reads exactly the documents S3c recorded
 (``GET /v1/documents/{id}/held``), checks each one's record locator and chunk against the plan, and answers the batch
@@ -59,9 +61,6 @@ from server.context_chunks import package_plan as pp
 
 DOCUMENTS_ACTIVITY = "package_brain_documents_activity"
 HELD_ACTIVITY = "package_extract_held_activity"
-PACK_ID = "ai_chat"
-# The ai_chat pack's source name (packs/ai-chat.pack.json), as the pilot transport sends it (ai_chat_pilot/brain_extract.py).
-VERTICAL = "propria_ai_context"
 RECORDER = "propria-package-process"
 DOCUMENT_KIND = "chat"
 BATCH_PREFIX = "brainbatch:"
@@ -321,9 +320,9 @@ def document_body(params: BrainStageParams, chunk: bh.BrainChunkHandoff, sequenc
         "title": f"AI chat {chunk.conversation_id} part {sequence}",
         "originUri": chunk.record_locator,
         "occurredAt": chunk.occurred_from,
-        "contextRef": {"vertical": VERTICAL, "recorder": RECORDER},
+        "contextRef": {"vertical": bh.AI_CONTEXT_VERTICAL, "recorder": RECORDER},
         "storeContent": True,
-        "indexers": [PACK_ID],
+        "indexers": bh.ROUTED_INDEXERS,
         "mode": "sync",
         "objectMeta": {
             "record_locator": chunk.record_locator,
@@ -347,8 +346,10 @@ def submit(
     pairs: list[list[str]] = []
     left_behind: list[str] = []
     no_time: list[str] = []
+    no_pack: list[str] = []
     deduplicated = held = 0
     runs: dict[str, int] = {}
+    packs: dict[str, int] = {}
     for sequence, chunk in enumerate(handoff.chunks, start=1):
         if chunk.route_label == "leave_behind":
             left_behind.append(chunk.chunk_id)
@@ -357,28 +358,43 @@ def submit(
             no_time.append(chunk.chunk_id)
             continue
         answer = brain.ingest(document_body(params, chunk, sequence))
-        read = [run for run in answer.get("runs") or [] if run.get("packId") == PACK_ID and run.get("status") != "failed"]
-        if answer.get("mode") != "sync" or not read:
+        all_runs = answer.get("runs") or []
+        routed = [run for run in all_runs if run.get("packId") != bh.GENERAL_INDEXER_ID]
+        if answer.get("mode") != "sync" or any(run.get("status") == "failed" for run in routed):
             raise _refuse(
-                f"the Brain did not read chunk {chunk.chunk_id} with the {PACK_ID} pack (mode {answer.get('mode')!r}, runs "
-                f"{[(r.get('packId'), r.get('status')) for r in answer.get('runs') or []]}): install the pack and set "
-                "DOCUMENT_MULTI_INDEXER_ENABLED=1 on the Brain",
-                "BrainIndexerMissing",
+                f"the Brain did not read chunk {chunk.chunk_id} with the packs it routed it to (mode "
+                f"{answer.get('mode')!r}, runs {[(r.get('packId'), r.get('status')) for r in all_runs]})",
+                "BrainIndexerFailed",
             )
+        if not routed:
+            no_pack.append(chunk.chunk_id)
         pairs.append([chunk.chunk_id, answer["documentId"]])
         deduplicated += 1 if answer.get("deduplicated") else 0
         held += int(answer.get("held") or 0)
-        for run in answer.get("runs") or []:
+        for run in all_runs:
             status = str(run.get("status") or "unknown")
             runs[status] = runs.get(status, 0) + 1
+        for run in routed:
+            pack = str(run.get("packId"))
+            packs[pack] = packs.get(pack, 0) + 1
         if beat:
             beat(f"chunk {sequence}/{len(handoff.chunks)} sent")
+    if pairs and len(no_pack) == len(pairs):
+        raise _refuse(
+            f"the Brain routed none of the {len(pairs)} chunks to a domain pack: install the domain packs and set "
+            "DOCUMENT_MULTI_INDEXER_ENABLED=1 on the Brain",
+            "BrainIndexerMissing",
+        )
     return {
         "chunk_count": len(handoff.chunks),
         "submitted_count": len(pairs),
         "deduplicated_count": deduplicated,
         "held_count": held,
         "run_statuses": runs,
+        # Chunks per domain pack the Brain's router chose; a chunk can reach more than one.
+        "routed_packs": packs,
+        "no_pack_count": len(no_pack),
+        "no_pack": no_pack[:20],
         "left_behind_count": len(left_behind),
         "unsent_no_source_time_count": len(no_time),
         # A few IDs so a refusal is findable; never the whole list.
@@ -440,10 +456,10 @@ def package_brain_documents_activity(params: BrainStageParams) -> dict[str, Any]
     Inputs: ``BrainStageParams`` (Go ``BrainStageRequest``): the file's source pins, the run's plan pins (ref, stored
     revision, digest) and platform store. Outputs: counts, the run statuses and a digest of the submitted
     (chunk, document) pairs; never text. Side effects: Brain reads, one ``POST /v1/ingest/document`` per sendable
-    chunk (the Brain stores the document, runs the ai_chat indexer and holds its candidates); Platform API and
-    platform store reads. Errors: non-retryable ``BrainSourceTypeRefused``, ``BrainStageInvalid``,
-    ``BrainStageUnconfigured``, ``BrainHoldOff``, ``BrainPlanNotFound``, ``BrainHandoffMismatch``, ``BrainRefused``,
-    ``BrainAnswerInvalid``, or the chunk plan reader's ``ChunkPlan*`` refusals; transport, 5xx and repeated 429 retry
+    chunk (the Brain stores the document, its router picks the domain packs that read it, and it holds their
+    candidates); Platform API and platform store reads. Errors: non-retryable ``BrainSourceTypeRefused``,
+    ``BrainStageInvalid``, ``BrainStageUnconfigured``, ``BrainHoldOff``, ``BrainPlanNotFound``, ``BrainHandoffMismatch``,
+    ``BrainRefused``, ``BrainAnswerInvalid``, ``BrainIndexerFailed``, ``BrainIndexerMissing``, or the chunk plan reader's ``ChunkPlan*`` refusals; transport, 5xx and repeated 429 retry
     (a retry re-posts: the Brain deduplicates on the record locator and its indexer runs are idempotent per document).
     """
     validate(params, DOCUMENTS_ACTIVITY)  # refuse a bad request before any setting is read
