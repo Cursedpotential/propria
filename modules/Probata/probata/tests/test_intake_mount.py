@@ -237,11 +237,13 @@ def test_unit_registration_and_native_run_take_only_matts_session(app, monkeypat
     monkeypatch.delenv("CS_OWNER_SUBJECTS", raising=False)
     owner = app.dependency_overrides[intake_identity.owner_caller]
     assert owner(_bare_request({"subject_uid": "tailscale:matt.salemnet@gmail.com", "principal": "matt"}, {})).matter == MATTER
-    for state in ({"subject_uid": "keycloak-sa:5f0c", "principal": "keycloak-sa:propria-agents"},
-                  {"subject_uid": "tailscale-device:tag:devbox", "principal": "tag:devbox"}):
-        with pytest.raises(HTTPException) as refused:
-            owner(_bare_request(state, {}))
-        assert refused.value.status_code == 403
+    with pytest.raises(HTTPException) as refused:
+        owner(_bare_request({"subject_uid": "keycloak-sa:5f0c", "principal": "keycloak-sa:propria-agents"}, {}))
+    assert refused.value.status_code == 403
+    # Internal tailnet callers act on Matt's explicit direction (Matt 2026-11-25 14:19).
+    for state in ({"subject_uid": "tailscale-device:tag:devbox", "principal": "tag:devbox"},
+                  {"subject_uid": "tailscale:100.91.190.107", "principal": "tailnet:100.91.190.107"}):
+        assert owner(_bare_request(state, {})).matter == MATTER
     with pytest.raises(HTTPException) as headers_only:
         owner(_bare_request({}, {"X-Propria-Subject": "matt", "X-Propria-Matter-Id": MATTER}))
     assert headers_only.value.status_code == 401

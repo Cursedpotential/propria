@@ -481,8 +481,12 @@ def test_a_service_account_is_never_matt_even_when_listed(tmp_path, phone_files,
     app, ws, _ = _app(tmp_path, phone_files, monkeypatch)
     with TestClient(app) as client:
         body = {"request_key": "k1", "label": "x"}
-        for subject in ("keycloak-sa:agent", "authentik-sa:agent", "tailscale-device:tag-server", "tailscale:other"):
+        for subject in ("keycloak-sa:agent", "authentik-sa:agent", "tailscale:other"):
             assert client.post("/api/containers", json=body, headers={"X-Test-Subject": subject}).status_code == 403
+        # An internal tailnet caller acts on Matt's explicit direction (Matt 2026-11-25 14:19).
+        device = client.post("/api/containers", json={"request_key": "k-dev", "label": "dev"},
+                             headers={"X-Test-Subject": "tailscale-device:tag-server"})
+        assert device.status_code == 201, device.text
         made = client.post("/api/containers", json=body,
                            headers={"X-Test-Subject": "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"})
         assert made.status_code == 201, made.text

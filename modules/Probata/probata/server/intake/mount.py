@@ -177,7 +177,7 @@ def _map_workbench_identity(app: FastAPI) -> None:
         return workbench_identity(request) or intake_identity.verified_caller(request)
 
     def owner_caller(request: Request) -> Any:
-        """Only Matt's own verified session (Container Studio's ``is_owner``); agents, devices and headers get 401/403.
+        """Matt, or an internal tailnet caller on his direction (Container Studio's ``is_owner``); headers get 401.
 
         Task gates: for the older routes that create unit membership or commit output without a review pause.
         """

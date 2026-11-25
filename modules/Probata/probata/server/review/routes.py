@@ -17,8 +17,8 @@ Routes (Platform API, behind the Workbench identity middleware, which sets ``req
   Activity before it applies a decision (task S1). Under ``/v1``: tailnet boundary, no identity layer, read-only.
 
 Who may decide: only Matt (owner 2026-11-15 17:04), by the same check Container Studio's approve route uses
-(``propria_containerkit.membership_api.is_owner``, imported, not copied). A service account, a device and an agent
-are refused with 403. The one exception is test mode (owner E5, 2026-11-16: a dedicated Keycloak test client): the
+(``propria_containerkit.membership_api.is_owner``, imported, not copied): Matt, or an internal tailnet caller on his
+explicit direction (Matt 2026-11-25 14:19). A service account is refused with 403. The one exception is test mode (owner E5, 2026-11-16: a dedicated Keycloak test client): the
 principal ``keycloak-sa:<REVIEW_TEST_CLIENT_ID>`` may decide only on a run named in ``REVIEW_TEST_WORKFLOW_IDS`` (the
 throwaway parity run), and its decisions are stored with ``is_test`` so they can be purged.
 

@@ -38,13 +38,19 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_serializer, 
 from .membership import MembershipError, MembershipStore, fingerprint
 from .workspace import digest_id, utcnow
 
-# Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Machine and
-# device subjects (an agent's service account, a tailnet device) can never create, adopt or approve, whatever the
-# setting says (owner, 2026-11-11 23:31: agents only propose). The prefixes are the Workbench identity middleware's
-# (modules/Probata/probata/modules/workbench/api/app/runtime/auth.py).
+# Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Internal
+# callers on the tailnet (an agent, the devbox, another server, a tagged device) act on Matt's explicit direction and
+# are not refused (Matt 2026-11-25 14:19: "If I tell you to do it, you should be. I just don't want you to do it. If I
+# don't tell you to do it. ... Explicit fucking. direction. Not block every other fucking mechanism that allows anybody
+# else to fucking do it"); this supersedes 2026-11-11 23:31 "agents only propose" and 2026-11-16 "only Matt starts a
+# placement". The prefixes are the Workbench identity middleware's
+# (modules/Probata/probata/modules/workbench/api/app/runtime/auth.py): ``tailnet:`` is the principal of a socket peer
+# directly on the tailnet, ``tailscale-device:`` the subject of a tagged device through Tailscale Serve.
 DEFAULT_OWNER_SUBJECTS = ("tailscale:matt.salemnet@gmail.com", "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620")
-NEVER_OWNER_PREFIXES = ("keycloak-sa:", "authentik-sa:", "tailscale-device:")
+NEVER_OWNER_PREFIXES = ("keycloak-sa:", "authentik-sa:")
 SERVICE_ACCOUNT_PREFIX = NEVER_OWNER_PREFIXES[0]
+INTERNAL_PRINCIPAL_PREFIX = "tailnet:"
+INTERNAL_SUBJECT_PREFIX = "tailscale-device:"
 
 
 def owner_subjects() -> set[str]:
@@ -53,15 +59,19 @@ def owner_subjects() -> set[str]:
 
 
 def is_owner(subject: str, principal: str = "") -> bool:
-    """Whether a signed-in subject is Matt.
+    """Whether a caller may carry out Matt's actions (create, adopt, approve, start a move).
 
-    A machine or device subject (NEVER_OWNER_PREFIXES) never is. With ``CS_OWNER_SUBJECTS`` set, only the subjects it
-    names are. While it is unset, Matt's two known subjects are, and so are the human sign-in paths the Workbench
-    still serves until the Keycloak cutover finishes: an Authentik user (its subject carries no prefix) and the
-    owner-testing tailnet bypass (principal ``tailnet-owner``). Set ``CS_OWNER_SUBJECTS`` to close those.
+    Matt himself, or an internal tailnet caller acting on his explicit direction (principal ``tailnet:<ip>`` or
+    subject ``tailscale-device:<name>``; Matt 2026-11-25 14:19, above). A service-account subject
+    (NEVER_OWNER_PREFIXES) never is. Otherwise, with ``CS_OWNER_SUBJECTS`` set, only the subjects it names are. While
+    it is unset, Matt's two known subjects are, and so are the human sign-in paths the Workbench still serves until
+    the Keycloak cutover finishes: an Authentik user (its subject carries no prefix) and the owner-testing tailnet
+    bypass (principal ``tailnet-owner``).
     """
     if not subject or subject.startswith(NEVER_OWNER_PREFIXES):
         return False
+    if principal.startswith(INTERNAL_PRINCIPAL_PREFIX) or subject.startswith(INTERNAL_SUBJECT_PREFIX):
+        return True
     configured = owner_subjects()
     if configured:
         return subject in configured

@@ -32,7 +32,6 @@ AGENT = {
     "x-test-principal": "keycloak-sa:propria-agents",
 }
 WORKBENCH_SA = {"x-test-subject": "keycloak-sa:aaaa", "x-test-principal": "keycloak-sa:propria-workbench-api"}
-DEVICE = {"x-test-subject": "tailscale-device:tag:docker", "x-test-principal": "tag:docker"}
 TESTER = {"x-test-subject": "keycloak-sa:bbbb", "x-test-principal": "keycloak-sa:propria-review-test"}
 P1 = {
     "request_key": "p1-a",
@@ -176,9 +175,9 @@ def test_owner_strict_subjects_setting_is_honoured(harness, monkeypatch):
     assert post(harness, "metadata-decision", P1, tail).status_code == 200
 
 
-@pytest.mark.parametrize("who", [AGENT, WORKBENCH_SA, DEVICE], ids=["agent", "workbench-service-account", "device"])
+@pytest.mark.parametrize("who", [AGENT, WORKBENCH_SA], ids=["agent", "workbench-service-account"])
 @pytest.mark.parametrize("run", [RUN, PARITY_RUN], ids=["real-run", "parity-run"])
-def test_agents_service_accounts_and_devices_are_refused(harness, who, run):
+def test_service_accounts_are_refused(harness, who, run):
     r = post(harness, "metadata-decision", P1, who, run=run)
     assert r.status_code == 403, r.text
     assert harness["journal"].rows == {} and harness["temporal"].sent == []
@@ -476,8 +475,8 @@ def test_commit_decision_is_matts_and_is_stored_then_sent(harness):
     assert name == "commit_decision" and payload["commit"] is True and payload["file_key"] == COMMIT["file_key"]
 
 
-@pytest.mark.parametrize("who", [AGENT, WORKBENCH_SA, DEVICE])
-def test_agents_never_commit_or_reject(harness, who):
+@pytest.mark.parametrize("who", [AGENT, WORKBENCH_SA])
+def test_service_accounts_never_commit_or_reject(harness, who):
     for body in (COMMIT, {**COMMIT, "commit": False, "reject": True, "request_key": "c-2"}):
         assert post(harness, "commit-decision", body, who).status_code == 403
     assert harness["temporal"].sent == [] and harness["journal"].rows == {}
