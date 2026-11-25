@@ -15,6 +15,10 @@
 - If it is a function, write the whole function. Do not park a placeholder here to avoid work.
 - Clear rows the moment the real implementation lands. This list should shrink.
 
+## Workbench feedback
+
+- 2026-11-25, SMS metadata review. Matt flagged the labels, layout, and filler copy. On the live review, the message date range appears as raw JSON under “Discovered,” and the same time-zone explanation appears in two rows. Queue those for the review screen cleanup.
+
 ## Open stubs
 
 | # | Item | File / location | Why it is a stub | Blocking on |

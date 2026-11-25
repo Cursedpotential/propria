@@ -83,8 +83,13 @@ Review chat closed the batch investigation and directed the repair to the existi
 - `16c6be998` removes the record-SHA requirement from original links in Messages and selected SBV. Both link builders use the existing pinned source and record position. The shared original reader is unchanged. The selected writer now accepts the verified backup's supported SMS 1.6 generation.
 - Platform API release `59wt373h3qumxpmkstt6ixqr` and worker release `jafg4q0nrrn7gwvw7pbrppoh` completed at 05:57 UTC. Both live containers imported the corrected code. The same 9,841-record verified draft remains at P1 revision 1, and Messages returned zero rows. No whole thread has been selected and no real published SMS original link has been exercised.
 
+## Live metadata retry on 2026-11-25
+
+- On Matt’s explicit direction, **Detect again** replaced the stale P1 revision 1 through the existing Workbench action. The live review and workflow both showed revision 2 on the same verified generation, with 9,841 messages, 108 conversation groups before device confirmation, Android, SMS Backup & Restore, and the original XML backup date. The existing file and retained extraction were reused.
+- The new proposal leaves device and holder unresolved. The SMS selection route expects one approved device line and a verified, current generation. The exact reader still returned 404 for this draft, and Messages returned zero rows. Katrina’s thread and its Messages links have not yet been verified.
+
 ## Resume
 
-1. After Matt chooses **Detect again**, verify the same run gets a new P1 proposal and retains its verified generation. Keep the draft in place while Matt confirms the device and commits the exact generation as current.
+1. Use the refreshed P1 proposal to confirm the source device attribution across the two observed line periods. The draft stays in place while that attribution and the exact generation’s review commit are resolved.
 2. Confirm the published generation and pinned SBV viewer reopen the exact Katrina conversation before offering selection. Keep the original B2 source and decoded attachment paths and versions available.
 3. When Matt selects the whole conversation, reconcile the exact raw records with Messages and open its actual original links, including SMS and MMS from the same source version.
