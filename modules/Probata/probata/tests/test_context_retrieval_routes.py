@@ -27,9 +27,6 @@ CONFIG = ReaderConfig(
     intake_url="https://intake.invalid",
     intake_collection="SyntheticIntake",
     intake_vector="text_vector",
-    embed_url="https://embed.invalid/v1",
-    embed_model="synthetic-model",
-    embed_dimensions="2",
 )
 
 
@@ -109,13 +106,10 @@ def test_unsupported_scope_fails_the_leg_without_a_read(monkeypatch):
 
 
 def test_collection_mismatch_and_missing_embedding_do_not_fallback(monkeypatch):
-    """Reject an unallowlisted Intake response and missing vector config; neighboring keyword data remains separately accounted."""
+    """Reject an unallowlisted Intake response; neighboring keyword data remains separately accounted."""
     readers, _ = readers_fixture(monkeypatch, config=replace(CONFIG, intake_collection="WrongCollection"))
     result = compose(readers)
     assert result.status == "failed" and result.legs[0].error == "invalid_result"
-    readers, calls = readers_fixture(monkeypatch, config=replace(CONFIG, embed_model=""))
-    result = compose(readers, mode="vector")
-    assert result.status == "failed" and not calls
 
 
 def client_fixture(monkeypatch):

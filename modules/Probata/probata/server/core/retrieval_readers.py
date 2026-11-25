@@ -92,9 +92,6 @@ class ReaderConfig:
     intake_collection: str = ""
     intake_vector: str = ""
     casebible_collection: str = ""
-    embed_url: str = ""
-    embed_model: str = ""
-    embed_dimensions: str = ""
     embed_key_file: str = ""
     intake_key_file: str = ""
 
@@ -105,25 +102,12 @@ class ReaderConfig:
         return cls(**values)
 
     def embedding_settings(self) -> tuple[str, str, int]:
-        """Validate explicit remote embedding configuration; return endpoint/model/dimension without provider discovery."""
-        parsed = urlsplit(self.embed_url)
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username
-            or parsed.password
-            or parsed.query
-            or parsed.fragment
-            or parsed.path.rstrip("/") != "/v1"
-        ):
-            raise RuntimeError("query embedding endpoint is not configured")
-        try:
-            dimensions = int(self.embed_dimensions)
-        except ValueError as exc:
-            raise RuntimeError("query embedding dimensions are not configured") from exc
-        if not self.embed_model.strip() or not 1 <= dimensions <= 65536:
-            raise RuntimeError("query embedding model/dimensions are not configured")
-        return self.embed_url.rstrip("/") + "/embeddings", self.embed_model, dimensions
+        """Return the query embedding endpoint, model and dimensions from the one shared registry
+        (server.core.embedding_model, registry/embedding.yaml); nothing is read from per-service settings."""
+        from server.core.embedding_model import embedding_settings
+
+        shared = embedding_settings()
+        return shared.base_url.rstrip("/") + "/embeddings", shared.model, shared.dimensions
 
 
 class ContextReaders:

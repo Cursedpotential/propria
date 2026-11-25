@@ -205,14 +205,7 @@ services:
       # CaseBible leg (2026-11-05): the Superindex's POST /chunks/search on CONTEXT_RETRIEVAL_INTAKE_URL,
       # Postgres full-text + pgvector over this table (owner decision 2026-11-05; the vector-store collection was empty).
       CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION: ${CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION:-si.si_chunk_text_20261015}
-      # Parent verified live model metadata (three objects per collection)
-      # and vector lengths on 2026-10-06: IntakeCorpus.text_vector uses
-      # nemotron-3-embed-1b / 2048-d.
-      # This establishes the sampled embedding contract, not index coverage.
-      # Generic EMBED_TEXT_ID/DIM are unrelated and never inherited here.
-      CONTEXT_RETRIEVAL_EMBED_URL: ${CONTEXT_RETRIEVAL_EMBED_URL:-${NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}}
-      CONTEXT_RETRIEVAL_EMBED_MODEL: ${CONTEXT_RETRIEVAL_EMBED_MODEL:-nvidia/nemotron-3-embed-1b}
-      CONTEXT_RETRIEVAL_EMBED_DIMENSIONS: ${CONTEXT_RETRIEVAL_EMBED_DIMENSIONS:-2048}
+      # Query embedding model, endpoint and dimensions come from registry/embedding.yaml (one definition).
       # Reuse the existing Coolify NIM credential. If a file is selected it
       # must already be mounted in this service; do not assume the worker's
       # ovh-files host-secret path exists on this execution host.
