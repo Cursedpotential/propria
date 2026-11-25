@@ -4,6 +4,11 @@ embedding:
   dimensions: 2048
   base_url: https://integrate.api.nvidia.com/v1
   litellm_alias_prefix: embedding/nvidia/
+  # The model is asymmetric: every request names its side, or NIM answers 400.
+  # Search queries use `query`; text stored for search uses `passage` (it reproduces the stored vectors).
+  input_types:
+    query: query
+    passage: passage
   compatible_stored_models:
     - &retained_model nvidia/nemotron-3-embed-1b
   # Preserve existing CocoIndex memo identities for this compatible space.

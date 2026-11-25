@@ -56,7 +56,7 @@ class NimEmbedder:
         body = {
             "model": self._config.embed_model,
             "input": inputs,
-            "input_type": "passage",
+            "input_type": self._config.embed_input_type,
             "encoding_format": "float",
             "truncate": "END",
         }

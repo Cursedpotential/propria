@@ -71,7 +71,12 @@ def embed(text: str) -> list[float]:
     settings = embedding_settings()
     req = urllib.request.Request(
         f"{settings.base_url}/embeddings",
-        data=json.dumps({"model": settings.model, "input": [embed_input(text)], "encoding_format": "float"}).encode(),
+        data=json.dumps({
+            "model": settings.model,
+            "input": [embed_input(text)],
+            "input_type": settings.input_type("query"),
+            "encoding_format": "float",
+        }).encode(),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
         vector = json.load(r)["data"][0]["embedding"]
