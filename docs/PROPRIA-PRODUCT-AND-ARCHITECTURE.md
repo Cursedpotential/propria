@@ -1,5 +1,7 @@
 # Propria: product and architecture
 
+> Historical product and architecture reference, first recorded October 11, 2026, with later annotations. For current document routing, start with the [specification index](blueprint/index.md).
+
 Propria is the umbrella for the owner's source vault, case knowledge, evidence record, investigation and legal work. Its everyday purpose is to help the owner find a source, check its relevance and integrity, choose an extractor, review the result, and fill gaps in context. These are the [owner's six steps](../modules/Probata/probata/docs/PURPOSE.md).
 
 ## Product map

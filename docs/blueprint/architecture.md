@@ -1,5 +1,7 @@
 # Layer 1 — Architecture
 
+> November 14, 2026 blueprint snapshot. For governing documents, see the [specification index](index.md).
+
 **Mode**: hybrid (reverse for existing + forward for consolidation delta)  
 **Provenance**: `AGENTS.md` (root + modules), `docs/HANDOFF-2026-11-11-orchestrator.md`, `docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md`, `docs/SYSTEM-BOUNDARIES.md`, owner rulings 2026-10-30 to 2026-11-13
 

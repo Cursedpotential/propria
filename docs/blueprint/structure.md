@@ -1,5 +1,7 @@
 # Layer 2 — Structure
 
+> November 14, 2026 blueprint snapshot. For governing documents, see the [specification index](index.md).
+
 **Mode**: hybrid (reverse for existing + forward for consolidation delta)  
 **Provenance**: `modules/Probata/probata/modules/engine/activities/`, `modules/Probata/probata/server/`, `modules/Probata/probata/modules/forks/inite-brain/src/`, `docs/agents/data_model.md`, `docs/agents/architecture.md`, `docs/planning/intermediate-intelligence-20261113/RECONCILIATION.md`
 

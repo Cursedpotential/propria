@@ -15,7 +15,7 @@ Specification: `docs/planning/intermediate-intelligence-20261113/handoff-origina
 
 ## Required Reading Before Beginning Work
 
-1. **Blueprint** (synthesized architecture + features): [docs/blueprint/](docs/blueprint/)
+1. **Specification index**: [docs/blueprint/index.md](docs/blueprint/index.md) for current document routing and dated design references.
 2. **Intermediate Intelligence Handoff** (source material): [docs/planning/intermediate-intelligence-20261113/](docs/planning/intermediate-intelligence-20261113/)
 3. **SurrealQL graph plan**: [SurrealDB Analysis Graph Design](docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md), including the corrected design and readiness checks it links to.
 
@@ -87,7 +87,7 @@ See module AGENTS.md for commands. All run on VPS devbox.
 
 - [README.md](README.md)
 - [docs/OWNER-RULES.md](docs/OWNER-RULES.md) — full owner rules archive
-- [docs/blueprint/](docs/blueprint/) — synthesized architecture
+- [Specification index](docs/blueprint/index.md) — governing documents, module guidance, and historical references
 - [docs/agents/](docs/agents/) — module-specific agent docs
 - [docs/DONORS.md](docs/DONORS.md) — donor decisions (mandatory before UI work)
 - [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) — container/package definitions

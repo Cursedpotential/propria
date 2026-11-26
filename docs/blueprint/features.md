@@ -1,5 +1,7 @@
 # Layer 3 — Features
 
+> November 14, 2026 blueprint snapshot. For governing documents, see the [specification index](index.md).
+
 **Mode**: hybrid (reverse for existing + forward for consolidation delta)  
 **Provenance**: `docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md`, `docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md`, `docs/planning/intermediate-intelligence-20261113/PIPELINE.md`, `docs/planning/intermediate-intelligence-20261113/GAPS.md`, `docs/planning/workbench-rebuild-20261018/DONOR-ADOPTION.csv`, `docs/HANDOFF-2026-11-11-orchestrator.md`
 
