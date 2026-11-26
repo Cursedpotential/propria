@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -80,6 +82,7 @@ type Generation struct {
 	GenerationKey string
 	B2VersionID   *string
 	SourceKind    string
+	SourceName    string
 	ParserID      string
 	ParserVersion string
 	Records       int
@@ -131,6 +134,9 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 			g.MatterID = page.Source.MatterID
 			g.B2VersionID = page.Source.ProviderVersionID
 			g.SourceKind = page.Source.SourceKind
+			if source, err := url.Parse(page.Source.SourceRef); err == nil && source.Path != "" {
+				g.SourceName = path.Base(source.Path)
+			}
 			g.ParserID = page.Generation.ParserID
 			g.ParserVersion = page.Generation.ParserVersion
 			g.GenerationKey = GenerationKey(g.MatterID, pins)

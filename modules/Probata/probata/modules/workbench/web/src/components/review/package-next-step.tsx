@@ -39,6 +39,7 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const client = useQueryClient();
   const proposals = useQuery({ queryKey: [...PROPOSALS_KEY, "all"], queryFn: ({ signal }) => proposalApi.all(signal), retry: false, refetchInterval: 10_000 });
   const [rowWorkflow, setRowWorkflow] = useState("");
+  const [showSmsPreview, setShowSmsPreview] = useState(false);
   const proposal = (inline ? undefined : proposals.data?.find(p => p.proposal_id === params.get("proposal")))
     ?? proposals.data?.filter(p => mentions(p, packageId)).sort((a, b) => b.proposed_at.localeCompare(a.proposed_at))[0];
   const containerId = givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
@@ -109,7 +110,10 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
       {isMessages && summaries.data!.map(item => <SmsLine key={item.path} item={item} />)}
       {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
       <div><button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Add to container"}</button></div>
-      {isMessages && <details className="pk-peek"><summary>See the first messages</summary>{summaries.data!.map(item => <SmsFirstPage key={item.path} item={item} />)}</details>}
+      {isMessages && <details className="pk-peek" onToggle={event => setShowSmsPreview(event.currentTarget.open)}>
+        <summary>Preview messages</summary>
+        {showSmsPreview && summaries.data!.map(item => <SmsFirstPage key={item.path} item={item} />)}
+      </details>}
     </div>;
   } else if (proposal?.state === "approving") {
     body = <div className="pk-next"><p className="pk-sentence">Adding it to {containerName}{since(proposalRun.data?.pending[0]?.last_started_at)}.</p></div>;

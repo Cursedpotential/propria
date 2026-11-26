@@ -441,7 +441,7 @@ func (v *View) GenerationSummary(c echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"pins": g.Pins, "matter_id": g.MatterID, "generation_key": g.GenerationKey, "b2_version_id": g.B2VersionID,
-		"source_kind": g.SourceKind, "parser_id": g.ParserID, "parser_version": g.ParserVersion,
+		"source_kind": g.SourceKind, "source_name": g.SourceName, "parser_id": g.ParserID, "parser_version": g.ParserVersion,
 		"records": g.Records, "kinds": g.KindCounts, "messages": messages, "conversations": len(g.Threads),
 		"conversation_key_rule": keyRule, "own_lines": ownLines, "record_conversation_key": recordKey,
 	})

@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { formatConversationAddress, formatSinglePhoneNumber } from '../utils/phoneNumber'
 import { useTheme } from '../contexts/ThemeContext'
 import { useLocation } from 'react-router-dom'
 import axios from 'axios'
@@ -407,43 +408,6 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     return `${mins}:${secs.toString().padStart(2, '0')}`
   }
 
-  const formatPhoneNumber = (number) => {
-    if (!number) return 'Unknown'
-
-    // Handle comma-separated numbers (group conversations)
-    if (number.includes(',')) {
-      const numbers = number.split(',').map(n => n.trim())
-      return numbers.map(n => formatSinglePhoneNumber(n)).join(', ')
-    }
-
-    return formatSinglePhoneNumber(number)
-  }
-
-  const formatSinglePhoneNumber = (number) => {
-    if (!number) return 'Unknown'
-
-    // Remove all non-digit characters
-    const cleaned = number.replace(/\D/g, '')
-
-    // Handle 11-digit numbers (e.g., +1 country code)
-    if (cleaned.length === 11 && cleaned.startsWith('1')) {
-      return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`
-    }
-
-    // Handle 10-digit numbers (US format)
-    if (cleaned.length === 10) {
-      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`
-    }
-
-    // Handle other formats - try to format with spaces
-    if (cleaned.length > 10) {
-      // International format: +XX XXX XXX XXXX
-      return `+${cleaned.slice(0, cleaned.length - 10)} ${cleaned.slice(cleaned.length - 10, cleaned.length - 7)} ${cleaned.slice(cleaned.length - 7, cleaned.length - 4)} ${cleaned.slice(cleaned.length - 4)}`
-    }
-
-    // Return original if we can't format it nicely
-    return number
-  }
 
   const getDisplayName = (conv) => {
     // If we have a valid subject, use it when contact_name is empty, "(Unknown)", or looks like an 8-digit number
@@ -454,7 +418,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     }
     // If contact_name is empty, null, or "(Unknown)", use formatted phone number
     if (!conv.contact_name || conv.contact_name === '(Unknown)') {
-      return formatPhoneNumber(conv.address)
+      return formatConversationAddress(conv.address)
     }
     return conv.contact_name
   }
@@ -594,7 +558,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 <div className="small text-muted mb-1">
                   {addresses.map((addr, idx) => (
                     <span key={idx}>
-                      {formatPhoneNumber(addr)}
+                      {formatConversationAddress(addr)}
                       {idx < addresses.length - 1 ? ', ' : ''}
                     </span>
                   ))}

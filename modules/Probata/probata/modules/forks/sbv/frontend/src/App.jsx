@@ -355,22 +355,14 @@ function App() {
         </div>
       </header>
 
-      {/* Intake source: which stored generation this is and what it holds */}
-      {(intakePins || intakeProblem) && (
-        <div className="bg-body border-bottom px-2 py-1 small" role="status" aria-label="Intake source">
-          {intakePins && (
+      {(intakeSummary || intakeProblem) && (
+        <div className="bg-body border-bottom px-2 py-1 small" role="status" aria-label="Source file">
+          {intakeSummary && (
             <div className="d-flex flex-wrap gap-2 align-items-center">
-              <span className="badge bg-success">Intake copy</span>
-              <span>package <code>{intakePins.unit_id}</code></span>
-              <span>version <code>{intakePins.version_id}</code></span>
-              <span>generation <code>{intakePins.generation_id}</code></span>
-              {intakeSummary && (
-                <span className="text-muted">
-                  {intakeSummary.records} stored records: {intakeSummary.messages} messages in {intakeSummary.conversations} conversations
-                  {Object.entries(intakeSummary.kinds || {}).filter(([kind]) => kind !== 'message').map(([kind, count]) => `; ${count} ${kind}`).join('')}
-                  {' '}(parser {intakeSummary.parser_id} {intakeSummary.parser_version})
-                </span>
-              )}
+              {intakeSummary.source_name && <strong>{intakeSummary.source_name}</strong>}
+              <span className="text-muted">
+                {intakeSummary.messages.toLocaleString()} messages · {intakeSummary.conversations.toLocaleString()} conversations
+              </span>
             </div>
           )}
           {intakeProblem && <div className="text-danger">{intakeProblem}</div>}

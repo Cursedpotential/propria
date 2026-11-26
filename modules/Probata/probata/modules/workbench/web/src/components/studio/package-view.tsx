@@ -338,6 +338,7 @@ const NO_EXCLUSIONS: ReadonlySet<string> = new Set();
 function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anchor }: { source: ViewerSource; file: ViewerFile | null;
   entries: readonly ViewerFile[]; incomplete: boolean; excluded: ReadonlySet<string>; onOpen: (file: ViewerFile, anchor: string) => void; anchor: string }) {
   const [page, setPage] = useState(1);
+  const [showSmsPreview, setShowSmsPreview] = useState(false);
   const [windowView, setWindowView] = useState<"head" | "tail" | "page">("page");
   const windowCapable = !!source.window && !!file && (file.kind === "text" || file.kind === "html");
   // SMS Backup & Restore files (sms and calls) open through SBV, read straight from B2 one page at a time (Matt
@@ -346,7 +347,7 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
   const viaPreview = !!file && !viaSbv && STRUCTURED.has(file.kind);
   const located = useQuery({
     queryKey: ["sbv-locate", file?.source_ref ?? ""],
-    enabled: viaSbv,
+    enabled: viaSbv && showSmsPreview,
     queryFn: ({ signal }) => locateSourcePreview(file!.source_ref!, signal),
     staleTime: 60_000, retry: false,
   });
@@ -372,7 +373,8 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
     pages > 1 ? `page ${page} of ${pages.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
   let body;
   if (viaSbv) {
-    if (located.error) body = <PreviewError error={located.error} />;
+    if (!showSmsPreview) body = null;
+    else if (located.error) body = <PreviewError error={located.error} />;
     else if (!located.data) body = <Pending />;
     else body = <SourceMessagePreview selection={located.data} />;
   } else if (viaPreview) {
@@ -393,6 +395,7 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
     <section className="pv-preview" aria-label="Preview">
       <header className="pv-preview-head">
         <div className="pv-preview-title"><strong title={file.path}>{name}</strong><small>{meta}</small></div>
+        {viaSbv && !showSmsPreview && <button type="button" className="pw-button" onClick={() => setShowSmsPreview(true)}>Preview file</button>}
         {!file.entry.includes("#json:/") && <a className="pw-button" href={source.rawUrl(file.member, file.entry)} target="_blank" rel="noopener noreferrer">Open raw file</a>}
         {windowCapable && <div className="pv-pager" aria-label="Preview window">
           <button type="button" className="pw-button" aria-pressed={windowView === "head"} onClick={() => setWindowView("head")}>Head</button>
