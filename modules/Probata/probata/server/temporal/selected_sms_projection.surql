@@ -32,7 +32,7 @@ LET $rcs_group = string::ends_with($conversation, '@rcs.google.com')
   AND !string::ends_with($conversation, '@bot.rcs.google.com');
 LET $counterparts = IF $counterpart != NONE { [$counterpart] } ELSE {
   array::distinct($participants.map(|$address| fn::sbr_party($address))
-    .filter(|$address| $address NOTINSIDE ['', 'null', 'insert-address-token', $own_line]
+    .filter(|$address| $address NOTINSIDE ['', 'null', 'insert-address-token'] AND $address NOTINSIDE $own_lines
       AND (!$rcs_group OR $address != $conversation))
     .map(|$address| fn::sbr_identifier($address)))
 };
@@ -69,7 +69,7 @@ FOR $raw_id IN $message_raw_ids {
   } ELSE IF $is_mms AND array::len($mms_from) = 1 {
     $mms_from[0]
   } ELSE { NONE };
-  LET $sender = IF $sender_address = $own_line OR $sender_address = 'insert-address-token' {
+  LET $sender = IF $sender_address = $device_row.line_value OR $sender_address = 'insert-address-token' {
     $line
   } ELSE IF $sender_address != NONE {
     fn::sbr_identifier($sender_address)
@@ -83,7 +83,7 @@ FOR $raw_id IN $message_raw_ids {
       .map(|$addr| fn::sbr_party($addr.address ?? '')).filter(|$address| $address NOTINSIDE ['', 'null'])
   } ELSE IF $direction = 'received' { ['insert-address-token'] } ELSE { $address_values };
   LET $recipients = array::distinct($recipient_addresses.map(|$address|
-    IF $address = $own_line OR $address = 'insert-address-token' { $line } ELSE { fn::sbr_identifier($address) }));
+    IF $address = $device_row.line_value OR $address = 'insert-address-token' { $line } ELSE { fn::sbr_identifier($address) }));
   FOR $party IN array::distinct(array::append($recipients, $sender)) {
     LET $stored_party = SELECT VALUE id FROM ONLY $party;
     IF $stored_party = NONE {

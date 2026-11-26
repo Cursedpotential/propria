@@ -18,6 +18,7 @@ type SMSMetadata struct {
 	Counts        *SMSMessageCounts `json:"counts,omitempty"`
 	CountsSource  string            `json:"counts_source"`
 	OwnLine       string            `json:"own_line,omitempty"`
+	OwnLines      []string          `json:"own_lines"`
 	OwnLineSource string            `json:"own_line_source"`
 }
 
@@ -42,11 +43,8 @@ type smsRecordMetadata struct {
 	Date         string
 	ReadableDate string
 	Parts        json.RawMessage
-	Addrs        []struct {
-		Address string
-		Type    string
-	}
-	BackupRoot struct {
+	Addrs        []smsaddress.Address
+	BackupRoot   struct {
 		BackupDate string
 		Attributes map[string]string
 	}
@@ -59,7 +57,7 @@ type smsClock struct {
 
 type smsMetadataSummary struct {
 	threads           map[string]struct{}
-	ownLines          map[string]int
+	ownLines          map[string]struct{}
 	backupDates       map[string]struct{}
 	clocks            map[smsClock]int
 	checked           int
@@ -74,18 +72,25 @@ type smsMetadataSummary struct {
 func (a *Activities) proposeSMSMetadata(ctx context.Context, in MetadataProposalRequest) MetadataProposal {
 	eastern, _ := time.LoadLocation("America/New_York")
 	summary := smsMetadataSummary{
-		threads: map[string]struct{}{}, ownLines: map[string]int{}, backupDates: map[string]struct{}{},
+		threads: map[string]struct{}{}, ownLines: map[string]struct{}{}, backupDates: map[string]struct{}{},
 		clocks: map[smsClock]int{}, eastern: eastern,
 	}
 	readErr := readMetadataRecords(ctx, a, in, summary.add)
 	null := json.RawMessage("null")
-	sms := &SMSMetadata{}
+	sms := &SMSMetadata{OwnLines: []string{}}
 	zone, zoneSource := "", ""
 	discovered, discoveredSource := null, ""
 	if readErr == nil {
 		sms.Counts = &SMSMessageCounts{Messages: summary.messages, Conversations: len(summary.threads)}
 		sms.CountsSource = "Counted the parsed messages and grouped their addresses with SBV's conversation rule before device confirmation."
-		sms.OwnLine, sms.OwnLineSource = summary.ownLine()
+		for line := range summary.ownLines {
+			sms.OwnLines = append(sms.OwnLines, line)
+		}
+		sort.Strings(sms.OwnLines)
+		if len(sms.OwnLines) == 1 && summary.mmsWithSingleLine == summary.mms {
+			sms.OwnLine = sms.OwnLines[0]
+		}
+		sms.OwnLineSource = summary.ownLineSource()
 		zone, zoneSource = summary.timezone()
 		discoveredSource = "The parsed messages carry no valid native date."
 		if !summary.first.IsZero() {
@@ -106,9 +111,9 @@ func (a *Activities) proposeSMSMetadata(ctx context.Context, in MetadataProposal
 		zoneValue = jsonString(zone)
 	}
 	holderSource, deviceSource := sms.OwnLineSource, sms.OwnLineSource
-	if sms.OwnLine != "" {
-		holderSource = "The backup supplies a line but no holder. The P1 worker has no connection to the Reference identity registry to confirm the holder."
-		deviceSource = "The backup supplies a line but no Case Vault device ID. Confirm which device produced this backup."
+	if len(sms.OwnLines) > 0 {
+		holderSource = "The backup identifies device-side numbers. It does not identify the holder."
+		deviceSource = "The backup does not identify the physical device."
 	}
 	sourceType, sourceTypeSource := p1SourceType(in.SourceType)
 	return MetadataProposal{FileKey: in.FileKey, Revision: 1, SMS: sms, Fields: []ProposedField{
@@ -163,58 +168,17 @@ func (s *smsMetadataSummary) add(row smsMetadataRow) {
 
 func (s *smsMetadataSummary) addMMSLine(record smsRecordMetadata) {
 	s.mms++
-	role := ""
-	switch record.Type {
-	case "1":
-		role = "151"
-	case "2":
-		role = "137"
-	default:
-		return
-	}
-	matches := map[string]struct{}{}
-	for _, addr := range record.Addrs {
-		if addr.Type != role || strings.IndexFunc(addr.Address, func(r rune) bool {
-			return !strings.ContainsRune("+0123456789 ()-.", r)
-		}) != -1 {
-			continue
-		}
-		line := smsaddress.Party(addr.Address)
-		if strings.HasPrefix(line, "+") && len(line) >= 8 && len(line) <= 16 {
-			matches[line] = struct{}{}
-		}
-	}
-	if len(matches) == 1 {
+	if line := smsaddress.DeviceLine(record.Type, record.Addrs); line != "" {
 		s.mmsWithSingleLine++
-		for line := range matches {
-			s.ownLines[line]++
-		}
+		s.ownLines[line] = struct{}{}
 	}
 }
 
-func (s *smsMetadataSummary) ownLine() (string, string) {
-	if s.mms == 0 {
-		return "", "No MMS records are available to distinguish this device's own line from the other participants."
+func (s *smsMetadataSummary) ownLineSource() string {
+	if len(s.ownLines) == 0 {
+		return "No device-side numbers found in the MMS records."
 	}
-	if len(s.ownLines) == 1 && s.mmsWithSingleLine == s.mms {
-		for line := range s.ownLines {
-			return line, fmt.Sprintf("All %d MMS records agree, using address type 137 on sent messages and 151 on received messages.", s.mms)
-		}
-	}
-	counts := make([]int, 0, len(s.ownLines))
-	for _, count := range s.ownLines {
-		counts = append(counts, count)
-	}
-	sort.Sort(sort.Reverse(sort.IntSlice(counts)))
-	top := make([]string, 0, min(3, len(counts)))
-	for _, count := range counts[:min(3, len(counts))] {
-		top = append(top, strconv.Itoa(count))
-	}
-	if len(counts) == 0 {
-		return "", fmt.Sprintf("None of the %d MMS records identify exactly one phone number in the device-side address role.", s.mms)
-	}
-	return "", fmt.Sprintf("No single line agrees across all %d MMS records. The device-side address roles identify %d distinct lines across %d records. Largest agreement counts: %s.",
-		s.mms, len(counts), s.mmsWithSingleLine, strings.Join(top, ", "))
+	return fmt.Sprintf("Observed in %d MMS records.", s.mmsWithSingleLine)
 }
 
 func smsEpoch(raw string) (time.Time, bool) {

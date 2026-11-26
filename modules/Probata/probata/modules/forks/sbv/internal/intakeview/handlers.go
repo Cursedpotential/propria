@@ -22,7 +22,6 @@ type View struct {
 	setupErr error
 	cache    *cache
 	store    AnalysisStore
-	ownLines []string
 }
 
 // New builds the view. A nil or invalid config keeps the SQLite path working and makes
@@ -34,7 +33,6 @@ func New(cfg *Config, store AnalysisStore) *View {
 		return v
 	}
 	v.client, v.setupErr = NewClient(*cfg)
-	v.ownLines = cfg.OwnLines
 	return v
 }
 
@@ -460,7 +458,7 @@ func (v *View) GenerationSummary(c echo.Context) error {
 			recordKey = &r.Key
 		}
 	}
-	keyRule, ownLines := ConversationKeyRule, v.ownLines
+	keyRule, ownLines := ConversationKeyRule, g.OwnLines
 	if g.isMessenger() {
 		keyRule, ownLines = "messenger-adopted-thread-v1", []string{}
 	}
@@ -505,7 +503,7 @@ func (v *View) SubmitSelection(c echo.Context) error {
 		if g.Thread(conv.Key) == nil {
 			return c.JSON(http.StatusNotFound, map[string]string{"error": "No conversation with key " + strconv.Quote(conv.Key) + " in the selected generation"})
 		}
-		decisions = append(decisions, decisionFor(g, conv.Key, conv.Verdict, id, req.Reason, v.ownLines))
+		decisions = append(decisions, decisionFor(g, conv.Key, conv.Verdict, id, req.Reason, g.OwnLines))
 	}
 	if err := v.store.Submit(c.Request().Context(), decisions); err != nil {
 		if errors.Is(err, ErrSelectionStoreNotCreated) {

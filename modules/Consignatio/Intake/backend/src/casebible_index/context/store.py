@@ -405,6 +405,7 @@ class ContextStore:
             payload.native.sbv_record.OccurredAt AS occurred_at,
             payload.native.sbv_record.Participants AS participants,
             payload.native.sbv_record.Metadata.Address AS address,
+            payload.native.sbv_record.Metadata.Type AS box,
             payload.native.sbv_record.Metadata.Addrs AS addrs,
             payload.native.sbv_record.Metadata.ContactName AS contact_name,
             payload.native.sbv_record.Metadata.Subject AS subject,

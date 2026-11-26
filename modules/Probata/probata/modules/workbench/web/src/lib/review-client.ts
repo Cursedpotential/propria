@@ -15,6 +15,7 @@ export interface SMSMetadata {
   counts?: { messages: number; conversations: number };
   counts_source: string;
   own_line?: string;
+  own_lines?: string[];
   own_line_source: string;
 }
 export interface MetadataProposal { file_key: string; revision: number; fields: ProposedField[]; sms?: SMSMetadata }
@@ -212,7 +213,7 @@ export async function detectSMSMetadataAgain(
   const restartable = pending.restartable?.some(item => item.file_key === fileKey && isSMSMetadataRefresh(item));
   if (!restartable) {
     const current = pending.reviews.find(item => item.file_key === fileKey && item.pause === "P1");
-    if (current?.proposal?.sms) return;
+    if (current?.proposal?.sms?.own_lines) return;
     if (revision === undefined || !current?.proposal || current.revision !== revision || current.proposal.revision !== revision) {
       throw new Error("This metadata proposal has changed. Open the current proposal before trying again.");
     }

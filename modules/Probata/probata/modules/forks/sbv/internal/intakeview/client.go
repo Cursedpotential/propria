@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/lowcarbdev/sbv/pkg/smsaddress"
 )
 
 // PinParams are the query parameters that select an Intake generation. They are the
@@ -233,22 +235,21 @@ type RecordsPage struct {
 
 // StoredRecord is one Intake ContextRecord as the reader returns it.
 type StoredRecord struct {
-	NativeID     string   `json:"native_id"`
-	Ordinal      int64    `json:"ordinal"`
-	Kind         string   `json:"kind"`
-	OccurredAt   *string  `json:"occurred_at"`
-	SourcePos    string   `json:"source_pos"`
-	Participants []string `json:"participants"`
-	Address      string   `json:"address"`
-	Addrs        []struct {
-		Address string `json:"Address"`
-	} `json:"addrs"`
-	ContactName   string       `json:"contact_name"`
-	Subject       string       `json:"subject"`
-	ThreadTitle   string       `json:"thread_title"`
-	OriginalTitle string       `json:"original_title"`
-	MMS           bool         `json:"mms"`
-	Attachments   []Attachment `json:"attachments"`
+	NativeID      string               `json:"native_id"`
+	Ordinal       int64                `json:"ordinal"`
+	Kind          string               `json:"kind"`
+	OccurredAt    *string              `json:"occurred_at"`
+	SourcePos     string               `json:"source_pos"`
+	Participants  []string             `json:"participants"`
+	Address       string               `json:"address"`
+	Box           string               `json:"box"`
+	Addrs         []smsaddress.Address `json:"addrs"`
+	ContactName   string               `json:"contact_name"`
+	Subject       string               `json:"subject"`
+	ThreadTitle   string               `json:"thread_title"`
+	OriginalTitle string               `json:"original_title"`
+	MMS           bool                 `json:"mms"`
+	Attachments   []Attachment         `json:"attachments"`
 	Native        struct {
 		SBVRecord json.RawMessage `json:"sbv_record"`
 	} `json:"native"`

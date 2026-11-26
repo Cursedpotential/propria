@@ -38,7 +38,7 @@ class SBVSelection(BaseModel):
     version_id: Pin
     generation_id: Pin
     conversation_key_rule: Literal["07-B0 fn::sbr_conversation_key", "messenger-adopted-thread-v1"]
-    own_lines: list[Pin] = Field(max_length=1)
+    own_lines: list[Pin]
     conversations: list[ConversationSelection] = Field(min_length=1, max_length=20)
 
 
@@ -410,8 +410,8 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                 raise HTTPException(503, "The P1 review journal is unavailable") from None
             except SendError as exc:
                 raise HTTPException(503, exc.message) from None
-        if len(body.own_lines) != 1:
-            raise HTTPException(422, "SMS selection requires the approved device line")
+        if not body.own_lines:
+            raise HTTPException(422, "SMS selection requires the backup’s device-side numbers")
         members = [
             member
             for member in progress.get("members", [])

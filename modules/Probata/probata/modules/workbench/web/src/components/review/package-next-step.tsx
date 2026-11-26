@@ -72,7 +72,7 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const verifiedSMS = (fileKey: string) => run.data?.package_id === packageId && run.data.members.some(member =>
     member.file_key === fileKey && member.detected_format === "smsbackuprestore_sms_xml" && member.verify_result === "verified");
   const interruptedRefresh = pendingRun?.restartable?.find(item => isSMSMetadataRefresh(item) && verifiedSMS(item.file_key));
-  const refreshTarget = pause?.pause === "P1" && pause.proposal && !pause.proposal.sms && verifiedSMS(pause.file_key)
+  const refreshTarget = pause?.pause === "P1" && pause.proposal && !pause.proposal.sms?.own_lines && verifiedSMS(pause.file_key)
     ? { fileKey: pause.file_key, revision: pause.revision }
     : interruptedRefresh ? { fileKey: interruptedRefresh.file_key } : undefined;
   const redetect = useMutation({

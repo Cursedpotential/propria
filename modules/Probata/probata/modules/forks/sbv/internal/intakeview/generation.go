@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/lowcarbdev/sbv/pkg/smsaddress"
 )
 
 // Locator is the stored ArtifactLocator of an attachment or raw record.
@@ -85,6 +87,7 @@ type Generation struct {
 	ParserVersion string
 	Records       int
 	KindCounts    map[string]int
+	OwnLines      []string
 	Threads       map[string]*Thread
 	byOrdinal     map[int64]*Record
 	loadedAt      time.Time
@@ -110,6 +113,9 @@ func metaString(m map[string]any, key string) string {
 // load groups the source directory. The stored message page is read only when opened.
 func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 	g := &Generation{Pins: pins, KindCounts: map[string]int{}, Threads: map[string]*Thread{}, byOrdinal: map[int64]*Record{}}
+	g.OwnLines = []string{}
+	seenLines := make(map[string]struct{})
+	var directory []StoredRecord
 	after := int64(-1)
 	for first := true; ; first = false {
 		page, err := c.Directory(ctx, pins, after)
@@ -137,49 +143,67 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 			if (item.Kind != "message" && !g.isMessenger()) || item.SourcePos == "" {
 				continue
 			}
-			var occurredAt *time.Time
-			if item.OccurredAt != nil {
-				at, err := time.Parse(time.RFC3339Nano, *item.OccurredAt)
-				if err == nil {
-					occurredAt = &at
+			directory = append(directory, item)
+			if item.MMS && !g.isMessenger() {
+				if line := smsaddress.DeviceLine(item.Box, item.Addrs); line != "" {
+					seenLines[line] = struct{}{}
 				}
-			}
-			key := "messenger-package:" + pins.UnitID
-			if !g.isMessenger() {
-				addrs := make([]string, 0, len(item.Addrs))
-				for _, addr := range item.Addrs {
-					addrs = append(addrs, addr.Address)
-				}
-				key = ConversationKey(item.Address, addrs, c.cfg.OwnLines)
-			}
-			title := item.ThreadTitle
-			if title == "" {
-				title = item.OriginalTitle
-			}
-			wire := wireRecord{
-				SourcePos: item.SourcePos, Participants: item.Participants, Attachments: item.Attachments,
-				Metadata: map[string]any{"Address": item.Address, "ContactName": item.ContactName,
-					"Subject": item.Subject, "thread_title_display": title},
-			}
-			rec := &Record{
-				Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key,
-				OccurredAt: occurredAt, Wire: wire,
-			}
-			g.byOrdinal[rec.Ordinal] = rec
-			t := g.Threads[key]
-			if t == nil {
-				t = &Thread{Key: key}
-				g.Threads[key] = t
-			}
-			t.Records = append(t.Records, rec)
-			if item.MMS {
-				t.MMSCount++
 			}
 		}
 		if page.NextAfterOrdinal == nil {
 			break
 		}
 		after = *page.NextAfterOrdinal
+	}
+
+	if !g.isMessenger() {
+		for line := range seenLines {
+			g.OwnLines = append(g.OwnLines, line)
+		}
+		if len(g.OwnLines) == 0 {
+			g.OwnLines = append(g.OwnLines, c.cfg.OwnLines...)
+		}
+		sort.Strings(g.OwnLines)
+	}
+	for _, item := range directory {
+		var occurredAt *time.Time
+		if item.OccurredAt != nil {
+			at, err := time.Parse(time.RFC3339Nano, *item.OccurredAt)
+			if err == nil {
+				occurredAt = &at
+			}
+		}
+		key := "messenger-package:" + pins.UnitID
+		if !g.isMessenger() {
+			addrs := make([]string, 0, len(item.Addrs))
+			for _, addr := range item.Addrs {
+				addrs = append(addrs, addr.Address)
+			}
+			key = ConversationKey(item.Address, addrs, g.OwnLines)
+		}
+		title := item.ThreadTitle
+		if title == "" {
+			title = item.OriginalTitle
+		}
+		wire := wireRecord{
+			SourcePos: item.SourcePos, Participants: item.Participants, Attachments: item.Attachments,
+			Metadata: map[string]any{"Address": item.Address, "ContactName": item.ContactName,
+				"Subject": item.Subject, "thread_title_display": title},
+		}
+		rec := &Record{
+			Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key,
+			OccurredAt: occurredAt, Wire: wire,
+		}
+		g.byOrdinal[rec.Ordinal] = rec
+		t := g.Threads[key]
+		if t == nil {
+			t = &Thread{Key: key}
+			g.Threads[key] = t
+		}
+		t.Records = append(t.Records, rec)
+		if item.MMS {
+			t.MMSCount++
+		}
 	}
 	for _, t := range g.Threads {
 		sort.SliceStable(t.Records, func(i, j int) bool { return before(t.Records[i], t.Records[j]) })

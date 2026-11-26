@@ -58,6 +58,7 @@ function sourceNote(source: string): string {
 function fieldLabel(field: string): string { return fieldNames[field as MetadataField] ?? field; }
 
 function SMSBackupFacts({ sms }: { sms: SMSMetadata }) {
+  const numbers = sms.own_lines ?? (sms.own_line ? [sms.own_line] : []);
   return <dl className="space-y-2 text-sm" aria-label="SMS backup details">
     <div>
       <dt className="font-medium">Messages and conversations</dt>
@@ -65,8 +66,8 @@ function SMSBackupFacts({ sms }: { sms: SMSMetadata }) {
       <dd className="text-pw-text-muted">{sms.counts_source}</dd>
     </div>
     <div>
-      <dt className="font-medium">Phone’s own line</dt>
-      <dd>{sms.own_line ?? "Needs confirmation"}</dd>
+      <dt className="font-medium">Device-side numbers</dt>
+      <dd>{numbers.length ? numbers.join(", ") : "No numbers identified"}</dd>
       <dd className="text-pw-text-muted">{sms.own_line_source}</dd>
     </div>
   </dl>;

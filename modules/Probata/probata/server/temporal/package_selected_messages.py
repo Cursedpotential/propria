@@ -185,8 +185,8 @@ async def _selection(db: Any, request_key: str) -> Selection:
     generation_key = _digest([matter, occurrence, version, generation])
     _require(generation_key == anchor.get("generation_key"), "Stored generation key differs from its Intake coordinates")
     own = value.get("own_lines")
-    _require(isinstance(own, list) and len(own) == 1 and isinstance(own[0], str) and own[0],
-             "Stored selection needs the approved device's exact normalized line")
+    _require(isinstance(own, list) and own and all(isinstance(line, str) and line for line in own),
+             "Stored selection needs the backup’s normalized device-side numbers")
     binding = Selection(
         row["id"], row["target"], target[0], _reference(value.get("subject"), "subject"), matter,
         _reference(anchor.get("package_id"), "package_id"), occurrence, version, generation,
@@ -206,7 +206,7 @@ LET $latest = (SELECT VALUE id FROM review_decision WHERE target = $thread AND t
 LET $device_row = SELECT id, line, line.normalized_value AS line_value FROM ONLY $device;
 IF $latest != $decision_id OR $decision.target != $thread OR $decision.decided_by != 'matt'
    OR $decision.verdict != 'select' OR $decision.surface != 'sbv_preview'
-   OR $device_row = NONE OR $device_row.line_value != $own_line {
+   OR $device_row = NONE OR $device_row.line_value NOTINSIDE $own_lines {
   THROW 'selection_changed';
 };
 """
@@ -215,7 +215,7 @@ IF $latest != $decision_id OR $decision.target != $thread OR $decision.decided_b
 def _decision_params(selection: Selection) -> dict[str, Any]:
     return {
         "decision_id": selection.decision_id, "thread": selection.thread_id,
-        "device": selection.device, "own_line": selection.own_lines[0],
+        "device": selection.device, "own_lines": list(selection.own_lines),
         "package": selection.package, "generation_key": selection.generation_key,
         "b2_version": selection.b2_version,
     }

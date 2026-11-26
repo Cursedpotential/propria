@@ -11,8 +11,8 @@ BEGIN TRANSACTION;
 LET $prior = (SELECT * FROM ONLY review_decision WHERE request_key = $request_key LIMIT 1);
 LET $device = type::record('device', $device_id);
 LET $known = (SELECT VALUE line.normalized_value FROM ONLY $device);
-IF $known = NONE OR [$known] != $payload.own_lines {
-    THROW 'The SBV selection does not match the approved device line';
+IF $known = NONE OR $known NOTINSIDE $payload.own_lines {
+    THROW 'The SBV device-side numbers do not include the approved line';
 };
 LET $target = type::record('thread', [$device, 'sms', $anchor.conversation]);
 IF $prior != NONE {
