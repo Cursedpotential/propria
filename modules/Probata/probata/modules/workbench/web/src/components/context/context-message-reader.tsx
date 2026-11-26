@@ -110,7 +110,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
           onClick={(event) => {
             if (sbvWorkflow && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
               openSbvForReview(sbvViewerUrl, selection, sbvWorkflow)) event.preventDefault();
-          }} data-testid="open-in-sbv-viewer">Open in SBV viewer</a></Button>}
+          }} data-testid="open-in-sbv-viewer" aria-label="Read file in SBV">Read file</a></Button>}
       </div>
     </header>
     {selection.generation_id && <div className="flex flex-wrap gap-2" role="group" aria-label="Reader mode">

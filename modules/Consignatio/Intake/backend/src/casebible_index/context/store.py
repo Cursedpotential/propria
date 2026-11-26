@@ -382,36 +382,55 @@ class ContextStore:
         *,
         after_ordinal: int = -1,
         limit: int = 100,
+        sbv_directory: bool = False,
+        ordinals: tuple[int, ...] = (),
     ) -> dict[str, Any]:
-        """Read a source-ordered page using a cursor within the exact generation.
-
-        Inputs: exact source/generation scope, last ordinal and page size. Outputs:
-        retained records and next ordinal or None. Effects: one database read.
-        """
+        """Read a bounded page or exact record positions within one generation."""
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError("Page size must be an integer from 1 to 500")
         if type(after_ordinal) is not int or after_ordinal < -1:
             raise ValueError("Cursor must be an ordinal or -1")
-        results = await self._query(
-            """
-            SELECT payload, payload_json, ordinal FROM context_record
+        generation = generation_key(matter_id, occurrence_id, version_id, generation_id)
+        if ordinals:
+            rows = (await self._query(
+                "SELECT payload, ordinal OMIT payload.native.sbv_record.Raw FROM $ids ORDER BY ordinal;",
+                {"ids": [record_id(generation, ordinal) for ordinal in ordinals]},
+            ))[0]
+            return {"items": self._record_payloads(rows), "next_after_ordinal": None}
+
+        # The directory has no message content, raw XML or attachment bytes.
+        fields = """
+            ordinal, payload.native_id AS native_id, payload.kind AS kind,
+            payload.native.sbv_record.SourcePos AS source_pos,
+            payload.native.sbv_record.OccurredAt AS occurred_at,
+            payload.native.sbv_record.Participants AS participants,
+            payload.native.sbv_record.Metadata.Address AS address,
+            payload.native.sbv_record.Metadata.Addrs AS addrs,
+            payload.native.sbv_record.Metadata.ContactName AS contact_name,
+            payload.native.sbv_record.Metadata.Subject AS subject,
+            payload.native.sbv_record.Metadata.thread_title_display AS thread_title,
+            payload.native.sbv_record.Metadata.MessengerSource.page_envelope.title_original AS original_title,
+            payload.native.sbv_record.Metadata.Parts != NONE AS mms,
+            payload.native.sbv_record.Attachments AS attachments
+        """ if sbv_directory else "payload, payload_json, ordinal"
+        rows = (await self._query(
+            f"""
+            SELECT {fields} FROM context_record
             WHERE generation_key = $generation AND ordinal > $after
             ORDER BY ordinal LIMIT $limit;
-        """,
-            {
-                "generation": generation_key(matter_id, occurrence_id, version_id, generation_id),
-                "after": after_ordinal,
-                "limit": limit + 1,
-            },
-        )
-        rows = results[0]
-        items = [
+            """,
+            {"generation": generation, "after": after_ordinal, "limit": limit + 1},
+        ))[0]
+        return {
+            "items": rows[:limit] if sbv_directory else self._record_payloads(rows[:limit]),
+            "next_after_ordinal": rows[limit - 1]["ordinal"] if len(rows) > limit else None,
+        }
+
+    @staticmethod
+    def _record_payloads(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
             ContextRecord.model_validate(
                 _decode_payload(row.get("payload_json") or row["payload"])
             ).model_dump(mode="json")
-            for row in rows[:limit]
+            for row in rows
         ]
-        return {
-            "items": items,
-            "next_after_ordinal": rows[limit - 1]["ordinal"] if len(rows) > limit else None,
-        }

@@ -3,6 +3,7 @@ package intakeview
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -151,7 +152,7 @@ func (v *View) Conversations(c echo.Context) error {
 					row.FirstDate = *r.OccurredAt
 				}
 				if !r.OccurredAt.Before(row.LastDate) {
-					row.LastDate, row.LastMessage = *r.OccurredAt, r.Wire.Content
+					row.LastDate = *r.OccurredAt
 				}
 			}
 		}
@@ -194,7 +195,6 @@ type message struct {
 	ContactName string    `json:"contact_name,omitempty"`
 	Sender      string    `json:"sender,omitempty"`
 	Addresses   []string  `json:"addresses,omitempty"`
-	ContentHash string    `json:"content_hash,omitempty"`
 
 	Ordinal              int64            `json:"ordinal"`
 	NativeID             string           `json:"native_id"`
@@ -245,9 +245,6 @@ func toMessage(g *Generation, r *Record) *message {
 	if r.OccurredAt != nil {
 		m.Date = *r.OccurredAt
 	}
-	if r.Wire.RawLocator != nil {
-		m.ContentHash = r.Wire.RawLocator.ContentHash
-	}
 	for _, p := range strings.Split(metaString(meta, "Address"), "~") {
 		if p != "" {
 			m.Addresses = append(m.Addresses, p)
@@ -290,17 +287,45 @@ func (v *View) Messages(c echo.Context) error {
 			matched = append(matched, r)
 		}
 	}
-	limit, offset := len(matched), 0
+	limit, offset := 100, 0
 	if n, err := strconv.Atoi(c.QueryParam("limit")); err == nil && n > 0 {
-		limit = n
+		limit = min(n, 500)
 	}
 	if n, err := strconv.Atoi(c.QueryParam("offset")); err == nil && n >= 0 {
 		offset = n
 	}
 	items := []activityItem{}
-	for i := offset; i < len(matched) && i < offset+limit; i++ {
-		m := toMessage(g, matched[i])
-		items = append(items, activityItem{Type: "message", Date: m.Date, Address: key, ContactName: m.ContactName, Message: m})
+	if offset >= len(matched) {
+		return c.JSON(http.StatusOK, map[string]any{"items": items, "total": len(matched)})
+	}
+	visible := matched[offset : offset+min(limit, len(matched)-offset)]
+	ordinals := make([]int64, 0, len(visible))
+	for _, record := range visible {
+		ordinals = append(ordinals, record.Ordinal)
+	}
+	page, err := v.client.RecordsAt(c.Request().Context(), g.Pins, ordinals)
+	if err != nil {
+		return fail(c, err)
+	}
+	wires := make(map[int64]wireRecord, len(page.Items))
+	for _, item := range page.Items {
+		var wire wireRecord
+		if err := json.Unmarshal(item.Native.SBVRecord, &wire); err != nil {
+			return fail(c, &UpstreamError{Status: http.StatusBadGateway, Detail: "The source reader returned an unreadable message"})
+		}
+		wires[item.Ordinal] = wire
+	}
+	for _, record := range visible {
+		wire, ok := wires[record.Ordinal]
+		if !ok {
+			return fail(c, &UpstreamError{Status: http.StatusBadGateway, Detail: "A message page is missing a stored record"})
+		}
+		display := *record
+		display.Wire = wire
+		message := toMessage(g, &display)
+		items = append(items, activityItem{
+			Type: "message", Date: message.Date, Address: key, ContactName: message.ContactName, Message: message,
+		})
 	}
 	return c.JSON(http.StatusOK, map[string]any{"items": items, "total": len(matched)})
 }

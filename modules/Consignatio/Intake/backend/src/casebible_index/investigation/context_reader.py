@@ -15,7 +15,7 @@ import json
 import re
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 import httpx
@@ -319,14 +319,12 @@ async def read_records(
     selection: Selected,
     after_ordinal: Annotated[int, Query(ge=-1)] = -1,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    view: Annotated[Literal["records", "sbv-directory"], Query()] = "records",
+    ordinal: Annotated[list[int] | None, Query(max_length=500)] = None,
 ) -> dict:
-    """Page native context records within one authorized exact source generation.
-
-    Inputs: unit/source/generation, ordinal cursor and limit up to 500. Outputs:
-    complete ContextRecord JSON, next_after_ordinal and identity envelope. Effects:
-    hosted reads only; branches, tool payloads, unknown dates and native fields
-    remain intact, with explicit errors instead of field truncation or old-PG fallback.
-    """
+    """Page an authorized source or read the exact positions in one visible message page."""
+    if ordinal and (view != "records" or any(position < 0 for position in ordinal)):
+        raise HTTPException(422, "Exact record positions require the records view")
     async with _request_selection(who, selection) as (store, source, matches, envelope):
         generation = await _generation(store, source, selection)
         page = await store.list_records(
@@ -336,8 +334,10 @@ async def read_records(
             selection.generation_id,
             after_ordinal=after_ordinal,
             limit=limit,
+            sbv_directory=view == "sbv-directory",
+            ordinals=tuple(dict.fromkeys(ordinal or ())),
         )
-        return envelope | {"generation": generation, **page}
+        return envelope | {"generation": generation, "record_view": view, **page}
 
 
 @router.get("/records/{ordinal}/original")

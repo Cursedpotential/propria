@@ -226,6 +226,7 @@ type RecordsPage struct {
 		ParserID      string `json:"parser_id"`
 		ParserVersion string `json:"parser_version"`
 	} `json:"generation"`
+	RecordView       string         `json:"record_view"`
 	Items            []StoredRecord `json:"items"`
 	NextAfterOrdinal *int64         `json:"next_after_ordinal"`
 }
@@ -237,18 +238,51 @@ type StoredRecord struct {
 	Locator    map[string]any `json:"locator"`
 	Kind       string         `json:"kind"`
 	Content    *string        `json:"content"`
-	OccurredAt *string        `json:"occurred_at"`
+	OccurredAt   *string         `json:"occurred_at"`
+	SourcePos    string          `json:"source_pos"`
+	Participants []string        `json:"participants"`
+	Address      string          `json:"address"`
+	Addrs        []struct {
+		Address string `json:"Address"`
+	} `json:"addrs"`
+	ContactName   string       `json:"contact_name"`
+	Subject       string       `json:"subject"`
+	ThreadTitle   string       `json:"thread_title"`
+	OriginalTitle string       `json:"original_title"`
+	MMS           bool         `json:"mms"`
+	Attachments   []Attachment `json:"attachments"`
 	Native     struct {
 		SBVRecord json.RawMessage `json:"sbv_record"`
 	} `json:"native"`
 }
 
-// Records reads one page (limit 1..500) after the given ordinal (-1 for the start)
-// through GET /context/reader/records, and checks the echoed pins.
-func (c *Client) Records(ctx context.Context, pins Pins, after int64, limit int) (*RecordsPage, error) {
+// Directory reads a metadata-only page. A deployment mismatch must not fall back
+// to retaining all message contents in the viewer.
+func (c *Client) Directory(ctx context.Context, pins Pins, after int64) (*RecordsPage, error) {
 	q := pins.query()
+	q.Set("view", "sbv-directory")
 	q.Set("after_ordinal", fmt.Sprint(after))
-	q.Set("limit", fmt.Sprint(limit))
+	q.Set("limit", "500")
+	page, err := c.readRecords(ctx, pins, q)
+	if err != nil {
+		return nil, err
+	}
+	if page.RecordView != "sbv-directory" {
+		return nil, &UpstreamError{Status: http.StatusBadGateway, Detail: "The source reader does not serve the SBV directory"}
+	}
+	return page, nil
+}
+
+// RecordsAt fetches only the messages on the visible page of an opened thread.
+func (c *Client) RecordsAt(ctx context.Context, pins Pins, ordinals []int64) (*RecordsPage, error) {
+	q := pins.query()
+	for _, ordinal := range ordinals {
+		q.Add("ordinal", fmt.Sprint(ordinal))
+	}
+	return c.readRecords(ctx, pins, q)
+}
+
+func (c *Client) readRecords(ctx context.Context, pins Pins, q url.Values) (*RecordsPage, error) {
 	resp, err := c.request(ctx, c.cfg.Subjects[0], "/context/reader/records", q, nil)
 	if err != nil {
 		return nil, err

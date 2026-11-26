@@ -2,7 +2,6 @@ package intakeview
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -75,7 +74,7 @@ type Thread struct {
 	MMSCount     int
 }
 
-// Generation is one fully read Intake generation, indexed by conversation key.
+// Generation is an Intake conversation directory with source positions for its messages.
 type Generation struct {
 	Pins          Pins
 	MatterID      string
@@ -109,24 +108,12 @@ func metaString(m map[string]any, key string) string {
 	return ""
 }
 
-func addrsOf(m map[string]any) []string {
-	list, _ := m["Addrs"].([]any)
-	out := make([]string, 0, len(list))
-	for _, item := range list {
-		if addr, ok := item.(map[string]any); ok {
-			out = append(out, metaString(addr, "Address"))
-		}
-	}
-	return out
-}
-
-// load pages the whole generation (500 records a page) until the reader says it is
-// done. Ordinals must strictly increase; message records are grouped by key.
+// load groups the source directory. The stored message page is read only when opened.
 func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 	g := &Generation{Pins: pins, KindCounts: map[string]int{}, Threads: map[string]*Thread{}, byOrdinal: map[int64]*Record{}}
 	after := int64(-1)
 	for first := true; ; first = false {
-		page, err := c.Records(ctx, pins, after, 500)
+		page, err := c.Directory(ctx, pins, after)
 		if err != nil {
 			return nil, err
 		}
@@ -148,18 +135,37 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 			after = item.Ordinal
 			g.Records++
 			g.KindCounts[item.Kind]++
-			if (item.Kind != "message" && !g.isMessenger()) || len(item.Native.SBVRecord) == 0 {
+			if (item.Kind != "message" && !g.isMessenger()) || item.SourcePos == "" {
 				continue
 			}
-			var wire wireRecord
-			if err := json.Unmarshal(item.Native.SBVRecord, &wire); err != nil {
-				return nil, &UpstreamError{Status: http.StatusConflict, Detail: fmt.Sprintf("record %d has an unreadable native SBV record", item.Ordinal)}
+			var occurredAt *time.Time
+			if item.OccurredAt != nil {
+				at, err := time.Parse(time.RFC3339Nano, *item.OccurredAt)
+				if err == nil {
+					occurredAt = &at
+				}
 			}
 			key := "messenger-package:" + pins.UnitID
 			if !g.isMessenger() {
-				key = ConversationKey(metaString(wire.Metadata, "Address"), addrsOf(wire.Metadata), c.cfg.OwnLines)
+				addrs := make([]string, 0, len(item.Addrs))
+				for _, addr := range item.Addrs {
+					addrs = append(addrs, addr.Address)
+				}
+				key = ConversationKey(item.Address, addrs, c.cfg.OwnLines)
 			}
-			rec := &Record{Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key, OccurredAt: wire.OccurredAt, Wire: wire}
+			title := item.ThreadTitle
+			if title == "" {
+				title = item.OriginalTitle
+			}
+			wire := wireRecord{
+				SourcePos: item.SourcePos, Participants: item.Participants, Attachments: item.Attachments,
+				Metadata: map[string]any{"Address": item.Address, "ContactName": item.ContactName,
+					"Subject": item.Subject, "thread_title_display": title},
+			}
+			rec := &Record{
+				Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key,
+				OccurredAt: occurredAt, Wire: wire,
+			}
 			g.byOrdinal[rec.Ordinal] = rec
 			t := g.Threads[key]
 			if t == nil {
@@ -167,7 +173,7 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 				g.Threads[key] = t
 			}
 			t.Records = append(t.Records, rec)
-			if _, mms := wire.Metadata["Parts"]; mms {
+			if item.MMS {
 				t.MMSCount++
 			}
 		}
@@ -228,8 +234,7 @@ func before(a, b *Record) bool {
 	return a.Ordinal < b.Ordinal
 }
 
-// cache keeps a few fully read generations for a short time. A complete generation
-// does not change; the TTL lets a still-streaming one be reread.
+// cache keeps a few source directories in memory. The TTL lets a changed directory be reread.
 type cache struct {
 	mu      sync.Mutex
 	entries map[Pins]*cacheEntry
@@ -274,9 +279,11 @@ func (c *cache) get(ctx context.Context, client *Client, pins Pins) (*Generation
 		entry = &cacheEntry{done: make(chan struct{}), at: time.Now()}
 		c.entries[pins] = entry
 		c.mu.Unlock()
-		entry.gen, entry.err = load(context.WithoutCancel(ctx), client, pins)
-		entry.at = time.Now()
+		generation, err := load(context.WithoutCancel(ctx), client, pins)
+		c.mu.Lock()
+		entry.gen, entry.err, entry.at = generation, err, time.Now()
 		close(entry.done)
+		c.mu.Unlock()
 	} else {
 		c.mu.Unlock()
 	}
