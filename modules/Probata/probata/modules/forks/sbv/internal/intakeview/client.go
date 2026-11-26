@@ -233,15 +233,13 @@ type RecordsPage struct {
 
 // StoredRecord is one Intake ContextRecord as the reader returns it.
 type StoredRecord struct {
-	NativeID   string         `json:"native_id"`
-	Ordinal    int64          `json:"ordinal"`
-	Locator    map[string]any `json:"locator"`
-	Kind       string         `json:"kind"`
-	Content    *string        `json:"content"`
-	OccurredAt   *string         `json:"occurred_at"`
-	SourcePos    string          `json:"source_pos"`
-	Participants []string        `json:"participants"`
-	Address      string          `json:"address"`
+	NativeID     string   `json:"native_id"`
+	Ordinal      int64    `json:"ordinal"`
+	Kind         string   `json:"kind"`
+	OccurredAt   *string  `json:"occurred_at"`
+	SourcePos    string   `json:"source_pos"`
+	Participants []string `json:"participants"`
+	Address      string   `json:"address"`
 	Addrs        []struct {
 		Address string `json:"Address"`
 	} `json:"addrs"`
@@ -251,7 +249,7 @@ type StoredRecord struct {
 	OriginalTitle string       `json:"original_title"`
 	MMS           bool         `json:"mms"`
 	Attachments   []Attachment `json:"attachments"`
-	Native     struct {
+	Native        struct {
 		SBVRecord json.RawMessage `json:"sbv_record"`
 	} `json:"native"`
 }
