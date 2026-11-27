@@ -100,10 +100,12 @@ class ResourceIdentityTests(unittest.TestCase):
                 replace_once(before + before, before, after, "test")
 
     def test_team_metadata_opt_in_is_not_a_general_private_visibility_bypass(self):
-        """Only the explicitly approved TEAM endpoint gets login discovery, never private data."""
-        approved = "f990cae48500447d8e7339782ced64a2"
-        self.assertTrue(metadata_visibility_allowed(approved, "team"))
-        self.assertFalse(metadata_visibility_allowed(approved, "private"))
+        """Only the explicitly approved TEAM endpoints get login discovery, never private data."""
+        for name in ("agent-workers", "storage-read", "storage-write"):
+            approved = RESOURCE_ALIASES[f"https://mcp.mitechconsult.com/{name}/mcp"]
+            with self.subTest(name=name):
+                self.assertTrue(metadata_visibility_allowed(approved, "team"))
+                self.assertFalse(metadata_visibility_allowed(approved, "private"))
         self.assertFalse(metadata_visibility_allowed("unlisted", "team"))
         self.assertFalse(metadata_visibility_allowed("unlisted", "private"))
         self.assertTrue(metadata_visibility_allowed("ordinary-public", "public"))

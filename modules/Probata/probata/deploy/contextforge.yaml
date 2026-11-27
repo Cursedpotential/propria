@@ -32,7 +32,7 @@
 
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.0-plugins-20261116-r8
+    image: local/propria-contextforge:1.1.0-plugins-20261127-storage
     build:
       context: ./deploy/docker/contextforge
       dockerfile: Dockerfile
@@ -227,6 +227,54 @@ services:
       - traefik.http.middlewares.mcp-path-search-sse.replacepathregex.replacement=/servers/5ed4b88921104386876ffbb3ba8fc326/sse
       - traefik.http.middlewares.mcp-path-search-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/search/mcp/?$
       - traefik.http.middlewares.mcp-path-search-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/5ed4b88921104386876ffbb3ba8fc326/mcp
+      # storage-read -> c83487af917a423b96aa2e8c601a5605
+      - traefik.http.routers.mcp-path-storage-read.rule=Host(`mcp.mitechconsult.com`) && (Path(`/storage-read/mcp`) || Path(`/storage-read/mcp/`) || Path(`/storage-read/sse`) || Path(`/storage-read/sse/`) || Path(`/.well-known/oauth-protected-resource/storage-read/mcp`) || Path(`/.well-known/oauth-protected-resource/storage-read/mcp/`))
+      - traefik.http.routers.mcp-path-storage-read.entryPoints=https
+      - traefik.http.routers.mcp-path-storage-read.tls=true
+      - traefik.http.routers.mcp-path-storage-read.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-storage-read.service=contextforge
+      - traefik.http.routers.mcp-path-storage-read.priority=200
+      - traefik.http.routers.mcp-path-storage-read.middlewares=mcp-path-storage-read-mcp,mcp-path-storage-read-sse,mcp-path-storage-read-wk,mcp-path-storage-read-hdr
+      - traefik.http.middlewares.mcp-path-storage-read-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/storage-read/mcp
+      - traefik.http.middlewares.mcp-path-storage-read-mcp.replacepathregex.regex=^/storage-read/mcp/?$
+      - traefik.http.middlewares.mcp-path-storage-read-mcp.replacepathregex.replacement=/servers/c83487af917a423b96aa2e8c601a5605/mcp
+      - traefik.http.middlewares.mcp-path-storage-read-sse.replacepathregex.regex=^/storage-read/sse/?$
+      - traefik.http.middlewares.mcp-path-storage-read-sse.replacepathregex.replacement=/servers/c83487af917a423b96aa2e8c601a5605/sse
+      - traefik.http.middlewares.mcp-path-storage-read-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/storage-read/mcp/?$
+      - traefik.http.middlewares.mcp-path-storage-read-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.rule=Host(`mcp.mitechconsult.com`) && (Path(`/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp`) || Path(`/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp/`))
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.entryPoints=https
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.tls=true
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.service=contextforge
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.priority=200
+      - traefik.http.routers.mcp-path-storage-read-canonical-discovery.middlewares=mcp-path-storage-read-canonical-discovery-rewrite,mcp-path-storage-read-canonical-discovery-resource
+      - traefik.http.middlewares.mcp-path-storage-read-canonical-discovery-rewrite.replacepath.path=/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp
+      - traefik.http.middlewares.mcp-path-storage-read-canonical-discovery-resource.headers.customrequestheaders.X-MCP-Resource=
+      # storage-write -> e97971505cba4833ab5c1149f233c323
+      - traefik.http.routers.mcp-path-storage-write.rule=Host(`mcp.mitechconsult.com`) && (Path(`/storage-write/mcp`) || Path(`/storage-write/mcp/`) || Path(`/storage-write/sse`) || Path(`/storage-write/sse/`) || Path(`/.well-known/oauth-protected-resource/storage-write/mcp`) || Path(`/.well-known/oauth-protected-resource/storage-write/mcp/`))
+      - traefik.http.routers.mcp-path-storage-write.entryPoints=https
+      - traefik.http.routers.mcp-path-storage-write.tls=true
+      - traefik.http.routers.mcp-path-storage-write.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-storage-write.service=contextforge
+      - traefik.http.routers.mcp-path-storage-write.priority=200
+      - traefik.http.routers.mcp-path-storage-write.middlewares=mcp-path-storage-write-mcp,mcp-path-storage-write-sse,mcp-path-storage-write-wk,mcp-path-storage-write-hdr
+      - traefik.http.middlewares.mcp-path-storage-write-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/storage-write/mcp
+      - traefik.http.middlewares.mcp-path-storage-write-mcp.replacepathregex.regex=^/storage-write/mcp/?$
+      - traefik.http.middlewares.mcp-path-storage-write-mcp.replacepathregex.replacement=/servers/e97971505cba4833ab5c1149f233c323/mcp
+      - traefik.http.middlewares.mcp-path-storage-write-sse.replacepathregex.regex=^/storage-write/sse/?$
+      - traefik.http.middlewares.mcp-path-storage-write-sse.replacepathregex.replacement=/servers/e97971505cba4833ab5c1149f233c323/sse
+      - traefik.http.middlewares.mcp-path-storage-write-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/storage-write/mcp/?$
+      - traefik.http.middlewares.mcp-path-storage-write-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.rule=Host(`mcp.mitechconsult.com`) && (Path(`/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp`) || Path(`/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp/`))
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.entryPoints=https
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.tls=true
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.service=contextforge
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.priority=200
+      - traefik.http.routers.mcp-path-storage-write-canonical-discovery.middlewares=mcp-path-storage-write-canonical-discovery-rewrite,mcp-path-storage-write-canonical-discovery-resource
+      - traefik.http.middlewares.mcp-path-storage-write-canonical-discovery-rewrite.replacepath.path=/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp
+      - traefik.http.middlewares.mcp-path-storage-write-canonical-discovery-resource.headers.customrequestheaders.X-MCP-Resource=
       # superindex -> c04b80a7ffeb42a5b3422cd995709cb3
       - traefik.http.routers.mcp-path-superindex.rule=Host(`mcp.mitechconsult.com`) && (Path(`/superindex/mcp`) || Path(`/superindex/mcp/`) || Path(`/superindex/sse`) || Path(`/superindex/sse/`) || Path(`/.well-known/oauth-protected-resource/superindex/mcp`) || Path(`/.well-known/oauth-protected-resource/superindex/mcp/`))
       - traefik.http.routers.mcp-path-superindex.entryPoints=https

@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-from mcpgateway.propria_resource_identity import RESOURCE_ALIASES
+from mcpgateway.propria_resource_identity import RESOURCE_ALIASES, TEAM_METADATA_DISCOVERY_IDS
 
 ORIGIN = "https://mcp.mitechconsult.com"
 LOCAL = "http://127.0.0.1:14445"
@@ -46,7 +46,7 @@ def serve() -> None:
     with SessionLocal() as db:
         for server_id in set(RESOURCE_ALIASES.values()):
             db.add(Server(id=server_id, name="fixture-" + server_id, enabled=True,
-                          visibility="team" if server_id == APPROVED_TEAM else "public",
+                          visibility="team" if server_id in TEAM_METADATA_DISCOVERY_IDS else "public",
                           oauth_enabled=True, oauth_config={
                               "authorization_servers": ["https://id.int.mitechconsult.com/realms/propria"],
                               "resource": ORIGIN,

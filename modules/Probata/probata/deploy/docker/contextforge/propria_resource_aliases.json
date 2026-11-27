@@ -35,5 +35,7 @@
   "https://search.mcp.mitechconsult.com/mcp": "5ed4b88921104386876ffbb3ba8fc326",
   "https://superindex.mcp.mitechconsult.com/mcp": "c04b80a7ffeb42a5b3422cd995709cb3",
   "https://surrealdb.mcp.mitechconsult.com/mcp": "b67cbe99052a46209acad26308a871e9",
-  "https://tools.mcp.mitechconsult.com/mcp": "85016c5244f6440eb665e2e9c9338eb1"
+  "https://tools.mcp.mitechconsult.com/mcp": "85016c5244f6440eb665e2e9c9338eb1",
+  "https://mcp.mitechconsult.com/storage-read/mcp": "c83487af917a423b96aa2e8c601a5605",
+  "https://mcp.mitechconsult.com/storage-write/mcp": "e97971505cba4833ab5c1149f233c323"
 }
