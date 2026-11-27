@@ -22,7 +22,7 @@ HUMAN = AuthenticatedPrincipal(
     username="owner",
     email="owner@example.test",
     groups=("advocatio-users",),
-    source="authentik",
+    source="logto",
 )
 
 

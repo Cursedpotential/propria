@@ -33,7 +33,7 @@ HUMAN = AuthenticatedPrincipal(
     username="owner",
     email="owner@example.test",
     groups=("advocatio-users",),
-    source="authentik",
+    source="logto",
 )
 AGENT = AuthenticatedPrincipal(
     subject="agent-runner",
@@ -116,7 +116,7 @@ def test_owner_review_persists_and_agent_cannot_approve(tmp_path) -> None:
         ),
         principal=HUMAN,
     )
-    assert decision.reviewer == "authentik:owner-subject"
+    assert decision.reviewer == "logto:owner-subject"
     assert decision.content_hash.startswith("sha256:")
     reloaded = Workspace(tmp_path)
     assert any(item.review_id == decision.review_id for item in reloaded.load().reviews)

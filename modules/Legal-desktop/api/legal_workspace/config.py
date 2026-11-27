@@ -42,12 +42,13 @@ class Settings(BaseSettings):
     bypass_auth: bool = Field(default=False, alias="LEGAL_WORKSPACE_BYPASS_AUTH")
     json_export_enabled: bool = Field(default=False, alias="LEGAL_WORKSPACE_JSON_EXPORT_ENABLED")
     contextforge_gateway_token: str | None = Field(default=None, alias="CF_GATEWAY_TOKEN")
-    authentik_issuer: str = Field(default="", alias="AUTHENTIK_ISSUER")
-    authentik_audience: str = Field(default="", alias="AUTHENTIK_AUDIENCE")
-    authentik_jwks_url: str = Field(default="", alias="AUTHENTIK_JWKS_URL")
-    authentik_allowed_groups: str = Field(default="", alias="AUTHENTIK_ALLOWED_GROUPS")
-    authentik_review_groups: str = Field(
-        default="advocatio-users", alias="AUTHENTIK_REVIEW_GROUPS"
+    oidc_issuer: str = Field(default="", alias="LEGAL_OIDC_ISSUER")
+    oidc_audience: str = Field(default="", alias="LEGAL_OIDC_AUDIENCE")
+    oidc_jwks_url: str = Field(default="", alias="LEGAL_OIDC_JWKS_URL")
+    oidc_algorithm: Literal["ES384", "RS256"] = Field(default="ES384", alias="LEGAL_OIDC_ALGORITHM")
+    oidc_allowed_roles: str = Field(default="", alias="LEGAL_OIDC_ALLOWED_ROLES")
+    oidc_review_roles: str = Field(
+        default="advocatio-users", alias="LEGAL_OIDC_REVIEW_ROLES"
     )
     legal_bff_signing_secret: str = Field(default="", alias="LEGAL_BFF_SIGNING_SECRET")
     mcp_gateway_token: str = Field(default="", alias="LEGAL_MCP_GATEWAY_TOKEN")
@@ -100,8 +101,8 @@ class Settings(BaseSettings):
         "model_gateway_base_url",
         "legal_renderer_base_url",
         "database_url",
-        "authentik_issuer",
-        "authentik_jwks_url",
+        "oidc_issuer",
+        "oidc_jwks_url",
     )
     @classmethod
     def no_embedded_ips(cls, value: str) -> str:

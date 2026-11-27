@@ -1,7 +1,7 @@
 // Byline: Grok · grok-4.6 · 2026-08-18
 // Auth boundary: Codex · GPT-5 · 2026-09-12
-// Browser and server components use the same-origin Next BFF. Authentik's
-// identity JWT and the private API address never enter browser JavaScript.
+// Browser and server components use the Next BFF. The portal identity token
+// and private API address stay in the server-side request path.
 
 export function legalApiBase(): string {
   if (typeof window === "undefined") {

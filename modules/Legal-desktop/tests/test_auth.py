@@ -23,7 +23,7 @@ from legal_workspace.api.main import app
 from legal_workspace.services.workspace import Workspace
 from test_review_release import _drafted
 
-ISSUER = "https://auth.example.test/application/o/advocatio/"
+ISSUER = "https://login.example.test/oidc"
 AUDIENCE = "advocatio"
 BFF_SECRET = "test-only-bff-signing-secret-at-least-32-bytes"
 
@@ -47,10 +47,11 @@ def secure_auth(monkeypatch: pytest.MonkeyPatch, oidc_keys) -> rsa.RSAPrivateKey
     private, public = oidc_keys
     monkeypatch.setenv("LEGAL_WORKSPACE_BYPASS_AUTH", "false")
     monkeypatch.setenv("LEGAL_TAILNET_OWNER_ACCESS", "true")
-    monkeypatch.setenv("AUTHENTIK_ISSUER", ISSUER)
-    monkeypatch.setenv("AUTHENTIK_AUDIENCE", AUDIENCE)
-    monkeypatch.setenv("AUTHENTIK_JWKS_URL", f"{ISSUER}jwks/")
-    monkeypatch.setenv("AUTHENTIK_ALLOWED_GROUPS", "advocatio-users")
+    monkeypatch.setenv("LEGAL_OIDC_ISSUER", ISSUER)
+    monkeypatch.setenv("LEGAL_OIDC_AUDIENCE", AUDIENCE)
+    monkeypatch.setenv("LEGAL_OIDC_JWKS_URL", f"{ISSUER}/jwks")
+    monkeypatch.setenv("LEGAL_OIDC_ALGORITHM", "RS256")
+    monkeypatch.setenv("LEGAL_OIDC_ALLOWED_ROLES", "advocatio-users")
     monkeypatch.setenv("LEGAL_BFF_SIGNING_SECRET", BFF_SECRET)
 
     monkeypatch.setattr(auth_mod, "_jwks_client", lambda _url: _StaticJwksClient(public))
@@ -74,7 +75,7 @@ def _token(
             "exp": now + expires_delta,
             "preferred_username": "owner",
             "email": "owner@example.test",
-            "groups": groups if groups is not None else ["advocatio-users"],
+            "roles": groups if groups is not None else ["advocatio-users"],
         },
         private_key,
         algorithm="RS256",
@@ -82,31 +83,37 @@ def _token(
     )
 
 
-def _signed_bff_headers(method: str, target: str, body: bytes = b"") -> dict[str, str]:
+def _signed_bff_headers(
+    method: str, target: str, body: bytes = b"", *, token: str | None = None,
+) -> dict[str, str]:
     timestamp = str(int(time.time()))
     nonce = "unit-test-nonce"
-    message = "\n".join(
-        (timestamp, nonce, method.upper(), target, hashlib.sha256(body).hexdigest())
-    ).encode()
+    fields = [timestamp, nonce, method.upper(), target, hashlib.sha256(body).hexdigest()]
+    if token is not None:
+        fields.append(hashlib.sha256(token.encode()).hexdigest())
+    message = "\n".join(fields).encode()
     signature = hmac.new(BFF_SECRET.encode(), message, hashlib.sha256).hexdigest()
-    return {
+    headers = {
         "x-legal-bff-timestamp": timestamp,
         "x-legal-bff-nonce": nonce,
         "x-legal-bff-signature": signature,
     }
+    if token is not None:
+        headers["authorization"] = f"Bearer {token}"
+    return headers
 
 
 def test_missing_auth_is_denied_when_not_on_tailnet(secure_auth) -> None:
     response = TestClient(app).get("/v1/auth/whoami")
     assert response.status_code == 401
-    assert response.json() == {"detail": "Valid Authentik identity required"}
+    assert response.json() == {"detail": "Valid Legal Workspace identity required"}
 
 
-def test_valid_authentik_token_projects_minimal_identity(secure_auth) -> None:
+def test_valid_portal_id_token_projects_minimal_identity(secure_auth) -> None:
     token = _token(secure_auth)
     response = TestClient(app).get(
         "/v1/auth/whoami",
-        headers={"authorization": f"Bearer {token}"},
+        headers=_signed_bff_headers("GET", "/v1/auth/whoami", token=token),
     )
     assert response.status_code == 200
     assert response.json() == {
@@ -114,7 +121,7 @@ def test_valid_authentik_token_projects_minimal_identity(secure_auth) -> None:
         "username": "owner",
         "email": "owner@example.test",
         "groups": ["advocatio-users"],
-        "source": "authentik",
+        "source": "logto",
     }
 
 
@@ -140,7 +147,7 @@ def test_wrong_audience_expired_or_unauthorized_group_is_denied(
     )
     response = TestClient(app).get(
         "/v1/auth/whoami",
-        headers={"authorization": f"Bearer {token}"},
+        headers=_signed_bff_headers("GET", "/v1/auth/whoami", token=token),
     )
     assert response.status_code == 401
 
@@ -184,10 +191,14 @@ def test_review_action_requires_human_even_when_service_is_authenticated(
         "rationale": "synthetic action-auth probe",
         "reviewer": "owner",
     }
+    encoded = json.dumps(body).encode()
     human = TestClient(app).post(
         "/v1/reviews",
-        headers={"authorization": f"Bearer {_token(secure_auth)}"},
-        json=body,
+        headers={
+            "content-type": "application/json",
+            **_signed_bff_headers("POST", "/v1/reviews", encoded, token=_token(secure_auth)),
+        },
+        content=encoded,
     )
     assert human.status_code == 404
 
@@ -225,12 +236,14 @@ def test_review_action_rejects_bff_and_human_without_review_group(
     )
     assert bff.status_code == 403
 
-    monkeypatch.setenv("AUTHENTIK_ALLOWED_GROUPS", "advocatio-users,readers")
+    monkeypatch.setenv("LEGAL_OIDC_ALLOWED_ROLES", "advocatio-users,readers")
     reader = TestClient(app).post(
         "/v1/reviews",
         headers={
-            "authorization": f"Bearer {_token(secure_auth, groups=['readers'])}",
             "content-type": "application/json",
+            **_signed_bff_headers(
+                "POST", "/v1/reviews", body, token=_token(secure_auth, groups=["readers"]),
+            ),
         },
         content=body,
     )
@@ -244,19 +257,25 @@ def test_valid_human_review_uses_token_subject_not_forged_body(
     workspace = Workspace(tmp_path)
     section = _drafted(workspace)
     monkeypatch.setattr(main_mod, "WORKSPACE", workspace)
-    response = TestClient(app).post(
-        "/v1/reviews",
-        headers={"authorization": f"Bearer {_token(secure_auth)}"},
-        json={
+    body = json.dumps(
+        {
             "section_id": str(section.section_id),
             "verdict": "approve",
             "rationale": "synthetic reviewed citation",
             "reviewer": "forged-body-value",
+        }
+    ).encode()
+    response = TestClient(app).post(
+        "/v1/reviews",
+        headers={
+            "content-type": "application/json",
+            **_signed_bff_headers("POST", "/v1/reviews", body, token=_token(secure_auth)),
         },
+        content=body,
     )
     assert response.status_code == 200, response.text
-    assert response.json()["reviewer"] == "authentik:owner-subject"
-    assert Workspace(tmp_path).load().reviews[-1].reviewer == "authentik:owner-subject"
+    assert response.json()["reviewer"] == "logto:owner-subject"
+    assert Workspace(tmp_path).load().reviews[-1].reviewer == "logto:owner-subject"
 
 
 def test_short_mcp_gateway_token_leaves_the_lane_off(secure_auth, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -279,29 +298,16 @@ def test_direct_tailnet_owner_access_remains_unfettered(secure_auth) -> None:
     assert response.json()["source"] == "tailnet"
 
 
-def test_tailnet_peer_with_authentik_jwt_keeps_verified_human_identity(
-    secure_auth, monkeypatch: pytest.MonkeyPatch, tmp_path
-) -> None:
-    workspace = Workspace(tmp_path)
-    section = _drafted(workspace)
-    monkeypatch.setattr(main_mod, "WORKSPACE", workspace)
+def test_tailnet_peer_cannot_present_an_unbound_portal_token(secure_auth) -> None:
     client = TestClient(app, client=("100.100.10.20", 41200))
-    bearer = {"authorization": f"Bearer {_token(secure_auth)}"}
-    whoami = client.get("/v1/auth/whoami", headers=bearer)
-    assert whoami.status_code == 200
-    assert whoami.json()["source"] == "authentik"
-    review = client.post(
-        "/v1/reviews",
-        headers=bearer,
-        json={
-            "section_id": str(section.section_id),
-            "verdict": "approve",
-            "rationale": "verified human through the BFF bearer path",
-            "reviewer": "forged-owner",
-        },
+    auth = {"authorization": f"Bearer {_token(secure_auth)}"}
+    assert client.get("/v1/auth/whoami", headers=auth).status_code == 401
+    unrelated_signature = _signed_bff_headers(
+        "GET", "/v1/auth/whoami", token="other-token",
     )
-    assert review.status_code == 200, review.text
-    assert review.json()["reviewer"] == "authentik:owner-subject"
+    assert client.get(
+        "/v1/auth/whoami", headers={**unrelated_signature, **auth},
+    ).status_code == 401
 
 
 def test_tailnet_peer_cannot_downgrade_bad_jwt_or_claim_human_with_headers(
@@ -371,12 +377,12 @@ def test_forwarded_tailnet_address_does_not_bypass_socket_check(secure_auth) -> 
 def test_missing_oidc_configuration_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LEGAL_WORKSPACE_BYPASS_AUTH", "false")
     monkeypatch.setenv("LEGAL_TAILNET_OWNER_ACCESS", "false")
-    monkeypatch.delenv("AUTHENTIK_ISSUER", raising=False)
-    monkeypatch.delenv("AUTHENTIK_AUDIENCE", raising=False)
-    monkeypatch.delenv("AUTHENTIK_JWKS_URL", raising=False)
-    monkeypatch.delenv("LEGAL_BFF_SIGNING_SECRET", raising=False)
+    monkeypatch.setenv("LEGAL_OIDC_ISSUER", "")
+    monkeypatch.setenv("LEGAL_OIDC_AUDIENCE", "")
+    monkeypatch.setenv("LEGAL_OIDC_JWKS_URL", "")
+    monkeypatch.setenv("LEGAL_BFF_SIGNING_SECRET", BFF_SECRET)
     response = TestClient(app).get(
         "/v1/auth/whoami",
-        headers={"authorization": "Bearer not-a-jwt"},
+        headers=_signed_bff_headers("GET", "/v1/auth/whoami", token="not-a-jwt"),
     )
     assert response.status_code == 503

@@ -30,7 +30,7 @@ def setup(tmp_path, monkeypatch):
     settings = SimpleNamespace(
         probata_records_base_url="https://probata.invalid",
         probata_records_token_file=str(secret),
-        authentik_review_groups="advocatio-users",
+        oidc_review_roles="advocatio-users",
     )
     monkeypatch.setattr(transport, "get_settings", lambda: settings)
     from legal_workspace.services import probata_records
@@ -208,7 +208,7 @@ def test_unavailable_scope_and_noninvestigation_never_send(setup):
         )
 
 
-@pytest.mark.parametrize("planning_source", ["authentik", "signed-bff", "tailnet"])
+@pytest.mark.parametrize("planning_source", ["logto", "signed-bff", "tailnet"])
 def test_route_requires_planning_principal_and_blocks_body_identity(setup, planning_source):
     service, claim, _ = setup
     principal = [
@@ -339,12 +339,12 @@ def test_dispatch_eligibility_does_not_change_substantive_review_gate():
     )
 
     principal = AuthenticatedPrincipal(
-        subject="verified-person", username=None, email=None, groups=(), source="authentik"
+        subject="verified-person", username=None, email=None, groups=(), source="logto"
     )
-    assert require_investigation_actor(principal) == "authentik:verified-person"
+    assert require_investigation_actor(principal) == "logto:verified-person"
     with pytest.raises(PrincipalAuthorizationDenied):
         require_human_review_actor(
-            principal, settings=SimpleNamespace(authentik_review_groups="reviewers")
+            principal, settings=SimpleNamespace(oidc_review_roles="reviewers")
         )
 
 
@@ -355,7 +355,7 @@ def test_dispatch_identity_bounds(value):
     with pytest.raises(PrincipalAuthorizationDenied):
         require_investigation_actor(
             AuthenticatedPrincipal(
-                subject=value, username=None, email=None, groups=(), source="authentik"
+                subject=value, username=None, email=None, groups=(), source="logto"
             )
         )
 
@@ -409,5 +409,5 @@ def test_planning_transport_principal_remains_truthful_and_cannot_review(source,
     assert require_investigation_actor(principal) == f"{source}:{subject}"
     with pytest.raises(PrincipalAuthorizationDenied):
         require_human_review_actor(
-            principal, settings=SimpleNamespace(authentik_review_groups="reviewers")
+            principal, settings=SimpleNamespace(oidc_review_roles="reviewers")
         )

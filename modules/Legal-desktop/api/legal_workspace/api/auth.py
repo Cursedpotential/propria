@@ -1,8 +1,8 @@
 """Authentication adapters for the private advocatio API.
 
-The public human UI is protected by Authentik at Traefik. The Next.js BFF
-forwards Authentik's signed identity JWT; this module validates its signature,
-issuer, audience and lifetime before any legal-domain route runs. Direct
+Traefik protects the public UI through oauth2-proxy. The Next.js BFF signs
+requests carrying a Logto portal ID token. The API validates the BFF signature
+and the token's signature, issuer, audience and lifetime before routing. Direct
 requests observed on the tailnet retain device-level access. Neither a tailnet
 address nor the BFF request signature establishes a human review actor.
 
@@ -26,12 +26,18 @@ import jwt
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from jwt import InvalidTokenError, PyJWKClient
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from legal_workspace.config import Settings, get_settings
 
 _TAILNET = ipaddress.ip_network("100.64.0.0/10")
 _BFF_MAX_AGE_SECONDS = 30
+_BFF_SIGNATURE_HEADERS = (
+    "x-legal-bff-timestamp",
+    "x-legal-bff-nonce",
+    "x-legal-bff-signature",
+)
 
 
 @dataclass(frozen=True)
@@ -69,27 +75,27 @@ def require_human_review_actor(
     """
 
     current = settings or get_settings()
-    eligible_groups = {
+    eligible_roles = {
         item.strip()
-        for item in current.authentik_review_groups.split(",")
+        for item in current.oidc_review_roles.split(",")
         if item.strip()
     }
     if principal.source == "tailnet":
         raise PrincipalAuthorizationDenied(
             "Tailnet human attestation required for review; contact the ingress owner"
         )
-    if principal.source != "authentik":
+    if principal.source != "logto":
         raise PrincipalAuthorizationDenied(
             "an eligible authenticated human must record the review verdict"
         )
-    if not eligible_groups or not eligible_groups.intersection(principal.groups):
+    if not eligible_roles.intersection(principal.groups):
         raise PrincipalAuthorizationDenied(
-            "authenticated human is not in an eligible review group"
+            "authenticated human does not have an eligible review role"
         )
     subject = principal.subject.strip()
     if not subject:
         raise PrincipalAuthorizationDenied("authenticated human has no stable subject")
-    return f"authentik:{subject}"
+    return f"logto:{subject}"
 
 
 def require_investigation_actor(principal: AuthenticatedPrincipal) -> str:
@@ -98,7 +104,7 @@ def require_investigation_actor(principal: AuthenticatedPrincipal) -> str:
     Dispatch does not adopt evidence, approve a draft, or execute work. Persist
     transport identities truthfully; they never become substantive review actors.
     """
-    if principal.source not in {"authentik", "signed-bff", "tailnet"}:
+    if principal.source not in {"logto", "signed-bff", "tailnet"}:
         raise PrincipalAuthorizationDenied(
             "An authenticated planning portal principal is required."
         )
@@ -113,36 +119,37 @@ def require_investigation_actor(principal: AuthenticatedPrincipal) -> str:
     return identity
 
 
-class AuthentikTokenVerifier:
-    """Verify Authentik JWTs against the provider's pinned issuer contract."""
+class PortalIdentityVerifier:
+    """Verify the ID token issued to the registered portal application."""
 
     def __init__(self, settings: Settings, *, jwks_client: PyJWKClient | None = None) -> None:
-        if not settings.authentik_issuer:
-            raise AuthenticationUnavailable("AUTHENTIK_ISSUER is required")
-        if not settings.authentik_audience:
-            raise AuthenticationUnavailable("AUTHENTIK_AUDIENCE is required")
-        if not settings.authentik_jwks_url:
-            raise AuthenticationUnavailable("AUTHENTIK_JWKS_URL is required")
+        if not settings.oidc_issuer:
+            raise AuthenticationUnavailable("LEGAL_OIDC_ISSUER is required")
+        if not settings.oidc_audience:
+            raise AuthenticationUnavailable("LEGAL_OIDC_AUDIENCE is required")
+        if not settings.oidc_jwks_url:
+            raise AuthenticationUnavailable("LEGAL_OIDC_JWKS_URL is required")
         self._settings = settings
-        self._jwks = jwks_client or _jwks_client(settings.authentik_jwks_url)
+        self._jwks = jwks_client or _jwks_client(settings.oidc_jwks_url)
 
     def verify(self, token: str) -> AuthenticatedPrincipal:
         try:
             header = jwt.get_unverified_header(token)
-            if header.get("alg") != "RS256":
-                raise AuthenticationDenied("only Authentik RS256 tokens are accepted")
+            if header.get("alg") != self._settings.oidc_algorithm:
+                raise AuthenticationDenied("unexpected portal ID token algorithm")
             signing_key = self._jwks.get_signing_key_from_jwt(token)
             claims = jwt.decode(
                 token,
                 signing_key.key,
-                algorithms=["RS256"],
-                audience=self._settings.authentik_audience,
-                issuer=self._settings.authentik_issuer,
+                algorithms=[self._settings.oidc_algorithm],
+                audience=self._settings.oidc_audience,
+                issuer=self._settings.oidc_issuer,
                 leeway=self._settings.auth_clock_skew_seconds,
                 options={
                     "require": ["aud", "exp", "iat", "iss", "sub"],
                     "verify_signature": True,
                     "verify_aud": True,
+                    "strict_aud": True,
                     "verify_exp": True,
                     "verify_iat": True,
                     "verify_iss": True,
@@ -150,35 +157,38 @@ class AuthentikTokenVerifier:
             )
         except AuthenticationDenied:
             raise
-        except (InvalidTokenError, ValueError, TypeError) as exc:
-            raise AuthenticationDenied("invalid Authentik identity token") from exc
+        except PyJWKClientConnectionError as exc:
+            raise AuthenticationUnavailable("portal signing keys are unavailable") from exc
+        except (InvalidTokenError, PyJWKClientError, ValueError, TypeError) as exc:
+            raise AuthenticationDenied("invalid portal ID token") from exc
 
-        groups = _claim_values(claims.get("groups"))
+        roles = _claim_values(claims.get("roles"))
         allowed = {
             item.strip()
-            for item in self._settings.authentik_allowed_groups.split(",")
+            for item in self._settings.oidc_allowed_roles.split(",")
             if item.strip()
         }
-        if allowed and not allowed.intersection(groups):
-            raise AuthenticationDenied("user is not in an allowed Authentik group")
+        if allowed and not allowed.intersection(roles):
+            raise AuthenticationDenied("user does not have an allowed portal role")
 
         subject = str(claims.get("sub") or "").strip()
         if not subject:
-            raise AuthenticationDenied("Authentik token has no subject")
+            raise AuthenticationDenied("portal token has no subject")
+        username = _optional_claim(claims, "preferred_username") or _optional_claim(claims, "username")
         return AuthenticatedPrincipal(
             subject=subject,
-            username=_optional_claim(claims, "preferred_username"),
+            username=username,
             email=_optional_claim(claims, "email"),
-            groups=tuple(groups),
-            source="authentik",
+            groups=tuple(roles),
+            source="logto",
         )
 
 
 @lru_cache(maxsize=8)
 def _jwks_client(url: str) -> PyJWKClient:
-    """Reuse Authentik's bounded JWKS cache across requests."""
+    """Reuse the issuer's bounded JWKS cache across requests."""
 
-    return PyJWKClient(url, cache_keys=True, lifespan=300)
+    return PyJWKClient(url, lifespan=300, timeout=5)
 
 
 def _optional_claim(claims: dict[str, Any], name: str) -> str | None:
@@ -222,7 +232,9 @@ def _is_mcp_gateway_token(token: str, settings: Settings) -> bool:
     return hmac.compare_digest(token.encode(), secret.encode())
 
 
-def _canonical_bff_message(request: Request, timestamp: str, nonce: str, body: bytes) -> bytes:
+def _canonical_bff_message(
+    request: Request, timestamp: str, nonce: str, body: bytes, identity_token: str | None
+) -> bytes:
     # Sign the path as sent on the wire: the web bridge percent-encodes each
     # segment (":" becomes "%3A"), and request.url.path is already decoded, so
     # every colon route (/v1/documents:convert, /v1/bates:stamp) failed to verify.
@@ -231,10 +243,15 @@ def _canonical_bff_message(request: Request, timestamp: str, nonce: str, body: b
     if request.url.query:
         target = f"{target}?{request.url.query}"
     body_hash = hashlib.sha256(body).hexdigest()
-    return f"{timestamp}\n{nonce}\n{request.method.upper()}\n{target}\n{body_hash}".encode()
+    message = f"{timestamp}\n{nonce}\n{request.method.upper()}\n{target}\n{body_hash}"
+    if identity_token is not None:
+        message += "\n" + hashlib.sha256(identity_token.encode()).hexdigest()
+    return message.encode()
 
 
-async def _verify_bff_signature(request: Request, settings: Settings) -> bool:
+async def _verify_bff_signature(
+    request: Request, settings: Settings, identity_token: str | None = None
+) -> bool:
     timestamp = request.headers.get("x-legal-bff-timestamp", "")
     nonce = request.headers.get("x-legal-bff-nonce", "")
     supplied = request.headers.get("x-legal-bff-signature", "")
@@ -252,7 +269,7 @@ async def _verify_bff_signature(request: Request, settings: Settings) -> bool:
     body = await request.body()
     expected = hmac.new(
         secret.encode(),
-        _canonical_bff_message(request, timestamp, nonce, body),
+        _canonical_bff_message(request, timestamp, nonce, body, identity_token),
         hashlib.sha256,
     ).hexdigest()
     return hmac.compare_digest(supplied, expected)
@@ -269,7 +286,7 @@ class LegalWorkspaceAuthMiddleware(BaseHTTPMiddleware):
         if request.url.path == "/health":
             return await call_next(request)
 
-        # Collabora callbacks carry a document-scoped capability, not an Authentik JWT.
+        # Collabora callbacks carry a document-scoped capability.
         # Validate before all transport/test bypasses, only on the exact WOPI surface.
         wopi = re.fullmatch(r"/wopi/files/([^/]+)(?:/contents)?", request.url.path)
         if wopi:
@@ -299,15 +316,14 @@ class LegalWorkspaceAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         try:
-            # A presented credential must be checked before any network fallback.
-            # In particular, an invalid Authentik JWT from a tailnet peer cannot
-            # become a device principal by changing the source ordering.
+            # Check presented credentials before allowing device-level access.
             authorization = request.headers.get("authorization")
+            signed_bff = any(name in request.headers for name in _BFF_SIGNATURE_HEADERS)
             if authorization is not None:
                 token = _bearer_token(authorization)
                 if token is None:
                     raise AuthenticationDenied("invalid authorization header")
-                if _is_mcp_gateway_token(token, settings):
+                if not signed_bff and _is_mcp_gateway_token(token, settings):
                     request.state.auth = AuthenticatedPrincipal(
                         subject="contextforge-gateway",
                         username=None,
@@ -316,15 +332,12 @@ class LegalWorkspaceAuthMiddleware(BaseHTTPMiddleware):
                         source="mcp-gateway",
                     )
                 else:
-                    request.state.auth = AuthentikTokenVerifier(settings).verify(token)
+                    if not await _verify_bff_signature(request, settings, token):
+                        raise AuthenticationDenied("invalid BFF signature")
+                    request.state.auth = PortalIdentityVerifier(settings).verify(token)
                 return await call_next(request)
 
-            bff_headers = (
-                "x-legal-bff-timestamp",
-                "x-legal-bff-nonce",
-                "x-legal-bff-signature",
-            )
-            if any(name in request.headers for name in bff_headers):
+            if signed_bff:
                 if not await _verify_bff_signature(request, settings):
                     raise AuthenticationDenied("invalid BFF signature")
                 request.state.auth = AuthenticatedPrincipal(
@@ -351,6 +364,6 @@ class LegalWorkspaceAuthMiddleware(BaseHTTPMiddleware):
         except AuthenticationDenied:
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Valid Authentik identity required"},
+                content={"detail": "Valid Legal Workspace identity required"},
                 headers={"WWW-Authenticate": 'Bearer realm="advocatio"'},
             )
