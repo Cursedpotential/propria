@@ -84,7 +84,9 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get(runner.PREFIX+'/api/session')).status_code, 401)
 
     async def test_login_uses_pkce_and_bound_cookie(self):
-        with patch.object(runner, 'CLIENT_ID', 'client'), patch.object(runner, 'CLIENT_SECRET', 'secret'):
+        resources = {runner.MCP_URL: {'resource': runner.MCP_URL}}
+        with patch.object(runner, 'CLIENT_ID', 'client'), patch.object(runner, 'CLIENT_SECRET', 'secret'), \
+                patch.object(runner, 'MCP_RESOURCES', resources):
             response = await self.client.get(runner.PREFIX+'/auth/login')
         self.assertEqual(response.status_code, 302)
         self.assertIn('code_challenge_method=S256', response.headers['location'])

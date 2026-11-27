@@ -5,22 +5,14 @@ services:
     restart: unless-stopped
     environment:
       PUBLIC_URL: https://mcp.mitechconsult.com/runner
-      # Keycloak realm (Authentik removed 2026-11-12). Client: the carried-over Propria MCP Gateway client.
-      OAUTH_ISSUER: https://id.int.mitechconsult.com/realms/propria
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-https://login.mitechconsult.com/oidc}
       OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:?}
       OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?}
-      # Bridge off (Keycloak cutover 2026-11-12): /oauth/* is not routed; ContextForge serves MCP with Keycloak.
-      OAUTH_BRIDGE_ENABLED: 'false'
-      OAUTH_BRIDGE_SIGNING_KEY: ${OAUTH_BRIDGE_SIGNING_KEY:-}
-      OAUTH_BRIDGE_ENCRYPTION_KEY: ${OAUTH_BRIDGE_ENCRYPTION_KEY:-}
-      OAUTH_BRIDGE_STATE_DIR: /data/oauth
-      # Native MCP stays on ContextForge; this service supplies OAuth only.
-      # Byline: Codex · GPT-6 · 2026-11-05.
-      NATIVE_OAUTH_ORIGINS: '{"docstore":"https://docstore.mcp.mitechconsult.com"}'
+      # Exact MCP target URLs mapped to their configured Logto resource indicators and scopes.
+      OAUTH_MCP_RESOURCES: ${OAUTH_MCP_RESOURCES:?}
       FAMILY_PRIVATE_LIBRARY: /data/family-library
       MCP_URL: https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp
     volumes:
-      - oauth-state:/data/oauth
       - /var/lib/propria/mcp-family-assets:/data/family-library:ro
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)"]
@@ -36,10 +28,7 @@ services:
       - traefik.http.routers.propria-runner.tls.certresolver=letsencrypt
       - traefik.http.services.propria-runner.loadbalancer.server.port=8790
     networks:
-      coolify:
-        aliases: [propria-mcp-oauth]
+      - coolify
 networks:
   coolify:
     external: true
-volumes:
-  oauth-state:

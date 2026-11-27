@@ -29,13 +29,12 @@ ROOT = Path(__file__).parent
 PUBLIC_URL = os.getenv('PUBLIC_URL', 'http://127.0.0.1:8790/runner').rstrip('/')
 PREFIX = urlsplit(PUBLIC_URL).path.rstrip('/')
 ORIGIN = f'{urlsplit(PUBLIC_URL).scheme}://{urlsplit(PUBLIC_URL).netloc}'
-# Keycloak realm (Authentik removed 2026-11-12, owner "kill authentik"). Endpoints come from OIDC discovery.
-# Byline: Claude Code · Opus 5.5 · 2026-11-12
-ISSUER = os.getenv('OAUTH_ISSUER', 'https://id.int.mitechconsult.com/realms/propria').rstrip('/')
+ISSUER = os.getenv('OAUTH_ISSUER', 'https://login.mitechconsult.com/oidc').rstrip('/')
 _OIDC = {}
 CLIENT_ID = os.getenv('OAUTH_CLIENT_ID', '')
 CLIENT_SECRET = os.getenv('OAUTH_CLIENT_SECRET', '')
 MCP_URL = os.getenv('MCP_URL', 'https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp')
+MCP_RESOURCES = json.loads(os.getenv('OAUTH_MCP_RESOURCES', '{}'))
 COOKIE = 'propria_runner'
 SECURE = PUBLIC_URL.startswith('https://')
 SESSIONS = {}
@@ -87,23 +86,34 @@ async def token_request(data):
     """Exchange an OAuth code or refresh token server-side; never return secrets to UI."""
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(await oidc_endpoint('token_endpoint'),
-            data={**data, 'client_id': CLIENT_ID, 'client_secret': CLIENT_SECRET})
+            data=data, auth=(CLIENT_ID, CLIENT_SECRET))
     if response.status_code != 200:
         raise HTTPException(401, 'Sign-in could not be completed. Please sign in again.')
     return response.json()
 
 
-async def access_token(value):
-    """Refresh expired user access under a lock; inputs session, output bearer token."""
-    async with value['refresh_lock']:
-        if value['expires'] < time.time() + 30:
-            if not value.get('refresh_token'):
-                raise HTTPException(401, 'Please sign in again.')
-            tokens = await token_request({'grant_type': 'refresh_token', 'refresh_token': value['refresh_token']})
-            value.update(access_token=tokens['access_token'],
-                refresh_token=tokens.get('refresh_token', value['refresh_token']),
-                expires=time.time() + tokens.get('expires_in', 3600))
+async def access_token(value, endpoint):
+    """Return a caller bearer or mint the browser session's token for this exact MCP target."""
+    if 'resource_tokens' not in value:
         return value['access_token']
+    config = MCP_RESOURCES.get(endpoint)
+    if not config:
+        raise HTTPException(503, 'Sign-in for this MCP resource has not been configured.')
+    resource = config['resource']
+    async with value['refresh_lock']:
+        cached = value['resource_tokens'].get(endpoint)
+        if cached and cached['expires'] > time.time() + 30:
+            return cached['access_token']
+        if not value.get('refresh_token'):
+            raise HTTPException(401, 'Please sign in again.')
+        grant = {'grant_type': 'refresh_token', 'refresh_token': value['refresh_token'], 'resource': resource}
+        if config.get('scopes'):
+            grant['scope'] = ' '.join(config['scopes'])
+        tokens = await token_request(grant)
+        value['refresh_token'] = tokens.get('refresh_token', value['refresh_token'])
+        value['resource_tokens'][endpoint] = {'access_token': tokens['access_token'],
+            'expires': time.time() + tokens.get('expires_in', 3600)}
+        return tokens['access_token']
 
 
 async def rpc(client, headers, method, params=None, notification=False, endpoint=None):
@@ -161,7 +171,7 @@ async def mcp(value, method, params=None, endpoint=None):
     Inputs: user's session, allowlisted method/arguments. Effects: gateway calls only;
     catalog pagination is bounded and tool execution is never automatically retried.
     """
-    headers = {'Authorization': 'Bearer ' + await access_token(value),
+    headers = {'Authorization': 'Bearer ' + await access_token(value, endpoint or MCP_URL),
                'Accept': 'application/json, text/event-stream'}
     async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=15)) as client:
         init = await rpc(client, headers, 'initialize', {'protocolVersion': '2025-03-26',
@@ -187,7 +197,7 @@ async def mcp(value, method, params=None, endpoint=None):
 
 async def health(request):
     """Return process readiness only; does not claim gateway or identity-provider health."""
-    return JSONResponse({'status': 'ok', 'configured': bool(CLIENT_ID and CLIENT_SECRET)})
+    return JSONResponse({'status': 'ok', 'configured': bool(CLIENT_ID and CLIENT_SECRET and MCP_RESOURCES)})
 
 
 async def index(request):
@@ -204,7 +214,7 @@ def open_runner():
     """Open Propria's searchable tool runner to select a tool, fill inputs and run directly.
 
     Inputs: none. Outputs: the hosted runner URL. Effects: none; opening the URL uses
-    Keycloak sign-in and the user's gateway permissions. Choose for manual execution
+    Propria sign-in and the user's gateway permissions. Choose for manual execution
     instead of asking the assistant to choose and run a tool.
     """
     return {'content': [{'type': 'text', 'text': f'Open the Propria tool runner: {PUBLIC_URL}/'}],
@@ -252,19 +262,22 @@ async def launcher_mcp(request):
 
 
 async def login(request):
-    """Start the Keycloak authorization-code login with state, browser binding and PKCE."""
+    """Start the authorization-code login with state, browser binding and PKCE."""
     prune()
-    if not CLIENT_ID or not CLIENT_SECRET:
+    if not CLIENT_ID or not CLIENT_SECRET or not MCP_RESOURCES:
         raise HTTPException(503, 'Runner sign-in has not been configured.')
     if len(LOGIN_STATES) >= 1000:
         raise HTTPException(429, 'Too many pending sign-ins. Please try again shortly.')
     state, binding, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     LOGIN_STATES[state] = {'binding': binding, 'verifier': verifier, 'until': time.time() + 600}
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
+    resources = dict.fromkeys(config['resource'] for config in MCP_RESOURCES.values())
+    scopes = dict.fromkeys(['openid', 'profile', 'email', 'offline_access'] +
+        [scope for config in MCP_RESOURCES.values() for scope in config.get('scopes', [])])
     url = await oidc_endpoint('authorization_endpoint') + '?' + urlencode({'client_id': CLIENT_ID,
         'redirect_uri': PUBLIC_URL + '/auth/callback', 'response_type': 'code',
-        'scope': 'openid profile email offline_access', 'state': state,
-        'code_challenge': challenge, 'code_challenge_method': 'S256'})
+        'scope': ' '.join(scopes), 'state': state, 'resource': list(resources),
+        'code_challenge': challenge, 'code_challenge_method': 'S256'}, doseq=True)
     response = RedirectResponse(url, status_code=302)
     response.set_cookie('runner_login', binding, max_age=600, secure=SECURE,
         httponly=True, samesite='lax', path=PREFIX + '/')
@@ -280,18 +293,21 @@ async def callback(request):
     code = request.query_params.get('code')
     if not code:
         raise HTTPException(400, 'Sign-in was cancelled or denied.')
+    # Logto's resource-free token is for UserInfo. MCP calls acquire a separate resource token.
     tokens = await token_request({'grant_type': 'authorization_code', 'code': code,
         'redirect_uri': PUBLIC_URL + '/auth/callback', 'code_verifier': state['verifier']})
+    if not tokens.get('refresh_token'):
+        raise HTTPException(401, 'Sign-in did not grant refresh access for MCP resources. Please sign in again.')
     async with httpx.AsyncClient(timeout=30) as client:
         user = await client.get(await oidc_endpoint('userinfo_endpoint'),
             headers={'Authorization': 'Bearer ' + tokens['access_token']})
     if user.status_code != 200:
-        raise HTTPException(401, 'Could not verify your identity with Keycloak.')
+        raise HTTPException(401, 'Could not verify your identity with the sign-in provider.')
     identity = user.json()
     sid = secrets.token_urlsafe(48)
     SESSIONS.pop(request.cookies.get(COOKIE, ''), None)
-    SESSIONS[sid] = {'access_token': tokens['access_token'], 'refresh_token': tokens.get('refresh_token'),
-        'expires': time.time() + tokens.get('expires_in', 3600), 'until': time.time() + 43200,
+    SESSIONS[sid] = {'access_token': tokens['access_token'], 'refresh_token': tokens['refresh_token'],
+        'resource_tokens': {}, 'until': time.time() + 43200,
         'name': identity.get('name') or identity.get('preferred_username', 'Signed in'),
         'csrf': secrets.token_urlsafe(32), 'refresh_lock': asyncio.Lock(), 'run_lock': asyncio.Lock(),
         'tools': {}, 'used_ids': set()}
@@ -413,8 +429,7 @@ async def security_headers(request, call_next):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
-    if not request.url.path.startswith('/oauth/'):
-        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     return response
 
 
@@ -424,33 +439,3 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=security_headers)
 import sys
 import domains
 domains.install(sys.modules[__name__])
-
-# The OAuth bridge (Authentik-era automatic registration under /oauth/*) is off since the Keycloak cutover:
-# Keycloak registers MCP clients itself and ContextForge serves the MCP paths; /oauth/* is not routed here.
-OAUTH_BRIDGE = None
-if os.getenv('OAUTH_BRIDGE_ENABLED', '').lower() == 'true':
-    from oauth_bridge import GatewayOAuth
-    from native_oauth import install_native_oauth
-    native_origins = json.loads(os.getenv('NATIVE_OAUTH_ORIGINS', '{}'))
-    OAUTH_BRIDGE = GatewayOAuth(ORIGIN, ISSUER, CLIENT_ID, CLIENT_SECRET,
-        os.environ['OAUTH_BRIDGE_SIGNING_KEY'], os.environ['OAUTH_BRIDGE_ENCRYPTION_KEY'],
-        os.getenv('OAUTH_BRIDGE_STATE_DIR', '/data/oauth'),
-        {'hub': '/mcp', **{key: value['path'] for key, value in domains.DOMAINS.items()},
-         **{'native-' + key: '/mcp' for key in native_origins}},
-        resource_origins={'native-' + key: value for key, value in native_origins.items()})
-    app.router.routes.extend(OAUTH_BRIDGE.routes)
-    install_native_oauth(app, OAUTH_BRIDGE, native_origins)
-
-
-async def gateway_access_token(domain, token):
-    """Resolve a bridge credential to the caller's native token before gateway validation.
-
-    Inputs: selected domain and bearer token. Output: upstream bearer token.
-    Effects: encrypted OAuth state reads/refresh only; disabled bridge is pass-through.
-    """
-    return await OAUTH_BRIDGE.upstream_token(domain, token) if OAUTH_BRIDGE else token
-
-
-def gateway_authorization_servers(domain):
-    """Advertise the operational OAuth issuer for this exact resource; no writes."""
-    return [OAUTH_BRIDGE.issuer(domain)] if OAUTH_BRIDGE else [ISSUER]

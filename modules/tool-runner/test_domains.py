@@ -186,20 +186,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('/.well-known/oauth-protected-resource/court/mcp',anonymous.headers['www-authenticate'])
         metadata=await self.client.get('/.well-known/oauth-protected-resource/court/mcp')
         self.assertEqual(metadata.json()['resource'],card['mcp_url'])
-
-    async def test_court_uses_host_audience_authorization_hooks_when_installed(self):
-        """Bind caller exchange and protected-resource metadata to the selected audience."""
-        from unittest.mock import AsyncMock
-        exchange=AsyncMock(return_value='synthetic-owner')
-        with patch.object(app,'gateway_access_token',exchange,create=True):
-            response=await self.rpc('/court/mcp','tools/list')
-        self.assertEqual(response.status_code,200)
-        exchange.assert_awaited_once_with('court','synthetic-owner')
-        issuer=domains.BASE+'/court'
-        with patch.object(app,'gateway_authorization_servers',return_value=[issuer],create=True) as resolve:
-            response=await self.client.get('/.well-known/oauth-protected-resource/court/mcp')
-        self.assertEqual(response.json()['authorization_servers'],[issuer])
-        resolve.assert_called_once_with('court')
+        self.assertEqual(metadata.json()['authorization_servers'],[app.ISSUER])
 
     async def test_court_resources_preserve_native_metadata_and_pagination(self):
         """Retain ten native descriptors, envelope metadata and opaque native cursors."""

@@ -475,15 +475,11 @@ async def progressive(request):
     """Serve scoped agent MCP with OAuth delegated to its native ContextForge resource; no service identity substitution."""
     domain=request.path_params.get('domain','hub')
     if domain!='hub':valid_domain(domain)
-    public=BASE+('/mcp' if domain=='hub' else DOMAINS[domain]['path'])
     if request.headers.get('origin') not in (None,BASE):raise HTTPException(403,'Origin not allowed.')
     header=request.headers.get('authorization','')
     if not header.startswith('Bearer '):
         return JSONResponse({'error':'Authentication required'},401,headers={'WWW-Authenticate':'Bearer resource_metadata="'+BASE+'/.well-known/oauth-protected-resource'+('/mcp' if domain=='hub' else DOMAINS[domain]['path'])+'"'})
-    # Integrated hosts exchange only this resource audience's caller credential;
-    # older hosts continue delegating their original caller token to ContextForge.
-    token=await HOST.gateway_access_token(domain,header[7:]) if hasattr(HOST,'gateway_access_token') else header[7:]
-    value={'access_token':token,'expires':time.time()+600,'refresh_lock':asyncio.Lock()}
+    value={'access_token':header[7:]}
     # The gateway validates issuer, audience and access. Never trust mere presence of a JWT.
     await HOST.mcp(value,'ping',endpoint=target(domain))
     # Select by authenticated route, not untrusted body fields. The hub and every
@@ -567,8 +563,9 @@ async def metadata(request):
     allowed=['mcp']+[item['path'].lstrip('/') for item in DOMAINS.values()]
     if suffix not in allowed:raise HTTPException(404,'Unknown protected resource.')
     domain='hub' if suffix=='mcp' else next(d for d,v in DOMAINS.items() if v['path'].lstrip('/')==suffix)
-    servers=HOST.gateway_authorization_servers(domain) if hasattr(HOST,'gateway_authorization_servers') else CONFIG.get('oauth',{}).get('authorization_servers',[HOST.ISSUER])
-    return JSONResponse({'resource':BASE+'/'+suffix,'authorization_servers':servers,'scopes_supported':CONFIG.get('oauth',{}).get('scopes_supported',['openid','profile','email','offline_access']),'bearer_methods_supported':['header']})
+    scopes=CONFIG.get('oauth',{}).get('scopes_supported',[])
+    resource_scopes=getattr(HOST,'MCP_RESOURCES',{}).get(target(domain),{}).get('scopes',[])
+    return JSONResponse({'resource':BASE+'/'+suffix,'authorization_servers':[HOST.ISSUER],'scopes_supported':list(dict.fromkeys(scopes+resource_scopes)),'bearer_methods_supported':['header']})
 
 
 def install(host):
