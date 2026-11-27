@@ -15,9 +15,8 @@
 # survives Coolify redeploys of any individual application (those only
 # regenerate each app's OWN docker-compose.yaml, never this file).
 #
-# Auth (since 2026-11-12, Keycloak cutover): oauth2-proxy signs in at Keycloak and sets one cookie on
-# .int.mitechconsult.com valid for every host (middlewares oauth2-forwardauth / -token below). The
-# Authentik was removed on 2026-11-12 (owner "kill authentik"); its middleware, routers and service are gone.
+# oauth2-proxy signs in through Logto and sets one cookie on .int.mitechconsult.com
+# for all portal hosts (middlewares oauth2-forwardauth and oauth2-forwardauth-token below).
 #
 # workbench-public-fixed below intentionally overrides (by higher priority)
 # the existing broken docker-label router "workbench@docker", whose
@@ -28,12 +27,12 @@
 
 http:
   middlewares:
-    # Keycloak cutover (2026-11-11). oauth2-proxy (Coolify app oauth2-proxy on ovh-app, Probata
-    # deploy/oauth2-proxy.yaml, tailnet 100.72.169.40:9078) signs in at Keycloak realm `propria`
-    # (https://id.int.mitechconsult.com) with client `propria-portal`; one session cookie on
-    # .int.mitechconsult.com covers every host. No session: browsers get a 302 to Keycloak, JSON/XHR
+    # oauth2-proxy (Coolify app on ovh-app, Probata deploy/oauth2-proxy.yaml,
+    # tailnet 100.72.169.40:9078) uses Logto's registered portal web application.
+    # One session cookie on .int.mitechconsult.com covers every host.
+    # Without a session browsers get a 302 to Logto, JSON/XHR
     # requests a 401. With a session it answers 202 and the headers below, which Traefik copies onto
-    # the request after deleting any client-sent copy of each. X-Auth-Request-User is the Keycloak `sub`.
+    # the request after deleting any client-sent copy of each. X-Auth-Request-User is the Logto `sub`.
     oauth2-forwardauth:
       forwardAuth:
         address: "http://100.72.169.40:9078/"
@@ -43,8 +42,8 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
-    # Same, plus the signed-in user's Keycloak access token, for the one backend that verifies a JWT
-    # itself (Advocatio's BFF forwards it to legal-api). Other backends never receive the token.
+    # The Legal router also receives the signed portal ID token. Its BFF
+    # forwards the token to the private API with a server-side request signature.
     oauth2-forwardauth-token:
       forwardAuth:
         address: "http://100.72.169.40:9078/"
@@ -54,7 +53,7 @@ http:
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
-          - X-Auth-Request-Access-Token
+          - Authorization
     # Blank Authentik's identity headers on routes that left Authentik, so a client cannot send its own
     # to a backend that still knows the old family (Traefik removes a header set to "").
     strip-legacy-identity:
@@ -99,7 +98,7 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # oauth2-proxy's own paths (sign-in callback, sign-out) on the host its Keycloak client redirects to.
+    # oauth2-proxy's sign-in callback and sign-out on the registered portal host.
     oauth2-proxy-paths:
       rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/oauth2/`)"
       entryPoints: ["https"]
