@@ -1,11 +1,10 @@
-"""Keycloak at the Workbench boundary: oauth2-proxy forward-auth headers and service-account Bearer tokens.
+"""Workbench forward-auth headers and Logto machine Bearer tokens.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak replaces Authentik; owner 2026-11-09, cutover 2026-11-11)
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (Authentik Bearer path removed)
 
-The JWKS fetch is patched with a locally generated key so signatures are real; everything else (PyJWT checks,
-the middleware, the header families) runs unmodified. The live proof against the deployed Keycloak realm and the
-platform-api is in docs/receipts/2026-11-11-keycloak-cutover.md.
+The fixture supplies a signing key to exercise JWT and ingress checks, including the mapping that retains
+the existing Workbench machine principal and subject.
 """
 
 from __future__ import annotations
@@ -23,13 +22,15 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from starlette.middleware.base import BaseHTTPMiddleware
 
-KC_ISSUER = "https://id.example.com/realms/propria"
-KC_AUDIENCE = "propria-platform-api"
-KC_JWKS = "http://keycloak.example:9076/realms/propria/protocol/openid-connect/certs"
-AGENT = "propria-agents"
+LOGTO_ISSUER = "https://login.example.com/oidc"
+LOGTO_AUDIENCE = "https://workbench.example.com/api"
+LOGTO_JWKS = "https://login.example.com/oidc/jwks"
+LOGTO_APP_ID = "agent-app-id"
+EXISTING_CLIENT_ID = "propria-agents"
+EXISTING_SUBJECT = "5f0c6a1e-0000-4000-8000-000000000001"
 SERVE_PEER = "100.72.169.40"
 TRAEFIK_PEER = "10.201.8.1"
-KID = "kc-kid"
+KID = "logto-kid"
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -41,20 +42,19 @@ def _jwks() -> dict:
     return {"keys": [jwk]}
 
 
-def _token(key=_KEY, **overrides) -> str:
+def _token(key=_KEY, *, typ: str = "at+jwt", **overrides) -> str:
     now = int(time.time())
     claims = {
-        "iss": KC_ISSUER,
-        "aud": [KC_AUDIENCE, "https://mcp.mitechconsult.com"],
-        "sub": "5f0c6a1e-0000-4000-8000-000000000001",
-        "azp": AGENT,
+        "iss": LOGTO_ISSUER,
+        "aud": LOGTO_AUDIENCE,
+        "sub": LOGTO_APP_ID,
+        "client_id": LOGTO_APP_ID,
         "iat": now,
         "exp": now + 300,
-        "preferred_username": f"service-account-{AGENT}",
     }
     claims.update(overrides)
     claims = {k: v for k, v in claims.items() if v is not None}
-    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": KID})
+    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": KID, "typ": typ})
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +69,7 @@ def _client(
     host: str,
     *,
     family: str = "oauth2-proxy",
-    keycloak: bool = True,
+    logto: bool = True,
     tailnet_bypass: bool = False,
 ) -> TestClient:
     configured = Settings(_env_file=None)
@@ -78,10 +78,12 @@ def _client(
         "trusted_tailscale_serve_proxy_cidrs": f"{SERVE_PEER}/32",
         "tailnet_auth_bypass_enabled": tailnet_bypass,
         "trusted_proxy_identity": family,
-        "keycloak_jwt_issuer": KC_ISSUER if keycloak else "",
-        "keycloak_jwt_jwks_url": KC_JWKS,
-        "keycloak_jwt_audience": KC_AUDIENCE,
-        "keycloak_jwt_allowed_clients": AGENT,
+        "logto_jwt_issuer": LOGTO_ISSUER if logto else "",
+        "logto_jwt_jwks_url": LOGTO_JWKS,
+        "logto_jwt_audience": LOGTO_AUDIENCE,
+        "logto_jwt_client_principals": json.dumps(
+            {LOGTO_APP_ID: {"client_id": EXISTING_CLIENT_ID, "subject": EXISTING_SUBJECT}}
+        ),
     }
     for name, value in values.items():
         object.__setattr__(configured, name, value)
@@ -189,52 +191,54 @@ def test_tailscale_serve_identity_is_unchanged() -> None:
     }
 
 
-# --- Keycloak service-account Bearer tokens ---------------------------------------------------------------------
+# --- Logto machine Bearer tokens -------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("peer", [SERVE_PEER, TRAEFIK_PEER])
-def test_keycloak_service_account_token_admits_agent_on_both_doors(peer: str) -> None:
+def test_logto_machine_token_admits_existing_agent_on_both_doors(peer: str) -> None:
     response = _client(peer).get("/principal", headers=_bearer(_token()))
     assert response.status_code == 200
     assert response.json() == {
-        "principal": f"keycloak-sa:{AGENT}",
-        "subject_uid": "keycloak-sa:5f0c6a1e-0000-4000-8000-000000000001",
+        "principal": f"keycloak-sa:{EXISTING_CLIENT_ID}",
+        "subject_uid": f"keycloak-sa:{EXISTING_SUBJECT}",
     }
 
 
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"azp": "4b1e2c9e-anonymous-dcr-client"},  # self-registered client: signed, right issuer, wrong azp
-        {"azp": None},
+        {"client_id": "unenrolled-app", "sub": "unenrolled-app"},
+        {"client_id": None},
+        {"sub": "user-id-for-an-enrolled-client"},
+        {"typ": "JWT"},
         {"aud": ["https://mcp.mitechconsult.com", "account"]},  # MCP audience only, not the Workbench's
-        {"iss": "https://id.example.com/realms/master"},
+        {"iss": "https://another-login.example.com/oidc"},
         {"exp": int(time.time()) - 120},
         {"sub": None},
     ],
 )
-def test_keycloak_token_failing_any_check_is_refused(overrides: dict) -> None:
+def test_logto_token_failing_any_check_is_refused(overrides: dict) -> None:
     response = _client(SERVE_PEER).get("/principal", headers=_bearer(_token(**overrides)))
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid machine token"
 
 
-def test_keycloak_token_signed_by_another_key_is_refused() -> None:
+def test_logto_token_signed_by_another_key_is_refused() -> None:
     assert _client(SERVE_PEER).get("/principal", headers=_bearer(_token(key=_OTHER_KEY))).status_code == 401
 
 
-def test_bad_keycloak_token_does_not_fall_back_to_forward_auth_headers() -> None:
-    headers = {**OAUTH2_HEADERS, **_bearer(_token(azp="someone-else"))}
+def test_bad_logto_token_does_not_fall_back_to_forward_auth_headers() -> None:
+    headers = {**OAUTH2_HEADERS, **_bearer(_token(client_id="someone-else", sub="someone-else"))}
     assert _client(TRAEFIK_PEER).get("/principal", headers=headers).status_code == 401
 
 
-def test_keycloak_token_from_untrusted_peer_is_not_accepted() -> None:
+def test_logto_token_from_untrusted_peer_is_not_accepted() -> None:
     response = _client("192.0.2.10").get("/principal", headers=_bearer(_token()))
     assert response.status_code == 403
 
 
-def test_keycloak_path_off_when_unconfigured() -> None:
+def test_logto_path_off_when_unconfigured() -> None:
     # With the Bearer path off, the Bearer is ignored and forward-auth headers decide.
-    response = _client(TRAEFIK_PEER, keycloak=False).get("/principal", headers={**OAUTH2_HEADERS, **_bearer(_token())})
+    response = _client(TRAEFIK_PEER, logto=False).get("/principal", headers={**OAUTH2_HEADERS, **_bearer(_token())})
     assert response.status_code == 200
     assert response.json()["subject_uid"].startswith("keycloak:0d1f5c3a")

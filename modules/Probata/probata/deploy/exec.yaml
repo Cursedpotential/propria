@@ -250,11 +250,11 @@ services:
       # Keycloak cutover (2026-11-11; plan docs/planning/2026-11-09-keycloak-replaces-authentik.md). Which
       # forward-auth header family the Traefik door carries: authentik | oauth2-proxy (exactly one is honoured).
       TRUSTED_PROXY_IDENTITY: ${WORKBENCH_TRUSTED_PROXY_IDENTITY:-authentik}
-      # Keycloak service-account Bearer tokens for agents (Studio and Platform API writes). All four or off.
-      KEYCLOAK_JWT_ISSUER: ${WORKBENCH_KEYCLOAK_JWT_ISSUER:-}
-      KEYCLOAK_JWT_JWKS_URL: ${WORKBENCH_KEYCLOAK_JWT_JWKS_URL:-}
-      KEYCLOAK_JWT_AUDIENCE: ${WORKBENCH_KEYCLOAK_JWT_AUDIENCE:-}
-      KEYCLOAK_JWT_ALLOWED_CLIENTS: ${WORKBENCH_KEYCLOAK_JWT_ALLOWED_CLIENTS:-}
+      # Logto machine Bearer tokens for agents (Studio and Platform API writes). All four or off.
+      LOGTO_JWT_ISSUER: ${WORKBENCH_LOGTO_JWT_ISSUER:-}
+      LOGTO_JWT_JWKS_URL: ${WORKBENCH_LOGTO_JWT_JWKS_URL:-}
+      LOGTO_JWT_AUDIENCE: ${WORKBENCH_LOGTO_JWT_AUDIENCE:-}
+      LOGTO_JWT_CLIENT_PRINCIPALS: ${WORKBENCH_LOGTO_JWT_CLIENT_PRINCIPALS:-}
       # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
       PLATFORM_API_URL: http://127.0.0.1:8000
       # P3 held-batch read (GET /api/review/runs/{id}/held-batch; task brainwire, 2026-11-22): the Brain origin and a
@@ -308,8 +308,8 @@ services:
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       # Review decisions (server/review, E1 S2; Claude Code · Opus 5.5 · 2026-11-16). Empty = no agent may decide.
-      # The test client (Keycloak propria-review-test) decides only on the throwaway runs listed here; it must also
-      # be on WORKBENCH_KEYCLOAK_JWT_ALLOWED_CLIENTS. Decisions are stored in the journal above before they are sent.
+      # The test client decides only on the throwaway runs listed here. Its existing client ID must be mapped in
+      # WORKBENCH_LOGTO_JWT_CLIENT_PRINCIPALS. Decisions are stored in the journal above before they are sent.
       REVIEW_TEST_CLIENT_ID: ${REVIEW_TEST_CLIENT_ID:-}
       REVIEW_TEST_WORKFLOW_IDS: ${REVIEW_TEST_WORKFLOW_IDS:-}
       # Geo Data card (/api/geo): SurrealDB 4.0.1 surreal-analysis, NS analysis, DB geo (Vestigia, 2026-11-10).

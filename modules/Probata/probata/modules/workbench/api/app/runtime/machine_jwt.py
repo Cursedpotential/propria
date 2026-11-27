@@ -1,19 +1,17 @@
-"""Verify Keycloak service-account access tokens presented by machine clients and agents.
+"""Verify Logto client-credentials access tokens presented by machine clients.
 
 Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: machine clients)
 Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak service-account tokens)
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (Authentik verifier removed with Authentik, owner "kill authentik")
 
-A machine client (the devbox, an agent) uses a Keycloak confidential client with the client-credentials grant
-and presents the access token as ``Authorization: Bearer <JWT>``. Accepted only with a valid signature from the
-realm's JWKS (cached), the exact realm issuer, the Workbench-only audience, and an ``azp`` (the client ID) on
-the allowlist. The allowlist is required because the realm accepts anonymous dynamic client registration: any
-self-registered client can mint a signed token, but it cannot choose its client ID or add an audience mapper.
-The path is off unless all four settings are configured; anything else is ``None`` (fail closed).
+A machine client requests a token for the Workbench API resource and presents it as ``Authorization: Bearer``.
+The token must be signed by the configured issuer, have the Workbench audience, and identify an enrolled
+Logto application. The configured application map preserves existing Workbench principals and subjects.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -23,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings
 
-_ALGORITHMS = ["RS256", "ES256"]
+_ALGORITHMS = ["RS256", "ES256", "ES384"]
 _LEEWAY_SECONDS = 30
 _MAX_TOKEN_LEN = 8192
 _JWKS_CACHE_SECONDS = 300
@@ -36,57 +34,78 @@ class MachinePrincipal:
     subject: str
 
 
-def _csv(value: str) -> list[str]:
-    return [part.strip() for part in value.split(",") if part.strip()]
+@lru_cache(maxsize=4)
+def _client_principals(value: str) -> dict[str, MachinePrincipal]:
+    try:
+        entries = json.loads(value)
+    except ValueError:
+        return {}
+    if not isinstance(entries, dict):
+        return {}
+
+    principals = {}
+    for app_id, entry in entries.items():
+        if not _CLIENT_ID_RE.fullmatch(app_id) or not isinstance(entry, dict):
+            return {}
+        client_id = entry.get("client_id")
+        subject = entry.get("subject")
+        if not isinstance(client_id, str) or not _CLIENT_ID_RE.fullmatch(client_id):
+            return {}
+        if not isinstance(subject, str) or not subject.strip() or len(subject) > 256 or not subject.isprintable():
+            return {}
+        principals[app_id] = MachinePrincipal(username=client_id, subject=subject)
+    return principals
 
 
 @lru_cache(maxsize=4)
 def _jwks_client(url: str) -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(url, cache_jwk_set=True, lifespan=_JWKS_CACHE_SECONDS, timeout=5)
-
-
-def keycloak_jwt_enabled(settings: Settings) -> bool:
-    """True only when the Keycloak issuer, JWKS URL, audience and client allowlist are all set."""
-    return bool(
-        settings.keycloak_jwt_issuer.strip()
-        and settings.keycloak_jwt_jwks_url.strip()
-        and settings.keycloak_jwt_audience.strip()
-        and _csv(settings.keycloak_jwt_allowed_clients)
+    return jwt.PyJWKClient(
+        url,
+        cache_jwk_set=True,
+        lifespan=_JWKS_CACHE_SECONDS,
+        timeout=5,
+        headers={"Accept": "application/json", "User-Agent": "Propria-Platform-API/1.0"},
     )
 
 
-def _verify_keycloak(token: str, settings: Settings) -> MachinePrincipal | None:
-    if not keycloak_jwt_enabled(settings) or not token or len(token) > _MAX_TOKEN_LEN:
+def logto_jwt_enabled(settings: Settings) -> bool:
+    """True when the Logto machine token verifier is configured."""
+    return bool(
+        settings.logto_jwt_issuer.strip()
+        and settings.logto_jwt_jwks_url.strip()
+        and settings.logto_jwt_audience.strip()
+        and settings.logto_jwt_client_principals.strip()
+    )
+
+
+def _verify_logto(token: str, settings: Settings) -> MachinePrincipal | None:
+    if not logto_jwt_enabled(settings) or not token or len(token) > _MAX_TOKEN_LEN:
+        return None
+    principals = _client_principals(settings.logto_jwt_client_principals)
+    if not principals:
         return None
     try:
-        signing_key = _jwks_client(settings.keycloak_jwt_jwks_url.strip()).get_signing_key_from_jwt(token)
+        if jwt.get_unverified_header(token).get("typ") != "at+jwt":
+            return None
+        signing_key = _jwks_client(settings.logto_jwt_jwks_url.strip()).get_signing_key_from_jwt(token)
         claims = jwt.decode(
             token,
             signing_key.key,
             algorithms=_ALGORITHMS,
-            audience=settings.keycloak_jwt_audience.strip(),
-            issuer=settings.keycloak_jwt_issuer.strip(),
+            audience=settings.logto_jwt_audience.strip(),
+            issuer=settings.logto_jwt_issuer.strip(),
             leeway=_LEEWAY_SECONDS,
-            options={"require": ["exp", "iat", "iss", "aud", "sub", "azp"]},
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "client_id"]},
         )
     except (jwt.PyJWTError, ValueError, TypeError):
         return None
-    client_id = claims.get("azp")
-    subject = claims.get("sub")
-    if not isinstance(client_id, str) or client_id not in set(_csv(settings.keycloak_jwt_allowed_clients)):
+    # Logto client-credentials tokens identify the application as their subject.
+    client_id = claims.get("client_id")
+    if not isinstance(client_id, str) or claims.get("sub") != client_id:
         return None
-    if not _CLIENT_ID_RE.fullmatch(client_id):
-        return None
-    if not isinstance(subject, str) or not subject or len(subject) > 256:
-        return None
-    return MachinePrincipal(username=client_id, subject=subject)
+    return principals.get(client_id)
 
 
-async def verify_keycloak_token(token: str, settings: Settings) -> MachinePrincipal | None:
-    """Verify a Keycloak service-account access token off the event loop.
-
-    Inputs: the raw Bearer credential and settings. Output: the principal (``username`` = the client ID from
-    ``azp``, ``subject`` = the service-account user's ``sub``) or None when any check fails. Side effects: a
-    cached JWKS fetch (a blocking HTTP call, hence the thread pool).
-    """
-    return await run_in_threadpool(_verify_keycloak, token, settings)
+async def verify_logto_token(token: str, settings: Settings) -> MachinePrincipal | None:
+    """Return the enrolled Workbench identity after verifying the Logto token off the event loop."""
+    return await run_in_threadpool(_verify_logto, token, settings)

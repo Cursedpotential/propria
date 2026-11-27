@@ -159,13 +159,14 @@ class Settings(BaseSettings):
     # Explicit Serve app-capability grant for tagged devices. Empty disables
     # device access. Never trust this header outside the exact Serve peer.
     tailscale_device_capability: str = ""
-    # Machine clients and agents (DF-30): Keycloak service-account Bearer tokens on the Serve or Traefik door.
-    # Keycloak cutover: header family authentik|oauth2-proxy (one honoured); SA Bearer needs all four, azp allowlist
+    # Forward-auth header family (one honoured).
     trusted_proxy_identity: str = "authentik"
-    keycloak_jwt_issuer: str = ""
-    keycloak_jwt_jwks_url: str = ""
-    keycloak_jwt_audience: str = ""
-    keycloak_jwt_allowed_clients: str = ""
+    # Logto Bearer tokens for machine clients on the Serve or Traefik door. All four settings are required.
+    logto_jwt_issuer: str = ""
+    logto_jwt_jwks_url: str = ""
+    logto_jwt_audience: str = ""
+    # JSON object keyed by allowlisted Logto app ID. Each entry carries the existing client_id and subject.
+    logto_jwt_client_principals: str = ""
 
     # --- Imported view (mobile /m): read-only reads of what has been imported ---
     # Its own SELECT-only login (sql/bootstrap/workbench_reader_20261002.sql). Non-secret

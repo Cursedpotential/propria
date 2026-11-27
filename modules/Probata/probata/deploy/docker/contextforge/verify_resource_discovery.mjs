@@ -14,6 +14,7 @@ assertFixtureIntegrity();
 const aliases = JSON.parse(await readFile(aliasesPath, 'utf8'));
 const candidate = candidatePath && candidatePath !== '-' ? JSON.parse(await readFile(candidatePath, 'utf8')) : null;
 const origin = 'https://mcp.mitechconsult.com';
+const issuer = 'https://login.mitechconsult.com/oidc';
 const registeredIds = registryPath ? JSON.parse(await readFile(registryPath, 'utf8')) : [];
 const canonical = [...new Set([...Object.values(aliases), ...registeredIds])].map(id => `${origin}/servers/${id}/mcp`);
 const results = [];
@@ -46,7 +47,7 @@ async function probe(endpoint, header, label = 'normal') {
     if (!metadataResponse.ok) throw new Error(`Metadata HTTP ${metadataResponse.status}`);
     const metadata = await metadataResponse.json();
     result.resource = metadata.resource;
-    if (JSON.stringify(metadata.authorization_servers) !== JSON.stringify(['https://id.int.mitechconsult.com/realms/propria'])) {
+    if (JSON.stringify(metadata.authorization_servers) !== JSON.stringify([issuer])) {
       throw new Error('Authorization-server declaration changed');
     }
     await validateResourceMetadata(endpoint, metadata);

@@ -30,9 +30,9 @@
 # HOST-PREP for the machine identity (DF-30), BEFORE deploying this revision — a missing host file
 # would be created by Docker as an empty directory:
 #   install -d -m 0700 /data/probata/secrets/devbox
-#   install -m 0440 -o root -g 1000 <values> /data/probata/secrets/devbox/keycloak-machine.env
-# KEY=value lines: KEYCLOAK_TOKEN_URL, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET (client-credentials grant).
-# The desktop copy is ~/.secrets/devbox-keycloak.env. Never in git.
+#   install -m 0440 -o root -g 1000 <values> /data/probata/secrets/devbox/logto-machine.env
+# KEY=value lines: LOGTO_TOKEN_URL, LOGTO_CLIENT_ID, LOGTO_CLIENT_SECRET, LOGTO_RESOURCE and optional LOGTO_SCOPE.
+# The credentials file is excluded from git.
 # HOST-PREP (once, before first deploy of this revision): seed BOTH mapped volumes —
 # /data/probata/volumes/devbox/home from the base image's /home/kasm-user, AND
 # /data/probata/volumes/devbox/linuxbrew from the built image's /home/linuxbrew (Homebrew is
@@ -85,9 +85,8 @@ services:
       KASM_SVC_UPLOADS: "1"
       KASM_SVC_DOWNLOADS: "1"
       TZ: America/Detroit
-      # Keycloak client-credentials for machine clients (DF-30); the file, not env, holds the client
-      # secret. deploy/workbench-audit/*.mjs read it.
-      MACHINE_CREDENTIALS_FILE: /run/secrets/devbox-keycloak.env
+      # The Workbench audit scripts read the Logto credentials from this mounted file.
+      MACHINE_CREDENTIALS_FILE: /run/secrets/devbox-logto.env
       # START_PULSEAUDIO: "0"   # uncomment + redeploy ONLY if the root session loops on "Creating secure
                                  # connection" (Kasm docs: fix for root sessions that fail to start)
     volumes:
@@ -111,8 +110,8 @@ services:
       # the owner's desktop `the-platform-workspace` over SMB (host automount /mnt/desktop-share, tailnet, encrypted;
       # owner 2026-09-08 10:44-10:55). Read-write. Empty when the desktop is off — nothing here may depend on it at boot.
       - /mnt/desktop-share:/home/kasm-user/desktop:rslave
-      # The devbox's Keycloak machine identity (DF-30). Absolute host path; see HOST-PREP above.
-      - /data/probata/secrets/devbox/keycloak-machine.env:/run/secrets/devbox-keycloak.env:ro
+      # The devbox's Logto machine identity (DF-30). See HOST-PREP above.
+      - /data/probata/secrets/devbox/logto-machine.env:/run/secrets/devbox-logto.env:ro
       # kasm-user's xrdp password (XRDP_PASSWORD=...), for Kasm's Guacamole RDP workspace (2026-10-02). HOST-PREP: the file
       # must exist before a deploy (install -m 0440 -o root -g 1000), or Docker creates an empty directory in its place.
       - /data/probata/secrets/devbox/xrdp.env:/run/secrets/devbox-xrdp.env:ro

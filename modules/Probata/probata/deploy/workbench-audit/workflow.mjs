@@ -17,7 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts.net").replace(/\/$/, "");
 const CHROME_BIN = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-logto.env";
 const WAIT_MS = 30_000;
 const CDP_MS = 20_000;
 const READ_POST_MS = 35_000;
@@ -211,11 +211,11 @@ function readCredentials() {
     const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (match) values[match[1]] = match[2];
   }
-  ensure(["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"].every((key) => values[key]), "machine_credentials_incomplete");
+  ensure(["LOGTO_TOKEN_URL", "LOGTO_CLIENT_ID", "LOGTO_CLIENT_SECRET", "LOGTO_RESOURCE"].every((key) => values[key]), "machine_credentials_incomplete");
   return values;
 }
 
-/** Create the existing devbox Keycloak token cache, scoped to this audit process.
+/** Create the devbox Logto token cache, scoped to this audit process.
  * Input: parsed credentials. Output: async token getter; effects: OAuth POST on cache expiry.
  * Pick for request interception; never expose the token through DOM, reports or console.
  */
@@ -227,10 +227,16 @@ function tokenGetter(credentials) {
     if (token && Date.now() < expiresAt - 60_000) return token;
     if (pending) return pending;
     pending = (async () => {
-      const response = await fetch(credentials.KEYCLOAK_TOKEN_URL, {
+      const { LOGTO_CLIENT_ID, LOGTO_CLIENT_SECRET, LOGTO_RESOURCE, LOGTO_SCOPE, LOGTO_TOKEN_URL } = credentials;
+      const authorization = Buffer.from(`${LOGTO_CLIENT_ID}:${LOGTO_CLIENT_SECRET}`).toString("base64");
+      const response = await fetch(LOGTO_TOKEN_URL, {
         method: "POST", signal: AbortSignal.timeout(CDP_MS),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.KEYCLOAK_CLIENT_ID, client_secret: credentials.KEYCLOAK_CLIENT_SECRET }),
+        headers: { Authorization: `Basic ${authorization}` },
+        body: new URLSearchParams({
+          grant_type: "client_credentials",
+          resource: LOGTO_RESOURCE,
+          ...(LOGTO_SCOPE ? { scope: LOGTO_SCOPE } : {}),
+        }),
       });
       const body = await response.json().catch(() => ({}));
       ensure(response.ok && body.access_token, "machine_auth_failed");

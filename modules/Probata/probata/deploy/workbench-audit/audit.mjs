@@ -13,9 +13,9 @@
 //   AUDIT_TARGET_NAME    a file in the default Sources root that sits past the first 200 rows
 //   AUDIT_RESOLVER_RULE  optional Chrome --host-resolver-rules value (see audit.sh)
 //   AUDIT_RUN_WAIT_MS    how long to wait for the TEST run to reach a reviewable state
-//   MACHINE_CREDENTIALS_FILE  the devbox's Keycloak client credentials (client
-//                        `propria-workbench-api`; default /run/secrets/devbox-keycloak.env; KEY=value
-//                        lines KEYCLOAK_TOKEN_URL, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET).
+//   MACHINE_CREDENTIALS_FILE  the devbox's Logto client credentials (default /run/secrets/devbox-logto.env).
+//                        KEY=value lines LOGTO_TOKEN_URL, LOGTO_CLIENT_ID, LOGTO_CLIENT_SECRET,
+//                        LOGTO_RESOURCE and optional LOGTO_SCOPE.
 //                        When present, the audit fetches an access
 //                        token by the client-credentials grant and adds it as
 //                        `Authorization: Bearer` to requests for the Workbench origin only
@@ -43,7 +43,7 @@ const BASE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts
 const TARGET = process.env.AUDIT_TARGET_NAME || "calls-20250703043408.xml";
 const RUN_WAIT_MS = Number(process.env.AUDIT_RUN_WAIT_MS || 600000);
 const chromeBin = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-logto.env";
 const ROW_HEIGHT = 30; // source-rows-grid.tsx rowHeight
 const HEADER_HEIGHT = 32; // source-rows-grid.tsx headerHeight
 const PAGE_SIZE = 200; // sources-screen.tsx pageSize
@@ -120,7 +120,7 @@ function readCredentials() {
     const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (m) values[m[1]] = m[2];
   }
-  const need = ["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"];
+  const need = ["LOGTO_TOKEN_URL", "LOGTO_CLIENT_ID", "LOGTO_CLIENT_SECRET", "LOGTO_RESOURCE"];
   const missing = need.filter((k) => !values[k]);
   if (missing.length) throw new Error(`${CREDENTIALS_FILE} lacks ${missing.join(", ")}`);
   return values;
@@ -132,13 +132,14 @@ async function machineToken() {
   if (!machine.credentials) return null;
   if (machine.token && Date.now() < machine.expiresAt - 60000) return machine.token;
   const c = machine.credentials;
-  const response = await fetch(c.KEYCLOAK_TOKEN_URL, {
+  const authorization = Buffer.from(`${c.LOGTO_CLIENT_ID}:${c.LOGTO_CLIENT_SECRET}`).toString("base64");
+  const response = await fetch(c.LOGTO_TOKEN_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { Authorization: `Basic ${authorization}` },
     body: new URLSearchParams({
       grant_type: "client_credentials",
-      client_id: c.KEYCLOAK_CLIENT_ID,
-      client_secret: c.KEYCLOAK_CLIENT_SECRET,
+      resource: c.LOGTO_RESOURCE,
+      ...(c.LOGTO_SCOPE ? { scope: c.LOGTO_SCOPE } : {}),
     }),
   });
   const body = await response.json().catch(() => ({}));
@@ -273,7 +274,7 @@ const record = (step, pass, detail) => {
   console.log(`step ${step}: ${pass ? "PASS" : "FAIL"} ${JSON.stringify(detail)}`);
 };
 
-report.identity = machine.credentials ? `keycloak-sa:${machine.credentials.KEYCLOAK_CLIENT_ID}` : "none";
+report.identity = machine.credentials ? `logto:${machine.credentials.LOGTO_CLIENT_ID}` : "none";
 if (machine.credentials) await machineToken(); // fail fast on bad credentials
 const { proc, port } = await launchChrome();
 let exitCode = 0;

@@ -8,9 +8,8 @@
 #
 #   deploy/workbench-audit/audit.sh <local-out-dir> [label]
 #
-# Identity (DF-30; Keycloak since 2026-11-12). The devbox has its own machine identity: the Keycloak
-# client `propria-workbench-api`, whose credentials the devbox mounts read-only at
-# /run/secrets/devbox-keycloak.env (host file /data/probata/secrets/devbox/keycloak-machine.env on
+# Identity (DF-30). The devbox uses its own Logto application, whose credentials are mounted read-only at
+# /run/secrets/devbox-logto.env (host file /data/probata/secrets/devbox/logto-machine.env on
 # ovh-files; see deploy/devbox.yaml).
 # When that file is readable in the devbox, audit.mjs fetches an access token by the
 # client-credentials grant and sends it as `Authorization: Bearer` to the Workbench origin, and
@@ -62,11 +61,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-creds=/run/secrets/devbox-keycloak.env
+creds=/run/secrets/devbox-logto.env
 direct=0
 if [ "${AUDIT_TUNNEL:-0}" != 1 ] && vps "docker exec -u 1000 $box test -r $creds"; then
   direct=1
-  echo "direct: the devbox's own Keycloak identity ($creds)"
+  echo "direct: the devbox's own Logto identity ($creds)"
 fi
 
 rule=""

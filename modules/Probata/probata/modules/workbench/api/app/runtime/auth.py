@@ -18,7 +18,7 @@ from email.header import decode_header
 from collections.abc import Awaitable, Callable
 
 from app.config import settings
-from app.runtime.machine_jwt import keycloak_jwt_enabled, verify_keycloak_token
+from app.runtime.machine_jwt import logto_jwt_enabled, verify_logto_token
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
@@ -129,9 +129,8 @@ async def authentication_middleware(
         is admitted as ``tailnet:<ip>`` with no login (Matt 2026-11-24 21:19: "Internal calls should not be gated
         like this"). Public traffic reaches this app only through Traefik, whose socket peer is a Docker-network
         address, so it still needs its forward-auth identity below.
-    1a. On the Serve or Traefik door, a verified Keycloak service-account Bearer
-        token (allowlisted ``azp``, Workbench audience) admits
-        ``keycloak-sa:<client_id>`` with subject ``keycloak-sa:<sub>``.
+    1a. On the Serve or Traefik door, a verified Logto machine token admits
+        the existing principal and subject mapped to the enrolled application.
     2. Every other request must have socket peer inside explicitly configured
        trusted proxy CIDRs (fail-closed on empty/invalid config).
     3. Only after trusted peer verification, require the forward-auth identity
@@ -148,19 +147,20 @@ async def authentication_middleware(
 
     client_ip = _client_ip(request)
 
-    # Machine clients (the devbox, agents): a Keycloak service account's access
+    # Machine clients (the devbox, agents): a Logto application's access
     # token. Accepted on either door, independent of the tailnet bypass flag,
     # and verified cryptographically. A Bearer that fails verification is
     # refused outright rather than falling through to a weaker identity path.
     bearer = _bearer_token(request.headers.get(_AUTHORIZATION_HEADER))
-    if bearer and keycloak_jwt_enabled(settings) and _on_machine_door(client_ip):
-        machine = await verify_keycloak_token(bearer, settings)
+    if bearer and logto_jwt_enabled(settings) and _on_machine_door(client_ip):
+        machine = await verify_logto_token(bearer, settings)
         if machine is None:
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid machine token"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        # Membership and review records already use this principal namespace.
         request.state.principal = f"keycloak-sa:{machine.username}"
         request.state.subject_uid = f"keycloak-sa:{machine.subject}"
         return await call_next(request)

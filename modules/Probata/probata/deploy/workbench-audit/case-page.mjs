@@ -3,7 +3,7 @@
 // Live proof of the Workbench Case page (case identity over registry), driven by headless Chrome
 // INSIDE the Probata devbox on ovh-files (never on the owner's desktop; owner rule 2026-09-24).
 // Launched by audit.sh with AUDIT_SCRIPT=case-page.mjs. The browser plumbing (Chrome over the
-// DevTools protocol, the devbox's Keycloak machine identity) is the same as audit.mjs.
+// DevTools protocol, the devbox's Logto machine identity) is the same as audit.mjs.
 //
 //   node case-page.mjs <out-dir>
 //
@@ -26,7 +26,7 @@ if (!outDir) {
 mkdirSync(outDir, { recursive: true });
 const BASE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts.net").replace(/\/$/, "");
 const chromeBin = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-logto.env";
 
 async function launchChrome() {
   const profile = mkdtempSync(join(tmpdir(), "case-page-"));
@@ -100,7 +100,7 @@ function readCredentials() {
     const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (m) values[m[1]] = m[2];
   }
-  const need = ["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"];
+  const need = ["LOGTO_TOKEN_URL", "LOGTO_CLIENT_ID", "LOGTO_CLIENT_SECRET", "LOGTO_RESOURCE"];
   const missing = need.filter((k) => !values[k]);
   if (missing.length) throw new Error(`${CREDENTIALS_FILE} lacks ${missing.join(", ")}`);
   return values;
@@ -112,13 +112,14 @@ async function machineToken() {
   if (!machine.credentials) return null;
   if (machine.token && Date.now() < machine.expiresAt - 60000) return machine.token;
   const c = machine.credentials;
-  const response = await fetch(c.KEYCLOAK_TOKEN_URL, {
+  const authorization = Buffer.from(`${c.LOGTO_CLIENT_ID}:${c.LOGTO_CLIENT_SECRET}`).toString("base64");
+  const response = await fetch(c.LOGTO_TOKEN_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { Authorization: `Basic ${authorization}` },
     body: new URLSearchParams({
       grant_type: "client_credentials",
-      client_id: c.KEYCLOAK_CLIENT_ID,
-      client_secret: c.KEYCLOAK_CLIENT_SECRET,
+      resource: c.LOGTO_RESOURCE,
+      ...(c.LOGTO_SCOPE ? { scope: c.LOGTO_SCOPE } : {}),
     }),
   });
   const body = await response.json().catch(() => ({}));
@@ -263,7 +264,7 @@ const readPage = `(() => {
 })()`;
 
 const report = { base: BASE, mode: MODE, started_at: new Date().toISOString(), edit: EDIT };
-report.identity = machine.credentials ? `keycloak-sa:${machine.credentials.KEYCLOAK_CLIENT_ID}` : "none";
+report.identity = machine.credentials ? `logto:${machine.credentials.LOGTO_CLIENT_ID}` : "none";
 if (machine.credentials) await machineToken();
 const { proc, port } = await launchChrome();
 let exitCode = 0;
