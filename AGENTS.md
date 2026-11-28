@@ -11,21 +11,21 @@ Containers, packages, detectors, parsers, the engine and the tables are plumbing
 - **Behaviour records, good and bad**, with contradictions and changed stories.
 - **Eight living outputs they feed:** Evidence and Assertions; Chronology and Events; People and Witnesses; Parenting and Orders; Issues and Proof; Investigation and Discovery; Case Strategy; Litigation and Hearing Package.
 
-Specification: `docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/` (start with `START_HERE.md`), mapped in `COVERAGE.md`.
+Design: [Analysis graph specification](modules/Probata/probata/docs/specifications/analysis-graph.md). Exact schema and source-specific contracts are separate and discovered through the owning module.
 
 ## Progressive discovery
 
 1. Start at [docs/specifications/00_START_HERE.md](docs/specifications/00_START_HERE.md), the single working specification index. Read only the relevant shared PRP(s).
 2. Enter the owning module using its AGENTS.md and local documentation routes. Read narrower AGENTS.md, schemas, contracts and runbooks only when the task touches that scope or dependency.
-3. For processing, extraction, graph, schema and derived-work changes, read the applicable [original work-product contract](docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md), [coverage](docs/planning/intermediate-intelligence-20261113/COVERAGE.md) and [corrected graph design](docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md). These remain governing sources until specifically reconciled.
+3. For processing, extraction, graph, schema and derived-work changes, follow [Analysis graph design](modules/Probata/probata/docs/specifications/analysis-graph.md) and the relevant module contract. Unreconciled original contract obligations are tracked in Stele TASK-11/23 and recovered through targeted source audit.
 
-The owner approved the archive-first working structure, not every draft clause. Follow explicit real module paths; active documentation has no junction dependency. Archive snapshots are historical evidence, not automatic context. Only open [archive navigation](docs/archive/index.md) for audit or source recovery. Do not scan junctions and physical directories twice.
+Active specifications and contracts contain current requirements only. Historical decisions, research, old instructions and superseded designs are audit sources, not active guidance. Use exact module paths. Do not traverse archives, follow archive junctions or import historical handoffs into normal context. Recover unresolved clauses by targeted audit and update the correct current contract; do not adopt an entire mixed document.
 
-**Matt, 2026-11-21:** The [original Intermediate Work Products handoff](docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md) and the SurrealQL graph plan govern all Propria processing, extractions, workflows, tools, derived works, and tables, not only AI chats and Brain. **Make the code match the plans, not the plans match the code.** Adapt existing inputs and outputs to the planned types, field meanings, and relationships. “Every step maintains continuity.” Preserve typed identity and provenance from source/version through each transformation and derived record. Surface unresolved conflicts rather than silently substituting the old shape; this instruction does not authorize applying DDL or moving data.
+**Owner directive:** make code match approved plans, not the plans match the code. Preserve each applicable intermediate-work contract, exact field meaning, typed relationship and source/version lineage. Resolve genuine conflicts through TASK-11; this does not authorize DDL or data moves.
 
-## Hard Rules (imported)
+## Engineering standards
 
-@docs/agents-md-restructure/propria-hard-rules.md
+Follow [shared engineering standards](docs/specifications/standards/engineering.md). Do not import superseded rule collections. Preserve source integrity, one definition per contract, explicit-path changes, authorized execution and real acceptance.
 
 ## Workflow & Collaboration
 
@@ -90,11 +90,11 @@ See module AGENTS.md for commands. All run on VPS devbox.
 ## References
 
 - [README.md](README.md)
-- [docs/OWNER-RULES.md](docs/OWNER-RULES.md) — dated owner rulings, superseded clauses resolved by later explicit decisions
+- [Shared governance](docs/specifications/PRP-001_Constitution_and_Governance.md) — current authority; use Stele/Engram for original rulings.
 - [Specification index](docs/specifications/00_START_HERE.md) — shared requirements and actual module paths
-- [docs/agents/](docs/agents/) — module-specific agent docs
+- Use the owning module's current AGENTS.md and exact local contract. Do not auto-load old agent packets.
 - [docs/DONORS.md](docs/DONORS.md) — donor decisions (mandatory before UI work)
-- [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) — container/package definitions
+- [Architecture](docs/specifications/PRP-002_System_Architecture.md) — current component and container/package boundaries.
 
 ## Handoffs — One Place, One Name
 
@@ -108,7 +108,7 @@ Full convention: [docs/handoffs/HANDOFF-CONVENTION.md](docs/handoffs/HANDOFF-CON
 
 ## AGENT_MEMORY.md
 
-When present in a directory, read `AGENT_MEMORY.md` for additional context. It is not auto-loaded by any harness; treat it as supplementary notes.
+Directory memory notes are supplementary or historical. Read only the relevant portion when necessary and verify against current specifications and owner decisions; never load old notes as independent authority.
 
 ---
 

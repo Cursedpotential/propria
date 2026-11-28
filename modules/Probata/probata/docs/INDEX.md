@@ -5,7 +5,10 @@
 | Need | Next layer |
 |---|---|
 | Architecture, storage and processing boundaries | [PRP-002](../../../../docs/specifications/PRP-002_System_Architecture.md), [PRP-003](../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md) |
-| Intermediate work products and typed graph | [Original contract](../../../../docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md), [graph design](../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md), [coverage](../../../../docs/planning/intermediate-intelligence-20261113/COVERAGE.md) |
+| Intermediate work products and typed graph | [Analysis graph design](specifications/analysis-graph.md) |
+| Exact executable schemas and migration boundaries | [Schema contract index](contracts/analysis-schema.md) |
+| Native human messaging | [Selected messaging contract](contracts/selected-messaging.md) |
+| Brain review and typed AI publication | [Brain-reviewed publication contract](contracts/brain-reviewed-publication.md) |
 | Time and hindsight | [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md) — retain tri-temporal query semantics, no walks; reconcile later decisions |
 | Engine, workflow, parser | [Engine guide](../modules/engine/AGENTS.md), exact registry and schema under `../registry/` |
 | Backend contracts and analytical publication | [Server guide](../server/AGENTS.md), [contracts](../server/contracts/AGENTS.md), relevant child scope |
