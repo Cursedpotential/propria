@@ -1,5 +1,6 @@
 """Project the existing Docstore picker metadata without enabling global MCP Apps."""
 
+import importlib.util
 from pathlib import Path
 
 
@@ -103,7 +104,12 @@ def patch(package: Path) -> None:
 
 if __name__ == "__main__":
     import sys
-    import sysconfig
 
-    package = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(sysconfig.get_path("purelib")) / "mcpgateway"
+    if len(sys.argv) > 1:
+        package = Path(sys.argv[1])
+    else:
+        spec = importlib.util.find_spec("mcpgateway")
+        if spec is None or spec.origin is None:
+            raise RuntimeError("Cannot find the installed ContextForge package")
+        package = Path(spec.origin).parent
     patch(package)
