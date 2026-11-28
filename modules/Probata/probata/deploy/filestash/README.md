@@ -10,6 +10,26 @@ Holdings API/MCP serves document-body search through the shared index.
 
 ## Runtime and session binding
 
+The managed Holdings canary uses the existing Filestash app on ovh-app and a
+private provider broker alongside the existing ELT service. Build the broker
+from `Dockerfile.broker` and set `HOLDINGS_PROVIDER_BIND=0.0.0.0` and
+`HOLDINGS_PROVIDER_PORT=8314` on that private network. Mount the deployment's
+root registry from `broker.config.example.json` and point
+`HOLDINGS_PROVIDER_CONFIG` at the mounted file. Set
+`HOLDINGS_PROVIDER_SECRET_DIR` to the mounted directory containing the
+read-only provider credentials and `HOLDINGS_PROVIDER_BROKER_TOKEN_FILE`
+to its dedicated shared service token. Raw Filestash MCP stays private.
+
+- `POST /browse` accepts `provider`, `account`, `root` and optional
+  `directory` path segments. It lists the root of that provider's dedicated
+  read-only OpenList DAV account through Filestash.
+- `POST /read` accepts the catalog-resolved `occurrence`, `offset` and
+  `length`. B2 requests use the scoped native read key and return HTTP 206,
+  `Content-Range`, and `X-Holdings-Source-Version` after identity checks.
+  Drive DAV carries browse and current file bytes. It does not expose a
+  trusted Drive revision ID, so the managed broker refuses exact Drive
+  media while the separately scoped native authorization is pending.
+
 - Mount persistent Filestash state at `/app/data` and place the rendered
   configuration at `/app/data/state/config/config.json`. Use the existing
   secret manager for `general.secret_key` and provider credentials. The pinned

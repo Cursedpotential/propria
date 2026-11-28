@@ -1,0 +1,8 @@
+FROM ghcr.io/astral-sh/uv:0.9.7-python3.12-bookworm-slim
+
+WORKDIR /app
+COPY holdings_access.py holdings_broker.py ./
+USER 10001:10001
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+EXPOSE 8314
+CMD ["python", "holdings_broker.py"]

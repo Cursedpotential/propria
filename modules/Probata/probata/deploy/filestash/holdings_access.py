@@ -83,15 +83,20 @@ def connect(
         raise AccessError("auth_required")
     if root not in roots:
         raise AccessError("not_found")
-    if not backend_path.startswith("/") or backend_path == "/":
+    if not backend_path.startswith("/"):
         raise AccessError("invalid_path")
     path = backend_path.rstrip("/") + "/"
-    if any(not part or part in {".", ".."} or "\\" in part for part in path[1:-1].split("/")):
+    if path == "/" and not dav_url:
+        raise AccessError("invalid_path")
+    if path != "/" and any(
+        not part or part in {".", ".."} or any(c in part for c in "\\\0")
+        for part in path[1:-1].split("/")
+    ):
         raise AccessError("invalid_path")
     params = {"path": path, "username": username, "password": password}
     if root.provider == "b2" and dav_url is None:
         params["type"] = "backblaze"
-    elif root.provider == "gdrive" and dav_url:
+    elif root.provider in ("b2", "gdrive") and dav_url:
         params.update({"type": "webdav", "url": dav_url})
     else:
         raise AccessError("unsupported_capability")
