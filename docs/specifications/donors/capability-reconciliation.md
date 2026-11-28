@@ -8,6 +8,8 @@ Owner correction: the nine core application donors are Timesketch, RAGFlow, SBV,
 
 The [adoption contract](adoption-contract.md) defines the current proposed functional depth and boundaries. This file remains evidence of source integration and gaps, not authority to reduce scope.
 
+**Owner correction:** Timesketch, Retab and Extend are near-whole functional application adoptions. The capability rows below are current evidence and a minimum scope, not a limit on what is to be retained. Reconcile the full capability inventory of each separately, preserving the union of overlapping functions in Propria. See the adoption contract.
+
 ## Evidence boundary
 
 Source inspection used workstation main f8b166c408e8415fb988971b809d76bd68c652ec and fetched remote main c09074669d25cdd1e87728aa521ff749938ec287 (current donor documents, fork trees and Holdings provider routes compared). Original chosen-donor audits (October 30), November 16 review and 152-entry supplement, November 23 vector inventory, current source imports, manifests and owner decisions recovered from Engram are evidence. No fresh full upstream or live browser journey executed. Current pins below distinguish actual retained code from historical audit pins; neither is deployment proof.

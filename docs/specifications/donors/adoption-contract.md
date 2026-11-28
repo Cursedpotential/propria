@@ -55,11 +55,11 @@ These are entry points into an iterative workflow, not required sequential pages
 
 **Completion:** compare actual full fork parser outputs and useful UX against Propria on representative large SMS/MMS, call and applicable non-SMS exports. Demonstrate source counts/fields and attachment fidelity; threaded selection; native and normalized readback; search/activity/calls/media/print; original re-open; retry/failure and corrections. A parser-only test or generic chat screen is insufficient. TASK-18/19/21/23.
 
-## 4. Timesketch — substantial temporal investigation application
+## 4. Timesketch — near-whole temporal investigation application
 
 **Owner-confirmed:** October 30 option B: React timeline, pull as much actual Timesketch logic as possible. No separate OpenSearch/Timesketch backend. Current fork modules/Probata/probata/modules/forks/timesketch, tag 20260630 / 10dd077c6fe3b5e74fd9e28cd3ac1ef6c7c85849. Primary docs: https://timesketch.org/guides/user/basic-concepts/ and https://timesketch.org/developers/analyzer-development/; current fork is authority for port source. Current Analysis timeline reader is an existing foundation, not completed Timesketch adoption.
 
-**Depth:** complete relevant temporal investigation subsystem, not a calendar or event bar chart. Preserve actual event interaction, query and investigation behavior and reusable analyzer implementations. Adapt donor storage/search interface to Analysis Main and current Geo read boundary, using the existing workflow runtime. React rendering does not require recreating all algorithmic logic.
+**Owner-confirmed depth:** near-whole application adoption (November 28 correction). Begin from the full existing Timesketch fork and preserve its application-level investigation workflows, event interaction, query/search, annotation, analysis, saved state, stories, configuration and actual reusable logic. The feature table is a minimum, not a ceiling. Inventory every application feature and analyzer; retain complete behavior, adapt its integration or document a concrete incompatibility or owner-approved exclusion. Keep the prior React/Surreal direction unless a genuine architecture decision changes it; replace the storage/search and execution bindings, not the investigation application. A calendar, chart or handful of components cannot fulfill this scope.
 
 | Scope | Required retained behavior |
 |---|---|
@@ -102,14 +102,14 @@ The inspected fork also contains account_finder, browser_search, Chrome-download
 
 **Completion:** real source with known expected content -> parse/chunk preview -> inspect/correct a derived result -> exact source highlight -> reproducible retrieval comparison -> reopen matching original and review revision. Show actual failure/partial coverage and cancel/retry. Chunk cards and a text preview are necessary but not sufficient. TASK-19/22/23.
 
-## 6. Retab and Extend — one full document processing and review subsystem
+## 6. Retab and Extend — near-whole adoption of both document applications
 
 **Owner-confirmed:** both are intended document extraction, markup and review donors. Newly verified public source identities:
 - Retab UI https://github.com/retab-dev/retab-ui, observed HEAD 321b3eacce133228042265c499d399c960bc7f13 (git ls-remote); MIT per public repository README. Actual component documentation: https://ui.retab.com/docs/components, https://ui.retab.com/files, https://ui.retab.com/examples. Retab SDK https://github.com/retab-dev/retab observed HEAD 8867f3bc1ee58a7a28eeb1aca7ab710e065dfdff; README blob a3ae873404e331d220bce71bacb38876af55970c read at that commit. Product workflow reference https://www.retab.com/product/workflows.
 - Extend UI https://github.com/extend-hq/ui, observed HEAD 6bb24c13e497b7d6ed3a3b55a83848656f353003 (git ls-remote); MIT per public upstream repository and June 9 release article https://www.extend.ai/resources/extend-ui-kit. Components https://ui.extend.ai/ui/docs/components, examples https://ui.extend.ai/ui/blocks, SDK/platform capability docs https://docs.extend.ai/overview (v2026-02-09), https://docs.extend.ai/extraction/overview.
 The observed heads are investigation pins, not approved dependency versions. Retab UI pinned registry/license connector reads failed; public docs and README established the source/library identity, not complete file-level compatibility. Extend UI component inventory includes experimental editors and planned-release items; verify exact code maturity and licenses of dependencies before porting. No assumption the entire commercial processing engine is open source.
 
-**Depth:** substantial combined subsystem built from actual Retab and Extend React source and useful SDK/processor/review patterns. Do not select one generic viewer or force two document applications. Both libraries offer overlapping viewers, schema builders, citations, intake and review controls. Compare same-source fixtures and reuse the stronger implementation for each role, preserving the other donor's complementary behavior. Proposed default (not an owner ruling): Retab's compound multi-format viewer and source-backed data review as shared viewer baseline, Extend's document editing/markup and missing format-specific or layout capabilities as complementary implementation; choose actual component by measured fit, not brand. Preserve existing good document/office-editor implementations when demonstrably equivalent. The following obligations are shared product scope, not two copies of each feature.
+**Owner-confirmed depth:** near-whole adoption of Retab AND Extend (November 28 correction). Start from each complete available application/UI library, SDK, processing, evaluation, editing, review, configuration and workflow functionality. Do not demote either to a supplemental component donor. The following table is a minimum shared capability inventory, not an exhaustive list or permission to omit features. Preserve all distinct useful behavior of each donor and account for every actual feature. Where both provide an operation, compare the actual implementations and preserve the union of useful behavior through a single coherent Propria interface and shared data/processing contracts. An equivalent shared implementation must demonstrate parity; a common viewer is not permission to discard the rest of either application. The earlier proposed Retab-baseline/Extend-complementary division is superseded. Choose concrete reuse at the actual source-component/algorithm level after comparison. The unavailable proprietary service implementation remains a separate availability issue, not a reason to narrow the functional goal.
 
 | Capability | Retab contribution | Extend contribution / shared outcome |
 |---|---|---|
@@ -221,6 +221,8 @@ Potential decisions are reported as retain existing, adapt additional capability
 
 ## 11. Enforcing a meaningful completion standard
 
+For the three near-whole application adoptions (Timesketch, Retab, Extend), produce a full independent feature ledger per donor, including every reachable application workflow, configuration, operator function, processing stage, extension, and useful UI/backend behavior. Then reconcile shared equivalents without losing either donor's unique functionality. Do not mark near-whole adoption complete using only the minimum capability tables in this contract. Record unavailable proprietary source separately from functional coverage; obtain or reproduce equivalent behavior under current architecture where feasible, and explicitly identify genuine remaining limitations.
+
 The capability evidence register is the starting source map, not the full feature inventory. For each confirmed donor, inspect the exact retained or proposed pin and actual source, runnable reference UI, configuration/extension hooks, tests, examples and current Propria callers. Use the following acceptance record per substantive capability group, not a new executable registry or an unnecessary approval subsystem:
 
 - Upstream repo/revision, source file/symbol and original behavior; the actual selected scope and decision source.
@@ -235,7 +237,7 @@ A major donor is complete only when all in-scope capabilities have evidence of w
 
 ## 12. Known remaining design and verification issues
 
-- The exact component-level pin/file/dependency review of Retab UI and Extend UI is outstanding. Both open-source projects are now identified; hosted engine adoption has not been decided. Compare actual document rendering, source mapping, editing and accessibility on representative fixtures before choosing the shared viewer's component implementation. No new install made.
+- The full application-level feature inventory and exact component-level pin/file/dependency review of Retab UI and Extend UI is outstanding. Both open-source projects are now identified; hosted engine adoption has not been decided. Compare actual document rendering, source mapping, editing and accessibility on representative fixtures before choosing the shared viewer's component implementation. No new install made.
 - Vector selections were explicitly recovered; the advanced standalone-versus-embedded deployment shape is still unselected. Preserve an advanced full view in the shared design without assuming an additional runtime.
 - Exact source-by-symbol and live parity across the existing SBV, Timesketch, RAGFlow, Dremio and Brain implementations remains to be verified. The user-facing functional scope above is the target; historical exclusions do not close it.
 - Candidate Taro/Synapse fit and final adoption depth remain open. No independent design/deployment decision made.

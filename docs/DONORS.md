@@ -14,13 +14,13 @@ The owner-confirmed core application donors (nine, with repeated Extend deduplic
 |---|---|---|
 | SBV | Native message and call parsing, selection, conversation reconstruction, media, search, analysis and export | Keep the actual mature fork, parser engine and reusable reader functionality; integrate native selected records into Analysis. |
 | RAGFlow | Original/extracted document inspection, chunks, configuration, retrieval testing and grounding | Real selected UI and logic integrated with existing native parsers, Chonkie, review and retrieval. No duplicate RAGFlow backend. |
-| Timesketch | Investigative timelines, event models, analyzers, annotations, tags, saved views and stories | Owner-selected React timeline and as much actual donor logic as practical, using current Surreal contracts; no separate OpenSearch deployment. |
+| Timesketch | Investigative timelines, event models, analyzers, annotations, tags, saved views and stories | Near-whole application adoption: retain the complete investigation application and actual analyzer/workflow logic; adapt existing React/Surreal integration boundaries rather than reduce it to a timeline component. |
 | INITE Brain | Context extraction, native identity matching, conflicts/corroboration, held candidate review | Keep actual existing Brain fork, native packs and review; publish exact kept typed knowledge to owning Analysis/Reference stores. Not the substantive forensic analysis engine. |
 | turbopuffer-gui | Property, record and vector inspection | Reuse actual useful donor functionality through the existing retrieval and inspection interfaces. Verify production integration; do not introduce another vector store. |
 | Weavit UI | Vector exploration and inspection | Reuse actual useful donor functionality with current SurrealDB vectors and source-linked inspection; no Weaviate backend. |
 | Dremio | Dataset organization, tree/list exploration, breadcrumbs, details and useful virtual grouping | Owner selected actual components and logic adapted to Propria; container is full dataset in this analogy. No Dremio engine or retired Datasets screen. |
-| Retab | Document extraction, structure, preview, annotation and review | Owner-named document donor; public open-source React UI source identified; exact component-level reuse and backend fit remain to be verified. |
-| Extend | Document extraction, markup, preview and review | Owner-named document donor; public open-source React UI source identified; exact component-level reuse and backend fit remain to be verified. |
+| Retab | Document extraction, structure, preview, annotation and review | Near-whole functional adoption of the available application/UI and processing workflows, not a handful of selected components. Adapt to shared Propria sources, processing and storage. |
+| Extend | Document extraction, markup, preview and review | Near-whole functional adoption of the available application/UI and processing workflows; preserve its distinct capabilities even where Retab overlaps. Integrate common operations without narrowing either donor. |
 
 ## Potential application donors
 
@@ -43,6 +43,10 @@ The regl-scatterplot supporting renderer, Facebook archive explorer and format-s
 - Reuse the unified Platform API and domain ownership: Holdings external access, Studio adopted membership, Platform index, Reference shared identities/definitions/created works, Brain native held context, Analysis reviewed knowledge, Geo current scope, PostgreSQL operational state and Temporal execution. Browser controls are ordinary UI, not Temporal Activities.
 - Carry exact source and revision context forward, avoid repeated selections and duplicate state, and preserve source links, review decisions and authorization. Search type is a filter, not an artificial barrier. External and adopted knowledge stores remain distinct without forcing separate manual workflows.
 - Keep the approved information-dense dark charcoal/blue-slate design. Provide contextual summaries and specialist expanded views when useful, not a mandatory card or application per donor.
+
+## Owner-confirmed near-whole adoption
+
+Timesketch, Retab and Extend basically come over whole (owner correction, 2026-11-28). Preserve their full application-level functionality, workflows, logic and available code as the starting scope. Integration boundaries concern data, identity, execution, authentication and shared operations; they are not permission to discard features. Compare all actual donor capabilities, explicitly reconcile overlap, and track any unavailable code, incompatibility or proposed omission. Near-whole functional adoption does not itself authorize a new commercial provider, duplicate canonical store, or reversal of the existing React/Surreal Timesketch direction.
 
 ## Adoption depth and acceptance
 
