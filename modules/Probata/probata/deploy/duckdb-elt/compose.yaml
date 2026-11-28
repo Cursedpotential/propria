@@ -58,8 +58,11 @@ services:
       HOLDINGS_PROVIDER_CONFIG: /app/provider-broker.json
       HOLDINGS_PROVIDER_SECRET_DIR: /run/secrets/provider-readonly
       HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: /run/secrets/holdings/provider-broker-token
+      HOLDINGS_DAV_ADDR: 0.0.0.0:8315
+    ports:
+      - "100.91.190.107:8315:8315"  # Private Tailnet ingress for Filestash.
     volumes:
-      - /data/probata/config/holdings-provider-broker/config.json:/app/provider-broker.json:ro
+      - /data/probata/config/holdings-provider-broker/config.direct.json:/app/provider-broker.json:ro
       - /data/probata/secrets/holdings/provider-readonly:/run/secrets/provider-readonly:ro
       - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
     mem_limit: 128m

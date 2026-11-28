@@ -1,5 +1,31 @@
 # Holdings Filestash access — 2026-11-28
 
+## Owner correction and permanent replacement
+
+The owner rejected OpenList-backed browsing and temporary arrangements as
+completion. TASK-68 was reopened. The previous managed acceptance below
+records the deployed OpenList-backed flow only. Completion requires the
+actual Filestash hostname, one working user sign-in, and live direct B2
+and Drive browse and exact search-to-open readback through the permanent
+deployment.
+
+The dedicated Google service account is a reader on the approved native
+Drive package folder. An actual Google API call opened the expected
+file ID and revision, and a lookup above the granted folder returned 404.
+The direct provider broker then passed both live catalog search-hit opens,
+the full README SHA-256 and byte range, nested listing, and stale-version
+denial using the scoped native providers. Its rclone WebDAV adapter,
+version 1.70.3, passed the same file and range for both provider roots
+on the VPS. Wrong credentials and attempted writes were denied.
+
+The replacement runs within the existing provider broker service, with
+native API port 8314 and private WebDAV port 8315. Filestash receives
+distinct transport credentials for its two root-scoped read-only
+connections. The broker owns the Backblaze key and Google service
+account. Lane D owns the coordinated Filestash sign-in and ingress
+cutover. The earlier managed deployment remains the observed live
+release until both provider and ingress changes are applied and verified.
+
 - **DEAD** — SuperIndex is retired. Body search uses the shared Holdings backend.
 - **PIVOTED** — Holdings uses Filestash for storage access, native provider reads for exact media and the existing shared search API/MCP for full-text. OpenList DAV supplies the Drive browse connection while Filestash native Drive OAuth remains outside the canary.
 - **RULINGS** — Canonical plan at `ab0137ebd`. Lead allocated `deploy/filestash/` to TASK-68. TASK-69 owns managed deployment, route changes, ContextForge and integrated release. Provider checks used only the retained owner-approved public scratch.

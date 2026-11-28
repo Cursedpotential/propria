@@ -1,23 +1,18 @@
 """Private read-only provider boundary for the existing Holdings catalog API."""
 
-import base64
-import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
-from urllib.parse import quote
+
+from direct_providers import B2Root, DriveRoot
 
 from holdings_access import (
     AccessError,
     Occurrence,
     Root,
-    _open,
-    browse,
-    connect,
-    open_b2_version,
     open_occurrence,
 )
 
@@ -32,7 +27,6 @@ ERROR_STATUS = {
     "invalid_range": 416,
 }
 NATIVE_ID = re.compile(r"[A-Za-z0-9_.-]{1,1024}")
-SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
 def _segments(parts):
@@ -54,83 +48,32 @@ def _root(payload):
 
 class ProviderBroker:
     def __init__(self, config, secrets_dir):
-        self.filestash = config["filestash_origin"]
-        self.dav = config["dav_url"]
         self.bindings = {_root(item): item for item in config["roots"]}
-        if not self.bindings or len(self.bindings) != len(config["roots"]):
+        if (
+            not self.bindings or len(self.bindings) != len(config["roots"])
+            or any(root.provider not in {"b2", "gdrive"} for root in self.bindings)
+        ):
             raise ValueError("Invalid root bindings")
         self.secrets_dir = secrets_dir
+        self.drive_roots = {
+            root: DriveRoot(self._secret("gdrive-native.json"), item["folder_id"])
+            for root, item in self.bindings.items() if root.provider == "gdrive"
+        }
 
     def _secret(self, filename):
         return json.loads((self.secrets_dir / filename).read_text(encoding="utf-8"))
+
+    def _provider(self, root):
+        if root.provider == "gdrive":
+            return self.drive_roots[root]
+        return B2Root(self._secret("b2-native.json"), root.account, self.bindings[root]["locator_prefix"])
 
     def listing(self, payload):
         root = _root(payload)
         if root not in self.bindings:
             raise AccessError("not_found")
         directory = _segments(payload.get("directory", []))
-        secret = self._secret(f"{root.provider}-dav.json")
-        session = connect(
-            "holdings-api", frozenset({root}), root, self.filestash, "/",
-            username=secret["username"], password=secret["password"], dav_url=self.dav,
-        )
-        # Only return the fields needed by the catalog caller's browse view.
-        return {"entries": [
-            {k: entry[k] for k in ("name", "type", "size", "time") if k in entry}
-            for entry in browse("holdings-api", frozenset({root}), root, session, directory)
-        ]}
-
-    def _read_attested_drive(self, root, ref, relative_path, offset, length):
-        """Serve only bytes that match an independently observed native revision."""
-        try:
-            attestation = self._secret("gdrive-revisions.json")
-        except FileNotFoundError:
-            raise AccessError("unsupported_capability") from None
-        if _root(attestation) != root:
-            raise AccessError("forbidden")
-        records = [
-            item for item in attestation["records"]
-            if item["native_id"] == ref["native_id"]
-            and item["locator"] == ref["locator"]
-        ]
-        if len(records) != 1:
-            raise AccessError("not_found" if not records else "ambiguous_identity")
-        record = records[0]
-        if record["revision"] != ref["version"]:
-            raise AccessError("stale_version")
-        size, digest = record["size"], record["sha256"]
-        if type(size) is not int or size <= 0 or not SHA256.fullmatch(digest):
-            raise AccessError("unavailable")
-        if offset >= size:
-            raise AccessError("invalid_range")
-        end = min(size, offset + length)
-
-        creds = self._secret("gdrive-dav.json")
-        auth = base64.b64encode(f"{creds['username']}:{creds['password']}".encode()).decode()
-        path = "/".join(quote(part, safe="") for part in relative_path)
-        actual = hashlib.sha256()
-        selected = bytearray()
-        position = 0
-        with _open(
-            f"{self.dav.rstrip('/')}/{path}",
-            {"Authorization": f"Basic {auth}", "Accept-Encoding": "identity"},
-        ) as media:
-            if (
-                media.status != 200
-                or (media.headers.get("Content-Length") or str(size)) != str(size)
-            ):
-                raise AccessError("stale_version")
-            while chunk := media.read(min(256 * 1024, size - position + 1)):
-                next_position = position + len(chunk)
-                if next_position > size:
-                    raise AccessError("stale_version")
-                actual.update(chunk)
-                if position < end and offset < next_position:
-                    selected.extend(chunk[max(0, offset - position):end - position])
-                position = next_position
-        if position != size or not hmac.compare_digest(actual.hexdigest(), digest):
-            raise AccessError("stale_version")
-        return record["revision"], f"bytes {offset}-{end - 1}/{size}", bytes(selected)
+        return {"entries": self._provider(root).list(directory)}
 
     def read(self, payload):
         ref = payload.get("occurrence")
@@ -150,38 +93,12 @@ class ProviderBroker:
         if not isinstance(locator, str) or not key_prefix or not locator.startswith(key_prefix):
             raise AccessError("not_found")
         relative_path = _segments(locator.removeprefix(key_prefix).split("/"))
-        if root.provider == "gdrive":
-            return self._read_attested_drive(root, ref, relative_path, offset, length)
-        if root.provider != "b2":
-            raise AccessError("unsupported_capability")
-        if native_id != version:
-            raise AccessError("stale_version")
-        key = self._secret("b2-native.json")
-        if key["bucket"] != root.account or key["name_prefix"] != key_prefix:
-            raise AccessError("forbidden")
-        credentials = base64.b64encode(
-            f"{key['application_key_id']}:{key['application_key']}".encode()
-        ).decode()
-        with _open(
-            "https://api.backblazeb2.com/b2api/v4/b2_authorize_account",
-            {"Authorization": f"Basic {credentials}"},
-        ) as response:
-            grant = json.load(response)
-        api = grant["apiInfo"]["storageApi"]
-        allowed = api["allowed"]
-        if (
-            set(allowed["capabilities"]) != {"listFiles", "readFiles"}
-            or allowed["namePrefix"] != key_prefix
-            or [(bucket["id"], bucket["name"]) for bucket in allowed["buckets"]]
-            != [(key["bucket_id"], root.account)]
-        ):
-            raise AccessError("forbidden")
+        provider = self._provider(root)
+        provider_locator = relative_path if root.provider == "gdrive" else locator
         row = Occurrence(ref["occurrence_id"], root, native_id, version)
         def open_native(occurrence, byte_range):
-            media = open_b2_version(
-                api["downloadUrl"], grant["authorizationToken"], occurrence.version, locator, byte_range,
-            )
-            # B2 may reply 200 when the requested range covers the whole object.
+            media = provider.open(occurrence, provider_locator, byte_range)
+            # Providers may reply 200 when the range covers the whole object.
             # Use its verified whole response only if it fits the requested span.
             size = media.content_length
             if media.status == 200 and offset == 0 and size is not None and 0 < size <= length:
@@ -232,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             version, content_range, body = self.server.broker.read(payload)
             verification = (
-                "drive_revision_sha256"
+                "gdrive_file_revision"
                 if payload["occurrence"]["provider"] == "gdrive"
                 else "b2_file_id"
             )
