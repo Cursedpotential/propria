@@ -23,14 +23,52 @@ native API port 8314 and private WebDAV port 8315. Filestash receives
 distinct transport credentials for its two root-scoped read-only
 connections. The broker owns the Backblaze key and Google service
 account. Lane D owns the coordinated Filestash sign-in and ingress
-cutover. The earlier managed deployment remains the observed live
-release until both provider and ingress changes are applied and verified.
+cutover.
+
+Coolify job `la3u4q64heh2k6w8cpjwmh3f` finished with direct broker source
+`946dfe680`. The live Workbench search `indexing` returned one B2 hit and
+one Drive hit. Each opened its scoped `docs` directory, the exact 14,854-byte
+README and bytes 512–767 with HTTP 206. Whole-file SHA-256 was
+`9efa76721c026a98b545fdf486f9136236b89257aae29f187c1fa0c2c8bf7a79`.
+An unknown observation returned 404 and an invalid range returned 416 on
+both paths. Each managed DAV identity returned 207 for listing, 200 for the
+same README, and 206 for the same range. Anonymous and incorrect Basic
+authentication returned 401 and the read-only operation check returned 405.
+The Filestash VPS reached the private DAV listener. The running source and
+provider registry contain no OpenList dependency.
+
+Follow-up release `217312188`, Coolify job `isx3xppndhm6scjhs8h8wfzg`,
+restricted the live broker to three individual read-only credential file
+mounts. Container readback confirmed the exact mount names and every live
+B2 and Drive DAV and Workbench check above passed again on that revision.
+
+The existing managed Filestash service `rde5k1xdda3q5fb73o8r9if5` runs the
+owner-only Logto ingress from `19c063dca`. The Filestash origin has no
+host-published port. Only oauth2-proxy publishes the existing Tailnet port.
+The Tailscale service hostname redirects to the canonical
+[Filestash HTTPS entry](https://filestash.int.mitechconsult.com/), which
+redirects unauthenticated users to Logto. The user's browser reused its
+existing Logto session, connected each named preset without storage
+credentials, listed `docs`, and rendered `README.md` through both Backblaze
+B2 and Google Drive. Filestash displays upload and create controls; the
+read-only provider transport rejects writes.
+
+Lane D independently exercised the existing private ContextForge Holdings
+server against broker `217312188`. The authenticated client discovered all
+nine tools, used `holdings-search` and `holdings-browse` for the two roots,
+then passed each returned observation to `holdings-read`. Both exact opens
+returned bytes 64–319 of 14,854, with SHA-256
+`46ca6dc488560a533868f00a4da363d1bd10950f521e3a6832b5fe21c4260f55`.
+Anonymous MCP initialization returned 401. Filestash’s authenticated REST
+session, listing, and full reads also passed for both providers. Anonymous
+requests to the canonical UI and REST session, browse, and read endpoints
+redirected to Logto. [Private Holdings MCP](https://mcp.mitechconsult.com/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp)
 
 - **DEAD** — SuperIndex is retired. Body search uses the shared Holdings backend.
-- **PIVOTED** — Holdings uses Filestash for storage access, native provider reads for exact media and the existing shared search API/MCP for full-text. OpenList DAV supplies the Drive browse connection while Filestash native Drive OAuth remains outside the canary.
+- **PIVOTED** — Holdings uses Filestash for storage access, native provider reads for exact media and the existing shared search API/MCP for full-text. The private broker owns the scoped B2 and Drive credentials and supplies root-specific read-only WebDAV to Filestash.
 - **RULINGS** — Canonical plan at `ab0137ebd`. Lead allocated `deploy/filestash/` to TASK-68. TASK-69 owns managed deployment, route changes, ContextForge and integrated release. Provider checks used only the retained owner-approved public scratch.
 - **UNCOMMITTED** — Lane commits use explicit paths. Use `git log -- modules/Probata/probata/deploy/filestash/` for the implementation revision.
-- **BLOCKED ON OWNER** — No owner intervention for the retained canary. The Drive broker uses the scoped DAV account and the approved three-file revision attestation.
+- **BLOCKED ON OWNER** — The owner approved the Filestash-only Logto cutover, and their existing browser session passed both Filestash previews.
 
 ## Objective and verified state
 
@@ -99,12 +137,12 @@ byte Drive archive returned the requested 256-byte slice in 0.87 seconds
 within the VPS. The Drive grant covers the three pinned canary revisions.
 TASK-69 continues to own broader Holdings deployment and controls.
 
-## Resume
+## Native access and release scope
 
-When a Drive file or version is added to the retained canary, verify its
-native revision, exact catalog observation, SHA-256 and scope before adding
-it to the managed attestation. The current Drive path can only return
-historical revision bytes while the scoped DAV response still matches the
-attested digest. The broker refuses a mismatch.
+When a Drive file or version is added to the authorized scope, verify the
+catalog observation, provider file ID and revision, expected content digest
+and reader grant. Exact opens use the Google Drive revisions API. The verified
+release covers the two owner-approved retained roots. Authorization of further
+roots uses the existing Holdings grant and provider registry.
 
 [Lane C TASK-68](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) · [Integration TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69) · [Implementation plan](../../../../../docs/handoffs/HANDOFF-2026-11-28-holdings-development-plan.md) · [Runtime and adapter](../../deploy/filestash/README.md)
