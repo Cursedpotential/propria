@@ -51,7 +51,8 @@ async def selection_endpoint(
         raise HTTPException(error.status_code, error.detail) from None
 
 
-@router.api_route("/units/{unit_id}/revisions/{revision}", methods=["GET", "POST"])
+@router.get("/units/{unit_id}/revisions/{revision}", summary="Reopen a prepared package workspace")
+@router.post("/units/{unit_id}/revisions/{revision}", summary="Prepare a package workspace")
 async def workspace_endpoint(
     request: Request,
     unit_id: str,
@@ -60,7 +61,7 @@ async def workspace_endpoint(
 ):
     """Open/reopen with GET or explicitly prepare/retry pointers with POST.
 
-    Inputs: exact selection; output: verified workspace. Effects: authenticated relay.
+    Inputs: exact selection; output: verified workspace. GET reads the saved workspace; POST may prepare it.
     Choose this path for package pointers; it does not extract or admit evidence.
     """
     try:
