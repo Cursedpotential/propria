@@ -47,6 +47,8 @@ HOLDINGS_WORKBENCH_TOKEN_FILE = os.environ.get("HOLDINGS_WORKBENCH_TOKEN_FILE", 
 HOLDINGS_ROOT_GRANTS_FILE = os.environ.get("HOLDINGS_ROOT_GRANTS_FILE", "")
 HOLDINGS_GATEWAY_TOKEN_FILE = os.environ.get("HOLDINGS_GATEWAY_TOKEN_FILE", "")
 HOLDINGS_GATEWAY_SUBJECT = os.environ.get("HOLDINGS_GATEWAY_SUBJECT", "")
+HOLDINGS_OWNER_GATEWAY_TOKEN_FILE = os.environ.get("HOLDINGS_OWNER_GATEWAY_TOKEN_FILE", "")
+HOLDINGS_OWNER_GATEWAY_SUBJECT = os.environ.get("HOLDINGS_OWNER_GATEWAY_SUBJECT", "")
 HOLDINGS_CATALOG_LOCK = threading.Lock()
 HOLDINGS_CATALOG = None
 SLOTS = threading.BoundedSemaphore(2)
@@ -248,6 +250,17 @@ class Handler(BaseHTTPRequestHandler):
                 and HOLDINGS_WORKBENCH_TOKEN_FILE and HOLDINGS_ROOT_GRANTS_FILE):
             serve_holdings(self, operation=workbench_operation, token_file=HOLDINGS_WORKBENCH_TOKEN_FILE,
                            grants_file=HOLDINGS_ROOT_GRANTS_FILE, lookup=holdings_lookup)
+            return
+        owner_prefix = "/v1/holdings/owner-gateway/"
+        owner_operation = self.path.removeprefix(owner_prefix)
+        if (self.path.startswith(owner_prefix) and owner_operation in {"search", "metadata"}
+                and HOLDINGS_OWNER_GATEWAY_TOKEN_FILE and HOLDINGS_OWNER_GATEWAY_SUBJECT
+                and HOLDINGS_ROOT_GRANTS_FILE
+                and HOLDINGS_OWNER_GATEWAY_TOKEN_FILE != HOLDINGS_GATEWAY_TOKEN_FILE
+                and HOLDINGS_OWNER_GATEWAY_SUBJECT != HOLDINGS_GATEWAY_SUBJECT):
+            serve_holdings(self, operation=owner_operation, token_file=HOLDINGS_OWNER_GATEWAY_TOKEN_FILE,
+                           grants_file=HOLDINGS_ROOT_GRANTS_FILE, lookup=holdings_lookup,
+                           gateway_subject=HOLDINGS_OWNER_GATEWAY_SUBJECT)
             return
         holdings_operation = self.path.removeprefix(GATEWAY_PREFIX)
         if (holdings_operation in GATEWAY_OPERATIONS and self.path.startswith(GATEWAY_PREFIX)
