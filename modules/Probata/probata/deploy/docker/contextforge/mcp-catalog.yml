@@ -14,7 +14,7 @@ catalog_servers:
   - id: docstore
     name: "docstore"
     category: "Propria"
-    url: "http://100.91.190.107:8175/mcp"
+    url: "http://100.91.190.107:8188/mcp"
     transport: "STREAMABLEHTTP"
     auth_type: "API Key"
     provider: "Propria"
@@ -34,7 +34,7 @@ catalog_servers:
   - id: memsearch
     name: "memsearch"
     category: "Propria"
-    url: "http://100.91.190.107:8476/mcp"
+    url: "http://100.91.190.107:8189/mcp"
     transport: "STREAMABLEHTTP"
     auth_type: "Open"
     provider: "Propria"

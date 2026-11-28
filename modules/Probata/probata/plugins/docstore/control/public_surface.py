@@ -16,7 +16,15 @@ def register_picker(public):
     """Add the picker to builds that ship its self-contained MCP App resource."""
     from server import DOMAINS, KINDS, READ
 
-    @public.resource(PICKER_URI, name="Docstore picker", mime_type="text/html;profile=mcp-app")
+    @public.resource(
+        PICKER_URI,
+        name="Docstore picker",
+        mime_type="text/html;profile=mcp-app",
+        meta={"ui": {
+            "csp": {"connectDomains": [], "resourceDomains": []},
+            "sandbox": ["allow-scripts", "allow-forms"],
+        }},
+    )
     def docstore_picker() -> str:
         """Serve the document picker from this deployment without external script requests."""
         return PICKER_HTML.read_text(encoding="utf-8")
