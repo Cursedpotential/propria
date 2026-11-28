@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
 
 from app.service.runs import (
     RunsError,
@@ -28,7 +31,14 @@ async def create_run_endpoint(request: Request):
 
 
 @router.get("/runs")
-async def list_runs_endpoint(status: str | None = None, limit: int | None = None):
+async def list_runs_endpoint(
+    request: Request,
+    status: str | None = None,
+    limit: Annotated[int | None, Query(ge=0, le=500)] = None,
+):
+    reader = getattr(request.app.state, "run_list_reader", None)
+    if reader is not None:
+        return await run_in_threadpool(reader, status=status or None, limit=limit or 50)
     try:
         return await list_runs(status=status, limit=limit)
     except RunsError as e:
@@ -36,7 +46,13 @@ async def list_runs_endpoint(status: str | None = None, limit: int | None = None
 
 
 @router.get("/runs/{run_id}")
-async def get_run_endpoint(run_id: str):
+async def get_run_endpoint(request: Request, run_id: str):
+    reader = getattr(request.app.state, "run_detail_reader", None)
+    if reader is not None:
+        run = await run_in_threadpool(reader, run_id)
+        if run is None:
+            raise HTTPException(404, f"run {run_id!r} not found")
+        return run
     try:
         return await get_run(run_id)
     except RunsError as e:
