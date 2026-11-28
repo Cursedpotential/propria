@@ -45,7 +45,7 @@ class SourceVersionResponse(BaseModel):
 class ParserPreflight(BaseModel):
     """Non-authoritative routing hint derived only from the source filename."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     declared_format: str
     route_label: str

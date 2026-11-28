@@ -18,6 +18,8 @@
  * truth this mirrors.
  */
 
+import type { ParserPreflight, ProfferParserIdentity } from "./proffer-parser.generated";
+
 /** Lifecycle of a staged file record. */
 export type StagedStatus = "staged" | "promoting" | "promoted" | "failed";
 
@@ -1005,12 +1007,7 @@ export interface ProfferSourceInspection {
   preview_kind: "pdf" | "text" | "image" | "unsupported";
   preview_text: string;
   preview_url?: string | null;
-  parser_preflight: {
-    declared_format: string;
-    route_label: string;
-    basis: "filename_extension";
-    authoritative: false;
-  };
+  parser_preflight: ParserPreflight;
   matter_mode: MatterMode;
 }
 
@@ -1376,11 +1373,7 @@ export interface ProfferPreviewResponse {
     raw_generation_id: string;
     normalized_generation_id: string;
   };
-  parser?: {
-    parser_id: string;
-    parser_version: string;
-    config_digest: string;
-  } | null;
+  parser?: ProfferParserIdentity | null;
   preview_digest?: string | null;
   receipts?: ProfferPreviewReceipt[] | null;
   reason?: string;

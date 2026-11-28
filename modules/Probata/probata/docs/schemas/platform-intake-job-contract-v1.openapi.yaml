@@ -4,21 +4,108 @@ info:
   version: 1.0.0
   x-byline: Codex GPT-5.6-Sol 2026-08-30
   x-generated-from: workbench.api.main:app.openapi
-  description: Generated bounded client contract for the implemented UIW source inspection, append-only source context, start,
-    and preview routes. Regenerate instead of hand-copying browser or backend types.
+  description: Generated bounded client contract for the implemented proffer (formerly UIW) source inspection, append-only
+    source context, start, and preview routes. Regenerate instead of hand-copying browser or backend types.
 paths:
-  /api/uiw/source-inspection:
+  /api/proffer/source-inspection:
+    get:
+      tags:
+      - proffer
+      summary: Source Preview Endpoint
+      description: 'Return read-only metadata and the existing stream URL for file selection.
+
+
+        Inputs: selected root/key, listing identity and response mode label. Output:
+
+        reader descriptor with no checksum claim. Effects: one HEAD and no body read.
+
+        Use GET to preview; POST remains the explicit small-source checksum operation.'
+      operationId: source_preview_endpoint_api_proffer_source_inspection_get
+      parameters:
+      - name: root_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          title: Root Id
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          title: Key
+      - name: source_ref
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          title: Source Ref
+      - name: expected_byte_length
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+          title: Expected Byte Length
+      - name: expected_etag
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+          title: Expected Etag
+      - name: expected_provider_version_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+          title: Expected Provider Version Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcePreviewResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     post:
       tags:
-      - uiw
+      - proffer
       summary: Source Inspection Endpoint
-      operationId: source_inspection_endpoint_api_uiw_source_inspection_post
+      operationId: source_inspection_endpoint_api_proffer_source_inspection_post
+      parameters:
+      - name: root_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          title: Root Id
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SourceInspectionRequest'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -32,12 +119,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/uiw/source-contexts:
+  /api/proffer/source-contexts:
     post:
       tags:
-      - uiw
+      - proffer
       summary: Source Context Endpoint
-      operationId: source_context_endpoint_api_uiw_source_contexts_post
+      operationId: source_context_endpoint_api_proffer_source_contexts_post
       requestBody:
         content:
           application/json:
@@ -57,17 +144,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/uiw/start:
+  /api/proffer/start:
     post:
       tags:
-      - uiw
+      - proffer
       summary: Start Endpoint
-      operationId: start_endpoint_api_uiw_start_post
+      operationId: start_endpoint_api_proffer_start_post
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UIWStartRequest'
+              $ref: '#/components/schemas/ProfferStartRequest'
         required: true
       responses:
         '201':
@@ -75,19 +162,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UIWStartResponse'
+                $ref: '#/components/schemas/ProfferStartResponse'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/uiw/previews/{preview_handle}:
+  /api/proffer/previews/{preview_handle}:
     get:
       tags:
-      - uiw
+      - proffer
       summary: Preview Endpoint
-      operationId: preview_endpoint_api_uiw_previews__preview_handle__get
+      operationId: preview_endpoint_api_proffer_previews__preview_handle__get
       parameters:
       - name: preview_handle
         in: path
@@ -102,7 +189,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UIWPreviewResponse'
+                $ref: '#/components/schemas/ProfferPreviewResponse'
         '422':
           description: Validation Error
           content:
@@ -111,6 +198,47 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AdmissionRequest:
+      properties:
+        unit_id:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Unit Id
+        content_version:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Content Version
+        member_revision:
+          type: integer
+          maximum: 9.223372036854776e+18
+          minimum: 1.0
+          title: Member Revision
+        receipt_id:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Receipt Id
+        member_ids:
+          items:
+            type: string
+            maxLength: 4096
+            minLength: 1
+          type: array
+          maxItems: 10000
+          minItems: 1
+          title: Member Ids
+      additionalProperties: false
+      type: object
+      required:
+      - unit_id
+      - content_version
+      - member_revision
+      - receipt_id
+      - member_ids
+      title: AdmissionRequest
+      description: Select exact completed placement proof for application processing only.
     HTTPValidationError:
       properties:
         detail:
@@ -273,187 +401,123 @@ components:
       required:
       - declared_format
       - route_label
+      - basis
+      - authoritative
       title: ParserPreflight
       description: Non-authoritative routing hint derived only from the source filename.
-    SourceContextCreateRequest:
+    ProfferHandlerCandidate:
       properties:
-        request_id:
+        handler_id:
           type: string
-          maxLength: 1024
           minLength: 1
-          title: Request Id
-        matter_id:
+          title: Handler Id
+        handler_version:
           type: string
-          format: uuid
-          title: Matter Id
-        court_case_id:
+          minLength: 1
+          title: Handler Version
+        execution_path:
           type: string
-          format: uuid
-          title: Court Case Id
+          enum:
+          - decoder
+          - duckdb
+          - derive
+          title: Execution Path
+        compatibility_ref:
+          type: string
+          minLength: 1
+          title: Compatibility Ref
+        reason:
+          type: string
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - handler_id
+      - handler_version
+      - execution_path
+      - compatibility_ref
+      - reason
+      title: ProfferHandlerCandidate
+    ProfferOperationResults:
+      properties:
+        status:
+          type: string
+          enum:
+          - available
+          - missing
+          - inconsistent
+          - not_queried
+          title: Status
+        content_store:
+          type: string
+          enum:
+          - postgres
+          - source
+          title: Content Store
+          default: postgres
+        source_kind:
+          type: string
+          enum:
+          - unknown
+          - ai_chat
+          title: Source Kind
+          default: unknown
         source_ref:
-          type: string
-          maxLength: 1024
-          minLength: 1
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
           title: Source Ref
-        supersedes_ref:
+        reason:
+          type: string
+          maxLength: 4000
+          title: Reason
+          default: ''
+        source_version_id:
           anyOf:
           - type: string
             format: uuid
           - type: 'null'
-          title: Supersedes Ref
-        observed_source:
-          $ref: '#/components/schemas/ObservedSource'
-        assertions:
-          $ref: '#/components/schemas/HumanSourceAssertions'
-        change_reason:
-          type: string
-          maxLength: 4000
-          minLength: 1
-          title: Change Reason
-      additionalProperties: false
-      type: object
-      required:
-      - request_id
-      - matter_id
-      - court_case_id
-      - source_ref
-      - observed_source
-      - assertions
-      - change_reason
-      title: SourceContextCreateRequest
-    SourceContextReceipt:
-      properties:
-        source_context_ref:
-          type: string
-          format: uuid
-          title: Source Context Ref
-        receipt_ref:
-          type: string
-          maxLength: 1024
-          minLength: 1
-          title: Receipt Ref
-        content_digest:
-          type: string
-          pattern: ^[0-9a-f]{64}$
-          title: Content Digest
-        revision:
-          type: integer
-          minimum: 1.0
-          title: Revision
-        recorded_at:
-          type: string
-          format: date-time
-          title: Recorded At
-      type: object
-      required:
-      - source_context_ref
-      - receipt_ref
-      - content_digest
-      - revision
-      - recorded_at
-      title: SourceContextReceipt
-    SourceInspectionRequest:
-      properties:
-        key:
-          type: string
-          maxLength: 1024
-          minLength: 1
-          title: Key
-        expected_byte_length:
-          type: integer
-          minimum: 0.0
-          title: Expected Byte Length
-        expected_etag:
+          title: Source Version Id
+        raw_generation_id:
           anyOf:
           - type: string
-            maxLength: 512
+            format: uuid
+          - type: 'null'
+          title: Raw Generation Id
+        normalized_generation_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Normalized Generation Id
+        raw_receipt_ref:
+          anyOf:
+          - type: string
             minLength: 1
           - type: 'null'
-          title: Expected Etag
-      additionalProperties: false
-      type: object
-      required:
-      - key
-      - expected_byte_length
-      title: SourceInspectionRequest
-    SourceInspectionResponse:
-      properties:
-        source:
-          type: string
-          const: casebible-sorted
-          title: Source
-          default: casebible-sorted
-        key:
-          type: string
-          maxLength: 1024
-          minLength: 1
-          title: Key
-        source_ref:
-          type: string
-          title: Source Ref
-        name:
-          type: string
-          title: Name
-        byte_length:
-          type: integer
-          minimum: 0.0
-          title: Byte Length
-        etag:
-          type: string
-          maxLength: 512
-          minLength: 1
-          title: Etag
-        last_modified:
+          title: Raw Receipt Ref
+        normalized_receipt_ref:
           anyOf:
           - type: string
-            format: date-time
+            minLength: 1
           - type: 'null'
-          title: Last Modified
-        content_type:
-          type: string
-          title: Content Type
-        sha256:
-          type: string
-          pattern: ^[0-9a-f]{64}$
-          title: Sha256
-        digest_status:
-          type: string
-          const: preview_only
-          title: Digest Status
-          default: preview_only
-        preview_kind:
-          type: string
-          enum:
-          - pdf
-          - text
-          - image
-          - unsupported
-          title: Preview Kind
-        preview_text:
-          type: string
-          title: Preview Text
-          default: ''
-        preview_url:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Preview Url
-        parser_preflight:
-          $ref: '#/components/schemas/ParserPreflight'
-      additionalProperties: false
+          title: Normalized Receipt Ref
+        preview_available:
+          type: boolean
+          title: Preview Available
       type: object
       required:
-      - key
-      - source_ref
-      - name
-      - byte_length
-      - etag
-      - content_type
-      - sha256
-      - preview_kind
-      - parser_preflight
-      title: SourceInspectionResponse
-    UIWParserIdentity:
+      - status
+      - preview_available
+      title: ProfferOperationResults
+      description: 'Describe exact persisted artifacts independently of approval and downstream processing.
+
+
+        Inputs: operation-bound receipt references. Outputs: availability, pins and diagnostic reason.
+
+        Effects: none; choose for reading saved results, never mutation admission.'
+    ProfferParserIdentity:
       properties:
         parser_id:
           type: string
@@ -472,8 +536,45 @@ components:
       - parser_id
       - parser_version
       - config_digest
-      title: UIWParserIdentity
-    UIWPreviewCorrelation:
+      title: ProfferParserIdentity
+    ProfferPreviewCheckpoint:
+      properties:
+        checkpoint:
+          type: string
+          enum:
+          - raw_source_verification
+          - parser_selection
+          - parser_execution
+          - normalization
+          - storage
+          - completeness
+          title: Checkpoint
+        status:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - failed
+          title: Status
+        receipt_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Receipt Ref
+        reason:
+          type: string
+          maxLength: 4000
+          title: Reason
+          default: ''
+      type: object
+      required:
+      - checkpoint
+      - status
+      title: ProfferPreviewCheckpoint
+      description: Live context-import progress before the normalized preview is ready.
+    ProfferPreviewCorrelation:
       properties:
         request_id:
           type: string
@@ -497,13 +598,13 @@ components:
       - source_version_id
       - raw_generation_id
       - normalized_generation_id
-      title: UIWPreviewCorrelation
-    UIWPreviewReceipt:
+      title: ProfferPreviewCorrelation
+    ProfferPreviewReceipt:
       properties:
         receipt_type:
           type: string
           enum:
-          - custody
+          - raw_source_verification
           - parser_selection
           - parser_execution
           - normalization
@@ -539,9 +640,9 @@ components:
       - receipt_ref
       - status
       - recorded_at
-      title: UIWPreviewReceipt
+      title: ProfferPreviewReceipt
       description: Reference-only receipt; raw or normalized payload bytes are forbidden here.
-    UIWPreviewResponse:
+    ProfferPreviewResponse:
       properties:
         preview_handle:
           type: string
@@ -551,13 +652,21 @@ components:
           type: string
           minLength: 1
           title: Phase
+        results:
+          anyOf:
+          - $ref: '#/components/schemas/ProfferOperationResults'
+          - type: 'null'
+        fingerprint:
+          anyOf:
+          - $ref: '#/components/schemas/ProfferSourceFingerprint'
+          - type: 'null'
         correlation:
           anyOf:
-          - $ref: '#/components/schemas/UIWPreviewCorrelation'
+          - $ref: '#/components/schemas/ProfferPreviewCorrelation'
           - type: 'null'
         parser:
           anyOf:
-          - $ref: '#/components/schemas/UIWParserIdentity'
+          - $ref: '#/components/schemas/ProfferParserIdentity'
           - type: 'null'
         preview_digest:
           anyOf:
@@ -568,7 +677,7 @@ components:
         receipts:
           anyOf:
           - items:
-              $ref: '#/components/schemas/UIWPreviewReceipt'
+              $ref: '#/components/schemas/ProfferPreviewReceipt'
             type: array
             maxItems: 64
           - type: 'null'
@@ -580,14 +689,115 @@ components:
           default: ''
         repair_assessment:
           anyOf:
-          - $ref: '#/components/schemas/UIWRepairAssessmentView'
+          - $ref: '#/components/schemas/ProfferRepairAssessmentView'
           - type: 'null'
+        checkpoints:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ProfferPreviewCheckpoint'
+            type: array
+            maxItems: 6
+          - type: 'null'
+          title: Checkpoints
+        handler_recommendation_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Handler Recommendation Ref
+        handler_decision_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Handler Decision Ref
+        detected_format:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Detected Format
+        detected_format_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Detected Format Ref
+        signature_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Signature Ref
+        recommended_handler:
+          anyOf:
+          - $ref: '#/components/schemas/ProfferHandlerCandidate'
+          - type: 'null'
+        alternative_handlers:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ProfferHandlerCandidate'
+            type: array
+            maxItems: 3
+          - type: 'null'
+          title: Alternative Handlers
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
+        lifecycle:
+          anyOf:
+          - type: string
+            enum:
+            - running
+            - awaiting_repair_decision
+            - awaiting_preview_decision
+            - completed
+            - failed
+            - rerun_required
+            - cancelled
+            - unavailable
+          - type: 'null'
+          title: Lifecycle
+        current_stage:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Current Stage
+        active_stages:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          maxItems: 64
+          title: Active Stages
+        wait:
+          anyOf:
+          - type: string
+            enum:
+            - repair_decision
+            - preview_decision
+          - type: 'null'
+          title: Wait
+        terminal:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Terminal
+        completed_stage_count:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Completed Stage Count
       type: object
       required:
       - preview_handle
       - phase
-      title: UIWPreviewResponse
-    UIWRepairAssessmentView:
+      title: ProfferPreviewResponse
+    ProfferRepairAssessmentView:
       properties:
         assessment_ref:
           type: string
@@ -607,8 +817,86 @@ components:
       - assessment_ref
       - source_version_ref
       - review_required
-      title: UIWRepairAssessmentView
-    UIWStartRequest:
+      title: ProfferRepairAssessmentView
+    ProfferSourceFingerprint:
+      properties:
+        status:
+          type: string
+          enum:
+          - available
+          - unavailable
+          - inconsistent
+          title: Status
+        reason:
+          type: string
+          maxLength: 4000
+          title: Reason
+          default: ''
+        source_version_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Source Version Id
+        hash_kind:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Hash Kind
+        algorithm:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Algorithm
+        digest:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{64}$
+          - type: 'null'
+          title: Digest
+        construction:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Construction
+        computed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Computed At
+        computed_by:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Computed By
+        receipt_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Receipt Ref
+        activity_receipt_ref:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Activity Receipt Ref
+      type: object
+      required:
+      - status
+      title: ProfferSourceFingerprint
+      description: 'Expose the source-byte fingerprint for one exact immutable source version.
+
+
+        Inputs: validated hash receipt. Outputs: algorithm, digest, source and receipt provenance.
+
+        Effects: none; choose instead of an ETag or a generation/package digest.'
+    ProfferStartRequest:
       properties:
         request_id:
           type: string
@@ -640,6 +928,27 @@ components:
             format: uuid
           - type: 'null'
           title: Source Context Ref
+        placement_proof:
+          anyOf:
+          - $ref: '#/components/schemas/AdmissionRequest'
+          - type: 'null'
+        owner_person_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Owner Person Id
+        perspective_person_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Perspective Person Id
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
       additionalProperties: false
       type: object
       required:
@@ -649,17 +958,358 @@ components:
       - source_ref
       - declared_format
       - parser_options_ref
-      title: UIWStartRequest
-    UIWStartResponse:
+      title: ProfferStartRequest
+    ProfferStartResponse:
       properties:
         preview_handle:
           type: string
           pattern: ^[A-Za-z0-9_-]{32,128}$
           title: Preview Handle
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
       type: object
       required:
       - preview_handle
-      title: UIWStartResponse
+      title: ProfferStartResponse
+    SourceContextCreateRequest:
+      properties:
+        request_id:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Request Id
+        matter_id:
+          type: string
+          format: uuid
+          title: Matter Id
+        court_case_id:
+          type: string
+          format: uuid
+          title: Court Case Id
+        source_ref:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Source Ref
+        supersedes_ref:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Supersedes Ref
+        observed_source:
+          $ref: '#/components/schemas/ObservedSource'
+        assertions:
+          $ref: '#/components/schemas/HumanSourceAssertions'
+        change_reason:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Change Reason
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - matter_id
+      - court_case_id
+      - source_ref
+      - observed_source
+      - assertions
+      - change_reason
+      title: SourceContextCreateRequest
+    SourceContextReceipt:
+      properties:
+        source_context_ref:
+          type: string
+          format: uuid
+          title: Source Context Ref
+        receipt_ref:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Receipt Ref
+        content_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Content Digest
+        revision:
+          type: integer
+          minimum: 1.0
+          title: Revision
+        recorded_at:
+          type: string
+          format: date-time
+          title: Recorded At
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
+      type: object
+      required:
+      - source_context_ref
+      - receipt_ref
+      - content_digest
+      - revision
+      - recorded_at
+      title: SourceContextReceipt
+    SourceInspectionRequest:
+      properties:
+        root_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Root Id
+        source_ref:
+          type: string
+          maxLength: 2048
+          minLength: 1
+          title: Source Ref
+        key:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Key
+        expected_byte_length:
+          type: integer
+          minimum: 0.0
+          title: Expected Byte Length
+        expected_etag:
+          anyOf:
+          - type: string
+            maxLength: 512
+            minLength: 1
+          - type: 'null'
+          title: Expected Etag
+        expected_provider_version_id:
+          anyOf:
+          - type: string
+            maxLength: 512
+            minLength: 1
+          - type: 'null'
+          title: Expected Provider Version Id
+      additionalProperties: false
+      type: object
+      required:
+      - root_id
+      - source_ref
+      - key
+      - expected_byte_length
+      title: SourceInspectionRequest
+    SourceInspectionResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        root_id:
+          type: string
+          title: Root Id
+        active_root_id:
+          type: string
+          title: Active Root Id
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
+        source_location:
+          type: string
+          title: Source Location
+          default: r2
+        bucket:
+          type: string
+          title: Bucket
+        key:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Key
+        source_ref:
+          type: string
+          title: Source Ref
+        name:
+          type: string
+          title: Name
+        byte_length:
+          type: integer
+          minimum: 0.0
+          title: Byte Length
+        etag:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Etag
+        last_modified:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Modified
+        provider_version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Version Id
+        content_type:
+          type: string
+          title: Content Type
+        preview_text:
+          type: string
+          title: Preview Text
+          default: ''
+        preview_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Preview Url
+        parser_preflight:
+          $ref: '#/components/schemas/ParserPreflight'
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Sha256
+        digest_status:
+          type: string
+          const: preview_only
+          title: Digest Status
+          default: preview_only
+        preview_kind:
+          type: string
+          enum:
+          - pdf
+          - text
+          - image
+          - unsupported
+          title: Preview Kind
+      additionalProperties: false
+      type: object
+      required:
+      - source
+      - root_id
+      - active_root_id
+      - bucket
+      - key
+      - source_ref
+      - name
+      - byte_length
+      - etag
+      - content_type
+      - parser_preflight
+      - sha256
+      - preview_kind
+      title: SourceInspectionResponse
+      description: Return the explicit small-source checksum and its preview, outside custody.
+    SourcePreviewResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        root_id:
+          type: string
+          title: Root Id
+        active_root_id:
+          type: string
+          title: Active Root Id
+        matter_mode:
+          type: string
+          const: LIVE
+          title: Matter Mode
+          default: LIVE
+        source_location:
+          type: string
+          title: Source Location
+          default: r2
+        bucket:
+          type: string
+          title: Bucket
+        key:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Key
+        source_ref:
+          type: string
+          title: Source Ref
+        name:
+          type: string
+          title: Name
+        byte_length:
+          type: integer
+          minimum: 0.0
+          title: Byte Length
+        etag:
+          type: string
+          maxLength: 512
+          minLength: 1
+          title: Etag
+        last_modified:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Modified
+        provider_version_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Version Id
+        content_type:
+          type: string
+          title: Content Type
+        preview_text:
+          type: string
+          title: Preview Text
+          default: ''
+        preview_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Preview Url
+        parser_preflight:
+          $ref: '#/components/schemas/ParserPreflight'
+        sha256:
+          type: 'null'
+          title: Sha256
+        digest_status:
+          type: string
+          const: not_computed
+          title: Digest Status
+          default: not_computed
+        preview_kind:
+          type: string
+          enum:
+          - pdf
+          - text
+          - image
+          - audio
+          - video
+          - unsupported
+          title: Preview Kind
+      additionalProperties: false
+      type: object
+      required:
+      - source
+      - root_id
+      - active_root_id
+      - bucket
+      - key
+      - source_ref
+      - name
+      - byte_length
+      - etag
+      - content_type
+      - parser_preflight
+      - preview_kind
+      title: SourcePreviewResponse
+      description: Describe a selected file without claiming to have read or hashed its bytes.
     ValidationError:
       properties:
         loc:
