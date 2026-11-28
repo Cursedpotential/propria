@@ -186,7 +186,10 @@ def prepare_unit_projection(
         "unit_slug", "boundary", "category", "package_format", "decision_ref", "identity_ref"
     }
     if studio:
-        metadata_fields.update({"publication_receipt_id", "relocation_receipt_id"})
+        metadata_fields.update({
+            "container_id", "membership_revision_id", "placement_plan_digest",
+            "publication_receipt_id", "relocation_receipt_id",
+        })
     if set(incoming_metadata) - metadata_fields:
         raise UnitProjectionError("unrecognized authoritative unit metadata")
     unit_metadata: dict[str, str] = {}
