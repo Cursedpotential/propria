@@ -74,8 +74,7 @@ Use `scripts/docstore/sq.py` for Docstore store (`surreal-docs`, namespace `prob
 - `docs/REPO_STRUCTURE.md` — where every kind of file goes
 - `docs/CONVENTIONS.md` — coding style, tool contract, docstring standards
 - `docs/COORDINATION.md` — multi-chat lane ownership + live TODO ledger
-- `docs/DECISION_LOG.md` — running append-only decision log
-- `docs/adr/` — Architecture Decision Records
+- [Current architecture decisions](../../../docs/decisions/README.md) — scoped governing direction and task routing.
 
 ## Commit Attribution
 

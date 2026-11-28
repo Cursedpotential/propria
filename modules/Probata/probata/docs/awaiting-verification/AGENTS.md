@@ -30,7 +30,7 @@ You must be a **different** agent than the author. Check the claim against the *
 running system**, not against the document's own narrative. A document asserting `STATUS: PASS` is
 the thing under test — it is not proof of itself.
 
-Record the outcome, and record the ruling in `docs/DECISION_LOG.md` in the same change (**D-096**).
+Record the outcome and any new owner ruling in the current Propria decision register and scoped Stele task.
 
 ### If you are the authoring agent
 

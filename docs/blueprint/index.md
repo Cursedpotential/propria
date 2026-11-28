@@ -4,7 +4,7 @@
 
 Follow the [root agent guide](../../AGENTS.md), relevant shared specification, then the owning module's AGENTS.md and exact local contract. Load deeper dependencies only when needed. The original work-product and graph contracts remain governing for applicable processing until their precise replacements are reconciled.
 
-- [Current decisions](../decisions/) — dated decisions and supersession.
+- [Current decisions](../decisions/README.md) — dated decisions and supersession.
 - [Active planning](../planning/) — plans and retained contract sources, not competing authority.
 - [Archive navigation](../archive/index.md) — preserved historical material and audit manifest; not automatic context.
 - [Stele TASK-11](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-11) — ongoing consolidation and implementation backlog.

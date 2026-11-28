@@ -29,6 +29,8 @@ Each module owns its local specifications, contracts, schemas, migrations and ru
 
 ## Current decision and assignment sources
 
+- [Current architecture decision register](../decisions/README.md) — active ADR entry point; historical decision bodies are audit-only.
+
 - [Documentation ADR](../decisions/2026-11-27-documentation-structure-and-terminology.md) — accepted structure, standard terminology and progressive disclosure.
 - [Holdings decision](../decisions/2026-11-27-holdings-storage-boundaries.md) — current external inventory/storage boundary.
 - [Stele task TASK-11](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-11) — current consolidation, dependencies, implementation backlog and review status; [KNOW-14](https://app.stele-ai.dev/p/propria-bhian/nodes/KNOW-14) — PostgreSQL operational state vs Platform index.

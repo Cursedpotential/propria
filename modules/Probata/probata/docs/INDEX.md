@@ -15,7 +15,7 @@
 | Workbench UI | [Workbench guide](../modules/workbench/AGENTS.md), narrower web/component guides |
 | SQL/migrations | [SQL guide](../sql/AGENTS.md); preserve applied history |
 | Conventions and structure | [CONVENTIONS.md](CONVENTIONS.md), [REPO_STRUCTURE.md](REPO_STRUCTURE.md) — later shared rules prevail |
-| Decisions and current tasks | [DECISION_LOG.md](DECISION_LOG.md), [ADR history](adr/README.md), [Stele TASK-11](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-11) |
+| Decisions and current tasks | [Current architecture decisions](../../../../docs/decisions/README.md), [Stele TASK-11](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-11) |
 
 PostgreSQL owns operational processing state and receipts; Temporal owns workflow history. SurrealDB owns the adopted-source index and scoped Reference/Brain/Analysis data. Detailed Evidence design is deferred. Do not adopt old Portkey, Neo4j, Unity or other superseded platform topology from dated documents. Actual deployment and exact schema bindings require source/live verification.
 
