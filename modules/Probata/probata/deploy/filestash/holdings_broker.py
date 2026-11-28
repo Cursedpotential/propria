@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 from direct_providers import B2Root, DriveRoot
+from provider_credentials import credential, dav_login_key
 
 from holdings_access import (
     AccessError,
@@ -52,21 +53,21 @@ class ProviderBroker:
         if (
             not self.bindings or len(self.bindings) != len(config["roots"])
             or any(root.provider not in {"b2", "gdrive"} for root in self.bindings)
+            or len({dav_login_key(item) for item in self.bindings.values()}) != len(self.bindings)
         ):
             raise ValueError("Invalid root bindings")
         self.secrets_dir = secrets_dir
         self.drive_roots = {
-            root: DriveRoot(self._secret("gdrive-native.json"), item["folder_id"])
+            root: DriveRoot(credential(secrets_dir, item), item["folder_id"])
             for root, item in self.bindings.items() if root.provider == "gdrive"
         }
-
-    def _secret(self, filename):
-        return json.loads((self.secrets_dir / filename).read_text(encoding="utf-8"))
 
     def _provider(self, root):
         if root.provider == "gdrive":
             return self.drive_roots[root]
-        return B2Root(self._secret("b2-native.json"), root.account, self.bindings[root]["locator_prefix"])
+        binding = self.bindings[root]
+        return B2Root(credential(self.secrets_dir, binding), binding.get("bucket", root.account),
+                      binding["locator_prefix"])
 
     def listing(self, payload):
         root = _root(payload)
@@ -90,7 +91,7 @@ class ProviderBroker:
         if any(not isinstance(v, str) or not NATIVE_ID.fullmatch(v) for v in (native_id, version)):
             raise AccessError("ambiguous_identity")
         key_prefix = binding["locator_prefix"]
-        if not isinstance(locator, str) or not key_prefix or not locator.startswith(key_prefix):
+        if not isinstance(locator, str) or not locator.startswith(key_prefix):
             raise AccessError("not_found")
         relative_path = _segments(locator.removeprefix(key_prefix).split("/"))
         provider = self._provider(root)

@@ -8,9 +8,10 @@ from urllib.parse import urlencode
 
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
-from google.oauth2.service_account import Credentials
+from google.oauth2 import credentials, service_account
 
 from holdings_access import AccessError, _open, open_b2_version, open_drive_revision
+from provider_credentials import DRIVE_SCOPE
 
 
 DRIVE_API = "https://www.googleapis.com/drive/v3/files"
@@ -44,7 +45,7 @@ class B2Root:
         scope = api["allowed"]
         if (
             set(scope["capabilities"]) != {"listFiles", "readFiles"}
-            or scope["namePrefix"] != prefix
+            or (scope["namePrefix"] or "") != prefix
             or [(b["id"], b["name"]) for b in scope["buckets"]] != [(self.bucket, account)]
         ):
             raise AccessError("forbidden")
@@ -79,12 +80,15 @@ class B2Root:
 
 class DriveRoot:
     def __init__(self, secret, folder_id):
-        if secret.get("token_uri") != "https://oauth2.googleapis.com/token":
-            raise AccessError("forbidden")
         self.folder_id = folder_id
-        self.credentials = Credentials.from_service_account_info(
-            secret, scopes=("https://www.googleapis.com/auth/drive.readonly",),
-        )
+        if secret["type"] == "authorized_user":
+            self.credentials = credentials.Credentials.from_authorized_user_info(
+                secret, scopes=[DRIVE_SCOPE],
+            )
+        else:
+            self.credentials = service_account.Credentials.from_service_account_info(
+                secret, scopes=[DRIVE_SCOPE],
+            )
         self._lock = Lock()
 
     def _access_token(self):
@@ -94,6 +98,9 @@ class DriveRoot:
                     self.credentials.refresh(Request())
                 except GoogleAuthError:
                     raise AccessError("unavailable") from None
+            granted = getattr(self.credentials, "granted_scopes", None)
+            if granted and set(granted) != {DRIVE_SCOPE}:
+                raise AccessError("forbidden")
             return self.credentials.token
 
     def _children(self, folder):

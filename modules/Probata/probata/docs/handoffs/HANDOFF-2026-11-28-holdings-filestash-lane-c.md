@@ -1,5 +1,37 @@
 # Holdings Filestash access — 2026-11-28
 
+## Owner-approved production scope
+
+The owner requested actual holdings and selected both cataloged Google Drive
+accounts, `salemnet` and `salemnma`. TASK-68 was reopened. The production scope
+uses the existing B2 `salem-data` source and the two selected Drives. Keep
+production grants on the owner's existing Filestash and Holdings MCP identity.
+The previous managed release below applies to the two retained test packages.
+
+Live read-only DuckLake inventory returned one historical B2 observation whose
+copy quality is `scrambled`, 101 historical `salemnet` rows, six historical
+`salemnma` rows, and six test observations. All 107 historical Drive rows lack
+a native file ID. Lane A confirmed that the existing importer and index can
+register new exact production observations without changing historical rows.
+Lane D verified native Filestash MCP with the existing test presets at
+`680e870ab` and owns its managed ingress and production preset changes.
+
+The two installed B2 integrations can read and write the bucket and cannot
+issue application keys. The managed broker's existing read-only key applies
+only to the test prefix. The two installed Drive OAuth registrations already
+exist, with writable credentials. The `salemnet` session requires sign-in,
+and the `salemnma` session responds. Production access needs a new bucket-scoped
+read-only key and separate OAuth grants with `drive.readonly` for both Drives.
+
+Candidate broker source supports separate credentials and DAV identities for
+each registered root, physical B2 bucket mapping, bucket-wide read-only
+credentials, and read-only Drive OAuth with exact version checks. The source
+passed the existing live B2 and Drive listings, pinned 256-byte range
+reads, and the DAV identity check against the fixture providers on the
+VPS. Production credential verification, native observation registration,
+managed preset activation, and exact production search-to-open verification
+remain pending.
+
 ## Owner correction and permanent replacement
 
 The owner rejected OpenList-backed browsing and temporary arrangements as

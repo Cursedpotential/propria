@@ -24,6 +24,15 @@ provider with read-only permissions. Configure the storage connections
 from Filestash's trusted user session. Keep the WebDAV passwords and
 provider credentials in the managed services.
 
+For additional roots, give each registry entry a unique `dav_login`
+matching an entry in `filestash-dav-users.json`. Set `credential_file`
+to the exact mounted JSON filename for that root. If a B2 catalog account
+is an alias, set `bucket` to the physical bucket name. A bucket-root
+binding uses an empty `locator_prefix` and a bucket-scoped key with only
+`listFiles` and `readFiles`. Drive supports a scoped service account or a
+separate `authorized_user` credential with Google’s `drive.readonly` scope.
+Bind the OAuth credential to the verified native Drive root folder ID.
+
 ## Search, browse and exact opens
 
 - `POST /browse` accepts `provider`, `account`, `root` and optional
