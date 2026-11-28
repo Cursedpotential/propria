@@ -1,16 +1,7 @@
 # Container Studio — agent entry point
 
-Read [Consignatio's guide](../AGENTS.md) and the [shared specification index](../../../docs/specifications/00_START_HERE.md). Load PRP-002 for adoption and processing boundaries, PRP-003 for identity and storage, and PRP-005 for acceptance only as needed.
+Read [Consignatio](../AGENTS.md), then the [adoption and placement contract](docs/contracts/adoption-and-placement.md). Load shared PRP-002/003/005 only for relevant scope.
 
-## Scope
+Own bounded detection and preview, deterministic container identity, revisioned membership, explicit owner adoption and one approved placement. Preserve whole files/dependency sets, original names/paths and occurrence/version pins. Do not extract message bodies or chunks at discovery, split originals, or schedule processing merely on adoption. Use Holdings for external inventory/access, existing shared Platform API and existing Go/Temporal processing.
 
-Own candidate detection, bounded previews, container/package membership, approved adoption and placement. Preserve intact dependent files and source occurrences. A candidate is not an approved container or package. Reuse one deterministic container identity, shared Holdings discovery and existing Go/Temporal workflow. No unsolicited extraction, hidden file copy or mandatory record hash.
-
-## Discover the next layer
-
-- [Local architecture](docs/ARCHITECTURE.md) — read the relevant contract; reconcile dated proposals against newer owner decisions.
-- `src/propria_containerkit/` — actual domain implementation; consult exact manifest, placement and queue contracts.
-- `schema/`, `schemas/` — inspect applicable executable definitions; do not relocate or apply migrations merely because docs changed.
-- `web/` and `tests/` — only for the affected UI or verification scope.
-
-TASK-20 tracks contract reconciliation. Use Stele for task ownership and Engram for owner decisions. Run builds/tests on the existing VPS devbox. Do not traverse archives as current instructions.
+Discover exact membership/manifest/placement/detector source under src/propria_containerkit; read applicable schema, web and tests only when needed. Use current executable definitions, not a separate schema. Preserve worker/browser authorization, approval/digest and idempotency. Test on VPS; coordinate TASK-20/19/27 and Holdings lanes. Archives are audit-only.

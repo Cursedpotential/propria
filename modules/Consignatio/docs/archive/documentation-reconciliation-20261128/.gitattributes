@@ -1,0 +1,2 @@
+# Preserve original snapshot bytes.
+* -text -filter -ident !working-tree-encoding !eol
