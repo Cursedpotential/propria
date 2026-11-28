@@ -63,6 +63,8 @@ services:
       - "100.91.190.107:8315:8315"  # Private Tailnet ingress for Filestash.
     volumes:
       - /data/probata/config/holdings-provider-broker/config.direct.json:/app/provider-broker.json:ro
-      - /data/probata/secrets/holdings/provider-readonly:/run/secrets/provider-readonly:ro
+      - /data/probata/secrets/holdings/provider-readonly/b2-native.json:/run/secrets/provider-readonly/b2-native.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-native.json:/run/secrets/provider-readonly/gdrive-native.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/filestash-dav-users.json:/run/secrets/provider-readonly/filestash-dav-users.json:ro
       - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
     mem_limit: 128m
