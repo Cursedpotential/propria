@@ -1,0 +1,4 @@
+# Unified diff context has a leading space before upstream Rust tabs.
+*.patch text eol=lf -whitespace
+*.sha256 text eol=lf
+upstream-revision text eol=lf

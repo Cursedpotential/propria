@@ -1,0 +1,111 @@
+diff --git a/core/src/ops/volumes/add_cloud/action.rs b/core/src/ops/volumes/add_cloud/action.rs
+--- a/core/src/ops/volumes/add_cloud/action.rs
++++ b/core/src/ops/volumes/add_cloud/action.rs
+@@ -33,10 +33,11 @@
+ 		endpoint: Option<String>,
+ 	},
+ 	/// Google Drive with OAuth 2.0 credentials.
+-	/// Requires both access_token and refresh_token for automatic token renewal.
+-	GoogleDrive {
+-		root: Option<String>,
+-		access_token: String,
++	/// Persistent mounts use a refresh token and OAuth client credentials.
++	GoogleDrive {
++		root: Option<String>,
++		#[serde(default)]
++		access_token: String,
+ 		refresh_token: String,
+ 		client_id: String,
+ 		client_secret: String,
+@@ -154,12 +155,7 @@
+ 				client_id,
+ 				client_secret,
+ 			} => {
+-				// Validate required OAuth credentials for Google Drive
+-				if access_token.trim().is_empty() {
+-					return Err(ActionError::InvalidInput(
+-						"Google Drive requires a valid access_token".to_string(),
+-					));
+-				}
++				// A saved mount must renew its credentials after restart.
+ 				if refresh_token.trim().is_empty() {
+ 					return Err(ActionError::InvalidInput(
+ 						"Google Drive requires a valid refresh_token".to_string(),
+@@ -192,8 +188,8 @@
+ 				})?;
+ 
+ 				let credential = CloudCredential::new_oauth(
+-					CloudServiceType::GoogleDrive,
+-					access_token.clone(),
++					CloudServiceType::GoogleDrive,
++					String::new(),
+ 					refresh_token.clone(),
+ 					client_id.clone(),
+ 					client_secret.clone(),
+diff --git a/core/src/volume/backend/cloud.rs b/core/src/volume/backend/cloud.rs
+--- a/core/src/volume/backend/cloud.rs
++++ b/core/src/volume/backend/cloud.rs
+@@ -95,11 +95,31 @@
+ 		client_secret: impl AsRef<str>,
+ 		root: Option<String>,
+ 	) -> Result<Self, VolumeError> {
+-		let mut builder = opendal::services::Gdrive::default()
+-			.access_token(access_token.as_ref())
+-			.refresh_token(refresh_token.as_ref())
+-			.client_id(client_id.as_ref())
+-			.client_secret(client_secret.as_ref());
++		let access_token = access_token.as_ref();
++		let refresh_token = refresh_token.as_ref();
++		let client_id = client_id.as_ref();
++		let client_secret = client_secret.as_ref();
++
++		// OpenDAL accepts one token mode. Prefer renewable credentials even
++		// when a previously saved mount also contains a cached access token.
++		let builder = opendal::services::Gdrive::default();
++		let mut builder = if !refresh_token.trim().is_empty() {
++			if client_id.trim().is_empty() || client_secret.trim().is_empty() {
++				return Err(VolumeError::Platform(
++					"Google Drive refresh mode requires both OAuth client credentials".to_string(),
++				));
++			}
++			builder
++				.refresh_token(refresh_token)
++				.client_id(client_id)
++				.client_secret(client_secret)
++		} else if !access_token.trim().is_empty() {
++			builder.access_token(access_token)
++		} else {
++			return Err(VolumeError::Platform(
++				"Google Drive requires an OAuth token".to_string(),
++			));
++		};
+ 
+ 		if let Some(r) = &root {
+ 			builder = builder.root(r);
+diff --git a/core/src/volume/manager.rs b/core/src/volume/manager.rs
+--- a/core/src/volume/manager.rs
++++ b/core/src/volume/manager.rs
+@@ -273,12 +273,17 @@
+ 									client_secret,
+ 								} = &credential.data
+ 								{
+-									crate::volume::CloudBackend::new_google_drive(
+-										access_token,
+-										refresh_token,
+-										client_id,
+-										client_secret,
+-										Some(cloud_identifier.clone()),
++									// The default display identifier "root" is not a Drive folder.
++									let root = match cloud_config.as_ref().and_then(|c| c.get("root")) {
++										Some(root) => root.as_str().map(str::to_owned),
++										None => (cloud_identifier != "root").then(|| cloud_identifier.clone()),
++									};
++									crate::volume::CloudBackend::new_google_drive(
++										access_token,
++										refresh_token,
++										client_id,
++										client_secret,
++										root,
+ 									).await
+ 								} else {
+ 									warn!("Invalid credential type for Google Drive volume {}", fingerprint.0);
