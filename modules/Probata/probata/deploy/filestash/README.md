@@ -21,7 +21,8 @@ Holdings API/MCP serves document-body search through the shared index.
   Drive backend later. The existing refresh-token flow is for OpenList and
   the native media client.
 - Bind each brokered session to the authenticated principal and registered
-  `(provider, account, root)` tuple. Use storage-side read-only permissions and
+  `(provider, account, root)` tuple with the catalog's `b2` or `gdrive`
+  provider key. Use storage-side read-only permissions and
   a scoped login root. Recompute the allowed root set for each Holdings
   request. The broker can call `connect` with the registered gateway origin,
   absolute backend root and managed provider credentials.

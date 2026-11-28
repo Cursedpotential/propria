@@ -91,7 +91,7 @@ def connect(
     params = {"path": path, "username": username, "password": password}
     if root.provider == "b2" and dav_url is None:
         params["type"] = "backblaze"
-    elif root.provider == "drive" and dav_url:
+    elif root.provider == "gdrive" and dav_url:
         params.update({"type": "webdav", "url": dav_url})
     else:
         raise AccessError("unsupported_capability")
