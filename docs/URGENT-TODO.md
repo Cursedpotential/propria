@@ -1,6 +1,7 @@
 # Urgent Propria follow-ups
 
-- [ ] Coolify Write. Use the legacy `coolify-write` plugin as the reference for its connector and CLI skill. Verify the hosted write workflow uses the appropriate credentials.
+- [x] Coolify Write hosted CLI. Updated the legacy package, loaded its hosted skill through ContextForge, and verified a reversible application-description write with the runtime credential.
+- [ ] Coolify in ChatGPT. Resolve the old Coolify RW connection's internal error and verify the new hosted CLI tools in that harness.
 - [ ] MemSearch. Restore a working hosted connection and verify a real search.
 - [ ] Search MCP. Incorporate `claude-context` into Search.
 - [ ] SurrealDB, PostgreSQL, and Tailscale MCP access. Review a shared storage discovery entry point with separately scoped database providers.
