@@ -68,6 +68,68 @@
         "required": ["occurrence_id"],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "holdings-plan-migration",
+      "operation": "plan_migration",
+      "description": "Preview exact cataloged package reuse, copy proposals and conflicts between two observed packages. Requires a pinned member of each package. The plan carries no transfer authority.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+              "observation_id": {"type": "string", "minLength": 1, "maxLength": 1024}
+            },
+            "required": ["occurrence_id", "observation_id"],
+            "additionalProperties": false
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+              "observation_id": {"type": "string", "minLength": 1, "maxLength": 1024}
+            },
+            "required": ["occurrence_id", "observation_id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["source", "destination"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-browse",
+      "operation": "browse",
+      "description": "List a directory relative to an authorized registered provider root.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "account": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "root": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "directory": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1024}, "maxItems": 32}
+        },
+        "required": ["provider", "account", "root"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-read",
+      "operation": "read",
+      "description": "Read up to 64 KiB at a specified offset from an exact native observation. Returns base64 bytes, the verified source version and range SHA-256.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "observation_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "offset": {"type": "integer", "minimum": 0},
+          "length": {"type": "integer", "minimum": 1, "maximum": 65536}
+        },
+        "required": ["occurrence_id", "observation_id", "offset", "length"],
+        "additionalProperties": false
+      }
     }
   ]
 }

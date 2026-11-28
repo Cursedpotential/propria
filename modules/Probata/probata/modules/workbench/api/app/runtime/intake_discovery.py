@@ -1,7 +1,9 @@
 """Read-only Intake discovery endpoints. Byline: Codex · 2026-09-20."""
+import base64
+import hashlib
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -20,6 +22,52 @@ from app.service import holdings_search, search_core, search_scopes
 from app.service.intake_discovery import capabilities
 
 router = APIRouter(prefix="/api/intake/discovery", tags=["intake-discovery"])
+
+
+class HoldingsBrowseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: str = Field(min_length=1, max_length=1024)
+    account: str = Field(min_length=1, max_length=1024)
+    root: str = Field(min_length=1, max_length=1024)
+    directory: list[str] = Field(default_factory=list, max_length=32)
+
+
+class HoldingsReadRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    occurrence_id: str = Field(min_length=1, max_length=1024)
+    observation_id: str = Field(min_length=1, max_length=1024)
+    offset: int = Field(ge=0, lt=2**64)
+    length: int = Field(ge=1, le=65536)
+
+
+@router.post("/holdings/browse")
+async def holdings_browse_endpoint(request: Request, body: HoldingsBrowseRequest):
+    try:
+        return await holdings_search.request_operation(
+            "browse", subject=getattr(request.state, "subject_uid", ""), payload=body.model_dump(),
+        )
+    except holdings_search.HoldingsSearchError as error:
+        raise HTTPException(error.status, {"code": error.code}) from None
+
+
+@router.post("/holdings/read")
+async def holdings_read_endpoint(request: Request, body: HoldingsReadRequest):
+    try:
+        payload = await holdings_search.request_operation(
+            "read", subject=getattr(request.state, "subject_uid", ""), payload=body.model_dump(),
+        )
+        selected = holdings_search.ReadRange.model_validate(payload)
+        data = base64.b64decode(selected.data, validate=True)
+        if len(data) != selected.content_length or hashlib.sha256(data).hexdigest() != selected.range_sha256:
+            raise ValueError("Range media integrity check failed")
+    except holdings_search.HoldingsSearchError as error:
+        raise HTTPException(error.status, {"code": error.code}) from None
+    except ValueError:
+        raise HTTPException(502, {"code": "holdings_upstream_error"}) from None
+    return Response(data, status_code=206, media_type="application/octet-stream", headers={
+        "Content-Range": selected.content_range, "Cache-Control": "no-store", "Content-Disposition": "attachment",
+        "X-Content-Type-Options": "nosniff", "X-Holdings-Range-Sha256": selected.range_sha256,
+    })
 
 
 class UnitLookupRequest(BaseModel):

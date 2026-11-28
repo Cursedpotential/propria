@@ -7,13 +7,16 @@ from pathlib import Path
 from socket import timeout as SocketTimeout
 
 
-SEARCH_PATH = "/v1/holdings/search"
-GATEWAY_OPERATIONS = frozenset({"search", "metadata", "copies", "history", "duplicates"})
+WORKBENCH_PREFIX = "/v1/holdings/"
+WORKBENCH_OPERATIONS = frozenset({"search", "browse", "read"})
+GATEWAY_OPERATIONS = WORKBENCH_OPERATIONS | {"metadata", "copies", "history", "duplicates", "plan_migration"}
 GATEWAY_PREFIX = "/v1/holdings/gateway/"
 MAX_REQUEST_BYTES = 64 * 1024
 LOG = logging.getLogger(__name__)
 ERROR_STATUS = {"unavailable": 503, "incomplete_index": 503, "not_found": 404, "stale_version": 409,
-                "stale_cursor": 409, "invalid_query": 422, "conflict": 409}
+                "stale_cursor": 409, "invalid_query": 422, "invalid_package": 422, "conflict": 409,
+                "forbidden": 403, "invalid_range": 416, "unsupported_capability": 501,
+                "ambiguous_identity": 409}
 
 
 class SearchError(RuntimeError):
@@ -62,6 +65,33 @@ def _search_request(body):
 def _catalog_request(operation, body):
     if operation == "search":
         return _search_request(body)
+    if operation == "browse":
+        if not {"provider", "account", "root"} <= body.keys() <= {"provider", "account", "root", "directory"}:
+            raise ValueError("invalid browse fields")
+        directory = body.get("directory", [])
+        if not isinstance(directory, list) or len(directory) > 32 or any(
+            not isinstance(part, str) or not 1 <= len(part) <= 1024 for part in directory
+        ) or any(not isinstance(body[key], str) or not 1 <= len(body[key]) <= 1024 for key in ("provider", "account", "root")):
+            raise ValueError("invalid browse scope")
+        return {**body, "directory": directory}
+    if operation == "read":
+        if (
+            set(body) != {"occurrence_id", "observation_id", "offset", "length"}
+            or any(not isinstance(body[key], str) or not 1 <= len(body[key]) <= 1024
+                   for key in ("occurrence_id", "observation_id"))
+            or type(body["offset"]) is not int or not 0 <= body["offset"] < 2**64
+            or type(body["length"]) is not int or not 1 <= body["length"] <= 65536
+        ):
+            raise ValueError("invalid range request")
+        return body
+    if operation == "plan_migration":
+        if set(body) != {"source", "destination"} or any(
+            not isinstance(ref, dict) or set(ref) != {"occurrence_id", "observation_id"}
+            or any(not isinstance(value, str) or not 1 <= len(value) <= 1024 for value in ref.values())
+            for ref in body.values()
+        ):
+            raise ValueError("invalid package anchor")
+        return body
     permitted = {"occurrence_id", "observation_id"} if operation == "metadata" else {"occurrence_id"}
     if "occurrence_id" not in body or not body.keys() <= permitted or any(
         not isinstance(value, str) or not 1 <= len(value) <= 1024 for value in body.values()

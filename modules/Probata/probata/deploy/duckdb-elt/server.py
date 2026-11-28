@@ -21,7 +21,8 @@ from pathlib import Path
 
 import duckdb
 
-from holdings_http import GATEWAY_OPERATIONS, GATEWAY_PREFIX, SEARCH_PATH, SearchError, serve_holdings
+from holdings_http import (GATEWAY_OPERATIONS, GATEWAY_PREFIX, WORKBENCH_OPERATIONS, WORKBENCH_PREFIX,
+                           SearchError, serve_holdings)
 
 ROOT = Path(os.environ.get("DUCKDB_ELT_ROOT", "/data/duckdb-elt"))
 TEMPLATES = json.loads(Path(__file__).with_name("templates.json").read_text())
@@ -177,11 +178,23 @@ def holdings_lookup(operation, *, authorized_roots, **request):
     from holdings import HoldingsError
 
     try:
+        if operation == "browse":
+            from holdings_provider import browse
+
+            return browse(authorized_roots, **request)
         catalog = holdings_catalog()
         if operation == "search":
             page = catalog.search(roots=authorized_roots, **request)
             return {"items": page["hits"], "next_cursor": page["next_cursor"],
                     "coverage": page["coverage"], "generation": page["generation"]}
+        if operation == "plan_migration":
+            from holdings_plan import plan_migration
+
+            return plan_migration(catalog, roots=authorized_roots, **request)
+        if operation == "read":
+            from holdings_provider import read
+
+            return read(catalog, authorized_roots, **request)
         return getattr(catalog, operation)(roots=authorized_roots, **request)
     except HoldingsError as error:
         raise SearchError(error.code) from None
@@ -230,8 +243,10 @@ class Handler(BaseHTTPRequestHandler):
         the bytes received. Effects: isolated scratch source copy (disk is the only bound);
         no normalization, source mutation, model calls or sidecar output publication.
         """
-        if self.path == SEARCH_PATH and HOLDINGS_WORKBENCH_TOKEN_FILE and HOLDINGS_ROOT_GRANTS_FILE:
-            serve_holdings(self, operation="search", token_file=HOLDINGS_WORKBENCH_TOKEN_FILE,
+        workbench_operation = self.path.removeprefix(WORKBENCH_PREFIX)
+        if (self.path.startswith(WORKBENCH_PREFIX) and workbench_operation in WORKBENCH_OPERATIONS
+                and HOLDINGS_WORKBENCH_TOKEN_FILE and HOLDINGS_ROOT_GRANTS_FILE):
+            serve_holdings(self, operation=workbench_operation, token_file=HOLDINGS_WORKBENCH_TOKEN_FILE,
                            grants_file=HOLDINGS_ROOT_GRANTS_FILE, lookup=holdings_lookup)
             return
         holdings_operation = self.path.removeprefix(GATEWAY_PREFIX)

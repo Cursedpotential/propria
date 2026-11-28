@@ -26,12 +26,14 @@ services:
       HOLDINGS_METADATA_SCHEMA: ${HOLDINGS_METADATA_SCHEMA:-}
       HOLDINGS_DATA_PATH: ${HOLDINGS_DATA_PATH:-}
       HOLDINGS_INDEX_PATH: ${HOLDINGS_INDEX_PATH:-}
+      HOLDINGS_PROVIDER_BROKER_URL: ${HOLDINGS_PROVIDER_BROKER_URL:-}
+      HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: ${HOLDINGS_PROVIDER_BROKER_TOKEN_FILE:-}
       COPY_QUALITY_REGISTRY_FILE: ${HOLDINGS_COPY_QUALITY_REGISTRY_FILE:-}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
-      - /data/probata/secrets/holdings:/run/secrets/holdings:ro
+      - /data/probata/secrets/holdings/catalog:/run/secrets/holdings:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
@@ -40,3 +42,22 @@ services:
       timeout: 5s
       retries: 3
       start_period: 45s
+
+  holdings-provider-broker:
+    build:
+      context: ../filestash
+      dockerfile: Dockerfile.broker
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      HOLDINGS_PROVIDER_BIND: 0.0.0.0
+      HOLDINGS_PROVIDER_PORT: 8314
+      HOLDINGS_PROVIDER_CONFIG: /app/provider-broker.json
+      HOLDINGS_PROVIDER_SECRET_DIR: /run/secrets/provider-readonly
+      HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: /run/secrets/holdings/provider-broker-token
+    volumes:
+      - /data/probata/config/holdings-provider-broker/config.json:/app/provider-broker.json:ro
+      - /data/probata/secrets/holdings/provider-readonly:/run/secrets/provider-readonly:ro
+      - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
+    mem_limit: 128m

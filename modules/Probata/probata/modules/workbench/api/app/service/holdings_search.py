@@ -1,10 +1,10 @@
-"""Authenticated Workbench caller for Holdings external search."""
+"""Authenticated Workbench caller for Holdings."""
 
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import settings
 
@@ -48,28 +48,38 @@ class SearchPage(BaseModel):
     generation: str
 
 
+class ReadRange(BaseModel):
+    content_range: str = Field(pattern=r"^bytes [0-9]+-[0-9]+/[0-9]+$")
+    content_length: int = Field(ge=1, le=65536)
+    encoding: Literal["base64"]
+    data: str = Field(max_length=87384)
+    range_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 _SEARCH_MODES = {"names": "name", "vectors": "body", "both": "both"}
 _UPSTREAM_ERRORS = {
     (403, "forbidden"),
+    (404, "not_found"),
     (409, "stale_version"),
     (409, "stale_cursor"),
+    (416, "invalid_range"),
     (422, "invalid_query"),
+    (501, "unsupported_capability"),
     (503, "incomplete_index"),
     (503, "unavailable"),
 }
 
 
-async def search(
-    *, subject: str, query: str, kind: str, limit: int, quality: str, cursor: str | None
-) -> dict[str, Any]:
-    """Delegate scope resolution to Holdings using the trusted Workbench subject."""
+async def request_operation(operation: Literal["search", "browse", "read"], *, subject: str,
+                            payload: dict[str, Any]) -> Any:
+    """Delegate authorization to Holdings using the authenticated Workbench subject."""
     if not subject:
         raise HoldingsSearchError(401, "auth_required")
     if not settings.holdings_api_url or not settings.holdings_workbench_token_file:
         raise HoldingsSearchError(503, "unavailable")
     try:
         token = Path(settings.holdings_workbench_token_file).read_text(encoding="utf-8").strip()
-    except OSError as error:
+    except (OSError, UnicodeError) as error:
         raise HoldingsSearchError(503, "unavailable") from error
     if len(token) < 32:
         raise HoldingsSearchError(503, "unavailable")
@@ -77,10 +87,9 @@ async def search(
     try:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=False, trust_env=False) as client:
             response = await client.post(
-                f"{settings.holdings_api_url.rstrip('/')}/v1/holdings/search",
+                f"{settings.holdings_api_url.rstrip('/')}/v1/holdings/{operation}",
                 headers={"Authorization": f"Bearer {token}"},
-                json={"subject": subject, "query": query, "mode": _SEARCH_MODES[kind],
-                      "limit": limit, "quality": quality, "cursor": cursor},
+                json={**payload, "subject": subject},
             )
         if not response.is_success:
             detail = response.json()
@@ -88,10 +97,22 @@ async def search(
             if isinstance(code, str) and (response.status_code, code) in _UPSTREAM_ERRORS:
                 raise HoldingsSearchError(response.status_code, code)
             raise HoldingsSearchError(502, "holdings_upstream_error")
-        page = SearchPage.model_validate(response.json())
+        return response.json()
     except httpx.TimeoutException as error:
         raise HoldingsSearchError(504, "holdings_timeout") from error
     except (httpx.HTTPError, ValueError) as error:
+        raise HoldingsSearchError(502, "holdings_upstream_error") from error
+
+
+async def search(
+    *, subject: str, query: str, kind: str, limit: int, quality: str, cursor: str | None
+) -> dict[str, Any]:
+    payload = await request_operation("search", subject=subject, payload={
+        "query": query, "mode": _SEARCH_MODES[kind], "limit": limit, "quality": quality, "cursor": cursor,
+    })
+    try:
+        page = SearchPage.model_validate(payload)
+    except ValueError as error:
         raise HoldingsSearchError(502, "holdings_upstream_error") from error
 
     items = []
