@@ -6,24 +6,25 @@ The retired Keycloak and OAuth bridge paths stay retired.
 
 ## PIVOTED
 
-Use the existing Coolify MCP runtime, one read/write virtual server per hosted Surreal target, and the existing ContextForge and Logto. The IBM ContextForge reference now lives in the existing Dev Docs virtual server.
+The existing Coolify runtime serves both private Surreal transports. Each target has one team-restricted read/write connection in ContextForge. The IBM ContextForge reference lives in the existing Dev Docs virtual server.
 
 ## RULINGS
 
-The owner approved `tag:docker` for the three new private Tailscale services and authorized creating the database-level Editor credential and the Agent Memory read/write key. The two vendor credentials belong to the ContextForge upstreams. Human sign-in stays with the owner's Logto identity.
+The owner approved `tag:docker` for the three private Tailscale services, the database-level Editor, and the Agent Memory read/write key. Logto remains the owner sign-in. ContextForge uses separate vendor credentials for the two upstreams.
 
 ## UNCOMMITTED
 
-The local `E:\AI_Workspace\Projects\Propria` drive stopped responding during the session. The earlier local staging handoff was preserved. The short-route proxy file is staged on `ovh-app` at `/tmp/propria-surreal-wire.hr2V4tHI/propria-surreal-connectors.yaml`. No new application build was needed. The staged proxy file has not been installed.
+No uncommitted release files remain in the isolated release worktree. The original shared checkout was left in place with its existing changes and the matching release edits. The temporary Agent Memory proxy file was moved out of the live proxy directory and retained as a backup after the committed Compose routes loaded.
 
 ## BLOCKED ON OWNER
 
-Surreal Cloud's one-time device authorization is required to provision the approved vendor credentials. The first CLI session timed out after 600 seconds without approval. A fresh device authorization uses the same isolated CLI directory. Do not send any vendor token or password in chat.
+None for the requested read/write verification. The Agent Memory vendor returned HTTP 500 from its direct query path and a tool error from `recall`. `remember` and exact `inspect` both worked. An interactive `msalem85` sign-in was not part of the machine-identity proof.
 
-## Verified and remaining
+## Live evidence
 
-- Exact Tailscale services `surreal-cloud-db`, `surreal-agent-memory`, and `contextforge-docs-mcp` use `tag:docker`, TCP 443, and the approved `ovh-files` service host. All three HTTPS health endpoints returned 204 from the running ContextForge container.
-- Dev Docs retained its seven original tools and gained two IBM reference tools. An authenticated MCP search and exact-source read through `https://mcp.mitechconsult.com/dev-docs/mcp` returned the OAuth virtual-server documentation at `manage/sso/#mcp-and-ide-virtual-server-configuration`.
-- Created the OAuth-enabled, team-visible Surreal virtual servers `a23fe9af556c4f19841c67b55f2a7cf5` and `73e159b542594f47828a373a9c53bf39`. Their exact short-route Logto resources use `mcp:access`, linked to the existing Propria MCP access role whose sole member was verified as `msalem85`. No upstream Surreal credential was created and neither virtual server has its tool membership yet.
-- After Cloud authorization, use the official CLI in `/tmp/propria-surreal-wire.hr2V4tHI` on `ovh-app`. Scoped provisioning, ContextForge registration, and actual public read/write verification procedures are staged there. Verify the database Editor is scoped to `a-bridge2-far` `main/main`, and the Agent Memory service key only grants `memory:read` and `memory:write` for `rustic-panther`. Attach both team upstreams, apply the two short routes, then perform the actual operations and verify their exact records. Sign out the temporary Cloud CLI session after provisioning.
-- Existing Coolify runtime deploy receipt is [commit 07cec1fd](https://github.com/Cursedpotential/propria/commit/07cec1fd25ab0547b886e129f7003c0821024974). Coordination is in [Stele TASK-35](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-35) and Engram `conv_vwg745xc4mms409-TpoDc`.
+- Deployed [commit `c717ad677`](https://github.com/Cursedpotential/propria/commit/c717ad677cdbf5cc2a1d4c830568786832f47067) to the existing applications using manual Coolify deployments `zbrdotzh9d8hnwhmjqqsvj4g` (MCP runtime) and `r6msq2zuklsjobqjs5b0xds6` (ContextForge). Both reached finished at that commit. ContextForge was read back as healthy.
+- Hosted SurrealDB `a-bridge2-far` uses a dedicated `propria_contextforge` Editor at `main/main`. The transport signs that account in via the vendor WebSocket RPC and passes the short-lived database token to the vendor's native MCP. ContextForge virtual server `a23fe9af556c4f19841c67b55f2a7cf5` has 13 native tools. `surreal-cloud-db-query` created `mcp_deployment_receipt:propria_cf_cutover_20261128` in an isolated receipt table and returned the exact stored row on a separate SELECT. [Public MCP route](https://mcp.mitechconsult.com/surreal-cloud-db/mcp)
+- Agent Memory `rustic-panther` uses its own service principal and key with `memory:read` and `memory:write`. ContextForge virtual server `73e159b542594f47828a373a9c53bf39` has six tools. `remember` persisted `CF-SURREAL-20261128-JUNIPER` and a separate `inspect` read the exact fact back from `entity:deployment/propria-contextforge-verification-20261128`. `forget` requires a separate vendor permission and is absent from the virtual server membership. [Public MCP route](https://mcp.mitechconsult.com/surreal-agent-memory/mcp)
+- The two public routes advertised their exact resource URLs and the Logto issuer. Both rejected anonymous MCP initialization. The exact records still read back through ContextForge after the temporary setup login was revoked and the temporary vendor credential copies were removed.
+- All three private Tailscale addresses were verified from ContextForge. Dev Docs retains its prior seven tools and the added IBM reference search and read tools. The existing Docstore connector returned a real search result and Storage RW returned a real stat for `/exchange` after the release.
+- Coordination is recorded in Engram `conv_vwg745xc4mms409-TpoDc` and [Stele TASK-35](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-35). The wider Logto task stays open.
