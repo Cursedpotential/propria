@@ -1,9 +1,6 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-21 (C2.7: detect_type_with_evidence added)
 """Detect whether a staged upload is a generic doc or a chat export.
 
-AI-chat exports are denied promotion by D-082. Generic documents enter the
-framework-neutral ``/v1/ingest`` context path — see service/promote.py. New in
-the workbench; no donor equivalent (the donor kit had no chat-export concept).
 """
 
 from __future__ import annotations
@@ -54,9 +51,7 @@ def detect_type_with_evidence(filename: str, sample: bytes | str) -> tuple[str, 
     let the operator see WHAT a file is, and why, before running it).
 
     Deliberately re-implements the same branching as detect_type() rather
-    than refactoring it to share code, so the original (already-shipped,
-    already-relied-on-by-promote) function's behavior can't regress as a
-    side effect of this additive change.
+    than changing the original classifier's behavior.
     """
     lower = filename.lower()
     text = sample.decode("utf-8", errors="replace") if isinstance(sample, bytes) else sample

@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
 
     from server.api.case_management_routes import register_case_management_routes
     from server.api.entity_routes import register_entity_routes
-    from server.api.ingest_routes import register_ingest_routes
+    from server.api.knowledge_routes import register_knowledge_routes
     from server.api.inspect_routes import register_inspect_routes
     from server.api.knowledge_reconcile_routes import register_knowledge_reconcile_routes
     from server.api.repair_routes import router as repair_router
@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
 
     register_run_routes(app)
     register_inspect_routes(app)
-    register_ingest_routes(app)
+    register_knowledge_routes(app)
     register_entity_routes(app)
     register_case_management_routes(app)
     register_knowledge_reconcile_routes(app)
