@@ -124,10 +124,12 @@ def create_app() -> FastAPI:
     # The platform-wide search module (Matt 2026-11-16 "Everybody can call it"): /v1/search on the Workbench's one
     # search function, before the Workbench's SPA catch-all (Claude Code · Opus 5.5 · 2026-11-16).
     from server.api.search_routes import register_search_routes
+    from server.evidence.run_report import read_run_report
 
     register_search_routes(app)
     from app.assembly import register_workbench
 
+    app.state.run_report_reader = read_run_report
     register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))
     return app
 

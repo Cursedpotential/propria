@@ -11,6 +11,51 @@ export function legalApiBase(): string {
   return "/api/legal";
 }
 
+async function getLegalJson<T>(path: string, resource: string): Promise<T> {
+  const response = await fetch(`${legalApiBase()}${path}`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`legal-api ${resource} ${response.status}`);
+  }
+  return response.json();
+}
+
+export type Authority = {
+  identifier: string;
+  proposition: string;
+  authority_level: string;
+  pinpoint: string | null;
+  snapshot_hash: string;
+  is_citator_verified: boolean;
+};
+
+export function fetchAuthorities(): Promise<Authority[]> {
+  return getLegalJson("/v1/authorities", "authorities");
+}
+
+export type Exhibit = {
+  item_id: string;
+  package_id: string;
+  assertion_id: string;
+  span_locator: string;
+  custody_locator: string;
+  content_hash: string;
+  review_state: string;
+  exhibit_label: string;
+  bates_number: string;
+  foundation: string;
+  custody_note: string;
+  redaction_note: string;
+  relevance: string;
+  issues: string[];
+  objection_notes: string;
+  readiness: string;
+  bytes_present: boolean;
+};
+
+export function fetchExhibits(): Promise<Exhibit[]> {
+  return getLegalJson("/v1/exhibits", "exhibits");
+}
+
 export async function fetchHealth(): Promise<{
   status: string;
   service: string;

@@ -8,7 +8,9 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-23 (task upload).
  */
 
-export const UPLOAD_API_BASE = "/api/studio/api/uploads";
+import { STUDIO_API_BASE } from "./studio-client";
+
+export const UPLOAD_API_BASE = `${STUDIO_API_BASE}/uploads`;
 
 export type UploadBatchState = "open" | "sealed" | "placing" | "placed" | "failed" | "aborted";
 export type UploadFileState = "uploading" | "complete" | "aborted";

@@ -9,6 +9,11 @@ Byline: Codex · GPT-5 · 2026-08-13
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
+import logging
+import os
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -16,6 +21,48 @@ from zoneinfo import ZoneInfo
 SCHEMA_VERSION = "1.0"
 DISPLAY_TIME_ZONE = "America/New_York"
 _DISPLAY_ZONE = ZoneInfo(DISPLAY_TIME_ZONE)
+logger = logging.getLogger("evidence.runs")
+
+
+def _trace_url(trace_id: str | None) -> str | None:
+    template = os.getenv("LANGFUSE_TRACE_URL_TEMPLATE")
+    if not trace_id or not template:
+        return None
+    try:
+        return template.format(trace_id=trace_id)
+    except (IndexError, KeyError, ValueError):
+        logger.warning("LANGFUSE_TRACE_URL_TEMPLATE must contain a valid {trace_id} placeholder")
+        return None
+
+
+def _audit_report_read(run_id: str, report: dict[str, Any]) -> None:
+    """Audit every report read with a content hash, never report contents."""
+    from server.core.audit import record_read
+
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"), default=str)
+    record_read(
+        run_id,
+        actor="workbench",
+        ctx={},
+        object_schema="ops.workflow_run_report",
+        payload_hash=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+    )
+
+
+def _read_run_report(run_id: str) -> dict[str, Any] | None:
+    from server.evidence.run_ledger import get_run, list_review_actions
+
+    run = get_run(run_id)
+    if run is None:
+        return None
+    report = build_run_report(run, list_review_actions(run_id), trace_url=_trace_url(run.get("trace_id")))
+    _audit_report_read(run_id, report)
+    return report
+
+
+async def read_run_report(run_id: str) -> dict[str, Any] | None:
+    """Read and audit the authoritative PostgreSQL report for either HTTP route."""
+    return await asyncio.to_thread(_read_run_report, run_id)
 
 
 def _iso(value: Any) -> str | None:

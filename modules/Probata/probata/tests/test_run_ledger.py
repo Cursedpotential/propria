@@ -637,8 +637,6 @@ def run_routes_client(monkeypatch):
             **kwargs,
         },
     )
-    monkeypatch.setattr(run_routes, "_audit_report_read", lambda run_id, report: None)
-
     app = FastAPI()
     run_routes.register_run_routes(app)
     return run_routes, TestClient(app)
@@ -653,9 +651,12 @@ def test_continue_404_unknown_run(run_routes_client, monkeypatch):
 
 
 def test_run_report_endpoint_itemizes_stage_reasons(run_routes_client, monkeypatch):
-    run_routes, client = run_routes_client
+    from server.evidence import run_ledger, run_report
+
+    _, client = run_routes_client
+    monkeypatch.setattr(run_report, "_audit_report_read", lambda run_id, report: None)
     monkeypatch.setattr(
-        run_routes,
+        run_ledger,
         "get_run",
         lambda run_id: {
             "run_id": run_id,
@@ -672,7 +673,7 @@ def test_run_report_endpoint_itemizes_stage_reasons(run_routes_client, monkeypat
             ],
         },
     )
-    monkeypatch.setattr(run_routes, "list_review_actions", lambda run_id: [])
+    monkeypatch.setattr(run_ledger, "list_review_actions", lambda run_id: [])
 
     resp = client.get("/v1/runs/run-1/report")
 

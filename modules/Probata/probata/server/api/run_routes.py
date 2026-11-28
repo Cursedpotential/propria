@@ -18,10 +18,6 @@ server/evidence/run_ledger.py is the write side; this module never touches the D
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
-import logging
-import os
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
@@ -30,15 +26,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from server.evidence.run_ledger import (
     get_run,
-    list_review_actions,
     list_runs,
     ping,
     record_review_action,
     set_gate,
 )
-from server.evidence.run_report import build_run_report
-
-logger = logging.getLogger("evidence.runs")  # same logger name workflows.py/store.py use
+from server.evidence.run_report import read_run_report
 
 # ADR-0053 (2026-08-13): five-lane vocabulary; relationship history is part
 # of personal_history. AI-chat routing still cannot produce evidence.
@@ -57,31 +50,6 @@ class RunReviewActionRequest(BaseModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
     stage_seq: int | None = Field(default=None, ge=1)
     replacement: dict[str, Any] | None = None
-
-
-def _trace_url(trace_id: str | None) -> str | None:
-    template = os.getenv("LANGFUSE_TRACE_URL_TEMPLATE")
-    if not trace_id or not template:
-        return None
-    try:
-        return template.format(trace_id=trace_id)
-    except (IndexError, KeyError, ValueError):
-        logger.warning("LANGFUSE_TRACE_URL_TEMPLATE must contain a valid {trace_id} placeholder")
-        return None
-
-
-def _audit_report_read(run_id: str, report: dict[str, Any]) -> None:
-    """Audit every report read with a content hash, never report contents."""
-    from server.core.audit import record_read
-
-    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"), default=str)
-    record_read(
-        run_id,
-        actor="workbench",
-        ctx={},
-        object_schema="ops.workflow_run_report",
-        payload_hash=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
-    )
 
 
 def register_run_routes(app: FastAPI) -> None:
@@ -129,11 +97,9 @@ def register_run_routes(app: FastAPI) -> None:
     @app.get("/v1/runs/{run_id}/report")
     async def get_run_report(run_id: str) -> dict[str, Any]:
         """Versioned report: every stage, disposition, reason, and review action."""
-        run = get_run(run_id)
-        if run is None:
+        report = await read_run_report(run_id)
+        if report is None:
             raise HTTPException(404, f"run {run_id!r} not found")
-        report = build_run_report(run, list_review_actions(run_id), trace_url=_trace_url(run.get("trace_id")))
-        _audit_report_read(run_id, report)
         return report
 
     @app.post("/v1/runs/{run_id}/review-actions", status_code=201)

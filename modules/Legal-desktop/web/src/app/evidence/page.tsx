@@ -1,32 +1,12 @@
 // Byline amendment: Codex · GPT-5 · 2026-09-12 (Propria semantic token adoption)
 import { ExhibitForm } from "@/components/ExhibitForm";
-import { legalApiBase } from "@/lib/api/client";
+import { fetchExhibits, type Exhibit } from "@/lib/api/client";
 
 export default async function ExhibitsPage() {
-  let exhibits: Array<{
-    item_id: string;
-    package_id: string;
-    assertion_id: string;
-    span_locator: string;
-    custody_locator: string;
-    content_hash: string;
-    review_state: string;
-    exhibit_label: string;
-    bates_number: string;
-    foundation: string;
-    custody_note: string;
-    redaction_note: string;
-    relevance: string;
-    issues: string[];
-    objection_notes: string;
-    readiness: string;
-    bytes_present: boolean;
-  }> = [];
+  let exhibits: Exhibit[] = [];
   let error: string | null = null;
   try {
-    const response = await fetch(`${legalApiBase()}/v1/exhibits`, { cache: "no-store" });
-    if (!response.ok) throw new Error(`legal-api exhibits ${response.status}`);
-    exhibits = await response.json();
+    exhibits = await fetchExhibits();
   } catch (exc) {
     error = exc instanceof Error ? exc.message : "legal-api unreachable";
   }

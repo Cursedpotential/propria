@@ -142,7 +142,13 @@ async def get_run_endpoint(run_id: str):
 
 
 @router.get("/runs/{run_id}/report")
-async def get_run_report_endpoint(run_id: str):
+async def get_run_report_endpoint(request: Request, run_id: str):
+    reader = getattr(request.app.state, "run_report_reader", None)
+    if reader is not None:
+        report = await reader(run_id)
+        if report is None:
+            raise HTTPException(404, f"run {run_id!r} not found")
+        return report
     try:
         return await get_run_report(run_id)
     except RunsError as e:
