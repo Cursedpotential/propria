@@ -222,14 +222,16 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
             <div className="min-w-0"><h3 className="whitespace-pre-wrap break-words font-medium">{title}</h3><p className={muted}>{typeLabel(candidate.kind)}</p></div>
             {applied && <ReviewStatusChip label={verdict} />}
           </div>
+          {candidate.extraction_pack && <p className={muted}>Brain pack {candidate.extraction_pack.id} · version {candidate.extraction_pack.version}</p>}
           {candidate.quote && <blockquote className="whitespace-pre-wrap break-words border-l-2 border-pw-border-subtle pl-3 text-sm">{candidate.quote}</blockquote>}
-          {candidate.source ? <>
+          {candidate.source && candidate.source.turns.length > 0 ? <>
             {candidate.source.generated && <p className={muted}>Generated source words · {candidate.source.roles.join(", ")}</p>}
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {candidate.source.turns.map(turn => <li key={`${turn.ordinal}:${turn.turn_cp_start}`}>
                 <AppLink className={sourceLink} href={retainedReaderHref(params, {
                   unit_id: batch.package_id, occurrence_id: batch.occurrence_id, version_id: batch.version_id, generation_id: batch.generation_id,
                 }, turn.ordinal, document.conversation_id)}>Open exact source turn {turn.ordinal} · {turn.role}</AppLink>
+                <span className={muted} title="Unicode character offsets, start inclusive and end exclusive"> · offsets {turn.turn_cp_start}–{turn.turn_cp_end}</span>
               </li>)}
             </ul>
           </> : <p className={muted}>No exact source span was resolved. Claims and events need one to publish.</p>}

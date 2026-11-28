@@ -104,6 +104,7 @@ export interface CandidateDecisionBody {
 
 export interface HeldCandidate {
   id: string; kind: string; payload: Record<string, JsonValue>; quote?: string;
+  extraction_pack?: { id: string; version: string };
   source: {
     generated: boolean; mixed_roles: boolean; touches_label: boolean; roles: string[];
     turns: { ordinal: number; native_id: string; role: string; turn_cp_start: number; turn_cp_end: number }[];
