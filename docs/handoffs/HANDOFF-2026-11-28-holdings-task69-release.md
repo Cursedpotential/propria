@@ -1,0 +1,67 @@
+# Holdings TASK-69 · Public-fixture catalog canary
+
+2026-11-28 Eastern · [TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69) remains in progress. [TASK-24](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-24) owns full recovery and cutover.
+
+## DEAD
+
+SuperIndex stays retired. Holdings uses DuckLake for external occurrence metadata and Tantivy for lexical discovery.
+
+## PIVOTED
+
+The deployed catalog uses a public-fixture-only DuckLake schema in the existing PostgreSQL database, with Parquet and Tantivy on the existing ELT volume. Applications report partial coverage. Automatic approval review rejected the proposed B2 upload that bundled 1,000 historical observations with the six public observations. The upload did not execute. The managed service separately proved an authorized B2 read.
+
+## RULINGS
+
+The pinned plan is [ab0137ebd](HANDOFF-2026-11-28-holdings-development-plan.md). Lane D owns the shared contract, Workbench caller, ContextForge, managed release and acceptance. A owns the catalog and index, B owns Spacedrive, and C owns Filestash. Use the real public fixture for acceptance and keep the existing source and legacy services available.
+
+## UNCOMMITTED
+
+Lane D implementation is in canonical main at `637a529e8`, `19d787169` and `69c858787`. Other workspace paths were outside this lane's commit scope.
+
+## BLOCKED ON OWNER
+
+- B2-backed catalog acceptance needs authorization for the exact outbound metadata and destination. Keep the rejected historical payload stopped.
+- Integrated provider browse and exact-version streaming need scope-bound read-only provider credentials. Lane C verified that the current B2 connection can write and delete and that the enabled OpenList accounts have full permissions. Its scoped session and exact-read adapter passed with the public fixtures on the VPS.
+- The managed package pilot needs an approved distinct target root and the existing workflow's execution authority. Lane B proved local dry-run, timed interruption, replay and conflict behavior. Provider publication and verified Temporal receipts are open.
+- The existing Logto issuer discovery returned 200 from ovh-files, while the configured token POST returned 403 from ovh-files and the workstation. ContextForge also denied temporary scoped token issuance with 403. The existing owner-authenticated MCP client passed.
+
+## Implementation and deployment
+
+| Lane | Source revision and evidence |
+| --- | --- |
+| A · TASK-66 | `089204cec` catalog and search, `7da31f697` VPS receipt. Existing PG pilot replayed 1,000 historical records with zero inserts on replay. Native-provider fixture established six exact observations and three cross-provider digest pairs. |
+| B · TASK-67 | `d886d5970` pinned mounted runtime and verification. Both read-only mounted scopes returned three public members each, 19,454,693 bytes per provider, with matching SHA-256 and range reads. Mounted search and source IDs persisted across restart. Local replay verified all members and refused a same-size byte conflict. |
+| C · TASK-68 | `2b9314aec` pinned Filestash, `60f29347b` exact scoped read follow-up. Both provider browses and exact 206 reads passed in the devbox. Two Tantivy hits resolved through the adapter to exact provider versions and individual 14,854-byte README SHA-256 matches. |
+| D · TASK-69 | `637a529e8` shared HTTP, Workbench and virtual tool contract. `19d787169` enabled the VPS-local fallback. `69c858787` added the timezone runtime dependency required by timestamped DuckDB rows. |
+
+- Coolify ELT job `oxg3dvxjqocv3cbpynbkumjp` deployed `19d787169`. Live search returned 503. The exact shipped code attached to DuckLake, then DuckDB row conversion could not import `pytz`. A preliminary manual diagnostic used a superseded DuckLake option. The deployed catalog's current migration guard worked.
+- Coolify ELT job `bus3ugtycdthyvtzxhb1lpmw` and Platform API job `k4iiavjpp1wz0qpwc8mnnxd2` both finished on `69c858787c92dbd9679e7178d02cd47f150e1f5b`. Managed ELT-to-PG and both upstream client networks passed.
+- Workbench `/api/intake/discovery/search?scope=external&kind=vectors&q=indexing` returned two body hits with exact B2 and Drive source versions, observation references and distinct IDs. Existing code search returned HTTP 200 via `find5_search`.
+- [Private Holdings MCP](https://mcp.mitechconsult.com/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp) returned 401 on anonymous initialization and 200 with the existing owner client. Discovered and invoked `holdings-search`, `holdings-metadata`, `holdings-copies`, `holdings-history` and `holdings-duplicates`. In live gateway output, two precise occurrences matched the direct catalog result. The selected observation resolved to the exact native version and its verified cross-provider copy.
+- Live catalog pagination returned one distinct provider occurrence on each page. Six direct authorization or input-denial cases passed. Wildcard search read all six exact occurrences and returned three unique verified cross-provider pairs.
+- Managed service B2 `read_blob` read 177 bytes from the public fixture `SHA256SUMS`, digest `5ba49bd15d8e2ab42818b2ddf142f93c33d954b96ccab4382d153b8e9e438d0a`. Existing authenticated ELT extraction accepted those bytes and emitted a complete terminal digest with zero extracted rows for that input.
+
+## Durability and rollback
+
+- Scoped PG schema `holdings_task69_public_20261128`, snapshot 2, contains six public provider observations. The dedicated read-only role has schema usage and SELECT. Mounted Parquet measured 11,481 bytes and the index measured 41,657 bytes. The exact index generation was `103269a7b7cc81833de3ce68ab9f9324475eb08ab84fac46cd63a475665f10f2`.
+- Managed ELT restart produced a new start at 10:53:01 UTC and returned healthy. The full catalog probe returned the same generation, exact versions and three duplicate pairs. A pre-restart observation measured 117.7 MiB against the ELT service's 3 GiB limit and 0.02% CPU at the observation instant.
+- ContextForge's server-state API returned 200 when disabling the private server, but an owner MCP client still discovered the tools. The original active state was restored. Use runtime root grants for effective canary withdrawal.
+- Temporary atomic revocation of the two public canary grants blocked the actual owner MCP search and returned Workbench external HTTP 403. Workbench code search returned HTTP 200 during the drill. Restoring the grant file byte-for-byte restored both Workbench search and all five MCP calls. The persistent catalog and index remained available for readback.
+
+## Acceptance status
+
+| Gate | Evidence and remaining scope |
+| --- | --- |
+| G1 | Both provider list/range/version checks pass in B/C VPS runtime. Managed Holdings browse and stream pending provider entitlements and broker routing. |
+| G2 | Live local-Parquet/PG public subset and historical local replay pass. B2-backed catalog write and readback pending. |
+| G3 | Live canary six-occurrence duplicate readback and three exact pairs pass. Lane A also verified separate same-size/different-byte records. |
+| G4 | Live body search, metadata, pagination, Workbench code compatibility and exact source references pass for the public scope. Exact provider streaming through the managed gateway is pending. |
+| G5 | Mounted local dry-run, interruption, replay, hashes and conflict refusal pass. Managed plan/job tools, provider transfer and final receipt pending. |
+| G6 | Owner-authenticated five-tool MCP, anonymous denial and six backend denial cases pass. Normal Logto client authorization and curated browse, read, plan and jobs are pending. |
+| G7 | Managed ELT restart preserved generation and exact results. Lane A reopened a copied sample index and lane B verified daemon restart. Full backup restoration and broader load remain open. |
+| G8 | Coolify release, real client readback, and scoped grant rollback/restoration pass for this catalog canary. Full deployment rollback and provider service routing remain open. |
+| G9 | Full Unity and code consumer reconciliation, migration and approved cutover remain under TASK-24/TASK-25. |
+
+## Resumption
+
+Use the existing TASK-69 and component assignments. Keep the public catalog canary live and confirm the Logto ingress grant, the exact read-only provider entitlements, and the proposed B2 storage scope. Wire the scoped Filestash broker and Spacedrive operations to the existing catalog and Go/Temporal paths. Run search-to-native-stream, plan/job, authorized target replay, receipt readback and full rollback before completing TASK-69. The shared coordination record is [Engram](https://mcp.getengram.app/api/v1/conversations/conv_wRWLFU4WPYmyinOE-Av3J).
