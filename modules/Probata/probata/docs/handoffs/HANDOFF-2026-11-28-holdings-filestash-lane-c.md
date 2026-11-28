@@ -16,21 +16,29 @@ register new exact production observations without changing historical rows.
 Lane D verified native Filestash MCP with the existing test presets at
 `680e870ab` and owns its managed ingress and production preset changes.
 
-The two installed B2 integrations can read and write the bucket and cannot
-issue application keys. The managed broker's existing read-only key applies
-only to the test prefix. The two installed Drive OAuth registrations already
-exist, with writable credentials. The `salemnet` session requires sign-in,
-and the `salemnma` session responds. Production access needs a new bucket-scoped
-read-only key and separate OAuth grants with `drive.readonly` for both Drives.
+The stored Backblaze master authorized creation of the production key. The
+new key is restricted at Backblaze to private bucket `salem-data` and the
+capabilities `listFiles` and `readFiles`. The managed broker received only that
+scoped key. Native upload authorization returned 401. The previous Drive
+OAuth grants are writable. The `salemnet` grant expired, and the active
+`salemnma` grant was independently confirmed to request writable Drive scope.
+Both accounts need dedicated Google OAuth grants with `drive.readonly`.
 
-Candidate broker source supports separate credentials and DAV identities for
+Broker source `fb04a8ba3` supports separate credentials and DAV identities for
 each registered root, physical B2 bucket mapping, bucket-wide read-only
 credentials, and read-only Drive OAuth with exact version checks. The source
-passed the existing live B2 and Drive listings, pinned 256-byte range
-reads, and the DAV identity check against the fixture providers on the
-VPS. Production credential verification, native observation registration,
-managed preset activation, and exact production search-to-open verification
-remain pending.
+passed existing live fixture listings, exact ranges, and DAV identities.
+Managed revision `6de40f963`, Coolify deployment
+`ue20e1djcxmhqpcuqdnwshbj`, activated the B2 production root. A real owner
+search hit opened the native 2,823-byte version through the exact catalog
+and broker path. Whole and range SHA-256 matched the provider. Fixture
+metadata lookup returned 404, anonymous DAV returned 401, and DAV writes
+returned 405. Managed Filestash and its native MCP independently returned
+the same full bytes for the production search-hit file. Filestash listed
+14 root entries. The native Backblaze cold root enumeration took 16.9 seconds,
+and the managed Filestash root listing took 0.01 seconds after the authenticated
+session warmed the directory. Actual production Drive browsing and search-hit
+opens remain pending owner consent and native registration for the two accounts.
 
 ## Owner correction and permanent replacement
 
