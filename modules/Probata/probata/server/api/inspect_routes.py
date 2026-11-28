@@ -48,7 +48,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -491,14 +491,21 @@ def _inspect_pg_table(schema: str, table_name: str, *, limit: int) -> dict[str, 
     }
 
 
-def _register_schemas_route(app: FastAPI) -> None:
-    @app.get("/v1/inspect/schemas")
-    async def inspect_schemas() -> dict[str, Any]:
-        return {"pg": _inspect_pg_schemas()}
+def inspect_schemas() -> dict[str, Any]:
+    """Return the PostgreSQL schema inventory used by Data Explorer."""
+    return {"pg": _inspect_pg_schemas()}
 
-    @app.get("/v1/inspect/tables/{schema}/{table_name}")
-    async def inspect_table(schema: str, table_name: str, limit: int = Query(5, ge=1, le=_TABLE_SAMPLE_MAX)):
-        return _inspect_pg_table(schema, table_name, limit=limit)
+
+def inspect_table(
+    schema: str, table_name: str, limit: Annotated[int, Query(ge=1, le=_TABLE_SAMPLE_MAX)] = 5,
+) -> dict[str, Any]:
+    """Return a bounded preview of an allowlisted PostgreSQL table."""
+    return _inspect_pg_table(schema, table_name, limit=limit)
+
+
+def _register_schemas_route(app: FastAPI) -> None:
+    app.add_api_route("/v1/inspect/schemas", inspect_schemas, methods=["GET"])
+    app.add_api_route("/v1/inspect/tables/{schema}/{table_name}", inspect_table, methods=["GET"])
 
 
 # =============================================================================

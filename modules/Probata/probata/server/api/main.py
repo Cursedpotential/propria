@@ -55,7 +55,12 @@ def create_app() -> FastAPI:
     from server.api.case_management_routes import register_case_management_routes
     from server.api.entity_routes import register_entity_routes
     from server.api.knowledge_routes import register_knowledge_routes
-    from server.api.inspect_routes import list_normalized_records, register_inspect_routes
+    from server.api.inspect_routes import (
+        inspect_schemas,
+        inspect_table,
+        list_normalized_records,
+        register_inspect_routes,
+    )
     from server.api.knowledge_reconcile_routes import register_knowledge_reconcile_routes
     from server.api.repair_routes import router as repair_router
     from server.api.run_routes import register_run_routes
@@ -137,6 +142,8 @@ def create_app() -> FastAPI:
     app.state.knowledge_catalog_reader = list_items
     app.state.knowledge_item_reader = get_item
     app.state.knowledge_records_reader = list_normalized_records
+    app.state.schema_inventory_reader = inspect_schemas
+    app.state.schema_table_reader = inspect_table
     register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))
     return app
 

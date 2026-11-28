@@ -40,7 +40,7 @@ def test_table_detail_forwards_bounded_request(monkeypatch):
     response = _client().get("/api/schemas/postgresql/working/normalized_record", params={"limit": 8})
 
     assert response.status_code == 200
-    assert captured == {"schema": "working", "table_name": "normalized_record", "limit": 8}
+    assert captured == {"schema": "working", "table_name": "normalized_record", "limit": 8, "read_table": None}
 
 
 
