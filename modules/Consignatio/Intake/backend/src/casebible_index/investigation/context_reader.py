@@ -177,13 +177,14 @@ async def _p2_draft_is_visible(store, matter: str, selection: Selection) -> bool
         "SELECT matter_id, package_id, file_key, generation_id, revision FROM ONLY $id;",
         {"id": RecordID("package_chunk_plan", plan_ref[1])},
     )
-    return bool(rows and rows[0] == {
+    expected = {
         "matter_id": matter,
         "package_id": selection.unit_id,
         "file_key": member["file_key"],
         "generation_id": selection.generation_id,
         "revision": member.get("plan_store_revision") or member.get("revision"),
-    })
+    }
+    return bool(rows and rows[0] and all(rows[0].get(key) == value for key, value in expected.items()))
 
 
 async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, list[dict]]:
@@ -275,8 +276,12 @@ async def canonical_selection(
                 {name for entry in matches for name in entry.get("missing_metadata", [])}
             )
             members_declared = isinstance(source.metadata.get("members"), list)
-            metadata_states = sorted({entry.get("metadata_state", "unknown") for entry in matches})
-            commits = {entry.get("committed_by_decision") for entry in matches}
+            review_state = projection.get("review_state")
+            metadata_states = (
+                [review_state] if review_state
+                else sorted({entry.get("metadata_state", "unknown") for entry in matches})
+            )
+            commits = set() if review_state else {entry.get("committed_by_decision") for entry in matches}
             envelope = {
                 "scope": SCOPE,
                 "selection": selection.payload(),
@@ -290,7 +295,7 @@ async def canonical_selection(
                     "membership_state": "declared_unverified" if members_declared else "unknown",
                     "membership_complete": None,
                     "projection_only": True,
-                    **({"review_state": projection["review_state"]} if "review_state" in projection else {}),
+                    **({"review_state": review_state} if review_state else {}),
                 },
             }
             yield store, source, matches, envelope
