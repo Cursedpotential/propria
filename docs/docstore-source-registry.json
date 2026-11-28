@@ -1,221 +1,302 @@
 {
-  "schema": "propria-docstore-source-registry-v1",
-  "monorepo_root": "E:/AI_Workspace/Projects/Propria",
-  "last_path_verification": {
-    "verified_at": "2026-09-19",
-    "required_roots_resolved": true,
-    "scope": "local Propria checkout only",
-    "ingestion_proof": false,
-    "note": "Roots are junctions under Propria/docs into modules/*. Path resolution does not prove CocoIndex execution, CDC attribution, deployment identity, or indexed content."
-  },
-  "blocked_patterns": [
-    "**/node_modules/**",
-    "**/dist/**",
-    "**/to_be_deleted/**",
-    "**/.claude/**",
-    "**/.memsearch/**",
-    "**/.remember/**",
-    "**/.cnf/**",
-    "**/.codex/**",
-    "**/.agents/**",
-    "**/.venv/**",
-    "**/.pytest_cache/**",
-    "**/vendor/**",
-    "**/_stale/**",
-    "**/_v1-superseded/**",
-    "**/runtime-codex/**",
-    "**/go-mod/**",
-    "**/cache/**",
-    "**/_intake/**",
-    "**/samples/**",
-    "**/exports/**",
-    "**/COMPACT-SUMMARY-*.md",
-    "COMPACT-SUMMARY-*.md",
-    ".*/**",
-    "**/.*/**"
-  ],
-  "projects": [
-    {
-      "project_id": "propria",
-      "title": "Propria shared documentation (Propria/docs itself)",
-      "source_root": "docs",
-      "canonical_prefix": "propria/docs/",
-      "domains": [
-        "docs",
-        "infra"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "probata/**",
-        "consignatio/**",
-        "consignatio-intake/**",
-        "advocatio/**",
-        "vestigia/**",
-        "family-court/**",
-        ".docstore/**",
-        ".docstore-control/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    },
-    {
-      "project_id": "probata",
-      "title": "Indicia Probata",
-      "source_root": "docs/probata",
-      "canonical_prefix": "docs/",
-      "domains": [
-        "probata",
-        "proffer",
-        "knowledge",
-        "memory",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "current-full-source",
-      "required": true
-    },
-    {
-      "project_id": "consignatio",
-      "title": "Consignatio",
-      "source_root": "docs/consignatio",
-      "canonical_prefix": "consignatio/docs/",
-      "domains": [
-        "consignatio",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    },
-    {
-      "project_id": "consignatio-intake",
-      "title": "Consignatio Intake",
-      "source_root": "docs/consignatio-intake",
-      "canonical_prefix": "consignatio/Intake/docs/",
-      "domains": [
-        "consignatio",
-        "intake",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    },
-    {
-      "project_id": "advocatio",
-      "title": "Advocatio legal workbench (Legal-desktop)",
-      "source_root": "docs/advocatio",
-      "canonical_prefix": "advocatio/docs/",
-      "domains": [
-        "advocatio",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "planning/original-context/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    },
-    {
-      "project_id": "vestigia",
-      "title": "Vestigia (formerly TraceIQ) rebuild",
-      "source_root": "docs/vestigia",
-      "canonical_prefix": "vestigia/traceiq-rebuild/docs/",
-      "domains": [
-        "vestigia",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    },
-    {
-      "project_id": "family-court-workbench",
-      "title": "Family Court Workbench (FL-MCP)",
-      "source_root": "docs/family-court",
-      "canonical_prefix": "family-court-workbench/docs/",
-      "domains": [
-        "workbench",
-        "docs"
-      ],
-      "included_patterns": [
-        "**/*.md"
-      ],
-      "excluded_patterns": [
-        "private/**",
-        "**/to_be_deleted/**",
-        "**/.remember/**",
-        "**/.cnf/**",
-        "**/.codex/**",
-        "**/.agents/**"
-      ],
-      "registration_status": "active",
-      "ingestion_status": "pending-multi-root-cdc",
-      "required": true
-    }
-  ],
-  "byline": "Claude Code · Opus 5 · 2026-09-19 — owner: Propria/docs is the one Docstore root for the entire project; each module docs folder is a junction under it. Prefixes keep the pre-move document IDs. | Amended 2026-09-26 (Claude Code / Opus 5, owner ruling): seven roots including vestigia and family-court-workbench; canonical_prefix restored to the slash-terminated form the live store was built with, so no document is re-identified."
+    "schema":  "propria-docstore-source-registry-v1",
+    "monorepo_root":  "E:/AI_Workspace/Projects/Propria",
+    "last_path_verification":  {
+                                   "verified_at":  "2026-11-28",
+                                   "required_roots_resolved":  true,
+                                   "scope":  "local Propria checkout only",
+                                   "ingestion_proof":  false,
+                                   "note":  "Physical module paths verified in checkout; staged mirror keeps existing source_root aliases and canonical prefixes. This is not live ingestion verification."
+                               },
+    "blocked_patterns":  [
+                             "**/node_modules/**",
+                             "**/dist/**",
+                             "**/to_be_deleted/**",
+                             "**/.claude/**",
+                             "**/.memsearch/**",
+                             "**/.remember/**",
+                             "**/.cnf/**",
+                             "**/.codex/**",
+                             "**/.agents/**",
+                             "**/.venv/**",
+                             "**/.pytest_cache/**",
+                             "**/vendor/**",
+                             "**/_stale/**",
+                             "**/_v1-superseded/**",
+                             "**/runtime-codex/**",
+                             "**/go-mod/**",
+                             "**/cache/**",
+                             "**/_intake/**",
+                             "**/samples/**",
+                             "**/exports/**",
+                             "**/COMPACT-SUMMARY-*.md",
+                             "COMPACT-SUMMARY-*.md",
+                             ".*/**",
+                             "**/.*/**",
+                             "archive/**",
+                             "**/archive/**",
+                             "adr/generated/**",
+                             "**/adr/generated/**",
+                             "adr/00*.md",
+                             "**/adr/00*.md",
+                             "DECISION_LOG.md",
+                             "**/DECISION_LOG.md",
+                             "agents-md-restructure/**",
+                             "**/agents-md-restructure/**"
+                         ],
+    "projects":  [
+                     {
+                         "project_id":  "propria",
+                         "title":  "Propria shared documentation (Propria/docs itself)",
+                         "source_root":  "docs",
+                         "canonical_prefix":  "propria/docs/",
+                         "domains":  [
+                                         "docs",
+                                         "infra"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "probata/**",
+                                                   "consignatio/**",
+                                                   "consignatio-intake/**",
+                                                   "advocatio/**",
+                                                   "vestigia/**",
+                                                   "family-court/**",
+                                                   ".docstore/**",
+                                                   ".docstore-control/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "probata",
+                         "title":  "Indicia Probata",
+                         "source_root":  "modules/Probata/probata/docs",
+                         "canonical_prefix":  "docs/",
+                         "domains":  [
+                                         "probata",
+                                         "proffer",
+                                         "knowledge",
+                                         "memory",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "current-full-source",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "consignatio",
+                         "title":  "Consignatio",
+                         "source_root":  "modules/Consignatio/docs",
+                         "canonical_prefix":  "consignatio/docs/",
+                         "domains":  [
+                                         "consignatio",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "consignatio-intake",
+                         "title":  "Consignatio Intake",
+                         "source_root":  "modules/Consignatio/Intake/docs",
+                         "canonical_prefix":  "consignatio/Intake/docs/",
+                         "domains":  [
+                                         "consignatio",
+                                         "intake",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "advocatio",
+                         "title":  "Advocatio legal workbench (Legal-desktop)",
+                         "source_root":  "modules/Legal-desktop/docs",
+                         "canonical_prefix":  "advocatio/docs/",
+                         "domains":  [
+                                         "advocatio",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "planning/original-context/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "vestigia",
+                         "title":  "Vestigia (formerly TraceIQ) rebuild",
+                         "source_root":  "modules/vestigia-geodata_processor/vestigia/docs",
+                         "canonical_prefix":  "vestigia/traceiq-rebuild/docs/",
+                         "domains":  [
+                                         "vestigia",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     },
+                     {
+                         "project_id":  "family-court-workbench",
+                         "title":  "Family Court Workbench (FL-MCP)",
+                         "source_root":  "modules/family-court/workbench/docs",
+                         "canonical_prefix":  "family-court-workbench/docs/",
+                         "domains":  [
+                                         "workbench",
+                                         "docs"
+                                     ],
+                         "included_patterns":  [
+                                                   "**/*.md"
+                                               ],
+                         "excluded_patterns":  [
+                                                   "private/**",
+                                                   "**/to_be_deleted/**",
+                                                   "**/.remember/**",
+                                                   "**/.cnf/**",
+                                                   "**/.codex/**",
+                                                   "**/.agents/**",
+                                                   "archive/**",
+                                                   "**/archive/**",
+                                                   "adr/generated/**",
+                                                   "**/adr/generated/**",
+                                                   "adr/00*.md",
+                                                   "**/adr/00*.md",
+                                                   "DECISION_LOG.md",
+                                                   "**/DECISION_LOG.md",
+                                                   "agents-md-restructure/**",
+                                                   "**/agents-md-restructure/**"
+                                               ],
+                         "registration_status":  "active",
+                         "ingestion_status":  "pending-multi-root-cdc",
+                         "required":  true
+                     }
+                 ],
+    "byline":  "2026-11-28: repository roots are physical module directories; staged paths and document identities remain unchanged. Archive and historical ADR content are excluded from this source candidate. No live indexing authorization.",
+    "layout":  "repository"
 }

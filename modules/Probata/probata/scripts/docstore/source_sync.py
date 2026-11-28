@@ -74,6 +74,9 @@ def validated(files, declared_roots=None):
 
 def state():
     registry=validate_registry(json.loads(Path(os.environ['DOCSTORE_PROJECT_REGISTRY']).read_text()))
+    from scope import registry_layout
+    if registry_layout(registry) != 'staged':
+        raise ValueError('Source sync requires staged registry layout')
     root=Path(registry['monorepo_root']).resolve(strict=True)
     existing={}
     for project,(path,_) in ROOTS.items():

@@ -1,29 +1,4 @@
-"""The owner-authorized Docstore source roots, relative to the Propria monorepo root.
-
-Owner ruling 2026-09-26: seven roots, not five. Vestigia and Family Court Workbench
-are real modules with real docs, so they are indexed like the rest.
-Byline: Claude Code / Opus 5 / 2026-09-26.
-
-TWO THINGS THIS FILE GETS RIGHT ON PURPOSE -- do not "simplify" either one.
-
-1. SOURCE ROOT IS A JUNCTION UNDER Propria/docs, NEVER A MODULE PATH.
-   Every root below reads `docs/<project>`, a junction that Propria/docs holds into
-   the owning module's docs directory. The previous version of this file hard-coded
-   module paths (`Probata/probata/docs`, `Consignatio/docs`, `Legal-desktop/docs`);
-   the 2026-09-20 move to `modules/*` invalidated all three, and this validator then
-   rejected the desktop registry outright, which is what stopped the indexer from
-   running anywhere but the container. The junction survives a module move; a module
-   path does not. Keep reading through the junctions.
-
-2. CANONICAL PREFIX IS DOCUMENT IDENTITY, AND THE TRAILING SLASH IS PART OF IT.
-   The prefixes below are byte-for-byte what the live store was built with, trailing
-   slash included. Changing one does not rename a document, it creates a different
-   document and orphans the old one -- which is why validate_registry refuses a
-   mismatch instead of accepting it. `vestigia` and `family-court-workbench` are new
-   identities and take the same slash-terminated form.
-
-Each value is (source_root, canonical_prefix).
-"""
+"""Approved Docstore roots and stable identities. Repository and staged layouts are distinct."""
 
 ROOTS = {
     'propria': ('docs', 'propria/docs/'),
@@ -36,7 +11,35 @@ ROOTS = {
 }
 
 
+# Runtime staging aliases above are intentionally stable. These are the actual
+# repository owners, not junctions; the projector translates between layouts.
+REPOSITORY_ROOTS = {
+    'propria': 'docs',
+    'probata': 'modules/Probata/probata/docs',
+    'consignatio': 'modules/Consignatio/docs',
+    'consignatio-intake': 'modules/Consignatio/Intake/docs',
+    'advocatio': 'modules/Legal-desktop/docs',
+    'vestigia': 'modules/vestigia-geodata_processor/vestigia/docs',
+    'family-court-workbench': 'modules/family-court/workbench/docs',
+}
+
+HISTORICAL_EXCLUSIONS = (
+    'archive/**', '**/archive/**', 'adr/generated/**', '**/adr/generated/**',
+    'adr/00*.md', '**/adr/00*.md', 'DECISION_LOG.md', '**/DECISION_LOG.md',
+    'agents-md-restructure/**', '**/agents-md-restructure/**',
+)
+
+
+def registry_layout(payload):
+    # An existing deployed registry without a layout is the staged mirror.
+    layout = payload.get('layout', 'staged')
+    if layout not in ('repository', 'staged'):
+        raise ValueError('Unknown Docstore registry layout')
+    return layout
+
+
 def validate_registry(payload):
+    layout = registry_layout(payload)
     active = [p for p in payload.get('projects', []) if p.get('registration_status') == 'active']
     if len(active) != len(ROOTS) or {p.get('project_id') for p in active} != set(ROOTS):
         raise ValueError(
@@ -44,12 +47,13 @@ def validate_registry(payload):
             f'{", ".join(sorted(ROOTS))}'
         )
     for entry in active:
-        root, prefix = ROOTS[entry['project_id']]
+        staged_root, prefix = ROOTS[entry['project_id']]
+        root = REPOSITORY_ROOTS[entry['project_id']] if layout == 'repository' else staged_root
         if entry.get('source_root', '').replace('\\', '/').rstrip('/') != root:
             raise ValueError(
                 f"Source root is outside approved docs scope: {entry['project_id']} "
                 f"declares {entry.get('source_root')!r}, approved is {root!r} "
-                f'(roots read through the Propria/docs junctions, not module paths)'
+                f'(registry layout: {layout})'
             )
         if entry.get('canonical_prefix') != prefix:
             raise ValueError(

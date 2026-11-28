@@ -89,11 +89,9 @@ def build_projection(registry_path: Path, out_dir: Path, container_root: str) ->
     # treats as current-full-source. "excluded" roots are dropped by load_sources
     # itself, before this ever sees them.
     sources, _ = load_sources(registry_path, Path("."), multi_root_enabled=True)
-    # 2026-09-19 (Claude Code · Opus 5): load_sources() resolves each root, which follows a
-    # Windows junction to its target. The container registry keeps the DECLARED source_root,
-    # so files must land there (Propria/docs/<link>), never at the junction's real path.
-    declared = {entry.get("project_id"): Path(str(entry.get("source_root")).replace("\\", "/"))
-                for entry in json.loads(registry_path.read_bytes()).get("projects", [])}
+    # Source roots are physical in a checkout. Output paths remain the staged layout.
+    from scope import ROOTS
+    declared = {project_id: Path(relative) for project_id, (relative, _) in ROOTS.items()}
     out_dir.mkdir(parents=True, exist_ok=True)
 
     hash_index: dict[str, str] = {}
@@ -141,6 +139,9 @@ def build_projection(registry_path: Path, out_dir: Path, container_root: str) ->
 
     container_registry = json.loads(registry_path.read_bytes())
     container_registry["monorepo_root"] = container_root
+    container_registry["layout"] = "staged"
+    for entry in container_registry["projects"]:
+        entry["source_root"] = ROOTS[entry["project_id"]][0]
     container_registry["projection"] = {
         "built_at_utc": datetime.now(timezone.utc).isoformat(),
         "built_by": BYLINE,

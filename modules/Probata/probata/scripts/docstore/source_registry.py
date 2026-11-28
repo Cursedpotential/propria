@@ -63,7 +63,7 @@ def load_sources(
     payload = json.loads(raw)
     if not isinstance(payload, dict) or payload.get("schema") != "propria-docstore-source-registry-v1":
         raise ValueError("Unsupported Docstore source registry schema")
-    from scope import validate_registry
+    from scope import validate_registry, HISTORICAL_EXCLUSIONS
     validate_registry(payload)
     root_value = payload.get("monorepo_root")
     if not isinstance(root_value, str) or not Path(root_value).is_absolute():
@@ -110,7 +110,7 @@ def load_sources(
             canonical_prefix=prefix,
             domains=_strings(entry.get("domains"), "domains"),
             included_patterns=included,
-            excluded_patterns=_strings(entry.get("excluded_patterns", []), "excluded_patterns", empty=True),
+            excluded_patterns=tuple(dict.fromkeys((*_strings(entry.get("excluded_patterns", []), "excluded_patterns", empty=True), *HISTORICAL_EXCLUSIONS))),
             ingestion_status=ingestion,
         ))
 

@@ -36,6 +36,9 @@ def validate_staged_sources(root: Path, *, require_mount: bool = False) -> dict:
     if configured.resolve(strict=True) != registry.resolve(strict=True):
         raise ValueError('Docstore registry must be the staged docs registry')
     payload = json.loads(registry.read_text(encoding='utf-8'))
+    from scope import registry_layout
+    if registry_layout(payload) != 'staged':
+        raise ValueError('Docstore runtime requires staged registry layout')
     if payload.get('monorepo_root') != str(root):
         raise ValueError(f'Docstore staged registry monorepo_root must be {root}')
     if len(payload.get('projects', [])) != len(ROOTS):
