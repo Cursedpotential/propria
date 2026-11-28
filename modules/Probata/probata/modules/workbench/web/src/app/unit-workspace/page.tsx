@@ -17,7 +17,7 @@ import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
-import { contextOriginalUrl, contextSelectionFromParams, readContextSource, type ContextSourceEnvelope } from "@/lib/context-reader-client";
+import { contextOriginalUrl, contextReaderKey, contextSelectionFromParams, readContextSource, type ContextSourceEnvelope } from "@/lib/context-reader-client";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
 import { SourcesScreen } from "@/components/sources/sources-regions";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
@@ -64,7 +64,7 @@ export function SelectedUnitWorkspace() {
   const raw = rawMessageSelection(legacyParams);
   const handle = legacyParams.get("package") || legacyParams.get("preview_handle") || legacyParams.get("resource") || "";
   const source = useQuery({
-    queryKey: ["context-reader", selection?.unit_id, selection?.occurrence_id, selection?.version_id, selection?.generation_id ?? null, "source"],
+    queryKey: [...contextReaderKey(selection), "source"],
     queryFn: ({ signal }) => readContextSource(selection!, signal),
     enabled: !!selection, retry: false,
   });

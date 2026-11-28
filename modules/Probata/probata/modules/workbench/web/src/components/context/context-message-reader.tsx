@@ -11,7 +11,7 @@ import { queryClient } from "@/lib/query-client";
 import { buildSbvViewerUrl, openSbvForReview } from "@/lib/sbv-viewer-link";
 import { packageProcessParam } from "@/lib/intake-client";
 import { ContextSourceMetadata, contextSourceTitle, useContextSource } from "./context-source-metadata";
-import { contextOriginalUrl, contextRecordOriginalUrl, readContextGeneration, readContextRecordOriginal, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
+import { contextOriginalUrl, contextReaderKey, contextRecordOriginalUrl, readContextGeneration, readContextRecordOriginal, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
 
 /** Render every platform's retained context records using the SBV reading presentation.
  * Inputs: exact canonical unit/occurrence/version and optional parser generation.
@@ -23,7 +23,7 @@ type ReaderProps = { selection: ContextSelection; conversationId?: string; start
 
 export function ContextMessageReader(props: ReaderProps) {
   const { selection } = props;
-  const key = JSON.stringify([selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null, props.conversationId ?? null, props.startOrdinal ?? null]);
+  const key = JSON.stringify([contextReaderKey(selection), props.conversationId ?? null, props.startOrdinal ?? null]);
   return <QueryClientProvider client={queryClient}><SelectedContextReader key={key} {...props} /></QueryClientProvider>;
 }
 
@@ -34,17 +34,17 @@ const categories = [
 ] as const;
 
 function SelectedContextReader({ selection, conversationId, startOrdinal, selectedOrdinal, onSelectRecord }: ReaderProps) {
-  const identity = [selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null];
+  const identity = contextReaderKey(selection);
   const source = useContextSource(selection);
   const humanMessages = source.data?.source?.source_kind === "human_messaging";
   const [mode, setMode] = useState<"original" | "ingested" | "both">(selection.generation_id ? "both" : "original");
   const generation = useQuery({
-    queryKey: ["context-reader", ...identity, "generation"],
+    queryKey: [...identity, "generation"],
     queryFn: ({ signal }) => readContextGeneration(selection, signal),
-    enabled: !!selection.generation_id, retry: false, gcTime: 0,
+    enabled: !!selection.generation_id && !selection.p2_workflow_id, retry: false, gcTime: 0,
   });
   const records = useInfiniteQuery({
-    queryKey: ["context-reader", ...identity, "records", conversationId ?? null, startOrdinal ?? null],
+    queryKey: [...identity, "records", conversationId ?? null, startOrdinal ?? null],
     initialPageParam: startOrdinal !== undefined ? Math.max(-1, startOrdinal - 1) : -1,
     queryFn: ({ pageParam, signal }) => readContextRecords(selection, pageParam, 200, signal),
     getNextPageParam: page => page.next_after_ordinal ?? undefined,
@@ -73,7 +73,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
   const loadedSelection = visible.find(record => record.ordinal === ordinal);
   const pinnedSelection = loaded.find(record => record.ordinal === ordinal);
   const selectedRecord = useQuery({
-    queryKey: ["context-reader", ...identity, "selected-record", ordinal, conversationId ?? null],
+    queryKey: [...identity, "selected-record", ordinal, conversationId ?? null],
     queryFn: async ({ signal }) => {
       const page = await readContextRecords(selection, ordinal! - 1, 1, signal);
       const record = page.items[0];
@@ -102,6 +102,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
       <div className="min-w-0">
         <p className="text-xs font-medium text-pw-text-muted">{humanMessages ? "Messages" : "Source reader"}</p>
         <h2 className="break-words text-lg font-semibold">{String(contextSourceTitle(source.data, source.data ? sourceFilename(source.data.source) : undefined))}</h2>
+        {source.data?.catalog.review_state === "pending_p2" && <p className="text-xs text-pw-text-muted">Draft generation · P2 review</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" aria-expanded={showMetadata} onClick={() => setShowMetadata(!showMetadata)}>Metadata</Button>
@@ -124,7 +125,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
       <Button size="sm" variant="outline" className="ml-3" onClick={() => {
         void source.refetch();
         if (selection.generation_id) {
-          void generation.refetch();
+          if (!selection.p2_workflow_id) void generation.refetch();
           void records.refetch();
         }
       }}>Retry</Button>
@@ -189,7 +190,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
         : <RecordInspector key={inspected.ordinal} record={inspected} selection={selection} />)}
       </div>}
       {mode !== "ingested" && source.data && <ContextOriginalPreview selection={selection}
-        source={source.data.source} parserId={generation.data?.generation.parser_id} />}
+        source={source.data.source} parserId={(records.data?.pages[0] ?? generation.data)?.generation.parser_id} />}
     </div>
   </section>;
 }

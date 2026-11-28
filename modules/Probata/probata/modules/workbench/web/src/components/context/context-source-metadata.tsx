@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { readContextGeneration, readContextSource, saveSourceAnnotation, type ContextSelection, type ContextSourceEnvelope, type SourceAnnotation } from "@/lib/context-reader-client";
+import { contextReaderKey, readContextGeneration, readContextSource, saveSourceAnnotation, type ContextSelection, type ContextSourceEnvelope, type SourceAnnotation } from "@/lib/context-reader-client";
 
-const sourceKey = (s: ContextSelection) => ["context-reader", s.unit_id, s.occurrence_id, s.version_id, s.generation_id ?? null, "source"] as const;
+const sourceKey = (s: ContextSelection) => [...contextReaderKey(s), "source"] as const;
 const emptyAnnotation: SourceAnnotation = { revision: 0, title: "", notes: "" };
 
 /** Read the same source metadata in the reader and the workspace Metadata card. */

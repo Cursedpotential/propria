@@ -145,9 +145,10 @@ export function newRequestKey(): string { return crypto.randomUUID(); }
  * The package id is the reader's `context_unit`; the catalog `occurrence_id` and `version_id` are its `occurrence` and `version`
  * (the reader resolves by these, so a member without them gets no link rather than a broken one).
  */
-export function memberReaderParams(packageId: string, member: PackageProcessMember): Record<string, string> | null {
+export function memberReaderParams(packageId: string, member: PackageProcessMember, workflowId?: string): Record<string, string> | null {
   if (!member.generation_id || !member.occurrence_id || !member.version_id) return null;
-  return { view: "reader", context_unit: packageId, occurrence: member.occurrence_id, version: member.version_id, generation: member.generation_id };
+  return { view: "reader", context_unit: packageId, occurrence: member.occurrence_id, version: member.version_id,
+    generation: member.generation_id, ...(workflowId && member.pause === "P2" ? { p2_workflow_id: workflowId } : {}) };
 }
 
 /** Human label for a route; `needs_parser` is a state, not a choice. */

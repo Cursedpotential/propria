@@ -41,7 +41,7 @@ export function PackageActivity({ containerId, params, expanded = false }: { con
                 {member.pause === "P3" ? "Review candidates" : "Open candidate review"} · {member.path}
               </AppLink></p>;
             })}
-            <PackageProcessMembers packageId={reference.packageId} members={data!.members} readerHref={selection => intakeWorkspaceHref(params, selection, "/workspace")} readAt={read.dataUpdatedAt} /></>
+            <PackageProcessMembers packageId={reference.packageId} members={data!.members} readerHref={selection => intakeWorkspaceHref(params, selection, "/workspace")} workflowId={reference.workflowId} readAt={read.dataUpdatedAt} /></>
             : <ul className="space-y-2">{data!.members.map(member => <li key={`${member.path}:${member.b2_version}`} className="min-w-0 text-sm">
               <p className="break-all">{member.path}</p><p>{member.stage || member.step}{member.pause ? ` · ${member.pause}` : ""}</p>
               {member.waiting_since && <time dateTime={member.waiting_since} title={member.waiting_since}>Waiting {formatReviewWait(member.waiting_since, read.dataUpdatedAt)}</time>}

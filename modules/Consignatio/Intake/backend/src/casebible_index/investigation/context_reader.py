@@ -8,6 +8,7 @@ standalone-dataset copy (retired, ADR-0101) or package-membership completion cla
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -50,6 +51,7 @@ class Selection:
     occurrence_id: str
     version_id: str
     generation_id: str | None
+    p2_workflow_id: str | None = None
 
     def payload(self) -> dict:
         """Serialize the unchanged selection for response identity verification.
@@ -71,6 +73,7 @@ def selected(
     occurrence_id: Reference,
     version_id: Reference,
     generation_id: OptionalReference = None,
+    p2_workflow_id: OptionalReference = None,
 ) -> Selection:
     """Validate reader pins without accepting caller-selected authorization scope.
 
@@ -95,7 +98,16 @@ def selected(
     for value in (unit_id, occurrence_id, version_id, generation_id):
         if value is not None and (not value.strip() or any(c in value for c in "\x00\r\n")):
             raise HTTPException(422, "Reader identities must be bounded nonblank references")
-    return Selection(unit_id, occurrence_id, version_id, generation_id)
+    if p2_workflow_id is not None and (
+        generation_id is None or not re.fullmatch(r"package-process-[0-9a-f]{64}", p2_workflow_id)
+    ):
+        raise HTTPException(422, "A P2 reader requires an exact generation and package workflow")
+    if p2_workflow_id is not None and (
+        request.method != "GET" or not request.url.path.startswith("/api/context-reader/")
+        or not getattr(request.state, "subject_uid", "")
+    ):
+        raise HTTPException(403, "P2 reader access requires a signed-in Workbench read")
+    return Selection(unit_id, occurrence_id, version_id, generation_id, p2_workflow_id)
 
 
 Selected = Annotated[Selection, Depends(selected)]
@@ -121,6 +133,59 @@ async def _annotation(store, matter: str, selection: Selection) -> dict:
     return results[0][0] if results[0] else {"title": "", "notes": "", "revision": 0}
 
 
+async def _p2_draft_is_visible(store, matter: str, selection: Selection) -> bool:
+    """Check the running workflow's current verified P2 member and its stored plan pins."""
+    from temporalio.client import WorkflowExecutionStatus
+    from temporalio.service import RPCError, RPCStatusCode
+
+    from .unit_catalog import temporal_client
+
+    try:
+        async with asyncio.timeout(8):
+            client = await temporal_client()
+            handle = client.get_workflow_handle(selection.p2_workflow_id)
+            run, progress = await asyncio.gather(handle.describe(), handle.query("progress"))
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:
+            return False
+        raise HTTPException(503, "P2 workflow verification is unavailable") from exc
+    except TimeoutError as exc:
+        raise HTTPException(503, "P2 workflow verification timed out") from exc
+    if (
+        run.status != WorkflowExecutionStatus.RUNNING
+        or progress.get("package_id") != selection.unit_id
+        or progress.get("state") != "running"
+    ):
+        return False
+    members = [
+        member for member in progress.get("members", [])
+        if member.get("occurrence_id") == selection.occurrence_id
+        and member.get("version_id") == selection.version_id
+        and member.get("generation_id") == selection.generation_id
+        and member.get("stage") == "awaiting_chunks"
+        and member.get("pause") == "P2"
+        and member.get("output_state") == "draft"
+        and member.get("verify_result") == "verified"
+    ]
+    if len(members) != 1:
+        return False
+    member = members[0]
+    plan_ref = re.fullmatch(r"package_chunk_plan:([a-f0-9]{64})", member.get("plan_ref") or "")
+    if not plan_ref or not member.get("file_key"):
+        return False
+    rows = await store._query(
+        "SELECT matter_id, package_id, file_key, generation_id, revision FROM ONLY $id;",
+        {"id": RecordID("package_chunk_plan", plan_ref[1])},
+    )
+    return bool(rows and rows[0] == {
+        "matter_id": matter,
+        "package_id": selection.unit_id,
+        "file_key": member["file_key"],
+        "generation_id": selection.generation_id,
+        "revision": member.get("plan_store_revision") or member.get("revision"),
+    })
+
+
 async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, list[dict]]:
     """Read the unit projection and the version entries that match the exact selection.
 
@@ -130,13 +195,14 @@ async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, li
     """
     key = identity([SCOPE, matter, selection.unit_id])
     results = await store._query(
-        "SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}
+        "SELECT payload_json, revision FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}
     )
     row = results[0] if results else None
     if not row:
         raise HTTPException(404, "Selected source is unavailable in the active unit catalog")
     payload = json.loads(row["payload_json"])
     matches = []
+    source_matches = []
     for entry in payload["versions"].values():
         coordinates = entry.get("selection", {})
         if any(
@@ -148,15 +214,18 @@ async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, li
             )
         ):
             continue
+        source_matches.append(entry)
         if (
             selection.generation_id is not None
             and coordinates.get("generation_id") != selection.generation_id
         ):
             continue
         matches.append(entry)
-    if not matches:
-        raise HTTPException(404, "Exact source selection is unavailable in the active unit catalog")
-    return {"revision": row["revision"], "projection": payload}, matches
+    if matches:
+        return {"revision": row["revision"]}, matches
+    if source_matches and selection.p2_workflow_id and await _p2_draft_is_visible(store, matter, selection):
+        return {"revision": row["revision"], "review_state": "pending_p2"}, source_matches
+    raise HTTPException(404, "Exact source selection is unavailable in the active unit catalog")
 
 
 @asynccontextmanager
@@ -167,6 +236,8 @@ async def canonical_selection(
     occurrence_id: str,
     version_id: str,
     generation_id: str | None = None,
+    *,
+    p2_workflow_id: str | None = None,
 ):
     """Open native context for a selection without reading historical stores.
 
@@ -189,7 +260,7 @@ async def canonical_selection(
         raise HTTPException(
             422, "Canonical context authorization requires bounded exact identities"
         )
-    selection = Selection(unit_id, occurrence_id, version_id, generation_id)
+    selection = Selection(unit_id, occurrence_id, version_id, generation_id, p2_workflow_id)
     matter = matter_id
     try:
         async with graph_session(subject) as (store, _, _):
@@ -197,6 +268,8 @@ async def canonical_selection(
             source = await store.get_source(matter, selection.occurrence_id, selection.version_id)
             if source is None:
                 raise HTTPException(404, "Exact canonical source occurrence/version is unavailable")
+            if projection.get("review_state") and source.source_kind != "ai_conversation":
+                raise HTTPException(404, "P2 review source is unavailable")
             native = source.model_dump(mode="json")
             missing = sorted(
                 {name for entry in matches for name in entry.get("missing_metadata", [])}
@@ -217,6 +290,7 @@ async def canonical_selection(
                     "membership_state": "declared_unverified" if members_declared else "unknown",
                     "membership_complete": None,
                     "projection_only": True,
+                    **({"review_state": projection["review_state"]} if "review_state" in projection else {}),
                 },
             }
             yield store, source, matches, envelope
@@ -240,6 +314,7 @@ async def _request_selection(who: Identity, selection: Selection):
         selection.occurrence_id,
         selection.version_id,
         selection.generation_id,
+        p2_workflow_id=selection.p2_workflow_id,
     ) as result:
         yield result
 
