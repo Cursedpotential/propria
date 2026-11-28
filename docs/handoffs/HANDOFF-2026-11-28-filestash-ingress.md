@@ -1,32 +1,36 @@
-# Filestash permanent ingress investigation
+# Filestash Logto cutover and storage API verification
 
 ## DEAD
 
-The public portal still points this service at the unavailable Keycloak sign-in. Its current authentication flow cannot be used as the target.
+The old shared Keycloak route could not sign in to Filestash. The OpenList-backed Filestash connections have been replaced in the active configuration.
 
 ## PIVOTED
 
-TASK-68 was reopened for one sign-in and direct Filestash access to B2 and Google Drive. The accepted canary used OpenList-backed DAV. It is retained live while the direct provider implementation is prepared.
+The existing Filestash service uses a dedicated Logto OAuth proxy and two scoped read-only storage connections. Its WebDAV transport terminates at the existing Holdings broker, which connects directly to B2 and the Google Drive API.
 
 ## RULINGS
 
-Reuse the existing managed Filestash service and pinned supported capabilities. Keep automatic provider sessions behind the authenticated ingress. Lane C owns direct providers and the service runtime inputs. Lane D owns ingress coordination.
+Reuse the existing service, owner account, and private ContextForge gateway. Allow exactly the existing owner in the dedicated Logto application and proxy allowlist. Scope the two storage identities separately. Keep the raw Filestash origin private and leave the shared portal proxy outside this release.
 
 ## UNCOMMITTED
 
-There are no ingress or provider configuration changes from this investigation.
+The ingress and Compose definitions are published. The OAuth configuration, root-scoped credentials, and preset configuration live on the managed hosts. Git holds no credential values.
 
 ## BLOCKED ON OWNER
 
-The existing shared proxy configuration would change multiple applications if deployed. Agree on the scoped Logto auth deployment and protected origin with the current TASK-35 and TASK-68 writers before applying the permanent cutover.
+None for the live Filestash browser, REST, or Holdings gateway acceptance. Spacedrive's native HTTP and MCP interfaces are VPS-local. Filestash's stock UI still displays write controls although its read-only provider transport rejects writes.
 
-## VPS evidence
+## Live release and verification
 
-- The existing managed Filestash service `rde5k1xdda3q5fb73o8r9if5` on ovh-app reports upstream revision `8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551`.
-- Its tailnet HTTPS `/api/session` returned Filestash HTTP 403 on both GET and POST. Direct GET using the configured raw tailnet address returned the expected unauthenticated HTTP 401. The live `general.host` is the raw address. The pinned HostGuard compares the incoming host against that one configured host.
-- The deployed `filestash-public` router points at the shared `oauth2-forwardauth` configuration. The running proxy uses `keycloak-oidc`, the `id.int.mitechconsult.com` issuer, and the homepage callback. The canonical `deploy/oauth2-proxy.yaml` already describes Logto. That revision is absent from the running shared proxy.
-- The pinned stock build includes free passthrough `direct` and does not bundle its proxy-header or OpenID authentication plugins. The stock native Google Drive adapter requests broad Drive OAuth and uses `general.host` for its callback. A permanent scoped Drive session requires the provider lane's managed connection.
+- Ingress and Compose source commit `19c063dcab7b424b9e03dfa98be443d4808be3d4`. The existing managed Filestash service is `rde5k1xdda3q5fb73o8r9if5` on ovh-app. Active containers are the stock pinned Filestash `8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551` and oauth2-proxy `v7.15.6`. Only the proxy is bound on the host. The dedicated Logto client enforces one existing owner allowlist entry, and the proxy enforces the owner's verified email.
+- Final broker source commit `2173121888b815cb8f56ea2cce7c65ad7fbee569`. Existing managed ELT release `isx3xppndhm6scjhs8h8wfzg`. The active broker uses the scoped B2, Drive, and WebDAV credential files. It has no OpenList credential mounts. From the Filestash VPS, each scoped WebDAV session listed its own root, read the full public README and an exact partial range, and denied anonymous access, incorrect credentials, and writes.
+- Owner browser acceptance on the canonical hostname used one existing Logto session. Backblaze B2 and Google Drive each opened from its labeled preset without a second credential prompt, listed the package and docs folder, and rendered the source README. The tailnet hostname redirects to the canonical hostname and preserves the path. Anonymous requests to the homepage, session, list, and file-read routes all redirect to Logto without serving storage.
+- Filestash REST on the private origin returned HTTP 200 on session creation, nested list, and full file read for each provider. The list contained README.md, and each read returned 14,854 bytes with SHA-256 `9efa76721c026a98b545fdf486f9136236b89257aae29f187c1fa0c2c8bf7a79`. Listing requires `X-Requested-With: XmlHttpRequest`. The binding is internal to the managed service. Owner browser REST requests use the Logto-protected canonical hostname.
+- On the VPS, the existing private ContextForge virtual server discovered nine Holdings tools. Anonymous initialize returned 401. An authenticated body search located both exact observations, browse returned README.md under each provider root, and read returned range bytes 64–319 of 14,854 for each pinned source version with SHA-256 `46ca6dc488560a533868f00a4da363d1bd10950f521e3a6832b5fe21c4260f55`. This gateway mediates storage reads. Filestash's native MCP handler was not exposed.
+- Spacedrive native MCP on the existing VPS daemon denied anonymous initialization, then listed and read both provider roots with distinct temporary read-only grants. Both returned the same 256-byte README range and denied parent traversal. Test grants were revoked. The native HTTP file-stream endpoint returned 206 for bytes 4096–4351 of 19,439,662 from the retained archive on each provider, matching SHA-256 `7ea0c02d57f37e62e014b6ef33781112d81d402dd667db24fa7c2c4728a777f6`. The daemon's interfaces remain on VPS loopback. The existing private gateway supplies off-host scoped access to the same Holdings roots.
 
-## Resumption
+## Rollback and resumption
 
-Agree on one canonical HTTPS origin and an isolated Logto OAuth proxy configuration in front of the existing Filestash service. Reuse the supported proxy image and keep the shared portal proxy outside this change. Keep the raw Filestash origin unreachable from user devices before enabling direct passthrough. Coordinate the existing broker route before closing its direct port. Verify a real owner sign-in and direct B2 and Drive list/open, rejection of a separate caller, and rollback. The [TASK-68 evidence](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) contains the live findings.
+The pre-cutover managed Compose and Tailscale Serve configuration were saved under the Filestash auth secret directory on ovh-app. The former configuration remains on the original Filestash state volume. The active route override is independent of shared portal ingress. A production rollback rehearsal was not performed. If rollback is necessary, first remove the scoped override and isolate the old raw origin before restoring the previous managed Compose and Serve configuration.
+
+[Filestash delivery and live acceptance](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) · [Spacedrive native API evidence](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-67)
