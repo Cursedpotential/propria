@@ -38,6 +38,8 @@ services:
     networks:
       - default
       - probata
+    devices:
+      - "/dev/urandom:/opt/memsearch-root/dev/urandom:r"
     volumes:
       - type: bind
         source: /data/probata/volumes/docstore-sources
