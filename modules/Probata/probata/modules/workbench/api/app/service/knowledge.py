@@ -15,6 +15,7 @@ retired AgentOS ``/knowledge/search`` endpoint.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from app.repo.platform_api_auth import PlatformAPIAuthError, evidence_operator_bearer_headers
@@ -138,6 +139,7 @@ def list_contents(
     lane: str,
     limit: int | None = None,
     offset: int | None = None,
+    read_items: Callable[..., list[dict[str, Any]]] | None = None,
 ) -> dict:
     """Return a case/lane-scoped catalog from the neutral canonical read API."""
     normalized_case = _require_text(case_id, "case_id")
@@ -148,10 +150,10 @@ def list_contents(
     if effective_offset < 0:
         raise ValueError("offset must be greater than or equal to 0")
 
-    items = spine_json(
-        "GET",
-        "/v1/knowledge/items",
-        params={"matter_id": normalized_case, "lane": lane, "limit": _MAX_CONTENT_ITEMS},
+    params = {"matter_id": normalized_case, "lane": lane, "limit": _MAX_CONTENT_ITEMS}
+    items = (
+        read_items(**params) if read_items is not None
+        else spine_json("GET", "/v1/knowledge/items", params=params)
     )
     if not isinstance(items, list):
         raise SpineError("spine returned an invalid canonical knowledge catalog")
@@ -199,15 +201,24 @@ def list_contents(
     }
 
 
-def get_content(artifact_id: str, *, case_id: str) -> dict[str, Any]:
+def get_content(
+    artifact_id: str,
+    *,
+    case_id: str,
+    read_item: Callable[..., dict[str, Any] | None] | None = None,
+    read_records: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Return canonical records/chunks and custody provenance for one source."""
     normalized_artifact = _require_text(artifact_id, "artifact_id")
     normalized_case = _require_text(case_id, "case_id")
-    item = spine_json(
-        "GET",
-        f"/v1/knowledge/items/{normalized_artifact}",
-        params={"matter_id": normalized_case},
-    )
+    if read_item is None:
+        item = spine_json(
+            "GET", f"/v1/knowledge/items/{normalized_artifact}", params={"matter_id": normalized_case},
+        )
+    else:
+        item = read_item(normalized_artifact, matter_id=normalized_case)
+        if item is None:
+            raise SpineError("knowledge item not found", 404)
     if not isinstance(item, dict):
         raise SpineError("spine returned an invalid canonical knowledge item")
 
@@ -216,14 +227,10 @@ def get_content(artifact_id: str, *, case_id: str) -> dict[str, Any]:
     projection_offset = 0
     projection_limit = 1000
     while True:
-        projection_page = spine_json(
-            "GET",
-            "/v1/records",
-            params={
-                "artifact_id": normalized_artifact,
-                "limit": projection_limit,
-                "offset": projection_offset,
-            },
+        params = {"artifact_id": normalized_artifact, "limit": projection_limit, "offset": projection_offset}
+        projection_page = (
+            read_records(**params) if read_records is not None
+            else spine_json("GET", "/v1/records", params=params)
         )
         page_rows = projection_page.get("records") if isinstance(projection_page, dict) else None
         if not isinstance(page_rows, list):
