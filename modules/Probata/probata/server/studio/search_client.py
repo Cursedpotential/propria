@@ -5,7 +5,7 @@ through ``WorkbenchSearchClient``, whose base URL was the public front door, so 
 Tailscale Serve (2.7-3.6 s per call). Mounted in the API, the kit now gets this client from
 ``propria_containerkit.catalog.search_client``: copy quality and copies are answered by the search module's own
 functions (``app.service.search_copies``), never over HTTP. Search capabilities use the same local function as
-``GET /v1/search/status``. Name search uses the parent client.
+``GET /v1/search/status``. Stage search uses the Workbench search operation in process.
 > _Byline: Claude Code · Opus 5.5 · 2026-11-25_
 """
 from __future__ import annotations
@@ -13,13 +13,15 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from anyio import from_thread
+
 from propria_containerkit.catalog import QUALITY_BATCH, WorkbenchSearchClient
 from propria_containerkit.locations import DEFAULT_BUCKET
 from propria_containerkit.quality import QUALITY_FIELDS
 
 
 class InProcessSearchClient(WorkbenchSearchClient):
-    """Search client with colocated capabilities, copy-quality and copy lookup reads."""
+    """Search client for Studio mounted inside the Platform API."""
 
     def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
@@ -38,6 +40,14 @@ class InProcessSearchClient(WorkbenchSearchClient):
         from server.api.search_routes import search_status
 
         return search_status()
+
+    def search(
+        self, query: str, kind: str = "both", limit: int = 100, scope: str = "file_system"
+    ) -> list[dict]:
+        """Run stage search on the application loop from Studio's synchronous route."""
+        from app.runtime.intake_discovery import search_stage
+
+        return from_thread.run(search_stage, query, kind, limit, scope)["items"]
 
     def quality(self, keys: list[str], bucket: str | None = None) -> dict[str, dict]:
         """Copy quality of these B2 keys, keyed by key (absent: not in Unity's index). Raises RuntimeError."""

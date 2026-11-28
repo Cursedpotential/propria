@@ -256,6 +256,13 @@ async def search_endpoint(
             raise HTTPException(error.status, {"code": error.code}) from None
     if parent or cursor:
         raise HTTPException(422, "Folder filters and cursors are not supported yet; grep mode will scope by folder")
+    return await search_stage(q, kind, limit, scope, quality)
+
+
+async def search_stage(q: str, kind: str, limit: int, scope: str, quality: str = "good") -> dict:
+    """Run stage search and shape its existing API response for in-process callers."""
+    if not q.strip():
+        raise HTTPException(422, "Enter a search term")
     try:
         rows = await search_core.search(q, kind, limit, scope, quality)
     except ValueError as error:
