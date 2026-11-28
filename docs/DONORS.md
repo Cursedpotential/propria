@@ -56,6 +56,10 @@ SBV engine direction is largely settled; complete UI integration and verify actu
 
 Owner correction, November 28: document editors are as much part of the Analysis stage as the legal side. Retab/Extend and existing document/office editing capabilities form a shared cross-module document workspace for human and agent authoring, annotation, revision, redlining, comparison and source-linked review. Analysis uses it throughout the development of intermediate work products, investigative notes, timelines, assessments, reports and strategy drafts; Advocatio/Family Court uses the same capabilities for legal research, drafting and purpose-specific deliverables. Do not reserve document editing for litigation preparation, create separate competing editors or copy work between modules. The existing Reference work/revision and Analysis analytical ownership remain intact; legal approval/release is a separate action.
 
+## RAGFlow at the Studio–Intake–Probata transition
+
+Owner correction, November 28: RAGFlow sits between Studio and Probata and lends substantial functionality to Intake. It is the comprehensive source-processing and retrieval workbench for adopted packages, from original/parsed previews and parsing configuration/results through chunk preparation, inspection, correction, indexing/readback and retrieval testing. Probata reuses these same operations and source links when inspecting analytical context. Do not limit RAGFlow to a downstream analytical chunk viewer, create a separate RAG application or introduce a new mandatory gate. Studio detection remains bounded and read-only; adopted-source processing uses the existing workflow, source-specific parsers and actual review contracts.
+
 ## Adoption depth and acceptance
 
 Read the [major donor adoption contract](specifications/donors/adoption-contract.md) before implementation or UI review. It defines the complete relevant functional scope, code reuse depth, storage/API boundaries, overlap resolution and normal-entrypoint acceptance for each of the nine core donors. Taro and Synapse are candidates. A superficial slice does not fulfill a donor obligation.

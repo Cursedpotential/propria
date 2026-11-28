@@ -54,6 +54,8 @@ TASK-18/19/21/23 cover native fidelity, fingerprint, schema and readback. Curren
 
 ## 3. RAGFlow, document and vector inspection
 
+**Owner correction:** RAGFlow sits between Studio and Probata and contributes substantially to the Intake processing experience. Evaluate its full relevant source-processing, preview, parse/chunk configuration/results, correction, indexing/readback and retrieval functions in the adopted-package workflow, not solely as Probata result cards. The same source-pinned operations and results remain available from Probata; no duplicate processor, separate RAG service, automatic parsing during detection or mandatory RAG/chunk gate for every source.
+
 **Owner correction:** document editors are shared core Analysis and Legal functionality. Retab/Extend integration includes full active authoring and editing in Analysis work products and investigations, as well as purpose-specific legal drafts. Reuse existing document/office editors and shared revision operations where equivalent; do not assign editing solely to Legal. Verify both normal-entrypoint journeys.
 
 Retained RAGFlow UI pin bcbfc676f32168aa16ee9f25231231d31d70b69c in W/platform-ui/donors/ragflow/UPSTREAM.json. Old dataset register refers to upstream 94369fc289e61be2f7e43bd0c65862269207d9c4; separate dated observation, not the compiled preview pin. October audit inspected exact upstream files and Go architecture; do not run whole backend.
