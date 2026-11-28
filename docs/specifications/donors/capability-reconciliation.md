@@ -2,13 +2,17 @@
 
 **2026-11-28; working reconciliation, not runtime acceptance.** Parent [current donor register](../../DONORS.md); shared [engineering](../standards/engineering.md), [storage](../PRP-003_Data_Knowledge_and_Storage.md) and [Analysis delivery plan](../../../modules/Probata/probata/docs/specifications/analysis-delivery-plan.md).
 
+## Scope and classification
+
+Owner correction: the nine core application donors are Timesketch, RAGFlow, SBV, Retab, Extend, turbopuffer-gui, Weavit UI, Dremio and INITE Brain. Taro and Synapse are potential donors only. Spacedrive and Filestash are Holdings component applications/infrastructure; SurrealFS is an existing workspace dependency. Their retained capability notes below are interface and integration context, not additional donor-adoption obligations. Legal donor families belong to their existing module reconciliation. Historical inventories are reference material, not the core backlog.
+
 ## Evidence boundary
 
 Source inspection used workstation main f8b166c408e8415fb988971b809d76bd68c652ec and fetched remote main c09074669d25cdd1e87728aa521ff749938ec287 (current donor documents, fork trees and Holdings provider routes compared). Original chosen-donor audits (October 30), November 16 review and 152-entry supplement, November 23 vector inventory, current source imports, manifests and owner decisions recovered from Engram are evidence. No fresh full upstream or live browser journey executed. Current pins below distinguish actual retained code from historical audit pins; neither is deployment proof.
 
 Paths in tables are repository-relative, abbreviated as P = modules/Probata/probata, W = P/modules/workbench/web/src, I = modules/Consignatio/Intake/backend/src/casebible_index. Exact source anchors are supplied to continue the audit. Source-present does not mean fully wired; historical receipt does not mean current acceptance.
 
-## 1. Source organization, file access and Humpty Dumpty recovery
+## 1. Source organization — Dremio and existing Holdings/Studio component interfaces
 
 | Capability | Donor / current source | Disposition and acceptance |
 |---|---|---|
@@ -78,7 +82,7 @@ Timesketch retained fork P/modules/forks/timesketch, UPSTREAM.md tag 20260630 / 
 | Geography | Existing Vestigia and W/app/unit-workspace/geo; MapLibre, geocoder, spiderfy, export, temporal control, theme, ApexCharts and Glide. Confirm selected plugin actual usage and retained native provenance. |
 | Known places, map paths/visits and playback | Reuse existing Geo controls, provider verification and source versions; scope exact geodata rules under TASK-29 rather than design premature Main/Geo merge. Dawarich deferred. |
 
-## 5. Brain, Synapse and Taro
+## 5. Brain and potential donors Synapse / Taro
 
 | Capability | Current source / proof | Required acceptance |
 |---|---|---|
@@ -87,21 +91,21 @@ Timesketch retained fork P/modules/forks/timesketch, UPSTREAM.md tag 20260630 / 
 | Held review and correction | P/server/review, package_brain_activities.py and Brain held flow | Actual P3 Keep / Modify to keep / Not now / Drop; preserve original proposal, exact approved result and reasons. |
 | Typed publication | P/server/context_chunks/brain_handoff.py and package_analysis_publish/projection | Retain exact pack/version and supported typed semantics; no fixed generic labels, old per-turn context persistence or unsupported mapping. TASK-22/23. |
 | Knowledge exploration | W/app/knowledge/page.tsx and components/knowledge, activity review | Use approved Analysis and Reference pins; native held state distinct from reviewed knowledge. |
-| Synapse retrieval-assisted extraction | I/investigation/{synapse,synapse_activity,synapse_api}.py; historical donor pin e0be1ca519c48cb294e6f62a4c11b69244d1c280 | Retain useful bounded retrieval and extraction algorithm, compare current native Brain flow; no second pipeline. |
-| Synapse batch embeddings / identity / graph | Prior source audit reflect/graph_store.py, existing adapter | Adapt batched order and graph drilldown to shared registry and actual scoped relation contracts. Do not import name-only upsert, donor threshold or overwrite logic. |
-| Synapse insight/progress | Prior reflection pipeline and UI review; existing API mounted | Distinguish context extraction from later multipass findings; expose meaningful progress and qualified observations, not new reflection app. |
-| Taro browse (ls) | I/investigation/taro.py, historical pin 5dbe31de0419aae2692bc4a447fde9b7b45a607c | Reuse bounded selected scope listing; exact native/generation identities. |
-| Taro record reading (cat) | inspect_generation and current context reader | Full exact record and source/provenance; old excerpt limit not complete reader. |
-| Taro keyword search (grep) | Retained bounded inspection | Use scoped full-text or accurately labeled literal match; no SQL interpolation. |
-| Taro hybrid retrieval (find) | Historical donor RRF and ranked search | Existing native retrieval indexes/embedding registry, scope before fusion; no separate vector DB. |
-| Taro tree | Historical bounded path dispatcher | Use current logical containment and separate cross-reference edges; enforce bounds. |
-| Taro schema view | Historical explore_schema tool | Allowlisted role-specific contract view only; no general DB introspection. |
-| Taro graph traversal | Historical fixed graph_traverse patterns | Use typed approved edges and exact revision/scope; not text co-occurrence. |
-| Taro structured query / raw query capability | Historical tools/raw_query.py: surrealql_query | Preserve useful ad hoc data exploration; current authorization, scope, query safety and execution limits govern. The historical agent proposal to omit the capability is not an owner decision. |
-| Taro external web research | Historical tools/web_search.py, ninth registered tool | Reuse existing authorized research tooling and attribution; adapt unrelated ecommerce-specific search. |
-| Taro tool orchestration and memory features | Historical graph.py, agent.py, judge.py and conversation routes | Inspect useful functionality and compare existing agent runtime. Earlier recommendations to defer or exclude capabilities were agent proposals, not owner-approved decisions. Retain applicable capabilities without a duplicate runtime or store. |
+| Potential: Synapse retrieval-assisted extraction | I/investigation/{synapse,synapse_activity,synapse_api}.py; historical donor pin e0be1ca519c48cb294e6f62a4c11b69244d1c280 | Retain useful bounded retrieval and extraction algorithm, compare current native Brain flow; no second pipeline. |
+| Potential: Synapse batch embeddings / identity / graph | Prior source audit reflect/graph_store.py, existing adapter | Adapt batched order and graph drilldown to shared registry and actual scoped relation contracts. Do not import name-only upsert, donor threshold or overwrite logic. |
+| Potential: Synapse insight/progress | Prior reflection pipeline and UI review; existing API mounted | Distinguish context extraction from later multipass findings; expose meaningful progress and qualified observations, not new reflection app. |
+| Potential: Taro browse (ls) | I/investigation/taro.py, historical pin 5dbe31de0419aae2692bc4a447fde9b7b45a607c | Reuse bounded selected scope listing; exact native/generation identities. |
+| Potential: Taro record reading (cat) | inspect_generation and current context reader | Full exact record and source/provenance; old excerpt limit not complete reader. |
+| Potential: Taro keyword search (grep) | Retained bounded inspection | Use scoped full-text or accurately labeled literal match; no SQL interpolation. |
+| Potential: Taro hybrid retrieval (find) | Historical donor RRF and ranked search | Existing native retrieval indexes/embedding registry, scope before fusion; no separate vector DB. |
+| Potential: Taro tree | Historical bounded path dispatcher | Use current logical containment and separate cross-reference edges; enforce bounds. |
+| Potential: Taro schema view | Historical explore_schema tool | Allowlisted role-specific contract view only; no general DB introspection. |
+| Potential: Taro graph traversal | Historical fixed graph_traverse patterns | Use typed approved edges and exact revision/scope; not text co-occurrence. |
+| Potential: Taro structured query / raw query capability | Historical tools/raw_query.py: surrealql_query | Preserve useful ad hoc data exploration; current authorization, scope, query safety and execution limits govern. The historical agent proposal to omit the capability is not an owner decision. |
+| Potential: Taro external web research | Historical tools/web_search.py, ninth registered tool | Reuse existing authorized research tooling and attribution; adapt unrelated ecommerce-specific search. |
+| Potential: Taro tool orchestration and memory features | Historical graph.py, agent.py, judge.py and conversation routes | Inspect useful functionality and compare existing agent runtime. Earlier recommendations to defer or exclude capabilities were agent proposals, not owner-approved decisions. Retain applicable capabilities without a duplicate runtime or store. |
 
-## 6. SurrealFS, application components and legal donors
+## 6. Existing supporting infrastructure/components and separate legal donor scope
 
 | Capability | Current source / proof | Required acceptance |
 |---|---|---|
@@ -123,4 +127,4 @@ For every selected capability, inventory actual upstream source/symbol, immutabl
 
 Minimum end-to-end slices: (1) Holdings locate exact original → Studio preview/adopt/place → original re-open; (2) selected native messages → complete native/normalized read → source and attachment return; (3) approved AI chunks → native Brain hold/review → typed Analysis and original source; (4) real document/chunk/vector inspection and scoped retrieval; (5) multiple timeline lanes, qualified events, donor investigation capabilities and source return; (6) selected workspace read/write and linked investigation/work-product use; (7) legal work product with revision/authority/source pins when separately designed. Verify error, partial coverage, correction, retry and scope for each.
 
-These are required capability obligations, not a commitment to build new standalone apps. TASK-11 owns current documentation, TASK-20/21/22/23/24/26/27/29/30/31/32/38 and Holdings lane owners retain implementation. The UI audit supplies actual journey evidence and simplifies interactions. Final source-by-symbol and runtime parity remains open.
+Core donor capabilities remain subject to source-backed reconciliation and acceptance. Potential donor rows are evaluation questions, not implementation commitments. Supporting component rows describe existing owner lanes, not donor adoption. None authorizes new standalone apps. TASK-11 owns current documentation, TASK-20/21/22/23/24/26/27/29/30/31/32/38 and Holdings lane owners retain implementation. The UI audit supplies actual journey evidence and simplifies interactions. Final source-by-symbol and runtime parity remains open.

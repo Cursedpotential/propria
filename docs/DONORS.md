@@ -8,7 +8,7 @@ Propria must reconstruct a fragmented physical corpus, cross-platform communicat
 
 ## Major application donors
 
-The original approximately ten major application donors recovered from the owner decisions are:
+The owner-confirmed core application donors (nine, with repeated Extend deduplicated) are:
 
 | Application | Purpose in Propria | Integration direction |
 |---|---|---|
@@ -16,18 +16,25 @@ The original approximately ten major application donors recovered from the owner
 | RAGFlow | Original/extracted document inspection, chunks, configuration, retrieval testing and grounding | Real selected UI and logic integrated with existing native parsers, Chonkie, review and retrieval. No duplicate RAGFlow backend. |
 | Timesketch | Investigative timelines, event models, analyzers, annotations, tags, saved views and stories | Owner-selected React timeline and as much actual donor logic as practical, using current Surreal contracts; no separate OpenSearch deployment. |
 | INITE Brain | Context extraction, native identity matching, conflicts/corroboration, held candidate review | Keep actual existing Brain fork, native packs and review; publish exact kept typed knowledge to owning Analysis/Reference stores. Not the substantive forensic analysis engine. |
-| Synapse | Historical/contextual knowledge, retrieval-assisted extraction, graph reasoning and insights | Reuse useful internals in the current context/analysis workflows; do not treat an earlier agent's reduced integration proposal as a final scope decision. |
-| Taro | Investigation agents, scoped browsing, search, graph exploration and tool execution | Preserve useful real investigation functionality within the shared agent/tools/workspace model; determine fit from source and current responsibilities, not blanket exclusions. |
-| SurrealFS | Persistent human/agent logical workspaces and derived-file access | Owner selected the actual supplied library/application, not a handmade imitation. Reconcile backing, identity, access and workspace behavior. |
+| turbopuffer-gui | Property, record and vector inspection | Reuse actual useful donor functionality through the existing retrieval and inspection interfaces. Verify production integration; do not introduce another vector store. |
+| Weavit UI | Vector exploration and inspection | Reuse actual useful donor functionality with current SurrealDB vectors and source-linked inspection; no Weaviate backend. |
 | Dremio | Dataset organization, tree/list exploration, breadcrumbs, details and useful virtual grouping | Owner selected actual components and logic adapted to Propria; container is full dataset in this analogy. No Dremio engine or retired Datasets screen. |
 | Retab | Document extraction, structure, preview, annotation and review | Owner-named document donor; exact reusable source identity and selected capabilities still need verification. |
 | Extend | Document extraction, markup, preview and review | Owner-named document donor; exact reusable source identity and selected capabilities still need verification. |
 
-Two newer major application integrations belong to Holdings: **Spacedrive** (filesystem intelligence, native provider volumes and operations) and **Filestash** (unified provider access, browse/read and file interaction). Their active Holdings agents own implementation. Reconcile with the major donor register without duplicating their assignments.
+## Potential application donors
+
+**Taro** and **Synapse** are candidates, not mandatory integrations. Evaluate their actual useful investigation, contextual knowledge and graph reasoning capabilities against existing Propria functionality and ownership. Preserve existing useful implementations; do not infer a requirement to port every feature or remove existing code. Record the fit and any remaining owner decision.
+
+## Integrated component applications and infrastructure
+
+**Spacedrive** (filesystem intelligence, native provider volumes and operations) and **Filestash** (unified provider access, browse/read and file interaction) are Holdings component applications/infrastructure, not application donors. They are existing integration lanes, not part of the core donor count or donor-adoption backlog. Their Holdings owners retain implementation and runtime acceptance responsibility.
+
+**SurrealFS** is an existing workspace library/application integration, not a core application donor; preserve its actual library, scoped file access and current storage ownership.
 
 Container Studio is existing Propria product code ported from its earlier application, not another independent donor runtime. Its adoption and placement responsibilities are in the [Studio contract](../modules/Consignatio/ContainerStudio/docs/contracts/adoption-and-placement.md). Vestigia is the existing geodata module; its map/temporal capabilities need their own owner-directed reconciliation. Dawarich remains deferred. The selected Legal-terminal, legal-MCP, custody-guide and process donor families belong to the Advocatio/Family Court reconciliation; don't lose them, but don't mix them into the core application-donor count.
 
-Vector inspector donors (turbopuffer-gui, Weavit UI, regl-scatterplot), Facebook archive explorer and format-specific parser helpers, map controls, UI kits, Chonkie/Docling and other libraries, and infrastructure such as DuckLake, DuckDB, Tantivy, SurrealKV, LiteLLM, ContextForge and Temporal are supporting capabilities, not additional major application donors. The [historical inventory](archive/documentation-reconciliation-20261127/docs/planning/donor-reconciliation-20261029/DONOR-BASELINE-152.md) preserves 152 entries, including aliases, grouped families and reference leads. That is not an implementation backlog. Xplorer, Superindex, Weaviate, Neo4j, Portkey, Agno and the old Unity/Delta target remain retired/superseded under current decisions.
+The regl-scatterplot supporting renderer, Facebook archive explorer and format-specific parser helpers, map controls, UI kits, Chonkie/Docling and other libraries, and infrastructure such as DuckLake, DuckDB, Tantivy, SurrealKV, LiteLLM, ContextForge and Temporal are supporting capabilities, not additional major application donors. The [historical inventory](archive/documentation-reconciliation-20261127/docs/planning/donor-reconciliation-20261029/DONOR-BASELINE-152.md) preserves 152 entries, including aliases, grouped families and reference leads. That is not an implementation backlog. Xplorer, Superindex, Weaviate, Neo4j, Portkey, Agno and the old Unity/Delta target remain retired/superseded under current decisions.
 
 ## Governing integration requirements
 
