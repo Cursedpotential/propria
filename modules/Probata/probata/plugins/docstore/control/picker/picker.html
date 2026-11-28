@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docstore</title>
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  body { color: CanvasText; background: Canvas; margin: 0; padding: 1rem; }
+  h1 { font-size: 1.15rem; margin: 0 0 .75rem; }
+  h2 { font-size: 1rem; }
+  form, .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+  label { display: grid; gap: .25rem; }
+  label:first-child { flex: 1 1 12rem; }
+  input, select, button { font: inherit; padding: .42rem .65rem; }
+  input { min-width: 0; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+  .workspace { display: grid; gap: .9rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li button { display: block; width: 100%; text-align: left; overflow-wrap: anywhere; }
+  li + li { margin-top: .35rem; }
+  button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .document { min-width: 0; border-block-start: 1px solid GrayText; overflow-wrap: anywhere; }
+  pre { font: inherit; white-space: pre-wrap; max-height: 65vh; overflow: auto; }
+  @media (min-width: 700px) {
+    .workspace { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); }
+    .document { border-block-start: 0; border-inline-start: 1px solid GrayText; padding-inline-start: .9rem; }
+  }
+</style>
+<main>
+  <h1>Docstore</h1>
+  <form>
+    <label>Search documents<input name="query" type="search" required minlength="2" maxlength="2048"></label>
+    <div class="filters">
+      <label>Domain<select name="domain"></select></label>
+      <label>Type<select name="kind"></select></label>
+      <button type="submit" disabled>Search</button>
+    </div>
+  </form>
+  <p id="status" role="status">Connecting…</p>
+  <div class="workspace">
+    <ul id="results" aria-label="Search results"></ul>
+    <section class="document" aria-labelledby="title" hidden>
+      <h2 id="title"></h2>
+      <p id="source"></p>
+      <button id="attach" type="button" disabled>Add reference to chat</button>
+      <pre id="body" tabindex="0"></pre>
+    </section>
+  </div>
+</main>
+<script type="module">/* PICKER_SCRIPT */</script>
+</html>

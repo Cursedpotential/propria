@@ -1,0 +1,47 @@
+# Single Coolify runtime container for Propria-owned MCP endpoints.
+# Build from the monorepo root. ContextForge terminates public OAuth.
+# Docstore is the first member. Its data and indexing worker remain in Docstore.
+services:
+  mcp-runtime:
+    build:
+      context: .
+      dockerfile: modules/Probata/probata/deploy/docker/docstore/Dockerfile
+      target: mcp-runtime
+    restart: unless-stopped
+    environment:
+      DOCSTORE_API_URL: ${DOCSTORE_API_URL:?set the private Docstore API origin}
+      DOCSTORE_API_TOKEN: ${DOCSTORE_API_TOKEN:?set the Docstore worker API token}
+      DOCSTORE_CONTROL_TOKEN: ${DOCSTORE_CONTROL_TOKEN:?set the ContextForge upstream token}
+      DOCSTORE_MCP_URL: ${DOCSTORE_MCP_URL:?set the native SurrealDB Docs MCP URL}
+      SURREAL_DOCS_USER: ${SURREAL_DOCS_USER:?set the Docs database service identity}
+      SURREAL_DOCS_PASS: ${SURREAL_DOCS_PASS:?set the Docs database service credential}
+      MEMORY_MCP_URL: ${MEMORY_MCP_URL:?set the private Memory MCP URL}
+      MEMORY_BASIC_AUTH: ${MEMORY_BASIC_AUTH:?set the Memory service credential}
+      DOCSTORE_SOURCE_ROOT: /app/docs
+      DOCSTORE_PROJECT_REGISTRY: /app/docs/docstore-source-registry.json
+      DOCSTORE_CONTROL_STATE_DIR: /data/control
+      DOCSTORE_WORKER_RECEIPTS_DIR: /data/state/runs
+    ports:
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:${MCP_RUNTIME_PORT:?set the private MCP port}:8084"
+    volumes:
+      - type: bind
+        source: /data/probata/volumes/docstore-sources
+        target: /app/docs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/propria/releases/docstore-0.9.0/control-state
+        target: /data/control
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/volumes/docstore-worker
+        target: /data/state
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8084), 5).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
