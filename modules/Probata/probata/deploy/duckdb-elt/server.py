@@ -157,11 +157,12 @@ def holdings_catalog():
         dsn = Path(os.environ["HOLDINGS_POSTGRES_DSN_FILE"]).read_text(encoding="utf-8").strip()
         policy = safe_load(Path(os.environ["COPY_QUALITY_REGISTRY_FILE"]).read_text(encoding="utf-8"))
         index_path = Path(os.environ["HOLDINGS_INDEX_PATH"])
-        if B2 is None or not dsn or not index_path.is_dir():
+        data_path = os.environ["HOLDINGS_DATA_PATH"]
+        if not dsn or not data_path or not index_path.is_dir() or (data_path.startswith("s3://") and B2 is None):
             raise SearchError("unavailable")
         connection = connect()
         try:
-            attach(connection, dsn, data_path=os.environ["HOLDINGS_DATA_PATH"],
+            attach(connection, dsn, data_path=data_path,
                    metadata_schema=os.environ["HOLDINGS_METADATA_SCHEMA"], read_only=True)
             HOLDINGS_CATALOG = HoldingsCatalog(connection, index_path,
                                                excluded_qualities=policy["copy_quality"]["excluded"])
