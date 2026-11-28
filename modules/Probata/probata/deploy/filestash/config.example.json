@@ -1,0 +1,17 @@
+{
+  "features": {
+    "mcp": {
+      "enable": false
+    }
+  },
+  "connections": [
+    {
+      "type": "backblaze",
+      "label": "Holdings B2"
+    },
+    {
+      "type": "webdav",
+      "label": "Holdings Drive"
+    }
+  ]
+}
