@@ -4,8 +4,8 @@ Matt 2026-11-25 00:02: "125 kb shouldn't take 90 seconds to open". Every Studio 
 through ``WorkbenchSearchClient``, whose base URL was the public front door, so the Platform API called itself over
 Tailscale Serve (2.7-3.6 s per call). Mounted in the API, the kit now gets this client from
 ``propria_containerkit.catalog.search_client``: copy quality and copies are answered by the search module's own
-functions (``app.service.search_copies``), never over HTTP. Name search and status still use the parent's HTTP calls,
-to ``PLATFORM_API_URL`` (loopback inside the API container; ``deploy/exec.yaml``).
+functions (``app.service.search_copies``), never over HTTP. Search capabilities use the same local function as
+``GET /v1/search/status``. Name search uses the parent client.
 > _Byline: Claude Code · Opus 5.5 · 2026-11-25_
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from propria_containerkit.quality import QUALITY_FIELDS
 
 
 class InProcessSearchClient(WorkbenchSearchClient):
-    """``WorkbenchSearchClient`` whose ``quality`` and ``copies_answer`` call the search module in this process."""
+    """Search client with colocated capabilities, copy-quality and copy lookup reads."""
 
     def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
@@ -32,6 +32,12 @@ class InProcessSearchClient(WorkbenchSearchClient):
             from app.service.search_copies import copies_sync, quality_by_key_sync
             self._copies, self._quality = copies_sync, quality_by_key_sync
         return self._copies, self._quality
+
+    def capabilities(self) -> dict:
+        """Return the same search configuration and scopes served by Platform."""
+        from server.api.search_routes import search_status
+
+        return search_status()
 
     def quality(self, keys: list[str], bucket: str | None = None) -> dict[str, dict]:
         """Copy quality of these B2 keys, keyed by key (absent: not in Unity's index). Raises RuntimeError."""
