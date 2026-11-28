@@ -128,6 +128,8 @@ class Settings(BaseSettings):
     search_surreal_user: str = "root"
     search_surreal_pass_file: str = ""
     search_unity_url: str = ""  # e.g. http://100.91.190.107:8078/api/2.1/unity-catalog
+    holdings_api_url: str = ""
+    holdings_workbench_token_file: str = ""
     search_b2_key_file: str = ""  # rclone-style ini with the b2 account/key
     search_cache_dir: str = "/var/cache/propria-search"  # local DuckDB copy of the Unity catalog tables (a rebuildable cache)
     # Off (2026-11-13): an in-process cache build is the likely cause of platform-api dying on ovh-app; the owner is

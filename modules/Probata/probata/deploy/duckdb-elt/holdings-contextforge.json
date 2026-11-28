@@ -1,0 +1,73 @@
+{
+  "server": {
+    "name": "Holdings",
+    "description": "Search and resolve authorized external file occurrences, versions and duplicate evidence.",
+    "visibility": "private"
+  },
+  "tools": [
+    {
+      "name": "holdings-search",
+      "operation": "search",
+      "description": "Search indexed filenames and document bodies and return source-linked matches.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 4096},
+          "mode": {"enum": ["name", "body", "both"], "default": "both"},
+          "quality": {"enum": ["good", "bad", "all"], "default": "good"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 8192}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-metadata",
+      "operation": "metadata",
+      "description": "Read a known occurrence and optionally resolve the exact catalog observation from a previous hit.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "observation_id": {"type": "string", "minLength": 1, "maxLength": 1024}
+        },
+        "required": ["occurrence_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-copies",
+      "operation": "copies",
+      "description": "List authorized occurrences associated with the same catalog content as a selected occurrence.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024}},
+        "required": ["occurrence_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-history",
+      "operation": "history",
+      "description": "List known versions and source observations of an authorized occurrence.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024}},
+        "required": ["occurrence_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "holdings-duplicates",
+      "operation": "duplicates",
+      "description": "Find verified cross-provider duplicates and possible matches, with digest evidence for each group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"occurrence_id": {"type": "string", "minLength": 1, "maxLength": 1024}},
+        "required": ["occurrence_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

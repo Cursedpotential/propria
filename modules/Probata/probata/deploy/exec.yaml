@@ -134,6 +134,7 @@ services:
       - /data/probata/secrets/vestigia-geo/password:/run/secrets/vestigia-geo-password:ro
       # Intake's /context/duckdb routes call the DuckDB ELT server (CP step 3; same token file as the Superindex).
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+      - /data/probata/secrets/holdings/workbench:/run/secrets/holdings:ro
       # Find-6 search: the LiteLLM virtual key and the surreal-analysis (propria.index) password (the secret file keeps its old name surreal-case-pass).
       - /data/probata/secrets/search/litellm-key:/run/secrets/search-litellm-key:ro
       - /data/probata/secrets/search/surreal-case-pass:/run/secrets/search-surreal-pass:ro
@@ -194,6 +195,8 @@ services:
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: root
       SEARCH_UNITY_URL: http://100.91.190.107:8078/api/2.1/unity-catalog
       SEARCH_B2_KEY_FILE: /run/secrets/casebible-b2.json
+      HOLDINGS_API_URL: ${HOLDINGS_API_URL:-}
+      HOLDINGS_WORKBENCH_TOKEN_FILE: ${HOLDINGS_WORKBENCH_TOKEN_FILE:-}
       # Milvus (ADR-0026/0027) — vector store on OVH-3; defaults to the data box's
       # gRPC port over the tailnet. Override MILVUS_ADDRESS/TOKEN in env if needed.
       # NB 2026-08-12: ADR-0026/0027 SUPERSEDED by ADR-0040 (vector store locked

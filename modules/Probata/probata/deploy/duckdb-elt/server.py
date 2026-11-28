@@ -21,6 +21,8 @@ from pathlib import Path
 
 import duckdb
 
+from holdings_http import GATEWAY_OPERATIONS, GATEWAY_PREFIX, SEARCH_PATH, SearchError, serve_holdings
+
 ROOT = Path(os.environ.get("DUCKDB_ELT_ROOT", "/data/duckdb-elt"))
 TEMPLATES = json.loads(Path(__file__).with_name("templates.json").read_text())
 OPERATIONS_FILE = Path(__file__).with_name("operation_templates.json")
@@ -40,6 +42,12 @@ MAX_OPERATION_BYTES = 64 * 1024 * 1024
 MEMORY_LIMIT = os.environ.get("DUCKDB_ELT_MEMORY_LIMIT", "1GB")
 MAX_OPERATION_ROWS = 1000000
 TOKEN = Path(os.environ["DUCKDB_ELT_TOKEN_FILE"]).read_text().strip()
+HOLDINGS_WORKBENCH_TOKEN_FILE = os.environ.get("HOLDINGS_WORKBENCH_TOKEN_FILE", "")
+HOLDINGS_ROOT_GRANTS_FILE = os.environ.get("HOLDINGS_ROOT_GRANTS_FILE", "")
+HOLDINGS_GATEWAY_TOKEN_FILE = os.environ.get("HOLDINGS_GATEWAY_TOKEN_FILE", "")
+HOLDINGS_GATEWAY_SUBJECT = os.environ.get("HOLDINGS_GATEWAY_SUBJECT", "")
+HOLDINGS_CATALOG_LOCK = threading.Lock()
+HOLDINGS_CATALOG = None
 SLOTS = threading.BoundedSemaphore(2)
 WEBBED = False
 
@@ -137,6 +145,47 @@ def connect(*, memory_only=False):
     return connection
 
 
+def holdings_catalog():
+    """Open a read-only Holdings connection on demand using the existing scoped S3 session."""
+    global HOLDINGS_CATALOG
+    with HOLDINGS_CATALOG_LOCK:
+        if HOLDINGS_CATALOG is not None:
+            return HOLDINGS_CATALOG
+        from holdings import HoldingsCatalog, attach
+        from yaml import safe_load
+
+        dsn = Path(os.environ["HOLDINGS_POSTGRES_DSN_FILE"]).read_text(encoding="utf-8").strip()
+        policy = safe_load(Path(os.environ["COPY_QUALITY_REGISTRY_FILE"]).read_text(encoding="utf-8"))
+        index_path = Path(os.environ["HOLDINGS_INDEX_PATH"])
+        if B2 is None or not dsn or not index_path.is_dir():
+            raise SearchError("unavailable")
+        connection = connect()
+        try:
+            attach(connection, dsn, data_path=os.environ["HOLDINGS_DATA_PATH"],
+                   metadata_schema=os.environ["HOLDINGS_METADATA_SCHEMA"], read_only=True)
+            HOLDINGS_CATALOG = HoldingsCatalog(connection, index_path,
+                                               excluded_qualities=policy["copy_quality"]["excluded"])
+        except Exception:
+            connection.close()
+            raise
+        return HOLDINGS_CATALOG
+
+
+def holdings_lookup(operation, *, authorized_roots, **request):
+    """Dispatch curated scoped catalog operations and translate domain errors."""
+    from holdings import HoldingsError
+
+    try:
+        catalog = holdings_catalog()
+        if operation == "search":
+            page = catalog.search(roots=authorized_roots, **request)
+            return {"items": page["hits"], "next_cursor": page["next_cursor"],
+                    "coverage": page["coverage"], "generation": page["generation"]}
+        return getattr(catalog, operation)(roots=authorized_roots, **request)
+    except HoldingsError as error:
+        raise SearchError(error.code) from None
+
+
 class Handler(BaseHTTPRequestHandler):
     """Serve authenticated retained templates and public non-secret version health.
 
@@ -180,6 +229,17 @@ class Handler(BaseHTTPRequestHandler):
         the bytes received. Effects: isolated scratch source copy (disk is the only bound);
         no normalization, source mutation, model calls or sidecar output publication.
         """
+        if self.path == SEARCH_PATH and HOLDINGS_WORKBENCH_TOKEN_FILE and HOLDINGS_ROOT_GRANTS_FILE:
+            serve_holdings(self, operation="search", token_file=HOLDINGS_WORKBENCH_TOKEN_FILE,
+                           grants_file=HOLDINGS_ROOT_GRANTS_FILE, lookup=holdings_lookup)
+            return
+        holdings_operation = self.path.removeprefix(GATEWAY_PREFIX)
+        if (holdings_operation in GATEWAY_OPERATIONS and self.path.startswith(GATEWAY_PREFIX)
+                and HOLDINGS_GATEWAY_TOKEN_FILE and HOLDINGS_GATEWAY_SUBJECT and HOLDINGS_ROOT_GRANTS_FILE):
+            serve_holdings(self, operation=holdings_operation, token_file=HOLDINGS_GATEWAY_TOKEN_FILE,
+                           grants_file=HOLDINGS_ROOT_GRANTS_FILE, lookup=holdings_lookup,
+                           gateway_subject=HOLDINGS_GATEWAY_SUBJECT)
+            return
         operation = self.path.removeprefix("/operations/") if self.path.startswith("/operations/") else None
         if self.path != "/extract" and operation not in OPERATIONS:
             self.send_error(404)

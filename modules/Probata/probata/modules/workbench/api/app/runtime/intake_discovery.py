@@ -1,7 +1,7 @@
 """Read-only Intake discovery endpoints. Byline: Codex · 2026-09-20."""
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -16,7 +16,7 @@ from app.repo.intake_discovery import (
     units_for_roots,
     units_under_prefix,
 )
-from app.service import search_core, search_scopes
+from app.service import holdings_search, search_core, search_scopes
 from app.service.intake_discovery import capabilities
 
 router = APIRouter(prefix="/api/intake/discovery", tags=["intake-discovery"])
@@ -166,6 +166,7 @@ _MODE_TO_KIND = {"filename_prefix": "names", "filename_substring": "names", "con
 
 @router.get("/search")
 async def search_endpoint(
+    request: Request,
     q: str = Query(..., min_length=1, max_length=4096),
     kind: Literal["vectors", "names", "both"] = "both",
     mode: Literal["filename_prefix", "filename_substring", "contents", "hybrid"] | None = None,
@@ -174,7 +175,7 @@ async def search_endpoint(
     cursor: str | None = Query(None, max_length=8192),
     atomic_unit: str | None = None,
     file_type: str | None = None,
-    scope: Literal["file_system", "platform", "analysis", "evidence", "code"] = "file_system",
+    scope: Literal["file_system", "external", "platform", "analysis", "evidence", "code"] = "file_system",
     quality: Literal["good", "bad", "all"] = Query(
         "good", description="Copy quality: good hides scrambled, zero-filled and empty copies; bad shows only them; all"),
 ):
@@ -193,10 +194,20 @@ async def search_endpoint(
         raise HTTPException(422, "Enter a search term")
     if atomic_unit is not None or file_type is not None:
         raise HTTPException(422, "Atomic-unit and file-type filters are not supported yet")
-    if parent or cursor:
-        raise HTTPException(422, "Folder filters and cursors are not supported yet; grep mode will scope by folder")
     if mode is not None:
         kind = _MODE_TO_KIND[mode]
+    if scope == "external":
+        if parent:
+            raise HTTPException(422, "External search accepts a cursor instead of a folder filter")
+        try:
+            return await holdings_search.search(
+                subject=getattr(request.state, "subject_uid", ""),
+                query=q, kind=kind, limit=limit, quality=quality, cursor=cursor,
+            )
+        except holdings_search.HoldingsSearchError as error:
+            raise HTTPException(error.status, {"code": error.code}) from None
+    if parent or cursor:
+        raise HTTPException(422, "Folder filters and cursors are not supported yet; grep mode will scope by folder")
     try:
         rows = await search_core.search(q, kind, limit, scope, quality)
     except ValueError as error:

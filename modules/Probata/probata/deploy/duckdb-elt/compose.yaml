@@ -18,10 +18,20 @@ services:
       # carries no bucket name of its own.
       DUCKDB_ELT_B2_CREDENTIALS_FILE: /run/secrets/duckdb-elt-b2
       DUCKDB_ELT_B2_BUCKETS: ${DUCKDB_ELT_B2_BUCKETS:-salem-data}
+      HOLDINGS_WORKBENCH_TOKEN_FILE: ${HOLDINGS_WORKBENCH_TOKEN_FILE:-}
+      HOLDINGS_ROOT_GRANTS_FILE: ${HOLDINGS_ROOT_GRANTS_FILE:-}
+      HOLDINGS_GATEWAY_TOKEN_FILE: ${HOLDINGS_GATEWAY_TOKEN_FILE:-}
+      HOLDINGS_GATEWAY_SUBJECT: ${HOLDINGS_GATEWAY_SUBJECT:-}
+      HOLDINGS_POSTGRES_DSN_FILE: ${HOLDINGS_POSTGRES_DSN_FILE:-}
+      HOLDINGS_METADATA_SCHEMA: ${HOLDINGS_METADATA_SCHEMA:-}
+      HOLDINGS_DATA_PATH: ${HOLDINGS_DATA_PATH:-}
+      HOLDINGS_INDEX_PATH: ${HOLDINGS_INDEX_PATH:-}
+      COPY_QUALITY_REGISTRY_FILE: ${HOLDINGS_COPY_QUALITY_REGISTRY_FILE:-}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
+      - /data/probata/secrets/holdings:/run/secrets/holdings:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
