@@ -1,6 +1,6 @@
 # Propria — major application donors
 
-**Current working reconciliation, 2026-11-28.** This is the short application-donor register, not a library catalog or a list of new services to install. Read the [shared specifications](specifications/00_START_HERE.md) and [capability reconciliation](specifications/donors/capability-reconciliation.md). Owner-selected functionality governs; previous agents' proposed exclusions and integration boundaries are not automatically owner decisions.
+**Current working reconciliation, 2026-11-28.** This is the short application-donor register, not a library catalog or a list of new services to install. Read the [shared specifications](specifications/00_START_HERE.md) and [full adoption contract](specifications/donors/adoption-contract.md) and [capability/source reconciliation](specifications/donors/capability-reconciliation.md). Owner-selected functionality governs; previous agents' proposed exclusions and integration boundaries are not automatically owner decisions.
 
 ## Why these donors matter
 
@@ -19,8 +19,8 @@ The owner-confirmed core application donors (nine, with repeated Extend deduplic
 | turbopuffer-gui | Property, record and vector inspection | Reuse actual useful donor functionality through the existing retrieval and inspection interfaces. Verify production integration; do not introduce another vector store. |
 | Weavit UI | Vector exploration and inspection | Reuse actual useful donor functionality with current SurrealDB vectors and source-linked inspection; no Weaviate backend. |
 | Dremio | Dataset organization, tree/list exploration, breadcrumbs, details and useful virtual grouping | Owner selected actual components and logic adapted to Propria; container is full dataset in this analogy. No Dremio engine or retired Datasets screen. |
-| Retab | Document extraction, structure, preview, annotation and review | Owner-named document donor; exact reusable source identity and selected capabilities still need verification. |
-| Extend | Document extraction, markup, preview and review | Owner-named document donor; exact reusable source identity and selected capabilities still need verification. |
+| Retab | Document extraction, structure, preview, annotation and review | Owner-named document donor; public open-source React UI source identified; exact component-level reuse and backend fit remain to be verified. |
+| Extend | Document extraction, markup, preview and review | Owner-named document donor; public open-source React UI source identified; exact component-level reuse and backend fit remain to be verified. |
 
 ## Potential application donors
 
@@ -44,8 +44,12 @@ The regl-scatterplot supporting renderer, Facebook archive explorer and format-s
 - Carry exact source and revision context forward, avoid repeated selections and duplicate state, and preserve source links, review decisions and authorization. Search type is a filter, not an artificial barrier. External and adopted knowledge stores remain distinct without forcing separate manual workflows.
 - Keep the approved information-dense dark charcoal/blue-slate design. Provide contextual summaries and specialist expanded views when useful, not a mandatory card or application per donor.
 
+## Adoption depth and acceptance
+
+Read the [major donor adoption contract](specifications/donors/adoption-contract.md) before implementation or UI review. It defines the complete relevant functional scope, code reuse depth, storage/API boundaries, overlap resolution and normal-entrypoint acceptance for each of the nine core donors. Taro and Synapse are candidates. A superficial slice does not fulfill a donor obligation.
+
 ## Verification and delivery
 
-The [capability reconciliation](specifications/donors/capability-reconciliation.md) records current source evidence and gaps. A fork, library installation, source import, Storybook component or dated deployment receipt is not end-to-end acceptance. Verify major donor capabilities through actual normal-entrypoint source/record readback, source return, error behavior, revision/scope and human review, and compare the actual upstream or fork behavior.
+The [full adoption contract](specifications/donors/adoption-contract.md) and [capability/source reconciliation](specifications/donors/capability-reconciliation.md) records current source evidence and gaps. A fork, library installation, source import, Storybook component or dated deployment receipt is not end-to-end acceptance. Verify major donor capabilities through actual normal-entrypoint source/record readback, source return, error behavior, revision/scope and human review, and compare the actual upstream or fork behavior.
 
 UI reviewers should study relevant skills, documented usability practices and comparable investigative/forensic/e-discovery applications; challenge redundant steps and preserve the real donor functionality needed for Propria's reconstruction journey. Distinguish necessary capabilities from unnecessary screens. Coordinate existing implementation lanes. This documentation does not authorize new services, schemas, deployments or source deletion.

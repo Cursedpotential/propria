@@ -6,6 +6,8 @@
 
 Owner correction: the nine core application donors are Timesketch, RAGFlow, SBV, Retab, Extend, turbopuffer-gui, Weavit UI, Dremio and INITE Brain. Taro and Synapse are potential donors only. Spacedrive and Filestash are Holdings component applications/infrastructure; SurrealFS is an existing workspace dependency. Their retained capability notes below are interface and integration context, not additional donor-adoption obligations. Legal donor families belong to their existing module reconciliation. Historical inventories are reference material, not the core backlog.
 
+The [adoption contract](adoption-contract.md) defines the current proposed functional depth and boundaries. This file remains evidence of source integration and gaps, not authority to reduce scope.
+
 ## Evidence boundary
 
 Source inspection used workstation main f8b166c408e8415fb988971b809d76bd68c652ec and fetched remote main c09074669d25cdd1e87728aa521ff749938ec287 (current donor documents, fork trees and Holdings provider routes compared). Original chosen-donor audits (October 30), November 16 review and 152-entry supplement, November 23 vector inventory, current source imports, manifests and owner decisions recovered from Engram are evidence. No fresh full upstream or live browser journey executed. Current pins below distinguish actual retained code from historical audit pins; neither is deployment proof.
@@ -63,7 +65,7 @@ Retained RAGFlow UI pin bcbfc676f32168aa16ee9f25231231d31d70b69c in W/platform-u
 | Property inspection | W/donors/turbopuffer-gui/property-inspector.tsx, UPSTREAM.json revision 395c98f3b435327cb99254aa164cc874650f6e23 | Actual adapted read-only JSON/filter/copy. Prior inventory af05c738 is not the retained component pin. Inspected imports outside donor implementation reached Storybook only; verify needed production placement. |
 | Vector inspection | W/donors/weavit-ui/vector-view.tsx, revision 98eb44474fda494c9fb1ac595bc4113e74bfce39 | Named vectors, dimensions, preview/full copy and neighbor callback; Storybook-only imports observed. Do not restore Weaviate backend. |
 | Neighborhood scatter | W/donors/regl-scatterplot/UPSTREAM.json, package 1.16.0 / release git head ad48bb5a75a0734e16d97e6a477ee60e79d1912a | Manifest describes neighborhood-plot.tsx adapter and PCA; current production caller/readback not established by manifest. Require source IDs, dimension/model and projection limits. |
-| Document markup/correction | Retab / Extend owner-named capability; exact reusable source unresolved | Compare native doc/page/block/markup behavior, preserve revision/source return; no invented upstream pin. |
+| Document markup/correction | Retab UI (retab-dev/retab-ui observed HEAD 321b3eacce133228042265c499d399c960bc7f13) and Extend UI (extend-hq/ui observed HEAD 6bb24c13e497b7d6ed3a3b55a83848656f353003); public open-source React component registries | Actual reusable libraries identified; compare exact pinned component/dependency behavior and source/markup alignment. Hosted commercial processing engines remain separate; see adoption contract section 6. |
 | Format and layout extraction | Docling, Unstructured, MarkItDown, html2text, xberg, existing DuckDB templates | Current P/server/tools/extractors contains docling, unstructured/markitdown HTML and native adapters. Verify each format through registry; full MIME/layout/tables/native metadata and errors. |
 
 ## 4. Timesketch and Geo
