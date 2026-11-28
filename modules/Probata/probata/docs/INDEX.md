@@ -5,7 +5,9 @@
 | Need | Next layer |
 |---|---|
 | Architecture, storage and processing boundaries | [PRP-002](../../../../docs/specifications/PRP-002_System_Architecture.md), [PRP-003](../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md) |
-| Intermediate work products and typed graph | [Analysis graph design](specifications/analysis-graph.md) |
+| Intermediate work products and typed graph | [Analysis graph design](specifications/analysis-graph.md), [work products](specifications/intermediate-work-products.md) |
+| Type destinations and publication | [Analysis storage mapping](contracts/analysis-storage-mapping.md) |
+| Work-product implementation sequence | [Delivery plan](specifications/analysis-delivery-plan.md) |
 | Exact executable schemas and migration boundaries | [Schema contract index](contracts/analysis-schema.md) |
 | Native human messaging | [Selected messaging contract](contracts/selected-messaging.md) |
 | Brain review and typed AI publication | [Brain-reviewed publication contract](contracts/brain-reviewed-publication.md) |

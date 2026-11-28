@@ -22,6 +22,10 @@ The following files are the existing versioned schema streams. Apply/approval st
 | Definition seed candidate; verify actual approval/apply before use | [Typed 04](../../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/typed-analysis-20261123/2026-11-23-04-reference-existing-episode-definitions.surql) |
 | Native Messenger candidate; verify exact current approval/apply | [Messenger 01](../../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/selected-messaging-20261123/2026-11-23-01-facebook-messenger-native.surql) |
 
+## Typed application contracts and storage mapping
+
+Use the existing [31-form union](../../server/contracts/intermediate.py), [foundation payloads](../../server/contracts/intermediate_payloads.py) and [graph payloads](../../server/contracts/intermediate_graph.py). The [storage mapping](analysis-storage-mapping.md) specifies domain ownership and the required semantic mapping. The [work-product contract](intermediate-work-products.md) specifies revision and assembly invariants. These links do not authorize schema application.
+
 ## Contract verification and planned changes
 
 Use the qualified namespace/database/table/field names and actual versioned artifacts. Preserve native values, source coordinates, referential constraints, events, indexes, enum/nullability and assertions. Check all readers and writers before changing an executable contract. PostgreSQL owns mutable operational state; analytical run/provenance references are not a duplicate operational journal.

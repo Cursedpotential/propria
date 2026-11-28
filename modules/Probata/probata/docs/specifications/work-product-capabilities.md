@@ -1,0 +1,116 @@
+# Work-product capability requirements
+
+The 110 stable capability IDs define the required product scope, not 110 generators, data tables, pipeline stages, or automatic legal actions. Use the eight living views in [Intermediate work products](intermediate-work-products.md) and their [behavioral contract](../contracts/intermediate-work-products.md). Entries below preserve the required trigger/result and primary home. Implementation order and actual deployed behavior are tracked separately in TASK-21/22/23/29/30/31/38. No unreviewed AI publication, mandatory per-record crypto, new custody gate, or old stage topology follows from this list. Evidence/forensic functions remain deferred. Source provenance and verification use the current domain-specific contracts. "Verified" is limited to the exact documented review and basis.
+
+| ID | Capability | Home | Required result | Form |
+|---|---|---|---|---|
+| 001 | Source Evidence Abstract | WP01 | Each parsed document → concise description, author, date, participants, substantive content, potential significance, and precise source anchors. Feeds classification and review. | Embedded record/field/operation/view |
+| 002 | Source Provenance Report | WP01 | Source acquisition → origin, custodian, native format, applicable original-file integrity, collection method, metadata, transformations and authenticity concerns; no mandatory per-record cryptographic gate. | Embedded record/field/operation/view |
+| 003 | Document Structure Map | WP01 | Document parsing → headings, sections, pages, paragraphs, tables, signatures, attachments, and citation locations. | Embedded record/field/operation/view |
+| 004 | Communication Thread Reconstruction | WP01 | Parsed messages or emails → reconstructed conversations, participants, chronological sequence, missing segments, and attachment relationships. | Embedded record/field/operation/view |
+| 005 | Document Version Comparison | WP01 | Multiple versions → additions, deletions, altered statements, changed dates, and significance candidates. | Embedded record/field/operation/view |
+| 006 | Source Relevance Assessment | WP01 | Newly parsed source → potentially related issues, relevance rationale, uncertainty, and review priority. Never automatically discards uncertain evidence. | Embedded record/field/operation/view |
+| 007 | Source Reliability Assessment | WP01 | Source review → contemporaneity, firsthand basis, completeness, internal consistency, and potential limitations. | Embedded record/field/operation/view |
+| 008 | Attachment Relationship Report | WP01 | Message/document attachments → parent-child links, references, missing files, and mismatched attachment versions. | Embedded record/field/operation/view |
+| 009 | Source Completeness and Gap Report | WP01 | Collection audit → missing date ranges, export gaps, broken threads, unavailable originals, and potential follow-up sources. | Embedded record/field/operation/view |
+| 010 | Source-Level Open Questions | WP01 | Parsing ambiguity → questions that cannot be resolved from the source alone, with targeted next-review actions. | Embedded record/field/operation/view |
+| 011 | Atomic Assertion Record | WP01 | Each material proposition → speaker, exact language, asserted date, event date, knowledge basis, source, and verification state. | Embedded record/field/operation/view |
+| 012 | Assertion Context Brief | WP01 | Extracted statement → surrounding conversation, qualifications, earlier references, and later clarifications. | Embedded record/field/operation/view |
+| 013 | Recollection Record | WP01 | Client/witness memory → remembered event, date of recollection, firsthand basis, certainty, later information, and corroboration needs. | Embedded record/field/operation/view |
+| 014 | Direct Observation Record | WP01 | Personally observed occurrence → observer, sensory basis, time, place, and limitations of observation. | Embedded record/field/operation/view |
+| 015 | Reported Information Record | WP01 | Secondhand statement → original speaker if known, reporting chain, date, source, and unresolved hearsay concerns. | Embedded record/field/operation/view |
+| 016 | Inference and Interpretation Record | WP01 | Interpretive conclusion → underlying observations, reasoning, assumptions, alternatives, and evidence needed to test it. | Embedded record/field/operation/view |
+| 017 | Admission and Concession Register | WP01 | Statements acknowledging potentially material facts → exact quotations, context, qualification, and related issues. | Embedded record/field/operation/view |
+| 018 | Denial and Dispute Register | WP01 | Express denials or contested assertions → disputed proposition, speaker, timing, supporting sources, and competing accounts. | Embedded record/field/operation/view |
+| 019 | Assertion Corroboration Map | WP01 | Multiple sources concerning one proposition → supporting, qualifying, and opposing evidence, with independence assessment. | Embedded record/field/operation/view |
+| 020 | Assertion Verification Queue | WP01 | Unverified or consequential statements → verification task, evidence needed, priority, reviewer decision, and unresolved uncertainty. | Embedded record/field/operation/view |
+| 021 | Event Candidate Record | WP02 | Event-like statement → possible occurrence, time range, location, actors, source assertions, and uncertainty. | Embedded record/field/operation/view |
+| 022 | Event Identity Resolution Report | WP02 | Multiple event candidates → same-event/related-event/different-event determination and rationale. | Embedded record/field/operation/view |
+| 023 | Event Reconstruction Dossier | WP02 | Material occurrence → narrative, source sequence, competing accounts, verified details, contradictions, and missing evidence. | On-demand section/export |
+| 024 | Master Chronology Entry | WP02 | Reviewed event → standardized timeline entry with status, sources, actors, legal relevance, and confidence limitations. | Embedded record/field/operation/view |
+| 025 | Issue-Specific Chronology | WP02 | Selected issue → filtered and contextualized sequence of all potentially material events. | Embedded record/field/operation/view |
+| 026 | Order-Aware Event Analysis | WP02 | Event during a court-order period → governing provisions, documented conduct, exceptions, and possible compliance questions. | Embedded record/field/operation/view |
+| 027 | Temporal Ambiguity Report | WP02 | Conflicting or approximate dates → competing timestamps, timezone issues, precision, and resolution tasks. | Embedded record/field/operation/view |
+| 028 | Event Sequence and Causality Review | WP02 | Related occurrences → sequence, temporal associations, competing explanations, and unsupported causal inferences. | Embedded record/field/operation/view |
+| 029 | Event Evolution Report | WP02 | Additional evidence or changing accounts → history of how the event reconstruction and descriptions changed. | Embedded record/field/operation/view |
+| 030 | Critical Period Reconstruction | WP02 | Selected hearing, allegation, separation, order change, or incident → high-resolution timeline spanning relevant before-and-after context. | Embedded record/field/operation/view |
+| 031 | Person Profile | WP03 | Identified actor → role, aliases, involvement periods, relevant communications, events, and source references. | Embedded record/field/operation/view |
+| 032 | Identity Resolution Report | WP03 | Ambiguous names, numbers, or accounts → candidate identities, matching evidence, conflicts, and review decision. | Embedded record/field/operation/view |
+| 033 | Relationship History | WP03 | Repeated interactions → documented relationship roles and changes over time, without inferred psychological diagnoses. | Embedded record/field/operation/view |
+| 034 | Witness Knowledge Matrix | WP03 | Identified witness → personally observed facts, reported information, relevant events, and evidentiary limitations. | Embedded record/field/operation/view |
+| 035 | Witness Interview Plan | WP03 | Potential witness → interview objectives, neutral questions, documents to review, and follow-up needs. | Embedded record/field/operation/view |
+| 036 | Witness Statement Comparison | WP03 | Multiple accounts → agreements, discrepancies, omissions, chronology, and possible explanations. | Embedded record/field/operation/view |
+| 037 | Information-Origin Map | WP03 | Repeated allegations → who originally reported the information and who subsequently repeated it. | Embedded record/field/operation/view |
+| 038 | Custodian and Records Map | WP06 | Missing information → likely record holder, systems, date ranges, record types, and authorized acquisition route. | Embedded record/field/operation/view |
+| 039 | Knowledge-at-the-Time Report | WP03 | Disputed decision or communication → what each actor demonstrably knew at the relevant time. | Embedded record/field/operation/view |
+| 040 | Witness Preparation Dossier | WP03 | Material witness → relevant chronology, statements, supporting and contrary records, questions, and evidentiary concerns. | On-demand section/export |
+| 041 | Communication Episode Dossier | WP02 | Material conversation → complete sequence, participants, subject, context, outcome, and linked events. | On-demand section/export |
+| 042 | Request–Response–Outcome Ledger | WP02 | Requests about parenting, scheduling, records, or decisions → request, response, delay, outcome, and follow-up. | Embedded record/field/operation/view |
+| 043 | Parenting-Time Communication Analysis | WP04 | Exchange-related messages → requests, proposed arrangements, cancellations, explanations, agreements, and outcomes. | Embedded record/field/operation/view |
+| 044 | Narrative Evolution Report | WP05 | Repeated accounts of one issue → wording and substance changes across messages, letters, filings, and testimony. | Embedded record/field/operation/view |
+| 045 | Communication Consistency Report | WP05 | Related communications → internally consistent and inconsistent propositions, with context and limitations. | Embedded record/field/operation/view |
+| 046 | Longitudinal Theme Report | WP01 | Large communication corpus → recurring topics, changing frequencies, representative examples, and exceptions. | Embedded record/field/operation/view |
+| 047 | Communication Conduct Matrix | WP04 | Relevant exchanges → documented conduct by each participant, assessed against defined, neutral criteria. | Embedded record/field/operation/view |
+| 048 | Agreement and Commitment Tracker | WP04 | Express proposals or commitments → terms, acceptance status, deadlines, subsequent actions, and disagreements. | Embedded record/field/operation/view |
+| 049 | Conversation Gap and Missing Context Report | WP01 | Incomplete threads → absent replies, missing attachments, unexplained breaks, and risks of selective interpretation. | Embedded record/field/operation/view |
+| 050 | Communication-to-Filing Comparison | WP05 | Court allegation about prior communications → original messages, filing characterization, differences, and possible reconciliations. | Embedded record/field/operation/view |
+| 051 | Court Order Abstract | WP04 | Each order → operative provisions, dates, obligations, exceptions, parties, and superseded terms. | Embedded record/field/operation/view |
+| 052 | Court Order Evolution Report | WP04 | Multiple orders → chronological comparison of changed rights, obligations, restrictions, and parenting arrangements. | Embedded record/field/operation/view |
+| 053 | Order Obligation Matrix | WP04 | Operative orders → obligation, responsible party, effective period, conditions, required conduct, and supporting provision. | Embedded record/field/operation/view |
+| 054 | Order Compliance and Deviation Report | WP04 | Events linked to obligations → documented compliance, possible deviations, explanations, exceptions, and unresolved questions. | Embedded record/field/operation/view |
+| 055 | Parenting-Time Opportunity Ledger | WP04 | Orders, calendars, communications → scheduled, offered, exercised, canceled, disputed, and made-up parenting time. | Embedded record/field/operation/view |
+| 056 | Parenting-Time Interference Assessment | WP04 | Disputed parenting-time incidents → documented conduct, asserted reasons, possible legitimate explanations, pattern evidence, and gaps. | Embedded record/field/operation/view |
+| 057 | Custody Best-Interest Factor Matrix | WP05 | Verified evidence → evidence supporting, qualifying, or opposing each applicable statutory factor, including missing proof. | Embedded record/field/operation/view |
+| 058 | Child-Centered Impact Assessment | WP04 | Child-related records → documented consequences, professional observations, changes over time, and limits on causal interpretation. | Embedded record/field/operation/view |
+| 059 | Parenting History Reconstruction | WP04 | Selected parenting-history sources → caregiving, contact, schooling, medical involvement, routines, transitions and documented changes; use the approved scope and disclose gaps. | Embedded record/field/operation/view |
+| 060 | Custody and Parenting-Time Relief Analysis | WP07 | Existing orders, procedural posture, legal issues, evidence → possible requested relief, necessary showings, evidentiary support, and vulnerabilities. | Embedded record/field/operation/view |
+| 061 | Contradiction Candidate Record | WP05 | Potentially incompatible assertions → exact passages, propositions, dates, and conflict type. | Embedded record/field/operation/view |
+| 062 | Verified Contradiction Report | WP05 | Reviewed candidate → precise inconsistency, contextual analysis, possible reconciliations, and significance. | Embedded record/field/operation/view |
+| 063 | Allegation Evolution Report | WP05 | Repeated allegation → original account, subsequent versions, additions, omissions, and documentary support. | Embedded record/field/operation/view |
+| 064 | Allegation–Response–Evidence Matrix | WP05 | Material allegation → opposing accounts, support, contrary evidence, unresolved questions, and legal relevance. | Embedded record/field/operation/view |
+| 065 | Investigative Hypothesis Register | WP07 | Emerging explanation → hypothesis, predictions, supporting and opposing evidence, tests, and status. | Embedded record/field/operation/view |
+| 066 | Alternative Explanation Analysis | WP07 | Proposed conclusion → reasonable competing explanations, evidence discriminating between them, and uncertainty. | Embedded record/field/operation/view |
+| 067 | Adverse Evidence Report | WP05 | Material evidence unfavorable to the owner's position → what it establishes, limitations, possible responses, and remaining risks. | Embedded record/field/operation/view |
+| 068 | Evidence Independence and Reliability Report | WP01 | Multiple corroborating sources → original information sources, dependence, reliability limitations, and corroboration strength. | Embedded record/field/operation/view |
+| 069 | Investigation Gap and Priority Report | WP06 | Unresolved important propositions → missing information, possible custodians, methods of resolution, and significance. | Embedded record/field/operation/view |
+| 070 | Adversarial Case Reconstruction | WP07 | Existing evidence and pleadings → strongest reasonable opposing account, supporting proof, vulnerabilities in the owner's position, and questions requiring answers. | Embedded record/field/operation/view |
+| 071 | Discovery Objectives Memorandum | WP06 | Material disputed issues → what discovery must establish, disprove, authenticate, or clarify. | On-demand section/export |
+| 072 | Facts-to-Prove and Discovery Matrix | WP06 | Legal issue and disputed propositions → existing proof, missing proof, discovery targets, and priority. | Embedded record/field/operation/view |
+| 073 | Discovery Source and Custodian Plan | WP06 | Evidence gaps → likely holders, records, relevant dates, scope, access method, and preservation concerns. | Embedded record/field/operation/view |
+| 074 | Request for Production Drafting Worksheet | WP06 | Needed records → specific request language, relevance, proportionality, format, and anticipated objections. | On-demand section/export |
+| 075 | Interrogatory Drafting Worksheet | WP06 | Missing factual explanations → questions, purpose, legal limits, and expected follow-up. | On-demand section/export |
+| 076 | Request for Admission Worksheet | WP06 | Narrow disputed facts or authenticity issues → proposed admissions, foundation, and procedural review. | Embedded record/field/operation/view |
+| 077 | Subpoena and Third-Party Records Plan | WP06 | Records held by nonparties → custodian, scope, authority, notice, privacy, and protective requirements. | Embedded record/field/operation/view |
+| 078 | Discovery Response Deficiency Report | WP06 | Responses received → unanswered portions, objections, incomplete production, inconsistencies, and follow-up actions. | Embedded record/field/operation/view |
+| 079 | Discovery Meet-and-Confer Dossier | WP06 | Disputed responses → request history, objections, deficiencies, correspondence, proposed resolution, and motion considerations. | On-demand section/export |
+| 080 | Deposition Examination and Exhibit Plan | WP06 | Witness knowledge and disputed propositions → examination objectives, question sequences, source-backed exhibits, and follow-up branches. | Embedded record/field/operation/view |
+| 081 | Legal Issue Identification Report | WP05 | Reconstructed facts and procedural history → potentially applicable legal issues and governing authorities requiring verification. | Embedded record/field/operation/view |
+| 082 | Claims, Defenses, and Elements Matrix | WP05 | Legal issues → required showings, supporting evidence, opposing evidence, and unresolved elements. | Embedded record/field/operation/view |
+| 083 | Case Theory Memorandum | WP07 | Legal framework and verified evidence → coherent theory, essential propositions, supporting proof, and weaknesses. | On-demand section/export |
+| 084 | Competing Case Theory Memorandum | WP07 | Opposing allegations and evidence → strongest plausible competing theory and how it could be presented. | On-demand section/export |
+| 085 | Strengths, Weaknesses, Opportunities, and Risks Report | WP07 | Case analysis → advantages, vulnerabilities, evidentiary gaps, procedural risks, and mitigation options. | Embedded record/field/operation/view |
+| 086 | Proof Sufficiency Assessment | WP05 | Each necessary legal showing → available proof, missing foundation, evidentiary limitations, and readiness. | Embedded record/field/operation/view |
+| 087 | Evidence Admissibility and Foundation Audit | WP08 | Proposed evidence → authentication, hearsay, relevance, completeness, and potential objections. | Embedded record/field/operation/view |
+| 088 | Strategic Options and Decision Tree | WP07 | Procedural posture and objectives → available approaches, dependencies, risks, and potential outcomes. | Embedded record/field/operation/view |
+| 089 | Opposing Argument and Rebuttal Matrix | WP07 | Likely opposing positions → factual basis, legal theory, counterevidence, and unresolved weaknesses. | Embedded record/field/operation/view |
+| 090 | Case Readiness and Vulnerability Assessment | WP06 | Consolidated evidence and procedural requirements → critical gaps, risks, deadlines, and readiness for the next legal step. | Embedded record/field/operation/view |
+| 091 | Material Fact Register | WP08 | Reviewed evidence → prioritized factual propositions with exact support, contrary evidence, and legal relevance. | Embedded record/field/operation/view |
+| 092 | Verified Statement of Facts | WP08 | Selected material facts → chronological or issue-based narrative with verified citations and appropriate qualifications. | Embedded record/field/operation/view |
+| 093 | Hearing Proof Matrix | WP08 | Required legal showing → proposition, evidence, witness, foundation, and unresolved deficiency. | Embedded record/field/operation/view |
+| 094 | Exhibit Candidate Register | WP08 | Potential exhibits → source, purpose, relevance, authenticity, objections, and status. | Embedded record/field/operation/view |
+| 095 | Exhibit Foundation Checklist | WP08 | Selected exhibit → required authentication, sponsoring witness, completeness, and evidentiary concerns. | Embedded record/field/operation/view |
+| 096 | Witness Examination Outline | WP08 | Witness dossier and proof matrix → testimony objectives, nonleading direct questions where appropriate, and supporting exhibits. | On-demand section/export |
+| 097 | Cross-Examination Issue Outline | WP08 | Prior statements and disputed evidence → precise propositions to test, sources, and anticipated explanations. | On-demand section/export |
+| 098 | Hearing Chronology and Demonstrative Package | WP08 | Verified events → concise, comprehensible visual timeline and underlying evidence references. | On-demand section/export |
+| 099 | Hearing Preparation Notebook | WP08 | Final preparation → issues, witnesses, exhibits, authorities, objections, anticipated arguments, and procedural checklist. | On-demand section/export |
+| 100 | Post-Hearing Findings and Action Report | WP06 | Hearing, ruling, or order → findings, operative terms, unresolved issues, compliance obligations, and next actions. | Embedded record/field/operation/view |
+| 101 | Extraction Quality Report | WPSh | AI extraction run → precision/recall sampling, omissions, malformed outputs, and failure categories. | Shared check/receipt/review |
+| 102 | Source Citation Validation Report | WPSh | Generated factual claim → source existence, exact anchor, quotation accuracy, and contextual support. | Shared check/receipt/review |
+| 103 | Unsupported Conclusion Queue | WPSh | Generated analysis → assertions lacking sufficient evidence, improper inferences, and review tasks. | Shared check/receipt/review |
+| 104 | Cross-Model Disagreement Report | WPSh | Multiple extraction or analytical passes → conflicting results, source comparisons, and adjudication needs. | Shared check/receipt/review |
+| 105 | Artifact Lineage Report | WPSh | Any generated report → originating sources, intermediate records, transformations, and reviewer decisions. | Shared check/receipt/review |
+| 106 | Temporal Consistency Audit | WPSh | Reconstructed chronology → impossible dates, conflicting order periods, timezone problems, and unresolved sequencing. | Shared check/receipt/review |
+| 107 | Retrieval Coverage Audit | WPSh | Issue-focused investigation → search methods, source coverage, missed known examples, and remaining blind spots. | Shared check/receipt/review |
+| 108 | Human Review Decision Log | WPSh | Review activity → accepted, rejected, revised, and unresolved findings with reasons. | Shared check/receipt/review |
+| 109 | Incremental Change Impact Report | WPSh | New evidence or corrected extraction → affected assertions, events, reports, conclusions, and documents requiring regeneration. | Shared check/receipt/review |
+| 110 | Artifact Release Validation Report | WPSh | Proposed final output → source support, legal review requirements, privacy/privilege screening, unresolved issues, and approval status. | Shared check/receipt/review |
