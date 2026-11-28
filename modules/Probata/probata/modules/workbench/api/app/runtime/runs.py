@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
@@ -35,7 +35,7 @@ async def list_runs_endpoint(
     request: Request,
     status: str | None = None,
     limit: Annotated[int | None, Query(ge=0, le=500)] = None,
-):
+) -> list[dict[str, Any]]:
     reader = getattr(request.app.state, "run_list_reader", None)
     if reader is not None:
         return await run_in_threadpool(reader, status=status or None, limit=limit or 50)
@@ -46,7 +46,7 @@ async def list_runs_endpoint(
 
 
 @router.get("/runs/{run_id}")
-async def get_run_endpoint(request: Request, run_id: str):
+async def get_run_endpoint(request: Request, run_id: str) -> dict[str, Any]:
     reader = getattr(request.app.state, "run_detail_reader", None)
     if reader is not None:
         run = await run_in_threadpool(reader, run_id)

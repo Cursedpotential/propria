@@ -45,7 +45,6 @@ import { StageDrawer } from "./stage-drawer";
 import { CopyButton } from "./stage-output-view";
 import { ingestStageLabel } from "./stage-label";
 import { RunReportPanel } from "./run-report-panel";
-import { RunEventsPanel } from "./run-events-panel";
 import { ApiError, abortRun, continueRun, getRun, getRunReport } from "@/lib/api-client";
 import { useRefresh } from "@/lib/refresh-context";
 import { formatDate } from "@/lib/utils";
@@ -295,8 +294,6 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                 onSelect={handleSelectStage}
                 gatedSeq={gatedStage?.seq}
               />
-
-              <RunEventsPanel runId={run.run_id} />
 
               {run.status === "running" && (
                 <div className="flex justify-end">
