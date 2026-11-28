@@ -8,7 +8,6 @@ fi
 
 lane_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 revision=$(cat "$lane_dir/upstream-revision")
-patch="$lane_dir/0001-drive-oauth-modes.patch"
 cd -- "$1"
 
 if [[ $(git rev-parse HEAD) != "$revision" ]]; then
@@ -16,12 +15,14 @@ if [[ $(git rev-parse HEAD) != "$revision" ]]; then
     exit 1
 fi
 
-if git apply --check "$patch"; then
-    git apply "$patch"
-else
-    # Allow rerunning an interrupted build in the same isolated checkout.
-    git apply --reverse --check "$patch"
-fi
+for patch in "$lane_dir/0001-drive-oauth-modes.patch" "$lane_dir/0002-keep-registered-cloud-volumes.patch"; do
+    if git apply --check "$patch"; then
+        git apply "$patch"
+    else
+        # Allow rerunning an interrupted build in the same isolated checkout.
+        git apply --reverse --check "$patch"
+    fi
+done
 
 export SD_GIT_SHA="$revision"
 export OPENSSL_STATIC=1 OPENSSL_NO_VENDOR=0

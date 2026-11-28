@@ -1,0 +1,149 @@
+diff --git a/core/src/volume/manager.rs b/core/src/volume/manager.rs
+--- a/core/src/volume/manager.rs
++++ b/core/src/volume/manager.rs
+@@ -945,12 +945,15 @@
+ 			}
+ 		}
+ 
+-		// Check for removed volumes
+-		let removed_fingerprints: Vec<_> = current_volumes
+-			.keys()
+-			.filter(|fp| !seen_fingerprints.contains(fp))
+-			.cloned()
+-			.collect();
++		// Cloud registrations are restored from saved credentials, not
++		// discovered by the operating system's physical volume scan.
++		let removed_fingerprints: Vec<_> = current_volumes
++			.iter()
++			.filter(|(fp, volume)| {
++				volume.cloud_identifier.is_none() && !seen_fingerprints.contains(*fp)
++			})
++			.map(|(fp, _)| fp.clone())
++			.collect();
+ 
+ 		for fingerprint in removed_fingerprints {
+ 			if let Some(removed_volume) = current_volumes.remove(&fingerprint) {
+@@ -1405,32 +1408,18 @@
+ 		// Construct the mount point string (e.g., "s3://my-bucket")
+ 		let mount_point_key = format!("{}://{}", service.scheme(), identifier);
+ 
+-		// Check cache first for O(1) lookup
+-		{
+-			let mount_point_cache = self.mount_point_cache.read().await;
+-			if let Some(fingerprint) = mount_point_cache.get(&mount_point_key) {
+-				let volumes = self.volumes.read().await;
+-				if let Some(volume) = volumes.get(fingerprint) {
+-					return Some(volume.clone());
+-				}
+-			}
+-		}
+-
+-		// Cache miss - fall back to scanning (for volumes added before cache was implemented)
+-		let volumes = self.volumes.read().await;
+-		volumes.values().find_map(|volume| {
+-			if let Some((vol_service, vol_id)) = volume.parse_cloud_identity() {
+-				if vol_service == service && vol_id == identifier {
+-					// Update cache for next time
+-					let mount_point_key = format!("{}://{}", service.scheme(), identifier);
+-					let mut mount_point_cache = self.mount_point_cache.blocking_write();
+-					mount_point_cache.insert(mount_point_key, volume.fingerprint.clone());
+-
+-					return Some(volume.clone());
+-				}
+-			}
+-			None
+-		})
++		// Release the cache lock before looking up a volume. Registration
++		// and removal update the volume map before the mount point cache.
++		let cached = self.mount_point_cache.read().await.get(&mount_point_key).cloned();
++		let volumes = self.volumes.read().await;
++		if let Some(volume) = cached.as_ref().and_then(|fp| volumes.get(fp)) {
++			return Some(volume.clone());
++		}
++
++		volumes.values().find_map(|volume| {
++			let (vol_service, vol_id) = volume.parse_cloud_identity()?;
++			(vol_service == service && vol_id == identifier).then(|| volume.clone())
++		})
+ 	}
+ 
+ 	/// Ensure mount point is unique by appending -2, -3, etc. if needed
+@@ -1481,7 +1470,26 @@
+ 		volumes.insert(fingerprint.clone(), volume);
+ 	}
+ 
+-	/// Track a volume in the specified library
++	/// Remove only the cloud registration associated with this volume record.
++	pub(crate) async fn disconnect_cloud_volume(
++		&self,
++		fingerprint: &VolumeFingerprint,
++		volume_id: Uuid,
++	) {
++		let mut volumes = self.volumes.write().await;
++		if volumes.get(fingerprint).is_some_and(|volume| {
++			volume.id == volume_id && volume.cloud_identifier.is_some()
++		}) {
++			volumes.remove(fingerprint);
++			let mut cache = self.mount_point_cache.write().await;
++			cache.retain(|_, cached| cached != fingerprint);
++			self.events.emit(Event::VolumeRemoved {
++				fingerprint: fingerprint.clone(),
++			});
++		}
++	}
++
++	/// Track a volume in the specified library
+ 	pub async fn track_volume(
+ 		&self,
+ 		library: &crate::library::Library,
+@@ -1801,8 +1809,11 @@
+ 			.await
+ 			.map_err(|e| VolumeError::Database(e.to_string()))?;
+ 
+-		info!(
+-			"Untracked volume '{}' from library '{}'",
++		if volume.cloud_identifier.is_some() {
++			self.disconnect_cloud_volume(fingerprint, volume.uuid).await;
++		}
++		info!(
++			"Untracked volume '{}' from library '{}'",
+ 			fingerprint.to_string(),
+ 			library.name().await
+ 		);
+diff --git a/core/src/ops/volumes/add_cloud/action.rs b/core/src/ops/volumes/add_cloud/action.rs
+--- a/core/src/ops/volumes/add_cloud/action.rs
++++ b/core/src/ops/volumes/add_cloud/action.rs
+@@ -483,15 +479,24 @@
+ 			.register_cloud_volume(volume.clone())
+ 			.await;
+ 
+-		let tracked = context
+-			.volume_manager
+-			.track_volume(
+-				&library,
+-				&fingerprint,
+-				Some(self.input.display_name.clone()),
+-			)
+-			.await
+-			.map_err(|e| ActionError::InvalidInput(format!("Volume tracking failed: {}", e)))?;
++		if let Err(error) = context
++			.volume_manager
++			.track_volume(
++				&library,
++				&fingerprint,
++				Some(self.input.display_name.clone()),
++			)
++			.await
++		{
++			context
++				.volume_manager
++				.disconnect_cloud_volume(&fingerprint, volume.id)
++				.await;
++			return Err(ActionError::InvalidInput(format!(
++				"Volume tracking failed: {}",
++				error
++			)));
++		}
+ 
+ 		Ok(VolumeAddCloudOutput::new(
+ 			fingerprint,
