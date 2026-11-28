@@ -26,9 +26,16 @@ to its dedicated shared service token. Raw Filestash MCP stays private.
 - `POST /read` accepts the catalog-resolved `occurrence`, `offset` and
   `length`. B2 requests use the scoped native read key and return HTTP 206,
   `Content-Range`, and `X-Holdings-Source-Version` after identity checks.
-  Drive DAV carries browse and current file bytes. It does not expose a
-  trusted Drive revision ID, so the managed broker refuses exact Drive
-  media while the separately scoped native authorization is pending.
+  The scoped Drive DAV account also serves exact bytes for the three public
+  canary revisions. `gdrive-revisions.json` binds each approved locator and
+  catalog identity to a file ID, revision, length and SHA-256 observed by
+  reading the exact native Google Drive revision. The broker streams and
+  verifies the full current DAV body before returning the requested slice.
+  This uses bounded memory and retains only the requested slice. A different
+  body returns `stale_version`, and an unattested occurrence is denied. Only
+  the scoped DAV credential and attestation are mounted in the broker.
+  `X-Holdings-Source-Verification` distinguishes Drive digest verification
+  from a native B2 version response.
 
 - Mount persistent Filestash state at `/app/data` and place the rendered
   configuration at `/app/data/state/config/config.json`. Use the existing

@@ -1,12 +1,14 @@
 """Private read-only provider boundary for the existing Holdings catalog API."""
 
 import base64
+import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
+from urllib.parse import quote
 
 from holdings_access import (
     AccessError,
@@ -30,6 +32,7 @@ ERROR_STATUS = {
     "invalid_range": 416,
 }
 NATIVE_ID = re.compile(r"[A-Za-z0-9_.-]{1,1024}")
+SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
 def _segments(parts):
@@ -77,6 +80,58 @@ class ProviderBroker:
             for entry in browse("holdings-api", frozenset({root}), root, session, directory)
         ]}
 
+    def _read_attested_drive(self, root, ref, relative_path, offset, length):
+        """Serve only bytes that match an independently observed native revision."""
+        try:
+            attestation = self._secret("gdrive-revisions.json")
+        except FileNotFoundError:
+            raise AccessError("unsupported_capability") from None
+        if _root(attestation) != root:
+            raise AccessError("forbidden")
+        records = [
+            item for item in attestation["records"]
+            if item["native_id"] == ref["native_id"]
+            and item["locator"] == ref["locator"]
+        ]
+        if len(records) != 1:
+            raise AccessError("not_found" if not records else "ambiguous_identity")
+        record = records[0]
+        if record["revision"] != ref["version"]:
+            raise AccessError("stale_version")
+        size, digest = record["size"], record["sha256"]
+        if type(size) is not int or size <= 0 or not SHA256.fullmatch(digest):
+            raise AccessError("unavailable")
+        if offset >= size:
+            raise AccessError("invalid_range")
+        end = min(size, offset + length)
+
+        creds = self._secret("gdrive-dav.json")
+        auth = base64.b64encode(f"{creds['username']}:{creds['password']}".encode()).decode()
+        path = "/".join(quote(part, safe="") for part in relative_path)
+        actual = hashlib.sha256()
+        selected = bytearray()
+        position = 0
+        with _open(
+            f"{self.dav.rstrip('/')}/{path}",
+            {"Authorization": f"Basic {auth}", "Accept-Encoding": "identity"},
+        ) as media:
+            if (
+                media.status != 200
+                or (media.headers.get("Content-Length") or str(size)) != str(size)
+            ):
+                raise AccessError("stale_version")
+            while chunk := media.read(min(256 * 1024, size - position + 1)):
+                next_position = position + len(chunk)
+                if next_position > size:
+                    raise AccessError("stale_version")
+                actual.update(chunk)
+                if position < end and offset < next_position:
+                    selected.extend(chunk[max(0, offset - position):end - position])
+                position = next_position
+        if position != size or not hmac.compare_digest(actual.hexdigest(), digest):
+            raise AccessError("stale_version")
+        return record["revision"], f"bytes {offset}-{end - 1}/{size}", bytes(selected)
+
     def read(self, payload):
         ref = payload.get("occurrence")
         if not isinstance(ref, dict):
@@ -94,7 +149,9 @@ class ProviderBroker:
         key_prefix = binding["locator_prefix"]
         if not isinstance(locator, str) or not key_prefix or not locator.startswith(key_prefix):
             raise AccessError("not_found")
-        _segments(locator.removeprefix(key_prefix).split("/"))
+        relative_path = _segments(locator.removeprefix(key_prefix).split("/"))
+        if root.provider == "gdrive":
+            return self._read_attested_drive(root, ref, relative_path, offset, length)
         if root.provider != "b2":
             raise AccessError("unsupported_capability")
         if native_id != version:
@@ -174,8 +231,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, self.server.broker.listing(payload))
                 return
             version, content_range, body = self.server.broker.read(payload)
+            verification = (
+                "drive_revision_sha256"
+                if payload["occurrence"]["provider"] == "gdrive"
+                else "b2_file_id"
+            )
             self._send(206, body, "application/octet-stream", (
                 ("Content-Range", content_range), ("X-Holdings-Source-Version", version),
+                ("X-Holdings-Source-Verification", verification),
             ))
         except AccessError as error:
             self._json(ERROR_STATUS.get(error.code, 503), {"code": error.code})

@@ -4,7 +4,7 @@
 - **PIVOTED** — Holdings uses Filestash for storage access, native provider reads for exact media and the existing shared search API/MCP for full-text. OpenList DAV supplies the Drive browse connection while Filestash native Drive OAuth remains outside the canary.
 - **RULINGS** — Canonical plan at `ab0137ebd`. Lead allocated `deploy/filestash/` to TASK-68. TASK-69 owns managed deployment, route changes, ContextForge and integrated release. Provider checks used only the retained owner-approved public scratch.
 - **UNCOMMITTED** — Lane commits use explicit paths. Use `git log -- modules/Probata/probata/deploy/filestash/` for the implementation revision.
-- **BLOCKED ON OWNER** — No lane C design decision pending. Live release depends on lane D's managed ingress and read-only provider entitlements.
+- **BLOCKED ON OWNER** — No owner intervention for the retained canary. The Drive broker uses the scoped DAV account and the approved three-file revision attestation.
 
 ## Objective and verified state
 
@@ -22,11 +22,40 @@ The existing VPS devbox ran the retained Filestash binary from Linux amd64 image
 | Shared body search | The read-only VPS catalog `holdings_task66_parquet_20261128` and its actual Tantivy index returned two README hits for the body term `indexing`. Each authorized root returned its own hit and no grants returned zero. The exact catalog observations led to HTTP 200 with all 14,854 expected bytes and HTTP 206 with the correct 256 bytes on both providers. Wrong-root and stale-version requests were denied. The catalog's Drive provider key is `gdrive` and the fixture's native version is its head revision. |
 | Mount and limits | Keep native rclone FUSE for parser seek. Filestash's range handler can spool a full non-seekable object on cold cache, so Holdings resolves bounded reads via provider-native APIs. Free-stock kernel mounting and production entitlements still require proof. |
 
-The VPS probe used existing server-side credentials in memory for scoped
-fixture reads. The temporary process and cache were removed after the probe.
-Deploy the production broker with storage-side read-only credentials for each
-registered root. G1/G6/G7 in the pinned plan and the G4 shared search
-round-trip remain subject to lane D's integrated acceptance on TASK-69.
+The initial VPS probe used existing server-side credentials in memory for
+scoped fixture reads. The temporary process and cache were removed after the
+probe.
+
+## Scoped-access follow-up · 2026-11-28
+
+The owner explicitly authorized provider grants, managed deployment with
+Lane D, and live search-to-file readback before TASK-68 closure. Two OpenList
+service users each received only DAV-read permission (bit 256), one package
+root, and disabled LDAP. Both grants passed WebDAV PROPFIND 207, exact media
+200, range 206, and write denial 403. The existing managed Filestash on
+ovh-app, source revision `8a85e85b`, passed both authenticated root/nested
+browses and exact body and range reads with these service users.
+
+The native Backblaze key is restricted to `salem-data`, the retained package
+prefix and `listFiles`/`readFiles`. Backblaze returned three package objects,
+honored the immutable file ID on HTTP 206 and denied the outside prefix with
+401. The broker source at `f8b166c40` consumed an exact B2 observation from the
+actual live Holdings search. It returned the full 14,854-byte README and the
+correct 256-byte slice. SHA-256 of the whole body matched
+`9efa76721c026a98b545fdf486f9136236b89257aae29f187c1fa0c2c8bf7a79`.
+
+The Drive DAV grant is limited to the retained package. OpenList omits
+Google's native ID and revision. A one-time provider-native audit read the
+exact Google revision of each of the three approved files, matched the live
+Holdings catalog occurrence and verified the full SHA-256. The resulting
+managed attestation pins the authorized root, locator, file ID, revision,
+length and content digest. The broker has only the scoped DAV credentials
+and the attestation. Each exact Drive read validates the complete DAV body
+against the attested version before returning the requested slice. It keeps
+only the requested slice in memory and rejects changed or unknown files.
+Both provider browse paths use the existing Filestash runtime. Lane D owns
+the private broker container in the existing ELT project and the
+authenticated Holdings browse/read routes.
 
 ## Resume
 
