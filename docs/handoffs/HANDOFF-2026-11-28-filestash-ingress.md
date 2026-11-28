@@ -34,3 +34,14 @@ None for the live Filestash browser, REST, or Holdings gateway acceptance. Space
 The pre-cutover managed Compose and Tailscale Serve configuration were saved under the Filestash auth secret directory on ovh-app. The former configuration remains on the original Filestash state volume. The active route override is independent of shared portal ingress. A production rollback rehearsal was not performed. If rollback is necessary, first remove the scoped override and isolate the old raw origin before restoring the previous managed Compose and Serve configuration.
 
 [Filestash delivery and live acceptance](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) · [Spacedrive native API evidence](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-67)
+
+
+## Native Filestash MCP follow-up
+
+The owner clarified that Filestash itself must serve MCP for its configured storage backends. The active managed configuration now sets `features.mcp.enable=true` on the existing Filestash service, with the original configuration saved before the Coolify restart. The native server is `Universal Storage Server`; it uses SSE at `/sse` and posts requests to the session-specific `/messages` URL advertised by that stream.
+
+A Filestash session is bound to one configured backend. On ovh-app, two independent sessions were established through the live Filestash session API using the pre-existing scoped storage identities. Native MCP initialized and discovered nine tools for each. Native `ls` returned README.md under `/docs/`, and native `cat` returned all 14,854 bytes with SHA-256 `9efa76721c026a98b545fdf486f9136236b89257aae29f187c1fa0c2c8bf7a79` on both. A request without a Filestash bearer to the private native SSE route returned 401. These were native Filestash calls to its configured B2 and Google Drive roots. The existing ContextForge proof above covers the separate Holdings catalog path.
+
+The raw origin remains unpublished. The canonical HTTPS SSE and message routes remain behind the owner-only Logto proxy, in addition to the native Filestash session requirement. The pinned build's native OAuth client registration, token exchange, discovery, and callback remain private. Native programmatic acceptance was performed on the VPS with scoped Filestash session tokens; remote client authorization was not exercised. The read-only backend policy remains in force even though the stock gateway advertises write tool names.
+
+The existing browser and REST routes share the same Logto protection. Reverting only native MCP consists of restoring the saved Filestash configuration and scoped ingress backups and restarting the same managed service.
