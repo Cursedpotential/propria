@@ -17,15 +17,21 @@ function payload(result) {
   return JSON.parse(result.content.find(item => item.type === "text").text);
 }
 
-function toolName(operation) {
-  const entrypoint = app.getHostContext()?.toolInfo?.tool?.name;
-  if (entrypoint && /docstore[-_]open$/.test(entrypoint)) {
-    const name = entrypoint.replace(/open$/, operation);
-    return operation === "search" && entrypoint.endsWith("_open")
-      ? name.replace(/docstore_search$/, "coco_docstore_search")
-      : name;
+const toolNames = {
+  search: { gateway: "docstore-search", native: "coco_docstore_search" },
+  get: { gateway: "docstore-get", native: "docstore_get" },
+};
+
+async function callDocstoreTool(operation, args) {
+  const { gateway, native } = toolNames[operation];
+  try {
+    return payload(await app.callServerTool({ name: gateway, arguments: args }));
+  } catch (error) {
+    // Native development hosts expose the original names. Try them only when
+    // the host explicitly reports that the public alias does not exist.
+    if (error?.code !== -32001) throw error;
+    return payload(await app.callServerTool({ name: native, arguments: args }));
   }
-  return operation === "search" ? "coco_docstore_search" : "docstore_get";
 }
 
 function options(control, values, current) {
@@ -54,9 +60,7 @@ async function showDocument(id, button) {
   preview.hidden = true;
   status.textContent = "Opening document…";
   try {
-    const documentResult = payload(await app.callServerTool({
-      name: toolName("get"), arguments: { record_id: id },
-    }));
+    const documentResult = await callDocstoreTool("get", { record_id: id });
     if (version !== selectionVersion) return;
     if (documentResult.id !== id || typeof documentResult.body !== "string") {
       throw new Error("Docstore returned a different record or no document body.");
@@ -88,9 +92,7 @@ form.addEventListener("submit", async (event) => {
   results.replaceChildren();
   status.textContent = "Searching Docstore…";
   try {
-    const data = payload(await app.callServerTool({
-      name: toolName("search"), arguments: { ...args, limit: 10, presentation: "compact" },
-    }));
+    const data = await callDocstoreTool("search", { ...args, limit: 10, presentation: "compact" });
     if (version !== searchVersion) return;
     const table = (data.data ?? data).results;
     const rows = Array.isArray(table) ? table : table.rows.map(

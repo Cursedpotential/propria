@@ -34,9 +34,9 @@ def register_picker(public):
         "openai/ui": {"entrypoints": [{"type": "thread"}]},
     })
     def docstore_open(
-        query: Annotated[str, Field(max_length=2048)] = "",
-        domain: DOMAINS = "docs",
-        kind: KINDS = "doc",
+        query: Annotated[str, Field(description="Optional search text to prefill in the picker.", max_length=2048)] = "",
+        domain: Annotated[DOMAINS, Field(description="Documentation domain to select when the picker opens.")] = "docs",
+        kind: Annotated[KINDS, Field(description="Document type to select when the picker opens.")] = "doc",
     ) -> dict:
         """Open the Docstore picker to search, preview and select a source document.
 
