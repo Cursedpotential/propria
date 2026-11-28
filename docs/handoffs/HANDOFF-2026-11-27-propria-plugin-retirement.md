@@ -55,6 +55,14 @@ The picker launcher and actual HTML both worked in a temporary association throu
 
 The fresh Coolify package is intended to ship the existing CLI skills plus two connectors: the provided Coolify MCP with read-only permissions, and a hosted Coolify CLI operations environment. The native endpoint was reachable and challenged unauthenticated MCP requests. A valid read-only connection and the hosted CLI operations server have yet to be proven. Devbox Access, A2A and agent cards are separate runtime candidates. Search currently federates the existing Docstore and MemSearch tools through ContextForge. It does not require a new search process for this move.
 
+### ChatGPT picker verified
+
+ContextForge image commits `a3dd6b4f4` and `910275ab6` project MCP Apps metadata for the registered Docstore launcher and picker resource. Manual gateway deployment `veplzdanpakm2cv6oyd5nzb7` is live. The global MCP Apps setting remained off. Docstore's existing Logto virtual server gained its picker tool and resource. Family Court and Think were outside the change. The first gateway build failed before replacement because the patch searched the wrong install path.
+
+The first ChatGPT launch rendered the panel, but Search failed when the widget inferred the wrong tool name. Runtime commit `45faff75c` calls the published ContextForge aliases explicitly and adds launcher parameter descriptions. Manual runtime deployment `heamnjmmnwozqbao3n1ragud` served the corrected HTML through the existing connector's canonical URL. ChatGPT kept the earlier HTML until the installed Docstore (Logto) connection was refreshed. Its existing OAuth account stayed connected. The app's editable description was filled and read back.
+
+In the [live ChatGPT test](https://chatgpt.com/c/6b0a64cb-2648-83ea-b2d0-a042202e854b), the picker returned five matches for `ContextForge OAuth`. Selecting `REPO STRUCTURE — the one structure` displayed the document body and exact source reference. Clicking **Add reference to chat** showed **Reference added for your next message**. Logto discovery and authenticated tool listings also passed for Docstore, MemSearch, Search, Storage Read and Storage Write. See [urgent follow-ups](../URGENT-TODO.md) for the owner's next connector priorities. Storage writes still depend on the CLI skill, execution environment and the appropriate credentials.
+
 ## Exact legacy tool names
 
 ```text
