@@ -722,7 +722,9 @@ def build_server(config: Config, transport=None) -> FastMCP:
     register_project_registry(mcp, config, READ)
     register_handoff(mcp, config, READ)
     from release_tools import register
+    from surface import register_memory
     register(mcp, request, READ)
+    register_memory(mcp)
     return mcp
 
 
