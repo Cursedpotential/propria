@@ -31,6 +31,8 @@ Paths in tables are repository-relative, abbreviated as P = modules/Probata/prob
 
 ## 2. SBV and communication reconstruction
 
+**Owner correction:** the existing engine is largely settled. The remaining donor integration is the complete relevant UI and its actual connection to the existing engine, native selection and Analysis readback. The backend rows are retained behavior/acceptance evidence, not a new engine redesign assignment. Fix demonstrated defects in existing lanes.
+
 Canonical donor lowcarbdev/sbv, private Cursedpotential/sbv-forensic fork, P/modules/forks/sbv/UPSTREAM.md historical v0.1.11. Current fork tree 1309403b1e8dbe0b11574e5d15cb5fda1ad90c61. The old forensic hash/custody gate is superseded; mature native functionality is not. Original November 14 correction explicitly rejects copying only visual fragments.
 
 | Capability | Current source / proof | Required acceptance |

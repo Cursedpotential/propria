@@ -12,7 +12,7 @@ The owner-confirmed core application donors (nine, with repeated Extend deduplic
 
 | Application | Purpose in Propria | Integration direction |
 |---|---|---|
-| SBV | Native message and call parsing, selection, conversation reconstruction, media, search, analysis and export | Keep the actual mature fork, parser engine and reusable reader functionality; integrate native selected records into Analysis. |
+| SBV | Native message and call parsing, selection, conversation reconstruction, media, search, analysis and export | Engine architecture largely settled; retain the actual existing fork. Remaining donor scope is integration of the complete relevant SBV UI/reader and its connections to the existing engine, native selection and Analysis readback. Fix demonstrated defects, not a new engine redesign. |
 | RAGFlow | Original/extracted document inspection, chunks, configuration, retrieval testing and grounding | Real selected UI and logic integrated with existing native parsers, Chonkie, review and retrieval. No duplicate RAGFlow backend. |
 | Timesketch | Investigative timelines, event models, analyzers, annotations, tags, saved views and stories | Near-whole application adoption: retain the complete investigation application and actual analyzer/workflow logic; adapt existing React/Surreal integration boundaries rather than reduce it to a timeline component. |
 | INITE Brain | Context extraction, native identity matching, conflicts/corroboration, held candidate review | Keep actual existing Brain fork, native packs and review; publish exact kept typed knowledge to owning Analysis/Reference stores. Not the substantive forensic analysis engine. |
@@ -47,6 +47,10 @@ The regl-scatterplot supporting renderer, Facebook archive explorer and format-s
 ## Owner-confirmed near-whole adoption
 
 Timesketch, Retab and Extend basically come over whole (owner correction, 2026-11-28). Preserve their full application-level functionality, workflows, logic and available code as the starting scope. Integration boundaries concern data, identity, execution, authentication and shared operations; they are not permission to discard features. Compare all actual donor capabilities, explicitly reconcile overlap, and track any unavailable code, incompatibility or proposed omission. Near-whole functional adoption does not itself authorize a new commercial provider, duplicate canonical store, or reversal of the existing React/Surreal Timesketch direction.
+
+## Owner acceptance — November 28
+
+SBV engine direction is largely settled; complete UI integration and verify actual behavior through the existing engine. The owner accepts the recommended adoption directions for the other donors, subject to the near-whole Timesketch/Retab/Extend correction above. This settles the functional direction, not an assertion of implementation completeness, authorization for paid services, or acceptance of a particular unverified component. Taro and Synapse remain potential donors.
 
 ## Adoption depth and acceptance
 
