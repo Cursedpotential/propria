@@ -137,10 +137,12 @@ class GenerationSummary:
         }
 
 
-async def read_package_context(*, actor: str, matter_ref: str, container_id: str, package_id: str) -> dict:
+async def read_package_context(
+    *, actor: str, matter_ref: str, container_id: str, package_id: str, generation_pins: dict[str, str] | None = None
+) -> dict:
     """Read exact published generations for one currently adopted package through existing reader checks.
 
-    Inputs: host-resolved actor/case and authoritative membership IDs. Output:
+    Inputs: host-resolved actor/case, authoritative membership IDs and optional exact generation pins. Output:
     verified generation inventories and exact reader pins, or an explicit missing
     extraction state. Effects: bounded canonical reads only; no original fetch,
     parser, model, chunking, membership mutation or evidence operation.
@@ -159,6 +161,8 @@ async def read_package_context(*, actor: str, matter_ref: str, container_id: str
     for version in catalog.get("versions", {}).values():
         selection = version.get("selection", {})
         if not selection.get("generation_id"):
+            continue
+        if generation_pins is not None and any(selection.get(key) != value for key, value in generation_pins.items()):
             continue
         async with canonical_selection(
             actor,
