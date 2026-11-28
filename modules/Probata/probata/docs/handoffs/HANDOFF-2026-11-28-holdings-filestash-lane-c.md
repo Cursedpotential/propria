@@ -57,13 +57,28 @@ Both provider browse paths use the existing Filestash runtime. Lane D owns
 the private broker container in the existing ELT project and the
 authenticated Holdings browse/read routes.
 
+### Managed acceptance · 2026-11-28
+
+Lane D deployed the existing ELT and private provider broker through Coolify
+job `sfqminc6d1jvn6grnkldwyqv`. The running broker image directly reported
+source `a5c381759e2f8fb40f6a575c17782bc3dce5a550`. Independent verification
+from the existing VPS used the deployed Workbench tailnet API and actual
+search term `indexing`. Both hits opened their scoped `docs` listings and
+returned HTTP 206 for the complete 14,854-byte README and for bytes
+512–767. Complete SHA-256 matched the independently observed provider
+bytes, and each 256-byte slice matched its whole response. An unknown
+observation returned 404 and an out-of-bounds range returned 416 for both
+providers. A separate real test of the updated broker against the 19,439,662
+byte Drive archive returned the requested 256-byte slice in 0.87 seconds
+within the VPS. The Drive grant covers the three pinned canary revisions.
+TASK-69 continues to own broader Holdings deployment and controls.
+
 ## Resume
 
-Wire `connect`, `browse` and `open_occurrence` from the lane C package into
-the existing Holdings caller using trusted principal/root grants and lane A's
-catalog result. Preserve the Drive revision and B2 native key separately from
-the display path. Verify the scoped broker and the search-hit-to-exact-stream
-journey over the one managed canary. Record the deployment and actual results
-in Stele before completing TASK-68.
+When a Drive file or version is added to the retained canary, verify its
+native revision, exact catalog observation, SHA-256 and scope before adding
+it to the managed attestation. The current Drive path can only return
+historical revision bytes while the scoped DAV response still matches the
+attested digest. The broker refuses a mismatch.
 
 [Lane C TASK-68](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) · [Integration TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69) · [Implementation plan](../../../../../docs/handoffs/HANDOFF-2026-11-28-holdings-development-plan.md) · [Runtime and adapter](../../deploy/filestash/README.md)
