@@ -1,4 +1,4 @@
-# Single Coolify runtime container for Propria-owned MCP endpoints.
+# Shared Coolify application for Propria-owned MCP endpoints.
 # Build from the monorepo root. ContextForge terminates public OAuth.
 # Docstore and the existing MemSearch fork use their current backing services.
 services:
@@ -62,6 +62,45 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+  contextforge-docs-mcp:
+    build:
+      context: .
+      dockerfile: modules/Probata/probata/deploy/docker/contextforge-docs/Dockerfile.mcp
+    environment:
+      CONTEXTFORGE_DOCS_INDEX_URL: ${CONTEXTFORGE_DOCS_INDEX_URL:-http://100.72.169.40:8791/search/search_index.json}
+    ports:
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:8190:8080"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+  surreal-cloud-db:
+    build:
+      context: .
+      dockerfile: modules/Probata/probata/deploy/docker/surreal-mcp-transport/Dockerfile
+    environment:
+      SURREAL_MCP_UPSTREAM_URL: https://06gqtanke5qu35va4l64p8sc5o.surrealdb.earth/mcp
+      SURREAL_MCP_NAMESPACE: main
+      SURREAL_MCP_DATABASE: main
+    ports:
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:8191:8080"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+  surreal-agent-memory:
+    build:
+      context: .
+      dockerfile: modules/Probata/probata/deploy/docker/surreal-mcp-transport/Dockerfile
+    environment:
+      SURREAL_MCP_UPSTREAM_URL: https://srv1.spectron.aws-usw2.surreal.cloud/mcp
+      SURREAL_MCP_CONTEXT: 06gqsvhdtlpt72sjlc6auhicak
+    ports:
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:8192:8080"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
 networks:
   probata:
     external: true

@@ -1,0 +1,111 @@
+# Review-only release manifest. No live registration, Tailscale advertisement, or Coolify deploy has been applied.
+status: staged
+coolify:
+  existing_app: propria-mcp-runtime
+  application_id: 8pj1itoqdz1vtbceyki4csuh
+  host: ovh-files
+  base_compose: mcp-runtime.yaml
+  deploy_mode: manual
+  preserve_services:
+    - docstore-mcp
+    - memsearch-mcp
+
+contextforge:
+  issuer: https://login.mitechconsult.com/oidc
+  preserve_virtuals:
+    - agent-workers
+    - cloudflare-docs
+    - context7
+    - coolify-write
+    - dev-docs
+    - docstore
+    - glide-data-grid
+    - hugging-face
+    - memsearch
+    - remote-codex
+    - search
+    - storage-read
+    - storage-write
+    - surrealdb
+    - tools
+  retire_after_verified_dev_docs_cutover:
+    - context7
+    - cloudflare-docs
+    - glide-data-grid
+
+services:
+  - name: contextforge-docs-mcp
+    state: build-candidate
+    service_name: svc:contextforge-docs-mcp
+    service_url: https://contextforge-docs-mcp.tilapia-skilift.ts.net/mcp
+    host_port: 8190
+    membership: dev-docs
+    tools:
+      - search
+      - read_section
+  - name: surreal-cloud-db
+    state: staged-awaiting-scoped-credential
+    service_name: svc:surreal-cloud-db
+    service_url: https://surreal-cloud-db.tilapia-skilift.ts.net/mcp
+    visibility: team
+    audience: https://mcp.mitechconsult.com/surreal-cloud-db/mcp
+    transport: STREAMABLEHTTP
+    vendor_origin: https://06gqtanke5qu35va4l64p8sc5o.surrealdb.earth
+    vendor_mcp_url: https://06gqtanke5qu35va4l64p8sc5o.surrealdb.earth/mcp
+    studio_instance: a-bridge2-far
+    studio_instance_id: 06gqtanke5qu35va4l64p8sc5o
+    namespace: main
+    database: main
+    credential_scope: database-editor
+    host_port: 8191
+    gateway_authorization_header: X-Propria-Surreal-Authorization
+    upstream_authorization_secret: SURREAL_CLOUD_DB_AUTHORIZATION
+    upstream_headers:
+      Surreal-NS: main
+      Surreal-DB: main
+      Surreal-Auth-NS: main
+      Surreal-Auth-DB: main
+    publish: false
+  - name: surreal-agent-memory
+    state: staged-awaiting-scoped-credential
+    service_name: svc:surreal-agent-memory
+    service_url: https://surreal-agent-memory.tilapia-skilift.ts.net/mcp
+    visibility: team
+    audience: https://mcp.mitechconsult.com/surreal-agent-memory/mcp
+    transport: STREAMABLEHTTP
+    vendor_origin: https://srv1.spectron.aws-usw2.surreal.cloud
+    vendor_mcp_url: https://srv1.spectron.aws-usw2.surreal.cloud/mcp
+    studio_context: rustic-panther
+    studio_context_id: 06gqsvhdtlpt72sjlc6auhicak
+    credential_scopes:
+      - memory:read
+      - memory:write
+    host_port: 8192
+    gateway_authorization_header: X-Propria-Surreal-Authorization
+    upstream_authorization_secret: SURREAL_AGENT_MEMORY_AUTHORIZATION
+    upstream_headers:
+      X-Spectron-Context: 06gqsvhdtlpt72sjlc6auhicak
+    publish: false
+
+external_registrations:
+  preserve_active:
+    - context7
+    - cloudflare-docs
+    - glide-docs
+    - Hugging Face
+  registered_without_active_virtual_membership:
+    - courtlistener
+    - tailscale-docs
+  stage_after_upstream_oauth:
+    - name: Cloudflare API
+      origin: https://mcp.cloudflare.com/mcp
+      transport: STREAMABLEHTTP
+      authentication: oauth
+      publish: false
+  leave_disabled:
+    - Audioscrape
+    - Cloudflare Observability
+    - Cloudflare Workers
+    - GitHub
+    - Parallel Search
+    - Vercel

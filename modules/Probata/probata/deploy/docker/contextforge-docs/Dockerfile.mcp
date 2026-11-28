@@ -1,0 +1,11 @@
+FROM golang:1.26.6-bookworm AS build
+WORKDIR /build
+COPY modules/Probata/probata/modules/engine/go.mod modules/Probata/probata/modules/engine/go.sum ./
+COPY modules/Probata/probata/deploy/docker/contextforge-docs/mcp/main.go ./cmd/contextforge-docs/main.go
+RUN test -z "$(gofmt -l cmd/contextforge-docs)" \
+ && CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/contextforge-docs ./cmd/contextforge-docs
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/contextforge-docs /contextforge-docs
+EXPOSE 8080
+ENTRYPOINT ["/contextforge-docs"]
