@@ -23,7 +23,7 @@ import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from run_support import WorkerBusy, worker_lock, write_current_status, write_receipt, run_child
+from run_support import WorkerBusy, read_current_status, worker_lock, write_current_status, write_receipt, run_child
 from cdc_verify import retire_unexpected_projection, snapshot_sources, verify_projection
 
 # The SurrealDB reply timeout for this process's health and CDC checks is set where the connection is
@@ -255,7 +255,7 @@ def _sync(*, preserve_existing: bool = False) -> int:
         summary["seconds"] = round(time.time() - t0)
         summary['receipt_path'] = str(record())
         write_current_status(STATUS, {**summary, 'run_id': run_id})
-        print(json.dumps(summary, default=str))
+        print(json.dumps(read_current_status(STATUS), default=str))
 
 
 async def _bounded_health() -> dict:
