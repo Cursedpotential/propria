@@ -95,7 +95,9 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
             members.append({
                 "member_id": association_id,
                 "source_ref": source["source_occurrence_id"],
-                "source_version_ref": source["source_version_id"],
+                # Older Studio adoptions have no source-version record. Their frozen
+                # received B2 version remains an exact reference to the recorded occurrence.
+                "source_version_ref": source.get("source_version_id") or row["b2_version"],
                 "source_kind": package.get("kind") or "unresolved",
                 "identity_domain": "container_studio",
                 "native_locator": native_locator,
