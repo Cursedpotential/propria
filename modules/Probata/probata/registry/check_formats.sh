@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Sonnet 5.5 · 2026-11-15; paths made relative by Claude Code · Opus 5.5 · 2026-11-15.
-# Check that every Format ID in routes.go and parseonly.go appears exactly once as an id or alias in formats.yaml,
-# and that no id/alias/unplaced value is duplicated anywhere in the file. Read-only.
+# Check generated Go routes, SBV format coverage and uniqueness of registry IDs and aliases. Read-only.
 # Usage: bash registry/check_formats.sh   (run from anywhere; exits 0 on PASS, 1 on FAIL)
 P=$(cd "$(dirname "$0")/.." && pwd)
 Y=$P/registry/formats.yaml
-RT=$P/modules/engine/packageprocess/routes.go
 PO=$P/modules/forks/sbv/pkg/parseonly/parseonly.go
-ids=$( { grep -oE '\{Format: "[a-z_0-9]+"' "$RT" | sed -E 's/.*"([a-z_0-9]+)"/\1/'; grep -E '^\s+Format\w+\s*=\s*"' "$PO" | sed -E 's/.*"([a-z_0-9]+)".*/\1/'; } | sort -u)
+(
+  cd "$P/modules/engine" &&
+    go run ./cmd/formatregistry -check -registry ../../registry/formats.yaml -output packageprocess/routes_generated.go
+) || exit 1
+ids=$(grep -E '^\s+Format\w+\s*=\s*"' "$PO" | sed -E 's/.*"([a-z_0-9]+)".*/\1/' | sort -u)
+if [ -z "$ids" ]; then echo "FAIL no SBV format IDs found in $PO"; exit 1; fi
 fail=0; n=0
 for id in $ids; do
   n=$((n+1))

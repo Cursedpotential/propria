@@ -3,7 +3,7 @@
 // A package is the processing unit (ADR-0101 sections 1 and 2). PackageProcessWorkflow resolves its members,
 // then runs one MemberExtractWorkflow child per member. Every step is its own Temporal Activity (ADR-0101
 // section 10): the orchestrator, never the owner, picks the parser, template and schema. The single
-// detected-format to route-and-template table lives in this file; nothing else decides a route.
+// detected-format to route-and-template table is generated from registry/formats.yaml.
 package packageprocess
 
 import (
@@ -86,47 +86,7 @@ type UnroutedTemplate struct {
 	Reason   string
 }
 
-// routeTable is the ONE checked name-mapping table: detected format -> route and DuckDB template name.
-// Detected formats are the identifiers produced by sourceformat.Detect, the SBV parseonly.DetectFormat
-// identifiers, and the media classes of detectMedia. Template names are the keys of
-// postgres.DedicatedELTTemplates (checked by routes_test.go against the engine and against
-// deploy/duckdb-elt/templates.json).
-var routeTable = []RouteEntry{
-	{Format: "smsbackuprestore_sms_xml", Route: RouteSBV, Note: "SMS Backup & Restore XML streams through the SBV parser (owner rule, ADR-0101 section 10)"},
-	{Format: "csv", Route: RouteDuckDB, Template: "csv"},
-	{Format: "ndjson", Route: RouteDuckDB, Template: "ndjson"},
-	{Format: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
-	{Format: "claude_ai_export_json", Route: RouteDuckDB, Template: "claude_ai_export_json"},
-	{Format: "messages_transcript", Route: RouteDuckDB, Template: "imessage_text"},
-	{Format: "facebook_messenger_json", Route: RouteSBV, Note: "Messenger JSON retains exact native record bytes through SBV"},
-	{Format: "facebook_messenger_html", Route: RouteSBV, Note: "Messenger HTML retains exact native record bytes through SBV"},
-	{Format: "generic_html_document", Route: RouteDuckDB, Template: "generic_html_document"},
-	{Format: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"},
-
-	{Format: "media_image", Route: RouteDeferred, Note: "image bytes; the embedded-material Activity is not built yet"},
-	{Format: "media_video", Route: RouteDeferred, Note: "video bytes; the embedded-material Activity is not built yet"},
-	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
-
-	{Format: "smsbackuprestore_calls_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
-	// Routed to SBV 2026-11-21 (Claude Code · Opus 5.5, task sbvroutes) after their completeness test passed:
-	// superindex/sbv_completeness_test.go finds every source field of the fixture in the stored record.
-	{Format: "imessage_html", Route: RouteSBV, Note: "iMessage HTML export streams through the SBV parser; every element, attribute and text is kept"},
-	{Format: "imessage_txt", Route: RouteSBV, Note: "iMessage TXT export streams through the SBV parser; every source line is kept"},
-	{Format: "google_voice_html", Route: RouteSBV, Note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"},
-	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "the SBV Google Chat importer drops file-level fields outside the messages array (superindex/sbv_completeness_test.go)"},
-	{Format: "chat_chatgpt_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
-	{Format: "chat_claude_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
-	{Format: "chat_gemini_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
-	{Format: "json", Route: RouteNeedsParser, Note: "JSON without a recognised export signature"},
-	{Format: "xml", Route: RouteNeedsParser, Note: "XML without a recognised export root"},
-	{Format: "document_pdf", Route: RouteNeedsParser, Note: "document parser (Docling) is not routed here yet"},
-	{Format: "document_docx", Route: RouteNeedsParser, Note: "document parser is not routed here yet"},
-	{Format: "archive", Route: RouteNeedsParser, Note: "nested archive; the container extract step owns archives (ADR-0101 section 5)"},
-	{Format: "binary", Route: RouteNeedsParser, Note: "opaque binary content with no media or document signature"},
-	{Format: "email_eml", Route: RouteNeedsParser, Note: "SBV email importers do not expose record bytes"},
-	{Format: "email_mbox", Route: RouteNeedsParser, Note: "SBV email importers do not expose record bytes"},
-	{Format: "empty", Route: RouteNeedsParser, Note: "the member has no bytes"},
-}
+//go:generate go run ../cmd/formatregistry -registry ../../../registry/formats.yaml -output routes_generated.go
 
 // unroutedTemplates lists retained templates detection must never select, each with the reason.
 var unroutedTemplates = []UnroutedTemplate{
