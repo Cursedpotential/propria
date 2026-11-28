@@ -572,6 +572,10 @@ class ContextDocument:
 _CONTEXT_GATE = asyncio.Semaphore(1)
 
 
+class ContextProviderUnavailable(RuntimeError):
+    """Optional contextual description could not be retrieved."""
+
+
 @coco.fn(memo=True, version=1)
 async def contextual_description(cache_key: str, request: ContextRequest, policy: ContextPolicy) -> str:
     """Memoize one versioned short description using the existing remote LLM config.
@@ -584,21 +588,13 @@ async def contextual_description(cache_key: str, request: ContextRequest, policy
         raise ValueError("Context cache identity does not match its inputs")
     import httpx  # existing dependency; only needed when contextual retrieval is enabled
 
-    # 2026-11-13 (Claude Code · Opus 5.5): a full-corpus run makes about 23k calls one at a time, near the NIM
-    # free-tier request rate, so a 429, 5xx or timeout is retried with backoff instead of failing the document.
-    async with _CONTEXT_GATE:
-        for attempt in range(8):
-            try:
+    # Optional descriptions must fit within an ingest pass even when the provider stalls.
+    try:
+        async with asyncio.timeout(15):
+            async with _CONTEXT_GATE:
                 return await describe_context(request, policy, api_key=os.environ.get("DOCSTORE_LLM_API_KEY", ""))
-            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
-                status = getattr(getattr(exc, "response", None), "status_code", 0)
-                if isinstance(exc, httpx.HTTPStatusError) and status != 429 and status < 500:
-                    raise
-                if attempt == 7:
-                    raise
-                retry_after = getattr(getattr(exc, "response", None), "headers", {}).get("retry-after", "")
-                await asyncio.sleep(float(retry_after) if retry_after.replace(".", "", 1).isdigit()
-                                    else min(60.0, 2.0 * 2 ** attempt))
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise ContextProviderUnavailable(type(exc).__name__) from None
 
 
 # ---------------------------------------------------------------------------
@@ -1101,16 +1097,20 @@ async def process_contextual_chunk(
                                 title=meta.title, heading=heading, ordinal=ordinal, offset=offset,
                                 chunk_text=chunk.text, normalized_document=context_document.normalized_text,
                                 policy=context_document.policy, source_byte_hash=context_document.source_byte_hash)
-        provider_description = await contextual_description(cache_identity(request, context_document.policy),
-                                                           request, context_document.policy)
-        description, embedding_text, provenance = search_metadata(
-            request,
-            context_document.policy,
-            fold_non_bmp(provider_description),
-            embedding_model=EMBEDDING_SETTINGS.model,
-            provider_output=provider_description,
-        )
-        derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
+        try:
+            provider_description = await contextual_description(cache_identity(request, context_document.policy),
+                                                               request, context_document.policy)
+        except ContextProviderUnavailable as exc:
+            print(f"docstore: indexing chunk without optional context ({exc})", file=sys.stderr, flush=True)
+        else:
+            description, embedding_text, provenance = search_metadata(
+                request,
+                context_document.policy,
+                fold_non_bmp(provider_description),
+                embedding_model=EMBEDDING_SETTINGS.model,
+                provider_output=provider_description,
+            )
+            derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
     table.declare_record(
         row=row_type(
             id=chunk_id,
@@ -1403,8 +1403,8 @@ async def app_main() -> None:
         live=True,
         recursive=True,
         path_matcher=PatternFilePathMatcher(
-            included_patterns=["**/*.md"],
-            excluded_patterns=["private/**", "**/to_be_deleted/**"],
+            included_patterns=list(PRIMARY_SOURCE.included_patterns),
+            excluded_patterns=list(PRIMARY_SOURCE.excluded_patterns),
         ),
     )
     # Documented exception propagation: background mount errors otherwise log
