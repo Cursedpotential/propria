@@ -199,6 +199,7 @@ def test_container_uses_python_supervisor_and_health_checks_body():
     dockerfile=(root/'deploy/docker/docstore/Dockerfile').read_text(encoding='utf-8')
     compose=(root/'deploy/docstore.yaml').read_text(encoding='utf-8')
     assert 'CMD ["python", "scripts/docstore/service.py"]' in dockerfile
+    assert "'http://127.0.0.1:8000/ready'" in compose
     assert "value.get('ok') is True" in compose
     assert 'DOCSTORE_RUN_STATUS: /data/state/latest-run.json' in compose
     # `:?` is the fail-closed operator itself. The old literal `:?required` pinned the wording of
