@@ -1,12 +1,15 @@
 # Single Coolify runtime container for Propria-owned MCP endpoints.
 # Build from the monorepo root. ContextForge terminates public OAuth.
-# Docstore is the first member. Its data and indexing worker remain in Docstore.
+# Docstore and the existing MemSearch fork use their current backing services.
 services:
   mcp-runtime:
     build:
       context: .
       dockerfile: modules/Probata/probata/deploy/docker/docstore/Dockerfile
       target: mcp-runtime
+      args:
+        MEMSEARCH_IMAGE: ${MCP_RUNTIME_MEMSEARCH_IMAGE:?set the pinned MemSearch image on this Docker host}
+    init: true
     restart: unless-stopped
     environment:
       DOCSTORE_API_URL: ${DOCSTORE_API_URL:?set the private Docstore API origin}
@@ -21,8 +24,20 @@ services:
       DOCSTORE_PROJECT_REGISTRY: /app/docs/docstore-source-registry.json
       DOCSTORE_CONTROL_STATE_DIR: /data/control
       DOCSTORE_WORKER_RECEIPTS_DIR: /data/state/runs
+      RUNTIME_MEMSEARCH_MEMSEARCH_MILVUS_URI: ${MEMSEARCH_MILVUS_URI:?set the current MemSearch Milvus origin}
+      RUNTIME_MEMSEARCH_MEMSEARCH_MILVUS_TOKEN: ${MEMSEARCH_MILVUS_TOKEN:?set the current MemSearch Milvus token}
+      RUNTIME_MEMSEARCH_MEMSEARCH_COLLECTION: ${MEMSEARCH_COLLECTION:?set the current MemSearch collection}
+      RUNTIME_MEMSEARCH_MEMSEARCH_EMBED_PROVIDER: ${MEMSEARCH_EMBED_PROVIDER:-}
+      RUNTIME_MEMSEARCH_MEMSEARCH_EMBED_MODEL: ${MEMSEARCH_EMBED_MODEL:?set the current MemSearch embedding model}
+      RUNTIME_MEMSEARCH_MEMSEARCH_EMBED_INPUT_TYPE: ${MEMSEARCH_EMBED_INPUT_TYPE:-}
+      RUNTIME_MEMSEARCH_MEMSEARCH_EMBED_BASE_URL: ${MEMSEARCH_EMBED_BASE_URL:-}
+      RUNTIME_MEMSEARCH_NVIDIA_NIM_API_KEY: ${MEMSEARCH_NVIDIA_NIM_API_KEY:?set the current MemSearch embedding key}
     ports:
       - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:${MCP_RUNTIME_PORT:?set the private MCP port}:8084"
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the private Tailscale address}:${MCP_RUNTIME_MEMSEARCH_PORT:?set the private MemSearch MCP port}:8476"
+    networks:
+      - default
+      - probata
     volumes:
       - type: bind
         source: /data/probata/volumes/docstore-sources
@@ -41,7 +56,10 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8084), 5).close()"]
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8084), 5).close(); socket.create_connection(('127.0.0.1', 8476), 5).close()"]
       interval: 30s
       timeout: 5s
       retries: 3
+networks:
+  probata:
+    external: true

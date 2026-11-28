@@ -181,3 +181,19 @@ propria-runner-open-runner
 Use the inventory to compare exact tool names, auth scopes and real readbacks as each custom server moves to the private Coolify runtime. Keep high-privilege endpoints, service identities and database boundaries separate inside the shared deployment. Preserve stable ContextForge resource URLs and retire old plugin entries by backend identity after migration or explicit owner approval. Treat headless MCP tool parity and interactive panel support as two live acceptance checks. Letta's server-side client and Letta Code are separate OAuth compatibility checks.
 
 The new [runtime definition](../../modules/Probata/probata/deploy/mcp-runtime.yaml) starts with the existing authenticated Docstore control process. Its index and worker remain in the existing Docstore service. The VPS built the candidate image from the checked-out source. A probe inside the deployed Docstore environment used the current live worker API, fetched the picker HTML through MCP, returned three search matches, and read one complete document by its exact ID. This verifies the candidate's backend behavior. The interactive host bridge and the replacement plugin packages still require user-facing tests.
+
+## Runtime membership
+
+The owner directed reuse of existing MCP implementations and movement of the private upstream URLs after live checks. Keep the current ContextForge virtual server identities, Logto audiences, ownership and tool names.
+
+| Server or family | Runtime treatment |
+|---|---|
+| Docstore | Existing control process plus the new picker. The worker, source tree and index stay in their existing locations. |
+| MemSearch | Existing packaged fork at `927d52379e5d4d2ac498e2ac76c1ffa6217e4035`. The shared container runs that image's own entry point. It keeps the existing Milvus collection and embedding configuration. |
+| Search | Keep the existing ContextForge virtual server. It combines tools from other backends. The Docstore and MemSearch tool IDs can continue to serve both their own virtual servers and Search after the gateways move. A separate Holdings/Unity search contract belongs with the Platform API. |
+| Think | The owner directed a bottom-up rewrite. Preserve the existing source and tool inventory. The current deployment also has a persistent execution volume on the other VPS, which requires explicit placement if execution history is carried forward. |
+| Sync | Held for the owner's requested discussion. |
+| Coolify Write | Existing standalone service and ContextForge gateway. Its credential grants infrastructure writes. Verify the equivalent tool surface and private credential isolation before moving its upstream. |
+| Family Court, Advocatio, Atomic Tools, Storage and Tool Runner | Existing custom capabilities to evaluate after Docstore and MemSearch. Confirm which are independent MCP processes and which are entry points in existing applications before moving their runtime. |
+| LLM probes, SurrealDB Docs and SurrealDB Memory | Retained inventory. LLM probe read tools require a working dedicated route. SurrealDB MCP services keep their backing stores and separate scope. |
+| Third-party servers and retired routes | Third-party servers stay federated. Retired tool names are historical inventory. |

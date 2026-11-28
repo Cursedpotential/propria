@@ -4,6 +4,9 @@
 # /data/probata/volumes/docstore-sources, then bound writable at /app/docs.
 # ADR and governed source sync writes remain durable; service.py verifies the
 # complete source tree and private additions before starting either API.
+ARG MEMSEARCH_IMAGE=scratch
+FROM ${MEMSEARCH_IMAGE} AS memsearch-source
+
 FROM node:24-bookworm-slim AS picker
 WORKDIR /build
 COPY modules/Probata/probata/plugins/docstore/control/picker/package*.json ./
@@ -31,8 +34,12 @@ COPY modules/Probata/probata/deploy/docstore.yaml /app/deploy/docstore.yaml
 
 FROM docstore-base AS mcp-runtime
 ENV DOCSTORE_MCP_HOST=0.0.0.0
-EXPOSE 8084
-CMD ["python", "plugins/docstore/control/hosted.py"]
+COPY --from=memsearch-source / /opt/memsearch-root/
+COPY modules/Probata/probata/deploy/docker/docstore/mcp_runtime.py /app/mcp_runtime.py
+RUN test -f /opt/memsearch-root/app/server.py \
+ && chroot /opt/memsearch-root /app/.venv/bin/python -c "import mcp, memsearch"
+EXPOSE 8084 8476
+CMD ["python", "/app/mcp_runtime.py"]
 
 FROM docstore-base
 EXPOSE 8000 8084
