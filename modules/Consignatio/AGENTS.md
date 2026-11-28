@@ -1,22 +1,26 @@
 # Consignatio — Vault & Intake Filesystem Organizer
 
+## Progressive discovery
+
+Start with the [root guide](../../AGENTS.md) and [shared specification index](../../docs/specifications/00_START_HERE.md). Read PRP-002 architecture and PRP-003 data/storage only when relevant to the task. For organization use `Intake/AGENTS.md`; for adoption, manifests and placement use `ContainerStudio/AGENTS.md`. Read the exact relevant local document under `docs/`. Descend into narrower AGENTS.md files and exact executable contracts when touching those paths. Do not load unrelated module trees, legacy designs or archive snapshots as instructions. Current approved owner decisions and scoped contracts govern; historical names or plans below are not independent authority.
+
+
 **Consignatio** is the Vault project; **Intake** is its application. The original `casebible/` work remains a sibling of Intake.
 
-Read the root [AGENTS.md](../../AGENTS.md) "Required Reading" and "The current workflow". Where this file disagrees with them, they win.
 
 ## ⛔ DETECTORS ONLY DETECT (Matt, 2026-11-16 00:22, 02:05, 02:06)
 
 1. **Never split a file.** One file is never cut into several packages or turned into many files (an SMS Backup & Restore XML is one package, not 300; a ZIP is one package, never cut up).
-2. **Dependent files stay with their file.** A package is a file plus the files and folders that depend on it (an SMS XML with its `attachments/` and `.derived/`; a Facebook thread folder with its media).
-3. **A detector reads, fingerprints, recommends candidates and stops.** Matt reshapes them at approval. "One conversation thread or one directory or one zip ... one set of interconnected dependent files of a singular ... topic or discussion or person."
+2. **Dependent files stay with their file.** A package is a file plus the files and folders that depend on it (an SMS XML with its dependent `attachments/`; a Facebook thread folder with its media).
+3. **A detector performs bounded read-only format/structural inspection, recommends candidates and stops; no mandatory extra record-hash pass or unsolicited extraction/body indexing.** Matt reshapes them at approval. "One conversation thread or one directory or one zip ... one set of interconnected dependent files of a singular ... topic or discussion or person."
 
 Full text and Matt's words: `../../docs/OWNER-RULES.md` (top).
 
 ## Three-System Boundary (owner 2026-09-12)
 
 - **CCC** = project-local CocoIndex Code indexes only
-- **Intake** = CocoIndex-based filesystem workstation (Weaviate advanced search, SurrealDB relationships, multimodal tools)
-- **Docstore** = CocoIndex + SurrealDB for project documentation
+- **Intake** = filesystem organizer using shared Holdings discovery and adopted-source SurrealDB relationships; no platform Weaviate
+- **Docstore** = development documentation service, redesign deferred before approved specification publication
 
 Keep apps, tracking state, locks, configuration and target ownership isolated. Shared technology ≠ shared runtime.
 
@@ -32,7 +36,7 @@ Keep apps, tracking state, locks, configuration and target ownership isolated. S
 
 - Desktop Intake app: `Intake/` with corpus backend in `Intake/backend/`
 - Original deduplication/metadata/vault-structure work: `casebible/` (sibling of Intake)
-- Read `Intake/docs/` before changing contracts or interface
+- Read the exact Intake contract when changing its interface
 - Keep browser UI usable independently of Tauri host; privileged ops through explicit least-privilege native commands
 
 ## Execution
@@ -47,7 +51,7 @@ Keep apps, tracking state, locks, configuration and target ownership isolated. S
 
 - `docs/receipts/` holds receipts, catalog exports, hash ledgers (payloads gitignored)
 - `docs/LOG.md` is the only log (open: `docs/URGENT-TODO.md`; finished: `docs/COMPLETED-TODO.md`)
-- PostgreSQL `si` on ovh-files is the only complete catalog
+- Use the current Holdings decision; historic `si` is not the target catalog. PostgreSQL owns operational state and receipts, DuckLake metadata; SurrealDB indexes adopted sources.
 
 ## Build / Test (VPS devbox only)
 
@@ -64,7 +68,7 @@ Keep apps, tracking state, locks, configuration and target ownership isolated. S
 
 - Docstore, Probata custody, global MemSearch and `ccc` are separate lanes
 - Git relocation: `Intake/docs/GIT-RELOCATION-RECEIPT-2026-09-10.md`
-- Xplorer absorption: `Intake/docs/DEVELOPMENT.md`
+- Historical Xplorer reference (retired): `Intake/docs/DEVELOPMENT.md`
 - Catalog guide: `docs/CASE-BIBLE-CATALOG-GUIDE.md`
 
 ---

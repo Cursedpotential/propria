@@ -1,0 +1,285 @@
+[
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/.claude/worktrees/superindex-repair-7d4c2c",
+    "head": "617959a0796a71ad18c4cedcfd26dfdb5244f3bd",
+    "patch_equivalent": [],
+    "patch_unique": [],
+    "tracked_dirty": [],
+    "classification": "Ancestor already incorporated; no unfinished changes in checkout"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/consolidate-20261026",
+    "head": "65bbdf75bfda5dc31c0503f04bfc98e558b85d96",
+    "patch_equivalent": [],
+    "patch_unique": [],
+    "tracked_dirty": [],
+    "classification": "Ancestor already incorporated; no unfinished changes in checkout"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/engram-memsearch-sync-20261028",
+    "head": "6b5e936238ad6a64c9c0cf8fc3e598dc8ed7287e",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ 6b5e936238ad6a64c9c0cf8fc3e598dc8ed7287e"
+    ],
+    "tracked_dirty": [],
+    "classification": "Memory lane; preserve and exclude from application changes"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/homepage-services-20261029",
+    "head": "23ee49904d1569990b906415a29d0491ddb29989",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ a679c69aa0cda82252fc3ab5475a6f8fb61d0936",
+      "+ b5df5e1fde09602a913dc40efd46b60f83ca45d5",
+      "+ f899bc01031d7ff24c0fa63148408b6211e2f1f7",
+      "+ 02cc238b9e10307089806f619ec7aac23f61f50f",
+      "+ 894b582991410b4c61a4b97541babb29adf6f119",
+      "+ d22e01f5792a5ca32a8abe3e80c5be62fd870e33",
+      "+ e59c315ffe28cde3a07182d869c0e707d4f5edb0",
+      "+ 23ee49904d1569990b906415a29d0491ddb29989"
+    ],
+    "tracked_dirty": [],
+    "classification": "Portal service lane; preserve and reconcile only routing dependency"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/intake-probata-integration-20261026",
+    "head": "ee88374fdae9c301c2355c9ef71b9f0f22135046",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ 1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+      "+ 53b58e5c6e247e309a9e6d9ff2f178a262f11eb0",
+      "+ 9f473275ad2e892a155f01dd1b86fc4c893f97a0",
+      "+ be751b19f6a258957510229af728acc15206bf33",
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ ba8b5e6c69d44cb18edf80071404153dd70776e1",
+      "+ dd18a59e865ace6b3a00036e2df9c9884aa21289"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/intake-superindex-boundary-20261027",
+    "head": "a679c69aa0cda82252fc3ab5475a6f8fb61d0936",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ a679c69aa0cda82252fc3ab5475a6f8fb61d0936"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/pivot-h04-takeover-20261027",
+    "head": "e66f83600445e30f21eb86c88e5795c8822e8944",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ 1a63bdc5674471738ffe015eae16ddabed534ea5",
+      "+ 27823f9fae651d57689ddaaae038cb676c3b8d4a",
+      "+ 25fcda7c52cbc42a1642effe7516a0d4fde57167",
+      "+ 5df484fba0fc4e49b18edb4da48d9714fbf8b8a9",
+      "+ e66f83600445e30f21eb86c88e5795c8822e8944"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/pivot-surrealfs-runtime-20261028",
+    "head": "76ae74eaa09c1785ad0f472ef6c23c01d58c3f3c",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ 1a63bdc5674471738ffe015eae16ddabed534ea5",
+      "+ 27823f9fae651d57689ddaaae038cb676c3b8d4a",
+      "+ 25fcda7c52cbc42a1642effe7516a0d4fde57167",
+      "+ 5df484fba0fc4e49b18edb4da48d9714fbf8b8a9",
+      "+ e66f83600445e30f21eb86c88e5795c8822e8944",
+      "+ 5b976de7b1e1e2c634443c46c949e3b15d1d783a",
+      "+ 3815232041f77f175ab6fcf22cc93fca36c740f2",
+      "+ 8cf586d22cb84f81253d9efe1c0fbf9c74eaf6a1",
+      "+ b27111c328b5cfc851eaaf6fc43d8628a814790b",
+      "+ 23f0c3aefc9b479db460bd867d450e643caf8f70",
+      "+ e279e4f6e802c106a089377f3112d5d82b2d178b",
+      "+ 6134fa24f92f15c27e5c863c1759108fce871f6d",
+      "+ a81641f4634710ff2254c2124b17e9d40cb8d598",
+      "+ 1217544da8f32de810009811ce94bcf071c6d360",
+      "+ 4368014ab7c869f18b4e88de25c3a8536b77849b",
+      "+ 3c8c6c1b9129f995dab3c95b12a28fbd07cd8f61",
+      "+ 157ef3281660c4b27b8f9be8f92aafb76eb2d6ef",
+      "+ 9afc74868bddb110b115e554498076e6cef7e144",
+      "+ 680f5ffa3ade487096f11ac6424fbb0a8c664f8e",
+      "+ e5341a54cd97a669d5cfdd4537e3c5e9371c1e0c",
+      "+ e38f11f8ee27d7c6bff3f34f4840dbd8b2115286",
+      "+ fb44435d0a614d85fd7dada6ceb242f6ed7abeeb",
+      "+ 884a208095fe19380dc6d51c1ea5dd809d5d6b8a",
+      "+ a8115ea4181ba9d96bfe39951715ceb9a3cb8d32",
+      "+ 76ae74eaa09c1785ad0f472ef6c23c01d58c3f3c"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/propria-surrealfs-unit-projection-20261027",
+    "head": "25fcda7c52cbc42a1642effe7516a0d4fde57167",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ 1a63bdc5674471738ffe015eae16ddabed534ea5",
+      "+ 27823f9fae651d57689ddaaae038cb676c3b8d4a",
+      "+ 25fcda7c52cbc42a1642effe7516a0d4fde57167"
+    ],
+    "tracked_dirty": [
+      " M modules/Consignatio/Intake/backend/src/casebible_index/projections/placement_unit_bridge.py",
+      " M modules/Consignatio/Intake/backend/tests/test_placement_unit_bridge.py"
+    ],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/surreal-upgrade-20261028",
+    "head": "c3e039465defd43cff54d92ec183e98b8dfc6d16",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ edb1b419e9c0bc28fba9883ece2b55c2b62e8467",
+      "+ a679c69aa0cda82252fc3ab5475a6f8fb61d0936",
+      "+ a9a0b491b5c6b3acd2f9f48e7c0576b32d1521ac",
+      "+ 7fc5201d32fb72b237de4ea2d9a0b5fa021b8de3",
+      "+ 4b395aa8f5c148c5d74308bb793c7a03e1f3bc1d",
+      "+ e504a42e45f24087147b7c5439ef10190ecb1986",
+      "+ 7521ba6b33ede0184e27d5b823d37f644540640b",
+      "+ 0c2a8c3e5bdebe429f200afd08090bc8c90efbfe",
+      "+ 8c6b7b291b28b578ac407c995536acba50187cad",
+      "+ fce7d259750e383491e6494c7e4150f7bb3f78f2",
+      "+ a5ac14559eccc51a07d4a7c8165dae191b2b7109",
+      "+ abb037ab0565b86a591b65eb6827d695ab7d04fe",
+      "+ c3e039465defd43cff54d92ec183e98b8dfc6d16"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-activity-results-20261026",
+    "head": "a8294d5c3bf40ca1c57c3f238f18d0180421aec9",
+    "patch_equivalent": [],
+    "patch_unique": [],
+    "tracked_dirty": [],
+    "classification": "Ancestor already incorporated; no unfinished changes in checkout"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-contact-mapping-20261025",
+    "head": "b079907e3b3e61cdf8b4ed533cb72b5bf545b532",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ fcfb477f202ff184284c9dc22017b8cfd22f507a",
+      "+ b079907e3b3e61cdf8b4ed533cb72b5bf545b532"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-native-metadata-release-20261026",
+    "head": "3844a968bbd916ba637dfe52a60a49fa44fede68",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ 752308d2ac211cd72a129b6b6d2423dff97573cb",
+      "+ 09f8c3f71592951490516efb9d8da695a1f34c0b",
+      "+ 05486426865231679378bebaa05e5aa53e70c1cb",
+      "+ bad40c29d95f2c51ce8672333f02383ed79f23bf",
+      "+ 9596acd17aa781b2200fc4309f12a74c44981863",
+      "+ ca6b2bcf223489add7b474c5a34d07a5c53ef668",
+      "+ aa988f895a9e3074e47021a89dbd32af4d70c21e",
+      "+ e11ab68bd5a0b37ca1e7e7bcaf9d29266908151f",
+      "+ 4160bd668158045b0b90144672da6cb1d0fe0878",
+      "+ 2b7d56bceb262fa9cf2f4bed1f8f74c68831aba6",
+      "+ b46e92ed3a220d411f802811655eb919c155fafd",
+      "+ 92c0b5cd8f6a58c2790e25b37268017269c78337",
+      "+ 94ba4d9671b55e7a22200d37bf835d1579721941",
+      "+ 53077c077a71142c43dcca775c14fd632b60c48d",
+      "+ f8606feb836bbc4ffcd1081773d88c24bed317ef",
+      "+ d3914638ded7a7f64c01efa27700834bb298728d",
+      "+ a8e2815291ad5803773e1ba16ce671edba55d20f",
+      "+ 3844a968bbd916ba637dfe52a60a49fa44fede68"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-sbv-messaging-20261026",
+    "head": "68e829f6d4c7a7c5c533d0120eeb7662586bcf12",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ fcfb477f202ff184284c9dc22017b8cfd22f507a",
+      "+ 30d7d781bb7d6923bb416fafcfb27feac237828c",
+      "+ 0606bb3e4d232089cbfbe64b339550b97cc9442f",
+      "+ feb6725caf1ed3a276f283496b74285ec9cd8861",
+      "+ a58202433139ffdbce7ca058d7512a22b79f6c53",
+      "+ cb497a43ab2bfb4745b4812b6459ce7d07d0c7e0",
+      "+ 7364c065f3d2e7fbe95ae8c4ac9ae1eef527671f",
+      "+ 89ce4e0e4e3fc843f9ecef3fab572eaa3754649c",
+      "+ 235306035c57c50987df09117a43e40faa66db56",
+      "+ 670080b614b26c6b0c66fbef40caf60e2ccd5b9e",
+      "+ d08cae006e5e923955cb1126b0341e2153a0cc9d",
+      "+ a4e90abeb1cfa45e0e350804d066f255b04f6416",
+      "+ 834584cbc1b91f75ef66079b03442fef394affcb",
+      "+ 0e4e4be5127a6098f4dae0cecea93c64afcbe9c3",
+      "+ eea7dd0358187028ce446c94fe4a2a5e313ec51b",
+      "+ 019d9100a43816905db39c7fd6599c3632728d35",
+      "+ 49596241522826a280923d04c21286fee6a6a957",
+      "+ 4203a5fd1bbf324ae8d8bcb3a24b26e1f3e42628",
+      "+ 64326b4f67d84bca219f03fc0ba8c80610f44c16",
+      "+ 68e829f6d4c7a7c5c533d0120eeb7662586bcf12"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-unit-workspace-20261028",
+    "head": "e8f31f1322c6a79bdd999c8cb4a18fd7169b7350",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ 4825ec1d2830d0ebe746d416d62ec3f0b520894b",
+      "+ e556d8549e34fd91dbfb09981248b5619e39144d",
+      "+ c53559ef57d8385a5661df91f2da8ba1c3df0b73",
+      "+ d1332b5e5862aa6fd240993133f5a4c5feb3264f",
+      "+ 232b4007f1691972bb4c6fa288ff2a909ca591b9",
+      "+ 324a8de3f260b551ee8c42376a287db927e2036b",
+      "+ 7b385c875915ec315b9d182360561ef28d3a855d",
+      "+ ec1b82ebd0352e7a4ba61239d2e00aa250d5a578",
+      "+ 0e8b48020ef8fe2307e40c24da4ec90247a47fb3",
+      "+ fc1d57fc1d0c2b9b2f129082a531cd849ddcc7a5",
+      "+ 469f41ec51a248f5e72ef0455a4430a5e640acc1",
+      "+ c497e2913a663ec925c322d9354df98220798640",
+      "+ a2964a7c28e96e199db1650c86efd48653a5161e",
+      "+ 0c2ba5743cb7eb5611ffc8d01a67bb47a0dc6f04",
+      "+ dbac7e1a56bde3e0cd533f0e0b704face851efd9",
+      "+ 6b58023ae9a8f35f341fa15941bd7fae96e44f92",
+      "+ 518a8f7e41000f6031db0d06934b522c16a4fc58",
+      "+ 51b9953d84f643221f345800d62bdc513afde2da",
+      "+ c08346767ce698c46b3fc7993c8bb03c6423bb4d",
+      "+ 75a4e2e7049022c8c8dd32780eca037f9f23ee3c",
+      "+ 76b7a1a6afc2e9542b20472996029bc867170760",
+      "+ 4bc7027561f381158312009b8178a99d1b2502e5",
+      "+ 1a9e574a34052291ebb98f94473b6f69346808b3",
+      "+ 64e9a7e69d5fee56241fccdc05cc680cb0e03b00",
+      "+ e8f31f1322c6a79bdd999c8cb4a18fd7169b7350"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  },
+  {
+    "path": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-workflow-contracts-continuation-20261023",
+    "head": "dd18a59e865ace6b3a00036e2df9c9884aa21289",
+    "patch_equivalent": [],
+    "patch_unique": [
+      "+ 1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+      "+ 53b58e5c6e247e309a9e6d9ff2f178a262f11eb0",
+      "+ 9f473275ad2e892a155f01dd1b86fc4c893f97a0",
+      "+ be751b19f6a258957510229af728acc15206bf33",
+      "+ ba8b5e6c69d44cb18edf80071404153dd70776e1",
+      "+ dd18a59e865ace6b3a00036e2df9c9884aa21289"
+    ],
+    "tracked_dirty": [],
+    "classification": "Targeted file and integration reconciliation required"
+  }
+]

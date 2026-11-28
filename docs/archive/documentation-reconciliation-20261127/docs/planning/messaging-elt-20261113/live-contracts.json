@@ -1,0 +1,180 @@
+{
+  "unity_files": {
+    "status": 200,
+    "elapsed_s": 0.061,
+    "table_id": "12a7836c-a7b7-492c-b06c-2b221279a513",
+    "name": "files",
+    "table_type": "EXTERNAL",
+    "data_source_format": "DELTA",
+    "storage_location": "s3://salem-data/propria/unity/files",
+    "columns": [
+      {
+        "name": "file_id",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "provider",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "bucket",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "key",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "object_version_id",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "size",
+        "type_name": "LONG",
+        "nullable": true
+      },
+      {
+        "name": "sha1",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "md5",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "media_type",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "current_location",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "original_location",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "read_only",
+        "type_name": "BOOLEAN",
+        "nullable": true
+      },
+      {
+        "name": "modtime",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "last_seen",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "sha256",
+        "type_name": "STRING",
+        "nullable": true
+      },
+      {
+        "name": "quickxor",
+        "type_name": "STRING",
+        "nullable": true
+      }
+    ],
+    "error": null
+  },
+  "studio_contract": {
+    "status": 200,
+    "elapsed_s": 0.015,
+    "paths": [
+      "/v1/studio/candidates/candidate_containers",
+      "/v1/studio/candidates/candidate_containers/{candidate_container_id}",
+      "/v1/studio/candidates/candidate_packages",
+      "/v1/studio/candidates/candidate_packages/{candidate_package_id}",
+      "/v1/studio/containers",
+      "/v1/studio/containers/{container_id}",
+      "/v1/studio/documents/containers",
+      "/v1/studio/documents/containers/{container_id}",
+      "/v1/studio/documents/packages",
+      "/v1/studio/documents/packages/{package_id}",
+      "/v1/studio/documents/packages/{package_id}/turns",
+      "/v1/studio/placement/plans/{plan_id}/activities/{stage}"
+    ],
+    "error": null
+  },
+  "duckdb_elt": {
+    "status": 200,
+    "elapsed_s": 0.002,
+    "version": "2.0.0",
+    "templates": [
+      "bracketed_message_transcript_v1",
+      "chatgpt_json_array",
+      "chatgpt_json_array_legacy",
+      "claude_ai_export_json",
+      "csv",
+      "facebook_messenger_html",
+      "facebook_messenger_json",
+      "generic_html_document",
+      "imessage_text",
+      "ndjson",
+      "plain_text_document",
+      "sms_xml"
+    ],
+    "operations": [
+      "human-lexical",
+      "participant-aggregate"
+    ],
+    "result_destination": "hosted SurrealDB via caller",
+    "error": null
+  },
+  "containers": {
+    "status": 200,
+    "elapsed_s": 0.029,
+    "rows": 1,
+    "next_cursor": null,
+    "error": null,
+    "items": [
+      {
+        "container_id": "ctr_b13dad3e16caf1f2af7e7d6d6632b8f1",
+        "package_id": null,
+        "label": "chatgpt",
+        "kind": null,
+        "member_count": null,
+        "membership_revision": 5,
+        "owner": null,
+        "accepted_revision_id": null,
+        "brain_processed_at": null,
+        "brain_document_ids": null
+      }
+    ]
+  },
+  "packages": {
+    "status": 200,
+    "elapsed_s": 0.022,
+    "rows": 1,
+    "next_cursor": null,
+    "error": null,
+    "items": [
+      {
+        "container_id": "ctr_b13dad3e16caf1f2af7e7d6d6632b8f1",
+        "package_id": "pkg_b0acbecdf0d6dcf6ec5f3edd",
+        "label": null,
+        "kind": "ai_conversation",
+        "member_count": null,
+        "membership_revision": null,
+        "owner": null,
+        "accepted_revision_id": null,
+        "brain_processed_at": null,
+        "brain_document_ids": null
+      }
+    ]
+  }
+}

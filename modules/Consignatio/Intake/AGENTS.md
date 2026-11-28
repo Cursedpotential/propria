@@ -1,14 +1,19 @@
 # Intake — Application Contract
 
+## Progressive discovery
+
+Start with the [root guide](../../../AGENTS.md) and [shared specification index](../../../docs/specifications/00_START_HERE.md). Read PRP-002 and PRP-003 only when relevant to the task. Read the [parent Consignatio guide](../AGENTS.md), then [local architecture](docs/ARCHITECTURE.md) and only relevant backend/interface docs. Descend into narrower AGENTS.md files and exact executable contracts when touching those paths. Do not load unrelated module trees, legacy designs or archive snapshots as instructions. Current approved owner decisions and scoped contracts govern; historical names or plans below are not independent authority.
+
+
 **Intake** is the multifaceted CocoIndex-based filesystem workstation. Read parent [AGENTS.md](../AGENTS.md) first.
 
 ## Current Owner Direction — 2026-10-28: Fresh Integrated Rebuild
 
 Recreate context database, Intake, processing, UI and tools as fresh integrated Propria implementation. Reuse useful existing code and stopped workers work, not obsolete architecture.
 
-- **Store roles:** PostgreSQL = process/metadata journaling only; SurrealDB = normalized data, graph, vectors, agent memory; DuckDB = separate server; Weaviate = retired; Neo4j = sidelined
+- **Store roles:** PostgreSQL = operational processing state, checkpoints and receipts; Temporal = workflow history; SurrealDB Platform = adopted-source index; Reference, Brain and Analysis own scoped knowledge. Holdings is the external discovery interface. DuckDB is the ELT/query engine. Weaviate and Neo4j are retired for platform. See PRP-003 §4.
 - Preserve originals, source occurrences, versions, provenance, created work
-- Synapse, INITE Brain, Taro, RAGFlow and SurrealFS integrations remain required
+- Preserve applicable existing donor capabilities and the approved SurrealFS direction; reconcile exact integrations against current scope before work
 - Use existing infrastructure, one current working copy and one backup
 - No placeholders or automatic evidence promotion
 
@@ -24,7 +29,7 @@ Keep apps, tracking state, locks, configuration and target ownership isolated. S
 
 Find → group → compare → decide → move, with selection-aware agent beside human.
 
-- Index readable unique content before classification or evidence acceptance
+- Use shared Holdings discovery for external catalog/index operations; bounded detector/preview is not adopted ingestion or unsolicited message-body indexing
 - Retain metadata/status for unknown, unsupported, broken, empty, unhydrated entries without incidental hydration
 - Exact copies may share content processing, but preserve every occurrence and provenance
 - Different formats, independent exports/devices, corroborating copies stay distinguishable
@@ -39,8 +44,8 @@ Find → group → compare → decide → move, with selection-aware agent besid
 - Never directly connect renderer to privileged database credentials
 - Source, machine proposal, human annotation remain separate
 - Review status is not legal acceptance or authorization to move/delete source files
-- CocoIndex = pipeline; SurrealDB = normalized data, graph, vectors; Lance/Parquet = distinct lake outputs to B2
-- Xplorer = immediate native file-manager implementation under `xplorer-copilot-buildkit/xplorer-copilot/`
+- Reuse actual processing internals; current Holdings and SurrealDB storage responsibilities are defined in PRP-003, not inferred from historical lake outputs
+- Xplorer is retired; retain donor functionality only where approved in the current application
 - Filesystem CocoIndex app + Surreal filesystem graph separate from downstream evidence indexing/analysis
 - Indexes assist ordinary browsing/organization; not approval prerequisites
 
@@ -56,7 +61,7 @@ Find → group → compare → decide → move, with selection-aware agent besid
 ## Reading Map
 
 - `docs/DEVELOPMENT.md` — commands, module boundaries, "Filesystem index and graph"
-- `docs/XPLORER-FIRST-2026-09-11.md` — file-manager work, native bootstrap
+- `docs/XPLORER-FIRST-2026-09-11.md` — historical source only; do not revive Xplorer
 - `docs/UNIFIED-PROJECT.md` — structure, integration boundaries
 - `docs/ATOMIC-UNITS.md`
 - `backend/docs/UNIFIED-WORKBENCH-PLAN.md`

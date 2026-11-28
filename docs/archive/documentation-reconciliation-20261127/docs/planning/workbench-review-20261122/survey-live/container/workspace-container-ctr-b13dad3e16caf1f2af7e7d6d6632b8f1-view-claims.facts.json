@@ -1,0 +1,15 @@
+{
+ "title": "Propria — Workspace",
+ "url": "https://workbench.tilapia-skilift.ts.net/workspace?container=ctr_b13dad3e16caf1f2af7e7d6d6632b8f1&view=claims",
+ "h1": "Claims & Knowledge",
+ "mainOverflowX": false,
+ "docHeight": 941,
+ "dock": "none",
+ "headings": [
+  "Agent Chat"
+ ],
+ "controls": [
+  "Back to all cards",
+  "Open retained context"
+ ]
+}

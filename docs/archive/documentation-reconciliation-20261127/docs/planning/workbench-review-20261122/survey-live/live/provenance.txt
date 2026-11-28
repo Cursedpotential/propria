@@ -1,0 +1,33 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Provenance
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Provenance
+
+Follow original locators, source revisions and retained generations.
+
+Selected source
+No source selected
+Back to all cards
+
+Not wired yet
+
+This card does not read containers yet. Where a container's files came from will show here once it is bound to Container Studio.

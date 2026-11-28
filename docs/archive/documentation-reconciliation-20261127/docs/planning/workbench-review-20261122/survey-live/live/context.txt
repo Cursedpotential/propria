@@ -1,0 +1,35 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Context Reader
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Context Reader
+
+Read AI conversations, created works and reference documents with their origins intact.
+
+Selected source
+No source selected
+Back to all cards
+
+Select a source
+
+Choose an AI conversation in Sources to view its original and any retained content.
+
+Open Sources

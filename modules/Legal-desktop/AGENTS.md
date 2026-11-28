@@ -1,12 +1,16 @@
 # Advocatio — Legal Workdesk (legal workbench)
 
+## Progressive discovery
+
+Start with the [root guide](../../AGENTS.md) and [shared specification index](../../docs/specifications/00_START_HERE.md). Read PRP-002, PRP-003 and the applicable review requirements only when relevant to the task. Read the relevant contract under `docs/` and descend into [web](web/AGENTS.md) only for web work; consult Probata only when its shared interface is touched. Descend into narrower AGENTS.md files and exact executable contracts when touching those paths. Do not load unrelated module trees, legacy designs or archive snapshots as instructions. Current approved owner decisions and scoped contracts govern; historical names or plans below are not independent authority.
+
+
 **Advocatio** is the legal workdesk module alongside Indicia Probata. Evidence-backed drafting consumes accepted, source-pinned evidence through its existing contracts. Private strategy, research and tentative working material retain their separate status.
 
-Read the root [AGENTS.md](../../AGENTS.md) "Required Reading" and "The current workflow". Where this file disagrees with them, they win.
 
 ## Family Court Library Convergence (owner 2026-10-04)
 
-The validated Family Court library must be imported into the shared working SurrealDB store (`surreal-case`, namespace `fct`, database `case`) and used by phone surface, desktop, Advocatio and platform. A read-only `/v1/toolkit` bridge is the existing implementation, not the finished integration.
+The validated Family Court library must be available through shared Reference knowledge and source-pinned contracts; the historical `surreal-case` / `fct/case` placement is not current target authority. Reconcile existing data and consumers (TASK-38) and used by phone surface, desktop, Advocatio and platform. A read-only `/v1/toolkit` bridge is the existing implementation, not the finished integration.
 
 - Additions and edits must reach the same records across all surfaces
 - Do not create another library database or persist a competing copy in Advocatio's SQLite store
@@ -39,7 +43,7 @@ Original build guide, handoffs, archives and donors preserved under `resources/b
 - **Research (`AUTH` / `RQST`)** is snapshot-pinned Michigan authority. Not a citator. Currency flags mark cited drafts `revalidation_required`
 - **Templates (`TMPL`)** are working outlines, not official SCAO forms
 - **Discovery (`DISC`)** is request text linked to issue and missing proof. Not served until owner records actual date
-- **Missing proof (`MISS`)** writes `EvidenceInvestigationRequest` for Agno. Not a docket. Invents no dates. `court_safe=false`
+- **Missing proof (`MISS`)** writes an `EvidenceInvestigationRequest` through the existing neutral interface; Agno is retired. Not a docket. Invents no dates. `court_safe=false`
 - **Calendar / historic timeline (`CAL` / `TIML`)** is local docket. No Google account, no PACER, no Coolify. Owner types clerk-set date
 - **Filing readiness (`FILE`)** is checklist only. Cannot file, serve, or email. Agents cannot verify checks
 - **Agent runs (`AGNT`)** are routed traces for eight narrow roles. Approve/file/serve intents persist as blocked. Live model calls off unless `LEGAL_WORKSPACE_INVOKE_MODELS=true`. Fail closed if `model-gateway` unreachable
@@ -56,9 +60,9 @@ Original build guide, handoffs, archives and donors preserved under `resources/b
 - **Chat/streaming:** Vercel AI SDK on Next (`web/src/app/api/chat`)
 - **API:** Python 3.12, FastAPI, Pydantic v2, uv only
 - **Data:** SQLite in bind mount (`/var/lib/legal-workspace/workspace` → `/data/workspace/legal.sqlite`) through `WorkspaceStore`. Postgres not wired
-- **Object bytes:** R2/S3-compatible (`legal/` prefix)
-- **Models:** existing Portkey gateway (`model-gateway`)
-- **Agents:** Agno adapter behind neutral interfaces
+- **Object bytes:** verify current configured provider; use approved B2/Drive responsibilities, not historical R2 defaults.
+- **Models:** existing shared LiteLLM/configured gateway; Portkey is not the target. Verify actual adapter before refactoring.
+- **Agents:** preserve useful neutral interfaces; Agno is retired. Verify current adapters; do not resurrect it.
 
 ## Layout
 
@@ -67,7 +71,7 @@ api/legal_workspace/   Python package (contracts → config → repos → servic
 web/                   Next.js Matter command center
 sql/                   workdesk SQL sources
 tests/                 pytest against shipped functions
-docs/                  canon, deployment, research reports
+docs/                  scoped specifications, deployment, research reports
 deploy/                one Coolify compose file per service
 donors live in         ../Legal-desktop/donors/  (inspiration only, never import)
 ```

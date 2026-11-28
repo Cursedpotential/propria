@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "RevisionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id"
+      ],
+      "title": "RevisionRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One reproducible task configuration, independent of a model winner.",
+  "properties": {
+    "ref": {
+      "$ref": "#/$defs/RevisionRef"
+    },
+    "prompt_ref": {
+      "$ref": "#/$defs/RevisionRef"
+    },
+    "model_route": {
+      "minLength": 1,
+      "title": "Model Route",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "routing",
+        "ner",
+        "source_extraction",
+        "analysis"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "phase": {
+      "default": "context",
+      "enum": [
+        "context",
+        "analysis"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "intent": {
+      "default": "source_extraction",
+      "enum": [
+        "source_extraction",
+        "recorded_interpretation",
+        "new_analysis"
+      ],
+      "title": "Intent",
+      "type": "string"
+    },
+    "allowed_record_types": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 31,
+      "minItems": 1,
+      "title": "Allowed Record Types",
+      "type": "array"
+    },
+    "example_refs": {
+      "items": {
+        "$ref": "#/$defs/RevisionRef"
+      },
+      "title": "Example Refs",
+      "type": "array"
+    },
+    "evaluation_refs": {
+      "items": {
+        "$ref": "#/$defs/RevisionRef"
+      },
+      "title": "Evaluation Refs",
+      "type": "array"
+    },
+    "held_out_refs": {
+      "items": {
+        "$ref": "#/$defs/RevisionRef"
+      },
+      "title": "Held Out Refs",
+      "type": "array"
+    },
+    "instructions": {
+      "minLength": 1,
+      "title": "Instructions",
+      "type": "string"
+    },
+    "extraction_passes": {
+      "default": 1,
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Extraction Passes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "ref",
+    "prompt_ref",
+    "model_route",
+    "role",
+    "allowed_record_types",
+    "instructions"
+  ],
+  "title": "ExtractionRecipe",
+  "type": "object"
+}

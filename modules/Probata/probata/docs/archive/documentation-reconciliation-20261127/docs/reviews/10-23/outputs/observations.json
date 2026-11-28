@@ -1,0 +1,63 @@
+{
+  "audit_date": "2026-10-14",
+  "target": "https://workbench.tilapia-skilift.ts.net",
+  "execution": "Authorized Chrome session inside existing VPS devbox; no Windows desktop browser automation",
+  "viewports": [{"width":1440,"height":900},{"width":390,"height":844}],
+  "writes": {
+    "processing_submitted": false,
+    "context_saved": false,
+    "evidence_decision_submitted": false,
+    "app_code_changed": false,
+    "docstore_handoff_authorized": true,
+    "qualification": "No deliberate canonical application write was submitted. Browser-driven read/search/lookup requests include POST methods; HTTP method alone is not a mutation classification. No new durable application-write receipt was verified."
+  },
+  "safe_source": {
+    "name": "LEVEL-2-ARCHITECTURE.md",
+    "location": "B2 / Casevault",
+    "display_size": "37.9 KB",
+    "detected_format": "markdown",
+    "recommended_handler": "Markdown reader",
+    "displayed_sha256": "not hashed",
+    "catalog_state": "No catalog record; not resolved in pre-ingest catalog",
+    "original_preview": "Original Markdown text rendered in Preview after scrolling details",
+    "digest_comparison_performed": false
+  },
+  "imported_reading_sample": {
+    "source_filename": "message_3.json",
+    "display_format": "Facebook",
+    "display_status": "Done",
+    "displayed_thread_count": 60000,
+    "count_is_verified_unique_messages": false,
+    "initial_rendered_messages": 40,
+    "initial_distinct_body_time_pairs": 7,
+    "initial_pair_repetitions": [4,6,6,6,6,6,6],
+    "rendered_messages_after_load_earlier": 80,
+    "distinct_body_time_pairs_after_load_earlier": 14,
+    "inspected_repeats_have_distinct_original_record_ids": true,
+    "basis": "Read-only browser DOM and displayed citation details. Bodies compared inside authorized session and omitted here.",
+    "root_cause": "Unverified: original-source repetition, import generations, storage, and projection remain possible causes."
+  },
+  "network_observations": [
+    {"method":"GET","path":"/api/analysis/projections","status":404,"meaning":"Read analysis unavailable; retry also returned 404"},
+    {"method":"GET","path":"/api/proffer/operations?status=completed&limit=50","status":200,"meaning":"Existing completed imports returned"},
+    {"method":"GET","path":"/api/proffer/operations/p_pAEt_NplL8ouJR5ESTqAj2ruBPW5Xf","status":200,"meaning":"Existing message_3.json operation detail returned; not a new-write receipt"},
+    {"method":"GET","path":"/api/proffer/previews/p_pAEt_NplL8ouJR5ESTqAj2ruBPW5Xf?mode=LIVE","status":409,"meaning":"Preview operating mode cannot be verified; old run lacks explicit durable mode receipt"},
+    {"method":"GET","path":"/api/proffer/previews/p_pAEt_NplL8ouJR5ESTqAj2ruBPW5Xf/operator?mode=LIVE","status":409},
+    {"method":"GET","path":"/api/proffer/previews/p_pAEt_NplL8ouJR5ESTqAj2ruBPW5Xf/source-context?mode=LIVE","status":409},
+    {"method":"GET","path":"/api/proffer/previews/p_pAEt_NplL8ouJR5ESTqAj2ruBPW5Xf/events?mode=LIVE","status":409,"type":"EventSource"},
+    {"method":"GET","path":"/api/proffer/source-inspection","status":200,"meaning":"Selected safe file inspection returned"},
+    {"method":"GET","path":"/api/proffer/source-content","status":206,"meaning":"Original content partial response displayed in Preview; does not prove complete payload/hash verification"},
+    {"method":"GET","path":"/api/proffer/decoded/manifest","status":404,"meaning":"Safe sample was not decoded; not classified as endpoint defect"},
+    {"method":"GET","path":"/api/imported/threads/{selected-thread}/messages?limit=40&direction=before","status":200,"meaning":"Existing message reading and cursor paging succeeded; body omitted"},
+    {"method":"POST","path":"/api/retrieval/search","status":200,"meaning":"Content-search result returned; unique full-text token produced zero results"}
+  ],
+  "state_checks": {
+    "folder_url_refresh": "Retained Code folder",
+    "browser_back": "Retained Code folder",
+    "sources_main_navigation": "Reset to root /sources",
+    "keyboard": "Tab focused Activity from Sources; Enter opened /activity",
+    "context_form": "Opened; typed UX-audit-draft-not-saved; canceled; no Save revision",
+    "extractions": "Opened; empty state; Extract unclicked"
+  },
+  "limits": ["Exact live revisions not verified", "No original-corpus reconciliation", "No formal screen-reader assessment", "No physical phone test", "No attachment-bearing reading sample", "No controlled processing/save/reopen test", "No benchmark timings", "No all-index recall or completeness proof"]
+}

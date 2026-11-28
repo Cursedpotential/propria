@@ -1,0 +1,148 @@
+{
+  "assertions": [
+    "two actual SBV message bubbles rendered",
+    "save updated the SBV bubble from API readback",
+    "two actual SBV message bubbles rendered",
+    "reload retained saved sender",
+    "history displayed persisted actor and revision",
+    "two actual SBV message bubbles rendered",
+    "second revision updated viewer",
+    "stale browser save showed explicit conflict",
+    "conflict retained unsaved draft",
+    "restore source values persisted and refreshed bubble",
+    "untouched retained original remained visible",
+    "record switch discarded no saved values and did not carry draft across messages",
+    "no document overflow at 1600px"
+  ],
+  "exceptions": [],
+  "network": [
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review/history",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review/history",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 409
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/generation",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/source",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/0/review/history",
+      "status": 200
+    },
+    {
+      "path": "/api/context-reader/records/1/review",
+      "status": 200
+    }
+  ]
+}

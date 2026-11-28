@@ -13,11 +13,13 @@ Containers, packages, detectors, parsers, the engine and the tables are plumbing
 
 Specification: `docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/` (start with `START_HERE.md`), mapped in `COVERAGE.md`.
 
-## Required Reading Before Beginning Work
+## Progressive discovery
 
-1. **Specification index**: [docs/blueprint/index.md](docs/blueprint/index.md) for current document routing and dated design references.
-2. **Intermediate Intelligence Handoff** (source material): [docs/planning/intermediate-intelligence-20261113/](docs/planning/intermediate-intelligence-20261113/)
-3. **SurrealQL graph plan**: [SurrealDB Analysis Graph Design](docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md), including the corrected design and readiness checks it links to.
+1. Start at [docs/specifications/00_START_HERE.md](docs/specifications/00_START_HERE.md), the single working specification index. Read only the relevant shared PRP(s).
+2. Enter the owning module using its AGENTS.md and local documentation routes. Read narrower AGENTS.md, schemas, contracts and runbooks only when the task touches that scope or dependency.
+3. For processing, extraction, graph, schema and derived-work changes, read the applicable [original work-product contract](docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md), [coverage](docs/planning/intermediate-intelligence-20261113/COVERAGE.md) and [corrected graph design](docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md). These remain governing sources until specifically reconciled.
+
+The owner approved the archive-first working structure, not every draft clause. Follow explicit real module paths; active documentation has no junction dependency. Archive snapshots are historical evidence, not automatic context. Only open [archive navigation](docs/archive/index.md) for audit or source recovery. Do not scan junctions and physical directories twice.
 
 **Matt, 2026-11-21:** The [original Intermediate Work Products handoff](docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md) and the SurrealQL graph plan govern all Propria processing, extractions, workflows, tools, derived works, and tables, not only AI chats and Brain. **Make the code match the plans, not the plans match the code.** Adapt existing inputs and outputs to the planned types, field meanings, and relationships. “Every step maintains continuity.” Preserve typed identity and provenance from source/version through each transformation and derived record. Surface unresolved conflicts rather than silently substituting the old shape; this instruction does not authorize applying DDL or moving data.
 
@@ -25,17 +27,17 @@ Specification: `docs/planning/intermediate-intelligence-20261113/handoff-origina
 
 @docs/agents-md-restructure/propria-hard-rules.md
 
-## Workflow & Collaboration (imported)
+## Workflow & Collaboration
 
-@docs/agents-md-restructure/propria-workflow.md
+[Workflow rules](docs/agents-md-restructure/propria-workflow.md) — read the relevant sections for coordination, evidence, changes and handoffs.
 
-## Dispatching Agents (imported)
+## Dispatching Agents
 
-@docs/agents-md-restructure/propria-dispatch.md
+[Dispatch rules](docs/agents-md-restructure/propria-dispatch.md) — read before delegation.
 
-## Environment & Tooling (imported)
+## Environment & Tooling
 
-@docs/agents-md-restructure/propria-environment.md
+[Environment and tooling](docs/agents-md-restructure/propria-environment.md) — read when choosing tools, execution environments or deployment.
 
 ## Run on VPS Devbox — Not Owner's Workstation
 
@@ -47,7 +49,9 @@ Specification: `docs/planning/intermediate-intelligence-20261113/handoff-origina
 
 Coolify production builds/deployments and live verification also run on the VPS.
 
-## Check Engram First
+## Coordinate through Stele and Engram
+
+Identify Propria first. Recall current decisions, gaps and tasks in Stele project `propria-bhian`; recover original discussion and handoffs in Engram project `Propria`. Check for an existing assignment and claim authorized work before changes; update evidence and remaining work. Link dated Engram handoffs from Stele. Include existing assignments in the backlog without taking another agent's claim. If unavailable, disclose and leave a short handoff. No new blocking preflight gate.
 
 **Owner directive, 2026-11-13: every agent checks and updates the shared Engram records so chats can coordinate.** At session start and before a design, scope or implementation decision, search Engram for the relevant current owner decisions, corrections, ongoing work and handoffs.
 
@@ -61,7 +65,7 @@ Governing convention: Engram `conv_YpcMrCPvDxf07nbSPrHiy`, including its 2026-10
 ## Dead / Pivoted Systems
 
 Check `docs/DEAD-PIVOTED.md` before using any legacy system name. Do not resurrect:
-- **Superindex** → killed, replaced by Holdings/Unity
+- **Superindex** → killed; Holdings is the replacement interface, with DuckLake/Tantivy/embedded SurrealKV target (Unity retirement only after verified migration)
 - **Walk process / as-live walks** → killed, Tri-temporal system
 - **Agno** → retired
 - **AgentOS** → retired
@@ -72,7 +76,7 @@ Check `docs/DEAD-PIVOTED.md` before using any legacy system name. Do not resurre
 
 | Module | Path | Owns |
 |--------|------|------|
-| Probata | `modules/Probata/probata/` | Source processing, evidence records |
+| Probata | `modules/Probata/probata/` | Source processing, context and reviewed Analysis; Evidence design deferred |
 | Consignatio | `modules/Consignatio/` | Vault, Intake filesystem organizer |
 | Vestigia | `modules/vestigia-geodata_processor/` | Location data, geo analysis |
 | Legal-desktop | `modules/Legal-desktop/` | Advocatio, AI Legal Team |
@@ -86,8 +90,8 @@ See module AGENTS.md for commands. All run on VPS devbox.
 ## References
 
 - [README.md](README.md)
-- [docs/OWNER-RULES.md](docs/OWNER-RULES.md) — full owner rules archive
-- [Specification index](docs/blueprint/index.md) — governing documents, module guidance, and historical references
+- [docs/OWNER-RULES.md](docs/OWNER-RULES.md) — dated owner rulings, superseded clauses resolved by later explicit decisions
+- [Specification index](docs/specifications/00_START_HERE.md) — shared requirements and actual module paths
 - [docs/agents/](docs/agents/) — module-specific agent docs
 - [docs/DONORS.md](docs/DONORS.md) — donor decisions (mandatory before UI work)
 - [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) — container/package definitions
@@ -108,4 +112,4 @@ When present in a directory, read `AGENT_MEMORY.md` for additional context. It i
 
 ---
 
-_Byline: Restructured 2026-11-17. Original 59,285 bytes → ~2,800 bytes. Detailed content moved to imported files and module-level AGENTS.md._
+_Byline: 2026-11-27 — working specification routing and progressive discovery update; original 2026-11-17 guide preserved in the archive snapshot. Full cross-harness rewrite and verification remain TASK-28._

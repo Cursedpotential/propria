@@ -1,0 +1,33 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Knowledge Processing
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Knowledge Processing
+
+Keep proposed processing separate from completed chunks, created works and retrieval.
+
+Selected source
+No source selected
+Back to all cards
+Proposed
+Completed
+
+Not connected: pending rewiring to the canonical unit path (ADR-0101). The curation panels are retained, but no standalone dataset backend exists, so nothing is loaded or saved here.

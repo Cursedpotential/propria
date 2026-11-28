@@ -1,0 +1,129 @@
+{
+  "source_commit": "e279e4f6e802c106a089377f3112d5d82b2d178b",
+  "harness_proposal_head": "1217544da8f32de810009811ce94bcf071c6d360",
+  "application_files": [
+    {
+      "path": "modules/Consignatio/Intake/backend/Dockerfile",
+      "git_blob_sha256": "9b5865511a97b53530ab10cffecb1382d5f3f5a997e90dd9da913919cbc5fb5e",
+      "tested_or_prepared_file_sha256": "649f09056c0762c13b2e474002ba9d9d0f6d29e2fcf070fa401aab449b4b9e88",
+      "byte_equal": false
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/src/casebible_index/surrealfs_api.py",
+      "git_blob_sha256": "bb7dc7dc9a6304c2b3f822b72efd29356e3883c6690664d5421aae00d7e86093",
+      "tested_or_prepared_file_sha256": "bb7dc7dc9a6304c2b3f822b72efd29356e3883c6690664d5421aae00d7e86093",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/tests/test_surrealfs_service.py",
+      "git_blob_sha256": "5ff4633bb4514ca25e08874d5f5371e2ebfc4f13cd9cc58a1200f4819a0e82c1",
+      "tested_or_prepared_file_sha256": "5ff4633bb4514ca25e08874d5f5371e2ebfc4f13cd9cc58a1200f4819a0e82c1",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/third_party/surrealfs/NOTICE.md",
+      "git_blob_sha256": "da4ea0c20145866919a7cb8f100e2e51b482b13fbfeb27b864bdda4e1ef199de",
+      "tested_or_prepared_file_sha256": "da4ea0c20145866919a7cb8f100e2e51b482b13fbfeb27b864bdda4e1ef199de",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/third_party/surrealfs/upstream-claude-plugin.json",
+      "git_blob_sha256": "636f2d65a5512e85c9f02669cbbc6214403178882fe2e5f8b2b7933c87909ae5",
+      "tested_or_prepared_file_sha256": "636f2d65a5512e85c9f02669cbbc6214403178882fe2e5f8b2b7933c87909ae5",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/third_party/surrealfs/upstream-pyproject.toml",
+      "git_blob_sha256": "83cca43e4c1de0e86de23e97c09604cad824e35ba016719af9e01f4170672319",
+      "tested_or_prepared_file_sha256": "83cca43e4c1de0e86de23e97c09604cad824e35ba016719af9e01f4170672319",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/superindex/workspace.go",
+      "git_blob_sha256": "f66523b2f8f9ae640a3b2d400b4a4101ec326a57b5c1c8a7289a0cc8ac147f09",
+      "tested_or_prepared_file_sha256": "f66523b2f8f9ae640a3b2d400b4a4101ec326a57b5c1c8a7289a0cc8ac147f09",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/placement.py",
+      "git_blob_sha256": "f0732dd79d0d590182ef7f7bda7b1964d5048c521a7b81e91172206c488c81b4",
+      "tested_or_prepared_file_sha256": "f0732dd79d0d590182ef7f7bda7b1964d5048c521a7b81e91172206c488c81b4",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/unit_workspace.py",
+      "git_blob_sha256": "eec9082335bba1c66fa6f70d970b9c861fdb7ac7d237520c04f757780f3a4dad",
+      "tested_or_prepared_file_sha256": "eec9082335bba1c66fa6f70d970b9c861fdb7ac7d237520c04f757780f3a4dad",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/types/placement.py",
+      "git_blob_sha256": "91cb7367f2e1466f80d1abd5a5406aa0ae01c733dbc1021851dcac739db245f6",
+      "tested_or_prepared_file_sha256": "91cb7367f2e1466f80d1abd5a5406aa0ae01c733dbc1021851dcac739db245f6",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/types/placement_revisions.py",
+      "git_blob_sha256": "27ee9e35ef71603f9ea5759a59ec60122aceae7be6ead8acb843bd0a94cbea12",
+      "tested_or_prepared_file_sha256": "27ee9e35ef71603f9ea5759a59ec60122aceae7be6ead8acb843bd0a94cbea12",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_placement_revisions.py",
+      "git_blob_sha256": "62c26eef776ac087a56ca4ee15423b49d4151538afb682dd4ab753feb9f45033",
+      "tested_or_prepared_file_sha256": "62c26eef776ac087a56ca4ee15423b49d4151538afb682dd4ab753feb9f45033",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_unit_workspace.py",
+      "git_blob_sha256": "b58c6e2a37b4a5a454557c97815cf5bf17378cfa49dcf8d788c60f12387c4711",
+      "tested_or_prepared_file_sha256": "b58c6e2a37b4a5a454557c97815cf5bf17378cfa49dcf8d788c60f12387c4711",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/source-placement-panel.tsx",
+      "git_blob_sha256": "7a0a408614d91ae8295c81eae5f9347cd7b2c7e93053d7cc46d84a29cbd9cdd5",
+      "tested_or_prepared_file_sha256": "9a357fddfc09263a79a3f6dce691d1fc22c36f8fa4afa95ff4e95830150013d4",
+      "byte_equal": false
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/unit-workspace-panel.tsx",
+      "git_blob_sha256": "7973fc5da95e3e8025572c8c93bdf089a1c88d8b565a28be53f6a922717f672a",
+      "tested_or_prepared_file_sha256": "7973fc5da95e3e8025572c8c93bdf089a1c88d8b565a28be53f6a922717f672a",
+      "byte_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/placement-client.ts",
+      "git_blob_sha256": "7b9b3d8dc393bbaaecb3b926732b24cc3d89d9b4c795ef573b274cb19e8d68e2",
+      "tested_or_prepared_file_sha256": "30e591115092aa9ff4f723e6693bdd79336238bdd17840019c76da6ff9dc3fe5",
+      "byte_equal": false
+    }
+  ],
+  "logs": [
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\pivot-runtime-20261028\\correction-tests-r1.log",
+      "bytes": 1074,
+      "sha256": "9a1431f337454de050897d041bc9b42dc54715ff7fdc996a5b01b435817de949"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\pivot-runtime-20261028\\bff-correction-tests-r3.log",
+      "bytes": 1010,
+      "sha256": "4f6c5493bb0e7c5554b67b7ec8dafbeea2ee7597cf21243dcfc5fd648c818f78"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\pivot-runtime-20261028\\go-correction-r2.log",
+      "bytes": 156,
+      "sha256": "1d609bbc5c3b7483ce95b6931c7f4c883735ca00e9ddc141c0aa3a70dbbf61b2"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\pivot-runtime-20261028\\web-correction-r2.log",
+      "bytes": 96792,
+      "sha256": "9f0ca0195edeed8cfc217e3b514027438705a6f44c3bd5afe76587efa8fd0a1f"
+    }
+  ],
+  "test_archive": {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\pivot-runtime-20261028\\correction-r2.tar",
+    "sha256": "cc9ed4dee6c10cbac7eb0be6753a15fc79000999e0b15a45299168a20876b0f3"
+  },
+  "test_archive_override": "api/tests/test_placement_revisions.py was added to the remote fixture after r2 capture; its final tested bytes are recorded below; all other tested correction bytes came from the r2 archive."
+}

@@ -1,0 +1,117 @@
+{
+  "checked_at": "2026-10-20T02:19:43.001041+00:00",
+  "overall_passed": true,
+  "schema_meta_valid": true,
+  "positive_packages": {
+    "ai-chat": {
+      "schema_and_files_valid": true,
+      "errors": [],
+      "retirement_blockers": [
+        "input_inventory has not passed",
+        "content_coverage has not passed",
+        "cold_reopen has not passed",
+        "cold reopen must exclude original exports and databases",
+        "Production verifier must establish receipt authority, semantic coverage, whole-input-package coverage and all shared-reference/annotation dependencies"
+      ],
+      "quarantine_authorized": false,
+      "scope": "Offline schema, byte and reference checks only; no semantic or live acceptance claim",
+      "record_counts": {
+        "units": 2,
+        "relations": 0,
+        "annotations": 1,
+        "coverage": 5,
+        "inventory": 5
+      }
+    },
+    "documents-media-records": {
+      "schema_and_files_valid": true,
+      "errors": [],
+      "retirement_blockers": [
+        "unresolved asset: asset:pdf",
+        "unresolved asset: asset:recording",
+        "unresolved asset: asset:image",
+        "input_inventory has not passed",
+        "content_coverage has not passed",
+        "cold_reopen has not passed",
+        "independent input inventory and coverage are required",
+        "cold reopen must exclude original exports and databases",
+        "AI export retirement is not requested for this package",
+        "Production verifier must establish receipt authority, semantic coverage, whole-input-package coverage and all shared-reference/annotation dependencies"
+      ],
+      "quarantine_authorized": false,
+      "scope": "Offline schema, byte and reference checks only; no semantic or live acceptance claim",
+      "record_counts": {
+        "units": 5,
+        "relations": 1,
+        "annotations": 0,
+        "coverage": 0,
+        "inventory": 0
+      }
+    },
+    "human-messages": {
+      "schema_and_files_valid": true,
+      "errors": [],
+      "retirement_blockers": [
+        "input_inventory has not passed",
+        "content_coverage has not passed",
+        "cold_reopen has not passed",
+        "independent input inventory and coverage are required",
+        "cold reopen must exclude original exports and databases",
+        "AI export retirement is not requested for this package",
+        "Production verifier must establish receipt authority, semantic coverage, whole-input-package coverage and all shared-reference/annotation dependencies"
+      ],
+      "quarantine_authorized": false,
+      "scope": "Offline schema, byte and reference checks only; no semantic or live acceptance claim",
+      "record_counts": {
+        "units": 1,
+        "relations": 0,
+        "annotations": 0,
+        "coverage": 0,
+        "inventory": 0
+      }
+    },
+    "starter": {
+      "schema_and_files_valid": true,
+      "errors": [],
+      "retirement_blockers": [
+        "input_inventory has not passed",
+        "content_coverage has not passed",
+        "cold_reopen has not passed",
+        "independent input inventory and coverage are required",
+        "cold reopen must exclude original exports and databases",
+        "AI export retirement is not requested for this package",
+        "Production verifier must establish receipt authority, semantic coverage, whole-input-package coverage and all shared-reference/annotation dependencies"
+      ],
+      "quarantine_authorized": false,
+      "scope": "Offline schema, byte and reference checks only; no semantic or live acceptance claim",
+      "record_counts": {
+        "units": 0,
+        "relations": 0,
+        "annotations": 0,
+        "coverage": 0,
+        "inventory": 0
+      }
+    }
+  },
+  "negative_checks": {
+    "unknown core field rejected": true,
+    "duplicate units rejected": true,
+    "missing asset reference rejected": true,
+    "duplicate asset bytes rejected": true,
+    "AI classification downgrade rejected": true,
+    "AI evidence mark rejected": true,
+    "missing time anchor rejected": true,
+    "reversed relative bounds rejected": true,
+    "missing coverage rejected": true,
+    "premature eligible state rejected": true,
+    "human-source retirement rejected": true,
+    "containment cycle rejected": true,
+    "stale annotation generation rejected": true,
+    "path traversal rejected": true,
+    "missing file rejected": true,
+    "changed file digest rejected": true,
+    "invalid date rejected with explicit format checker": true
+  },
+  "application_or_live_tests": false,
+  "corpus_mutations": false
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/propria/catalog-ingest/run-status.schema.json",
+  "title": "Proposed RunStatus v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "run_id", "state", "stage", "source_scope", "membership_revision", "batch_id", "projection_state", "placement_state", "counts", "findings_count", "updated_at", "error"],
+  "properties": {
+    "contract_version": {"const": "0.1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "state": {"enum": ["queued", "running", "completed", "failed"]},
+    "stage": {"enum": ["discovery", "normalization", "projection", "readback"]},
+    "source_scope": {"type": "object", "additionalProperties": false, "required": ["root_id", "subpath"], "properties": {"root_id": {"type": "string", "minLength": 1}, "subpath": {"type": "string"}}},
+    "membership_revision": {"type": ["string", "null"]},
+    "batch_id": {"type": ["string", "null"]},
+    "projection_state": {"enum": ["pending", "running", "completed", "failed"]},
+    "placement_state": {"enum": ["unplanned", "planned", "running", "verified", "failed"]},
+    "counts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source_occurrences", "conversation_packages", "logical_messages", "message_occurrences"],
+      "properties": {
+        "source_occurrences": {"type": "integer", "minimum": 0},
+        "conversation_packages": {"type": "integer", "minimum": 0},
+        "logical_messages": {"type": "integer", "minimum": 0},
+        "message_occurrences": {"type": "integer", "minimum": 0}
+      }
+    },
+    "findings_count": {"type": "integer", "minimum": 0},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "error": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false,
+         "required": ["code", "message", "retryable", "stage", "run_id", "source_occurrence_id", "expected_revision", "observed_revision"],
+         "properties": {
+           "code": {"type": "string"}, "message": {"type": "string"}, "retryable": {"type": "boolean"}, "stage": {"type": "string"},
+           "run_id": {"type": ["string", "null"]}, "source_occurrence_id": {"type": ["string", "null"]},
+           "expected_revision": {"type": ["string", "null"]}, "observed_revision": {"type": ["string", "null"]}
+         }}
+      ]
+    }
+  }
+}

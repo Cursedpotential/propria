@@ -1,0 +1,37 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Claims & Knowledge
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Claims & Knowledge
+
+Develop working assertions, source support, conflicts and open questions.
+
+Selected source
+No source selected
+Back to all cards
+
+Not wired yet
+
+Claims wait on the work step that reads and parses a container. No claims are shown.
+
+The selected-source claims & knowledge view is not connected yet. Its status is unknown; no results or counts have been inferred.
+
+Inspect source in Sources

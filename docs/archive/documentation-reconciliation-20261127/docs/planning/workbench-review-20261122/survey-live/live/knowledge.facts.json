@@ -1,0 +1,16 @@
+{
+ "title": "Propria — Workspace",
+ "url": "https://workbench.tilapia-skilift.ts.net/workspace?view=knowledge",
+ "h1": "Knowledge Processing",
+ "mainOverflowX": false,
+ "docHeight": 941,
+ "dock": "none",
+ "headings": [
+  "Agent Chat"
+ ],
+ "controls": [
+  "Back to all cards",
+  "Proposed",
+  "Completed"
+ ]
+}

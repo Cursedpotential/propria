@@ -1,0 +1,59 @@
+# AGENTS.md history, moved 2026-11-12
+
+_Byline: Claude Code · Sonnet · 2026-11-12_
+
+Verbatim passages moved out of the root `AGENTS.md` by the 2026-11-12 repo cleanup (Tier 2d), so the file keeps routing, commands and live rules. Each passage keeps its original owner dates and bylines. `AGENTS.md` holds a condensed live version of each and points here. The condensed versions were written from these passages without changing a rule; where they differ, ask the owner.
+
+Source file at the time: `AGENTS.md` at the commit before this move (`git log -- AGENTS.md`).
+
+## One case identity; independent operating and feature flags (full original section)
+
+```text
+### One case identity; independent operating and feature flags (owner, 2026-10-05)
+
+> **Superseded in part (owner, 2026-10-31): Dev mode is removed.** There is one operating mode, Live. Delete Dev/Live mode parameters, selectors, guards and blockers; do not add new ones. The single case identity below still holds. Errors are never hidden: a missing setting or failed step returns a clear error that names what to fix, at the point of use, and never stops unrelated services.
+
+**Live is the normal operating mode. Dev is an explicit operating policy, not a different case, dataset identity, person or source identity.** Every surface uses the same approved matter and court-case identifiers in both modes. Use **Dev / Live** and **Case page** in current product guidance.
+
+- Feature flags are separate, narrowly named controls. Operating mode must not silently flip authentication, evidence guards, retention, rollback or unrelated features together.
+- Preserve and test each gated capability; an off switch is not permission to leave the capability unbuilt.
+- Authentication remains the existing tailnet/public-proxy contract and is not changed by a case-mode repair.
+- Dev data isolation is separate work: the owner proposed a frozen/disposable view of current Live data whose changes are absent after leaving Dev. Do not claim this exists before its lifecycle is implemented and verified.
+- Until isolation exists, Dev canonical mutations must fail before persistence or dispatch, with the blocker stated explicitly. Live retains its existing gates.
+- Supersedes the identity-switching and pre-launch reset instructions in historical D-126 and any inherited TEST/REAL case-selection contract. Historical records stay preserved as history.
+- Temporary request/environment aliases and legacy SQL storage values may exist only at explicit compatibility boundaries; they must normalize to DEV/LIVE and must never select different identifiers.
+- Durable operation mode is explicit receipt/history metadata, never inferred from a matter ID. Unknown old bindings cannot be guessed into an operating mode.
+- Current contract: `docs/decisions/2026-10-05-single-case-operating-flags.md`. Records the owner decision, not a claim of completed deployment.
+
+_Byline: Codex, orchestrator, 2026-10-05; owner corrections and core-fix authorization._
+```
+
+## SurrealDB layout bullet (full original, including the fct history)
+
+```text
+- **SurrealDB layout (owner, 2026-11-09 14:49-14:54; supersedes the 2026-10-26 "exactly two namespaces, `intake` and `analysis`"):** one namespace for the platform, `propria`, and a separate `evidence` namespace that stays empty until the owner flags something. Inside `propria`: database `index` holds only the search vectors and locators for all files (the list of every file is in Unity, not SurrealDB), so platform data never mixes with files that are not part of the platform; database `platform` holds containers, packages, membership, working data and derived works; the Brain keeps its own system and tenant databases in a clean namespace of its own, `brain` (owner 2026-11-11 11:07; placeholder name until the Brain is renamed; its old `analysis.brain_*` databases held only migration bookkeeping and are dropped once `brain` is up); it takes its namespace, system database and tenant prefix from settings. Geo data stays in `analysis.geo` as a holding spot until it is verified and tagged with its container and package, then moves into `propria` once. `fct` was deployed incorrectly; it is archived at `b2:salem-data/db_backups/surrealdb/fct-archive-20261109/`, was dropped from the live database on 2026-11-09 18:15 with the owner's approval, and is set aside for later. How the two were tied together: on 2026-10-02 the Go engine's SurrealDB writer was built to put the engine's own conversation tables (`conv_*`) inside the Family Court Toolkit's case database, with `fct` and `case` as its hard-coded defaults (`modules/Probata/probata/modules/engine/surrealsink/client.go:36-41`), and the deploy files set the engine's analysis store to `fct` as well (`deploy/proffer-worker.yaml:139,222-223`, `deploy/proffer-starter.yaml:50`). The owner did not know of this and says the two should have nothing to do with each other (2026-11-09 19:15). **fct cleanup completed 2026-11-10 (owner: "Fct fucking period" / "this is how drift happens"):** the `fct` ROOT LOGIN was removed from surreal-case live (401 verified; clean admin `propria_admin`, password at ovh-files `/root/.secrets/surreal-case-propria-admin.pass`); the surreal-case Coolify app's bootstrap `SURREAL_USER`/`SURREAL_PASS` env now says `propria_admin`; the engine's `surrealsink` defaults and both proffer deploy files point at `propria.platform`, and the `analysis_projection` database login exists there (signin verified). The recreated `fct` namespace shell (44 tables, 15 rows of Proffer boot artifacts) was exported to `.../fct-archive-20261109/fct-case-shell-20261110.surql` and removed; `fct` no longer exists on surreal-case (receipt `docs/receipts/2026-11-10-surreal-case-fct-and-junk-cleanup.md`). Remaining Proffer work is the refactor (owner, 2026-11-09 21:50); note `/data/probata/secrets/surreal-case/{user,password}` on ovh-files are empty DIRECTORIES since Oct 4 (Coolify missing-file bind), so the worker's case sink was never configured. Docstore (`probata.docs`) and agent memory stay outside the platform namespace. The database names are Claude's proposal. Nothing has been moved yet; the live inventory is `docs/receipts/2026-11-09-surrealdb-layout.md`. The rest of the design is reconciled against this layout, and then against the Brain code, before anything is built (owner, 14:54).
+```
+
+## Unity status bullet (full original, including the Delta-on-B2 test detail)
+
+```text
+  - **Status, 2026-11-09 17:55: Unity is deployed; the conversion of the index is not started.** Unity Catalog OSS 0.7.0 runs on ovh-files as Coolify app `unity-catalog` (`qf6nxovmoarcrxaytbxykhk5`, built from `main`, state bind-mounted under `/data/unity-catalog`), API `http://100.91.190.107:8078/api/2.1/unity-catalog`, tailnet only. **No managed storage; everything is external (owner, 2026-11-09 15:06-15:10, restated 17:54).** Catalog `casevault` has no storage root. **Three volumes (owner, 2026-11-09 18:06-18:12), all in schema `casevault.placement`:** (1) `containers` at `s3://salem-data/propria-containers`: all containers, each its own folder `propria-containers/<ctr_id>/` with `.propria/` inside, told apart by that folder and Container Studio's records, not by a Unity volume of its own; (2) `vault` at `s3://salem-data/propria-vault`: the case vault's folder structure with its helper files and indexes, copied from `consignatio/casevault` without the data; (3) everything else in the bucket. Unity refuses a volume on the bucket root ("must include a non-empty path prefix"), so this third volume is eight registrations, one per existing root folder (`b2_consignatio`, `b2_superindex`, `b2_db_backups`, `b2_propria`, `b2_cleanup_archive`, `b2_server_archives`, `b2_server_staging`, `b2_validation`), treated as one (owner, 18:12: "do the eight if you have to"). The two new prefixes are the new intake prefixes. Delta on B2: B2 rejects the conditional write that most current Delta clients use (501 on `If-None-Match`), but Delta tables do work there with **one writer per table**. Tested on 2026-11-09 (`docs/receipts/2026-11-09-delta-on-b2-test.md`): **Delta Kernel Java 4.4.1** (the Delta project's current library; default engine over Hadoop S3A with `S3SingleDriverLogStore`) created a table, appended to it and read it back, committing with a plain PUT and no conditional header; this deployment registered it as an external Delta table and it read back through the location Unity returned. Two writers at once silently lose a commit, so each table has exactly one writer. **Delta Spark 4.4.1 on Spark 4.2.0** in local mode also writes, appends and reads back on B2 through the same log store, and is the route with the least custom code (a DataFrame write); Spark is acceptable as a dependency (owner, 2026-11-09 20:27). The `sql-delta-import` connector the owner pointed to (a wrapper over a JDBC read and a Delta write, present on the 3.x and 4.0 release branches, absent from `master`, no published jar) was not built or run; its write path is the one that passed, and the same load written directly in Spark is the simpler route. The older route, Python `deltalake` pinned at 0.22.3 with unsafe rename, also works; newer `deltalake` releases cannot write to B2. Other limits: authorization is off, so the tailnet is the only access control. The old trial install is not a source for anything. Until the index is converted, it lives in PostgreSQL `si` (`casebible`) and the Surreal intake database, and search goes through the Superindex. Open ruling: the index table shape.
+```
+
+## Routing: superseded history bullet
+
+```text
+- **Superseded history:** the 2026-09-12 proposed `projects/` / `resources/` layout, the 2026-09-18 independent-product paths and the 2026-09-20 independent-repository routing. Preserve receipts in `docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md`, `docs/decisions/2026-09-26-monorepo-import.md` and `docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md` (described a copy, not the import). Do not execute pre-cutover steps as current instructions. Original local guidance is retained under `.reconciliation/documentation-20261011/`.
+```
+
+## Local paths: memsearch and ccc detail blocks
+
+```text
+- **memsearch (shared agent memory):** ONE folder `C:\Users\matts\.memsearch\memory`, ONE Milvus collection `agent_session_memory_nemotron3`, pinned by `C:\Users\matts\.memsearch\.collection`.
+  - Claude Code and Codex install ONE plugin, `memsearch@propria-plugins` (source `E:\AI_Workspace\plugins\forks\memsearch\plugins\claude-code`): same hook scripts, journal and skills; each note heading names its agent (`### HH:MM · Codex`).
+  - Claude gets `MEMSEARCH_DIR` from `~\.claude\settings.json`. Codex gets it from `shell_environment_policy.set` in `~\.codex\config.toml` and runs hooks through the plugin's `scripts/codex_hook.py`. Wiring: the plugin's `UPSTREAM.md`.
+  - Codex's own memory store is imported under `memory\codex\<project>\` (indexed).
+  - The `memsearch` CLI is the private fork `E:\AI_Workspace\plugins\forks\memsearch` (uv tool, `0.4.19+propria8` since 2026-10-02). Never install from PyPI (drops the fork's NIM fixes). Reinstall: the fork's `propria/README.md`.
+  - The same collection is served as MCP tools (`memsearch-search`, `-expand`, `-recall`, `-status`) by Coolify app `memsearch-mcp` on ovh-files, federated by ContextForge as virtual server `memsearch`; both apps reach it there (plugin `UPSTREAM.md`, "Hosted MCP server"). _(Claude Code · Opus 5.5 · 2026-09-26, one plugin and hosted MCP 2026-10-02)_
+- **ccc (local code indexes):** every local patch to `cocoindex-code` lives in the private fork `E:\AI_Workspace\plugins\forks\cocoindex-code` (2026-09-28): streaming writes, memory safety guard, `respect_gitignore`, embedder input guards. Never install from PyPI. Reinstall: the fork's `propria/README.md`. _(Claude Code · Opus 5.5 · 2026-09-28)_
+```

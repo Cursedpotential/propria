@@ -1,0 +1,6360 @@
+{
+  "$defs": {
+    "AllConditions": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ConditionLeaf"
+              },
+              {
+                "$ref": "#/$defs/AllConditions"
+              },
+              {
+                "$ref": "#/$defs/AnyConditions"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "All",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all"
+      ],
+      "title": "AllConditions",
+      "type": "object"
+    },
+    "AnyConditions": {
+      "additionalProperties": false,
+      "properties": {
+        "any": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ConditionLeaf"
+              },
+              {
+                "$ref": "#/$defs/AllConditions"
+              },
+              {
+                "$ref": "#/$defs/AnyConditions"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Any",
+          "type": "array"
+        }
+      },
+      "required": [
+        "any"
+      ],
+      "title": "AnyConditions",
+      "type": "object"
+    },
+    "AssertionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "proposition": {
+          "minLength": 1,
+          "title": "Proposition",
+          "type": "string"
+        },
+        "asserted_by": {
+          "minLength": 1,
+          "title": "Asserted By",
+          "type": "string"
+        },
+        "stance": {
+          "enum": [
+            "affirmed",
+            "denied",
+            "qualified",
+            "uncertain"
+          ],
+          "title": "Stance",
+          "type": "string"
+        },
+        "knowledge_basis": {
+          "enum": [
+            "firsthand",
+            "reported",
+            "inferred",
+            "unknown"
+          ],
+          "title": "Knowledge Basis",
+          "type": "string"
+        },
+        "event_time": {
+          "$ref": "#/$defs/RecordEffectiveInterval"
+        },
+        "factual_status": {
+          "enum": [
+            "unassessed",
+            "disputed",
+            "supported_with_limits",
+            "unresolved"
+          ],
+          "title": "Factual Status",
+          "type": "string"
+        },
+        "attribution_note": {
+          "minLength": 1,
+          "title": "Attribution Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposition",
+        "asserted_by",
+        "stance",
+        "knowledge_basis",
+        "event_time",
+        "factual_status",
+        "attribution_note"
+      ],
+      "title": "AssertionPayload",
+      "type": "object"
+    },
+    "AssertionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "assertion",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AssertionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "AssertionRecord",
+      "type": "object"
+    },
+    "AssessmentPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "assessment_kind": {
+          "enum": [
+            "strength",
+            "vulnerability",
+            "concern",
+            "opportunity",
+            "feasibility"
+          ],
+          "title": "Assessment Kind",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "conclusion": {
+          "minLength": 1,
+          "title": "Conclusion",
+          "type": "string"
+        },
+        "basis": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Basis",
+          "type": "array"
+        },
+        "reasoning": {
+          "minLength": 1,
+          "title": "Reasoning",
+          "type": "string"
+        },
+        "counterconsiderations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Counterconsiderations",
+          "type": "array"
+        },
+        "consequence": {
+          "minLength": 1,
+          "title": "Consequence",
+          "type": "string"
+        },
+        "mitigation": {
+          "minLength": 1,
+          "title": "Mitigation",
+          "type": "string"
+        },
+        "as_of": {
+          "minLength": 1,
+          "title": "As Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "assessment_kind",
+        "target",
+        "conclusion",
+        "basis",
+        "reasoning",
+        "counterconsiderations",
+        "consequence",
+        "mitigation",
+        "as_of"
+      ],
+      "title": "AssessmentPayload",
+      "type": "object"
+    },
+    "AssessmentRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "assessment",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AssessmentPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "AssessmentRecord",
+      "type": "object"
+    },
+    "AssociationCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "association_candidate",
+          "default": "association_candidate",
+          "title": "Type",
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/AssociationMember"
+          },
+          "minItems": 2,
+          "title": "Members",
+          "type": "array"
+        },
+        "relation": {
+          "enum": [
+            "temporal_overlap",
+            "sequence",
+            "shared_participant",
+            "possible_information_flow",
+            "other_stated_relation"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "proposed_connection": {
+          "minLength": 1,
+          "title": "Proposed Connection",
+          "type": "string"
+        },
+        "temporal_evaluation_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "alternatives": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Alternatives",
+          "type": "array"
+        },
+        "unresolved_tests": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Unresolved Tests",
+          "type": "array"
+        },
+        "motive_status": {
+          "default": "not_assessed",
+          "enum": [
+            "not_assessed",
+            "hypothesis_only"
+          ],
+          "title": "Motive Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "members",
+        "relation",
+        "proposed_connection",
+        "alternatives",
+        "unresolved_tests"
+      ],
+      "title": "AssociationCandidate",
+      "type": "object"
+    },
+    "AssociationMember": {
+      "additionalProperties": false,
+      "properties": {
+        "record_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "role": {
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_ref",
+        "role"
+      ],
+      "title": "AssociationMember",
+      "type": "object"
+    },
+    "BehaviorAnnotation": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "behavior_annotation",
+          "default": "behavior_annotation",
+          "title": "Type",
+          "type": "string"
+        },
+        "observation_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Observation Refs",
+          "type": "array"
+        },
+        "definition_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "classification": {
+          "enum": [
+            "candidate_match",
+            "does_not_match",
+            "insufficient_context"
+          ],
+          "title": "Classification",
+          "type": "string"
+        },
+        "matched_criteria": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Matched Criteria",
+          "type": "array"
+        },
+        "unmet_or_unknown_criteria": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unmet Or Unknown Criteria",
+          "type": "array"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "alternative_readings": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Alternative Readings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "observation_refs",
+        "definition_ref",
+        "classification",
+        "rationale",
+        "alternative_readings"
+      ],
+      "title": "BehaviorAnnotation",
+      "type": "object"
+    },
+    "BehaviorObservation": {
+      "additionalProperties": false,
+      "description": "A source-grounded description, not a diagnosis or a determination of motive.",
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "behavior_observation",
+          "default": "behavior_observation",
+          "title": "Type",
+          "type": "string"
+        },
+        "account_statement_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Account Statement Refs",
+          "type": "array"
+        },
+        "actor_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Actor Refs",
+          "type": "array"
+        },
+        "recipient_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Recipient Refs",
+          "type": "array"
+        },
+        "described_conduct": {
+          "minLength": 1,
+          "title": "Described Conduct",
+          "type": "string"
+        },
+        "knowledge_basis": {
+          "enum": [
+            "recorded_communication",
+            "reported_firsthand_observation",
+            "recollection",
+            "reported_by_another",
+            "unknown"
+          ],
+          "title": "Knowledge Basis",
+          "type": "string"
+        },
+        "context_span_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Context Span Refs",
+          "type": "array"
+        },
+        "event_candidate_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Event Candidate Refs",
+          "type": "array"
+        },
+        "observed_outcome_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Observed Outcome Refs",
+          "type": "array"
+        },
+        "missing_context": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Context",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "account_statement_refs",
+        "actor_refs",
+        "described_conduct",
+        "knowledge_basis"
+      ],
+      "title": "BehaviorObservation",
+      "type": "object"
+    },
+    "ChangeImpactRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "change_impact",
+          "default": "change_impact",
+          "title": "Type",
+          "type": "string"
+        },
+        "triggering_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Triggering Revision Refs",
+          "type": "array"
+        },
+        "affected": {
+          "items": {
+            "$ref": "#/$defs/ImpactedRecord"
+          },
+          "title": "Affected",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "pending_review",
+            "applied",
+            "closed_no_change"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "disposition_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Disposition Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "triggering_revision_refs",
+        "affected",
+        "state"
+      ],
+      "title": "ChangeImpactRecord",
+      "type": "object"
+    },
+    "ConditionLeaf": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "$ref": "#/$defs/RevisionRef"
+        }
+      },
+      "required": [
+        "condition"
+      ],
+      "title": "ConditionLeaf",
+      "type": "object"
+    },
+    "ConditionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "predicate": {
+          "minLength": 1,
+          "title": "Predicate",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "satisfied",
+            "unsatisfied",
+            "unknown",
+            "disputed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "basis": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Basis",
+          "type": "array"
+        },
+        "evaluation_reason": {
+          "minLength": 1,
+          "title": "Evaluation Reason",
+          "type": "string"
+        },
+        "evaluated_at": {
+          "minLength": 1,
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "recheck_trigger": {
+          "minLength": 1,
+          "title": "Recheck Trigger",
+          "type": "string"
+        }
+      },
+      "required": [
+        "predicate",
+        "state",
+        "basis",
+        "evaluation_reason",
+        "evaluated_at",
+        "recheck_trigger"
+      ],
+      "title": "ConditionPayload",
+      "type": "object"
+    },
+    "ConditionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "condition",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ConditionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "ConditionRecord",
+      "type": "object"
+    },
+    "ConversationAnalysisPacket": {
+      "additionalProperties": false,
+      "description": "Immutable extraction snapshot referencing independently persisted objects.",
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "conversation_analysis_packet",
+          "default": "conversation_analysis_packet",
+          "title": "Type",
+          "type": "string"
+        },
+        "processing": {
+          "$ref": "#/$defs/ProcessingIdentity"
+        },
+        "conversation_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "context_span_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Context Span Refs",
+          "type": "array"
+        },
+        "extracted_record_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Extracted Record Refs",
+          "type": "array"
+        },
+        "proposed_link_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Proposed Link Refs",
+          "type": "array"
+        },
+        "retained_prior_review_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Retained Prior Review Refs",
+          "type": "array"
+        },
+        "coverage": {
+          "$ref": "#/$defs/CoverageReceipt"
+        },
+        "errors": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "unresolved_questions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unresolved Questions",
+          "type": "array"
+        },
+        "outcome": {
+          "enum": [
+            "candidate_output",
+            "no_supported_extractions",
+            "partial",
+            "failed"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "processing",
+        "conversation_ref",
+        "context_span_refs",
+        "extracted_record_refs",
+        "coverage",
+        "outcome"
+      ],
+      "title": "ConversationAnalysisPacket",
+      "type": "object"
+    },
+    "CorrectionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "changed_fields": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Changed Fields",
+          "type": "array"
+        },
+        "correction": {
+          "minLength": 1,
+          "title": "Correction",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "changed_fields",
+        "correction",
+        "reason",
+        "scope"
+      ],
+      "title": "CorrectionPayload",
+      "type": "object"
+    },
+    "CorrectionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "correction",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CorrectionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "CorrectionRecord",
+      "type": "object"
+    },
+    "CoverageReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "included_source_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Included Source Refs",
+          "type": "array"
+        },
+        "omitted_source_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Omitted Source Refs",
+          "type": "array"
+        },
+        "failed_source_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Failed Source Refs",
+          "type": "array"
+        },
+        "search_or_selection_method": {
+          "minLength": 1,
+          "title": "Search Or Selection Method",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "included_source_refs",
+        "search_or_selection_method"
+      ],
+      "title": "CoverageReceipt",
+      "type": "object"
+    },
+    "DecisionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_kind": {
+          "enum": [
+            "select",
+            "defer",
+            "reject",
+            "reopen",
+            "authorize_action",
+            "approve_draft",
+            "revoke_authorization"
+          ],
+          "title": "Decision Kind",
+          "type": "string"
+        },
+        "actor": {
+          "minLength": 1,
+          "title": "Actor",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "effective_at": {
+          "minLength": 1,
+          "title": "Effective At",
+          "type": "string"
+        },
+        "permission_limits": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Permission Limits",
+          "type": "array"
+        },
+        "explicitness": {
+          "enum": [
+            "explicit_in_source",
+            "ambiguous_candidate"
+          ],
+          "title": "Explicitness",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_kind",
+        "actor",
+        "target",
+        "scope",
+        "reason",
+        "effective_at",
+        "permission_limits",
+        "explicitness"
+      ],
+      "title": "DecisionPayload",
+      "type": "object"
+    },
+    "DecisionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "decision",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DecisionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "DecisionRecord",
+      "type": "object"
+    },
+    "DraftRevisionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "branch": {
+          "minLength": 1,
+          "title": "Branch",
+          "type": "string"
+        },
+        "parent_draft_revisions": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Draft Revisions",
+          "type": "array"
+        },
+        "content": {
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "content_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "strategy_basis": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Strategy Basis",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "rough",
+            "working",
+            "reviewed",
+            "approved_for_scope",
+            "abandoned",
+            "issued"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "approval_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Approval Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "work",
+        "branch",
+        "parent_draft_revisions",
+        "content",
+        "content_sha256",
+        "strategy_basis",
+        "status",
+        "approval_refs"
+      ],
+      "title": "DraftRevisionPayload",
+      "type": "object"
+    },
+    "DraftRevisionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "draft_revision",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DraftRevisionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "DraftRevisionRecord",
+      "type": "object"
+    },
+    "DraftWorkPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "purpose": {
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "audience": {
+          "minLength": 1,
+          "title": "Audience",
+          "type": "string"
+        },
+        "work_kind": {
+          "minLength": 1,
+          "title": "Work Kind",
+          "type": "string"
+        },
+        "branch_names": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Branch Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "purpose",
+        "audience",
+        "work_kind",
+        "branch_names"
+      ],
+      "title": "DraftWorkPayload",
+      "type": "object"
+    },
+    "DraftWorkRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "draft_work",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DraftWorkPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "DraftWorkRecord",
+      "type": "object"
+    },
+    "EventCandidatePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "event_time": {
+          "$ref": "#/$defs/RecordEffectiveInterval"
+        },
+        "participants": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Participants",
+          "type": "array"
+        },
+        "account_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Account Refs",
+          "type": "array"
+        },
+        "disputed_attributes": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Disputed Attributes",
+          "type": "array"
+        },
+        "resolution_state": {
+          "enum": [
+            "candidate",
+            "reviewed_identity",
+            "unresolved"
+          ],
+          "title": "Resolution State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "event_time",
+        "participants",
+        "account_refs",
+        "disputed_attributes",
+        "resolution_state"
+      ],
+      "title": "EventCandidatePayload",
+      "type": "object"
+    },
+    "EventCandidateRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "event_candidate",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EventCandidatePayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "EventCandidateRecord",
+      "type": "object"
+    },
+    "EventReconciliationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "event_reconciliation",
+          "default": "event_reconciliation",
+          "title": "Type",
+          "type": "string"
+        },
+        "candidate_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "compared_event_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Compared Event Refs",
+          "type": "array"
+        },
+        "match_evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Match Evidence Refs",
+          "type": "array"
+        },
+        "conflict_evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Conflict Evidence Refs",
+          "type": "array"
+        },
+        "proposed_resolution": {
+          "enum": [
+            "new",
+            "same_event",
+            "related_distinct",
+            "split",
+            "defer"
+          ],
+          "title": "Proposed Resolution",
+          "type": "string"
+        },
+        "selected_event_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Selected Event Refs",
+          "type": "array"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "application_decision_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "candidate_ref",
+        "compared_event_refs",
+        "proposed_resolution",
+        "rationale"
+      ],
+      "title": "EventReconciliationRecord",
+      "type": "object"
+    },
+    "EvidenceAssessmentCard": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "evidence_assessment",
+          "default": "evidence_assessment",
+          "title": "Type",
+          "type": "string"
+        },
+        "proposition_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "evidence_relation_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Evidence Relation Refs",
+          "type": "array"
+        },
+        "assessment": {
+          "enum": [
+            "unassessed",
+            "disputed",
+            "supported_with_limits",
+            "insufficient_information",
+            "challenged"
+          ],
+          "title": "Assessment",
+          "type": "string"
+        },
+        "reasoning": {
+          "minLength": 1,
+          "title": "Reasoning",
+          "type": "string"
+        },
+        "alternative_explanations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Alternative Explanations",
+          "type": "array"
+        },
+        "missing_information": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Information",
+          "type": "array"
+        },
+        "next_question_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Next Question Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "proposition_ref",
+        "evidence_relation_refs",
+        "assessment",
+        "reasoning"
+      ],
+      "title": "EvidenceAssessmentCard",
+      "type": "object"
+    },
+    "EvidenceRelation": {
+      "additionalProperties": false,
+      "description": "Reified, scoped evidentiary link. Convenient graph edges are projections.",
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "evidence_relation",
+          "default": "evidence_relation",
+          "title": "Type",
+          "type": "string"
+        },
+        "evidence_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "target_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "stance": {
+          "enum": [
+            "supports",
+            "challenges",
+            "qualifies",
+            "context_for",
+            "repeats",
+            "insufficient_to_assess"
+          ],
+          "title": "Stance",
+          "type": "string"
+        },
+        "evaluated_question": {
+          "enum": [
+            "statement_was_made",
+            "event_occurred",
+            "identity",
+            "interpretation",
+            "impact",
+            "condition"
+          ],
+          "title": "Evaluated Question",
+          "type": "string"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "independence": {
+          "default": "unknown",
+          "enum": [
+            "independent_basis_identified",
+            "dependent",
+            "unknown"
+          ],
+          "title": "Independence",
+          "type": "string"
+        },
+        "origin_chain_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Origin Chain Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "evidence_ref",
+        "target_ref",
+        "stance",
+        "evaluated_question",
+        "rationale"
+      ],
+      "title": "EvidenceRelation",
+      "type": "object"
+    },
+    "ImpactedRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "target_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "dependency_path": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Dependency Path",
+          "type": "array"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "proposed_action": {
+          "enum": [
+            "recheck",
+            "reopen",
+            "new_revision",
+            "mark_stale",
+            "no_substantive_change"
+          ],
+          "title": "Proposed Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target_ref",
+        "dependency_path",
+        "reason",
+        "proposed_action"
+      ],
+      "title": "ImpactedRecord",
+      "type": "object"
+    },
+    "InterestPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "why_noticed": {
+          "minLength": 1,
+          "title": "Why Noticed",
+          "type": "string"
+        },
+        "possible_significance": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Possible Significance",
+          "type": "array"
+        },
+        "revisit_triggers": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Revisit Triggers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "detail",
+        "why_noticed",
+        "possible_significance",
+        "revisit_triggers"
+      ],
+      "title": "InterestPayload",
+      "type": "object"
+    },
+    "InterestRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "interest",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InterestPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "InterestRecord",
+      "type": "object"
+    },
+    "InterpretationPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "reading": {
+          "minLength": 1,
+          "title": "Reading",
+          "type": "string"
+        },
+        "inferential_step": {
+          "minLength": 1,
+          "title": "Inferential Step",
+          "type": "string"
+        },
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "alternative_readings": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Alternative Readings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reading",
+        "inferential_step",
+        "assumptions",
+        "alternative_readings"
+      ],
+      "title": "InterpretationPayload",
+      "type": "object"
+    },
+    "InterpretationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "interpretation",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InterpretationPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "InterpretationRecord",
+      "type": "object"
+    },
+    "InvestigationGapTicket": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "investigation_gap",
+          "default": "investigation_gap",
+          "title": "Type",
+          "type": "string"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "target_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "minItems": 1,
+          "title": "Target Refs",
+          "type": "array"
+        },
+        "why_it_matters": {
+          "minLength": 1,
+          "title": "Why It Matters",
+          "type": "string"
+        },
+        "needed_information": {
+          "minLength": 1,
+          "title": "Needed Information",
+          "type": "string"
+        },
+        "custodian_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Custodian Refs",
+          "type": "array"
+        },
+        "proposed_acquisition_route": {
+          "minLength": 1,
+          "title": "Proposed Acquisition Route",
+          "type": "string"
+        },
+        "discriminating_outcomes": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Discriminating Outcomes",
+          "type": "array"
+        },
+        "task_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "closure_evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Closure Evidence Refs",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "blocked",
+            "resolved",
+            "abandoned",
+            "superseded"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "question",
+        "target_refs",
+        "why_it_matters",
+        "needed_information",
+        "proposed_acquisition_route",
+        "discriminating_outcomes",
+        "status"
+      ],
+      "title": "InvestigationGapTicket",
+      "type": "object"
+    },
+    "IssueAnalysisCard": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "issue_analysis",
+          "default": "issue_analysis",
+          "title": "Type",
+          "type": "string"
+        },
+        "issue_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "proposition_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Proposition Refs",
+          "type": "array"
+        },
+        "assessment_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Assessment Refs",
+          "type": "array"
+        },
+        "adverse_material_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Adverse Material Refs",
+          "type": "array"
+        },
+        "gap_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Gap Refs",
+          "type": "array"
+        },
+        "legal_research_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Legal Research Refs",
+          "type": "array"
+        },
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "conclusion": {
+          "minLength": 1,
+          "title": "Conclusion",
+          "type": "string"
+        },
+        "limits": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "issue_ref",
+        "proposition_refs",
+        "assessment_refs",
+        "scope",
+        "conclusion"
+      ],
+      "title": "IssueAnalysisCard",
+      "type": "object"
+    },
+    "IssuePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "relevance_basis": {
+          "minLength": 1,
+          "title": "Relevance Basis",
+          "type": "string"
+        },
+        "unresolved_points": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unresolved Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "question",
+        "scope",
+        "relevance_basis",
+        "unresolved_points"
+      ],
+      "title": "IssuePayload",
+      "type": "object"
+    },
+    "IssueRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "issue",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/IssuePayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "IssueRecord",
+      "type": "object"
+    },
+    "LeadPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "target_information": {
+          "minLength": 1,
+          "title": "Target Information",
+          "type": "string"
+        },
+        "likely_source": {
+          "minLength": 1,
+          "title": "Likely Source",
+          "type": "string"
+        },
+        "acquisition_route": {
+          "minLength": 1,
+          "title": "Acquisition Route",
+          "type": "string"
+        },
+        "closing_criterion": {
+          "minLength": 1,
+          "title": "Closing Criterion",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "open",
+            "closed",
+            "blocked"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "target_information",
+        "likely_source",
+        "acquisition_route",
+        "closing_criterion",
+        "state"
+      ],
+      "title": "LeadPayload",
+      "type": "object"
+    },
+    "LeadRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "lead",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/LeadPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "LeadRecord",
+      "type": "object"
+    },
+    "PatternHypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "pattern_hypothesis",
+          "default": "pattern_hypothesis",
+          "title": "Type",
+          "type": "string"
+        },
+        "definition_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "proposition": {
+          "minLength": 1,
+          "title": "Proposition",
+          "type": "string"
+        },
+        "episode_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Episode Refs",
+          "type": "array"
+        },
+        "evidence_relation_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Evidence Relation Refs",
+          "type": "array"
+        },
+        "counterexample_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Counterexample Refs",
+          "type": "array"
+        },
+        "coverage_receipt_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "comparison_population": {
+          "minLength": 1,
+          "title": "Comparison Population",
+          "type": "string"
+        },
+        "selection_method": {
+          "minLength": 1,
+          "title": "Selection Method",
+          "type": "string"
+        },
+        "alternative_explanations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Alternative Explanations",
+          "type": "array"
+        },
+        "disconfirmation_tests": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Disconfirmation Tests",
+          "type": "array"
+        },
+        "evaluation": {
+          "enum": [
+            "untested",
+            "insufficient_data",
+            "supported_with_limits",
+            "challenged",
+            "reconciled_or_rejected"
+          ],
+          "title": "Evaluation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "definition_ref",
+        "proposition",
+        "coverage_receipt_ref",
+        "comparison_population",
+        "selection_method",
+        "alternative_explanations",
+        "disconfirmation_tests",
+        "evaluation"
+      ],
+      "title": "PatternHypothesis",
+      "type": "object"
+    },
+    "ProcessingIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "recipe_version": {
+          "minLength": 1,
+          "title": "Recipe Version",
+          "type": "string"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "model_identifier": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Identifier"
+        },
+        "code_version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code Version"
+        },
+        "input_snapshot_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "idempotency_key": {
+          "minLength": 1,
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "raw_output_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "run_id",
+        "recipe_version",
+        "input_snapshot_ref",
+        "idempotency_key"
+      ],
+      "title": "ProcessingIdentity",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "enum": [
+            "human_account",
+            "document_extraction",
+            "ai_proposal",
+            "human_analysis",
+            "deterministic_check"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "author_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "source_span_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Source Span Refs",
+          "type": "array"
+        },
+        "input_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Input Revision Refs",
+          "type": "array"
+        },
+        "run_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "origin",
+        "author_ref"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "QuestionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "target": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Target",
+          "type": "array"
+        },
+        "answer_state": {
+          "enum": [
+            "open",
+            "partial",
+            "answered",
+            "withdrawn"
+          ],
+          "title": "Answer State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "reason",
+        "target",
+        "answer_state"
+      ],
+      "title": "QuestionPayload",
+      "type": "object"
+    },
+    "QuestionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "question",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/QuestionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "QuestionRecord",
+      "type": "object"
+    },
+    "RecollectionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "minLength": 1,
+          "title": "Account",
+          "type": "string"
+        },
+        "knowledge_basis": {
+          "minLength": 1,
+          "title": "Knowledge Basis",
+          "type": "string"
+        },
+        "event_time": {
+          "$ref": "#/$defs/RecordEffectiveInterval"
+        },
+        "recorded_memory_uncertainty": {
+          "minLength": 1,
+          "title": "Recorded Memory Uncertainty",
+          "type": "string"
+        },
+        "prompt_context": {
+          "minLength": 1,
+          "title": "Prompt Context",
+          "type": "string"
+        },
+        "later_influence": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Later Influence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "account",
+        "knowledge_basis",
+        "event_time",
+        "recorded_memory_uncertainty",
+        "prompt_context",
+        "later_influence"
+      ],
+      "title": "RecollectionPayload",
+      "type": "object"
+    },
+    "RecollectionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "recollection",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RecollectionPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "RecollectionRecord",
+      "type": "object"
+    },
+    "RecordEffectiveInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End"
+        },
+        "precision": {
+          "enum": [
+            "exact",
+            "day",
+            "month",
+            "year",
+            "range",
+            "unknown"
+          ],
+          "title": "Precision",
+          "type": "string"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Timezone"
+        },
+        "basis": {
+          "minLength": 1,
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "precision",
+        "timezone",
+        "basis"
+      ],
+      "title": "RecordEffectiveInterval",
+      "type": "object"
+    },
+    "ReportPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "audience": {
+          "minLength": 1,
+          "title": "Audience",
+          "type": "string"
+        },
+        "question": {
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "as_of": {
+          "minLength": 1,
+          "title": "As Of",
+          "type": "string"
+        },
+        "included_revisions": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Included Revisions",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "limits": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        },
+        "review_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Review Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "audience",
+        "question",
+        "as_of",
+        "included_revisions",
+        "findings",
+        "limits",
+        "review_refs"
+      ],
+      "title": "ReportPayload",
+      "type": "object"
+    },
+    "ReportRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "report",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ReportPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "ReportRecord",
+      "type": "object"
+    },
+    "ReviewPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "review_kind": {
+          "enum": [
+            "source_extraction",
+            "factual_cite",
+            "legal_cite",
+            "schema",
+            "artifact"
+          ],
+          "title": "Review Kind",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ReviewPayloadChecksItem"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "remaining_issues": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Remaining Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "target",
+        "review_kind",
+        "checks",
+        "remaining_issues"
+      ],
+      "title": "ReviewPayload",
+      "type": "object"
+    },
+    "ReviewPayloadChecksItem": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "minLength": 1,
+          "title": "Check",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "pass",
+            "fail",
+            "unresolved",
+            "not_applicable"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "result",
+        "reason"
+      ],
+      "title": "ReviewPayloadChecksItem",
+      "type": "object"
+    },
+    "ReviewRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "review",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ReviewPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "ReviewRecord",
+      "type": "object"
+    },
+    "RevisionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id"
+      ],
+      "title": "RevisionRef",
+      "type": "object"
+    },
+    "SourceAccountPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "speaker": {
+          "minLength": 1,
+          "title": "Speaker",
+          "type": "string"
+        },
+        "source_kind": {
+          "enum": [
+            "conversation",
+            "message",
+            "document",
+            "draft",
+            "transcript"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "content": {
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "captured_at": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Captured At"
+        },
+        "external_locator": {
+          "minLength": 1,
+          "title": "External Locator",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "speaker",
+        "source_kind",
+        "content",
+        "external_locator",
+        "synthetic"
+      ],
+      "title": "SourceAccountPayload",
+      "type": "object"
+    },
+    "SourceAccountRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "source_account",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/SourceAccountPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "SourceAccountRecord",
+      "type": "object"
+    },
+    "StrategyPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "objective": {
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "proposed_actions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Proposed Actions",
+          "type": "array"
+        },
+        "condition_expression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionLeaf"
+            },
+            {
+              "$ref": "#/$defs/AllConditions"
+            },
+            {
+              "$ref": "#/$defs/AnyConditions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Expression"
+        },
+        "assessment_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Assessment Refs",
+          "type": "array"
+        },
+        "lifecycle": {
+          "enum": [
+            "proposed",
+            "under_review",
+            "active",
+            "dormant",
+            "abandoned",
+            "superseded"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
+        },
+        "viability": {
+          "enum": [
+            "unassessed",
+            "plausible",
+            "conditional",
+            "unsupported",
+            "not_currently_viable"
+          ],
+          "title": "Viability",
+          "type": "string"
+        },
+        "selection": {
+          "enum": [
+            "unknown",
+            "not_selected",
+            "shortlisted",
+            "selected",
+            "deferred",
+            "rejected"
+          ],
+          "title": "Selection",
+          "type": "string"
+        },
+        "authorization": {
+          "enum": [
+            "none_recorded",
+            "unresolved",
+            "scoped_recorded"
+          ],
+          "title": "Authorization",
+          "type": "string"
+        },
+        "authorization_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Authorization Refs",
+          "type": "array"
+        },
+        "alternatives": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective",
+        "proposed_actions",
+        "assessment_refs",
+        "lifecycle",
+        "viability",
+        "selection",
+        "authorization",
+        "authorization_refs",
+        "alternatives"
+      ],
+      "title": "StrategyPayload",
+      "type": "object"
+    },
+    "StrategyRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "strategy",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StrategyPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "StrategyRecord",
+      "type": "object"
+    },
+    "TaskPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "authorization_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "blocked",
+            "ready",
+            "completed",
+            "canceled"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "completion_evidence": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Completion Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "action",
+        "prerequisites",
+        "authorization_ref",
+        "state",
+        "completion_evidence"
+      ],
+      "title": "TaskPayload",
+      "type": "object"
+    },
+    "TaskRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "task",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "TaskRecord",
+      "type": "object"
+    },
+    "TemporalBindings": {
+      "additionalProperties": false,
+      "description": "Bind to existing temporal objects; do not introduce competing time fields.\n\nEmpty occurrence bindings mean unspecified, not the ingestion timestamp.\nSnapshot refs specify the knowledge available for this analysis. System-time\npersistence remains owned by the repository's temporal adapter.",
+      "properties": {
+        "occurrence_time_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Occurrence Time Refs",
+          "type": "array"
+        },
+        "statement_time_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Statement Time Refs",
+          "type": "array"
+        },
+        "applicability_time_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Applicability Time Refs",
+          "type": "array"
+        },
+        "knowledge_snapshot_ref": {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        "unresolved": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unresolved",
+          "type": "array"
+        }
+      },
+      "required": [
+        "knowledge_snapshot_ref"
+      ],
+      "title": "TemporalBindings",
+      "type": "object"
+    },
+    "TheoryPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "theory_kind": {
+          "enum": [
+            "factual_explanation",
+            "legal_theory",
+            "case_narrative"
+          ],
+          "title": "Theory Kind",
+          "type": "string"
+        },
+        "proposition": {
+          "minLength": 1,
+          "title": "Proposition",
+          "type": "string"
+        },
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "support": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Support",
+          "type": "array"
+        },
+        "contrary": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Contrary",
+          "type": "array"
+        },
+        "disconfirmation_tests": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Disconfirmation Tests",
+          "type": "array"
+        },
+        "lifecycle": {
+          "enum": [
+            "proposed",
+            "active",
+            "dormant",
+            "abandoned",
+            "superseded"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "theory_kind",
+        "proposition",
+        "assumptions",
+        "support",
+        "contrary",
+        "disconfirmation_tests",
+        "lifecycle"
+      ],
+      "title": "TheoryPayload",
+      "type": "object"
+    },
+    "TheoryRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.2-proposed",
+          "default": "0.2-proposed",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "item_id": {
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "revision_id": {
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "matter_ref": {
+          "minLength": 1,
+          "title": "Matter Ref",
+          "type": "string"
+        },
+        "container_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Ref"
+        },
+        "temporal": {
+          "$ref": "#/$defs/TemporalBindings"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "review_state": {
+          "default": "candidate",
+          "enum": [
+            "candidate",
+            "source_checked",
+            "reviewed",
+            "rejected"
+          ],
+          "title": "Review State",
+          "type": "string"
+        },
+        "sensitivity": {
+          "default": "case_sensitive",
+          "enum": [
+            "case_sensitive",
+            "restricted_analysis"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "uncertainties": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Uncertainties",
+          "type": "array"
+        },
+        "parent_revision_refs": {
+          "items": {
+            "$ref": "#/$defs/RevisionRef"
+          },
+          "title": "Parent Revision Refs",
+          "type": "array"
+        },
+        "source_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "user",
+                "assistant",
+                "system",
+                "tool",
+                "human",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Role"
+        },
+        "topics": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "theory",
+          "title": "Type",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TheoryPayload"
+        }
+      },
+      "required": [
+        "item_id",
+        "revision_id",
+        "matter_ref",
+        "temporal",
+        "provenance",
+        "type",
+        "payload"
+      ],
+      "title": "TheoryRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Bounded transport; each revision is stored independently before publication.",
+  "properties": {
+    "contract_version": {
+      "const": "0.2-proposed",
+      "default": "0.2-proposed",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "assertion": "#/$defs/AssertionRecord",
+            "assessment": "#/$defs/AssessmentRecord",
+            "association_candidate": "#/$defs/AssociationCandidate",
+            "behavior_annotation": "#/$defs/BehaviorAnnotation",
+            "behavior_observation": "#/$defs/BehaviorObservation",
+            "change_impact": "#/$defs/ChangeImpactRecord",
+            "condition": "#/$defs/ConditionRecord",
+            "conversation_analysis_packet": "#/$defs/ConversationAnalysisPacket",
+            "correction": "#/$defs/CorrectionRecord",
+            "decision": "#/$defs/DecisionRecord",
+            "draft_revision": "#/$defs/DraftRevisionRecord",
+            "draft_work": "#/$defs/DraftWorkRecord",
+            "event_candidate": "#/$defs/EventCandidateRecord",
+            "event_reconciliation": "#/$defs/EventReconciliationRecord",
+            "evidence_assessment": "#/$defs/EvidenceAssessmentCard",
+            "evidence_relation": "#/$defs/EvidenceRelation",
+            "interest": "#/$defs/InterestRecord",
+            "interpretation": "#/$defs/InterpretationRecord",
+            "investigation_gap": "#/$defs/InvestigationGapTicket",
+            "issue": "#/$defs/IssueRecord",
+            "issue_analysis": "#/$defs/IssueAnalysisCard",
+            "lead": "#/$defs/LeadRecord",
+            "pattern_hypothesis": "#/$defs/PatternHypothesis",
+            "question": "#/$defs/QuestionRecord",
+            "recollection": "#/$defs/RecollectionRecord",
+            "report": "#/$defs/ReportRecord",
+            "review": "#/$defs/ReviewRecord",
+            "source_account": "#/$defs/SourceAccountRecord",
+            "strategy": "#/$defs/StrategyRecord",
+            "task": "#/$defs/TaskRecord",
+            "theory": "#/$defs/TheoryRecord"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/SourceAccountRecord"
+          },
+          {
+            "$ref": "#/$defs/AssertionRecord"
+          },
+          {
+            "$ref": "#/$defs/RecollectionRecord"
+          },
+          {
+            "$ref": "#/$defs/EventCandidateRecord"
+          },
+          {
+            "$ref": "#/$defs/IssueRecord"
+          },
+          {
+            "$ref": "#/$defs/InterestRecord"
+          },
+          {
+            "$ref": "#/$defs/LeadRecord"
+          },
+          {
+            "$ref": "#/$defs/QuestionRecord"
+          },
+          {
+            "$ref": "#/$defs/InterpretationRecord"
+          },
+          {
+            "$ref": "#/$defs/TheoryRecord"
+          },
+          {
+            "$ref": "#/$defs/ConditionRecord"
+          },
+          {
+            "$ref": "#/$defs/AssessmentRecord"
+          },
+          {
+            "$ref": "#/$defs/StrategyRecord"
+          },
+          {
+            "$ref": "#/$defs/DecisionRecord"
+          },
+          {
+            "$ref": "#/$defs/TaskRecord"
+          },
+          {
+            "$ref": "#/$defs/DraftWorkRecord"
+          },
+          {
+            "$ref": "#/$defs/DraftRevisionRecord"
+          },
+          {
+            "$ref": "#/$defs/ReviewRecord"
+          },
+          {
+            "$ref": "#/$defs/ReportRecord"
+          },
+          {
+            "$ref": "#/$defs/CorrectionRecord"
+          },
+          {
+            "$ref": "#/$defs/BehaviorObservation"
+          },
+          {
+            "$ref": "#/$defs/BehaviorAnnotation"
+          },
+          {
+            "$ref": "#/$defs/AssociationCandidate"
+          },
+          {
+            "$ref": "#/$defs/EvidenceRelation"
+          },
+          {
+            "$ref": "#/$defs/PatternHypothesis"
+          },
+          {
+            "$ref": "#/$defs/ConversationAnalysisPacket"
+          },
+          {
+            "$ref": "#/$defs/EventReconciliationRecord"
+          },
+          {
+            "$ref": "#/$defs/EvidenceAssessmentCard"
+          },
+          {
+            "$ref": "#/$defs/IssueAnalysisCard"
+          },
+          {
+            "$ref": "#/$defs/InvestigationGapTicket"
+          },
+          {
+            "$ref": "#/$defs/ChangeImpactRecord"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "title": "Records",
+      "type": "array"
+    },
+    "external_refs": {
+      "items": {
+        "$ref": "#/$defs/RevisionRef"
+      },
+      "maxItems": 5000,
+      "title": "External Refs",
+      "type": "array"
+    },
+    "phase": {
+      "default": "context",
+      "enum": [
+        "context",
+        "analysis"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "intent": {
+      "default": "source_extraction",
+      "enum": [
+        "source_extraction",
+        "recorded_interpretation",
+        "new_analysis"
+      ],
+      "title": "Intent",
+      "type": "string"
+    }
+  },
+  "required": [
+    "records"
+  ],
+  "title": "IntermediateBundle",
+  "type": "object"
+}

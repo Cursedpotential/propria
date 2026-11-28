@@ -1,0 +1,12 @@
+# Rebuild routing recovery — 2026-10-23
+
+Parent independently verified that Git registers only the main checkout and wb-ai-master-20261020 (U03, HEAD 69eaad0e72034c33cdab1cf551ee3b772aef6cb3). U09 wb-context-search-20261020 is absent on disk and unregistered. Only codex/wb-ai-master-20261020 remains among wb branches. Historical dispatch active flags therefore do not prove runnable worktrees.
+
+U09 restart turn 01a16806-85ae-7a32-972e-1ade315e8c02 stopped with invalid working directory, os error 267. Parent sent bounded read-only recovery instructions in the same chat; no duplicate chat, checkout or model change authorized. Commit 3958189107988a9ac7500412187f201489e941ce remains present as a Git object. Recovery must locate exact delivered source and uncommitted closeout before restoring a writer location; prior tests cannot be attributed to current main.
+
+U09 clarified its pre-limit closeout report: 35 API tests, Ruff zero, 217 smoke with seven skips, Storybook including both donor stories, 1280/390 browser journeys and isolated Weaviate two-neighbor and scope rejection checks. These are agent-reported historical results, not newly parent-verified acceptance.
+
+The parent previously observed all five chats active after dispatch; that was execution status, not proof their assigned files were reachable. U01/U04/U10 routing also requires reconciliation against actual retained source. U18 remains inactive. No implementation, deployment, indexing or acceptance gate advances from this recovery checkpoint.
+18:20 EDT refresh: U10 reports consolidation merge 130fc21fb retained b0f8b4e8861dce7b3f39a4318cb042c138915bcb in main, with a newer owner checkout-consolidation instruction. Exact governing receipt requested before assigning a writer. U01/U04 interrupted; U09 read-only recovery active; U03 continuation sent to its confirmed existing registered checkout. No duplicate worktree created and no acceptance advanced.
+
+18:30 EDT: Parent independently verified origin/main and local main match57965da2bd6da460b42f011add7a1bd315f9e530. Necessary U09/U10 continuation worktrees now registered from that base; existing chats active. U03 reports99 tests/Ruff/49 transferred hashes, still finalizing attachment transition receipt (not parent accepted). U01 sent corrected recovery/continuation routing with source-retention precheck. U04 snapshot unavailable on local/durable host; no duplicate chat created. U09 tested-source recovery set empty; inspector1196dcd45 is ancestor of main; historical verification remains separate from deployment.

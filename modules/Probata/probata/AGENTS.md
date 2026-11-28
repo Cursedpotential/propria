@@ -1,12 +1,16 @@
 # AGENTS.md — Probata (Source Processing & Evidence Records)
 
+## Progressive discovery
+
+Start with the [root guide](../../../AGENTS.md) and [shared specification index](../../../docs/specifications/00_START_HERE.md). Read PRP-002, PRP-003 and PRP-005 acceptance only when relevant to the task. Use [local docs index](docs/INDEX.md), then the closest engine/server/Workbench/SQL AGENTS.md and exact applicable schema or registry. Descend into narrower AGENTS.md files and exact executable contracts when touching those paths. Do not load unrelated module trees, legacy designs or archive snapshots as instructions. Current approved owner decisions and scoped contracts govern; historical names or plans below are not independent authority.
+
+
 **Indicia Probata** (`probata`) is the source-processing and eventual evidence-record product under **propria**.
 
-Read the root [AGENTS.md](../../../AGENTS.md) "Required Reading" and "The current workflow". Where this file disagrees with them, they win.
 
-## Current Intake Authority: Context First, No Gate (owner 2026-10-08)
+## Context first, source-specific adoption and review
 
-All sources enter context and become available for search before analysis or optional review. Current intake has **no hashing, custody, evidence admission, approval, or promotion gate**. First-party human messages, second-party human messages, and AI chats remain distinct source types with distinct parser/output shapes.
+External discovery is separate from adopted processing. Context-first does not impose a custody, evidence-admission or mandatory per-record cryptographic hash gate. Preserve explicit source adoption and source-specific owner review. Human messaging uses selected whole native threads without mandatory Brain. AI chat P1 metadata, P2 approved chunks and P3 held native Brain candidates follow PRP-002/003; retained context is not automatically evidence.
 
 Keep complete AI conversations and created works, then publish semantic topic chunks for search; do not turn AI chats into individual-message search results or `working.message` rows. AI chats remain context permanently.
 
@@ -16,32 +20,32 @@ The Go engine orchestrates ingestion through Temporal Activities on a server. AI
 
 1. **Open** a file or folder, through an index.
 2. **Verify** whether it is relevant.
-3. **Make sure it has a hash**, so it can be trusted later.
+3. **Preserve exact source identity and provenance**; original-file/attachment integrity checks are distinct from optional efficient record fingerprints.
 4. **Pick a parser or extractor** and get it into context and the analysis platforms.
 5. **Preview** the result to make sure the machine did it right.
 6. **Fill in gaps** and missing context.
 
-**Context-processing amendment (owner 2026-10-08):** the goals above do not make custody, hashing or approval a prerequisite for current context ingestion. Evidence admission is a separate later phase.
+**Context-processing boundary:** no formal custody/evidence gate or mandatory record SHA. Preserve the later explicit adoption and source-specific review decisions. Evidence remains a separate later phase.
 
 ## ATOMICITY — Every Unit Must Be Assignable to a Temporal Activity
 
 **Write every unit of work so it can be handed to one Temporal Activity, and never conflate multiple processes into one unit.**
 
 1. **One unit does one thing.** A parser parses and does nothing else. A chunker chunks. A hasher hashes.
-2. **Hashing is its own Activity family** — never folded into parsing, chunking, or normalization.
+2. Keep original-file/attachment integrity verification distinct from record identity. If useful, compute a lightweight versioned record fingerprint once at the efficient existing ingest/database boundary; do not require a separate full record SHA pass.
 3. **The Activity is the normal caller.** Design signatures for bounded inputs, bounded outputs, no ambient state, no hidden I/O, deterministic, safely retryable.
 4. **Three call shapes, one unit:** (a) called directly in-process; (b) invoked as a Temporal Activity; (c) wrapped as an n8n node executed as an Activity.
-5. **Pass references, never payloads.** Source bytes move by locator (`upload://`, `r2://`, sealed `file://`), never through Temporal history.
-6. **No orchestration inside a unit.** Sequencing, fan-out, retries belong to the workflow and n8n — never buried inside a parser.
+5. **Pass references, never payloads.** Source bytes move by approved provider/version locator, never through Temporal history.
+6. **No orchestration inside a unit.** Sequencing, fan-out, retries belong to the workflow — never buried inside a parser; reconcile any n8n role against current callers.
 7. **New capability = new Activity**, registered in the stage graph.
 
 ## Stack
 
-- **SurrealDB**: data, vectors, graph, evidence
-- **PostgreSQL 18**: process journaling
+- **SurrealDB**: Platform index, shared Reference, Brain context and Analysis; Evidence layer design deferred
+- **PostgreSQL**: operational processing state, checkpoints and receipts
 - **Temporal**: durability
-- **n8n**: visual business/agent flow
-- **LiteLLM**: model calls (`default` = `nvidia/nemotron-3-ultra-550b-a55b`)
+- **n8n**: verify current runtime role; no assumption from historical integration
+- **LiteLLM**: shared configured model routes; no hardcoded model defaults
 - **Chonkie**: chunking
 - **DuckDB**: bulk scans
 - **Agno / AgentOS**: retired (owner 2026-10-31)
@@ -66,7 +70,7 @@ Use `scripts/docstore/sq.py` for Docstore store (`surreal-docs`, namespace `prob
 
 ## Further Reading
 
-- `docs/PROJECT_CANON.md` — vision, locked decisions, roadmap
+- [Shared specification index](../../../docs/specifications/00_START_HERE.md) — current shared architecture; `docs/PROJECT_CANON.md` is historical audit input, not competing authority
 - `docs/REPO_STRUCTURE.md` — where every kind of file goes
 - `docs/CONVENTIONS.md` — coding style, tool contract, docstring standards
 - `docs/COORDINATION.md` — multi-chat lane ownership + live TODO ledger

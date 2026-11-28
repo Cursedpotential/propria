@@ -1,0 +1,41 @@
+[
+  {
+    "id": "synthetic-conversation-one",
+    "title": "Synthetic export organization discussion",
+    "create_time": 1704067200,
+    "update_time": 1704067320,
+    "current_node": "synthetic-answer",
+    "mapping": {
+      "synthetic-root": {"id": "synthetic-root", "parent": null, "children": ["synthetic-question"], "message": null},
+      "synthetic-question": {
+        "id": "synthetic-question", "parent": "synthetic-root", "children": ["synthetic-answer", "synthetic-alternate"],
+        "message": {"id": "synthetic-question", "author": {"role": "user"}, "create_time": 1704067200, "content": {"content_type": "text", "parts": ["This is invented fixture content. Help organize an export and its note.txt attachment."]}, "metadata": {"attachments": [{"id": "synthetic-file-present", "name": "note.txt"}, {"id": "synthetic-file-missing", "name": "missing.txt"}]}}
+      },
+      "synthetic-answer": {
+        "id": "synthetic-answer", "parent": "synthetic-question", "children": [],
+        "message": {"id": "synthetic-answer", "author": {"role": "assistant"}, "create_time": 1704067260, "content": {"content_type": "text", "parts": ["Keep original files and retain the relationship to the attachment."]}, "metadata": {}}
+      },
+      "synthetic-alternate": {
+        "id": "synthetic-alternate", "parent": "synthetic-question", "children": [],
+        "message": {"id": "synthetic-alternate", "author": {"role": "assistant"}, "create_time": 1704067320, "content": {"content_type": "text", "parts": ["This alternate branch must remain available after normalization."]}, "metadata": {}}
+      }
+    }
+  },
+  {
+    "id": "synthetic-conversation-two",
+    "title": "Synthetic separate conversation",
+    "create_time": 1704153600,
+    "update_time": 1704153660,
+    "current_node": "synthetic-answer-two",
+    "mapping": {
+      "synthetic-question-two": {
+        "id": "synthetic-question-two", "parent": null, "children": ["synthetic-answer-two"],
+        "message": {"id": "synthetic-question-two", "author": {"role": "user"}, "create_time": 1704153600, "content": {"content_type": "text", "parts": ["This second invented conversation must remain distinct."]}, "metadata": {}}
+      },
+      "synthetic-answer-two": {
+        "id": "synthetic-answer-two", "parent": "synthetic-question-two", "children": [],
+        "message": {"id": "synthetic-answer-two", "author": {"role": "assistant"}, "create_time": 1704153660, "content": {"content_type": "text", "parts": ["It has separate native identifiers and its own source record pointer."]}, "metadata": {}}
+      }
+    }
+  }
+]
