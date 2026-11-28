@@ -1,6 +1,7 @@
 """Validate source-return authority and authenticated subject propagation at the BFF seam."""
 
 import copy
+from types import SimpleNamespace
 
 import pytest
 from app.service import unit_workspace as service
@@ -8,75 +9,62 @@ from app.service.source_inspection import SourceInspectionError
 from app.types.source_roots import SourceRoot
 
 
-def test_workspace_subject_accepts_only_a_verified_subject():
+@pytest.mark.asyncio
+async def test_workspace_subject_accepts_only_a_verified_subject():
     """Only the middleware's subject reaches Intake; blank, oversized or control-character subjects are 401."""
-    assert service.workspace_subject("actor") == "actor"
     for bad in ("", "x" * 513, "a\nb"):
         with pytest.raises(SourceInspectionError) as error:
-            service.workspace_subject(bad)
+            await service.workspace_request(None, bad, "unit", "1", "receipt")
         assert error.value.status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_source_policy_precedes_workspace_network(monkeypatch):
     """The same operator source-root policy covers reads and preparation, including large revisions."""
-    member = {
-        "member_id": "member",
-        "verified": True,
-        "location": {"provider": "b2", "bucket": "fixture", "key": "allowed/file", "version_id": "v1"},
-    }
-    unit = {
+    original = {"provider": "b2", "bucket": "fixture", "key": "allowed/file", "provider_version_id": "v1"}
+    snapshot = {
         "unit_id": "unit",
-        "identity_verified": True,
-        "revision": 9007199254740993,
-        "member_revision": 1,
-        "content_version": "v1",
-        "final_members": [member],
-    }
-    receipt = {
-        "receipt_id": "receipt",
-        "unit_id": "unit",
-        "member_revision": 1,
-        "content_version": "v1",
-        "members": [member],
+        "revision": "9007199254740993",
+        "studio_receipt_ref": "receipt",
+        "authority_kind": service.STUDIO_AUTHORITY,
+        "members": [{"member_id": "member", "originals": [original]}],
     }
 
-    async def authority(method, path, **kwargs):
-        return copy.deepcopy(unit if path.startswith("/units/") else receipt)
+    async def authority(unit_id, revision, receipt_id):
+        return copy.deepcopy(snapshot)
 
-    monkeypatch.setattr(service, "placement_request", authority)
+    reader = SimpleNamespace(workspace_snapshot=authority)
     monkeypatch.setattr(
         service,
         "SOURCE_ROOTS",
         {"fixture": SourceRoot("fixture", "Synthetic", "fixture", "b2://fixture/allowed/", False, "b2", "allowed/")},
     )
     monkeypatch.setenv("SOURCE_ROOTS_JSON", '[{"id":"fixture","label":"Synthetic","url":"b2://fixture/allowed/"}]')
-    await service.authorize_workspace_source("unit", "9007199254740993", "receipt", mode="LIVE")
+    assert await service.authorize_workspace_source(reader, "unit", "9007199254740993", "receipt") == snapshot
     for field, invalid in [
         ("unit_id", "other"),
-        ("identity_verified", False),
-        ("content_version", "other"),
-        ("member_revision", 2),
+        ("authority_kind", "other"),
+        ("members", []),
     ]:
-        saved = unit[field]
-        unit[field] = invalid
+        saved = snapshot[field]
+        snapshot[field] = invalid
         with pytest.raises(SourceInspectionError, match="no longer"):
-            await service.authorize_workspace_source("unit", "9007199254740993", "receipt", mode="LIVE")
-        unit[field] = saved
+            await service.authorize_workspace_source(reader, "unit", "9007199254740993", "receipt")
+        snapshot[field] = saved
     with pytest.raises(SourceInspectionError, match="no longer"):
-        await service.authorize_workspace_source("unit", "9007199254740993", "other-receipt", mode="LIVE")
+        await service.authorize_workspace_source(reader, "unit", "9007199254740993", "other-receipt")
     with pytest.raises(SourceInspectionError, match="no longer"):
-        await service.authorize_workspace_source("unit", "9007199254740992", "receipt", mode="LIVE")
+        await service.authorize_workspace_source(reader, "unit", "9007199254740992", "receipt")
 
     async def forbidden(*args, **kwargs):
         raise AssertionError("out-of-root unit must not contact workspace")
 
     monkeypatch.setattr(service, "intake_workspace", forbidden)
     for key in ["allowed-other/file", "private/file", "allowed/../private/file", "allowed/"]:
-        member["location"]["key"] = key
+        original["key"] = key
         for publish in [False, True]:
             with pytest.raises(SourceInspectionError, match="outside"):
-                await service.workspace_request("actor", "unit", "9007199254740993", "receipt", publish=publish)
+                await service.workspace_request(reader, "actor", "unit", "9007199254740993", "receipt", publish=publish)
 
 
 def test_existing_authentication_establishes_subject_and_rejects_spoofed_caller(monkeypatch):
@@ -92,12 +80,16 @@ def test_existing_authentication_establishes_subject_and_rejects_spoofed_caller(
     monkeypatch.setattr(auth, "settings", configured)
     seen = []
 
-    async def workspace(subject, *args, **kwargs):
+    reader = object()
+
+    async def workspace(receipts, subject, *args, **kwargs):
+        assert receipts is reader
         seen.append(subject)
         return {"status": "verified"}
 
     monkeypatch.setattr(unit_workspace, "workspace_request", workspace)
     app = FastAPI()
+    app.state.studio_processing_input = reader
     app.middleware("http")(auth.authentication_middleware)
     app.include_router(unit_workspace.router)
     path = "/workspaces/units/unit/revisions/1?receipt_id=receipt"
@@ -123,30 +115,24 @@ async def test_original_requires_exact_receipt_pins_and_allowlisted_root(monkeyp
         "key": "allowed/folder/source.json",
         "provider_version_id": "v-exact",
     }
-    workspace = {"members": [{"member_id": "member", "originals": [original]}]}
-    receipt = {
+    snapshot = {
         "unit_id": "unit",
-        "receipt_id": "receipt",
-        "members": [
-            {
-                "member_id": "member",
-                "verified": True,
-                "bytes": 13,
-                "location": {
-                    "provider": "b2",
-                    "bucket": "fixture",
-                    "key": original["key"],
-                    "version_id": "v-exact",
-                },
-            }
-        ],
+        "revision": "8",
+        "studio_receipt_ref": "receipt",
+        "authority_kind": service.STUDIO_AUTHORITY,
+        "members": [{"member_id": "member", "byte_length": 13, "originals": [original]}],
     }
 
-    async def read_workspace(*args, **kwargs):
-        return copy.deepcopy(workspace)
+    async def read_receipt(unit_id, revision, receipt_id):
+        return copy.deepcopy(snapshot)
 
-    async def read_receipt(*args, **kwargs):
-        return copy.deepcopy(receipt)
+    async def read_workspace(subject, unit_id, revision, receipt_id, accepted, *, publish):
+        assert not publish
+        return {
+            "status": "verified",
+            "manifest": {"unit_id": unit_id, "revision": revision, "studio_receipt_ref": receipt_id},
+            "members": [{"member_id": "member", "originals": [{**original, "provider_version_id": "other"}]}],
+        }
 
     inspected = []
 
@@ -154,8 +140,9 @@ async def test_original_requires_exact_receipt_pins_and_allowlisted_root(monkeyp
         inspected.append(request)
         return request
 
-    monkeypatch.setattr(service, "workspace_request", read_workspace)
-    monkeypatch.setattr(service, "placement_request", read_receipt)
+    reader = SimpleNamespace(workspace_snapshot=read_receipt)
+    monkeypatch.setattr(service, "intake_workspace", read_workspace)
+    monkeypatch.setenv("SOURCE_ROOTS_JSON", '[{"id":"fixture","label":"Synthetic","url":"b2://fixture/allowed/"}]')
     monkeypatch.setattr(service, "preview_source", preview)
     monkeypatch.setattr(
         service,
@@ -172,53 +159,53 @@ async def test_original_requires_exact_receipt_pins_and_allowlisted_root(monkeyp
             )
         },
     )
-    result = await service.workspace_original("actor", "unit", "8", "receipt", "member")
+    result = await service.workspace_original(reader, "actor", "unit", "8", "receipt", "member")
     assert result.key == "folder/source.json"
     assert result.expected_provider_version_id == "v-exact"
     assert result.expected_byte_length == 13
-    receipt["members"][0]["location"]["version_id"] = "different"
-    with pytest.raises(SourceInspectionError, match="pins differ"):
-        await service.workspace_original("actor", "unit", "8", "receipt", "member")
-    receipt["members"][0]["location"]["version_id"] = "v-exact"
+    with pytest.raises(SourceInspectionError, match="not in the Studio placement receipt"):
+        await service.workspace_original(reader, "actor", "unit", "8", "receipt", "other")
     monkeypatch.setattr(service, "SOURCE_ROOTS", {})
     with pytest.raises(SourceInspectionError, match="outside"):
-        await service.workspace_original("actor", "unit", "8", "receipt", "member")
+        await service.workspace_original(reader, "actor", "unit", "8", "receipt", "member")
     assert len(inspected) == 1
 
 
 @pytest.mark.asyncio
-async def test_invalid_revision_and_dev_fail_before_auth_or_network(monkeypatch):
-    """Unsafe floating revisions and Dev writes never dispatch a workspace operation."""
+async def test_invalid_revision_fails_before_receipt_read():
+    """Unsafe floating or oversized revisions never dispatch a workspace operation."""
 
-    def forbidden(*args):
-        raise AssertionError("must not read credentials")
+    async def forbidden(*args):
+        raise AssertionError("must not read the receipt")
 
-    monkeypatch.setattr(service, "workspace_subject", forbidden)
-    for revision, mode in [("8.0", "LIVE"), ("9223372036854775808", "LIVE"), ("8", "DEV")]:
-        with pytest.raises(SourceInspectionError):
-            await service.workspace_request("actor", "unit", revision, "receipt", publish=True, mode=mode)
+    reader = SimpleNamespace(workspace_snapshot=forbidden)
+    for revision in ("8.0", "9223372036854775808"):
+        with pytest.raises(SourceInspectionError, match="Invalid exact workspace selection"):
+            await service.workspace_request(reader, "actor", "unit", revision, "receipt", publish=True)
 
 
 @pytest.mark.asyncio
 async def test_workspace_request_calls_intake_in_process_and_checks_the_readback(monkeypatch):
     """After source authorization, Intake's own code opens/prepares the workspace; a mismatched readback is 502."""
     calls = []
+    authorized_snapshot = {"studio_receipt_ref": "receipt"}
 
     async def authorized(*args, **kwargs):
-        return {}, {}
+        return authorized_snapshot
 
-    async def intake(subject, unit_id, revision, receipt_id, unit, receipt, *, publish):
+    async def intake(subject, unit_id, revision, receipt_id, snapshot, *, publish):
+        assert snapshot is authorized_snapshot
         calls.append((subject, unit_id, revision, receipt_id, publish))
-        manifest = {"unit_id": unit_id, "revision": revision, "pg_manifest_ref": "receipt"}
+        manifest = {"unit_id": unit_id, "revision": revision, "studio_receipt_ref": "receipt"}
         return {"status": "verified", "manifest": manifest, "members": []}
 
     monkeypatch.setattr(service, "authorize_workspace_source", authorized)
     monkeypatch.setattr(service, "intake_workspace", intake)
-    data = await service.workspace_request("actor", "unit", "8", "receipt", publish=True)
+    data = await service.workspace_request(None, "actor", "unit", "8", "receipt", publish=True)
     assert data["status"] == "verified"
     assert calls == [("actor", "unit", "8", "receipt", True)]
     with pytest.raises(SourceInspectionError) as error:
-        await service.workspace_request("actor", "unit", "8", "other-receipt")
+        await service.workspace_request(None, "actor", "unit", "8", "other-receipt")
     assert error.value.status_code == 502
 
 
@@ -226,15 +213,13 @@ async def test_workspace_request_calls_intake_in_process_and_checks_the_readback
 async def test_intake_http_errors_keep_their_status(monkeypatch):
     """Intake's HTTPException becomes SourceInspectionError with the same status and the generic message."""
     import casebible_index.surrealfs_api as intake
-    from casebible_index.projections import placement_unit_bridge
     from fastapi import HTTPException
 
     async def busy(*args, **kwargs):
         raise HTTPException(409, "Workspace preparation is busy; retry the same revision")
 
     monkeypatch.setattr(intake, "open_or_prepare_workspace", busy)
-    monkeypatch.setattr(placement_unit_bridge, "accepted_from_placement", lambda unit, receipt: {})
     with pytest.raises(SourceInspectionError) as error:
-        await service.intake_workspace("actor", "unit", "8", "receipt", {}, {}, publish=False)
+        await service.intake_workspace("actor", "unit", "8", "receipt", {}, publish=False)
     assert error.value.status_code == 409
     assert "preserve the same revision" in str(error.value.detail)

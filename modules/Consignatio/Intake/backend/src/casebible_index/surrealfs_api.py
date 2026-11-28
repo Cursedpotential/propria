@@ -27,7 +27,9 @@ from .projections.surrealfs_units import UnitProjectionError, _revision, _unit_i
 router = APIRouter(prefix="/workspaces", tags=["unit-workspaces"])
 
 
-async def dispatch_workspace(subject: str, unit_id: str, revision: str, receipt_id: str) -> None:
+async def dispatch_workspace(
+    subject: str, unit_id: str, revision: str, receipt_id: str, *, authority_kind: str | None = None,
+) -> None:
     """Start or join the exact Go-owned preparation workflow without putting bytes in history.
 
     Inputs: authenticated subject and package refs. Output: verified Activity completion.
@@ -47,6 +49,8 @@ async def dispatch_workspace(subject: str, unit_id: str, revision: str, receipt_
         "revision": revision,
         "receipt_id": receipt_id,
     }
+    if authority_kind is not None:
+        request["authority_kind"] = authority_kind
     key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
     request["routing_version"] = 1
     client = await asyncio.wait_for(
@@ -145,7 +149,10 @@ async def open_or_prepare_workspace(
                 raise HTTPException(
                     422, "Preparing a workspace needs the receipt_id query parameter"
                 )
-            await dispatch_workspace(subject, unit_id, revision, receipt_id)
+            await dispatch_workspace(
+                subject, unit_id, revision, receipt_id,
+                authority_kind=accepted_unit.get("authority_kind") if accepted_unit else None,
+            )
         return await open_persisted_workspace(binding, unit_id, revision, accepted_unit=accepted_unit)
     except UnitProjectionError as error:
         raise HTTPException(409, str(error)) from None

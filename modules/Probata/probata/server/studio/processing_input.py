@@ -5,7 +5,10 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+import httpx
+from fastapi import FastAPI, HTTPException, Query
+
+from .workspace_snapshot import read_workspace_catalog
 
 
 class ProcessingInput:
@@ -25,6 +28,43 @@ class ProcessingInput:
         if row is None:
             raise HTTPException(404, "Created container not found")
         return stored_home_folder(row, container_id)
+
+    async def workspace_snapshot(self, package_id: str, revision: str, receipt_id: str) -> dict:
+        """Read one complete finalized Studio placement for the current adopted package."""
+        from casebible_index.object_store import ObjectStoreError
+        from propria_containerkit.membership import MembershipError
+
+        studio = self.studio
+        placement = getattr(studio.app.state, "placement_service", None)
+        if placement is None or studio.workspace is None or getattr(studio.app.state, "database_error", None):
+            raise HTTPException(503, "Studio placement authority is unavailable")
+
+        try:
+            store = placement.store()
+            selection = (studio.workspace, store, package_id, revision, receipt_id)
+            snapshot = await asyncio.to_thread(read_workspace_catalog, *selection)
+            async with placement.object_store() as objects:
+                checked = set()
+                for member in snapshot["members"]:
+                    original = member["originals"][0]
+                    if original["bucket"] != objects.bucket:
+                        raise HTTPException(409, "Studio placement destination is outside the configured B2 bucket")
+                    key, version = original["key"], original["provider_version_id"]
+                    if (key, version) in checked:
+                        continue
+                    pin = await objects.head_optional(key, version)
+                    if pin is None or pin["version"] != version or pin["size"] != member["byte_length"]:
+                        raise HTTPException(409, "A Studio placement destination no longer verifies at its recorded version")
+                    checked.add((key, version))
+            # Placement HEADs may take time. Refuse a membership or relocation change during verification.
+            current = await asyncio.to_thread(read_workspace_catalog, *selection)
+            if snapshot != current:
+                raise HTTPException(409, "Studio placement changed during workspace verification")
+            return snapshot
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+        except (ObjectStoreError, httpx.HTTPError):
+            raise HTTPException(503, "Studio placement storage is unavailable") from None
 
     async def require_home(self, package_id: str, *, wait: bool = True) -> dict:
         """Make sure an adopted package is in its home, moving it there first when it is not.
@@ -178,3 +218,15 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
         this answers once the move finished. Never changes membership or starts processing.
         """
         return await reader.read(package_id)
+
+    @app.get(
+        "/v1/studio/packages/{package_id}/workspace-snapshot",
+        tags=["container-listing"],
+        operation_id="v1_studio_package_workspace_snapshot",
+    )
+    async def workspace_snapshot(
+        package_id: str,
+        revision: str = Query(pattern=r"^[1-9][0-9]{0,18}$"),
+        receipt_id: str = Query(pattern=r"^[A-Za-z0-9_.:-]{1,256}$"),
+    ) -> dict:
+        return await reader.workspace_snapshot(package_id, revision, receipt_id)

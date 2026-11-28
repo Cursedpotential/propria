@@ -18,7 +18,7 @@ import { newRequestKey, readLatestPackageRun, readPackageProcess, runIsOpen, sta
 import { detectSMSMetadataAgain, isSMSMetadataRefresh, readPendingReviews } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
-import { activityFailure, placementApi } from "@/lib/studio-placement-client";
+import { activityFailure, placementApi, preparePlacedWorkspace } from "@/lib/studio-placement-client";
 import { NO_EDITS, PROPOSALS_KEY, approvalBody, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import "@/app/package/package.css";
 
@@ -45,6 +45,23 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const containerId = givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
   const view = useStudioContainerView(containerId);
   const pkg = view.data?.packages.find(item => item.unit_id === packageId);
+  const placement = useQuery({
+    queryKey: ["studio", "package-placement", packageId],
+    queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
+    enabled: !inline && !!packageId,
+    retry: false,
+  });
+  const workspace = useMutation({ mutationFn: preparePlacedWorkspace });
+  const placed = placement.data;
+  const revision = placed?.membership_revision;
+  const planId = placed?.files[0]?.plan_id;
+  const completePlacement = placed?.package_id === packageId && placed.package_status === "placed"
+    && placed.next_cursor === null && placed.packages.find(row => row.package_id === packageId)?.files === placed.files.length
+    && typeof revision === "number" && Number.isSafeInteger(revision) && revision > 0 && !!planId
+    && placed.files.every(file => file.package_id === packageId && file.plan_id === planId && file.placed
+      && file.verified?.exists && file.verified.version_matches && file.verified.size_matches);
+  const workspaceMatchesPlacement = workspace.variables?.packageId === packageId
+    && workspace.variables?.revision === revision && workspace.variables?.planId === planId;
   const pathOf = useContainerPaths([containerId]);
   const pending = useQuery({ queryKey: ["review", "pending"], queryFn: ({ signal }) => readPendingReviews(undefined, signal), retry: false, refetchInterval: 10_000 });
   const runs = (pending.data?.runs ?? []).filter(run => run.pending?.package_id === packageId && run.pending.workflow_id === run.workflow_id);
@@ -161,5 +178,14 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   return <div className="pk-flow">
     {!inline && <header className="pk-head"><h1>{title}</h1></header>}
     {body}
+    {!inline && completePlacement && <div className="pk-next">
+      {workspaceMatchesPlacement && workspace.isSuccess
+        ? <p role="status" className="pk-sentence">Workspace prepared for this package revision.</p>
+        : <button type="button" className="pw-button" disabled={workspace.isPending}
+          onClick={() => workspace.mutate({ packageId, revision, planId })}>
+          {workspace.isPending ? "Preparing workspace…" : "Prepare workspace"}
+        </button>}
+      {workspaceMatchesPlacement && workspace.isError && <p className="pk-bad" role="alert">{workspace.error.message}</p>}
+    </div>}
   </div>;
 }

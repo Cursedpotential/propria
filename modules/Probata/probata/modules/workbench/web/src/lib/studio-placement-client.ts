@@ -3,6 +3,7 @@
  * re-checked in B2 with `verify=head`. GET only. Claude Code · Opus 5.5 · 2026-11-23.
  */
 import { studioRequest } from "@/lib/studio-client";
+import { apiFetch } from "@/lib/api-client";
 import type { SmsSummary } from "@/components/sbv/sms-summary";
 
 const get = <T,>(path: string, signal?: AbortSignal) => studioRequest<T>(path, { signal });
@@ -21,6 +22,7 @@ export interface PlacementFile {
 /** `GET /packages/{id}/placement-status`: is each file in its container's home, checked against B2 with `verify=head`. */
 export interface PlacementStatus {
   contract: string; container_id: string | null; home: { bucket: string; prefix: string; folder: string } | null;
+  membership_revision?: number;
   package_id: string | null; package_status?: "placed" | "not_placed" | "partial" | "not_adopted";
   packages: Array<{ package_id: string; files: number; placed: number; status: "placed" | "not_placed" | "partial" }>;
   files: PlacementFile[]; next_cursor: string | null; verify: string;
@@ -39,6 +41,20 @@ export const placementApi = {
   packageRow: (packageId: string, signal?: AbortSignal) => get<{ sms_summaries?: SmsSummary[] }>(`/packages/${encodeURIComponent(packageId)}`, signal),
   plans: (containerId: string, signal?: AbortSignal) => get<{ container_id: string; plans: PlacementPlan[] }>(`/containers/${encodeURIComponent(containerId)}/placement-plans?limit=5`, signal),
 };
+
+export type WorkspacePlacement = { packageId: string; revision: number; planId: string };
+
+export async function preparePlacedWorkspace({ packageId, revision, planId }: WorkspacePlacement): Promise<void> {
+  const query = new URLSearchParams({ receipt_id: planId });
+  const result = await apiFetch<{
+    status?: string;
+    manifest?: { unit_id?: string; revision?: string; studio_receipt_ref?: string; authority_kind?: string };
+  }>(`/api/proffer/workspaces/units/${encodeURIComponent(packageId)}/revisions/${revision}?${query}`, { method: "POST" });
+  if (result?.status !== "verified" || result.manifest?.unit_id !== packageId || result.manifest.revision !== String(revision)
+    || result.manifest.studio_receipt_ref !== planId || result.manifest.authority_kind !== "container_studio_placement_receipt") {
+    throw new Error("The workspace response did not verify this package revision and placement receipt.");
+  }
+}
 
 /** One line for a failing activity, as the backend asked: "Failed: <last failure> (attempt N)". */
 export function activityFailure(run: Pick<ProposalRun, "pending" | "failure"> | undefined): string | null {
