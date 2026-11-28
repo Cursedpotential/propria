@@ -90,3 +90,11 @@ Docstore exposes its API and store but reports failed sync and `ok: false`. The 
 ## Container Studio search status
 
 Code commit `1bdf7d199116dfb9e43bee648b00cc3af9e19f3d` deployed under Coolify rollout `2dvmcu9dlhplmddl4cj3uxwu`. The mounted Studio client now calls the existing Platform search status function in process. The authenticated VPS Workbench request to `/api/studio/api/superindex` returned HTTP 200 and exactly matched the established Studio projection of `/v1/search/status`. The Platform access log showed one Studio request and zero loopback status requests, down from one before deployment. Direct unauthenticated access returned HTTP 403. Verification exercised the deployed HTTP route. Studio search execution and the Holdings scope migration remain open.
+
+## Container Studio search execution
+
+Code commit `24f63ef7ec42db8cf155191e858326c5808ef26d` deployed through existing Platform Coolify rollout `mdnxmdvkj9i9eax5j3diszci`. Mounted Studio search uses the existing Workbench stage search operation and row shaping in process. The independent Studio HTTP client continues to use the Platform endpoint. The stage route keeps its existing scopes, limits, and quality default. Store error details remain behind the Studio boundary.
+
+On the live Workbench host, filename and combined searches each returned two real file-system rows. The filename items matched the Platform search response exactly. Vector-only and platform-scope probes returned the same empty results before and after deployment. Blank terms returned 422, unavailable analysis and evidence scopes returned 501, and direct unauthenticated Studio search returned 403. The observed VPS request window recorded 10 Studio search requests and zero loopback searches, compared with nine loopbacks in the predeployment window. A single independently traced baseline Studio filename request produced one loopback. Verification used the deployed authenticated Studio route.
+
+Lane D was notified directly and on Stele. The existing named Workbench account independently returned two Holdings body matches with exact B2 and Google Drive source-version references. The ungranted VPS identity received 403. The Holdings scope, subject handling, grants and runtime had no edits in this release. The broader legacy-to-Holdings cutover stays with the coordinated migration.
