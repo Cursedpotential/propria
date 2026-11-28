@@ -101,7 +101,7 @@ class ResourceIdentityTests(unittest.TestCase):
 
     def test_team_metadata_opt_in_is_not_a_general_private_visibility_bypass(self):
         """Only the explicitly approved TEAM endpoints get login discovery, never private data."""
-        for name in ("agent-workers", "storage-read", "storage-write"):
+        for name in ("agent-workers", "storage-read", "storage-write", "surreal-cloud-db", "surreal-agent-memory"):
             approved = RESOURCE_ALIASES[f"https://mcp.mitechconsult.com/{name}/mcp"]
             with self.subTest(name=name):
                 self.assertTrue(metadata_visibility_allowed(approved, "team"))

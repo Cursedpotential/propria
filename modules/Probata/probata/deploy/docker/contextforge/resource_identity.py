@@ -16,8 +16,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 RESOURCE_ALIASES = MappingProxyType(json.loads(Path(__file__).with_name("propria_resource_aliases.json").read_text(encoding="utf-8")))
 
-# Explicit operator opt-in: this TEAM endpoint already publishes an OAuth
-# challenge and ingress alias. Only its login-discovery document is public.
+# Explicit operator opt-in for TEAM endpoints that publish OAuth challenges
+# and ingress aliases. Only their login-discovery documents are public.
 # Server/tool/entity authorization and membership remain enforced separately.
 TEAM_METADATA_DISCOVERY_IDS = frozenset(
     RESOURCE_ALIASES[alias]
@@ -25,6 +25,8 @@ TEAM_METADATA_DISCOVERY_IDS = frozenset(
         "https://mcp.mitechconsult.com/agent-workers/mcp",
         "https://mcp.mitechconsult.com/storage-read/mcp",
         "https://mcp.mitechconsult.com/storage-write/mcp",
+        "https://mcp.mitechconsult.com/surreal-cloud-db/mcp",
+        "https://mcp.mitechconsult.com/surreal-agent-memory/mcp",
     )
 )
 

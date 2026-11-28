@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -29,6 +30,11 @@ func main() {
 	}
 	if memoryContext != "" && (namespace != "" || database != "") {
 		log.Fatal("database and Agent Memory cannot share one transport instance")
+	}
+	dbAuth := databaseAuthorization{
+		rpcURL:    (&url.URL{Scheme: "wss", Host: target.Host, Path: "/rpc"}).String(),
+		namespace: namespace,
+		database:  database,
 	}
 
 	proxy := &httputil.ReverseProxy{
@@ -75,6 +81,19 @@ func main() {
 		if len(values) != 1 || !validAuthorization(values[0], memoryContext != "") {
 			http.Error(w, "vendor credential required", http.StatusUnauthorized)
 			return
+		}
+		scheme, credential, _ := strings.Cut(values[0], " ")
+		if strings.EqualFold(scheme, "Basic") {
+			auth, err := dbAuth.exchange(r.Context(), credential)
+			if errors.Is(err, errInvalidDatabaseCredential) {
+				http.Error(w, "database credential rejected", http.StatusUnauthorized)
+				return
+			}
+			if err != nil {
+				http.Error(w, "database sign-in unavailable", http.StatusBadGateway)
+				return
+			}
+			r.Header.Set(vendorAuthorization, auth)
 		}
 		proxy.ServeHTTP(w, r)
 	})
