@@ -14,11 +14,11 @@ Use the current decision register, working specifications and owning contracts. 
 
 ## UNCOMMITTED
 
-The scoped implementation commits are published on `main` through `ba3ae36b864ebdc4a653c333db2f9f79201a4b49`. Other chats have separate changes in the shared checkout.
+The first implementation increment through `ba3ae36b8` and workspace and run-cleanup commits `5fc6b3533` and `14bcb4691` are published on `main`. Other chats have separate changes in the shared checkout.
 
 ## BLOCKED ON OWNER
 
-Workspace repair requires a decision on the scoped identity that can publish actor-private pointers from the existing Go worker. The currently mounted Platform identity works at `intake/context`. The worker on the other host does not have that identity. The existing placement service also reports `placement_unavailable`. Retry the normal application entry point only after both authorization and placement are available and the old Temporal histories have been reconciled.
+The owner approved the existing scoped identity for the Proffer worker. The workspace placement authority is the remaining decision. The deployed legacy API references absent Case Bible unit, operation, and receipt tables. Container Studio writes a different placement receipt with different identity, version, and audit fields. Its audit ID cannot serve as the legacy PostgreSQL manifest reference. The decision prompt requests the owner-approved authority before integrating a new receipt contract.
 
 ## Objective and evidence
 
@@ -56,3 +56,15 @@ Existing Coolify deployments for exact `ba3ae36b8` are Platform `by7zw2cp501lcix
 Engram handoff conversation `conv_ItDq2YfXHQObHt3BeJoeF` preserves both owner messages and the session outcome. Attachment audit source `Propria_Modularity_and_Unified_API_Audit.md` describes baseline `c7c1ba5be525cb462e3d4ecc8fb233aa49b2314d`. The governing authorities are [current decisions](../decisions/README.md), [working specifications](../specifications/00_START_HERE.md), and current module contracts.
 
 Docstore exposes its API and store but reports failed sync and `ok: false`. The MemSearch status connector returned an internal error. Engram readback verified both owner messages verbatim. Docstore and MemSearch publication remain unverified.
+
+## Workspace and retired run implementation continuation
+
+- Owner ruling, November 28. Proffer uses the existing scoped workspace identity. Host and worker probes verified the pre-existing matching credential file and successful scoped authentication and read at `intake/context`. No credential values were recorded in results.
+- `5fc6b3533` registered workspace preparation on the existing Go worker and routes new requests to that workflow queue. It preserves the older input's replay route. The worker uses the existing Intake projector and serializes actor/unit/revision writes with the existing host lock mechanism. Workbench validates persisted pointer contents against the existing authoritative placement snapshot.
+- `14bcb4691` removed the unreachable implementations behind the three retired run operations. Deployed Workbench returned HTTP 410 for all three normal routes and 200 for a retained four-stage run report. Two visible retry controls still call the retired route.
+- The worker deployment `lyyuc0kojj7t1li9my5hnkjd` finished at `14bcb4691`. The normal Proffer worker started its step runner and polled `proffer-desktop-v1`. Deployed Platform `4thkv7zokvpqbpuvhfbfobxi` contains both change commits.
+- Starter deployment `4id9bxzdozzve3xawkvxon15` rendered the exact mounted placement credential path and started healthy. The route still returns HTTP 503. Its startup capability probe fails because the existing `source_placement_api` functions point to three absent `si_source_placement_*` relations. A read-only probe as the scoped role returned PostgreSQL `42P01` for the missing receipt relation. Retained October schema and receipt tests ran against a separate fixture catalog. Its exact data is ineligible for this acceptance. The older production ledger does not identify adopted packages or version-pinned finalized receipts.
+- A current Studio receipt must be reconciled with its adopted package, frozen membership, publication and relocation audits, and exact provider-version readback. PRP-002 and PRP-003 distinguish adopted membership from PostgreSQL operational receipts. TASK-15 and TASK-20 own the remaining authority reconciliation. Update the existing workspace reference contract only after the current authority decision. No catalog tables were created and no physical placement ran during this increment.
+- Read-only Studio feasibility check on the VPS listed three containers and found two adopted one-member packages with saved placement plans. The normal package `placement-status?verify=head` route confirmed exact versions, sizes and presence for both. One retained its source. These are potential acceptance sources if the Studio receipt contract is approved. Their IDs and paths were kept out of chat and the handoff.
+- Legal's existing `LEGAL_OIDC_AUDIENCE` environment row currently has an empty value. No new deployment was observed. The production portal OAuth client ID is populated. TASK-35 owns the mapping and received the current evidence.
+- The canonical message schema now permits the existing optional attachment `version_id` emitted by the Go encoder. A read-only VPS probe of the retained SBV generation found a nonempty native B2 version in each of ten sampled attachment-bearing rows. The active SBV path persists native records. The canonical Go envelope has no current production caller, so live envelope validation remains open.
