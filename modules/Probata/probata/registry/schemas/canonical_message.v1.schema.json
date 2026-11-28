@@ -36,6 +36,7 @@
           "byte_count": {"type": "integer", "minimum": 0},
           "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
           "relative_path": {"type": "string", "description": "Relative to the source file's own folder: <source stem>.attachments/<record locator>/<part file name> for MMS."},
+          "version_id": {"type": "string", "description": "Exact B2 object version ID recorded when the attachment was written."},
           "uri": {"type": "string"},
           "missing": {"type": "boolean", "description": "The source names this part but carries no bytes for it."}
         }
