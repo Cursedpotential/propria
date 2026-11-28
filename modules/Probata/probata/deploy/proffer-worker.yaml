@@ -121,6 +121,12 @@ services:
       SOURCE_PLACEMENT_PREFIX: SourceCorpus/
       SOURCE_PLACEMENT_MAX_BYTES: "268435456"
       SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
+      PROFFER_PLACEMENT_URL: ${PROFFER_PLACEMENT_URL:-http://100.91.190.107:8091}
+      PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}
+      PROPRIA_WORKSPACE_NAMESPACE: intake
+      PROPRIA_WORKSPACE_DATABASE: context
+      PROPRIA_WORKSPACE_USERNAME: propria_workspace
+      PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
       N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:?set}
       N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:?set}
       N8N_PROFFER_AUTH_VALUE_FILE: /run/secrets/n8n-proffer-auth
@@ -306,6 +312,7 @@ services:
       - /data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro
       - /data/probata/secrets/ai-content-providers:/run/secrets/ai-content:ro
       - /data/probata/secrets/source-placement/database-url:/run/secrets/source-placement-database-url:ro
+      - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
       - /data/probata/volumes/proffer/derive-scratch/source-placement:/data/proffer/derive-scratch/source-placement
       - type: bind
         source: /data/probata/secrets/family-court/casebible-recovery-database-url

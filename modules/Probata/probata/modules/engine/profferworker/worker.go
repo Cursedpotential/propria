@@ -290,7 +290,7 @@ func RegisterAll(registrar interface {
 	// The removal of same-device duplicates committed before the match-up rule.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	registrar.RegisterWorkflowWithOptions(dedupe.MessageDedupeWorkflow, workflow.RegisterOptions{Name: dedupe.WorkflowName})
-	// Actor-private workspace preparation calls one Activity on the existing Python worker.
+	// Actor-private workspace preparation uses a Python child Activity registered by registerSteps.
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})

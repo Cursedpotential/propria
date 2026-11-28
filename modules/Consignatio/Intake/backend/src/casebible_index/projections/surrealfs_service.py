@@ -8,6 +8,8 @@ Choose for package workspaces; this does not admit context, ingest or promote ev
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from typing import Any
 
 from .surrealfs_runtime import SurrealWorkspaceBinding
 from .surrealfs_units import (
@@ -28,6 +30,11 @@ async def describe_workspace(fs, authority, binding, unit_id: str, revision: str
     snapshot = await authority.read_accepted_unit(unit_id, revision)
     if snapshot is None:
         raise UnitProjectionError("selected authoritative package revision is unavailable")
+    return await verify_workspace(fs, binding, unit_id, revision, snapshot)
+
+
+async def verify_workspace(fs, binding, unit_id: str, revision: str, snapshot: Mapping[str, Any]) -> dict:
+    """Check all persisted pointers against an authoritative accepted package snapshot."""
     plan = prepare_unit_projection(
         snapshot,
         requested_unit_id=unit_id,
@@ -120,7 +127,8 @@ async def access_workspace(
 
 
 async def open_persisted_workspace(
-    binding: SurrealWorkspaceBinding, unit_id: str, revision: str
+    binding: SurrealWorkspaceBinding, unit_id: str, revision: str, *,
+    accepted_unit: Mapping[str, Any] | None = None,
 ) -> dict:
     """Connect SurrealFS and read a prepared workspace back with no placement receipt.
 
@@ -141,4 +149,7 @@ async def open_persisted_workspace(
             }
         )
         await db.use(binding.namespace, binding.database)
-        return await open_workspace(SurrealFs(db, user=binding.actor), binding, unit_id, revision)
+        fs = SurrealFs(db, user=binding.actor)
+        if accepted_unit is not None:
+            return await verify_workspace(fs, binding, unit_id, revision, accepted_unit)
+        return await open_workspace(fs, binding, unit_id, revision)

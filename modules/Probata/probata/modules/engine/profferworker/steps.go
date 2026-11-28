@@ -23,11 +23,22 @@ import (
 )
 
 // allSteps is the one table of child-process steps this worker registers as Activities of their own, looked up by
-// name: today the package processing steps (the schema setup, eight Intake steps and the chunk plan) and the four
-// container placement steps, all Python. A Node tool or a binary is one more entry with its Command
+// name: package processing, container placement and workspace preparation, all Python.
+// A Node tool or a binary is one more entry with its Command
 // (steprunner.Step). They share one runner, so one memory budget covers them all.
 func allSteps() []steprunner.Step {
-	return append(append([]steprunner.Step{}, packageprocess.PythonSteps...), superindex.ContainerPlacementPythonSteps...)
+	steps := append(append([]steprunner.Step{}, packageprocess.PythonSteps...), superindex.ContainerPlacementPythonSteps...)
+	return append(steps, steprunner.Step{
+		Name: superindex.WorkspaceActivityName, MemoryMB: 512, MaxParallel: 2,
+		Env: []steprunner.EnvBinding{
+			{Child: "PROPRIA_WORKSPACE_ENDPOINT"},
+			{Child: "PROPRIA_WORKSPACE_NAMESPACE"},
+			{Child: "PROPRIA_WORKSPACE_DATABASE"},
+			{Child: "PROPRIA_WORKSPACE_USERNAME"},
+			{Child: "PROPRIA_WORKSPACE_PASSWORD_FILE"},
+			{Child: "PROFFER_PLACEMENT_URL"},
+		},
+	})
 }
 
 // runnerSteps is every step the shared runner can start: allSteps plus the steps that a Go Activity calls through

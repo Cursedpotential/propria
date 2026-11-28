@@ -22,6 +22,7 @@ type WorkspaceRequest struct {
 	Revision          string `json:"revision"`
 	ReceiptID         string `json:"receipt_id"`
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+	RoutingVersion    int    `json:"routing_version,omitempty"`
 }
 
 // WorkspaceResult records a verified pointer projection, never original-byte or evidence acceptance.
@@ -46,9 +47,21 @@ func PrepareUnitWorkspaceWorkflow(ctx workflow.Context, request WorkspaceRequest
 		request.Subject == "" || len(request.Subject) > 512 {
 		return result, temporal.NewNonRetryableApplicationError("invalid exact workspace selection", "WorkspaceSelection", nil)
 	}
-	queue := request.ActivityTaskQueue
-	if queue == "" {
-		queue = TaskQueue
+	var queue string
+	switch request.RoutingVersion {
+	case 0:
+		// Old histories retain their explicit Activity queue or the original fallback.
+		queue = request.ActivityTaskQueue
+		if queue == "" {
+			queue = TaskQueue
+		}
+	case 1:
+		if request.ActivityTaskQueue != "" {
+			return result, temporal.NewNonRetryableApplicationError("workspace Activity inherits the workflow queue", "WorkspaceSelection", nil)
+		}
+		queue = workflow.GetInfo(ctx).TaskQueueName
+	default:
+		return result, temporal.NewNonRetryableApplicationError("unsupported workspace routing version", "WorkspaceSelection", nil)
 	}
 	if !regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`).MatchString(queue) {
 		return result, temporal.NewNonRetryableApplicationError("invalid workspace Activity queue", "WorkspaceSelection", nil)

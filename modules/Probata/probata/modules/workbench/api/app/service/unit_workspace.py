@@ -34,7 +34,10 @@ def workspace_subject(subject: str) -> str:
     return subject
 
 
-async def intake_workspace(subject: str, unit_id: str, revision: str, receipt_id: str, *, publish: bool) -> dict:
+async def intake_workspace(
+    subject: str, unit_id: str, revision: str, receipt_id: str, unit: dict, receipt: dict,
+    *, publish: bool,
+) -> dict:
     """Open or prepare one workspace with Intake's own code, in this process.
 
     Inputs: checked subject and exact selection. Output: Intake's readback. Effects: what Intake's
@@ -42,10 +45,17 @@ async def intake_workspace(subject: str, unit_id: str, revision: str, receipt_id
     errors keep their status; the message stays the relay's generic one and the detail is logged.
     """
     from casebible_index.surrealfs_api import open_or_prepare_workspace
+    from casebible_index.projections.placement_unit_bridge import accepted_from_placement
+    from casebible_index.projections.surrealfs_units import UnitProjectionError
     from fastapi import HTTPException
 
     try:
-        return await open_or_prepare_workspace(subject, unit_id, revision, receipt_id, prepare=publish)
+        return await open_or_prepare_workspace(
+            subject, unit_id, revision, receipt_id, prepare=publish,
+            accepted_unit=accepted_from_placement(unit, receipt),
+        )
+    except UnitProjectionError as error:
+        raise SourceInspectionError(409, str(error)) from None
     except HTTPException as error:
         log.warning("workspace %s/%s failed: %s %s", unit_id, revision, error.status_code, error.detail)
         raise SourceInspectionError(
@@ -123,8 +133,8 @@ async def workspace_request(
     if publish and mode == "DEV":
         raise SourceInspectionError(409, "Development workspace writes require isolated storage")
     subject = workspace_subject(subject)
-    await authorize_workspace_source(unit_id, revision, receipt_id, mode=mode)
-    data = await intake_workspace(subject, unit_id, revision, receipt_id, publish=publish)
+    unit, receipt = await authorize_workspace_source(unit_id, revision, receipt_id, mode=mode)
+    data = await intake_workspace(subject, unit_id, revision, receipt_id, unit, receipt, publish=publish)
     manifest = data.get("manifest", {}) if isinstance(data, dict) else {}
     if (
         not isinstance(data, dict)

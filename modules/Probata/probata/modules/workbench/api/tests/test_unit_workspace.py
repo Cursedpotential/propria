@@ -207,7 +207,7 @@ async def test_workspace_request_calls_intake_in_process_and_checks_the_readback
     async def authorized(*args, **kwargs):
         return {}, {}
 
-    async def intake(subject, unit_id, revision, receipt_id, *, publish):
+    async def intake(subject, unit_id, revision, receipt_id, unit, receipt, *, publish):
         calls.append((subject, unit_id, revision, receipt_id, publish))
         manifest = {"unit_id": unit_id, "revision": revision, "pg_manifest_ref": "receipt"}
         return {"status": "verified", "manifest": manifest, "members": []}
@@ -226,13 +226,15 @@ async def test_workspace_request_calls_intake_in_process_and_checks_the_readback
 async def test_intake_http_errors_keep_their_status(monkeypatch):
     """Intake's HTTPException becomes SourceInspectionError with the same status and the generic message."""
     import casebible_index.surrealfs_api as intake
+    from casebible_index.projections import placement_unit_bridge
     from fastapi import HTTPException
 
     async def busy(*args, **kwargs):
         raise HTTPException(409, "Workspace preparation is busy; retry the same revision")
 
     monkeypatch.setattr(intake, "open_or_prepare_workspace", busy)
+    monkeypatch.setattr(placement_unit_bridge, "accepted_from_placement", lambda unit, receipt: {})
     with pytest.raises(SourceInspectionError) as error:
-        await service.intake_workspace("actor", "unit", "8", "receipt", publish=False)
+        await service.intake_workspace("actor", "unit", "8", "receipt", {}, {}, publish=False)
     assert error.value.status_code == 409
     assert "preserve the same revision" in str(error.value.detail)

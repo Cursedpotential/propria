@@ -38,6 +38,7 @@ from typing import Any
 # Activity name -> (module, function). The Go tables (packageprocess.PythonSteps and
 # superindex.ContainerPlacementPythonSteps) list the same names; the Go test TestPythonStepTablesMatch checks it.
 STEPS: dict[str, tuple[str, str]] = {
+    "superindex_prepare_unit_workspace_activity": ("server.workspace_step", "prepare_unit_workspace_step"),
     "package_resolve_members_activity": ("casebible_index.investigation.package_process", "resolve_members"),
     "package_register_member_source_activity": (
         "casebible_index.investigation.package_process",

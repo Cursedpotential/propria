@@ -12,9 +12,10 @@ import hashlib
 import json
 import os
 import stat
+from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -45,10 +46,9 @@ async def dispatch_workspace(subject: str, unit_id: str, revision: str, receipt_
         "unit_id": unit_id,
         "revision": revision,
         "receipt_id": receipt_id,
-        "mode": "LIVE",  # the Go workflow still expects the field
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
     }
     key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+    request["routing_version"] = 1
     client = await asyncio.wait_for(
         Client.connect(address, namespace=os.environ.get("TEMPORAL_NAMESPACE", "default")),
         timeout=5,
@@ -126,7 +126,8 @@ def subject_binding(subject: str) -> SurrealWorkspaceBinding:
 
 
 async def open_or_prepare_workspace(
-    subject: str, unit_id: str, revision: str, receipt_id: str | None, *, prepare: bool
+    subject: str, unit_id: str, revision: str, receipt_id: str | None, *, prepare: bool,
+    accepted_unit: Mapping[str, Any] | None = None,
 ) -> dict:
     """Open a persisted workspace, or prepare/retry its immutable pointers first.
 
@@ -145,7 +146,7 @@ async def open_or_prepare_workspace(
                     422, "Preparing a workspace needs the receipt_id query parameter"
                 )
             await dispatch_workspace(subject, unit_id, revision, receipt_id)
-        return await open_persisted_workspace(binding, unit_id, revision)
+        return await open_persisted_workspace(binding, unit_id, revision, accepted_unit=accepted_unit)
     except UnitProjectionError as error:
         raise HTTPException(409, str(error)) from None
     except TimeoutError:
