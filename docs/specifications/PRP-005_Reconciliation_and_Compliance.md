@@ -127,7 +127,7 @@ The full earlier audit (including graph declaration comparison, native message w
 | Processing state and qualified schema/access reconciliation | TASK-15, TASK-16 |
 | Shared identity and efficient native message matching | TASK-17, TASK-18 |
 | Registry, parser gaps, Container Studio and native message/SBV | TASK-19, TASK-20, TASK-21 |
-| AI P1/P2/P3 and typed Analysis artifacts | TASK-22, TASK-23 |
+| AI P2/P3 and typed Analysis artifacts | TASK-22, TASK-23 |
 | Holdings recovery, Drive migration and SurrealFS bridge | TASK-24, TASK-25, TASK-26 |
 | Runtime inventory, progressive AGENTS and enforcement | TASK-27, TASK-28 |
 | Geo recovery/integration, substantive analysis, Evidence and Reference | TASK-29, TASK-30, TASK-31, TASK-32 |

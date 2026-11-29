@@ -10,11 +10,11 @@ Start with the [root guide](../../../AGENTS.md) and [shared specification index]
 
 ## Context first, source-specific adoption and review
 
-External discovery is separate from adopted processing. Context-first does not impose a custody, evidence-admission or mandatory per-record cryptographic hash gate. Preserve explicit source adoption and source-specific owner review. Human messaging uses selected whole native threads without mandatory Brain. AI chat P1 metadata, P2 approved chunks and P3 held native Brain candidates follow PRP-002/003; retained context is not automatically evidence.
+External discovery is separate from adopted processing. Context-first does not impose a custody, evidence-admission or mandatory per-record cryptographic hash gate. Preserve explicit source adoption and source-specific owner review. Human messaging uses selected whole native threads without mandatory Brain. AI chats have no metadata step; P2 approved chunks and P3 held native Brain candidates follow PRP-002/003; retained context is not automatically evidence.
 
 Keep complete AI conversations and created works, then publish semantic topic chunks for search; do not turn AI chats into individual-message search results or `working.message` rows. AI chats remain context permanently.
 
-The Go engine orchestrates ingestion through Temporal Activities on a server. AI-chat processing scans and tags, then splits, then chunks using Chonkie; neural chunking is task-specific where justified, not the general default.
+The Go engine orchestrates ingestion through Temporal Activities on a server. AI-chat processing scans and tags, then splits, then chunks using Chonkie; Chonkie's neural chunker is the owner's chosen chunker for AI chats (owner, 2026-11-29).
 
 ## THE GOAL — Six Steps (D-159)
 

@@ -16,7 +16,7 @@
 
 - Detectors perform bounded read-only identification and propose candidates. They MUST NOT split source files into packages, perform unsolicited extraction or persist normalized messages/chunks. Preserve dependent files, relative paths and original names. See PRP-002 and PRP-003 for approved container adoption, preview, processing and matching boundaries.
 - Preserve exact original-file and attachment integrity independently of record identity. Do not impose mandatory per-message cryptographic hashing or redundant full scans. Use efficient versioned record fingerprints only where useful and preserve native occurrence identity and multiplicity.
-- Evaluate corpus material by content, provenance and actual quality, not by folder names or quarantine labels. This rule concerns source/case material, not the discovery policy for historical engineering documentation.
+- Evaluate corpus material by content, provenance and actual quality, not by folder names or quarantine labels. This rule concerns source/case material, not the discovery policy for historical engineering documentation. The scrambled copy folder is a corrupted, unusable folder, tracked as such in the catalog (owner, 2026-11-29; PRP-003 §6).
 - Preserve necessary identifying details in authorized private source records; never invent identities or conflate people with identical names. Secrets and private case corpus bytes do not belong in Git. Public disclosure and court-facing preparation require their own authorized scope.
 
 ## Execution, storage and retirement
@@ -24,6 +24,7 @@
 - Use the existing VPS devbox for project execution, builds, tests and bulk processing. The workstation is for source inspection, editing, Git and orchestration. Follow approved storage paths and transfer boundaries.
 - Server rollback artifacts, backups and authorized cleanup archives use the approved protected B2 retention route with verified checksums and catalog receipts; do not accumulate unnecessary server-local archive data. This does not forbid version-controlled repository documentation archives.
 - Scope and verify authorized transfers before moving data. Preserve originals, unique content, provenance and dependencies. A verified move is distinct from an unauthorized deletion; no blanket data deletion, pruning, schema apply or infrastructure retirement is inferred from a documentation decision.
+- When the owner explicitly says delete, confirm with him what will be deleted, then delete it; do not leave it for later (owner, 2026-11-29).
 - Remove retired active implementations and callers within the authorized scope; do not revive them as fallback paths. Record supersession and verify the replacement. Historical names and records remain historical, not an instruction to run a retired service.
 
 ## Documentation discipline

@@ -177,7 +177,7 @@ Logical functions do not imply separate containers. Evaluate existing DuckDB ELT
 | Original bytes | Registered physical provider, Drive for bulk / B2 for platform and Vault |
 | Development library | Google Drive; Google notebooks and Gemini librarian as knowledge environment |
 | Persistent volumes | Active database files, Tantivy segments, embedded SurrealKV |
-| VPS scratch | Bounded temporary processing/cache, not permanent archive |
+| Scratch | Bounded, very short lifetime, not stored on the server, explicit and working cleanup (owner 2026-11-29; PRP-003 §10) |
 | Workstation | Canonical source editing/control, not bulk processing or transfers |
 
 Keep container replaceable, state durable and index/checkpoint recovery resumable. Do not mount database engine storage directly on an object-storage filesystem without a supported durability model. SurrealDB physical database storage and SurrealFS object references are different.

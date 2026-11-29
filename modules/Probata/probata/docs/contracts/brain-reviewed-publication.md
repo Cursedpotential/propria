@@ -4,7 +4,7 @@
 
 ## Transport and source map
 
-Reuse the native Brain package/run/document/batch coordinates, candidate ID and matchKey, indexer/run provenance, submitted span and quote. Approve P1 metadata and P2 Chonkie chunk plan before Brain processes approved chunks. Record the actual selected pack ID/version. Each chunk's original-source map resolves its relative span to exact source occurrence/version/member, native conversation/message IDs, role/speaker and text bounds. Keep separate coordinates and attribution for multiple original messages. The original export is the source reader; no durable AI per-message context rows.
+Reuse the native Brain package/run/document/batch coordinates, candidate ID and matchKey, indexer/run provenance, submitted span and quote. Approve the P2 Chonkie chunk plan before Brain processes approved chunks; AI chats have no metadata step (PRP-002 §8). Record the actual selected pack ID/version. Each chunk's original-source map resolves its relative span to exact source occurrence/version/member, native conversation/message IDs, role/speaker and text bounds. Keep separate coordinates and attribution for multiple original messages. The original export is the source reader; no durable AI per-message context rows.
 
 The existing candidate payload carries these semantic fields:
 
@@ -28,7 +28,7 @@ Generated text remains generated; do not attribute it to a person. Statement tim
 | interpretation | Interpretation, concern, reflection, investigative idea or open question as thought function |
 | interest, question, lead | Distinct handoff payloads |
 | theory, strategy, condition, assessment, decision | Separate typed states and revision-pinned bases |
-| draft_work, draft_revision | Reference work identity and full immutable revision/parent branches; separate disposition and strategy basis |
+| draft_work, draft_revision | Reference work identity and full correctable revision/parent branches; separate disposition and strategy basis |
 | case_law_reference | Reference citation as written, exact source span, unverified until separately validated |
 | behavior_observation, behavior_annotation | Grounded conduct, then exact versioned definition with rationale, alternatives and missing context; separate pattern hypothesis |
 

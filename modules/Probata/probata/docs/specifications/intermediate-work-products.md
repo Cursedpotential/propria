@@ -31,7 +31,7 @@ These are living views over independently versioned atomic records. A view is no
 | R08 | Strategy option | Objective, proposed actions, alternatives and prerequisites. Lifecycle, viability, selection and authorization are independent states. |
 | R09 | Condition | Testable predicate, evaluated basis, satisfied/unsatisfied/unknown/disputed status and recheck trigger. |
 | R10 | Decision | Actual choice, rejection, deferral, reopening or permission, actor, exact target revision, source wording, scope and limits. |
-| R11 | Work and revisions | Continuing work identity plus immutable exact draft/report revisions, parent branches, dependencies, content and purpose-specific disposition. Reference owns created-work identity; appropriate Analysis/Legal scopes use revision-pinned links. |
+| R11 | Work and revisions | Continuing work identity plus correctable exact draft/report revisions, parent branches, dependencies, content and purpose-specific disposition. Reference owns created-work identity; appropriate Analysis/Legal scopes use revision-pinned links. |
 | R12 | Review and change | Source checks, factual/legal cite checks, correction, processing provenance and change impact; use existing operational receipts and task systems, not a competing journal. |
 
 The 20 foundation payload forms, 11 analytical extension forms and related auxiliary contracts are semantic variants under these families. Do not create one table or service per conceptual family. Shared Reference identities and approved native contracts remain the owners. Exact source and runtime symbols are routed by the [schema contract index](../contracts/analysis-schema.md).
@@ -67,7 +67,7 @@ These are optional presentations, not six additional mandatory pipeline passes.
 
 The [capability requirements catalog](work-product-capabilities.md) preserves all 110 original IDs and their current homes. The first 100 describe required record/view/packet capabilities; IDs 101–110 describe shared verification. A capability can be implemented by a shared query, field, existing service, task or review, rather than a new artifact.
 
-The original six broad analytical activities were capture/decompose, reconcile, evaluate, plan, compose, check/reopen. They describe output purposes, not a replacement for the approved source-specific intake or AI P1/P2/P3 workflows. Brain extraction must land correctly before downstream forensic evaluation is designed. Native human messages bypass mandatory Brain; use selected whole-thread processing. Do not automatically execute every recipe or create review work without supported material.
+The original six broad analytical activities were capture/decompose, reconcile, evaluate, plan, compose, check/reopen. They describe output purposes, not a replacement for the approved source-specific intake or AI P2/P3 workflows. Brain extraction must land correctly before downstream forensic evaluation is designed. Native human messages bypass mandatory Brain; use selected whole-thread processing. Do not automatically execute every recipe or create review work without supported material.
 
 ## 6. Deferred analytic functions
 
