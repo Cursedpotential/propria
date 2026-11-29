@@ -22,7 +22,7 @@ from pathlib import Path
 import duckdb
 
 from holdings_http import (GATEWAY_OPERATIONS, GATEWAY_PREFIX, WORKBENCH_OPERATIONS, WORKBENCH_PREFIX,
-                           SearchError, serve_holdings)
+                           SearchError, resolve_occurrence, serve_holdings)
 
 ROOT = Path(os.environ.get("DUCKDB_ELT_ROOT", "/data/duckdb-elt"))
 TEMPLATES = json.loads(Path(__file__).with_name("templates.json").read_text())
@@ -49,6 +49,7 @@ HOLDINGS_GATEWAY_TOKEN_FILE = os.environ.get("HOLDINGS_GATEWAY_TOKEN_FILE", "")
 HOLDINGS_GATEWAY_SUBJECT = os.environ.get("HOLDINGS_GATEWAY_SUBJECT", "")
 HOLDINGS_OWNER_GATEWAY_TOKEN_FILE = os.environ.get("HOLDINGS_OWNER_GATEWAY_TOKEN_FILE", "")
 HOLDINGS_OWNER_GATEWAY_SUBJECT = os.environ.get("HOLDINGS_OWNER_GATEWAY_SUBJECT", "")
+HOLDINGS_RESOLVER_BINDINGS_FILE = os.environ.get("HOLDINGS_RESOLVER_BINDINGS_FILE", "")
 HOLDINGS_CATALOG_LOCK = threading.Lock()
 HOLDINGS_CATALOG = None
 SLOTS = threading.BoundedSemaphore(2)
@@ -187,8 +188,14 @@ def holdings_lookup(operation, *, authorized_roots, **request):
         catalog = holdings_catalog()
         if operation == "search":
             page = catalog.search(roots=authorized_roots, **request)
-            return {"items": page["hits"], "next_cursor": page["next_cursor"],
-                    "coverage": page["coverage"], "generation": page["generation"]}
+            result = {"items": page["hits"], "next_cursor": page["next_cursor"],
+                      "coverage": page["coverage"], "generation": page["generation"]}
+            if "stale_hits_omitted" in page:
+                result["stale_hits_omitted"] = page["stale_hits_omitted"]
+            return result
+        if operation == "resolve":
+            return resolve_occurrence(catalog, roots=authorized_roots,
+                                      bindings_file=HOLDINGS_RESOLVER_BINDINGS_FILE, **request)
         if operation == "plan_migration":
             from holdings_plan import plan_migration
 
@@ -253,7 +260,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         owner_prefix = "/v1/holdings/owner-gateway/"
         owner_operation = self.path.removeprefix(owner_prefix)
-        if (self.path.startswith(owner_prefix) and owner_operation in {"search", "metadata"}
+        if (self.path.startswith(owner_prefix) and owner_operation in {"search", "metadata", "resolve"}
                 and HOLDINGS_OWNER_GATEWAY_TOKEN_FILE and HOLDINGS_OWNER_GATEWAY_SUBJECT
                 and HOLDINGS_ROOT_GRANTS_FILE
                 and HOLDINGS_OWNER_GATEWAY_TOKEN_FILE != HOLDINGS_GATEWAY_TOKEN_FILE
