@@ -143,8 +143,12 @@ class DriveRoot:
             folder = match["id"]
         return folder
 
-    def _match(self, folder, name):
+    def _match(self, folder, name, *, native_id=None):
         candidates = [row for row in self._children(folder) if row["name"] == name]
+        if candidates and native_id is not None:
+            candidates = [row for row in candidates if row["id"] == native_id]
+            if not candidates:
+                raise AccessError("ambiguous_identity")
         if len(candidates) != 1:
             raise AccessError("ambiguous_identity" if candidates else "not_found")
         return candidates[0]
@@ -160,7 +164,7 @@ class DriveRoot:
         if not path:
             raise AccessError("not_found")
         item = self._match(self._resolve(path[:-1]), path[-1])
-        current = self.current(item["id"])
+        current = self._current(item["id"], allow_duplicate_leaf=False)
         if current["relative_path"] != list(path):
             raise AccessError("unavailable")
         return current
@@ -183,6 +187,9 @@ class DriveRoot:
         return media
 
     def current(self, native_id):
+        return self._current(native_id, allow_duplicate_leaf=True)
+
+    def _current(self, native_id, *, allow_duplicate_leaf):
         token = self._access_token()
         fields = "id,name,mimeType,parents,trashed,headRevisionId,version,capabilities(canDownload)"
 
@@ -242,7 +249,8 @@ class DriveRoot:
                 "id", "name", "parents", "trashed", "mimeType", "headRevisionId", "version",
             )):
                 raise AccessError("unavailable")
-            if self._match(parent_id, snapshot["name"])["id"] != snapshot["id"]:
+            leaf_id = native_id if allow_duplicate_leaf and snapshot["id"] == native_id else None
+            if self._match(parent_id, snapshot["name"], native_id=leaf_id)["id"] != snapshot["id"]:
                 raise AccessError("ambiguous_identity")
         return {"native_id": native_id, "version": version, "version_source": version_source,
                 "kind": kind, "can_download": original.get("capabilities", {}).get("canDownload", False),
