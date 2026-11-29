@@ -1,6 +1,7 @@
 services:
   filestash:
-    image: machines/filestash@sha256:eb4cc83cc8d0c9cb26e6e661465b0208f1a12ec52b82ddfb031ec2a29d1a8839
+    image: propria-filestash:8a85e85b-plugins-3e9a7d6cb66e
+    pull_policy: never
     restart: unless-stopped
     volumes:
       - propria-filestash-preview:/app/data/state/

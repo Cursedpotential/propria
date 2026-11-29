@@ -26,7 +26,7 @@ RUN set -eu; \
     done
 RUN set -eu; \
     for plugin in \
-        authenticate_admin authenticate_openid authenticate_proxy \
+        application_office authenticate_admin authenticate_openid authenticate_proxy \
         backend_ipfs backend_nfs4 backend_syncthing handler_syncthing gateway_s3 gateway_sftp \
         search_sqlitefts image_bimg image_golang image_light image_transcode video_thumbnail \
         override_actiondelete override_download \
@@ -47,6 +47,9 @@ RUN set -eu; \
         server/plugin/plg_override_download/index.go; \
     sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.action_delete").Bool() { Hooks.Register.StaticPatch(PATCH) } })' \
         server/plugin/plg_override_actiondelete/index.go; \
+    sed -i '/"net\/http"/a\    "strings"' server/plugin/plg_application_office/middleware.go; \
+    sed -i '/head := res.Header()/i\            if !strings.HasPrefix(req.URL.Path, WithBase("/view/")) { h(app, res, req); return }\n            switch GetMimeType(req.URL.Path) {\n            case "application/word", "application/msword", "application/rtf", "application/vnd.oasis.opendocument.text", "application/excel", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "application/powerpoint", "application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.presentation":\n            default: h(app, res, req); return\n            }' \
+        server/plugin/plg_application_office/middleware.go; \
     sed -i '/^type Filestash struct {/a\    Headers http.Header' server/pkg/sdk/index.go; \
     printf '\nfunc (client Filestash) WithHeaders(headers http.Header) Filestash {\n\tclient.Headers = headers\n\treturn client\n}\n' >> server/pkg/sdk/index.go; \
     sed -i '/req.Header.Set("X-Requested-With", "SdkHttpRequest")/a\    for name, value := range this.Headers { req.Header[name] = value }' server/pkg/sdk/utils.go; \
@@ -64,7 +67,8 @@ RUN set -eu; \
     gofmt -w server/plugin/index.go server/plugin/plg_handler_syncthing/index.go \
         server/plugin/plg_search_sqlitefts/index.go server/plugin/plg_widget_chat/handler.go \
         server/plugin/plg_override_download/index.go server/plugin/plg_override_actiondelete/index.go \
-        server/plugin/plg_image_light/index.go server/pkg/sdk/index.go server/pkg/sdk/utils.go
+        server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
+        server/pkg/sdk/index.go server/pkg/sdk/utils.go
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     GOMAXPROCS=2 make init
 
@@ -74,7 +78,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     GOMAXPROCS=2 make build
 
 FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS viewers
-RUN apt-get update && apt-get install -y --no-install-recommends clang lld zip
+RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal zip
 COPY --from=build /src/server/plugin/plg_application_docxjs /viewers/docx
 COPY --from=build /src/server/plugin/plg_application_office /viewers/office
 ADD --checksum=sha256:b5c34d9fb04b3d70ba8cde8a71e2d361325993652ea917817654ed9431750432 https://registry.npmjs.org/docx-preview/-/docx-preview-0.4.1.tgz /tmp/docx-preview.tgz
@@ -91,10 +95,10 @@ RUN set -eu; \
     tar -xzOf /tmp/docx-preview.tgz package/LICENSE > /viewers/docx/lib/vendor/docx-preview.LICENSE; \
     tar -xzOf /tmp/jszip.tgz package/LICENSE.markdown > /viewers/docx/lib/vendor/jszip.LICENSE; \
     cd /viewers/docx; \
-    zip -q -r /bundled/propria_application_docx.zip .; \
+    zip -q -r /bundled/propria_application_docx.zip manifest.json loader_docx.js loader_docx.css lib; \
     cd /viewers/office; \
-    clang --target=wasm32 -nostdlib -O3 -Wl,--no-entry -Wl,--export=middleware -o middleware.wasm middleware.c; \
-    zip -q -r /bundled/propria_application_office.zip .
+    python3 -c 'import json; from pathlib import Path; p = Path("manifest.json"); m = json.loads(p.read_text()); modules = m["modules"]; assert sum(x["type"] == "middleware" for x in modules) == 1; m["modules"] = [x for x in modules if x["type"] != "middleware"]; assert m["modules"] and all(x["type"] == "xdg-open" for x in m["modules"]); p.write_text(json.dumps(m) + "\n")'; \
+    zip -q -r /bundled/propria_application_office.zip manifest.json loader_lowa.js loader_lowa.css loader_lowa.uno.js lib
 
 FROM machines/filestash@sha256:eb4cc83cc8d0c9cb26e6e661465b0208f1a12ec52b82ddfb031ec2a29d1a8839
 USER root

@@ -1,5 +1,8 @@
 # Filestash Logto cutover and storage API verification
 
+**Current release, November 29.** The existing managed app uses the single corrected plugin image and the owner
+write preset. See the last section for live acceptance and the remaining native plugin and catalog work.
+
 ## DEAD
 
 The old shared Keycloak route could not sign in to Filestash. The OpenList-backed Filestash connections have been replaced in the active configuration.
@@ -131,3 +134,52 @@ widgets after deployment of the candidate. Keep TASK-68 and TASK-69 open until t
 
 The A2A CLI returned `TASK_STATE_COMPLETED` for reply task `01a22585-63d3-7f19-a928-d451a778b830` in
 coordination context `01a22542-26d9-7bea-a9e9-11d74fc73838`. The coordinator acknowledged the reply in TASK-69.
+
+## November 29 live writer and plugin release
+
+The first combined plugin image reached the existing Coolify service and failed Filestash startup because the pinned
+extension loader rejected the vendor ZIP's `middleware` module. Coolify restored the exact saved prior Compose with
+HTTP 200. I moved only the two release-created viewer archives from the named Filestash state volume to the protected
+`archived-viewers-218e885f39e8` directory and restored the stock process. The owner password, authenticated settings,
+and private home again returned HTTP 200. Anonymous canonical administration still redirected to Logto.
+
+The existing writer broker deployed from `f99d15f42` in Coolify job `xpas8fskxcnrqlcca7ykszlz`. Lane C verified
+writer versus reader denial and exact real provider reads. From ovh-app I independently authenticated to the private
+writer port, obtained WebDAV 207, and verified all three expected folders. I updated the one existing Holdings
+preset and its two server-side environment references. The label, Filestash signing key, native MCP, and dedicated
+Logto proxy were preserved. A new app session connects to the writer. An earlier app session needs to reconnect to
+receive the new connection settings. The protected `before-writer-preset-20261129T050216002342Z` directory has the
+previous encrypted config and environment file. Coolify restart HTTP 200 activated the new preset.
+
+A fresh VPS Filestash browser API session and its native MCP each created, read, edited, renamed and deleted
+disposable files on B2 Holdings, Google Drive salemnet, and Google Drive salemnma. Broker readback matched the expected
+bytes and returned 404 on deleted paths. Native MCP initialize and tool discovery returned nine tools. The configured
+owner access covers those three roots. The provider and catalog records for historical observations remain separately
+version-pinned. These writes do not establish durable catalog reconciliation.
+
+The corrected image `sha256:3e9a7d6cb66e7f474b6e52c3c1aab8e73a57d52ac4d869cf24e5d3d4c28533b4` packages both viewer
+archives with `xdg-open` modules supported at the pinned runtime. The Office headers use the vendor's compiled Go
+middleware limited to Office viewer routes. Both corrected archives passed CRC and manifest checks. The same
+existing Coolify service `rde5k1xdda3q5fb73o8r9if5` accepted the Compose PATCH with HTTP 200 and returned the exact
+new Compose on readback. The API returned no service deployment UUID. The container on ovh-app ran that exact image
+and began listening at 05:09:14 UTC. The owner admin session, settings and private home returned HTTP 200 on it.
+Live `/about` shows compiled SQLite FTS, Favourite, OpenID, Proxy, native Office, and the SFTP gateway.
+
+On that exact running image, I replayed browser API and native MCP create, edit, read, rename and delete on all three
+roots. Each created or renamed path returned matching bytes through the broker, and each deleted path returned 404.
+Filename search returned a real hit for one existing provider-verified observation on each root. Opening each
+matching path via Filestash REST and native MCP reproduced its recorded size and SHA-256.
+Live `/about` also reported both dynamic DOCX and Office viewer registrations. Visual rendering of real Office
+files remains to be checked.
+
+For image rollback, restore the exact source Compose in the protected `compose.before-plugin-3e9a7d6cb66e.b64`
+snapshot and restart the existing managed service. If needed, archive only the two named bundled viewer ZIPs after
+the previous image has replaced the active process. Use the separate writer preset backup only to roll back the
+storage connection. The live image deployment and the writable preset are independently reversible.
+
+Native VFS remains unavailable because the vendor ZIP imports
+`github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils`, which was absent from the public sources.
+The reviewed workflow mail download returns 404. The linked NFS gateway package remains unavailable. The live OIDC and
+Proxy module inventory is distinct from the existing working owner-only Logto proxy flow. Native SQLite FTS is
+installed. Its automatic crawler has not been enabled and a live body-only search remains outstanding.
+Owner browser visual review and rendering real Office files remain unverified. TASK-68 and TASK-69 remain open.
