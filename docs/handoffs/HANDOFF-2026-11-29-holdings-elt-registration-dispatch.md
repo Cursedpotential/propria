@@ -150,3 +150,29 @@ inventory or competing named process surfaced. Lane A owns the one read-only
 resumable census of the three approved cloud roots and the five exact HTML
 diagnostics. TASK-69 retains sole dispatch of any subsequent verified catalog
 and Tantivy batch. Stele coordination comment `1cc23d00`.
+
+## Existing runtime audit for sustained body indexing
+
+Lane A asked whether the production census can feed a deployed extraction
+dispatcher. I checked the live Temporal namespace used by the existing Proffer
+worker. Its two schedules were paused. `CaseBibleInventoryRefreshV1` is the
+retained inventory refresh and the other schedule is the general agent queue.
+The three running executions had no Holdings, inventory, extraction or
+projection workflow type. The running Proffer starter and worker lacked
+Holdings operations, publication and extraction descriptors.
+
+The canonical `native_extraction_workflow_v1` validator admits native AI
+collection selections. The Holdings Go source at `4897ff1e0` composes the
+publication of committed provider mutation events. The existing live workflow
+for sealed body batches is the sanctioned TASK-69 catalog writer and
+`HoldingsCatalog.project_batch`. A reusable scheduled provider-read-to-body
+dispatcher did not surface in the live or source checks.
+
+The terminal census receipt retains counts and bounded samples. B2 stores no
+full candidate manifest and Drive's visited-file sets contain native ID strings.
+A proposed continuation is to reuse the native enumerator and exact readers,
+checkpoint private pages of exact version references and extraction outcomes,
+and submit verified sealed results to the current catalog writer and projector.
+A future schedule could use the existing Temporal runtime and pass only opaque
+references. This is a design candidate. Lane A continues its read-only 21-file
+timing pass. The audit created no schedule or deployment.
