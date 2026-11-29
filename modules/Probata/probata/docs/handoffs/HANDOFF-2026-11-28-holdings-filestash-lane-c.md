@@ -79,6 +79,8 @@ Follow-up source uses one quota-reserved private spool to measure an incoming st
 
 The source-only `deploy/filestash/holdings_spool.py` supplies an explicit Linux aggregate byte quota and open-spool limit, an exclusive directory-inode lease, thread-owned handles and private unlinked files. Its exact source passed VPS syntax/static checks and independent review. A live read-only proof used an actual B2 object and a real zero-byte version, verified the exact-byte hash, separate-process lease denial, quota/thread guards, cleanup and re-admission. The operating-system close-error branch was source-reviewed only. Actual production filesystem support, inode/configuration, capacity, single-process operation without later fork or descriptor passing, and integration into the writer remain unverified; no production service changed.
 
+The source-only `deploy/filestash/holdings_asgi_body.py` bridges decoded ASGI body events to one synchronous spool-owning worker. Explicit deadline and byte bounds apply; only a drained terminal request event returns EOF. Disconnect, timeout, cancellation, malformed events and quota overflow stop preparation. Source review and VPS syntax/import/static checks passed. It does not start a server, choose a parser, join the worker or establish loop-side cancellation settlement. Live fixed-length/chunked truncation, reconnect, cancellation and complete-empty-body tests remain mandatory after the actual ingress is composed. No managed service was changed.
+
 TASK-68 is active again. The owner requested the local disk and shared drives
 available through OpenList and explicitly asked to install Filestash's SQLite
 full-text search add-on. The shared Holdings index already uses Tantivy.
