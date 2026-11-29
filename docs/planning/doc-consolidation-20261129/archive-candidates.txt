@@ -1,0 +1,318 @@
+# ARCHIVE-class candidates (read-only list). Directory entries (trailing /) = every doc file in the unit is ARCHIVE; "+N non-doc" = tracked non-doc files also under that dir (code/config) that must NOT move with a doc archive.
+docs/planning/container-studio-20261101/	# 1 doc files
+docs/planning/container-studio-20261104/	# 2 doc files, +2 non-doc tracked files
+docs/planning/donor-reconciliation-20261029/	# 6 doc files, +30 non-doc tracked files
+docs/planning/intake-to-view-20261031/	# 4 doc files
+docs/planning/intermediate-intelligence-20261113/	# 1 doc files, +112 non-doc tracked files
+docs/planning/workbench-rebuild-20261018/	# 21 doc files, +167 non-doc tracked files
+docs/planning/worktree-completion-20261018/	# 4 doc files, +8 non-doc tracked files
+docs/recovered/	# 8 doc files, +1 non-doc tracked files
+modules/Consignatio/Intake/backend/docs/receipts/	# 1 doc files
+modules/Consignatio/Intake/docs/receipts/	# 3 doc files
+modules/Consignatio/Intake/docs/transcripts/	# 2 doc files
+modules/Consignatio/casebible/	# 7 doc files, +507 non-doc tracked files
+modules/Consignatio/casebible/casebible-coordination/	# 6 doc files, +57 non-doc tracked files
+modules/Consignatio/casebible/casebible-coordination/specs/	# 20 doc files, +25 non-doc tracked files
+modules/Consignatio/casebible/casebible-coordination/status/	# 4 doc files
+modules/Consignatio/casebible/r2-b2-migration-codex/	# 3 doc files, +24 non-doc tracked files
+modules/Consignatio/casebible/r2-b2-migration-codex/remote-runtime/	# 2 doc files, +9 non-doc tracked files
+modules/Consignatio/casebible/tools/	# 1 doc files, +369 non-doc tracked files
+modules/Consignatio/docs/handoffs/	# 3 doc files
+modules/Consignatio/docs/policy/	# 2 doc files
+modules/Consignatio/docs/receipts/	# 45 doc files, +28 non-doc tracked files
+modules/Consignatio/docs/reviews/	# 1 doc files
+modules/Consignatio/docs/transcripts/	# 9 doc files
+modules/Consignatio/docs/wiki/	# 15 doc files, +32 non-doc tracked files
+modules/Legal-desktop/docs/planning/	# 90 doc files, +568 non-doc tracked files
+modules/Legal-desktop/docs/receipts/	# 11 doc files
+modules/Legal-desktop/docs/reports/	# 7 doc files
+modules/Legal-desktop/docs/reviews/	# 14 doc files, +5 non-doc tracked files
+modules/Legal-desktop/docs/transcripts/	# 2 doc files
+modules/Probata/probata/data/chat-sample-analysis/	# 22 doc files
+modules/Probata/probata/docs/COMPACT-SUMMARY/	# 6 doc files
+modules/Probata/probata/docs/awaiting-verification/	# 77 doc files, +3 non-doc tracked files
+modules/Probata/probata/docs/consolidated/	# 2 doc files
+modules/Probata/probata/docs/pending-review/	# 12 doc files, +10 non-doc tracked files
+modules/Probata/probata/docs/planning/	# 65 doc files, +8 non-doc tracked files
+modules/Probata/probata/docs/plans/	# 11 doc files
+modules/Probata/probata/docs/receipts/	# 9 doc files, +21 non-doc tracked files
+modules/Probata/probata/docs/recovered/	# 1 doc files
+modules/Probata/probata/docs/registers/	# 2 doc files
+modules/Probata/probata/docs/rescued/	# 1 doc files, +8 non-doc tracked files
+modules/Probata/probata/docs/research/	# 12 doc files, +18 non-doc tracked files
+modules/Probata/probata/docs/reviews/	# 188 doc files, +31 non-doc tracked files
+modules/Probata/probata/docs/transcripts/	# 2 doc files
+modules/Probata/probata/modules/ConflictAnalysisApp/docs/	# 5 doc files, +1 non-doc tracked files
+modules/Probata/probata/modules/custom/pilot/	# 11 doc files, +49 non-doc tracked files
+modules/Probata/probata/modules/workbench/design-mockups/	# 1 doc files, +23 non-doc tracked files
+modules/Probata/probata/server/evidence/.agent-memory/	# 1 doc files
+modules/Probata/probata/sql/.agent-memory/	# 1 doc files
+modules/vestigia-geodata_processor/vestigia/.memsearch/memory/	# 2 doc files
+modules/vestigia-geodata_processor/vestigia/docs/design/	# 4 doc files
+modules/vestigia-geodata_processor/vestigia/docs/mockups/	# 1 doc files
+modules/vestigia-geodata_processor/vestigia/docs/plans/	# 5 doc files
+modules/vestigia-geodata_processor/vestigia/docs/reviews/	# 2 doc files
+modules/vestigia-geodata_processor/vestigia/docs/transcripts/	# 1 doc files
+modules/vestigia-geodata_processor/vestigia/docs/transformations/	# 2 doc files
+modules/vestigia-geodata_processor/vestigia/ops/	# 2 doc files, +22 non-doc tracked files
+# individual files (units mixed with KEEP/other, or single files)
+docs/planning/2026-11-04-mcp-catalog-cleanup-proposal.html
+docs/planning/2026-11-12-docs-move-map.csv
+docs/receipts/2026-11-12-owner-statements-coverage.tsv
+docs/receipts/2026-11-12-run-output-to-b2.tsv
+docs/receipts/2026-11-23-ai-chat-duplicates.tsv
+modules/Consignatio/ContainerStudio/docs/HANDOFF.md
+modules/Consignatio/Intake/backend/docs/ATOMIC-EOD-HANDOFF-2026-09-12.md
+modules/Consignatio/Intake/backend/docs/CRASH-RECOVERY-2026-09-12.md
+modules/Consignatio/Intake/backend/docs/DOCUMENTATION-VALIDATION-2026-09-11.md
+modules/Consignatio/Intake/backend/docs/DOC_PATCH_REPORT-2026-09-12-SURREAL.md
+modules/Consignatio/Intake/backend/docs/FILESYSTEM-SEARCH-2026-09-11.md
+modules/Consignatio/Intake/backend/docs/GOOGLE-API-PROVENANCE-CENSUS-RESEARCH-2026-09-13.md
+modules/Consignatio/Intake/backend/docs/IMPLEMENTATION-RECEIPT-2026-09-06.md
+modules/Consignatio/Intake/backend/docs/LIVE-GRAPH-POPULATION-2026-09-14.md
+modules/Consignatio/Intake/backend/docs/LIVE-GRAPH-PROOF-2026-09-12.md
+modules/Consignatio/Intake/backend/docs/LIVE-PROOF-2026-09-11.md
+modules/Consignatio/Intake/backend/docs/SURREAL-BACKUP-LIVE-PROOF-2026-09-12.md
+modules/Consignatio/Intake/backend/docs/SURREAL-INTAKE-DEPLOYMENT-2026-09-12.md
+modules/Consignatio/Intake/backend/docs/SURREAL-RUNTIME-PROGRESS-2026-09-12.md
+modules/Consignatio/Intake/docs/GIT-RELOCATION-RECEIPT-2026-09-10.md
+modules/Consignatio/Intake/docs/HANDOFF-2026-09-11-INTAKE-NATIVE-AND-INDEX.md
+modules/Consignatio/Intake/docs/MERGE-RECEIPT-2026-09-10.md
+modules/Consignatio/Intake/docs/OPENDATALOADER-SPIKE-2026-09-14.md
+modules/Consignatio/Intake/docs/PROPOSAL-2026-09-21-IMAGE-INDEX.md
+modules/Consignatio/Intake/docs/RECEIPT-2026-09-11-LOCAL-QUERY.md
+modules/Consignatio/Intake/docs/RECEIPT-2026-09-11-SELECTION-CHAT.md
+modules/Consignatio/Intake/docs/RECEIPT-2026-09-14-XPLORE-CB-CO-WORKSPACE.md
+modules/Consignatio/Intake/docs/RECEIPT-2026-09-14-XPLORER-LIVE-SEARCH.md
+modules/Consignatio/Intake/docs/RENAME-ATTEMPT-2026-09-10.md
+modules/Consignatio/Intake/docs/SPACEDRIVE-GATE-2026-09-14.md
+modules/Consignatio/Intake/docs/WEAVIATE-OLD-INSTANCE-STOPPED-2026-09-11.md
+modules/Consignatio/Intake/docs/XPLORER-FIRST-2026-09-11.md
+modules/Consignatio/docs/CASEBIBLE-SURFACE-ROUTING-2026-09-13.md
+modules/Consignatio/docs/receipts/lake-publish-20260927/README.md
+modules/Consignatio/docs/receipts/lake-publish-20261004/README.md
+modules/Consignatio/docs/wiki/README.md
+modules/Legal-desktop/docs/HANDOFF-2026-08-19-legal-workspace-persistence-and-build.md
+modules/Legal-desktop/docs/HANDOFF-COMPLIANCE.md
+modules/Legal-desktop/docs/LEGAL-WORKSPACE-BUILD-GUIDE-2026-08-17.md
+modules/Legal-desktop/docs/RECONCILIATION-2026-09-13.md
+modules/Legal-desktop/docs/REFERENCE-COLLECTION-2026-09-13.md
+modules/Legal-desktop/docs/planning/2026-09-13-advocatio-reconciliation/README.md
+modules/Probata/probata/deploy/_retired/README.md
+modules/Probata/probata/docs/CHANGE-ORDER.md
+modules/Probata/probata/docs/DEBT.md
+modules/Probata/probata/docs/DOC_CLEANUP_MANIFEST-2026-08-15.md
+modules/Probata/probata/docs/DOC_DEBT.md
+modules/Probata/probata/docs/GUARD-TRIGGER-DISPOSITION.md
+modules/Probata/probata/docs/INGESTION-READINESS-2026-08-23.md
+modules/Probata/probata/docs/MASTER-TODO-2026-08-18.md
+modules/Probata/probata/docs/MASTER-TODO-2026-09-09.md
+modules/Probata/probata/docs/OWNER-REVIEW-2026-08-18-verified-todo-audit.md
+modules/Probata/probata/docs/RULINGS-SHEET-2026-08-09.md
+modules/Probata/probata/docs/awaiting-verification/README.md
+modules/Probata/probata/docs/awaiting-verification/atomic-parse-driver-20260906/README.md
+modules/Probata/probata/docs/design/2026-09-09-agent-memory-synthesis.md
+modules/Probata/probata/docs/design/2026-09-09-docstore-memory-plugin-design.md
+modules/Probata/probata/docs/design/2026-09-20-review-message-surface-handoff.md
+modules/Probata/probata/docs/design/CLAIM-AND-ASSERTION-CANDIDATES-2026-08-29.md
+modules/Probata/probata/docs/design/GROUNDING-VS-UNAVAILABLE-SOURCES-2026-08-29.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/brief_comparison_index.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/brief_variant_1.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/brief_variant_2.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/brief_variant_3.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/eval_variant_1_1.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/eval_variant_2_1.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/eval_variant_3_1.md
+modules/Probata/probata/docs/design/workbench-mockups-2026-08-15/eval_variant_3_2.md
+modules/Probata/probata/docs/docstore/CHUNK-BATCHING-2026-09-14.md
+modules/Probata/probata/docs/docstore/TEST-MATRIX-2026-09-16.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/01-finish-directory-rename.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/02-restore-deny-list-and-gate.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/03-r2-dev-fixtures-copy.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/04-golden-clone-teardown.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/05-identifier-rulings-needed.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/06-analysis-engine-split-indagatio.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/07-memory-tooling-repairs.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/BRIEFING-open-items-2026-09-06.md
+modules/Probata/probata/docs/handoffs/2026-09-06-rename-followups/README.md
+modules/Probata/probata/docs/handoffs/ARCHIVED-RUN-OUTPUT.md
+modules/Probata/probata/docs/handoffs/DEPLOY-PLAN-2026-10-26-workbench-from-main.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-18-evidence-desk-backend.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-18-evidence-operations-desk-mvp.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-24-ingest-testing.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-24-n8n-pipeline-golive.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-27-platform-development-takeover.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-29-agno-role-dissection.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-08-29-derived-document-ingest-wiring.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-06-ingest-rulings-and-parser-fix.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-09-current-state.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-09-docstore-ingest-rebuild.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-10-cloud-services-tailscale-devbox.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-10-docstore-verified-mirror-rolled-back.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-09-23-jev-tier1-eval.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-11-adaptive-discovery.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-11-portal-return-and-vps-migration.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-15-twelvelabs-tools.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-18-portkey-librechat-model-exposure.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-20-U18-review-controls.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-NARRATIVE-CONTEXT-IMPORT.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U01-contribution-v2.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U01-portable-stages.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U01-retained-execution.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U01-scheduling.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U03-archive-closure.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U03-consolidation.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U03-first-increment.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U03-native-profiles.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U03-readiness-closeout.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U04-ai-master-reader.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U10-bulk-review.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U18-donor-continuation.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-21-U18-extraction-bulk-controls.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-23-U01-transport.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-23-U03-chatminer-license-audit.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-23-U03-reversible-split-undo.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-23-U10-bulk-editor.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U01-collection-authority-map.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U01-document-bridge.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U01-document-resume.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U01-document-v2.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U01-worker-integration.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U10-native-candidate-reopen.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U10-typed-selection-interface.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U12-retained-kimi-increment.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U12-retained-statements-relationships.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U15-importer-readback.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U16-retained-graph.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U16-review-fixes.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U16-v2-readback.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-U16-v3-collection-revision.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-24-narrative-release-source.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-collection-authority.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-mixed-collection-membership.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-native-digest-repair.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-native-result-association.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-native-review-enrollment.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-native-semantica-result.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U01-producer-association-gap.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U02-NAV-LIVE-INCREMENT.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U02-RELEASE-ADAPTATION.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U02-SOURCES-NAVIGATION.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U11-C02-occurrence-counts.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U11-C02-release-336ecdd.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U13-atomicity.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U13-donor-provenance.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U13-error-privacy.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U13-event-support.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U14-langextract-grounding.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U15-page-byte-budget.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U15-upsert-pagination.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U17-surreal-real-server.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U17-surreal-recovery-publication.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U17-surreal-recovery.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-curated-native-starter.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-metadata-only-reader-source.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-metadata-reader-authority-test-preparation.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-activation-preflight.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-activities.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-metadata-reads.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-root-build-feasibility.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-starter-overlay-complete.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-supervised-root-build.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U19-activity-list-availability.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U19-reader-loader-repair.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U19-smoke-addendum.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-FULL-DESKTOP-REBUILD.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-browser-preparation.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-browser-review-fixes.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-exact-pdf-fonts.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-focus-diagnostics.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-native-focus-loop.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-reset-resource-cleanup.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-source-workspace.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-28-U02-H06-storybook-inclusion.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-30-BRAIN-OFFICIAL-MEMORY-AB.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-30-BRAIN-PROCESSING.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-04-drift-docstore-archives.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-16-e1-deploy-first-run.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-16-e1-precompaction.md
+modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-17-container-studio-into-the-go-agent.md
+modules/Probata/probata/docs/handoffs/HANDOFF-20261025-PROSPECTIVE-ENGINE-ASSEMBLY.md
+modules/Probata/probata/docs/handoffs/HANDOFF-20261025-STARTER-API-ASSEMBLY.md
+modules/Probata/probata/docs/handoffs/HANDOFF-20261026-U05-RETAINED-SMS-PAGING.md
+modules/Probata/probata/docs/handoffs/HANDOFF-20261026-U05-REVIEW-FIXES.md
+modules/Probata/probata/docs/handoffs/HANDOFFS.md
+modules/Probata/probata/docs/handoffs/JEV-EVAL-OPTIONS-2026-09-23.md
+modules/Probata/probata/docs/handoffs/JEV-EVAL-PREP-2026-09-23.md
+modules/Probata/probata/docs/handoffs/PROPOSAL-2026-10-26-U01-native-assembly-http.md
+modules/Probata/probata/docs/handoffs/SURREAL-CONSOLIDATION-2026-10-21.md
+modules/Probata/probata/docs/handoffs/SURREAL-CONSOLIDATION-SCRIPT-REVIEW-2026-10-21.md
+modules/Probata/probata/docs/handoffs/SURREAL-UPGRADE-2026-10-28.md
+modules/Probata/probata/docs/handoffs/U01-RETAINED-TRANSPORT-CONTRACT-20261021.md
+modules/Probata/probata/docs/handoffs/U09-CONTEXT-SEARCH-20261021.md
+modules/Probata/probata/docs/handoffs/U09-MAP-OWNERSHIP-20261023.md
+modules/Probata/probata/docs/handoffs/U09-MASTER-ADAPTER-OWNERSHIP-20261021.md
+modules/Probata/probata/docs/handoffs/U09-MASTER-SEARCH-20261021.md
+modules/Probata/probata/docs/handoffs/U09-OWNERSHIP-20261021.md
+modules/Probata/probata/docs/handoffs/U09-VECTOR-INSPECTOR-OWNERSHIP-20261021.md
+modules/Probata/probata/docs/handoffs/U09-VECTOR-MAP-20261023.md
+modules/Probata/probata/docs/handoffs/WORKBENCH-REBUILD-EXECUTION-2026-10-17.md
+modules/Probata/probata/docs/handoffs/evidence/u05-linux-preparation-20261026/README.md
+modules/Probata/probata/docs/handoffs/evidence/u05-linux-preparation-r2-20261026/R2-CHANGES.md
+modules/Probata/probata/docs/handoffs/evidence/u05-linux-preparation-r2-20261026/README.md
+modules/Probata/probata/docs/handoffs/u01-caller-preparation-20261026/PROPOSAL.md
+modules/Probata/probata/docs/handoffs/u01-caller-preparation-r2-20261026/PROPOSAL.md
+modules/Probata/probata/docs/handoffs/u01-metadata-verification-proposal-20261026/SIDE-EFFECT-REVIEW.md
+modules/Probata/probata/docs/handoffs/u01-portable-stages-20261021/actual-receipts.json
+modules/Probata/probata/docs/handoffs/u01-receipts-20261021/u01-fixture-final/masters/conversation-1/assets/shared.txt
+modules/Probata/probata/docs/handoffs/u01-receipts-20261021/u01-fixture-final/receipt.json
+modules/Probata/probata/docs/handoffs/u01-safe-staging-preparation-20261026/PROPOSAL.md
+modules/Probata/probata/docs/handoffs/u01-safe-staging-preparation-20261026/SAFETY-REVIEW.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/PARKED-2026-10-24.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-2/ATTEMPT-NOTES.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-3/ATTEMPT-NOTES.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-3/RAGFLOW-ADOPTION.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-4/ATTEMPT-NOTES.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-4/READ-INTEGRATION-CONTRACT.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-5/ATTEMPT-NOTES.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-5/SHARED-RESOLVER-CONTRACT.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-6/ADOPTION.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-7/CORRECTION.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-8/CONTRACT.md
+modules/Probata/probata/docs/handoffs/u04-ai-master-reader/increment-9/CONTRACT.md
+modules/Probata/probata/docs/handoffs/u09-document-search-20261024/CONTRACT.md
+modules/Probata/probata/docs/handoffs/u09-document-v2-20261024/CONTRACT.md
+modules/Probata/probata/docs/handoffs/u09-document-v2-20261024/fix-2/CONTRACT.md
+modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-license-guide.md
+modules/Probata/probata/docs/pending-review/2026-09-12-docstore-persistence/README.md
+modules/Probata/probata/docs/pending-review/2026-09-12-handler-schema-reconcile/README.md
+modules/Probata/probata/docs/pending-review/2026-09-20-docstore-0.8.1-r1/README.md
+modules/Probata/probata/docs/pending-review/2026-09-20-guard-raw-generation/README.md
+modules/Probata/probata/docs/pending-review/2026-09-20-register-raw-format-subtype/README.md
+modules/Probata/probata/docs/pending-review/2026-09-21-derive-execution-path/README.md
+modules/Probata/probata/docs/pending-review/2026-09-26-docstore-0.8.1-r2/README.md
+modules/Probata/probata/docs/pending-review/2026-09-27-docstore-0.8.1-r5/README.md
+modules/Probata/probata/docs/pending-review/2026-09-28-docstore-0.8.1-r6/README.md
+modules/Probata/probata/docs/pending-review/2026-09-28-docstore-0.9.0-git-build/README.md
+modules/Probata/probata/docs/receipts/2026-09-27-librechat-mongo-transfer/README.md
+modules/Probata/probata/docs/receipts/2026-09-27-librechat-proof/README.md
+modules/Probata/probata/docs/receipts/2026-10-02-html-tool-bench/README.md
+modules/Probata/probata/docs/receipts/2026-10-02-kasm-proof/README.md
+modules/Probata/probata/docs/receipts/2026-11-04-docstore-full-sync/README.md
+modules/Probata/probata/docs/reference/2026-09-09-changedetect-probe.md
+modules/Probata/probata/docs/reference/2026-09-09-surrealdb-agent-memory-and-mcp-brief.md
+modules/Probata/probata/docs/reference/2026-09-09-surrealdb-agent-memory-cookbooks-brief.md
+modules/Probata/probata/docs/reference/2026-09-09-surrealdb-native-http-mcp-brief.md
+modules/Probata/probata/docs/reference/2026-09-12-service-port-and-tailnet-addressing-standard.md
+modules/Probata/probata/docs/reference/2026-10-02-message-flow-as-built.md
+modules/Probata/probata/docs/reference/CANDIDATE-TOOLS-document-conversion-2026-11-10.md
+modules/Probata/probata/docs/reference/CONVERSATION-CHUNKS-2026-10-02.md
+modules/Probata/probata/docs/reference/HASH-TAXONOMY-2026-08-29.md
+modules/Probata/probata/docs/rescued/2026-09-26-context-catalog-pivot-worktree/README.md
+modules/Probata/probata/docs/reviews/2026-08-23-cross-repo-evidence-audit/README.md
+modules/Probata/probata/docs/reviews/2026-08-25-schema-audit/reconciliation-domains/README.md
+modules/Probata/probata/docs/schemas/PLATFORM-CASEBIBLE-COMPATIBILITY-2026-08-30.md
+modules/Probata/probata/sql/_stale/bootstrap-retired-20260907/README.md
+modules/Probata/probata/sql/_stale/migrations-retired-20260907/README.md
+modules/vestigia-geodata_processor/vestigia/docs/VALIDATION_REPORT.md
+modules/vestigia-geodata_processor/vestigia/docs/VALIDATION_REPORT_data.md

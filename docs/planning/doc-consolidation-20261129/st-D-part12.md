@@ -1,0 +1,24 @@
+
+### docs/blueprint/features.md (2026-11-14 snapshot; Layer 3)
+
+Agent-authored blueprint snapshot (no owner quotes beyond one). Evidence layer here is the old custody/H1-H2-H3 model (dead per brief); Weaviate, Unity, Keycloak named.
+
+| n | line | date | who | quote | tags | dead? |
+|---|---|---|---|---|---|---|
+| 1 | 6 | 2026-11-14 | agent | Provenance: `docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md`, `docs/planning/intermediate-intelligence-20261113/PIPELINE.md`, `.../GAPS.md`, `docs/planning/workbench-rebuild-20261018/DONOR-ADOPTION.csv`, `docs/HANDOFF-2026-11-11-orchestrator.md` | provenance | n |
+| 2 | 10-70 | 2026-11-14 | agent | Feature hierarchy: Ingestion (Source_Catalog, Processing_Pipeline: SBV SMS, DuckDB ELT, Parser runtime, Entity extraction, Chunking; Context_Entry: Weaviate context search, SurrealDB intake namespace, search API); Consolidation (Brain: gather, merge, conflict resolution, HITL flags, write to `analysis`); Review (Workbench General+Advanced, Legal Workdesk, Family Court); Evidence (promotion owner-directed: H1/H2/H3 hashing, LegalSourcePackage, court-ready export); Retrieval (SurrealDB HNSW, BM25, hybrid+rerank, graph traversal, temporal/as-lived query) | features | y (Weaviate context, custody hashing) |
+| 3 | 76-107 | 2026-11-14 | agent | Flow 1: Upload -> catalog + format detection -> Submit package (`POST /api/packages`) -> Temporal ProfferWorkflow -> Go engine parse -> entity extraction + reconcile -> commit to intake + propria_platform -> `consolidate_to_analysis(Matter, Case)` -> flag HITL -> write analysis -> WebSocket push -> review -> evidence promotion request | flow, contract | y (evidence H1-H3) |
+| 4 | 113-138 | 2026-11-14 | agent | Flow 2: SMS XML via SBV streaming parse, "H1 Hash Raw Bytes", write intake namespace | flow | y (H1/H2/H3 custody hashing; per memory "No hashing in working steps") |
+| 5 | 144-181 | 2026-11-14 | agent | Flow 3: AI chat export parse -> complete conversations + created works -> entity extraction -> Brain consolidation "Single-Use/Single-User" | flow | n |
+| 6 | 187-221 | 2026-11-14 | agent | Flow 4: HITL review (Approve/Correct/Reject) through `POST /api/hitl/decision`; evidence promotion `POST /api/evidence/promote`; "evidence promotion separate" per `docs/agents/domain_rules.md` | flow, hitl | y (old evidence pipeline) |
+| 7 | 225-263 | 2026-11-14 | agent | Feature status matrix (Implemented vs Forward): Brain consolidation MCP tool, Analysis namespace write, HITL flagging, HITL review queue, Unified search (analysis ns) = Forward; Evidence Promotion Workflow = "Separate Owner Step"; SurrealDB HNSW vector search implemented (`docs/receipts/2026-11-09-b4-vectors-into-surrealdb.md`) | status | n |
+| 8 | 269 | 2026-11 | owner (quoted in doc) | "My preference is a unified API. Across all the surfaces." | unified-api | n |
+| 9 | 311-323 | 2026-11-14 | agent | Unified API contract: protocol REST + GraphQL + MCP + WebSocket; auth Keycloak OIDC + LiteLLM virtual keys; rate limiting per-virtual-key/team/model; OpenTelemetry traces -> Jaeger/Grafana; URL versioning `/api/v1/`; RFC 7807 Problem Details; cursor pagination (`after`, `first`); RQL-inspired filtering; WebSocket for HITL/progress/notifications | api-contract | y (Keycloak) |
+| 10 | 327-333 | 2026-11-14 | agent | Surface endpoints: Workbench `/api/v1/packages|context|hitl|evidence`; Intake `/api/v1/packages|search|catalog`; Legal Workdesk `/api/v1/claims|drafts|chronology`; Family Court `/api/v1/cases|factors|timeline`; Agent Chat `/api/v1/chat|tools|mcp` | api-contract | n |
+| 11 | 343-355 | 2026-11-14 | agent | Source Package Card wireframe actions: [Extract] [Review] [Send to Surreal] [Hindsight] [Evidence] with [Known Original] badge | ui, review-marks | n |
+| 12 | 361-380 | 2026-11-14 | agent | Extraction Results wireframe: Created Works, Entities (with confidence), Claims; actions Approve All / Review HITL / Send to Surreal / Evidence | ui | n |
+| 13 | 386-410 | 2026-11-14 | agent | HITL queue wireframe: items with conflicting extractions; threshold "below 70% threshold" | ui, hitl | n |
+| 14 | 447-467 | 2026-11-14 | agent | Family Court best-interest factor map MCL 722.23 (a)-(l) with strength + gap counts | family-court, ui | n |
+| 15 | 473-484 | 2026-11-14 | agent | Gap closure priorities G01 (one ZIP = one package, all conversations retain native pointers), G02 (two draft alternatives reopen byte-identically), G03 (all 31 variants validate; legacy envelope not installed), G04 (claims, uncertainty, recollections preserve attribution), G05, G06, G07 ("Repeated text/emojis never bind wrong occurrence"), G18 Chonkie source-coordinate bridge; phases B1-B3 | gaps, acceptance | n |
+| 16 | 490-499 | 2026-11-14 | agent | Open questions F1-F6 (HITL queue UI; `consolidate_to_analysis` schema; merged-entity card rendering; claim-evidence linking UI; as-lived query API knownAt/atInstant; evidence promotion UI) | open-decisions | n |
+
