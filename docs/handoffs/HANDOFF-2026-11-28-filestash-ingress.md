@@ -807,3 +807,46 @@ exercise listing filters and per-child operations through browser and native
 MCP on the rebuilt artifact. Lane C also owns a per-mount parameter-copy fix
 for repeated child initialization. This source check made no image or preset
 change.
+
+### Verified VFS image build and five-root owner access
+
+Lane C published the reviewed application-local VFS wrappers and per-mount
+parameter-copy fix at `aff18961a`. Its exact patched VFS package compiled
+with Go 1.26.11 and FTS5. The vendor endpoint supplied ZIP SHA-256
+`4d2237bc7e2a8405776dfd82171a269b146df43a24054e53ea88f0eb327a0bfe`,
+which matched the owner's archive on ovh-app.
+
+The existing one-image recipe at `ebf34c96b` now validates and extracts that
+archive, copies its license notice, applies both reviewed patches and links
+the native VFS backend. The first transfer used the Windows line endings
+and failed the two patch hash checks before Docker ran. Exporting the exact
+canonical LF bytes made both SHA-256 checks pass. The Linux amd64 build
+then exited 0 on ovh-app. The resulting candidate
+`propria-filestash:8a85e85b-vfs-ebf34c96b-candidate` has image ID
+`sha256:4bb6a569c922eeef093bd45e18b6ff634d0867719fefabdae8952f4bedc2df9f`.
+Artifact inspection found native VFS, the Backblaze, Proxy, SQLite FTS and
+MCP markers, both bundled viewer archives and the VFS license notice.
+Filestash was not started in the inspection shell.
+
+In the owner browser, the current Logto session opened the live root with
+B2 Holdings, Google Drive salemnet, Google Drive salemnma, Desktop share
+and Probata exchange together. Each of the five storage folders opened and
+displayed entries. B2's contents rendered after the first wait expired.
+The existing browser image was `f68540921d03`, which continues to use the
+current writable Holdings preset. The VFS candidate was not deployed.
+
+Independently on ovh-app, a fresh owner storage session issued by the
+native Proxy callback returned HTTP 303. Native MCP SSE returned HTTP 200,
+negotiated protocol 2024-11-05 and discovered nine tools. Native `ls`
+returned the five labels and listed both Desktop share and Probata exchange.
+The ungranted and missing-claim Proxy callbacks returned HTTP 307 without
+a storage session. Native anonymous SSE returned HTTP 401. Canonical SSE
+without a Logto session redirected with HTTP 302 even with a supplied email
+header. The direct private REST probe returned 403, including with the owner
+session. The actual owner browser listing and the native MCP reads passed.
+
+Lane C owns the managed broker release and reported HTTP 502 for the first
+Desktop PUT. Lane D made no storage writes after that result. Treat the
+local read/list receipts separately from local mutation acceptance. VFS
+live activation still requires the agreed preset, real browser and native
+MCP filter checks, and verification of audit and cross-root move behavior.
