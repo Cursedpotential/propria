@@ -53,6 +53,8 @@ services:
       DATA_DIR: /var/lib/spacedrive
       SD_HOST: "0.0.0.0"
       PORT: ${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
+      SD_HOLDINGS_URL: ${SPACEDRIVE_HOLDINGS_URL:?set the existing Holdings owner gateway base URL}
+      SD_HOLDINGS_TOKEN_FILE: /run/secrets/spacedrive_holdings_token
     volumes:
       - type: bind
         source: ${SPACEDRIVE_STATE_DIR:?set the existing persistent local state directory}
@@ -62,6 +64,7 @@ services:
           create_host_path: false
     secrets:
       - spacedrive_auth
+      - spacedrive_holdings_token
     healthcheck:
       test: [CMD, /opt/spacedrive/runtime.sh, server-ready]
       interval: 30s
@@ -102,6 +105,8 @@ services:
 secrets:
   spacedrive_auth:
     file: ${SPACEDRIVE_AUTH_FILE:?set the private native HTTP credential file}
+  spacedrive_holdings_token:
+    file: ${SPACEDRIVE_HOLDINGS_TOKEN_FILE:?set the managed Holdings owner gateway token file}
   spacedrive_oauth_config:
     file: ${SPACEDRIVE_PROXY_CONFIG_FILE:?set the managed oauth2-proxy configuration file}
   spacedrive_allowed_emails:
