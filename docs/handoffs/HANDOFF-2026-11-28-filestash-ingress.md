@@ -387,3 +387,48 @@ Current writes use their existing behavior. The Go producer and provider interce
 this live search release. Stele TASK-69 reviews: `08fc81b1` and `83838048`.
 
 [Pinned WebDAV request source](https://raw.githubusercontent.com/mickael-kerjean/filestash/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/plugin/plg_backend_webdav/index.go) · [Pinned upload handlers](https://raw.githubusercontent.com/mickael-kerjean/filestash/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/pkg/files/handler_save.go)
+
+## Operation-ID source candidate and native VFS dependency
+
+[The transport patch](../../modules/Probata/probata/deploy/filestash/patches/holdings-operation-id-transport.patch)
+applies against upstream `8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551`. It carries one optional
+canonical UUID through ordinary authenticated file writes. The browser owns the ID for
+touch, mkdir, per-file removal, move, full-file save and upload. The upload queue retains that
+ID across retries and uses it for TUS creation, offset requests, and the detached backend
+context that performs the final PUT. Native MCP exposes the optional `client_operation_id`
+argument on its five writing tools, giving clients a way to reuse the same ID after reconnecting.
+The common WebDAV request attaches `Idempotency-Key` to MKCOL, DELETE, MOVE, and PUT.
+An absent ID preserves source-level compatibility with existing callers. An invalid explicit
+ID returns an error at the app boundary. A keyed rdiff request is rejected before a temporary
+write because its sequence needs dedicated effect planning. Archive extraction is another
+multi-effect route that needs a coordinated mapping.
+
+The patch is a separately reviewable source artifact. Its SHA-256 is
+`e43d84ed6abed6510d753029e44daebb9c151903e478d8d1e5b1ab0428986870`.
+The pinned clone passed forward and reverse Git patch checks and syntax checks on the four
+changed browser files. On the existing VPS devbox the upstream server and selected Go
+packages compiled with Go 1.26.0, CGO, and `fts5`. The build used task-owned module/build
+caches and extracted native headers. The production recipe still serves the existing app.
+The native operation replay check requires the coordinated C writer and Go producer.
+Acceptance must exercise same-ID replay after a lost response, distinct UUIDs for a new
+operation, replay after MCP reconnect, the TUS final PUT, and the receipt-to-catalog path.
+
+Lane C inspected the owner-supplied VFS ZIP. It contains a helper in the VFS plugin directory.
+Its `index.go` still imports the separate
+`github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils` module for the
+audit and path controls. That package is absent from the ZIP. The owner has no vendor
+license or matching source/image bundle. Lane C also inspected the official public
+enterprise binary as a reference. It contains VFS symbols, with no exact Filestash revision
+in its build metadata and no acceptance as the compatible one-image build. The vendor's
+Go templates describe how native VFS would compose storage after plugin registration,
+including authenticated identity and server environment parameters. Native API, MCP, SFTP,
+NFS and S3 gateway behavior requires an exercise on the target image and configured mounts.
+
+An authenticated production VPS readback returned HTTP 200 for the current three-root tree,
+`/about` and `/api/backend`. Both registry surfaces lacked the native VFS marker. A
+matching vendor source bundle or supported one-image artifact is the current dependency.
+In the shared lane, the first three exact production bodies reached Tantivy and passed owner
+Workbench and gateway readback as recorded in `95bec71e3`. The Filestash scoped SQLite count
+is still 152 and the whole-provider count remains unmeasured.
+
+[Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html) · [Go template semantics](https://pkg.go.dev/text/template) · [Vendor enterprise archive](https://downloads.filestash.app/upload/enterprise.tar.gz)
