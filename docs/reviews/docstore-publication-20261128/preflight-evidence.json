@@ -1,0 +1,146 @@
+{
+  "schema": "propria-docstore-publication-preflight-v1",
+  "recorded_at": "2026-11-29T03:36:08Z",
+  "status": "candidate_verified_live_release_pending",
+  "repository": "Cursedpotential/propria",
+  "baseline_commit": "40e20801c94c9da9bd98cf291863c97739b91709",
+  "runtime_before": {
+    "image": "propria-docstore:0.9.0",
+    "cocoindex": "1.1.0",
+    "surrealdb_sdk": "3.0.0-beta.11",
+    "python": "3.13.18",
+    "services": [
+      "service.py",
+      "uvicorn API",
+      "hosted.py"
+    ],
+    "background_indexing_process_observed": false,
+    "last_run": {
+      "run_id": "e38ca5a9b45041f7a2d1ee1c68b6fb45",
+      "started_at": "2026-11-28T22:27:33Z",
+      "sync": "execution_finished",
+      "preserve_existing": true,
+      "ingest_skipped": true,
+      "indexed_documents": 0,
+      "cdc_verified": true
+    },
+    "attribution": {
+      "expected": 1305,
+      "observed": 1305,
+      "missing": 0,
+      "unexpected": 0,
+      "hash_mismatch": 0,
+      "source_digest": "66fff082c56921906fe006c6f2136cc6d12da2e13961525680787f5d6df06328"
+    },
+    "scheduler": {
+      "entry": "15 8 * * * /data/probata/bin/docstore-nightly.sh",
+      "script_mode": "0664",
+      "last_successful_log_date": "2026-11-11",
+      "finding": "Script was not executable; redeploy did not update the bind-mounted docs"
+    }
+  },
+  "source_transfer": {
+    "exact_archive_commit": "40e20801c94c9da9bd98cf291863c97739b91709",
+    "archive_bytes": 177285120,
+    "bare_cache": "/data/probata/volumes/docstore-worker/git-source-cache.git",
+    "ref_policy": "FETCH_HEAD only; no branch/tag refs or worktree",
+    "credential": "Existing Docstore read-only deploy key reused; no new credential"
+  },
+  "prospective_plan": {
+    "mode": "isolated_read_only_snapshot_plan",
+    "live_apply_or_index": false,
+    "baseline_archive_registry_unchanged": true,
+    "candidate_policy_delta": {
+      "publication_blocked_patterns_scope": "repository-publication",
+      "excluded_alias": "probata/reviews/10-23/outputs/handoff.md",
+      "canonical": "propria/planning/workbench-rebuild-20261018/evidence/handoff.md",
+      "identical_git_blob": "38fef1ed23f3530d72b2f63f66a38a3178d5f152",
+      "identical_body_sha256": "4d2f23e2b77e0b328f4933e8efa2b7424a5a27e5a404de51de6c7a77fb78a25e"
+    },
+    "candidate_registry_sha256": "f764066936bb7af7b440f24208b583733791b39a9820f2deae8aba615ff8c896",
+    "existing_mirror_count": 1918,
+    "git_selected_count": 1556,
+    "incoming_mirror_count": 2210,
+    "runtime_admitted_count": 1597,
+    "changed_count": 416,
+    "new_count": 292,
+    "changed_utf8_bytes": 8764703,
+    "mirror_only_retained_count": 654,
+    "mirror_only_admitted_count": 41,
+    "mirror_only_excluded_count": 613,
+    "publication_blocked_but_runtime_admitted_count": 24,
+    "committed_normalized_body_collision_groups": 0,
+    "source_retractions_requested": [],
+    "approval_promotions_requested": [],
+    "plan_id": "4101960109b26c5ad8ffa6fdc72ce5357fbad062906da7a64b5302276f5e70e5",
+    "current_digest": "e6e221e36e2fb221e9874e2bd042d24dce6d67df04e9f60ce603a05702b60806",
+    "incoming_digest": "19f70cc29e1022a46ea06799bab900175d3ef1266a793cf0251ac2e5b30e0421",
+    "roots": [
+      "advocatio",
+      "consignatio",
+      "consignatio-intake",
+      "family-court-workbench",
+      "probata",
+      "propria",
+      "vestigia"
+    ]
+  },
+  "tests": {
+    "environment": "Isolated task directory in the existing VPS devbox; no production index calls",
+    "command": "uv run --isolated --no-project --with surrealdb==3.0.0b11 --with python-dotenv --with pytest pytest -q tests/test_publish_sources.py tests/test_source_sync_roots.py tests/test_source_sync_receipts.py",
+    "passed": 80,
+    "failed": 0,
+    "duration_seconds": 5.65,
+    "publisher_tests": 6,
+    "python_compile": [
+      "flow_docs.py",
+      "publish_sources.py",
+      "source_sync.py"
+    ],
+    "bash_syntax": "docstore-nightly.sh",
+    "executed_files_match_candidate_hashes": true,
+    "metadata_only_invalidation_validation": "Both existing CocoIndex caller and memoized processor inputs reviewed; compilation passed. Live CSV status readback remains pending."
+  },
+  "pending_enrichment_before": [
+    {
+      "source_path": "consignatio/docs/URGENT-TODO.md",
+      "document_hash": "df2b876733e76bd6ffebd5839b7d925ec03b7c75a76073fee4fde7b642a33cc8",
+      "enrichment_hash_matches": true,
+      "method": "remote-llm",
+      "updated_at": "2026-11-12T23:15:25.834333Z"
+    },
+    {
+      "source_path": "consignatio/docs/receipts/catalog-reconciliation-2026-09-20/RECEIPT.md",
+      "document_hash": "a1669ad5419b1c132d73cb59337816e64782c9d040c5f853ce02b411a1f3d1c7",
+      "enrichment_hash_matches": true,
+      "method": "remote-llm",
+      "updated_at": "2026-09-28T14:44:52.516204Z"
+    },
+    {
+      "source_path": "consignatio/docs/receipts/catalog-reconciliation-2026-09-20/SPEC.md",
+      "document_hash": "4879baa9a2774139740ec020c0a67fe50fb57c063958781b4840710955047b92",
+      "enrichment_hash_matches": true,
+      "method": "remote-llm",
+      "updated_at": "2026-09-26T23:20:54.669784Z"
+    }
+  ],
+  "candidate_sha256": {
+    "docs/docstore-source-registry.json": "f764066936bb7af7b440f24208b583733791b39a9820f2deae8aba615ff8c896",
+    "modules/Probata/probata/deploy/docstore-nightly.sh": "174aba33cd977c97846e28938af4d178e1c6336acc382249737c1f9117476d08",
+    "modules/Probata/probata/plugins/docstore/control/release_tools.py": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+    "modules/Probata/probata/scripts/docstore/flow_docs.py": "e0d8a7d671daf9f61d0c9c3e819fac51b49721a5e1cdabe2da15783fb362a5ad",
+    "modules/Probata/probata/scripts/docstore/publish_sources.py": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+    "modules/Probata/probata/scripts/docstore/source_sync.py": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+    "modules/Probata/probata/scripts/docstore/tests/test_publish_sources.py": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+    "modules/Probata/probata/scripts/docstore/tests/test_source_sync_roots.py": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4"
+  },
+  "limitations": [
+    "No live deployment, source apply, indexing, cron installation or lifecycle mutation was performed by this preflight.",
+    "The prospective source commit predates this code/runbook/cleanup release, so a fresh exact live plan is mandatory after deployment and staged-registry reconciliation.",
+    "Existing mirrored current-scope attribution alone does not establish freshness against main or verify later enrichment work.",
+    "The full worker can materialize excluded generated ADR files; any resulting mirror drift deliberately fails final verification and must be reconciled.",
+    "Named CocoIndex retractions preserve document bodies but may delete chunks/edges unless already retracted; this release requests no retractions.",
+    "Changed/new content may require remote enrichment; three stale journal items are already enriched but do not prove provider success for new inputs."
+  ]
+}
+

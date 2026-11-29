@@ -1,0 +1,205 @@
+{
+  "schema": "propria-docstore-live-code-verification-v1",
+  "observed_at": "2026-11-29T03:47:46Z",
+  "status": "deployed_code_verified_source_publication_pending",
+  "release_commit": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "release_manifest": "release-manifest.json",
+  "method": "Read-only docker inspection, file SHA-256 calculation and installed-distribution metadata in each running container; unauthenticated local GET /ready and /health for Docstore",
+  "containers": [
+    {
+      "role": "Docstore",
+      "container": "dd67985fcee4",
+      "name": "docstore-ywo2qvc5catoa79zgdur5o2j-20261129T034338",
+      "started_at": "2026-11-29T03:43:50.267072286Z",
+      "image": "propria-docstore:0.9.0",
+      "image_id": "sha256:2424a2fc2a0e3565e2903076e574f100a8ce77ea72b9c5b54d90851561e13b7f",
+      "health": "healthy",
+      "latest_healthchecks": [
+        {
+          "ended_at": "2026-11-29T03:46:29.200358525Z",
+          "exit_code": 0
+        },
+        {
+          "ended_at": "2026-11-29T03:46:59.799035146Z",
+          "exit_code": 0
+        }
+      ],
+      "packages": {
+        "python": "3.13.18",
+        "cocoindex": "1.1.0",
+        "surrealdb": "3.0.0-beta.11",
+        "fastmcp": "4.1.6",
+        "fastapi": "0.162.0"
+      },
+      "matched_resident_files": 15,
+      "mismatched_resident_files": 0,
+      "missing_resident_files": 0
+    },
+    {
+      "role": "Shared MCP runtime",
+      "container": "42d22b0f7357",
+      "name": "8pj1itoqdz1vtbceyki4csuh-mcp-runtime-1",
+      "started_at": "2026-11-29T03:45:43.670367765Z",
+      "image": "8pj1itoqdz1vtbceyki4csuh-mcp-runtime",
+      "image_id": "sha256:6fcfb323f3eb3b8c9e7bdc71de36e63369fe3d45794f852473995a5bc9cdae68",
+      "health": "healthy",
+      "latest_healthchecks": [
+        {
+          "ended_at": "2026-11-29T03:46:14.225589822Z",
+          "exit_code": 0
+        },
+        {
+          "ended_at": "2026-11-29T03:46:44.549493889Z",
+          "exit_code": 0
+        }
+      ],
+      "packages": {
+        "python": "3.13.18",
+        "cocoindex": "1.1.0",
+        "surrealdb": "3.0.0-beta.11",
+        "fastmcp": "4.1.6",
+        "fastapi": "0.162.0"
+      },
+      "matched_resident_files": 15,
+      "mismatched_resident_files": 0,
+      "missing_resident_files": 0
+    }
+  ],
+  "resident_files_verified_in_both": [
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+      "runtime_path": "/app/plugins/docstore/control/cli.py",
+      "bytes": 16684,
+      "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/release_tools.py",
+      "runtime_path": "/app/plugins/docstore/control/release_tools.py",
+      "bytes": 12546,
+      "sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/server.py",
+      "runtime_path": "/app/plugins/docstore/control/server.py",
+      "bytes": 43461,
+      "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+      "runtime_path": "/app/plugins/docstore/control/surface.py",
+      "bytes": 22629,
+      "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+      "runtime_path": "/app/plugins/docstore/control/tests/test_search_status.py",
+      "bytes": 8725,
+      "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+      "runtime_path": "/app/plugins/docstore/control/tests/test_server.py",
+      "bytes": 26922,
+      "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/api.py",
+      "runtime_path": "/app/scripts/docstore/api.py",
+      "bytes": 27373,
+      "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+      "runtime_path": "/app/scripts/docstore/flow_docs.py",
+      "bytes": 70401,
+      "sha256": "e0d8a7d671daf9f61d0c9c3e819fac51b49721a5e1cdabe2da15783fb362a5ad",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/mapping/docs-ingest-mapping.csv",
+      "runtime_path": "/app/scripts/docstore/mapping/docs-ingest-mapping.csv",
+      "bytes": 145316,
+      "sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/publish_sources.py",
+      "runtime_path": "/app/scripts/docstore/publish_sources.py",
+      "bytes": 18552,
+      "sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/recall.py",
+      "runtime_path": "/app/scripts/docstore/recall.py",
+      "bytes": 18402,
+      "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/search_status.py",
+      "runtime_path": "/app/scripts/docstore/search_status.py",
+      "bytes": 380,
+      "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/source_sync.py",
+      "runtime_path": "/app/scripts/docstore/source_sync.py",
+      "bytes": 14336,
+      "sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_publish_sources.py",
+      "runtime_path": "/app/scripts/docstore/tests/test_publish_sources.py",
+      "bytes": 11590,
+      "sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+      "matches_in_both": true
+    },
+    {
+      "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_source_sync_roots.py",
+      "runtime_path": "/app/scripts/docstore/tests/test_source_sync_roots.py",
+      "bytes": 29594,
+      "sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+      "matches_in_both": true
+    }
+  ],
+  "docstore_http": {
+    "ready": {
+      "http_status": 200,
+      "ok": true,
+      "store": "up",
+      "index": "readable"
+    },
+    "health": {
+      "http_status": 200,
+      "ok": true,
+      "api": "up",
+      "store": "up",
+      "reported_enrichment_pending": 0,
+      "latest_run_id": "e38ca5a9b45041f7a2d1ee1c68b6fb45",
+      "latest_run_is_prior_preserving_run": true,
+      "latest_run_enrichment_pending_documents": 3
+    }
+  },
+  "deferred_from_image_verification": [
+    "docs/docstore-source-registry.json: staged translation is a separate root-owned operation",
+    "modules/Probata/probata/deploy/docstore-nightly.sh: host installation and cron observation are separate root-owned operations",
+    "modules/Probata/probata/docs/runbooks/docstore-source-publication.md: staged source publication is separate"
+  ],
+  "limitations": [
+    "Exact file hashes bind these resident files to the release manifest; mutable image tag alone is not used as commit proof.",
+    "No source apply, indexing, registry mutation, cron installation, lifecycle change or service restart was performed by this verification.",
+    "Healthy startup and readable prior index do not prove the new sources or lifecycle CSV have been indexed.",
+    "The public MCP schema/routing verification and post-index source/history readback have separate owners and receipts."
+  ]
+}
+

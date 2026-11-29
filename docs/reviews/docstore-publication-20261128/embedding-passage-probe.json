@@ -1,0 +1,42 @@
+{
+  "schema": "propria-docstore-embedding-passage-probe-v1",
+  "observed_at": "2026-11-29T03:57:06Z",
+  "status": "passed",
+  "base_release": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "failed_run": "6d3bc7abcd244ed38914a4b281f32aee",
+  "runtime_container": "dd67985fcee4",
+  "candidate_path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+  "base_sha256": "e0d8a7d671daf9f61d0c9c3e819fac51b49721a5e1cdabe2da15783fb362a5ad",
+  "candidate_sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+  "diff": {
+    "added_lines": 1,
+    "removed_lines": 0,
+    "added_argument": "extra_body={\"input_type\": EMBEDDING_SETTINGS.input_type(\"passage\")}"
+  },
+  "live_probe": {
+    "model": "nvidia/nemotron-3.5-embed-1b",
+    "input_type": "passage",
+    "api_key_source": "Existing container environment; not printed or copied",
+    "code_path": "Installed cocoindex.ops.litellm.LiteLLMEmbedder constructor followed by _get_dim() and _aembedding_with_retry()",
+    "dimension_probe": 2048,
+    "passage_vector_dimensions": 2048,
+    "all_values_finite": true,
+    "provider_requests": 2,
+    "synthetic_inputs": [
+      "hello",
+      "Docstore passage embedding readiness probe."
+    ],
+    "total_deadline_seconds": 45,
+    "source_documents_sent": 0,
+    "credentials_or_vectors_logged": false,
+    "database_or_index_mutations": 0,
+    "production_source_hotpatch": false
+  },
+  "compilation": {
+    "environment": "Existing VPS devbox isolated task directory",
+    "command": "python3 -m py_compile flow_docs-embedding-fix.py",
+    "exit_code": 0,
+    "sha256_matches_candidate": true
+  },
+  "release_status": "Candidate only; root owns normal commit/deployment and ordinary publication retry"
+}

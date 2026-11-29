@@ -1,0 +1,51 @@
+{
+  "baseline_ref": "40e20801",
+  "files": [
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+      "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+      "baseline_blob": "c60477ea88edd81e9d9cd729028acbbabc061268"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/server.py",
+      "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+      "baseline_blob": "257da267648d05fa6d2dc637a298ce729fdd5202"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+      "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+      "baseline_blob": "7d9a3a7558ecd474f9fc6b96f047d561fedd0a63"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+      "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+      "baseline_blob": null
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+      "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+      "baseline_blob": "fffe8c2c9239101a24249619e66169d29c1cb2ff"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/api.py",
+      "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+      "baseline_blob": "4cce0c4f8fd7d45dc9546a39d3bef09d64473050"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/recall.py",
+      "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+      "baseline_blob": "f2dd13182e418b269e4a1652d6432b61887db7f0"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/search_status.py",
+      "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+      "baseline_blob": null
+    }
+  ],
+  "tests": {
+    "location": "existing VPS devbox 6a54ca90b877",
+    "directory": "/home/kasm-user/work/docstore-current-search-20261129/modules/Probata/probata",
+    "result": "30 passed, 58 deselected in 12.84s",
+    "live_writes": false
+  }
+}

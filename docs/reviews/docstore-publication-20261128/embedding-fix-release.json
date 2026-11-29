@@ -1,0 +1,33 @@
+{
+  "commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+  "parent": "223e4e7e5fae992bdd58ec6f3fc8398795fd5743",
+  "base_runtime_commit": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "files": [
+    {
+      "path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+      "bytes": 70482,
+      "sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+      "git_blob": "5d4fcf67f1d02607b7e97fec9adfefe1bb0de773"
+    }
+  ],
+  "change": "Add registry-derived passage input_type to the installed LiteLLMEmbedder constructor, including its dimension probe.",
+  "verification": [
+    "Exact one-line diff",
+    "Git blob readback matched",
+    "Main ref readback matched immediately after publication",
+    "Compilation in the existing VPS devbox",
+    "Two bounded live provider requests: dimension 2048 and finite passage vector"
+  ],
+  "evidence": [
+    "failure-6d3bc7ab.md",
+    "embedding-passage-probe.json",
+    "embedding-passage-review.md"
+  ],
+  "preserved": [
+    "Embedding model and endpoint",
+    "Vector dimensions",
+    "Tracking state",
+    "Concurrent main commits"
+  ],
+  "live_deployment_status": "Pending separate live receipt"
+}

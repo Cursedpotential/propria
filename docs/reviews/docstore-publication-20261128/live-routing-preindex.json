@@ -1,0 +1,626 @@
+{
+  "phase": "deployed routing before ordinary source-index run",
+  "observed_at_utc": "2026-11-29T03:49:48Z",
+  "release": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "read_only": true,
+  "historical_cleanup_claimed": false,
+  "public_schemas": [
+    {
+      "operation": "coco_docstore_search",
+      "group": "retrieval",
+      "description": "Primary documentation search with bounded compact or full results.\n\nCurrent (default) includes active, unverified and proposed documents;\nactive is exact and all includes superseded/retracted history.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "default": "doc",
+            "enum": [
+              "doc",
+              "adr",
+              "decision",
+              "handoff",
+              "todo",
+              "review",
+              "blueprint",
+              "reference",
+              "infrastructure"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "current",
+            "enum": [
+              "current",
+              "all",
+              "active",
+              "unverified",
+              "proposed",
+              "superseded",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "rerank": {
+            "default": true,
+            "type": "boolean"
+          },
+          "presentation": {
+            "default": "compact",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "domain"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "read_actions": [],
+      "invoke": "docstore_query",
+      "default_mode": "read"
+    },
+    {
+      "operation": "docstore_search",
+      "group": "retrieval",
+      "description": "Compatibility name for full hybrid search; prefer coco_docstore_search.\n\nCurrent (default) includes active, unverified and proposed documents;\nactive is exact and all includes superseded/retracted history.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "default": "doc",
+            "enum": [
+              "doc",
+              "adr",
+              "decision",
+              "handoff",
+              "todo",
+              "review",
+              "blueprint",
+              "reference",
+              "infrastructure"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "current",
+            "enum": [
+              "current",
+              "all",
+              "active",
+              "unverified",
+              "proposed",
+              "superseded",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "rerank": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "query",
+          "domain"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "read_actions": [],
+      "invoke": "docstore_query",
+      "default_mode": "read"
+    }
+  ],
+  "api_schema": [
+    {
+      "container": "dd67985fcee4",
+      "release": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+      "schema": "/openapi.json",
+      "operation": "GET /recall",
+      "status": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "enum": [
+            "current",
+            "all",
+            "active",
+            "unverified",
+            "proposed",
+            "superseded",
+            "retracted"
+          ],
+          "type": "string",
+          "default": "current",
+          "title": "Status"
+        }
+      },
+      "read_only": true
+    },
+    {
+      "invalid_status": "approved",
+      "http_status": 422
+    }
+  ],
+  "direct_api_default": [
+    {
+      "release": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+      "surface": "GET /recall",
+      "requested_status": "omitted",
+      "results": [
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+          "title": "Probata Workbench: concrete workflow rebuild plan"
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+          "title": "Complete Custody-Analysis Graph and Agent System Design"
+        },
+        {
+          "id": "document:propria_docs_propria_60_day_history_2026_10_30_md",
+          "status": "unverified",
+          "path": "propria/docs/PROPRIA-60-DAY-HISTORY-2026-10-30.md",
+          "title": "PROPRIA — 60-Day Project Decision & Development History"
+        },
+        {
+          "id": "document:docs_handoffs_handoff_2026_10_24_u16_retained_graph_md",
+          "status": "unverified",
+          "path": "handoffs/HANDOFF-2026-10-24-U16-retained-graph.md",
+          "title": "U16 retained graph projection and inspection checkpoint"
+        },
+        {
+          "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+          "status": "unverified",
+          "path": "COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+          "title": "Compact summaries — 2026-08-24"
+        }
+      ],
+      "read_only": true
+    }
+  ],
+  "routes": [
+    {
+      "surface": "public primary search",
+      "requested_status": "omitted",
+      "app": "ProbataDocStore",
+      "environment": "probata-docstore",
+      "index_kind": "docs",
+      "query": "analysis graph intermediate work products",
+      "results": [
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+          "title": "Probata Workbench: concrete workflow rebuild plan"
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+          "title": "Complete Custody-Analysis Graph and Agent System Design"
+        },
+        {
+          "id": "document:propria_docs_propria_60_day_history_2026_10_30_md",
+          "status": "unverified",
+          "path": "propria/docs/PROPRIA-60-DAY-HISTORY-2026-10-30.md",
+          "title": "PROPRIA — 60-Day Project Decision & Development History"
+        },
+        {
+          "id": "document:docs_handoffs_handoff_2026_10_24_u16_retained_graph_md",
+          "status": "unverified",
+          "path": "handoffs/HANDOFF-2026-10-24-U16-retained-graph.md",
+          "title": "U16 retained graph projection and inspection checkpoint"
+        },
+        {
+          "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+          "status": "unverified",
+          "path": "COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+          "title": "Compact summaries — 2026-08-24"
+        }
+      ],
+      "stats": {
+        "ms": 1123,
+        "search_ms": 1111,
+        "kw_docs": 144,
+        "vec_docs": 54,
+        "reranked": false,
+        "keyword_query": "analysis graph intermediate work products",
+        "kw_mode": "any-term",
+        "rerank_note": null,
+        "reranker": null,
+        "packing": {
+          "engine": "duckdb",
+          "input_rows": 25,
+          "returned_rows": 6,
+          "omitted_rows": 19,
+          "context_bytes": 7490,
+          "budget_bytes": 8000,
+          "estimated_tokens": 1873,
+          "token_estimate_only": true
+        }
+      }
+    },
+    {
+      "surface": "docstore_query / coco_docstore_search",
+      "requested_status": "current",
+      "app": "ProbataDocStore",
+      "environment": "probata-docstore",
+      "index_kind": "docs",
+      "query": "analysis graph intermediate work products",
+      "results": [
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+          "title": "Probata Workbench: concrete workflow rebuild plan"
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+          "title": "Complete Custody-Analysis Graph and Agent System Design"
+        },
+        {
+          "id": "document:propria_docs_propria_60_day_history_2026_10_30_md",
+          "status": "unverified",
+          "path": "propria/docs/PROPRIA-60-DAY-HISTORY-2026-10-30.md",
+          "title": "PROPRIA — 60-Day Project Decision & Development History"
+        },
+        {
+          "id": "document:docs_handoffs_handoff_2026_10_24_u16_retained_graph_md",
+          "status": "unverified",
+          "path": "handoffs/HANDOFF-2026-10-24-U16-retained-graph.md",
+          "title": "U16 retained graph projection and inspection checkpoint"
+        },
+        {
+          "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+          "status": "unverified",
+          "path": "COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+          "title": "Compact summaries — 2026-08-24"
+        }
+      ],
+      "stats": {
+        "ms": 1324,
+        "search_ms": 1312,
+        "kw_docs": 144,
+        "vec_docs": 54,
+        "reranked": false,
+        "keyword_query": "analysis graph intermediate work products",
+        "kw_mode": "any-term",
+        "rerank_note": null,
+        "reranker": null,
+        "packing": {
+          "engine": "duckdb",
+          "input_rows": 25,
+          "returned_rows": 6,
+          "omitted_rows": 19,
+          "context_bytes": 7490,
+          "budget_bytes": 8000,
+          "estimated_tokens": 1873,
+          "token_estimate_only": true
+        }
+      }
+    },
+    {
+      "surface": "docstore_query / docstore_search",
+      "requested_status": "omitted",
+      "app": "ProbataDocStore",
+      "environment": "probata-docstore",
+      "index_kind": "docs",
+      "query": "analysis graph intermediate work products",
+      "results": [
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+          "title": "Probata Workbench: concrete workflow rebuild plan"
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+          "title": "Complete Custody-Analysis Graph and Agent System Design"
+        },
+        {
+          "id": "document:propria_docs_propria_60_day_history_2026_10_30_md",
+          "status": "unverified",
+          "path": "propria/docs/PROPRIA-60-DAY-HISTORY-2026-10-30.md",
+          "title": "PROPRIA — 60-Day Project Decision & Development History"
+        },
+        {
+          "id": "document:docs_handoffs_handoff_2026_10_24_u16_retained_graph_md",
+          "status": "unverified",
+          "path": "handoffs/HANDOFF-2026-10-24-U16-retained-graph.md",
+          "title": "U16 retained graph projection and inspection checkpoint"
+        },
+        {
+          "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+          "status": "unverified",
+          "path": "COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+          "title": "Compact summaries — 2026-08-24"
+        }
+      ],
+      "stats": {
+        "ms": 1431,
+        "search_ms": 1405,
+        "kw_docs": 144,
+        "vec_docs": 54,
+        "reranked": false,
+        "keyword_query": "analysis graph intermediate work products",
+        "kw_mode": "any-term",
+        "rerank_note": null,
+        "reranker": null,
+        "packing": {
+          "engine": "duckdb",
+          "input_rows": 25,
+          "returned_rows": 6,
+          "omitted_rows": 19,
+          "context_bytes": 7490,
+          "budget_bytes": 8000,
+          "estimated_tokens": 1873,
+          "token_estimate_only": true
+        }
+      }
+    },
+    {
+      "surface": "public primary search",
+      "requested_status": "active",
+      "app": "ProbataDocStore",
+      "environment": "probata-docstore",
+      "index_kind": "docs",
+      "query": "analysis graph intermediate work products",
+      "results": [
+        {
+          "id": "document:docs_reviews_2026_08_25_schema_audit_provisional_physical_model_md",
+          "status": "active",
+          "path": "reviews/2026-08-25-schema-audit/PROVISIONAL-PHYSICAL-MODEL.md",
+          "title": "Provisional physical model"
+        },
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:docs_reviews_2026_08_23_cross_repo_evidence_audit_issues_and_todo_md",
+          "status": "active",
+          "path": "reviews/2026-08-23-cross-repo-evidence-audit/ISSUES-AND-TODO.md",
+          "title": "Issues Register & Remediation Plan"
+        },
+        {
+          "id": "document:docs_reviews_2026_08_23_cross_repo_evidence_audit_consolidated_claim_verification_md",
+          "status": "active",
+          "path": "reviews/2026-08-23-cross-repo-evidence-audit/CONSOLIDATED-CLAIM-VERIFICATION.md",
+          "title": "Consolidated Claim Verification — gaps.md + mcp-platform-edisc-gap-analysis"
+        },
+        {
+          "id": "document:docs_coordination_md",
+          "status": "active",
+          "path": "COORDINATION.md",
+          "title": "COORDINATION — multi-chat war room for ~~Agno-MCP-Platform~~ **Indicia Probata / `probata`** (renamed D-138, 2026-09-05; see `docs/NAMING.md`)"
+        },
+        {
+          "id": "document:docs_design_0061_unified_operator_surface_spec_md",
+          "status": "active",
+          "path": "design/0061-unified-operator-surface/spec.md",
+          "title": "Unified operator surface implementation specification"
+        }
+      ],
+      "stats": {
+        "ms": 1558,
+        "search_ms": 1548,
+        "kw_docs": 42,
+        "vec_docs": 30,
+        "reranked": false,
+        "keyword_query": "analysis graph intermediate work products",
+        "kw_mode": "any-term",
+        "rerank_note": null,
+        "reranker": null,
+        "packing": {
+          "engine": "duckdb",
+          "input_rows": 25,
+          "returned_rows": 6,
+          "omitted_rows": 19,
+          "context_bytes": 7520,
+          "budget_bytes": 8000,
+          "estimated_tokens": 1880,
+          "token_estimate_only": true
+        }
+      }
+    },
+    {
+      "surface": "public primary search",
+      "requested_status": "all",
+      "app": "ProbataDocStore",
+      "environment": "probata-docstore",
+      "index_kind": "docs",
+      "query": "analysis graph intermediate work products",
+      "results": [
+        {
+          "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+          "title": "Probata Workbench: concrete workflow rebuild plan"
+        },
+        {
+          "id": "document:docs_decision_log_md",
+          "status": "retracted",
+          "path": "DECISION_LOG.md",
+          "title": "DECISION LOG — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:docs_change_order_md",
+          "status": "active",
+          "path": "CHANGE-ORDER.md",
+          "title": "CHANGE-ORDER — Agno-MCP-Platform"
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+          "status": "unverified",
+          "path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+          "title": "Complete Custody-Analysis Graph and Agent System Design"
+        },
+        {
+          "id": "document:docs_handoffs_handoff_2026_10_24_u16_retained_graph_md",
+          "status": "unverified",
+          "path": "handoffs/HANDOFF-2026-10-24-U16-retained-graph.md",
+          "title": "U16 retained graph projection and inspection checkpoint"
+        },
+        {
+          "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+          "status": "unverified",
+          "path": "COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+          "title": "Compact summaries — 2026-08-24"
+        }
+      ],
+      "stats": {
+        "ms": 1477,
+        "search_ms": 1462,
+        "kw_docs": 145,
+        "vec_docs": 49,
+        "reranked": false,
+        "keyword_query": "analysis graph intermediate work products",
+        "kw_mode": "any-term",
+        "rerank_note": null,
+        "reranker": null,
+        "packing": {
+          "engine": "duckdb",
+          "input_rows": 25,
+          "returned_rows": 6,
+          "omitted_rows": 19,
+          "context_bytes": 7798,
+          "budget_bytes": 8000,
+          "estimated_tokens": 1950,
+          "token_estimate_only": true
+        }
+      }
+    }
+  ],
+  "exact_reads": [
+    {
+      "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+      "status": "unverified",
+      "source_path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+      "title": "Probata Workbench: concrete workflow rebuild plan",
+      "returned_body_characters": 51214
+    },
+    {
+      "id": "document:docs_decision_log_md",
+      "status": "retracted",
+      "source_path": "docs/DECISION_LOG.md",
+      "title": "DECISION LOG — Agno-MCP-Platform",
+      "returned_body_characters": 60000
+    }
+  ],
+  "checks": {
+    "public_schemas_current_default": true,
+    "public_schemas_all_scopes": true,
+    "api_schema_current_default": true,
+    "api_invalid_scope_rejected": true,
+    "omitted_current_and_compatibility_same_ids": true,
+    "current_routes_allowed_statuses_only": true,
+    "working_document_visible_current": true,
+    "active_results_exact": true,
+    "working_document_absent_active": true,
+    "all_positively_returns_retained_retracted": true,
+    "current_excludes_same_retained_retracted": true,
+    "retained_retracted_directly_readable": true,
+    "direct_api_default_matches_public": true
+  },
+  "limits": [
+    "Result sets are bounded search observations, not an exhaustive corpus count.",
+    "Bodies are not reproduced; bounded get readability is not a full-body integrity proof.",
+    "The 32-source lifecycle and chunk changes still require the ordinary worker and root's exact metadata readback."
+  ]
+}

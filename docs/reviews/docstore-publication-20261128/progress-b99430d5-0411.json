@@ -1,0 +1,95 @@
+{
+  "schema": "propria-docstore-progress-observation-v1",
+  "status": "ingest_in_progress_not_acceptance",
+  "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+  "started_at": "2026-11-29T04:03:42.884048Z",
+  "source_count": 1598,
+  "source_digest": "4cda7aeca412e981f7775c95e05151cfdd3ee3ec3972c349486d8f75c728d0d7",
+  "worker_snapshot": {
+    "observed_at": "2026-11-29T04:09:27.864628Z",
+    "sync": "running",
+    "worker_pid": 47,
+    "stage": "ingest",
+    "ingest_result": null,
+    "enrichment_result": null,
+    "graph_result": null,
+    "pending_enrichment_count": 419,
+    "full_reprocess": false,
+    "tracking_rebuild": false
+  },
+  "store_observations": [
+    {
+      "observed_at": "2026-11-29T04:10:13.505047Z",
+      "documents": 2182,
+      "chunks": 25717,
+      "documents_updated_since_run": 21,
+      "latest_document_update": "2026-11-29T04:09:12.733875Z"
+    },
+    {
+      "observed_at": "2026-11-29T04:11:09.194019Z",
+      "documents": 2182,
+      "chunks": 25718,
+      "documents_updated_since_run": 23
+    }
+  ],
+  "conclusions": {
+    "actual_target_writes_observed": true,
+    "observation_delta_documents_updated_since_run": 2,
+    "observation_delta_chunks": 1,
+    "embedding_provider_request_count": null,
+    "index_completion_verified": false,
+    "enrichment_queue_is_not_failure_count": true,
+    "chunk_timestamp_metrics_available": false
+  },
+  "public_runtime_settings": {
+    "DOCSTORE_INGEST_TIMEOUT_S": 43200,
+    "COCOINDEX_MAX_INFLIGHT_COMPONENTS": 4,
+    "DOCSTORE_ENRICH_CONCURRENCY": null,
+    "DOCSTORE_MAX_RSS_MB": 3000,
+    "DOCSTORE_CONTEXT_ENABLED": true,
+    "DOCSTORE_CONTEXT_SOURCES": [
+      "*"
+    ],
+    "DOCSTORE_LLM_MODEL": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "DOCSTORE_SYNC_TIMEOUT_S": null,
+    "DOCSTORE_CHUNK_BATCH_ROWS": 64
+  },
+  "effective_source_limits": {
+    "ingest_timeout_seconds": 43200,
+    "component_concurrency": 4,
+    "chunk_transaction_rows": 64,
+    "contextual_description_concurrency": 1,
+    "contextual_description_total_timeout_seconds": 15,
+    "later_enrichment_concurrency": 4,
+    "later_enrichment_http_attempt_timeout_seconds": 120,
+    "embedding_explicit_request_concurrency_cap": null,
+    "embedding_library_default_request_timeout_seconds": 600,
+    "publisher_cli_default_wait_seconds": 7200,
+    "publisher_wait_timeout_cancels_worker": false
+  },
+  "observability": {
+    "ingest_log_bytes_at_first_observation": 0,
+    "retained_log_reader_block_bytes": 65536,
+    "retained_log_flushes_after_child_completion": true,
+    "live_sdk_counters": "UpdateHandle.stats()/watch() belong to running execution; existing worker does not expose an external handle",
+    "cli_scope": "Stored app/component metadata; no second environment or LMDB inspection was opened"
+  },
+  "boundaries": {
+    "database_queries": "Read-only aggregate counts/timestamps; no source bodies, vectors or record identities returned",
+    "configuration_changes": 0,
+    "source_changes": 0,
+    "index_runs_started": 0,
+    "state_resets": 0,
+    "tests_run": 0
+  },
+  "limitations": [
+    "These snapshots prove ongoing target writes, not completion or full current-source attribution.",
+    "Embedding provider requests were not directly counted.",
+    "Chunk rows do not populate created/updated timestamp fields, so no per-chunk time-based metric is claimed.",
+    "A short observation window does not support a reliable completion estimate."
+  ],
+  "reference_urls": [
+    "https://cocoindex.io/docs/advanced_topics/progress_monitoring/",
+    "https://cocoindex.io/docs/cli_commands/"
+  ]
+}
