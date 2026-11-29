@@ -120,7 +120,7 @@ func restrictLocalAccess(root uintptr, desktop bool) error {
 		// The Desktop uploader is an existing-service child process. Read
 		// only its interpreter, system libraries, program and scoped profile.
 		for _, path := range []string{
-			"/usr/local/bin/python3.12", "/usr/local/lib/python3.12", "/usr/lib",
+			"/usr/local/bin/python3.12", "/usr/local/lib/libpython3.12.so.1.0", "/usr/local/lib/python3.12", "/usr/lib",
 			"/etc/ld.so.cache", "/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf",
 			"/app/desktop_smb_put.py", "/run/secrets/provider-readonly/desktop-smb.json",
 		} {
