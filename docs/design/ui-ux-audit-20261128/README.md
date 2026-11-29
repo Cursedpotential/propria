@@ -52,7 +52,7 @@ The latest owner corrections govern this record. Existing Search, Studio and int
 
 ## Proposed post-audit concept direction
 
-The owner liked the generated visual explorations and requested isolated frontend prototype skeletons plus adapter seams, without backend changes. This authorizes exploratory frontend code, not finalized analysis/evidence contracts or deployment. The seven original synthetic concept PNGs and verified SHA-256 manifest are saved in the [private ChatGPT Library staging archive](https://chatgpt.com/library?file_id=libfile_fde3_f-bded530a56008191b97d736c62188c35_93c85d3fa5208191bbd794377c33df50&account_id=personal); the actual repository asset commit and prototype implementation remain with TASK-72. Do not mistake this pointer for binary inclusion in Git.
+The owner liked the generated visual explorations and requested isolated frontend prototype skeletons plus adapter seams, without backend changes. This authorizes exploratory frontend code, not finalized analysis/evidence contracts or deployment. The seven original synthetic concept PNGs are preserved without modification in [assets](assets/README.md), with their original [SHA-256 manifest](assets/manifest.json) and a [viewable gallery](GALLERY.md). The source ZIP remains in the [private ChatGPT Library archive](https://chatgpt.com/library?file_id=libfile_fde3_f-bded530a56008191b97d736c62188c35_93c85d3fa5208191bbd794377c33df50&account_id=personal). The [five-report preservation record](../../reviews/five-audit-status-20261128/README.md) records exact bytes and verification. Prototype skeletons and adapter implementation remain open under TASK-72; the image bundle contains no prototype code.
 
 | Surface | Proposed experience | Existing reuse / dependency |
 | --- | --- | --- |

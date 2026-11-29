@@ -1,0 +1,161 @@
+{
+  "baseline_commit": "6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b",
+  "review_date": "2026-11-28",
+  "timezone": "America/New_York",
+  "verification": "Read-only source inspection and previously recorded runtime receipts; no new live database or P3 review/publication verification",
+  "counts": {
+    "capability_rows": 110,
+    "unique_capability_ids": 110,
+    "missing_ids": [],
+    "foundation_forms": 20,
+    "extension_forms": 11,
+    "total_forms": 31
+  },
+  "sources": [
+    {
+      "path": "AGENTS.md",
+      "git_blob_sha": "5e038abebfd999fb6f9ed5cb31b2196842ba9b0f",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/AGENTS.md"
+    },
+    {
+      "path": "docs/specifications/00_START_HERE.md",
+      "git_blob_sha": "653cf9dec5c70982f92dc6e25af617546321802c",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/docs/specifications/00_START_HERE.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/specifications/analysis-graph.md",
+      "git_blob_sha": "267fcca587f55423f12683fdd231598dfec9dd43",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/specifications/analysis-graph.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/specifications/intermediate-work-products.md",
+      "git_blob_sha": "0d45178a649e03afc80eb94944083ec394249ed8",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/specifications/intermediate-work-products.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/specifications/work-product-capabilities.md",
+      "git_blob_sha": "0ce681b799cc916e15e55163ae3ca1631cfc59ea",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/specifications/work-product-capabilities.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/specifications/analysis-delivery-plan.md",
+      "git_blob_sha": "c1e30a2eaa90ada11c24e732c1f9c2040e9ca08a",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/specifications/analysis-delivery-plan.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/contracts/intermediate-work-products.md",
+      "git_blob_sha": "09aa8f5beb8f0f871e6535b0f35f67db145c332c",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/contracts/intermediate-work-products.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/contracts/analysis-storage-mapping.md",
+      "git_blob_sha": "7bb35977b838a700304519d2ab03a3a9e97d9413",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/contracts/analysis-storage-mapping.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/contracts/analysis-schema.md",
+      "git_blob_sha": "3246e2703a119bedb787942d33c9c8d393a0ba74",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/contracts/analysis-schema.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/contracts/brain-reviewed-publication.md",
+      "git_blob_sha": "f4ed2c84184e6321dce5b218cfcd13bf478aa842",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/contracts/brain-reviewed-publication.md"
+    },
+    {
+      "path": "modules/Probata/probata/docs/contracts/selected-messaging.md",
+      "git_blob_sha": "266d3e6751189b4b85073bcf676fb4cf26ba1234",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/docs/contracts/selected-messaging.md"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/intermediate/store.py",
+      "git_blob_sha": "92c21a47b11e0c03b49490d9c5e34153b6028e10",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/analysis/intermediate/store.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/contracts/intermediate.py",
+      "git_blob_sha": "5891d80827994341c53a0922e73ec9880b4b8efc",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/contracts/intermediate.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/contracts/intermediate_payloads.py",
+      "git_blob_sha": "062819034ce18d6aa656394b57c9428bc7ffa453",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/contracts/intermediate_payloads.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/contracts/intermediate_graph.py",
+      "git_blob_sha": "f92c1e96a2288f928bc7e8b99c33c7fd7d11b5a9",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/contracts/intermediate_graph.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/temporal/package_analysis_publish.py",
+      "git_blob_sha": "34c2fc82c0366490364471640ab13b00cac7f29c",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/temporal/package_analysis_publish.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/temporal/package_analysis_projection.py",
+      "git_blob_sha": "75b64c3da6f8f1f6ac04507e25e85af1a99d4c5d",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/temporal/package_analysis_projection.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/intermediate/committed_publication.py",
+      "git_blob_sha": "35944fa7f69f7cd0e85f2268172e9cf61f2e36a3",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/analysis/intermediate/committed_publication.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/api/intermediate_routes.py",
+      "git_blob_sha": "9a1c4cf63d76b0894f5b7c173439ad1acd0cf8d6",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/api/intermediate_routes.py"
+    },
+    {
+      "path": "docs/handoffs/HANDOFF-2026-11-28-task22-s4-rate-limit.md",
+      "git_blob_sha": "919cf29863b9cfbd3789910b4bb70959a37ed718",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/docs/handoffs/HANDOFF-2026-11-28-task22-s4-rate-limit.md"
+    },
+    {
+      "path": "modules/Probata/probata/AGENTS.md",
+      "git_blob_sha": "90ecabaf5ea1e430774ee2deddd2498e3f2dafa4",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/AGENTS.md"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/repo/analysis_store.py",
+      "git_blob_sha": "76a77d38321b7416bc9257ac79a00a13b5dfe21b",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/modules/workbench/api/app/repo/analysis_store.py"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/analysis-graph.tsx",
+      "git_blob_sha": "2de81c644fd4d97182af70ba19d16dec73b68bfa",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/analysis-graph.tsx"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/graph-module.tsx",
+      "git_blob_sha": "2a55fb77e499c7d018865e1fb4f0e2e7c7c71b95",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/graph-module.tsx"
+    },
+    {
+      "path": "docs/archive/documentation-reconciliation-20261127/analysis-storage-reconciliation-20261128.md",
+      "git_blob_sha": "a2376e46f84c907bd1700ba71dddfcf9ee086dd5",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/docs/archive/documentation-reconciliation-20261127/analysis-storage-reconciliation-20261128.md"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/intermediate/service.py",
+      "git_blob_sha": "3d5d564614c2ce071056870f48459a7bdb11f082",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/analysis/intermediate/service.py"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/intermediate/views.py",
+      "git_blob_sha": "6d1072453e8a39c9bd6317aca5c22dcc19392aa5",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/analysis/intermediate/views.py"
+    },
+    {
+      "path": "docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/typed-analysis-20261123/2026-11-23-01-reference-works-and-definitions.surql",
+      "git_blob_sha": "7ca32b37a07df2e20ff4bc43c62dea29afc512b6",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/typed-analysis-20261123/2026-11-23-01-reference-works-and-definitions.surql"
+    },
+    {
+      "path": "modules/Probata/probata/server/review/held_batch.py",
+      "git_blob_sha": "2e8522449f34b85f3dd51fecbc76f7c9a02fbbba",
+      "url": "https://github.com/Cursedpotential/propria/blob/6eb09fce18b2a2ddf334fa7cfe2f3dda1382820b/modules/Probata/probata/server/review/held_batch.py"
+    }
+  ]
+}

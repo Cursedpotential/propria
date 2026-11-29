@@ -1,0 +1,47 @@
+{
+  "status": "Proposed design concepts using synthetic data; not screenshots of production or approved backend contracts.",
+  "assets": [
+    {
+      "file": "01-intake-search-reconstruction-adoption.png",
+      "sha256": "704055e2f01cc0ace755ee583f22cc6cbc1740d60c7e6ad7451883dac62dfbde",
+      "bytes": 2072085,
+      "original_filename": "a_single_composite_infographic_consisting_of_three.png"
+    },
+    {
+      "file": "02-intake-workspace-alternative.png",
+      "sha256": "7a5592215a0fdffdd1202d11ce33108f28a8747f7739001b7a1b0fe8b1f54032",
+      "bytes": 2057704,
+      "original_filename": "a_detailed_composite_ui_concept_design_image_for.png"
+    },
+    {
+      "file": "03-intake-workspace-composition.png",
+      "sha256": "6e170c34b5e8940aa6b878db6a72face9def923659e1c4050e415046775a7448",
+      "bytes": 1952698,
+      "original_filename": "a_detailed_composite_ui_design_image_a_large_dar.png"
+    },
+    {
+      "file": "04-investigation-workspace.png",
+      "sha256": "787f3e377d7cd910419a5e43522d56f9ee94bc9d692733a57a3124691461e5da",
+      "bytes": 1930920,
+      "original_filename": "a_detailed_high_fidelity_ui_concept_design_for_pr.png"
+    },
+    {
+      "file": "05-investigation-cockpit.png",
+      "sha256": "caeecdab46f0adec89b600cd77a757329da5a0796fd20f89f1dfdd9e22e4cc6c",
+      "bytes": 2046035,
+      "original_filename": "a_highly_detailed_realistic_ui_design_mockup_dar.png"
+    },
+    {
+      "file": "06-analysis-cross-reference-derived-works.png",
+      "sha256": "b12f6c9ef72ee64cec23422df7708e62cbe56ff60fb793d73bbfff4e1b907bc2",
+      "bytes": 2147952,
+      "original_filename": "a_highly_detailed_widescreen_ui_concept_mockup_d.png"
+    },
+    {
+      "file": "07-post-adoption-corpus-workspace.png",
+      "sha256": "25bffcc04c11fa72810f392b1b7624c596c609173116350c01c572bf5c08050b",
+      "bytes": 2025693,
+      "original_filename": "a_highly_detailed_polished_ui_design_concept_moc.png"
+    }
+  ]
+}
