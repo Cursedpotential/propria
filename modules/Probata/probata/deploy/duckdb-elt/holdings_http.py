@@ -154,9 +154,9 @@ def _path_parts(value):
     return parts
 
 
-def _navigation_candidate(row, application, bindings_file):
-    """Map a catalog locator through explicit bindings, without contacting a provider."""
-    if row["availability"] in ("deleted", "missing", "unavailable"):
+def _navigation_candidate(row, application, bindings_file, *, basis="latest_catalog"):
+    """Map a scoped locator through explicit bindings, without contacting a provider."""
+    if basis == "latest_catalog" and row["availability"] in ("deleted", "missing", "unavailable"):
         return None, "occurrence_unavailable"
     if not bindings_file:
         return None, "missing_binding_config"
@@ -210,7 +210,7 @@ def _navigation_candidate(row, application, bindings_file):
                 raise ValueError("invalid Filestash mount label")
             if sum(item.get("label") == label for item in mounts) != 1:
                 return None, "ambiguous_filestash_mount"
-            return {"application": application, "basis": "latest_catalog",
+            return {"application": application, "basis": basis,
                     "mount_label": label, "relative_path": relative_path}, None
         bindings = config.get("spacedrive", [])
         if not isinstance(bindings, list):
@@ -233,7 +233,7 @@ def _navigation_candidate(row, application, bindings_file):
         native_path = "/".join([*prefix_parts, *relative_parts])
         cloud = {"service": service, "identifier": identifier, "path": native_path}
         parent = {**cloud, "path": posixpath.dirname(native_path)}
-        return {"application": application, "basis": "latest_catalog",
+        return {"application": application, "basis": basis,
                 "sd_path": {"Cloud": cloud}, "parent_sd_path": {"Cloud": parent}}, None
     except (OSError, UnicodeError):
         return None, "binding_config_unavailable"
@@ -241,8 +241,14 @@ def _navigation_candidate(row, application, bindings_file):
         return None, "invalid_binding_config"
 
 
-def resolve_occurrence(catalog, *, roots, occurrence_id, observation_id, intent, application, bindings_file=""):
-    """Resolve authorized catalog references; a navigation candidate is not provider verification."""
+def resolve_occurrence(catalog, *, roots, occurrence_id, observation_id, intent, application,
+                       bindings_file="", current_lookup=None):
+    """Keep recorded catalog metadata separate from a current provider identity check.
+
+    Top-level provider_verified means the latest catalog identity, version and locator
+    all matched. A same-ID provider change may supply current navigation without
+    replacing the catalog reference, locator, availability or observation timestamp.
+    """
     selected = catalog.metadata(occurrence_id, roots=roots, observation_id=observation_id)
     recorded = intent == "read_recorded"
     resolved = selected if recorded else catalog.metadata(occurrence_id, roots=roots)
@@ -254,15 +260,35 @@ def resolve_occurrence(catalog, *, roots, occurrence_id, observation_id, intent,
         "observed_at": resolved["observed_at"],
         "resolution_basis": "recorded_observation" if recorded else "latest_catalog",
         "provider_verified": False, "navigation_candidate": None, "read_ref": None,
-        "unavailable_reason": None,
+        "unavailable_reason": None, "current": None,
     }
     if recorded:
         # This is an exact reference, not a claim that a provider can still serve its bytes.
         response["read_ref"] = {key: selected[key] for key in ("occurrence_id", "observation_id")}
-    else:
+    elif current_lookup is None:
         response["navigation_candidate"], response["unavailable_reason"] = _navigation_candidate(
             resolved, application, bindings_file,
         )
+    else:
+        try:
+            current = current_lookup(resolved, roots=roots)
+        except SearchError as error:
+            response["unavailable_reason"] = error.code
+            return response
+        expected = {"native_id": resolved["native_id"], "version": resolved["native_version"],
+                    "locator": resolved["locator"]}
+        changed = [key for key in expected if current[key] != expected[key]]
+        response["current"] = {**current, "provider_verified": True,
+                               "catalog_current": not changed, "changed_fields": changed}
+        response["provider_verified"] = not changed
+        if "native_id" in changed:
+            response["unavailable_reason"] = "native_identity_changed"
+        else:
+            navigation_row = {**resolved, "locator": current["locator"],
+                              "native_version": current["version"]}
+            response["navigation_candidate"], response["unavailable_reason"] = _navigation_candidate(
+                navigation_row, application, bindings_file, basis="provider_current",
+            )
     return response
 
 
