@@ -66,6 +66,8 @@ DOCUMENT_KIND = "chat"
 BATCH_PREFIX = "brainbatch:"
 DEFAULT_PER_MINUTE = 10  # the Brain's ingest throttle: 10 per minute per credential (documents-ingest.controller.ts)
 MAX_THROTTLE_WAITS = 30
+MAX_READ_THROTTLE_WAITS = 3
+READ_THROTTLE_WINDOW_SECONDS = 60
 PAGE = 200
 _ID = re.compile(r"^[^\s/]{1,512}$")
 _STORE = re.compile(r"^[A-Za-z0-9_]+/[A-Za-z0-9_]+$")
@@ -212,8 +214,18 @@ class BrainClient:
             raise _refuse(f"Brain answer for {path} is not JSON", "BrainAnswerInvalid") from None
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
-        """One read. 5xx and 429 retry (the Activity's retry); 404 and other 4xx refuse naming the status."""
+        """Retry a throttled read in place so a batch keeps its position through a rate window."""
         response = self._send("GET", path, params=params)
+        for _ in range(MAX_READ_THROTTLE_WAITS):
+            if response.status_code != 429:
+                break
+            delays = [
+                int(value)
+                for name, value in response.headers.items()
+                if (name == "retry-after" or name.startswith("retry-after-")) and value.isascii() and value.isdigit()
+            ]
+            self.sleep(max(delays, default=READ_THROTTLE_WINDOW_SECONDS) + 1)
+            response = self._send("GET", path, params=params)
         if response.status_code >= 500 or response.status_code == 429:
             raise RuntimeError(f"Brain answered {response.status_code} for {path}")
         if response.status_code >= 300:
