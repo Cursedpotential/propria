@@ -680,3 +680,25 @@ to use the broker. A native read-only B2 profile by itself cannot replace that
 preset. Native VFS assembly and native Backblaze write and journal behavior
 remain separate release gates. No candidate image was built or deployed in this
 review.
+
+### Managed Backblaze candidate built in the existing image
+
+Lane C published the managed profile patch at `14e31dec7`. Its package compile
+used Go 1.26.11 and the FTS5 tag. The existing `Dockerfile.fts` now applies
+the three Backblaze patches in dependency order before its ordinary one-image
+build. The existing service Compose still selects the prior managed image.
+
+On ovh-app the exact four build inputs passed their SHA-256 manifest check. The
+normal Linux amd64 image build exited 0 with tag
+`propria-filestash:8a85e85b-native-b2-profile-3db4a6a8-candidate` and image ID
+`sha256:f68540921d03fd2225c82f197ea01b0d58bfd265454a23ba733591e75475855e`.
+The artifact reported Go 1.26.11 in its binary, contained the managed Backblaze,
+native Proxy, native MCP and SQLite FTS markers, and contained both bundled DOCX
+and Office assets. The artifact was inspected without starting Filestash.
+
+The existing managed app was still running image
+`sha256:06fefccf09b1e5ac19827f9d45d8b33f9d0c4804c5272d6438455dd40deec43b`
+with its existing writable unified preset. No profile was mounted or activated,
+and no Coolify deployment or restart was triggered. Owner browser and native MCP
+profile reads after cache expiry and restart, ungranted denial, writable native
+B2 behavior, and native VFS composition remain unverified.

@@ -323,6 +323,15 @@ RUN set -eu; \
         server/plugin/plg_override_download/index.go server/plugin/plg_override_actiondelete/index.go \
         server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
         server/pkg/sdk/index.go server/pkg/sdk/utils.go
+
+# Native Backblaze uses the scoped provider grant and the owner profile minted by Proxy.
+COPY patches/backblaze-b2-v4-scoped-auth.patch \
+     patches/backblaze-b2-pagination-save.patch \
+     patches/backblaze-b2-managed-profile.patch /tmp/backblaze-patches/
+RUN git apply /tmp/backblaze-patches/backblaze-b2-v4-scoped-auth.patch && \
+    git apply /tmp/backblaze-patches/backblaze-b2-pagination-save.patch && \
+    git apply /tmp/backblaze-patches/backblaze-b2-managed-profile.patch
+
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     GOMAXPROCS=2 make init
 
