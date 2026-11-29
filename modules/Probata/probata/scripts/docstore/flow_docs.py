@@ -1281,26 +1281,28 @@ async def process_file(
     await group_handle.ready()
 
 
-@coco.fn(memo=True, version=4)
+@coco.fn(memo=True, version=5)
 async def process_project_file(
     file: FileLike,
     project_id: str,
     canonical_prefix: str,
     default_domains: tuple[str, ...],
     registry_fingerprint: str,
+    mapping_fingerprint: str,
     doc_table: surrealdb.TableTarget[DocumentRow],
     chunk_table: surrealdb.TableTarget[ChunkRow],
     chunk_edge: surrealdb.RelationTarget[None],
 ) -> None:
     """Process one non-Probata project document under a stable canonical ID.
 
-    The registry fingerprint invalidates metadata/source-membership changes.
-    File content change detection remains owned by FileLike's fingerprint.
+    Registry and mapping fingerprints invalidate source-membership and curated
+    metadata changes independently. File content keeps its FileLike fingerprint.
+    Version 5 binds the shared mapping CSV for all six non-Probata roots.
 
     version bumped 2 -> 3 (Claude Code · Sonnet 5 · 2026-09-14): same CHUNK
     BATCHING output-shape change as process_file (see module docstring).
     """
-    del registry_fingerprint
+    del registry_fingerprint, mapping_fingerprint
     # Fold the PATH too (Claude Code · Fable 5.1 · 2026-09-14): a vestigia file named with
     # an emoji hit the same surrogate-pair parse error in source_path that the body fold
     # already prevents. Stable ids come from slug(), which strips non-alphanumerics anyway.
@@ -1435,6 +1437,7 @@ async def app_main() -> None:
                 source.canonical_prefix,
                 source.domains,
                 SOURCE_REGISTRY_FINGERPRINT,
+                _MAPPING_FINGERPRINT,
                 doc_table,
                 chunk_table,
                 chunk_edge,
@@ -1540,3 +1543,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"docstore: execution failed; error_type={type(exc).__name__}; message={_bounded_error_text(exc)}; inspect retained worker log", file=sys.stderr)
         sys.exit(1)
+

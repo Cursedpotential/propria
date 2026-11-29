@@ -8,6 +8,7 @@
                                    "ingestion_proof":  false,
                                    "note":  "Physical module paths verified in checkout; staged mirror keeps existing source_root aliases and canonical prefixes. This is not live ingestion verification."
                                },
+    "blocked_patterns_scope":  "repository-publication",
     "blocked_patterns":  [
                              "**/node_modules/**",
                              "**/dist/**",
@@ -104,6 +105,7 @@
                                                ],
                          "excluded_patterns":  [
                                                    "private/**",
+                                                   "reviews/10-23/outputs/handoff.md",
                                                    "**/to_be_deleted/**",
                                                    "**/.remember/**",
                                                    "**/.cnf/**",
@@ -297,6 +299,7 @@
                          "required":  true
                      }
                  ],
-    "byline":  "2026-11-28: repository roots are physical module directories; staged paths and document identities remain unchanged. Archive and historical ADR content are excluded from this source candidate. No live indexing authorization.",
+    "byline":  "2026-11-28: repository roots are physical module directories; staged paths and document identities remain unchanged. Archive and historical ADR content remain excluded by runtime project policy. Global blocked_patterns govern repository publication only; previously authorized private compact summaries remain admitted and preserved, with historical guidance classified through lifecycle metadata. Owner authorized indexing working documentation and Docstore cleanup on 2026-11-28; final specification approval remains separate.",
     "layout":  "repository"
 }
+

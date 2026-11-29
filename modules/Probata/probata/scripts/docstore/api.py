@@ -11,7 +11,7 @@ Endpoints (JSON unless noted):
   /ready                                    readiness backed by one active index read
   /health                                   store reachability + latest indexing outcome
   /stats                                    document/chunk/edge counts, vector index status
-  /recall?q=&kind=doc|adr|handoff|...&k=8&status=active|all&domain=&rerank=true
+  /recall?q=&kind=doc|adr|handoff|...&k=8&status=current|active|all&domain=&rerank=true
   /doc/{record_id}                          one document (body included)
   /graph/{ref}?limit=25&format=json|mermaid ref = ADR-NNNN, document:<id>, or a path fragment
   GET /pipeline                              live app/environment identity from durable status
@@ -45,6 +45,7 @@ import sq  # noqa: E402
 from run_support import read_current_status  # noqa: E402
 from cdc_verify import snapshot_sources, verify_projection  # noqa: E402
 from scope import ROOTS  # noqa: E402
+from search_status import DEFAULT_SEARCH_STATUS, SearchStatus  # noqa: E402
 from source_paths import is_canonical  # noqa: E402
 
 TOKEN = os.environ.get("DOCSTORE_API_TOKEN")
@@ -368,7 +369,7 @@ async def stats(index_kind: str = "docs", authorization: str | None = Header(def
 
 @app.get("/recall")
 async def recall(q: str = Query(..., min_length=2), kind: str = "doc", k: int = Query(8, ge=1, le=50),
-                 status: str = "all", domain: str | None = None, rerank: bool = True,
+                 status: SearchStatus = DEFAULT_SEARCH_STATUS, domain: str | None = None, rerank: bool = True,
                  index_kind: str = "docs",
                  authorization: str | None = Header(default=None)) -> dict:
     _auth(authorization)
@@ -529,3 +530,4 @@ async def graph_query_endpoint(ref: str, relations: str = "links_to,cites,supers
 
 from release_api import register as register_release
 register_release(app, _auth)
+

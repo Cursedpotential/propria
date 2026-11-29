@@ -1,107 +1,88 @@
-#!/bin/sh
-# =============================================================================
-# docstore-nightly — rebuild the Docstore from git and re-index, while nobody is working
-# =============================================================================
-# Byline: Claude Code · Opus 5 · 2026-09-28; deploy call switched to POST by Claude Code · Opus 5.5 · 2026-10-02
+#!/usr/bin/env bash
+# Publish committed documentation into the existing staged Docstore, without
+# rebuilding or restarting it. Keep the existing scheduler entry point.
+# Source code changes still use the normal manually authorized Coolify release.
 #
-# Owner 2026-09-28, on the "a docs push rebuilds the image" contract: "Let's set up a Cron job
-# or something ... during down time or idle time."
+# Required scheduler environment: DOCSTORE_GIT_REPOSITORY, the host's bare source
+# cache with origin pointing at Propria. Git runs here only for source transfer;
+# project processing remains in the existing VPS Docstore container.
+# Optional: DOCSTORE_GIT_SSH_KEY (existing Docstore read-only deploy key),
+# DOCSTORE_CONTAINER (otherwise resolve the single running compose service),
+# DOCSTORE_SYNC_TIMEOUT_S (default 7200).
 #
-# WHY NOT A PUSH WEBHOOK. Every deployment of this app back to 2026-09-19 is is_webhook=false,
-# is_api=true -- push-triggered deploys were never wired. Wiring them would rebuild and restart
-# the Docstore on every docs commit, which kills an in-flight index: a full run takes ~23 minutes
-# and a restart loses it. A nightly rebuild picks the same changes up when no one is waiting.
-#
-# WHAT ONE RUN DOES
-#   1. refuses to start if a sync is already running -- a rebuild would kill it
-#   2. asks Coolify to deploy, which re-clones main and rebuilds the image, so new documents in
-#      git arrive, and the container's start-up re-merges the /extras host-only documents
-#   3. waits for the new container to answer, then asks it for a full sync
-#   4. appends one line per stage to the log; it never deletes anything
-#
-# It does NOT push the host-only documents. Those come from a checkout, by hand, with
-# tools/push-local-docstore-sources.py -- a scheduled job on the VPS cannot read the desktop.
-#
-# INSTALL (once, on ovh-files, as root):
-#   install -m 0755 docstore-nightly.sh /data/probata/bin/docstore-nightly.sh
-#   install -d -m 0700 /data/probata/secrets
-#   printf 'COOLIFY_API_TOKEN=%s\n' "<token>" > /data/probata/secrets/coolify-api.env
-#   chmod 0600 /data/probata/secrets/coolify-api.env
-#   ( crontab -l 2>/dev/null; echo '15 8 * * * /data/probata/bin/docstore-nightly.sh' ) | crontab -
-#
-# 08:15 UTC is 04:15 in the owner's timezone. The host runs UTC.
-# =============================================================================
-set -eu
+# Install with mode 0755. Replace the existing root crontab entry with:
+# */5 * * * * DOCSTORE_GIT_REPOSITORY=<verified-host-cache> /data/probata/bin/docstore-nightly.sh
+# Do not add a second entry. The existing read-only deploy key stays on the host;
+# API and provider credentials remain in the existing Docstore container.
+set -euo pipefail
+umask 077
 
-APP_UUID=ywo2qvc5catoa79zgdur5o2j
-COOLIFY_API=http://100.98.98.38:8000/api/v1
-SECRETS=/data/probata/secrets/coolify-api.env
-LOG=/data/probata/volumes/docstore-worker/nightly.log
+resolve_container() {
+    local service="$1" selected="$2" matches
+    if [[ -n "$selected" ]]; then
+        docker inspect --format '{{.State.Running}}' "$selected" | grep -qx true
+        printf '%s\n' "$selected"
+        return
+    fi
+    matches=$(docker ps --filter "label=com.docker.compose.service=$service" --format '{{.ID}}')
+    [[ -n "$matches" && "$matches" != *$'\n'* ]] || {
+        printf 'Expected one running %s compose service\n' "$service" >&2
+        return 1
+    }
+    printf '%s\n' "$matches"
+}
 
+DOCSTORE=$(resolve_container docstore "${DOCSTORE_CONTAINER:-}")
+REPOSITORY=${DOCSTORE_GIT_REPOSITORY:?Set the verified host bare Git source cache}
+GIT_KEY=${DOCSTORE_GIT_SSH_KEY:-/data/probata/secrets/docstore-git/id_ed25519}
+[[ -f "$GIT_KEY" ]] || { printf 'Existing Docstore Git credential missing\n' >&2; exit 1; }
+[[ $(git -C "$REPOSITORY" rev-parse --is-bare-repository) == true ]] || {
+    printf 'Source cache must be bare; never read or modify a worktree\n' >&2; exit 1;
+}
+export GIT_SSH_COMMAND="ssh -i $GIT_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15"
+STATE=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data/state"}}{{.Source}}{{end}}{{end}}' "$DOCSTORE")
+[[ -n "$STATE" && -d "$STATE" ]] || { printf 'Docstore durable state mount missing\n' >&2; exit 1; }
+LOG="$STATE/nightly.log"
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"; }
 
-container() { docker ps --format '{{.Names}}' | grep '^docstore-' | head -1; }
+# The scheduler serializes its own publications. The source API and worker keep
+# their existing independent lock, so another caller is never interrupted.
+exec 9>"$STATE/source-publisher-schedule.lock"
+flock -n 9 || exit 0
+trap 'code=$?; if [[ $code != 0 ]]; then log "FAILED exit=$code"; fi' EXIT
 
-# The token is read, never echoed. `.` would run a value containing spaces as a command, so the
-# file is parsed instead.
-TOKEN=$(sed -n 's/^[[:space:]]*COOLIFY_API_TOKEN[[:space:]]*=[[:space:]]*//p' "$SECRETS" | head -1)
-[ -n "$TOKEN" ] || { log "ABORT no COOLIFY_API_TOKEN in $SECRETS"; exit 1; }
+# Never use the worktree. Fetch only the remote main commit into FETCH_HEAD.
+# Its already-authorized read-only SSH key is never copied into a container.
+[[ $(git -C "$REPOSITORY" remote get-url origin) == git@github.com:Cursedpotential/propria.git ]] || {
+    log 'ABORT source origin must be Cursedpotential/propria'; exit 1;
+}
+git -C "$REPOSITORY" fetch --quiet --no-tags --depth=1 --filter=blob:none --refmap= origin refs/heads/main
+COMMIT=$(git -C "$REPOSITORY" rev-parse --verify 'FETCH_HEAD^{commit}')
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { log 'ABORT invalid source commit'; exit 1; }
 
-BEFORE=$(container)
-[ -n "$BEFORE" ] || { log "ABORT no docstore container running"; exit 1; }
+CHECK=0
+docker exec "$DOCSTORE" python scripts/docstore/publish_sources.py --commit "$COMMIT" --check >> "$LOG" 2>&1 || CHECK=$?
+case "$CHECK" in
+    10) exit 0;; # Same commit, unchanged mirror and fresh attribution verified.
+    75) log "SKIP existing worker active source=$COMMIT"; exit 0;;
+    0) ;;
+    *) log "ABORT source preflight failed source=$COMMIT"; exit "$CHECK";;
+esac
+log "START source=$COMMIT"
 
-# 1. Never interrupt a running index.
-STATE=$(docker exec "$BEFORE" python -c "
-import json,os,urllib.request
-r=urllib.request.Request('http://127.0.0.1:8000/runs/current',
-  headers={'Authorization':'Bearer '+os.environ['DOCSTORE_API_TOKEN']})
-d=json.load(urllib.request.urlopen(r,timeout=20))
-print((d.get('startup_or_latest_sync') or d).get('sync',''))
-" 2>/dev/null || echo unknown)
-if [ "$STATE" = "running" ]; then
-  log "SKIP a sync is already running; a rebuild would kill it"
-  exit 0
-fi
-log "START previous sync state=$STATE container=$BEFORE"
-
-# 2. Rebuild from main. POST, not GET: Coolify 4.3.23 (upgraded 2026-10-02 ~07:00 UTC) answers
-#    405 to GET /deploy, and the 2026-10-02 run aborted on exactly that.
-CODE=$(curl -s -X POST -o /tmp/docstore-nightly-deploy.json -w '%{http_code}' --max-time 60 \
-  -H "Authorization: Bearer $TOKEN" "$COOLIFY_API/deploy?uuid=$APP_UUID&force=false")
-if [ "$CODE" != "200" ]; then
-  log "ABORT deploy request returned HTTP $CODE"
-  exit 1
-fi
-log "DEPLOY requested"
-
-# 3. Wait for a different container that answers. Health stays 'unhealthy' until a sync
-#    succeeds, so the gate is "the API responds", not "docker calls it healthy".
-NOW=""
-i=0
-while [ "$i" -lt 60 ]; do
-  sleep 30
-  i=$((i + 1))
-  NOW=$(container)
-  [ -n "$NOW" ] && [ "$NOW" != "$BEFORE" ] || continue
-  docker exec "$NOW" python -c "
-import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10)
-" >/dev/null 2>&1 && break
-done
-if [ -z "$NOW" ] || [ "$NOW" = "$BEFORE" ]; then
-  log "ABORT no new container after 30 minutes; the old one is still serving"
-  exit 1
-fi
-log "DEPLOYED container=$NOW"
-docker logs "$NOW" 2>&1 | grep -m1 'local sources' | sed 's/^/           /' >> "$LOG" || true
-
-# 4. Re-index.
-RUN=$(docker exec "$NOW" python -c "
-import json,os,urllib.request
-req=urllib.request.Request('http://127.0.0.1:8000/runs',
-  data=json.dumps({'scope':'full','index_kind':'docs'}).encode(),
-  headers={'Content-Type':'application/json',
-           'Authorization':'Bearer '+os.environ['DOCSTORE_API_TOKEN']}, method='POST')
-print(json.load(urllib.request.urlopen(req,timeout=60)).get('run_id',''))
-" 2>/dev/null || echo "")
-[ -n "$RUN" ] || { log "ABORT sync request failed"; exit 1; }
-log "SYNC started run_id=$RUN"
+# Archive exact committed objects for all seven physical roots. Images and other
+# files can be present in the archive; the publisher admits registered Markdown
+# only and verifies git-archive's embedded commit before any source write.
+python3 -c '
+import json, os, subprocess, sys
+repository, commit = sys.argv[1:]
+registry_path = "docs/docstore-source-registry.json"
+registry = json.loads(subprocess.check_output(["git", "-C", repository, "show", commit + ":" + registry_path]))
+roots = [row["source_root"] for row in registry["projects"] if row.get("registration_status") == "active"]
+if len(roots) != 7 or any(not isinstance(root, str) or root.startswith(("/", "-")) or ".." in root.split("/") for root in roots):
+    raise SystemExit("Committed registry must declare seven relative source roots")
+os.execvp("git", ["git", "-C", repository, "archive", "--format=tar", commit, "--", registry_path, *roots])
+' "$REPOSITORY" "$COMMIT" \
+  | docker exec -i "$DOCSTORE" python scripts/docstore/publish_sources.py \
+      --commit "$COMMIT" --timeout "${DOCSTORE_SYNC_TIMEOUT_S:-7200}" >> "$LOG" 2>&1
+log "VERIFIED source=$COMMIT"

@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import Field
+from search_status import DEFAULT_SEARCH_STATUS, SearchStatus
 
 MODULES = Literal["probata", "proffer", "consignatio", "advocatio", "vestigia",
                   "indagatio", "intake", "workbench", "knowledge", "memory", "infra", "docs"]
@@ -213,10 +214,11 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
                           module: MODULES | None = None,
                           kind: Literal["doc", "adr", "decision", "handoff", "todo", "review",
                                         "blueprint", "reference", "infrastructure"] = "doc",
-                          status: Literal["all", "active", "unverified", "proposed", "superseded", "retracted"] = "all",
+                          status: SearchStatus = DEFAULT_SEARCH_STATUS,
                           limit: Annotated[int, Field(ge=1, le=20)] = 8, rerank: bool = False) -> dict:
         """Project-wide hybrid search (BM25 + vectors) over every Propria doc root. Leave `module`
-        empty unless the question concerns exactly one module."""
+        empty unless the question concerns exactly one module. Current includes active,
+        unverified and proposed; use all for retained history or an exact status."""
         params = {"q": query, "kind": kind, "status": status, "k": limit, "rerank": str(rerank).lower()}
         if module:
             params["domain"] = module
@@ -373,3 +375,4 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
                     "next": "Re-read the preview. To execute, repeat this exact call with confirm=<confirm_code>."}
         return {"executed": True, "target": target, "operation": operation,
                 "result": await db_call(target, operation, args)}
+

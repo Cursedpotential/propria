@@ -192,7 +192,7 @@ async def test_search_defaults_and_explicit_options(config):
     async with Client(server) as client:
         await client.call_tool("docstore_search", {"query": "index isolation", "domain": "intake"})
         assert dict(requests[-1].url.params) == {
-            "q": "index isolation", "domain": "intake", "kind": "doc", "status": "all", "k": "8", "rerank": "true"}
+            "q": "index isolation", "domain": "intake", "kind": "doc", "status": "current", "k": "8", "rerank": "true"}
         await client.call_tool("docstore_search", {"query": "index isolation", "domain": "intake",
             "kind": "adr", "status": "all", "limit": 3, "rerank": True})
     assert dict(requests[-1].url.params) == {
@@ -531,3 +531,4 @@ def test_config_rejects_shared_and_nested_state(config):
                   config.state_root.parent / "ccc" / "state"]:
         with pytest.raises(ValueError):
             replace(config, state_root=state)
+

@@ -41,6 +41,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / 
 import sq  # noqa: E402  (same directory: connect, render, env parsing)
 from embedding_model import embedding_settings  # noqa: E402
 from nim_input import embed_input  # noqa: E402  (NIM rejects data:image/ and blank input)
+from search_status import CURRENT_STATUSES, DEFAULT_SEARCH_STATUS, SEARCH_STATUSES, SearchStatus  # noqa: E402
 
 KINDS = {"doc": None, "adr": "decision", "decision": "decision", "handoff": "handoff", "todo": "todo",
          "review": "review", "blueprint": "blueprint", "reference": "reference", "infrastructure": "infrastructure"}
@@ -170,7 +171,7 @@ def keyword_terms(query: str) -> str:
     return " ".join(terms) or query
 
 
-async def recall(query: str, kind: str = "doc", status: str = "all", k: int = 8, domain: str | None = None,
+async def recall(query: str, kind: str = "doc", status: SearchStatus = DEFAULT_SEARCH_STATUS, k: int = 8, domain: str | None = None,
                  use_rerank: bool = True) -> tuple[list[dict], dict]:
     """Recall documentation with existing hybrid ranks and optional contextual keywords.
 
@@ -178,14 +179,21 @@ async def recall(query: str, kind: str = "doc", status: str = "all", k: int = 8,
     snippets and retrieval statistics. Side effects: database reads and remote
     embedding/rerank calls. Select contextual keywords only after its schema exists;
     raw text always remains the returned snippet and the fallback keyword index.
+    Current includes active, unverified and proposed without changing approval;
+    explicit all includes retained history and an exact status remains exact.
     """
+    if status not in SEARCH_STATUSES:
+        raise ValueError(f"status must be one of {SEARCH_STATUSES}")
     doc_type = KINDS[kind]
     t0 = time.perf_counter()
-    status_arg = None if status == "all" else status
-    filters = (["status = $st"] if status_arg else []) + (["doc_type = $dt"] if doc_type else []) + \
+    status_arg = None if status in {"current", "all"} else status
+    status_filters = (["status INSIDE $current_statuses"] if status == "current" else
+                      ["status = $st"] if status_arg else [])
+    filters = status_filters + (["doc_type = $dt"] if doc_type else []) + \
               (["$dom INSIDE domains"] if domain else [])
     extra = "".join(" AND " + f for f in filters)
-    params = {"st": status_arg, "dt": doc_type, "dom": domain, "q": keyword_terms(query)}
+    params = {"st": status_arg, "current_statuses": list(CURRENT_STATUSES),
+              "dt": doc_type, "dom": domain, "q": keyword_terms(query)}
 
     db = await sq.connect("docs", "probata", "docs")
     embed_task = asyncio.create_task(asyncio.to_thread(embed, query))
@@ -291,6 +299,12 @@ async def recall(query: str, kind: str = "doc", status: str = "all", k: int = 8,
         meta = {str(d["id"]): d for d in docs}
     await db.close()
 
+    # A retained chunk can lag a document lifecycle change. Check the document
+    # before exposing its snippet or sending it to a reranker as current work.
+    if status != "all":
+        allowed = CURRENT_STATUSES if status == "current" else (status,)
+        pool = [entry for entry in pool if meta.get(entry["key"], {}).get("status") in allowed]
+
     reranked = False
     if use_rerank and pool:
         order = rerank(query, [f"{meta.get(e['key'], {}).get('title', '')}\n{e['text'][:1500]}" for e in pool])
@@ -334,7 +348,8 @@ def main() -> int:
     ap.add_argument("kind", choices=sorted(KINDS), help="doc = any type; adr = decision documents; or a doc_type")
     ap.add_argument("query", nargs="+")
     ap.add_argument("--k", type=int, default=8)
-    ap.add_argument("--status", default="all", help="all (default), active, superseded, unverified, proposed")
+    ap.add_argument("--status", default=DEFAULT_SEARCH_STATUS, choices=SEARCH_STATUSES,
+                    help="current (default): active, unverified and proposed; all includes retained history")
     ap.add_argument("--domain", default=None)
     ap.add_argument("--no-rerank", action="store_true")
     ap.add_argument("--why", action="store_true", help="show the matching passage instead of type/via")
@@ -360,3 +375,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
