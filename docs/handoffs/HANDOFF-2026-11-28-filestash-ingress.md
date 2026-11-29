@@ -494,3 +494,22 @@ Lane C is coordinating the single-spool ingress interface.
 The broker and provider journal were not deployed for this review. TASK-69 source review
 receipt `7d9603b6-9f0d-4048-ad85-a7210031840f`.
 [Backblaze native upload specification](https://www.backblaze.com/apidocs/b2-upload-file)
+
+### Single-spool source follow-up
+
+Lane C's published source `8546dab92` now computes the byte count and digests while
+copying to one quota-reserved private spool and uploads that same file. An exact
+already-applied replay verifies the frozen request, persisted event, and linked B2
+evidence. It returns the stored outcome without a claim or provider call. The verified
+outcome survives a cleanup error. This source check resolves the duplicate spool in the
+earlier candidate.
+
+The live broker recipe still starts the rclone writer directly. The future adapter
+must provide a complete-body reader. For a fixed length, an early close is an error.
+For chunked TUS-to-DAV writes, the reader must receive the final zero chunk and end of
+the trailers before returning EOF. Before live acceptance, exercise a valid empty body,
+incomplete ordinary and TUS bodies, exact same-ID replay, and a changed body under the
+same ID. Both truncated requests must fail before journal reservation or B2.
+The replay should return the prior verified result. The changed body should conflict
+without creating another provider version. See TASK-69 comment `c3e84a99`.
+[HTTP/1.1 message-body framing](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
