@@ -1,0 +1,192 @@
+diff --git a/packages/interface/src/routes/overview/index.tsx b/packages/interface/src/routes/overview/index.tsx
+--- a/packages/interface/src/routes/overview/index.tsx
++++ b/packages/interface/src/routes/overview/index.tsx
+@@ -8,7 +8,7 @@
+ import { DevicePanel } from "./DevicePanel";
+ import { OverviewTopBar } from "./OverviewTopBar";
+ import { useNormalizedQuery } from "../../contexts/SpacedriveContext";
+-import type { Library } from "@sd/ts-client";
++import type { Library, VolumeListOutput, VolumeListQueryInput } from "@sd/ts-client";
+ 
+ export function Overview() {
+ 	// Fetch library info with statistics using normalizedCache
+@@ -21,6 +21,40 @@
+ 		input: null,
+ 		resourceType: "library",
+ 	});
++
++	// Use the same native readings as the volume cards. Cached library totals
++	// can include offline records and cannot describe connected storage.
++	const {
++		data: volumesData,
++		isLoading: volumesLoading,
++		isError: volumesError,
++	} = useNormalizedQuery<VolumeListQueryInput, VolumeListOutput>({
++		query: "volumes.list",
++		input: {filter: "All"},
++		resourceType: "volume",
++	});
++	const onlineVolumes = volumesData?.volumes.filter(
++		(volume) => volume.is_tracked && volume.is_mounted && volume.is_user_visible !== false,
++	) ?? [];
++	const capacityKnown =
++		!volumesLoading && !volumesError && onlineVolumes.length > 0 &&
++		onlineVolumes.every(
++			(volume) =>
++				Number.isSafeInteger(volume.total_capacity) && volume.total_capacity > 0 &&
++				Number.isSafeInteger(volume.available_space) && volume.available_space >= 0 &&
++				volume.available_space <= volume.total_capacity,
++		);
++	const reported = capacityKnown ? onlineVolumes.reduce(
++		(total, volume) => ({
++			capacity: total.capacity + volume.total_capacity,
++			available: total.available + volume.available_space,
++		}),
++		{capacity: 0, available: 0},
++	) : null;
++	const storage = reported &&
++		Number.isSafeInteger(reported.capacity) && Number.isSafeInteger(reported.available)
++		? reported
++		: null;
+ 
+ 	if (isLoading || !libraryInfo) {
+ 		return (
+@@ -49,10 +83,8 @@
+ 					<div className="flex-1 overflow-auto p-3 space-y-4">
+ 						{/* Hero Stats */}
+ 						<HeroStats
+-							totalStorage={stats.total_capacity ?? 0}
+-							usedStorage={
+-								(stats.total_capacity ?? 0) - (stats.available_capacity ?? 0)
+-							}
++							totalStorage={storage?.capacity ?? null}
++							usedStorage={storage ? storage.capacity - storage.available : null}
+ 							totalFiles={Number(stats.total_files)}
+ 							sourceCount={stats.source_count ?? 0}
+ 							tagCount={stats.tag_count}
+diff --git a/packages/interface/src/routes/overview/HeroStats.tsx b/packages/interface/src/routes/overview/HeroStats.tsx
+--- a/packages/interface/src/routes/overview/HeroStats.tsx
++++ b/packages/interface/src/routes/overview/HeroStats.tsx
+@@ -10,8 +10,8 @@
+ import {useEffect, useRef, useState} from 'react';
+ 
+ interface HeroStatsProps {
+-	totalStorage: number; // bytes
+-	usedStorage: number; // bytes
++	totalStorage: number | null; // bytes; null when capacity is not reported
++	usedStorage: number | null; // bytes; zero is valid when usage is known
+ 	totalFiles: number;
+ 	sourceCount: number;
+ 	tagCount: number;
+@@ -49,11 +49,15 @@
+ 	const [canScrollLeft, setCanScrollLeft] = useState(false);
+ 	const [canScrollRight, setCanScrollRight] = useState(false);
+ 
+-	const usagePercent =
+-		totalStorage > 0 ? (usedStorage / totalStorage) * 100 : 0;
+-
+-	const storageFormatted = formatBytes(totalStorage);
+-	const usedFormatted = formatBytes(usedStorage);
++	const hasCapacity =
++		totalStorage !== null && Number.isFinite(totalStorage) && totalStorage > 0;
++	const hasUsage =
++		hasCapacity && usedStorage !== null && Number.isFinite(usedStorage) &&
++		usedStorage >= 0 && usedStorage <= totalStorage;
++	const usagePercent = hasUsage ? (usedStorage / totalStorage) * 100 : undefined;
++
++	const storageFormatted = hasCapacity ? formatBytes(totalStorage) : null;
++	const usedFormatted = hasUsage ? formatBytes(usedStorage) : null;
+ 	const databaseFormatted = formatBytes(databaseSize);
+ 	const sidecarFormatted = formatBytes(sidecarSize);
+ 
+@@ -116,25 +120,30 @@
+ 							// style={{ filter: 'drop-shadow(0 0 4px rgba(217, 70, 239, 0.4))' }}
+ 						/>
+ 					}
+-					label="Total Storage"
++					label="Connected Storage"
+ 					value={
+-						<>
+-							{storageFormatted.value}{' '}
+-							<span className="text-ink-faint text-xl">
+-								{storageFormatted.unit}
+-							</span>
+-						</>
++						storageFormatted ? (
++							<>
++								{storageFormatted.value}{' '}
++								<span className="text-ink-faint text-xl">
++									{storageFormatted.unit}
++								</span>
++							</>
++						) : 'Unavailable'
+ 					}
+ 					subtitle={
+-						<>
+-							<span className="text-accent">
+-								{usedFormatted.value}{' '}
+-								<span className="text-accent/70 text-[10px]">
+-									{usedFormatted.unit}
+-								</span>
+-							</span>{' '}
+-							used
+-						</>
++						!storageFormatted ? 'Capacity unavailable for online tracked volumes' :
++						usedFormatted ? (
++							<>
++								<span className="text-accent">
++									{usedFormatted.value}{' '}
++									<span className="text-accent/70 text-[10px]">
++										{usedFormatted.unit}
++									</span>
++								</span>{' '}
++								used
++							</>
++						) : 'Usage unavailable'
+ 					}
+ 					progress={usagePercent}
+ 					color="from-accent to-cyan-500"
+diff --git a/packages/ts-client/src/hooks/useNormalizedQuery.ts b/packages/ts-client/src/hooks/useNormalizedQuery.ts
+--- a/packages/ts-client/src/hooks/useNormalizedQuery.ts
++++ b/packages/ts-client/src/hooks/useNormalizedQuery.ts
+@@ -449,8 +449,39 @@
+ 		options.resourceType === "file" &&
+ 		!options.includeDescendants
+ 	) {
++		const cloudScope =
++			"Cloud" in options.pathScope ? options.pathScope.Cloud : null;
++		// Match SdPath::cloud_url's edge-slash handling without changing
++		// internal separators, case, backslashes or literal provider-key escapes.
++		const cloudDirectory = cloudScope?.path.replace(/^\/+|\/+$/g, "");
++
+ 		filtered = filtered.filter((resource: any) => {
+-			// Get the scope path (must be Physical)
++			if (cloudScope) {
++				const paths = [
++					resource.sd_path,
++					...(Array.isArray(resource.alternate_paths)
++						? resource.alternate_paths
++						: []),
++				];
++				return paths.some((path: any) => {
++					const cloud = path?.Cloud;
++					if (
++						!cloud ||
++						cloud.service !== cloudScope.service ||
++						cloud.identifier !== cloudScope.identifier ||
++						typeof cloud.path !== "string"
++					) {
++						return false;
++					}
++					const key = cloud.path.replace(/^\/+|\/+$/g, "");
++					if (!key) return false;
++					const separator = key.lastIndexOf("/");
++					const parent = separator === -1 ? "" : key.slice(0, separator);
++					return parent === cloudDirectory;
++				});
++			}
++
++			// Preserve the existing Physical path matching.
+ 			const scopeStr = (options.pathScope as any).Physical?.path;
+ 			if (!scopeStr) {
+ 				return false; // No Physical scope path
