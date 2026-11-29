@@ -1,0 +1,47 @@
+diff --git a/server/plugin/plg_backend_virtualfs/index.go b/server/plugin/plg_backend_virtualfs/index.go
+--- a/server/plugin/plg_backend_virtualfs/index.go
++++ b/server/plugin/plg_backend_virtualfs/index.go
+@@ -12,5 +12,6 @@ import (
+ 	"context"
+ 	"encoding/json"
++	"maps"
+ 	"strings"
+ 
+ 	"github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils"
+@@ -33,10 +34,12 @@
+ type VirtualFS struct {
+-	backends map[string]func() (IBackend, error)
+-	ctx      context.Context
++	backends         map[string]func() (IBackend, error)
++	ctx              context.Context
++	hasAliasingMount bool
+ }
+ 
+ func (this VirtualFS) Init(params map[string]string, app *App) (IBackend, error) {
++	hasDenylist := strings.TrimSpace(params["denylist"]) != ""
+ 	if specs := params["specs"]; specs != "" && this.backends == nil {
+ 		backends := map[string]func() (IBackend, error){}
+ 		for _, spec := range strings.Split(specs, "\n") {
+ 			s := strings.SplitN(spec, " ", 2)
+@@ -61,6 +64,11 @@ func (this VirtualFS) Init(params map[string]string, app *App) (IBackend, error) {
+ 						return nil, ErrConflict
+ 					}
++					// The SMB driver cannot resolve alternate names to a single policy path.
++					// A nested VFS could conceal an SMB mount from this check.
++					this.hasAliasingMount = this.hasAliasingMount ||
++						bid == "samba" || bid == "smb" || bid == "virtualfs"
+ 					backends[s[0]] = func() (IBackend, error) {
++						params := maps.Clone(params)
+ 						params["type"] = "virtualfs"
+ 						return utils.Wrap(bt,
+ 							withChroot(params["path"]),
+@@ -74,5 +82,9 @@ func (this VirtualFS) Init(params map[string]string, app *App) (IBackend, error) {
+ 		this.backends = backends
+ 	}
++	if hasDenylist && this.hasAliasingMount {
++		Log.Warning("plg_backend_virtualfs::init err=denylist_requires_canonical_paths")
++		return nil, ErrNotSupported
++	}
+ 	this.ctx = app.Context
+ 	if ConfigBackgroundTransfer() {
+ 		this.ctx = context.Background()
