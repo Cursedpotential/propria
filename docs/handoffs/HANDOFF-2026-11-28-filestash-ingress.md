@@ -85,3 +85,49 @@ On the deployed VPS, one authentic `Holdings` session listed exactly the three p
 Lane C replayed the canonical homepage in the real owner browser after the session key correction. The existing Logto session automatically landed at `/files/` without choosing storage or clicking Connect. All three production folders were visible after 2.2 seconds from navigation to the visible snapshot. The real salemnet folder listed entries, then the browser returned to the combined root.
 
 The pre-unification Filestash configuration and provider environment remain in the existing secret directory. Restore the pair and restart the existing service for a Filestash-only rollback. The broker release retains the individual authenticated read-only roots and exact version API.
+
+## Administrator recovery and one-image build
+
+The owner supplied the administrator credential and confirmed the existing Filestash app should use it. The stock
+application checks `auth.admin` against bcrypt. I replaced that field, preserved the file owner and mode, and verified
+the remaining JSON settings against the previous file. The original configuration is in the root-only
+`config.before-admin-20261129T044324483259Z.json` snapshot under the existing Filestash auth secret directory.
+
+Coolify returned an internal error without restarting the service. I restarted only the existing Filestash app container
+on ovh-app at 04:44:20 UTC. The actual admin session endpoint accepted the owner's password with HTTP 200. The resulting
+admin session loaded the settings with HTTP 200. A wrong password and unauthenticated settings each returned HTTP 403.
+Anonymous requests to the canonical `/admin` returned HTTP 302 to Logto. If rollback becomes necessary, restore only
+the previous `auth.admin` field from the protected snapshot and restart the same service.
+
+The existing VPS built `propria-filestash:8a85e85b-plugin-bundle-candidate` with image manifest
+`sha256:218e885f39e8c189bee081c799cd2e0b00391cb468c6d002e298f0bed466a266`. It adds native SQLite FTS5,
+OIDC and Proxy auth modules, S3 and SFTP gateways, IPFS, NFSv4, Syncthing, image and video handlers, and the Chat,
+Description, Favourite, PGP and Recent widgets. The same image contains the upstream DOCX and Office viewer archives.
+Its startup script installs those two archives into the application's existing plugin volume. It starts a single
+Filestash process. The established Logto proxy and the existing provider broker remain the authentication and storage
+paths for the live stock image.
+
+VPS image inspection verified 23 native plugin markers, the SQLite FTS5 marker, four vendor licenses, and no missing
+runtime libraries. Both viewer archives passed CRC and manifest checks. The DOCX archive exposes one registration and
+the Office archive exposes eleven. This is an image inspection result. The browser has yet to exercise those plugins.
+
+The image uses the pinned upstream Filestash source, checksum-pinned vendor packages, and recorded compatibility
+changes for the SDK, hooks and native linker. The alternate image processor and UI overrides can be enabled
+explicitly. The release should retain the standard preview and delete behavior. The gateway modules default off.
+Native SQLite FTS can be enabled through the vendor's search setting. Its automatic crawl and result behavior still
+need live acceptance. Shared Holdings search and version-pinned reads are owned by the TASK-69 coordinator.
+
+The full plugin set remains blocked by the vendor's native VFS archive, which imports the unpublished
+`filestash-enterprise/plugins/utils` package. The vendor workflow mail download returned 404. No supported NFS
+gateway package was available in the reviewed sources. The combined storage tree already running through the broker
+does not require those packages. [Vendor plugin inventory](https://www.filestash.app/docs/plugin/) ·
+[Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html)
+
+Lane C verified the credentials for the bucket-scoped B2 writer and both existing Google Drive write grants. Live
+browser and native MCP writes depend on its managed broker rollout. After rollout, use the actual owner session
+to verify a disposable create, edit, rename and delete on each named root, provider-side readback, and ungranted
+denial. Verify native filename and body search, open the exact shared Holdings result, and exercise the viewer and
+widgets after deployment of the candidate. Keep TASK-68 and TASK-69 open until the outstanding checks pass.
+
+The A2A CLI returned `TASK_STATE_COMPLETED` for reply task `01a22585-63d3-7f19-a928-d451a778b830` in
+coordination context `01a22542-26d9-7bea-a9e9-11d74fc73838`. The coordinator acknowledged the reply in TASK-69.
