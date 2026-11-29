@@ -24,6 +24,7 @@ patches=(
     "$lane_dir/0006-native-holdings-search.patch"
     "$lane_dir/0007-native-current-file-navigation.patch"
     "$lane_dir/0008-native-cloud-credentials.patch"
+    "$lane_dir/0009-native-cloud-cache-capacity.patch"
 )
 # Git reverses the whole ordered stream, including overlapping file changes.
 applied_count=${#patches[@]}
