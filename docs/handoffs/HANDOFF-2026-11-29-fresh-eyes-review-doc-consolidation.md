@@ -60,6 +60,26 @@ drawn from the four ledgers (IDs in brackets):
 13. No token, tailnet is the boundary vs authenticated worker boundary [WB-536]
 14. Does the Context_Files stop still apply [WB-663]
 
+**Answered by the owner 2026-11-29 12:02 EST (conflicts 1–6; his words verbatim are in Engram
+`conv_0vJmrj0toHs9M5QK5e0ic`; the lines below are Claude's reading):**
+
+1. A move in object storage is copy then hide. Hide does not delete; with no lifecycle rule the
+   hidden copy stays until he deletes it by hand. He is mostly fine with that and likes the
+   redundancy for now.
+2. Sorting comes first: dedupe and move everything into Drive before the platform. Whether adopted
+   packages can live on Drive depends on performance; he would like to leave object storage
+   entirely or nearly. The boundary is still to be discussed.
+3. Bounded scratch is allowed with a very short lifetime, not stored on the server (it once grew to
+   about 90 GB), and with an explicit, working cleanup.
+4. Processed files stay in their container. A file may be processed on its own, but it keeps its
+   links to its attachments and linked files; that is the point of the container. He did not say
+   they become independent. [AN-186 is wrong]
+5. When he explicitly says delete: confirm what will be deleted, then delete it. Not left for later.
+6. Not "junk". The scrambled folder is a corrupted, unusable folder, tracked as such in the catalog.
+   Be specific; he has no junk right now.
+
+Conflicts 7–14 are still open.
+
 Also unanswered: which Codex mistake he caught (he chose not to say).
 
 ## Objective
