@@ -513,3 +513,26 @@ same ID. Both truncated requests must fail before journal reservation or B2.
 The replay should return the prior verified result. The changed body should conflict
 without creating another provider version. See TASK-69 comment `c3e84a99`.
 [HTTP/1.1 message-body framing](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
+
+### Spool filesystem and process preflight
+
+The running managed broker was inspected on ovh-files. It runs as UID/GID
+`10001:10001`, uses a read-only root, has a 128 MiB memory limit, and has no writable
+bind, tmpfs, or spool quota configuration. Opening an anonymous file under its current
+`/tmp` returned `EROFS`. The Python supervisor has an API process and two rclone
+children. The new writer process is absent.
+
+A disposable 0700 directory on the existing host ext4 volume passed the actual Linux
+primitives as the same UID/GID. A private, anonymous 0600 file read back its test bytes,
+had link count zero, and left no directory entry. A separately opened process was denied
+the directory lease while it was held. The scratch directory was cleaned. The check
+measured 113.2 GiB available on that volume. Deployment still needs a dedicated writable
+directory with its exact device and inode, byte quota, and open-spool limit. The allocator
+must be constructed in the final writer process after the supervisor launches it. Repeat
+the check on the exact mounted directory and runtime identity before accepting the writer.
+
+Lane C's ASGI option can expose decoded body completion and disconnect events. The
+synchronous upload helper, spool handle, and cleanup must stay on their owning thread.
+The option remains in source review. No framework or quota was selected, no deployment
+was changed, and no provider or journal write ran. TASK-69 receipts `131c0108` and
+`923029bc`. [ASGI HTTP events](https://asgi.readthedocs.io/en/stable/specs/www.html)
