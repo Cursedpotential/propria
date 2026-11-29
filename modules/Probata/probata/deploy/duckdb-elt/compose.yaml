@@ -30,12 +30,15 @@ services:
       HOLDINGS_INDEX_PATH: ${HOLDINGS_INDEX_PATH:-}
       HOLDINGS_PROVIDER_BROKER_URL: ${HOLDINGS_PROVIDER_BROKER_URL:-}
       HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: ${HOLDINGS_PROVIDER_BROKER_TOKEN_FILE:-}
+      HOLDINGS_RESOLVER_BINDINGS_FILE: /app/holdings-resolver-bindings.json
       COPY_QUALITY_REGISTRY_FILE: ${HOLDINGS_COPY_QUALITY_REGISTRY_FILE:-}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
       - /data/probata/secrets/holdings/catalog:/run/secrets/holdings:ro
+      - /data/probata/config/holdings/resolver-bindings.json:/app/holdings-resolver-bindings.json:ro
+      - /data/probata/config/holdings-provider-broker/config.production.json:/app/provider-broker.json:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
