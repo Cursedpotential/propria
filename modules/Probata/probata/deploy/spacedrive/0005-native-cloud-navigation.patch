@@ -240,3 +240,30 @@ diff --git a/packages/interface/src/routes/explorer/context.tsx b/packages/inter
  			return {type: 'path', path};
  		} catch {
  			return null;
+diff --git a/packages/interface/src/components/QuickPreview/useOriginalUrl.ts b/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
+--- a/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
++++ b/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
+@@ -34,19 +34,19 @@
+ 	const wanted =
+ 		enabled &&
+ 		readyFor === fileKey &&
+-		physicalPath !== null &&
++		(physicalPath !== null || "Cloud" in file.sd_path) &&
+ 		(!!platform.convertFileSrc || !!platform.shareUrl);
+-	const fromDisk = file.is_local && !!platform.convertFileSrc;
++	const fromDisk = physicalPath !== null && file.is_local && !!platform.convertFileSrc;
+ 
+ 	const { data: stream } = useCoreQuery(
+ 		{ type: "files.stream_url", input: { path: file.sd_path } },
+ 		{ enabled: wanted && !fromDisk },
+ 	);
+ 
+-	if (!wanted || physicalPath === null) {
++	if (!wanted) {
+ 		return null;
+ 	}
+-	if (fromDisk && platform.convertFileSrc) {
++	if (fromDisk && physicalPath !== null && platform.convertFileSrc) {
+ 		return platform.convertFileSrc(physicalPath);
+ 	}
+ 	if (!stream) {
