@@ -536,3 +536,19 @@ synchronous upload helper, spool handle, and cleanup must stay on their owning t
 The option remains in source review. No framework or quota was selected, no deployment
 was changed, and no provider or journal write ran. TASK-69 receipts `131c0108` and
 `923029bc`. [ASGI HTTP events](https://asgi.readthedocs.io/en/stable/specs/www.html)
+
+### Upload worker cancellation boundary
+
+Lane C owns the source-only worker-local ASGI reader. One worker invocation owns the
+spool, synchronous journal/provider operation, and cleanup. The reader schedules at
+most one receive on the server loop and waits from the worker thread. It treats
+disconnect, timeout, or framing failure before terminal completion as an error. The
+request's admission slot remains held until the real worker exits.
+
+The existing B2 writer prepares the whole body before reservation and authorizes the
+provider effect at claim. After claim, a disconnect can leave a recorded attempt with an
+uncertain result. Acceptance must verify that the journal retains that attempt and that
+a replay does not create another provider effect. This is separate from the test that an
+incomplete body never reaches reservation. No parser selection or deployment was made.
+TASK-69 source review `12196cf9`.
+[Python cross-thread scheduling](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.run_coroutine_threadsafe)
