@@ -16,10 +16,10 @@ services:
       DATA_DIR: /var/lib/spacedrive
     stop_grace_period: 2m
     ports:
-      # The server uses this service's network namespace. RPC stays on loopback.
+      # The server shares the daemon namespace. Publish only its admin origin.
       - target: ${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
-        published: "${SPACEDRIVE_HTTP_PUBLISHED_PORT:?set the private proxy target port}"
-        host_ip: ${SPACEDRIVE_HTTP_BIND_IP:?set the private proxy bind address}
+        published: "${SPACEDRIVE_HTTP_PUBLISHED_PORT:?set the loopback native admin port}"
+        host_ip: "127.0.0.1"
         protocol: tcp
     volumes:
       - type: bind
@@ -61,6 +61,41 @@ services:
       timeout: 5s
       retries: 3
 
+  spacedrive-auth:
+    image: ${SPACEDRIVE_PROXY_IMAGE:?set the pinned oauth2-proxy v7.15.6 image reference}
+    restart: unless-stopped
+    command:
+      - --config=/run/secrets/spacedrive-oauth.cfg
+      - --authenticated-emails-file=/run/secrets/spacedrive-allowed-emails
+      - --http-address=0.0.0.0:${SPACEDRIVE_PROXY_HTTP_PORT:?set the internal owner proxy port}
+      - --upstream=http://spacedrive-daemon:${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
+      - --reverse-proxy=true
+      - --cookie-secure=true
+      - --insecure-oidc-allow-unverified-email=false
+      - --pass-basic-auth=true
+      - --prefer-email-to-user=true
+      - --skip-auth-strip-headers=true
+      - --pass-authorization-header=false
+      - --set-basic-auth=false
+      - --set-authorization-header=false
+    depends_on:
+      spacedrive-server:
+        condition: service_healthy
+    ports:
+      - target: ${SPACEDRIVE_PROXY_HTTP_PORT:?set the internal owner proxy port}
+        published: "${SPACEDRIVE_PROXY_PUBLISHED_PORT:?set the owner proxy host port}"
+        host_ip: ${SPACEDRIVE_PROXY_BIND_IP:?set the owner proxy host bind address}
+        protocol: tcp
+    secrets:
+      - source: spacedrive_oauth_config
+        target: spacedrive-oauth.cfg
+      - source: spacedrive_allowed_emails
+        target: spacedrive-allowed-emails
+
 secrets:
   spacedrive_auth:
     file: ${SPACEDRIVE_AUTH_FILE:?set the private native HTTP credential file}
+  spacedrive_oauth_config:
+    file: ${SPACEDRIVE_PROXY_CONFIG_FILE:?set the managed oauth2-proxy configuration file}
+  spacedrive_allowed_emails:
+    file: ${SPACEDRIVE_PROXY_ALLOWED_EMAILS_FILE:?set the managed owner email allowlist file}
