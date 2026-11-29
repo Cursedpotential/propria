@@ -702,3 +702,42 @@ with its existing writable unified preset. No profile was mounted or activated,
 and no Coolify deployment or restart was triggered. Owner browser and native MCP
 profile reads after cache expiry and restart, ungranted denial, writable native
 B2 behavior, and native VFS composition remain unverified.
+
+### Managed Filestash release and regression
+
+Coolify changed only the `filestash` image field on the existing service
+`rde5k1xdda3q5fb73o8r9if5` and verified the Compose readback. The existing
+service restarted once. The exact Linux amd64 image
+`sha256:f68540921d03fd2225c82f197ea01b0d58bfd265454a23ba733591e75475855e`
+started at `2026-11-29T09:04:33.916509356Z` from recipe commit
+`3844fbf0424633e791c8d08ebd9e04bec55eb754`. The canonical Compose now points
+to its versioned tag.
+
+The old image's preflight showed 152 saved bodies and working filename search
+but no body-only hits. The persisted configuration had SQLite search disabled.
+I restored the previously verified `features.search.enable` flag before the
+one restart. The existing four recursive roots, fourteen direct folder scopes,
+WebDAV writer, Logto proxy and administrator credentials were preserved. The
+private backup `config.before-native-b2-image-20261129T090416249098Z.json`
+holds the previous configuration.
+
+The existing Logto browser session reopened the owner root tree and its admin
+Storage settings. The VPS native Proxy flow issued a session with HTTP 303,
+listed all three roots with HTTP 200, denied an ordinary storage session admin
+access with HTTP 403, and denied missing and ungranted claims with HTTP 401.
+Anonymous canonical calls redirected to Logto with HTTP 302.
+
+The release retained 152 existing content-ready records (B2 18, salemnet 127,
+salemnma 7). Each root produced a real body-only and filename hit. Exact REST
+opens matched provider bytes at 180, 43 and 463 bytes respectively. Native MCP
+listed nine tools and all three roots, and its opens matched the same three
+digests. Separately, REST and native MCP each created, edited, opened, renamed
+and deleted a disposable file in every root. The provider broker confirmed
+bytes and path absence after cleanup on each run.
+
+The managed native read-only Backblaze profile remains inactive. Native
+Backblaze writes through the native driver and native VFS composition remain
+open. The existing unified owner tree continues through the writable broker.
+No rollback was needed. Image rollback uses the retained
+`propria-filestash:8a85e85b-plugins-06fefccf09b1` tag on the same Coolify
+service. The protected backup provides independent search-flag rollback.
