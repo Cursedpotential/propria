@@ -1002,6 +1002,7 @@ def configure_environment() -> coco.Environment:
             f"openai/{EMBEDDING_SETTINGS.model}",
             api_base=EMBEDDING_SETTINGS.base_url,
             api_key=os.environ["NVIDIA_API_KEY"],
+            extra_body={"input_type": EMBEDDING_SETTINGS.input_type("passage")},
         ),
     )
     configure_environment._done = True  # type: ignore[attr-defined]
