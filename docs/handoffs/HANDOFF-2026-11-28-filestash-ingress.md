@@ -265,3 +265,32 @@ disable discovery first and restore `compose.before-direct-fts-06fefccf09b1.b64`
 retained for recovery. The shared Holdings catalog and authoritative Tantivy lookup are served through the existing
 scoped Holdings APIs. Full recursive coverage still needs a measured provider inventory and a coordinated
 body-indexing plan under TASK-69.
+
+## Requested plugin inventory readback
+
+This reconciles the [requested release inventory](HANDOFF-2026-11-28-filestash-native-release-plan.md#3-build-and-configure-the-requested-plugin-set)
+against the live Filestash image. The authenticated `/about` and `/api/backend` both returned HTTP 200. A
+registration proves that a component is present in the image. The last column records active configurations
+and checks separately.
+
+| Requested component | Live registration or asset | Active use and acceptance |
+| --- | --- | --- |
+| Direct passthrough, local and admin authentication | `plg_authenticate_passthrough`, `plg_authenticate_local`, `plg_authenticate_admin` | The existing Holdings preset uses Direct passthrough under its dedicated Logto proxy. Owner admin sign-in and settings passed. Local and admin storage-auth presets have no acceptance receipt. |
+| Native OIDC and Proxy authentication | `plg_authenticate_openid`, `plg_authenticate_proxy` | Both compile and register. The active owner route uses the existing dedicated Logto proxy. Native middleware identity flow and admin SSO remain unverified. |
+| Backblaze, Drive, S3 and WebDAV | `backblaze`, `gdrive`, `s3`, `webdav` in the driver registry | The owner WebDAV preset points to the existing scoped broker. Actual B2 and both Drive reads and writes passed. The native B2 v4 patch has separate source-only provider evidence. Direct use of these Filestash B2, Drive and S3 drivers remains separate acceptance. |
+| Git, Samba, local, NFS, PostgreSQL, DAV and temporary storage | `git`, `samba`, `local`, `nfs`, `psql`, `caldav`, `carddav`, `tmp` | Driver registrations verified. The managed Holdings preset selects WebDAV. The other drivers and legacy mount parity need scoped end-to-end checks. |
+| NFSv4, Syncthing and IPFS | `nfs4`, `syncthing`, `ipfs`; `plg_handler_syncthing` | Registration verified. No accepted native source/session exercise is recorded. |
+| Native VFS | Absent from both live lists | Published VFS ZIP imports the unavailable `github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils` package. An entitled compatible source or build is outstanding. |
+| Filename and SQLite FTS | `plg_search_stateless`, `plg_search_sqlitefts` | Single search registration provides both. Unified-root filename and body-only hits passed on all three sources. SQLite coverage is measured by scheduled folder. The sample search implementation is reference code. |
+| Semantic search and OCR | No live registration in this release | Vendor catalog lists `plg_search_semantic` without a pinned public package link. The reviewed inventory supplied no exact OCR package or runtime for this build. |
+| CodeMirror and WOPI | `plg_editor_codemirror`, `plg_editor_wopi` | Registrations verified. Dedicated CodeMirror editing acceptance and a configured WOPI renderer and round-trip remain open. |
+| DOCXJS and native Office | Dynamic `propria_application_docx` and `propria_application_office`; native `plg_application_office` | Both archives are loaded. An existing DOCX returned the viewer page and exact source size with required headers. Visible rendering and Office format coverage remain open. |
+| Image thumbnailing, image transcoding and video | `plg_image_c`, `plg_image_golang`, `plg_image_bimg`, `plg_image_light`, `plg_image_transcode`, `plg_video_thumbnail`, `plg_video_transcoder` | All are present. Format-specific live renders remain pending. The alternate light processor has a separate opt-in configuration. |
+| Console, Recent, Favourite, Description, Chat and PGP | `plg_widget_console`, `plg_widget_recent`, `plg_widget_favourite`, `plg_widget_description`, `plg_widget_chat`, `plg_widget_pgp` | Native registrations verified. Widget visibility and behavior in the owner's browser remain pending. |
+| Native MCP, site and SQLite metadata | `plg_handler_mcp`, `plg_handler_site`, `plg_metadata_sqlite` | Native MCP is enabled. Its owner session passed browse, exact reads and all requested writes on the VPS. Off-host Logto client acceptance and independent site/metadata operation checks remain open. |
+| SFTP and S3 gateways | `plg_gateway_sftp`, `plg_gateway_s3` | Native modules register. Gateway bindings and their functional checks are outside the active Holdings preset. |
+| NFS gateway | No deployed `plg_gateway_nfs` | Vendor catalog names the gateway and provides no downloadable artifact for this pin. The NFS/NFSv4 client drivers above are separately present. |
+| Download and delete overrides | `plg_override_download`, `plg_override_actiondelete` | Registered modules, with explicit opt-in. Current service uses standard preview and provider delete behavior. |
+| Workflow Mail | Absent | Previously reviewed vendor archive returned HTTP 404. |
+
+[Vendor plugin catalog](https://www.filestash.app/docs/plugin/) · [Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html)
