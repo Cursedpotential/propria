@@ -156,6 +156,15 @@ class DriveRoot:
             for row in self._children(self._resolve(directory))
         ]
 
+    def lookup_path(self, path):
+        if not path:
+            raise AccessError("not_found")
+        item = self._match(self._resolve(path[:-1]), path[-1])
+        current = self.current(item["id"])
+        if current["relative_path"] != list(path):
+            raise AccessError("unavailable")
+        return current
+
     def open(self, occurrence, path, byte_range):
         file = self.current(occurrence.native_id)
         if file["relative_path"] != list(path) or file["version"] != occurrence.version:

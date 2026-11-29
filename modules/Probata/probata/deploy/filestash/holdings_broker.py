@@ -115,6 +115,21 @@ class ProviderBroker:
         ) else "changed"
         return current
 
+    def lookup_current(self, payload):
+        root = _root(payload)
+        binding = self.bindings.get(root)
+        if binding is None:
+            raise AccessError("not_found")
+        locator = payload.get("locator")
+        path = _relative_locator(binding["locator_prefix"], locator)
+        provider = self._provider(root)
+        if root.provider == "b2":
+            return provider.current(locator)
+        current = provider.lookup_path(path)
+        current.pop("relative_path")
+        current["locator"] = locator
+        return current
+
     def read(self, payload):
         ref = payload.get("occurrence")
         if not isinstance(ref, dict):
@@ -172,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         if not hmac.compare_digest(provided.encode(), self.server.authorization):
             self._json(401, {"code": "auth_required"})
             return
-        if self.path not in ("/browse", "/read", "/resolve-current"):
+        if self.path not in ("/browse", "/read", "/resolve-current", "/lookup-current"):
             self._json(404, {"code": "not_found"})
             return
         try:
@@ -187,6 +202,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/resolve-current":
                 self._json(200, self.server.broker.resolve_current(payload))
+                return
+            if self.path == "/lookup-current":
+                self._json(200, self.server.broker.lookup_current(payload))
                 return
             version, content_range, body = self.server.broker.read(payload)
             verification = (
