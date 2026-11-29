@@ -1,7 +1,7 @@
 # Filestash Logto cutover and storage API verification
 
-**Current release, November 29.** The existing managed app uses the single corrected plugin image and the owner
-write preset. See the last section for live acceptance and the remaining native plugin and catalog work.
+**Current release, November 29.** The existing managed app uses one plugin image with owner writes and active
+SQLite body search in one verified B2 folder. See the last sections for live acceptance and remaining work.
 
 ## DEAD
 
@@ -180,6 +180,35 @@ storage connection. The live image deployment and the writable preset are indepe
 Native VFS remains unavailable because the vendor ZIP imports
 `github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils`, which was absent from the public sources.
 The reviewed workflow mail download returns 404. The linked NFS gateway package remains unavailable. The live OIDC and
-Proxy module inventory is distinct from the existing working owner-only Logto proxy flow. Native SQLite FTS is
-installed. Its automatic crawler has not been enabled and a live body-only search remains outstanding.
-Owner browser visual review and rendering real Office files remain unverified. TASK-68 and TASK-69 remain open.
+Proxy module inventory is distinct from the existing working owner-only Logto proxy flow. The initial corrected
+image kept native SQLite discovery inactive. Owner browser visual review and rendering real Office files remain
+unverified. The unified B2 connection is brokered through its S3-compatible connector. The dedicated Filestash
+Backblaze connector is registered and still needs direct runtime acceptance. TASK-68 and TASK-69 remain open.
+
+## Scoped full-text search release
+
+The managed Filestash service runs image
+`sha256:1212384a4c8fb8c0f9c9c6a743912f889907408098b9a5912cf6ec3a9f3cff13`. Coolify returned HTTP 200 and
+the exact changed source Compose. The existing app was running that image after the persistence test restart
+at 05:26:32 UTC. The owner sign-in and settings passed during scoped activation. The dedicated Logto route
+and writable preset were used by this same managed service.
+
+Filestash's one search registration keeps the upstream filename engine. It also queries native SQLite for
+body matches inside the configured folder and deduplicates by file path. Only paths inside that folder are
+passed to the SQLite crawler or native indexing workflow. JSON uses the existing text converter. The managed
+configuration selects one measured B2 folder with exactly one existing file and zero child directories.
+The shared Holdings Tantivy search and provider-version resolver continue through the existing scoped APIs.
+
+The original file's body-only term returned the real matching file. The term was absent from its filename.
+The REST open matched the original provider SHA-256. The exact filename search passed both inside and outside
+the configured folder. Read-only SQLite inspection found one content-ready row and zero outside-scope rows.
+After a Coolify restart, the body-only request matched on its first attempt before any in-scope browse. The
+persisted row count and exact open matched again. On that final image, browser API and native MCP separately
+passed create, edit, read, rename, delete and cleanup for all three actual provider roots.
+
+To disable scoped body discovery while preserving the current writer preset, restore only the previous search
+settings from `config.before-scoped-fts-20261129T052436905022Z.json` in the protected Filestash config backup
+directory and restart the existing app. To roll back the image, restore the saved source from
+`compose.before-scoped-fts-1212384a4c8f.b64`. Revert the settings first if changing to an image with different
+crawler behavior. The native VFS vendor dependency, other unavailable plugins, owner visual acceptance, and
+durable write-to-catalog reconciliation remain open.

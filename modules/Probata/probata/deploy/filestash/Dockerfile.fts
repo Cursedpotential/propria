@@ -10,6 +10,123 @@ RUN git init -q && \
     git fetch --depth 1 https://github.com/mickael-kerjean/filestash.git "$FILESTASH_REVISION" && \
     git checkout -q --detach FETCH_HEAD && \
     test "$(git rev-parse HEAD)" = "$FILESTASH_REVISION"
+# Compose the two native search engines through Filestash's single search hook.
+COPY <<'EOF' /src/server/plugin/plg_search_sqlitefts/index.go
+package plg_search_sqlitefts
+
+import (
+	"path"
+	"strings"
+	"time"
+
+	. "github.com/mickael-kerjean/filestash/server/common"
+	"github.com/mickael-kerjean/filestash/server/pkg/core"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/config"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/crawler"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/workflow"
+)
+
+func init() {
+	Hooks.Register.Onload(register)
+}
+
+func register() {
+	root := Config.Get("features.search.content_root").Schema(func(f *FormElement) *FormElement {
+		if f == nil {
+			f = &FormElement{}
+		}
+		f.Name = "content_root"
+		f.Type = "text"
+		f.Description = "Folder to include in full-text indexing. Use an absolute Filestash path."
+		return f
+	}).String()
+	filename := Hooks.Get.SearchEngine()
+	if !config.SEARCH_ENABLE() || !path.IsAbs(root) || filename == nil {
+		return
+	}
+	root = path.Clean(root)
+	contains := func(candidate string) bool {
+		if !path.IsAbs(candidate) {
+			return false
+		}
+		candidate = path.Clean(candidate)
+		return root == "/" || candidate == root || strings.HasPrefix(candidate, root+"/")
+	}
+
+	daemon := crawler.NewDaemon(true)
+	Hooks.Register.SearchEngine(scopedSearch{
+		filename: filename, content: SearchEngine{Daemon: &daemon}, contains: contains,
+	})
+	Hooks.Register.AuthorisationMiddleware(crawler.FileHook{
+		Daemon: scopedIndexer{IndexerOp: &daemon, contains: contains},
+	})
+	Hooks.Register.WorkflowAction(workflow.StepIndexer{Daemon: &daemon, ContainsPath: contains})
+	for i := 0; i < config.SEARCH_PROCESS_PAR(); i++ {
+		go func() {
+			for {
+				current := daemon.NextCrawler()
+				if current == nil {
+					time.Sleep(5 * time.Second)
+					continue
+				}
+				current.Run()
+			}
+		}()
+	}
+}
+
+type scopedSearch struct {
+	filename core.ISearch
+	content SearchEngine
+	contains func(string) bool
+}
+
+func (s scopedSearch) Query(app App, directory, keyword string) ([]IFile, error) {
+	hits, err := s.filename.Query(app, directory, keyword)
+	if err != nil || !s.contains(directory) {
+		return hits, err
+	}
+	content, err := s.content.Query(app, directory, keyword)
+	if err != nil {
+		return hits, nil
+	}
+	seen := make(map[string]bool, len(hits))
+	for _, file := range hits {
+		seen[path.Clean(file.Path())] = true
+	}
+	for _, file := range content {
+		key := path.Clean(file.Path())
+		if s.contains(key) && !seen[key] {
+			hits = append(hits, file)
+			seen[key] = true
+		}
+	}
+	return hits, nil
+}
+
+type scopedIndexer struct {
+	crawler.IndexerOp
+	contains func(string) bool
+}
+
+func (s scopedIndexer) HintLs(app *App, directory string) {
+	if s.contains(directory) {
+		s.IndexerOp.HintLs(app, directory)
+	}
+}
+
+func (s scopedIndexer) HintRm(app *App, target string) {
+	if s.contains(target) {
+		s.IndexerOp.HintRm(app, target)
+	}
+}
+
+func (s scopedIndexer) HintFile(app *App, target string) {
+	if s.contains(target) {
+		s.IndexerOp.HintFile(app, target)
+	}
+}
+EOF
 ADD --checksum=sha256:236368f2805698e587e56b153bb6e490142ca0a54322cffbe03bff830ea2d4fe https://downloads.filestash.app/latest/plugins/plg_authenticate_openid.zip /tmp/vendor/openid.zip
 ADD --checksum=sha256:df45c8b49218e2185fb8485e39c2999082d66018ba74af05ea5f0046981713b2 https://downloads.filestash.app/latest/plugins/plg_authenticate_proxy.zip /tmp/vendor/proxy.zip
 ADD --checksum=sha256:2412eaee15ec18e4290b80bb4cc60e570e59acda77c1c03cb5f5fe87cd57d4a8 https://downloads.filestash.app/latest/plugins/plg_gateway_sftp.zip /tmp/vendor/sftp.zip
@@ -41,8 +158,11 @@ RUN set -eu; \
         server/plugin/plg_widget_chat/handler.go; \
     sed -i 's/\[\]DirectoryUser{}/[]core.DirectoryUser{}/g' \
         server/plugin/plg_widget_chat/handler.go; \
-    sed -i '/enabled := config.SEARCH_ENABLE()/a\	if !enabled { return }' \
-        server/plugin/plg_search_sqlitefts/index.go; \
+    sed -i '/Daemon SearchDaemon/a\    ContainsPath func(string) bool' server/plugin/plg_search_sqlitefts/workflow/index.go; \
+    sed -i '/crwlr, err := this.Daemon.GetCrawler(app, true)/i\    if this.ContainsPath != nil && !this.ContainsPath(path) { return input, ErrNotAuthorized }' \
+        server/plugin/plg_search_sqlitefts/workflow/index.go; \
+    sed -i 's/case "text\/plain":/case "text\/plain", "application\/json":/' \
+        server/plugin/plg_search_sqlitefts/converter/index.go; \
     sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.download").Bool() { Hooks.Register.Static(STATIC, "assets") } })' \
         server/plugin/plg_override_download/index.go; \
     sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.action_delete").Bool() { Hooks.Register.StaticPatch(PATCH) } })' \
@@ -65,7 +185,9 @@ RUN set -eu; \
     sed -i 's/-lm -lpthread -L.\/deps/-lm -lc -lpthread -L.\/deps/' \
         server/plugin/plg_image_light/lib_transcode_linux_amd64.go; \
     gofmt -w server/plugin/index.go server/plugin/plg_handler_syncthing/index.go \
-        server/plugin/plg_search_sqlitefts/index.go server/plugin/plg_widget_chat/handler.go \
+        server/plugin/plg_search_sqlitefts/index.go server/plugin/plg_search_sqlitefts/workflow/index.go \
+        server/plugin/plg_search_sqlitefts/converter/index.go \
+        server/plugin/plg_widget_chat/handler.go \
         server/plugin/plg_override_download/index.go server/plugin/plg_override_actiondelete/index.go \
         server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
         server/pkg/sdk/index.go server/pkg/sdk/utils.go

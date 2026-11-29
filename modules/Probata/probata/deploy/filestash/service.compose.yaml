@@ -1,6 +1,6 @@
 services:
   filestash:
-    image: propria-filestash:8a85e85b-plugins-3e9a7d6cb66e
+    image: propria-filestash:8a85e85b-plugins-1212384a4c8f
     pull_policy: never
     restart: unless-stopped
     volumes:
