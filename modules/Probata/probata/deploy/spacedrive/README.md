@@ -30,7 +30,7 @@ The VPS stock rclone v1.60.1 left an incomplete file at the final filename after
 
 ## Native providers
 
-Run `bash build.sh /path/to/isolated/pinned/upstream-checkout` on the devbox with the upstream Rust and Linux build prerequisites. It applies the Drive OAuth and cloud-volume retention patches and builds the daemon and CLI with upstream's locked Linux nightly build command. The archived nightly checksums apply to the unpatched binaries. The source build reports its own hashes.
+Run `bash build.sh /path/to/isolated/pinned/upstream-checkout` on the devbox with the upstream Rust and Linux prerequisites, Node.js with `npx`, and the pinned Bun (`1.3.4`) directly on `PATH`. The recipe applies the Drive OAuth and cloud-volume retention patches, installs the locked JavaScript workspace, and builds `sd-cli`, `sd-daemon`, and `sd-server` for Linux x86-64. The upstream server build compiles `apps/web` and embeds it into `sd-server`. The recipe prints SHA-256 hashes for all three source-built binaries. The archived nightly hashes apply to the original, unpatched binaries.
 
 Persistent Drive attachments now take the refresh token and OAuth client credentials. The shared backend selects refresh mode for older saved records that also contain an access token. The access-token-only backend mode remains usable for ephemeral callers. Restore uses the originally saved root, including the default-root case, so the display identifier `root` does not become a folder selector. Native acceptance requires a live attach, default and explicit roots, list/range read and daemon restart with the managed provider credentials.
 
