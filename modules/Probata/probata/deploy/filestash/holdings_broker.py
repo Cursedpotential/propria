@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 from direct_providers import B2Root, DriveRoot
-from provider_credentials import credential, dav_login_key
+from provider_credentials import credential
 
 from holdings_access import (
     AccessError,
@@ -63,7 +63,6 @@ class ProviderBroker:
         if (
             not self.bindings or len(self.bindings) != len(config["roots"])
             or any(root.provider not in {"b2", "gdrive"} for root in self.bindings)
-            or len({dav_login_key(item) for item in self.bindings.values()}) != len(self.bindings)
         ):
             raise ValueError("Invalid root bindings")
         self.secrets_dir = secrets_dir

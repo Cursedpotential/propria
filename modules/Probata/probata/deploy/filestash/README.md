@@ -1,66 +1,54 @@
 # Holdings Filestash access
 
-Filestash uses the private Holdings provider broker for storage. The broker
-registers a prefix-scoped Backblaze application key and a Google Drive
-service account shared as a reader on one registered native folder. The
-provider registry is managed separately from credentials and uses the same
-`(provider, account, root)` scope as the Holdings catalog.
+One Holdings storage deployment reads and writes Backblaze B2, the two Google
+Drives (salemnet, salemnma) and the two local folders (Desktop share, Probata
+exchange). Owner ruling 2026-11-29 (Engram `conv_0vJmrj0toHs9M5QK5e0ic`): the
+only separation is between tool servers. Agents use the read tool server by
+default and must deliberately switch to the read-write tool server to save,
+rename, move or delete. There are no further guards, journals or receipts.
 
-## Private runtime
+## What runs
 
-Build from [Dockerfile.broker](Dockerfile.broker). The service runs its
-native JSON/media API on port 8314 and its rclone WebDAV protocol adapter
-on port 8315. Configure both listeners on private addresses reachable by
-their managed callers. Set `HOLDINGS_PROVIDER_CONFIG` to the mounted root
-registry and `HOLDINGS_PROVIDER_SECRET_DIR` to the read-only mount for
-`b2-native.json`, `gdrive-native.json` and `filestash-dav-users.json`. Keep
-the API service bearer in the separate file configured by
-`HOLDINGS_PROVIDER_BROKER_TOKEN_FILE`. The repository example specifies
-the required fields. Production must supply the native Google folder ID.
+The `holdings-provider-broker` service in
+[../duckdb-elt/compose.yaml](../duckdb-elt/compose.yaml) is built from
+[Dockerfile.broker](Dockerfile.broker). [run_broker.py](run_broker.py) starts:
 
-Each Filestash storage connection receives its own managed WebDAV login.
-The adapter maps that login to exactly one provider root and starts the
-provider with read-only permissions. Configure the storage connections
-from Filestash's trusted user session. Keep the WebDAV passwords and
-provider credentials in the managed services.
+- `holdings_broker.py` — the native JSON/media API on port 8314, used by the
+  ELT catalog for Holdings browse and exact-version reads.
+- one writable `rclone serve webdav` on `127.0.0.1:8330`. Its auth proxy,
+  [provider_dav_auth.py](provider_dav_auth.py), accepts the single Filestash
+  login and returns an rclone Combine tree of the configured cloud mounts plus
+  the two local folders.
+- `holdings-local-dav` ([localdav/](localdav/)) on `HOLDINGS_DAV_ADDR` (port
+  `HOLDINGS_DAV_PORT`, default 8316). It serves the two local folders itself
+  and forwards every other path to the rclone tree.
 
-For additional roots, give each registry entry a unique `dav_login`
-matching an entry in `filestash-dav-users.json`. Set `credential_file`
-to the exact mounted JSON filename for that root. If a B2 catalog account
-is an alias, set `bucket` to the physical bucket name. A bucket-root
-binding uses an empty `locator_prefix` and a bucket-scoped key with only
-`listFiles` and `readFiles`. Drive supports a scoped service account or a
-separate `authorized_user` credential with Google’s `drive.readonly` scope.
-Bind the OAuth credential to the verified native Drive root folder ID.
+Filestash's one `Holdings` WebDAV connection points at that port.
 
-The owner-facing Filestash connection can use one unified WebDAV login.
-In the private registry, set `unified.dav_login` to the dedicated login
-and list `unified.mounts` with each folder `label` and its exact
-`provider`, `account` and `root`. The broker's rclone Combine backend
-joins those scoped roots into a read-only tree. Filestash uses one Direct
-passthrough preset behind the owner-only Logto proxy. Native MCP uses that
-same Filestash session and tree.
+## Server-side files
 
-## Search, browse and exact opens
+- Config: `/data/probata/config/holdings-provider-broker/holdings.json`,
+  mounted at `/app/provider-broker.json` in both the broker and the ELT.
+  `roots` lists every provider root with its read credential for the native
+  API. `unified.mounts` lists each Filestash folder `label`, its
+  `provider`/`account`/`root` and the `credential_file` the WebDAV tree uses.
+  `unified.dav_login` names the entry in `filestash-dav-users.json`.
+  `unified.include_local_mounts` and `unified.local_mount_fingerprints`
+  enable the two local folders.
+- Credentials: the directory `/data/probata/secrets/holdings/provider`,
+  mounted at `/run/secrets/provider`. It holds the provider credential files
+  named in the config, `filestash-dav-users.json` and `desktop-smb.json`.
 
-- `POST /browse` accepts `provider`, `account`, `root` and optional
-  `directory` path segments. It lists the registered provider directory.
-- `POST /read` accepts the catalog-resolved `occurrence`, `offset` and
-  `length`. It returns HTTP 206 with `Content-Range`,
-  `X-Holdings-Source-Version` and `X-Holdings-Source-Verification`.
-- B2 requests use the native immutable file ID and validate the provider's
-  response key and ID. Drive resolves the current path through the
-  registered native folder, denies duplicate names, checks the exact file
-  ID and head revision, and opens that revision directly in Google Drive.
-  Unavailable or stale versions fail closed.
-- WebDAV provides the Filestash folder browser with read-only current file
-  access. Holdings search and exact revision opens use the catalog and
-  native media API. Keep raw Filestash MCP private and expose the curated
-  Holdings tools on the existing virtual server.
+## Tool servers
 
-The supported Filestash base is the stock AGPL build. Use the approved
-managed sign-in route and keep provider login out of the browser. Verify
-actual sign-in, both direct provider roots, search-to-exact-file readback,
-ranges and denied operations after the managed cutover.
+- **Read (default):** the private ContextForge `Holdings` virtual server —
+  catalog search, metadata, copies, history, duplicates, migration preview,
+  browse, ranged read and job status. It has no write tools.
+- **Read-write (deliberate switch):** Filestash's native MCP at
+  `filestash.int.mitechconsult.com`, using the owner's Filestash session over
+  the same tree. It adds save, rename/move and delete.
 
-[rclone WebDAV](https://rclone.org/commands/rclone_serve_webdav/) · [B2 download by file ID](https://www.backblaze.com/apidocs/b2-download-file-by-id) · [Drive revision access](https://developers.google.com/workspace/drive/api/guides/manage-revisions)
+When the owner explicitly asks for a deletion, confirm what will be deleted,
+then delete it.
+
+[rclone WebDAV](https://rclone.org/commands/rclone_serve_webdav/) · [rclone Combine](https://rclone.org/combine/)

@@ -27,7 +27,3 @@ def credential(secrets_dir, binding):
         elif value.get("type") != "service_account":
             raise ValueError("Unsupported Drive credential type")
     return value
-
-
-def dav_login_key(binding):
-    return binding.get("dav_login", binding["provider"])
