@@ -128,3 +128,33 @@ Protected packet `task66-census-mixed-preflight-20261129T105102278753Z` sealed t
 TASK-69 ran the existing catalog writer in `task69-html-census-register-20261129T105340552917Z`. DuckLake advanced from snapshot 11 to 12. It inserted twelve observations, preserved all 1,052 prior rows, and matched all twelve on replay with zero inserts. Lane A added twelve bodies using the existing exclusive Tantivy projection in `task66-census-html-project-20261129T105607885710Z`. The replay wrote zero and all prior indexed identities and body hashes matched.
 
 The first acceptance invocation used a search page size of 200, above the deployed HTTP maximum of 100. Read-only rerun `task66-census-html-live-verify-20261129T105746176170Z` used 100 and rehashed every stored body against its protected receipt. The owner gateway and the named Workbench backend found all twelve using body-only search. All twelve Workbench hit references returned their exact original ranges and matched the complete sealed SHA-256. Fixture search omitted every result and fixture exact reads returned 404. Authenticated ungranted search and read returned 403, and anonymous search and read returned 401. The fresh index check matched generation `fc3ac951f586e077b79def75a2025f3aced7dfdf4bf4bb0ebac2f065cccb4331` with 1,064 distinct documents and 60 bodies, including two fixture bodies. The 58 production bodies are 20 on Salem-data, 27 on Salemnet, and 11 on Salemnma. The ELT stayed online and the exclusive slot was released.
+
+TASK-69 independently replayed one repaired HTML hit through the named owner backend and matched its SHA-256 across 20,633 exact original bytes. The live Workbench tailnet HTTPS caller with no Holdings grant received 403 for both search and exact read. Canonical HTTPS redirected the unsigned caller to sign-in for both requests. TASK-69 separately matched 1,052 prior index fingerprints and twelve new documents.
+
+## Terminal native provider census
+
+Protected run `task66-provider-census-20261129T105922020722Z` reaches the terminal cursor for all three approved read-only roots. The census resumed four checkpoints in order, starting at `task66-provider-census-20261129T104510157361Z`. It follows live provider listings during that window. An independent VPS receipt reopened all four checkpoints, matched their root-scope fingerprints and monotonic counts, reconciled format totals, checked both Drive native ID sets and verified the B2 null cursor and both empty Drive queues. The final checkpoint was written at 11:09:18 UTC. It reported 4,902,528,085,591 bytes in listing metadata.
+
+| Root | Current files listed | Downloadable native version in listing | Traversal complete | Production bodies in shared Tantivy |
+| --- | ---: | ---: | --- | ---: |
+| `salem-data` | 1,070,870 | 1,070,870 | 690 B2 pages, null next cursor | 20 |
+| `salemnet` | 138,381 | 136,835 | 10,546 Drive folders, empty queue | 27 |
+| `salemnma` | 1,579 | 1,573 | 8 Drive folders, empty queue | 11 |
+| **Total** | **1,210,830** | **1,209,278** | **All three roots terminal** | **58** |
+
+The B2 listing includes fourteen objects under operational or fixture prefixes. The body batch excluded them. The Drive listings include 1,546 Salemnet and six Salemnma Google-native items without a downloadable binary revision. The Drive traversal counted 1,604 Salemnet and 70 Salemnma items with same-name siblings by native identity. The source-version figures above come from listing metadata. Exact byte opens and extraction were tested separately on the admitted batch.
+
+| Metadata format class | Salem-data | Salemnet | Salemnma |
+| --- | ---: | ---: | ---: |
+| UTF-8 candidate | 251,536 | 36,300 | 9 |
+| HTML | 9,621 | 5,734 | 0 |
+| PDF | 2,591 | 1,206 | 0 |
+| Office | 2,681 | 570 | 0 |
+| Image | 318,217 | 38,320 | 1,530 |
+| Audio or video | 18,565 | 6,550 | 4 |
+| Archive | 6,479 | 1,386 | 3 |
+| Other | 461,180 | 48,315 | 33 |
+
+The final pass kept the same B2 continuation and requested up to 10,000 results per page. Three retryable page attempts recovered. Salemnet batched up to twelve already-discovered parent IDs per request and validated each returned child's parent before admitting it. That pass completed 9,914 folders in 971 API pages, rejected incomplete responses, and kept the separate Salemnma root binding. [Backblaze list file names](https://www.backblaze.com/apidocs/b2-list-file-names) · [Google Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
+
+The census and twelve-file acceptance are complete. TASK-66 remains open for production body indexing. The counts establish the scale of the remaining work. Filename suffixes are format candidates and native version presence is metadata. Eligibility for the remaining files still needs format validation, extraction and a current exact-version read. The existing coordinator-owned catalog and Tantivy writer sequence remains the publication path. [TASK-66](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-66) · [TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69) · [Engram handoff](https://mcp.getengram.app/api/v1/conversations/conv_BmpZz3CGClaY3MkCLKuJW)
