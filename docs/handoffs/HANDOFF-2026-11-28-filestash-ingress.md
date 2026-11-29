@@ -567,3 +567,26 @@ app. The high-water mark supplies flow control. The app's event limit needs inde
 validation with real large ordinary and TUS writes. No parser or live writer was selected
 for this review. TASK-69 comment `cf651b3a`.
 [Pinned Uvicorn h11 source](https://github.com/encode/uvicorn/blob/0.54.0/uvicorn/protocols/http/h11_impl.py)
+
+## Existing Logto passthrough and stock admin boundary
+
+A fresh VPS request exercised the current `Holdings` WebDAV preset with identity-provider
+type `passthrough`. Filestash issued the session and returned the three-root tree with
+HTTP 200. Through the canonical ingress, anonymous requests to `/admin` and the file
+listing both redirected to Logto. The ordinary authenticated storage session received
+HTTP 403 from protected admin configuration. These checks exercised the existing route
+and session boundary. The earlier owner-browser sign-in and admin password receipt still
+describe the respective user journeys on this image.
+
+Both vendor middleware archive SHA-256 values matched the recipe. The Proxy module makes
+the matched request headers available as storage authentication attributes. Any move to
+that module requires the existing owner-only proxy to supply and sanitize the chosen
+identity header; its prefix filter alone does not authenticate a request. The OIDC
+callback is a storage login path. It decodes ID-token payload attributes and logs the
+attribute map in its debug path, so its logged claims and token handling require review
+before using it as the identity authority for native mount rules. Stock `/admin/api`
+instead issues and checks a separate admin session encrypted under the admin key, after
+comparing the configured bcrypt admin password. Neither storage middleware implements
+native admin SSO on the exact pin. The verified existing Logto/passthrough flow remains
+deployed. Identity-driven native VFS mounts still require the vendor VFS dependency.
+[Filestash authentication guide](https://www.filestash.app/docs/guide/authentication.html)

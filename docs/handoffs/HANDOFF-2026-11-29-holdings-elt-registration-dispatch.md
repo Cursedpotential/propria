@@ -81,3 +81,35 @@ Holdings operation and publication descriptors unset. The reservation is recorde
 TASK-69 comment `1dbbc655`. It holds the slot idle for the exact verified set. TASK-69
 retains registration in the existing operational catalog, followed by Lane A's exclusive
 projection and verifier. No import, projection, provider write, or managed restart occurred.
+
+## Eight-file measured batch complete
+
+Lane A measured one existing folder per root. The sampled direct-file and bounded-text
+counts were 19/14 for B2 salem-data, 63/8 for Drive salemnet, and 498/5 for Drive
+salemnma. There was one previously registered file per root, one stale candidate in
+salemnma, and zero provider-read or text-decoding failures in the selected batch.
+The source receipt is `task66-measured-next-20261129T075850379048Z-1406`.
+
+The existing devbox writer registered exactly eight observations in run
+`task69-measured3-register-20261129T080233520438Z`, moving DuckLake from snapshot 6 to 7.
+The prior 1,012 rows matched their pre-write fingerprint, and exact replay inserted zero
+and matched all eight. Lane A projected all eight bodies through the existing Tantivy
+writer in `task66-next-body-publish-20261129T080306546014Z-1525`. Projection replay wrote
+zero. The fresh index reopen confirmed 1,020 distinct identities, 16 searchable bodies
+(14 production and two fixtures), and preservation of every prior identity and body hash.
+The active generation is
+`ebe1d386a0f6b155fea54bf198ac0d0ceaaa4152c256bfc1aeab18ab3d23fbdf`.
+
+| Scope | New exact owner body hits and opens | Bytes matched by SHA-256 |
+| --- | ---: | ---: |
+| B2 salem-data | 3 | 2,298 |
+| Google Drive salemnet | 3 | 28,349 |
+| Google Drive salemnma | 2 | 19,638 |
+
+The live owner body-only searches returned the exact new versions. Each
+Workbench open matched its immutable provider ID, version, whole-byte length, and SHA-256.
+For every file, fixture reads returned 404, authenticated ungranted search and read returned
+403, and anonymous search and read returned 401. D independently sampled one exact hit
+through both owner gateway and Workbench search and the same denials per root on the serving ELT. The ELT stayed online at the prior
+`2026-11-29T07:13:39.788000673Z` start. Both writer slots are released.
+Whole-provider corpus coverage and broader TASK-69 mutation reconciliation remain open.
