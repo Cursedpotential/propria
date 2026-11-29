@@ -661,3 +661,22 @@ requests. Acceptance for the candidate still requires owner browser and native M
 reads after backend cache expiry and managed restart, plus ungranted denial. The
 source review issued no profile and made no live changes. The live unified tree
 continues through the existing WebDAV preset.
+
+### Candidate and image integration status
+
+Lane C supplied the managed Backblaze profile patch. The canonical workspace copy
+matches SHA-256 `3db4a6a8955e7482994c1aab9ce1d0733d4bf076b43c32b08bb5e10ec2ef7dd7`.
+Lane C reported successful VPS package compilation under Go 1.27.4. The pinned
+upstream `go.mod` and the canonical image build stage both specify Go 1.26.
+Lane C is checking the image toolchain. The canonical recipe does not yet apply
+the three Backblaze patches. The image build can apply the scoped v4 authorization,
+pagination and save, and managed profile patches in that order immediately after
+checking out pinned Filestash.
+
+The existing service config runs as the `filestash` user. Any native-profile
+test in that image needs its profile file mounted read-only and owned by that
+runtime user at mode `0400`. The current writable unified preset continues
+to use the broker. A native read-only B2 profile by itself cannot replace that
+preset. Native VFS assembly and native Backblaze write and journal behavior
+remain separate release gates. No candidate image was built or deployed in this
+review.
