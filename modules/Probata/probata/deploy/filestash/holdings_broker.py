@@ -47,6 +47,16 @@ def _root(payload):
     return Root(*values)
 
 
+def _relative_locator(prefix, locator):
+    if not isinstance(prefix, str) or not isinstance(locator, str):
+        raise AccessError("not_found")
+    root = prefix.rstrip("/")
+    scoped_prefix = root + "/" if root else ""
+    if not locator.startswith(scoped_prefix):
+        raise AccessError("not_found")
+    return _segments(locator.removeprefix(scoped_prefix).split("/"))
+
+
 class ProviderBroker:
     def __init__(self, config, secrets_dir):
         self.bindings = {_root(item): item for item in config["roots"]}
@@ -88,9 +98,7 @@ class ProviderBroker:
         if any(not isinstance(value, str) or not NATIVE_ID.fullmatch(value) for value in (native_id, version)):
             raise AccessError("ambiguous_identity")
         prefix = binding["locator_prefix"]
-        if not isinstance(locator, str) or not locator.startswith(prefix):
-            raise AccessError("not_found")
-        _segments(locator.removeprefix(prefix).split("/"))
+        _relative_locator(prefix, locator)
         provider = self._provider(root)
         if root.provider == "b2":
             if native_id != version:
@@ -98,7 +106,10 @@ class ProviderBroker:
             current = provider.current(locator)
         else:
             current = provider.current(native_id)
-            current["locator"] = prefix + "/".join(_segments(current.pop("relative_path")))
+            root_prefix = prefix.rstrip("/")
+            current["locator"] = "/".join(part for part in (
+                root_prefix, "/".join(_segments(current.pop("relative_path"))),
+            ) if part)
         current["state"] = "current" if (current["native_id"], current["version"], current["locator"]) == (
             native_id, version, locator,
         ) else "changed"
@@ -119,9 +130,7 @@ class ProviderBroker:
         if any(not isinstance(v, str) or not NATIVE_ID.fullmatch(v) for v in (native_id, version)):
             raise AccessError("ambiguous_identity")
         key_prefix = binding["locator_prefix"]
-        if not isinstance(locator, str) or not locator.startswith(key_prefix):
-            raise AccessError("not_found")
-        relative_path = _segments(locator.removeprefix(key_prefix).split("/"))
+        relative_path = _relative_locator(key_prefix, locator)
         provider = self._provider(root)
         provider_locator = relative_path if root.provider == "gdrive" else locator
         row = Occurrence(ref["occurrence_id"], root, native_id, version)

@@ -88,7 +88,8 @@ class B2Root:
         current = files[0]
         if current.get("bucketId") != self.bucket or not current.get("fileId"):
             raise AccessError("unavailable")
-        return {"native_id": current["fileId"], "version": current["fileId"], "locator": locator}
+        return {"native_id": current["fileId"], "version": current["fileId"],
+                "version_source": "b2_file_id", "kind": "file", "locator": locator}
 
 
 class DriveRoot:
@@ -159,6 +160,10 @@ class DriveRoot:
         file = self.current(occurrence.native_id)
         if file["relative_path"] != list(path) or file["version"] != occurrence.version:
             raise AccessError("stale_version")
+        if file["kind"] != "file" or file["version_source"] != "drive_head_revision":
+            raise AccessError("unsupported_capability")
+        if not file["can_download"]:
+            raise AccessError("forbidden")
         media = open_drive_revision(self._access_token(), occurrence.native_id, occurrence.version, byte_range)
         try:
             if self.current(occurrence.native_id) != file:
@@ -170,7 +175,7 @@ class DriveRoot:
 
     def current(self, native_id):
         token = self._access_token()
-        fields = "id,name,mimeType,parents,trashed,headRevisionId,capabilities(canDownload)"
+        fields = "id,name,mimeType,parents,trashed,headRevisionId,version,capabilities(canDownload)"
 
         def metadata(file_id):
             query = urlencode({"fields": fields, "supportsAllDrives": "true"})
@@ -184,9 +189,13 @@ class DriveRoot:
         row = metadata(native_id)
         if row.get("id") != native_id or row.get("trashed"):
             raise AccessError("not_found")
-        if row.get("mimeType", "").startswith("application/vnd.google-apps."):
-            raise AccessError("not_found")
-        if not row.get("headRevisionId") or not row.get("capabilities", {}).get("canDownload"):
+        mime_type = row.get("mimeType", "")
+        kind = "directory" if mime_type == DRIVE_FOLDER else (
+            "google_document" if mime_type.startswith("application/vnd.google-apps.") else "file"
+        )
+        version = row.get("headRevisionId") or row.get("version")
+        version_source = "drive_head_revision" if row.get("headRevisionId") else "drive_file_version"
+        if not version:
             raise AccessError("unavailable")
         original = row
         names = []
@@ -221,10 +230,11 @@ class DriveRoot:
         for snapshot, parent_id in reversed(ancestry):
             final = metadata(snapshot["id"])
             if any(final.get(field) != snapshot.get(field) for field in (
-                "id", "name", "parents", "trashed", "mimeType", "headRevisionId",
+                "id", "name", "parents", "trashed", "mimeType", "headRevisionId", "version",
             )):
                 raise AccessError("unavailable")
             if self._match(parent_id, snapshot["name"])["id"] != snapshot["id"]:
                 raise AccessError("ambiguous_identity")
-        return {"native_id": native_id, "version": original["headRevisionId"],
+        return {"native_id": native_id, "version": version, "version_source": version_source,
+                "kind": kind, "can_download": original.get("capabilities", {}).get("canDownload", False),
                 "relative_path": list(reversed(names))}
