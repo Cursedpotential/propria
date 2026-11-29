@@ -1,0 +1,25 @@
+FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS build
+ARG FILESTASH_REVISION=8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git make \
+    libjpeg-dev libtiff-dev libpng-dev libwebp-dev libraw-dev libheif-dev libgif-dev libvips-dev \
+    libavcodec-dev libavdevice-dev libavfilter-dev libavformat-dev libswresample-dev libswscale-dev libavutil-dev
+RUN git init -q && \
+    git fetch --depth 1 https://github.com/mickael-kerjean/filestash.git "$FILESTASH_REVISION" && \
+    git checkout -q --detach FETCH_HEAD && \
+    test "$(git rev-parse HEAD)" = "$FILESTASH_REVISION"
+RUN sed -i '/_ "github.com\/mickael-kerjean\/filestash\/server\/plugin\/plg_search_stateless"/a\	_ "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts"' server/plugin/index.go && \
+    grep -Fq '"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts"' server/plugin/index.go
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    GOMAXPROCS=2 make init
+
+# The pinned image plugin uses exact-name static archives in its cgo directives.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_LDFLAGS_ALLOW='-l:lib(gif|jpeg|png|pthread|raw|sharpyuv|stdc\+\+|webp|z)\.a|-fopenmp' \
+    GOMAXPROCS=2 make build
+
+FROM machines/filestash@sha256:eb4cc83cc8d0c9cb26e6e661465b0208f1a12ec52b82ddfb031ec2a29d1a8839
+COPY --from=build --chown=filestash:filestash --chmod=730 /src/dist/filestash /app/filestash
+LABEL org.opencontainers.image.source="https://github.com/mickael-kerjean/filestash" \
+    org.opencontainers.image.revision="8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551"
