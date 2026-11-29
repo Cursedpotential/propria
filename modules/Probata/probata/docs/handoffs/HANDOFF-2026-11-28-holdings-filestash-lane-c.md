@@ -5,7 +5,7 @@
 - **DEAD** — OpenList is the legacy source inventory, not the current Holdings browse transport. SuperIndex is retired.
 - **PIVOTED** — The owner directed read/write and delete through both Filestash and native MCP on the three named production roots, and all linked plugins in one Filestash image. Older read-only receipts below are historical.
 - **RULINGS** — TASK-68 is open. Lane C owns provider and broker source. Lane D owns the existing Filestash service and image. TASK-69 coordinates the shared search and catalog writer.
-- **UNCOMMITTED** — The current-path lookup source is on canonical main at `9124af032` but has not yet been deployed. The owner-review plugin manifest in `docs/handoffs/HANDOFF-2026-11-28-filestash-native-release-plan.md` has a local uncommitted correction.
+- **UNCOMMITTED** — The owner-review plugin manifest in `docs/handoffs/HANDOFF-2026-11-28-filestash-native-release-plan.md` has a local uncommitted correction. The current-path lookup source is on canonical main at `9124af032` and was subsequently deployed in the coordinated release noted below.
 - **BLOCKED ON OWNER** — No further consent is needed for the three named provider write grants. Native VFS still needs the compatible vendor utility package and a usable license for the intended use.
 
 The owner approved write access to the `salem-data` bucket and both
@@ -42,8 +42,13 @@ post-effect identity receipt or catalog publication. TASK-69 owns the
 durable reconciliation path. The new `/lookup-current` source resolves a
 trusted current path to provider ID and version, including Drive
 parent-chain and unique-name checks. It matched real source receipts on the
-VPS but is not deployed or a replacement for an operation journal. Use
-the exact recorded source references for catalog reconciliation.
+VPS. The TASK-69 coordinator reports its managed ELT/broker release
+`d867461e1c6e3e3f084522a48b1988d6469073df`, job
+`tsf70xrtezip2efywalkddsf`, deployed this endpoint and verified
+authenticated B2 and Drive lookups against retained observations. Three-root
+independent replay on that release is still outstanding. A current lookup is
+not a replacement for an operation journal. Use the exact recorded source
+references for catalog reconciliation.
 
 ## OpenList parity and native Filestash add-ons
 
