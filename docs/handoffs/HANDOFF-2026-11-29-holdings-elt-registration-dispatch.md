@@ -6,14 +6,14 @@ November 29, 2026 · Propria TASK-69 / TASK-66
 - **PIVOTED** — Holdings serves the active DuckLake/Tantivy workflow. The Filestash SQLite index is separate.
 - **RULINGS** — Use the existing catalog writer and active scope for the three approved versions. The TASK-69 coordinator controls writer dispatch and the managed restart. Lane A owns projection and exact readback.
 - **UNCOMMITTED** — The VPS readiness check made no catalog, provider, Filestash, or deployment changes.
-- **BLOCKED ON OWNER** — No new owner decision is required to identify the sanctioned writer. The pending operational step is TASK-69 dispatch to the existing write-capable path.
+- **BLOCKED ON OWNER** — None for the completed second batch.
 
 Lane A prepared one exact version per admitted production root. Its root-only normalized receipt is
 `task66-batch2-sealed-20261129T065729467637Z-465`. The three source versions matched live exact
 provider reads and were absent from the serving catalog. The previous three retained body hits
-survived the managed ELT restart and opened byte-exactly after it. [First batch verification](HANDOFF-2026-11-29-holdings-shared-body-pilot.md)
+survived the managed ELT restart and opened byte-exactly after it. [First batch verification](../../modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-29-holdings-shared-body-pilot.md)
 
-D independently read the running ELT source on ovh-files at startup
+Before dispatch, D independently read the running ELT source on ovh-files at startup
 `2026-11-29T06:54:41.533013231Z`. The serving catalog attaches with `read_only=True`; the live
 Holdings HTTP dispatcher has no import action. `HoldingsCatalog.import_observations` is present in
 the installed library. The known registration path uses the dedicated existing devbox writer role
@@ -32,3 +32,38 @@ anonymous denial checks.
 
 Stele coordination receipt `63f41275-5bb3-4ef6-a54d-8364a8d1c6dd`.
 [TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69)
+
+## Completed second-batch release
+
+The owner explicitly directed dispatch of the existing writer. The sanctioned VPS devbox
+invoked the deployed `HoldingsCatalog.import_observations` against the existing operational
+catalog. Registration run `task69-batch2-register-20261129T070958843794Z` appended exactly
+three observations from the sealed inputs, one per authorized root. DuckLake advanced from
+snapshot 5 to 6 and the total from 1,009 to 1,012. All 1,009 prior decoded rows matched their
+pre-write fingerprint `3cd5f1d4924d89700ca287b39ab05ab122220480d9592c647d73245bce170975`.
+An exact replay inserted zero and matched three, with snapshot 6 unchanged.
+
+Lane A projection run `task66-next-body-publish-20261129T071031523093Z-775` used registered
+owner-scoped metadata and exact verified provider media. It added three Tantivy documents
+and bodies, raising the totals to 1,012 documents and eight bodies. All prior identity
+and body hashes matched. Exact projection replay added zero. Committed generation
+`61dcb32b700590fc9318e3bc5ad97934026b6e9b6624685fff84f70187811d97`.
+
+TASK-69 sent one managed Coolify restart to the existing `duckdb-elt` application. Coolify
+job `gl5tt8pxke4qcko70w8o5sze` finished on revision `d867461e1c6e3f084522a48b1988d6469073df`.
+The VPS confirmed ELT startup at `2026-11-29T07:13:39.788000673Z` and health HTTP 200.
+
+An independent check ran on that exact restarted managed ELT. The authenticated owner gateway
+and named Workbench routes returned each exact observation in body-only search. The same
+query in filename-only mode omitted it. Workbench opened the returned observation and
+matched native file ID, immutable provider version, complete byte count and SHA-256.
+
+| Root | Exact bytes opened | Fixture exact read | Ungranted search/read | Anonymous search/read |
+| --- | ---: | ---: | ---: | ---: |
+| B2 salem-data | 312 | 404 | 403/403 | 401/401 |
+| Google Drive salemnet | 3,790 | 404 | 403/403 | 401/401 |
+| Google Drive salemnma | 3,048 | 404 | 403/403 | 401/401 |
+
+This completes the requested three-file batch, restart, and post-restart access acceptance.
+TASK-69's broader integrated acceptance still requires successful native mutations to
+reconcile into the catalog and index and propagate across both graphical applications.
