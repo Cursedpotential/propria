@@ -13,6 +13,17 @@ Containers, packages, detectors, parsers, the engine and the tables are plumbing
 
 Design: [Analysis graph specification](modules/Probata/probata/docs/specifications/analysis-graph.md). Exact schema and source-specific contracts are separate and discovered through the owning module.
 
+## ⛔ HARD RULES — every task, every agent, until the owner says otherwise
+
+Owner, 2026-11-29 18:21 EST: project-wide, for the duration of the project.
+
+1. **Cross-reference Engram and Stele at every task.** Before starting and before each decision, search both for the owner's rulings and the existing assignment.
+2. **Commit and keep everything updated.** Commit and push each finished piece. Update the Stele task, the handoff and Engram as the work moves.
+3. **Follow the assignments; close tasks in order.** Finish each task from start to completion before taking the next. No half-done work.
+4. **No temporary deployments.** No candidate, trial or parallel stacks.
+5. **No extra guardrails** unless they are absolutely necessary.
+6. **No extra complications.** Keep it as simple as possible.
+
 ## Progressive discovery
 
 1. Start at [docs/specifications/00_START_HERE.md](docs/specifications/00_START_HERE.md), the single working specification index. Read only the relevant shared PRP(s).
