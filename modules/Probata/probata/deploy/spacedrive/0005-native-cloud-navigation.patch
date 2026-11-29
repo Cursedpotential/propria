@@ -1,0 +1,269 @@
+diff --git a/packages/interface/src/routes/overview/VolumeBar.tsx b/packages/interface/src/routes/overview/VolumeBar.tsx
+--- a/packages/interface/src/routes/overview/VolumeBar.tsx
++++ b/packages/interface/src/routes/overview/VolumeBar.tsx
+@@ -3,17 +3,37 @@
+ 	ArrowUp,
+ 	DotsThree,
+ 	EyeSlash,
++	FolderOpen,
+ 	Lock
+ } from '@phosphor-icons/react';
+-import type {SourceInfo, Volume} from '@sd/ts-client';
++import type {SdPath, SourceInfo, Volume} from '@sd/ts-client';
+ import {CircleButton} from '@spacedrive/primitives';
+ import {motion} from 'framer-motion';
+ import {useEffect, useState} from 'react';
+ import {useVolumeContextMenu} from '../../components/Sidebar/hooks/useVolumeContextMenu';
+ import {useSpacedriveClient} from '../../contexts/SpacedriveContext';
+ import {useVolumeIndexingStore} from '../../stores/volumeIndexingStore';
++import {useExplorer} from '../explorer/context';
+ import {formatRelativeTime} from '../explorer/utils';
+ import {formatBytes, getVolumeIcon} from './DevicePanel';
++
++// These are the schemes the native CloudServiceType accepts.
++const CLOUD_VOLUME_SCHEMES = [
++	's3', 'gdrive', 'onedrive', 'dropbox', 'azblob',
++	'gcs', 'b2', 'wasabi', 'spaces'
++] as const;
++
++function cloudVolumeRoot(volume: Volume): SdPath | null {
++	const service = CLOUD_VOLUME_SCHEMES.find((scheme) =>
++		volume.mount_point.startsWith(`${scheme}://`)
++	);
++	if (!service) return null;
++	// The mount point may carry a display suffix. Match the daemon's
++	// parse_cloud_identity: the persisted provider identifier takes priority.
++	const identifier = volume.cloud_identifier ??
++		volume.mount_point.slice(service.length + 3).replace(/^\/+/, '');
++	return identifier ? {Cloud: {service, identifier, path: ''}} : null;
++}
+ 
+ function getDiskTypeLabel(diskType: string): string {
+ 	return diskType === 'SSD' ? 'SSD' : diskType === 'HDD' ? 'HDD' : diskType;
+@@ -40,7 +60,12 @@
+ 		useState<IndexingProgress | null>(null);
+ 	const client = useSpacedriveClient();
+ 
+-	const contextMenu = useVolumeContextMenu({volume: volume as any});
++	const {navigateToPath} = useExplorer();
++	const cloudRoot = cloudVolumeRoot(volume);
++	const browse = isLocal && volume.is_mounted && cloudRoot
++		? () => navigateToPath(cloudRoot)
++		: undefined;
++	const contextMenu = useVolumeContextMenu({volume, onBrowse: browse});
+ 
+ 	// What the volume's sources held at their last completed pass, which is
+ 	// what keeps the files badge after an indexing job's live progress ends.
+@@ -141,13 +166,15 @@
+ 		};
+ 	}, [client, volume.fingerprint]);
+ 
+-	if (!volume.total_capacity) {
++	const hasCapacity = volume.total_capacity > 0;
++	const isCloud = volume.volume_type === 'Cloud' || cloudRoot !== null;
++	if (!hasCapacity && !isCloud) {
+ 		return null;
+ 	}
+ 
+ 	const totalCapacity = volume.total_capacity;
+-	const availableBytes = volume.available_space || 0;
+-	const usedBytes = totalCapacity - availableBytes;
++	const availableBytes = hasCapacity ? volume.available_space || 0 : 0;
++	const usedBytes = hasCapacity ? totalCapacity - availableBytes : 0;
+ 
+ 	// The duplicate fraction is computed entirely in the store's apparent
+ 	// bytes, then drawn as that share of the used bar. Filesystem compression
+@@ -162,8 +189,8 @@
+ 	const duplicateBytes = Math.floor(usedBytes * duplicateFraction);
+ 	const uniqueBytes = usedBytes - duplicateBytes;
+ 
+-	const uniquePercent = (uniqueBytes / totalCapacity) * 100;
+-	const duplicatePercent = (duplicateBytes / totalCapacity) * 100;
++	const uniquePercent = hasCapacity ? (uniqueBytes / totalCapacity) * 100 : 0;
++	const duplicatePercent = hasCapacity ? (duplicateBytes / totalCapacity) * 100 : 0;
+ 
+ 	// Helper to filter out unknown values
+ 	const filterUnknown = (value: string | null): string | null => {
+@@ -284,10 +311,10 @@
+ 				{/* Capacity info - fixed 3-row layout */}
+ 				<div className="flex h-[48px] flex-shrink-0 flex-col justify-between text-right">
+ 					<div className="text-ink text-sm font-medium">
+-						{formatBytes(totalCapacity)}
++						{hasCapacity ? formatBytes(totalCapacity) : 'Capacity unavailable'}
+ 					</div>
+ 					<div className="text-ink-dull text-[10px]">
+-						{formatBytes(availableBytes)} free
++						{hasCapacity ? `${formatBytes(availableBytes)} free` : null}
+ 					</div>
+ 					<div className="text-ink-faint flex h-3.5 items-center justify-end gap-1.5 text-[10px]">
+ 						{!volume.is_mounted ? (
+@@ -313,6 +340,15 @@
+ 					</div>
+ 				</div>
+ 
++				{browse && (
++					<CircleButton
++						icon={FolderOpen}
++						onClick={browse}
++						title="Browse files"
++						aria-label={`Browse ${volume.display_name || volume.name}`}
++					/>
++				)}
++
+ 				{/* Three dots button - far right */}
+ 				{isLocal && (
+ 					<CircleButton
+@@ -327,7 +363,7 @@
+ 			</div>
+ 
+ 			{/* Bottom: Full-width capacity bar with padding */}
+-			<div className="px-3 pb-3 pt-1">
++			<div className="px-3 pb-3 pt-1" hidden={!hasCapacity}>
+ 				<div className="bg-app border-app-line relative h-8 overflow-hidden rounded-md border">
+ 					{/* Base capacity visualization */}
+ 					<div className="flex h-full">
+@@ -360,7 +396,7 @@
+ 					</div>
+ 
+ 					{/* Indexing progress overlay */}
+-					{indexingProgress && (
++					{hasCapacity && indexingProgress && (
+ 						<motion.div
+ 							initial={{width: 0}}
+ 							animate={{
+diff --git a/packages/interface/src/components/Sidebar/hooks/useVolumeContextMenu.ts b/packages/interface/src/components/Sidebar/hooks/useVolumeContextMenu.ts
+--- a/packages/interface/src/components/Sidebar/hooks/useVolumeContextMenu.ts
++++ b/packages/interface/src/components/Sidebar/hooks/useVolumeContextMenu.ts
+@@ -3,7 +3,8 @@
+ 	Database,
+ 	EyeSlash,
+ 	Gauge,
+-	EjectSimple
++	EjectSimple,
++	FolderOpen
+ } from '@phosphor-icons/react';
+ import type { Volume } from '@sd/ts-client';
+ import {
+@@ -16,12 +17,14 @@
+ 
+ interface UseVolumeContextMenuOptions {
+ 	volume: Volume;
++	onBrowse?: () => void;
+ }
+ 
+ /**
+  * Provides context menu functionality for volume items.
+  *
+  * Menu items include:
++ * - Browse: open the registered volume through the native explorer
+  * - Add to Library: open the setup modal with the whole drive as its scope
+  * - Untrack Volume: Remove volume from library tracking
+  * - Speed Test: Test read/write performance
+@@ -29,7 +32,8 @@
+  * - Eject Volume: Safely eject removable media
+  */
+ export function useVolumeContextMenu({
+-	volume
++	volume,
++	onBrowse
+ }: UseVolumeContextMenuOptions): ContextMenuResult {
+ 	const openAddToLibrary = useAddToLibraryDialog();
+ 	const untrackVolume = useLibraryMutation('volumes.untrack');
+@@ -40,6 +44,12 @@
+ 	const isRemovable = volume.mount_type === 'External';
+ 
+ 	const items: ContextMenuItem[] = [
++		{
++			icon: FolderOpen,
++			label: 'Browse files',
++			onClick: onBrowse,
++			condition: () => Boolean(onBrowse)
++		},
+ 		{
+ 			icon: Books,
+ 			label: 'Add to Library',
+diff --git a/packages/interface/src/components/TabManager/TabNavigationSync.tsx b/packages/interface/src/components/TabManager/TabNavigationSync.tsx
+--- a/packages/interface/src/components/TabManager/TabNavigationSync.tsx
++++ b/packages/interface/src/components/TabManager/TabNavigationSync.tsx
+@@ -50,7 +50,10 @@
+ 		const pathParam = params.get("path");
+ 		if (pathParam) {
+ 			try {
+-				const sdPath = JSON.parse(decodeURIComponent(pathParam));
++				const json = pathParam.trimStart().startsWith("{")
++					? pathParam
++					: decodeURIComponent(pathParam);
++				const sdPath = JSON.parse(json);
+ 				// Extract the last component of the path for the title
+ 				if (sdPath?.Physical?.path) {
+ 					const fullPath = sdPath.Physical.path as string;
+@@ -86,6 +89,12 @@
+ 
+ 	// Track previous activeTabId to detect tab switches
+ 	const prevActiveTabIdRef = useRef(activeTabId);
++	const params = new URLSearchParams(location.search);
++	const explicitExplorerTab = useRef<string | null>(
++		location.pathname === "/explorer" && (params.has("path") || params.has("view"))
++			? activeTabId
++			: null,
++	);
+ 
+ 	// Save current location and update title for active tab (only for in-tab navigation)
+ 	useEffect(() => {
+@@ -108,6 +117,12 @@
+ 
+ 	// Navigate to saved location when switching tabs
+ 	useEffect(() => {
++		// An explicit initial explorer URL owns this tab. Keep the marker
++		// until a real tab switch so Strict Mode's mount replay also keeps it.
++		if (explicitExplorerTab.current !== null) {
++			if (explicitExplorerTab.current === activeTabId) return;
++			explicitExplorerTab.current = null;
++		}
+ 		if (activeTab && currentPath !== activeTab.savedPath) {
+ 			navigate(activeTab.savedPath, { replace: true });
+ 		}
+diff --git a/packages/interface/src/routes/explorer/context.tsx b/packages/interface/src/routes/explorer/context.tsx
+--- a/packages/interface/src/routes/explorer/context.tsx
++++ b/packages/interface/src/routes/explorer/context.tsx
+@@ -484,7 +484,12 @@
+ 	const pathParam = params.get('path');
+ 	if (pathParam) {
+ 		try {
+-			const path = JSON.parse(decodeURIComponent(pathParam)) as SdPath;
++			// URLSearchParams decoded the current producer's JSON already.
++			// Decode only an older link that still contains encoded JSON.
++			const json = pathParam.trimStart().startsWith('{')
++				? pathParam
++				: decodeURIComponent(pathParam);
++			const path = JSON.parse(json) as SdPath;
+ 			return {type: 'path', path};
+ 		} catch {
+ 			return null;
+diff --git a/packages/interface/src/components/QuickPreview/useOriginalUrl.ts b/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
+--- a/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
++++ b/packages/interface/src/components/QuickPreview/useOriginalUrl.ts
+@@ -34,19 +34,19 @@
+ 	const wanted =
+ 		enabled &&
+ 		readyFor === fileKey &&
+-		physicalPath !== null &&
++		(physicalPath !== null || "Cloud" in file.sd_path) &&
+ 		(!!platform.convertFileSrc || !!platform.shareUrl);
+-	const fromDisk = file.is_local && !!platform.convertFileSrc;
++	const fromDisk = physicalPath !== null && file.is_local && !!platform.convertFileSrc;
+ 
+ 	const { data: stream } = useCoreQuery(
+ 		{ type: "files.stream_url", input: { path: file.sd_path } },
+ 		{ enabled: wanted && !fromDisk },
+ 	);
+ 
+-	if (!wanted || physicalPath === null) {
++	if (!wanted) {
+ 		return null;
+ 	}
+-	if (fromDisk && platform.convertFileSrc) {
++	if (fromDisk && physicalPath !== null && platform.convertFileSrc) {
+ 		return platform.convertFileSrc(physicalPath);
+ 	}
+ 	if (!stream) {

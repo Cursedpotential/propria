@@ -11,6 +11,19 @@ import sys
 from provider_credentials import GOOGLE_TOKEN_URL, credential, credential_path, dav_login_key
 
 
+LOCAL_MOUNTS = (
+    ("desktop", "Desktop share", "holdingslocaldesktop", "http://127.0.0.1:8331"),
+    ("exchange", "Probata exchange", "holdingslocalexchange", "http://127.0.0.1:8332"),
+)
+
+
+def local_mounts_enabled(config):
+    enabled = (config.get("unified_write") or {}).get("include_local_mounts", False)
+    if type(enabled) is not bool:
+        raise ValueError("Invalid local WebDAV mount setting")
+    return enabled
+
+
 def remote_config(root, secrets_dir, writable=False):
     if writable:
         binding = dict(root, credential_file=root["write_credential_file"])
@@ -98,10 +111,19 @@ def unified_remotes(config, secrets_dir, writable=False):
     ):
         raise ValueError("Invalid unified WebDAV mounts")
     options = [remote_config(roots[identity], secrets_dir, writable) for identity in identities]
-    return [
+    remotes = [
         (label, f"holdings{'write' if writable else 'mount'}{index}", remote)
         for index, (label, remote) in enumerate(zip(labels, options, strict=True))
     ]
+    if writable and local_mounts_enabled(config):
+        local_labels = {label.casefold() for _, label, _, _ in LOCAL_MOUNTS}
+        if local_labels.intersection(label.casefold() for label in labels):
+            raise ValueError("A local WebDAV mount label conflicts with a provider mount")
+        remotes.extend(
+            (label, remote, {"type": "webdav", "vendor": "rclone", "url": endpoint, "_root": ""})
+            for _, label, remote, endpoint in LOCAL_MOUNTS
+        )
+    return remotes
 
 
 def main():

@@ -1,0 +1,38 @@
+diff --git a/apps/server/src/main.rs b/apps/server/src/main.rs
+--- a/apps/server/src/main.rs
++++ b/apps/server/src/main.rs
+@@ -596,7 +596,11 @@ struct Args {
+ 	/// Daemon instance name (for running multiple instances)
+ 	#[arg(long)]
+ 	instance: Option<String>,
+ 
++	/// Require a running daemon that accepts this server's RPC secret.
++	#[arg(long)]
++	require_existing_daemon: bool,
++
+ 	/// Enable P2P networking
+ 	#[arg(long, env = "SD_P2P", default_value = "true")]
+ 	p2p: bool,
+@@ -667,9 +671,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+ 		std::process::exit(1);
+ 	}
+ 
+-	// Start the daemon if not already running
+-	let daemon_handle =
+-		start_daemon_if_needed(socket_addr.clone(), data_dir.clone(), args.p2p).await?;
++	let daemon_handle = if args.require_existing_daemon {
++		if !is_daemon_running(&socket_addr, &data_dir).await {
++			return Err(format!(
++				"No authenticated Spacedrive daemon at {socket_addr} for {:?}",
++				data_dir
++			)
++			.into());
++		}
++		info!("✓ Daemon already running");
++		None
++	} else {
++		start_daemon_if_needed(socket_addr.clone(), data_dir.clone(), args.p2p).await?
++	};
+ 
+ 	// Tiles, sidecars and extension bundles are read from the daemon's data
+ 	// directory, which is not ours when we reused a daemon another client

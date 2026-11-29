@@ -1,0 +1,113 @@
+x-runtime: &runtime
+  image: ${SPACEDRIVE_IMAGE:?set the shared Spacedrive release image tag}
+  user: "${SPACEDRIVE_UID:?set the state owner UID}:${SPACEDRIVE_GID:?set the state owner GID}"
+  restart: unless-stopped
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  spacedrive-daemon:
+    <<: *runtime
+    pull_policy: build
+    build:
+      context: ${SPACEDRIVE_ARTIFACT_CONTEXT:?set the absolute host artifact directory}
+      dockerfile: Dockerfile.runtime
+      args:
+        SPACEDRIVE_RUNTIME_BASE: ${SPACEDRIVE_RUNTIME_BASE:?set the pinned ABI-compatible base image}
+    command: [daemon]
+    environment:
+      DATA_DIR: /var/lib/spacedrive
+    stop_grace_period: 2m
+    ports:
+      # The server shares the daemon namespace. Publish only its admin origin.
+      - target: ${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
+        published: "${SPACEDRIVE_HTTP_PUBLISHED_PORT:?set the loopback native admin port}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${SPACEDRIVE_STATE_DIR:?set the existing persistent local state directory}
+        target: /var/lib/spacedrive
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, /opt/spacedrive/runtime.sh, daemon-ready]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  spacedrive-server:
+    <<: *runtime
+    pull_policy: never
+    command: [server]
+    network_mode: service:spacedrive-daemon
+    depends_on:
+      spacedrive-daemon:
+        condition: service_healthy
+        restart: true
+    environment:
+      DATA_DIR: /var/lib/spacedrive
+      SD_HOST: "0.0.0.0"
+      PORT: ${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
+      SD_HOLDINGS_URL: ${SPACEDRIVE_HOLDINGS_URL:?set the existing Holdings owner gateway base URL}
+      SD_HOLDINGS_TOKEN_FILE: /run/secrets/spacedrive_holdings_token
+    volumes:
+      - type: bind
+        source: ${SPACEDRIVE_STATE_DIR:?set the existing persistent local state directory}
+        target: /var/lib/spacedrive
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - spacedrive_auth
+      - spacedrive_holdings_token
+    healthcheck:
+      test: [CMD, /opt/spacedrive/runtime.sh, server-ready]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  spacedrive-auth:
+    image: ${SPACEDRIVE_PROXY_IMAGE:?set the pinned oauth2-proxy v7.15.6 image reference}
+    restart: unless-stopped
+    command:
+      - --config=/run/secrets/spacedrive-oauth.cfg
+      - --authenticated-emails-file=/run/secrets/spacedrive-allowed-emails
+      - --http-address=0.0.0.0:${SPACEDRIVE_PROXY_HTTP_PORT:?set the internal owner proxy port}
+      - --upstream=http://spacedrive-daemon:${SPACEDRIVE_HTTP_PORT:?set the internal Spacedrive HTTP port}
+      - --reverse-proxy=true
+      - --cookie-secure=true
+      - --insecure-oidc-allow-unverified-email=false
+      - --pass-basic-auth=true
+      - --prefer-email-to-user=true
+      - --skip-auth-strip-headers=true
+      - --pass-authorization-header=false
+      - --set-basic-auth=false
+      - --set-authorization-header=false
+    depends_on:
+      spacedrive-server:
+        condition: service_healthy
+    ports:
+      - target: ${SPACEDRIVE_PROXY_HTTP_PORT:?set the internal owner proxy port}
+        published: "${SPACEDRIVE_PROXY_PUBLISHED_PORT:?set the owner proxy host port}"
+        host_ip: ${SPACEDRIVE_PROXY_BIND_IP:?set the owner proxy host bind address}
+        protocol: tcp
+    secrets:
+      - source: spacedrive_oauth_config
+        target: spacedrive-oauth.cfg
+      - source: spacedrive_allowed_emails
+        target: spacedrive-allowed-emails
+
+secrets:
+  spacedrive_auth:
+    file: ${SPACEDRIVE_AUTH_FILE:?set the private native HTTP credential file}
+  spacedrive_holdings_token:
+    file: ${SPACEDRIVE_HOLDINGS_TOKEN_FILE:?set the managed Holdings owner gateway token file}
+  spacedrive_oauth_config:
+    file: ${SPACEDRIVE_PROXY_CONFIG_FILE:?set the managed oauth2-proxy configuration file}
+  spacedrive_allowed_emails:
+    file: ${SPACEDRIVE_PROXY_ALLOWED_EMAILS_FILE:?set the managed owner email allowlist file}

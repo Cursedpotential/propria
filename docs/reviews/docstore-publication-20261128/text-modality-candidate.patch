@@ -1,0 +1,21 @@
+--- a/modules/Probata/probata/scripts/docstore/flow_docs.py
++++ b/modules/Probata/probata/scripts/docstore/flow_docs.py
+@@ -1002,7 +1002,7 @@
+             f"openai/{EMBEDDING_SETTINGS.model}",
+             api_base=EMBEDDING_SETTINGS.base_url,
+             api_key=os.environ["NVIDIA_API_KEY"],
+-            extra_body={"input_type": EMBEDDING_SETTINGS.input_type("passage")},
++            extra_body={"input_type": EMBEDDING_SETTINGS.input_type("passage"), "modality": "text"},
+         ),
+     )
+     configure_environment._done = True  # type: ignore[attr-defined]
+--- a/modules/Probata/probata/scripts/docstore/recall.py
++++ b/modules/Probata/probata/scripts/docstore/recall.py
+@@ -76,6 +76,7 @@
+             "model": settings.model,
+             "input": [embed_input(text)],
+             "input_type": settings.input_type("query"),
++            "modality": "text",
+             "encoding_format": "float",
+         }).encode(),
+         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})

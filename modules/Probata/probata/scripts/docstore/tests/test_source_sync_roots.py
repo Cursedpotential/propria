@@ -340,7 +340,7 @@ def test_large_existing_retained_sources_do_not_consume_body_upload_budget(mirro
     assert all('content' not in ref for ref in refs)
     assert receipt['actual_hashes']==plan['incoming_hashes']
     with pytest.raises(ValueError,match='oversized'):
-        source_sync.validated([entry(content=content.decode())],payload['roots'])
+        source_sync.validated([entry(content=content.decode()+'x')],payload['roots'])
     body='x'*(1024*1024)
     with pytest.raises(ValueError,match='oversized'):
         source_sync.validated([entry(path=f'{i}.md',content=body) for i in range(33)],
@@ -627,3 +627,4 @@ def test_linux_mountinfo_distinguishes_same_device_bind_mounts(tmp_path, monkeyp
         linux.setattr(source_preservation.sys, 'platform', 'linux')
         assert source_preservation._mount_id(root/'old.md') == '12'
         assert source_preservation._mount_id(nested/'generation'/'old.md') == '13'
+

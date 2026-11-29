@@ -572,6 +572,10 @@ class ContextDocument:
 _CONTEXT_GATE = asyncio.Semaphore(1)
 
 
+class ContextProviderUnavailable(RuntimeError):
+    """Optional contextual description could not be retrieved."""
+
+
 @coco.fn(memo=True, version=1)
 async def contextual_description(cache_key: str, request: ContextRequest, policy: ContextPolicy) -> str:
     """Memoize one versioned short description using the existing remote LLM config.
@@ -584,21 +588,13 @@ async def contextual_description(cache_key: str, request: ContextRequest, policy
         raise ValueError("Context cache identity does not match its inputs")
     import httpx  # existing dependency; only needed when contextual retrieval is enabled
 
-    # 2026-11-13 (Claude Code · Opus 5.5): a full-corpus run makes about 23k calls one at a time, near the NIM
-    # free-tier request rate, so a 429, 5xx or timeout is retried with backoff instead of failing the document.
-    async with _CONTEXT_GATE:
-        for attempt in range(8):
-            try:
+    # Optional descriptions must fit within an ingest pass even when the provider stalls.
+    try:
+        async with asyncio.timeout(15):
+            async with _CONTEXT_GATE:
                 return await describe_context(request, policy, api_key=os.environ.get("DOCSTORE_LLM_API_KEY", ""))
-            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
-                status = getattr(getattr(exc, "response", None), "status_code", 0)
-                if isinstance(exc, httpx.HTTPStatusError) and status != 429 and status < 500:
-                    raise
-                if attempt == 7:
-                    raise
-                retry_after = getattr(getattr(exc, "response", None), "headers", {}).get("retry-after", "")
-                await asyncio.sleep(float(retry_after) if retry_after.replace(".", "", 1).isdigit()
-                                    else min(60.0, 2.0 * 2 ** attempt))
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise ContextProviderUnavailable(type(exc).__name__) from None
 
 
 # ---------------------------------------------------------------------------
@@ -1006,6 +1002,7 @@ def configure_environment() -> coco.Environment:
             f"openai/{EMBEDDING_SETTINGS.model}",
             api_base=EMBEDDING_SETTINGS.base_url,
             api_key=os.environ["NVIDIA_API_KEY"],
+            extra_body={"input_type": EMBEDDING_SETTINGS.input_type("passage")},
         ),
     )
     configure_environment._done = True  # type: ignore[attr-defined]
@@ -1101,16 +1098,20 @@ async def process_contextual_chunk(
                                 title=meta.title, heading=heading, ordinal=ordinal, offset=offset,
                                 chunk_text=chunk.text, normalized_document=context_document.normalized_text,
                                 policy=context_document.policy, source_byte_hash=context_document.source_byte_hash)
-        provider_description = await contextual_description(cache_identity(request, context_document.policy),
-                                                           request, context_document.policy)
-        description, embedding_text, provenance = search_metadata(
-            request,
-            context_document.policy,
-            fold_non_bmp(provider_description),
-            embedding_model=EMBEDDING_SETTINGS.model,
-            provider_output=provider_description,
-        )
-        derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
+        try:
+            provider_description = await contextual_description(cache_identity(request, context_document.policy),
+                                                               request, context_document.policy)
+        except ContextProviderUnavailable as exc:
+            print(f"docstore: indexing chunk without optional context ({exc})", file=sys.stderr, flush=True)
+        else:
+            description, embedding_text, provenance = search_metadata(
+                request,
+                context_document.policy,
+                fold_non_bmp(provider_description),
+                embedding_model=EMBEDDING_SETTINGS.model,
+                provider_output=provider_description,
+            )
+            derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
     table.declare_record(
         row=row_type(
             id=chunk_id,
@@ -1281,26 +1282,28 @@ async def process_file(
     await group_handle.ready()
 
 
-@coco.fn(memo=True, version=4)
+@coco.fn(memo=True, version=5)
 async def process_project_file(
     file: FileLike,
     project_id: str,
     canonical_prefix: str,
     default_domains: tuple[str, ...],
     registry_fingerprint: str,
+    mapping_fingerprint: str,
     doc_table: surrealdb.TableTarget[DocumentRow],
     chunk_table: surrealdb.TableTarget[ChunkRow],
     chunk_edge: surrealdb.RelationTarget[None],
 ) -> None:
     """Process one non-Probata project document under a stable canonical ID.
 
-    The registry fingerprint invalidates metadata/source-membership changes.
-    File content change detection remains owned by FileLike's fingerprint.
+    Registry and mapping fingerprints invalidate source-membership and curated
+    metadata changes independently. File content keeps its FileLike fingerprint.
+    Version 5 binds the shared mapping CSV for all six non-Probata roots.
 
     version bumped 2 -> 3 (Claude Code · Sonnet 5 · 2026-09-14): same CHUNK
     BATCHING output-shape change as process_file (see module docstring).
     """
-    del registry_fingerprint
+    del registry_fingerprint, mapping_fingerprint
     # Fold the PATH too (Claude Code · Fable 5.1 · 2026-09-14): a vestigia file named with
     # an emoji hit the same surrogate-pair parse error in source_path that the body fold
     # already prevents. Stable ids come from slug(), which strips non-alphanumerics anyway.
@@ -1403,8 +1406,8 @@ async def app_main() -> None:
         live=True,
         recursive=True,
         path_matcher=PatternFilePathMatcher(
-            included_patterns=["**/*.md"],
-            excluded_patterns=["private/**", "**/to_be_deleted/**"],
+            included_patterns=list(PRIMARY_SOURCE.included_patterns),
+            excluded_patterns=list(PRIMARY_SOURCE.excluded_patterns),
         ),
     )
     # Documented exception propagation: background mount errors otherwise log
@@ -1435,6 +1438,7 @@ async def app_main() -> None:
                 source.canonical_prefix,
                 source.domains,
                 SOURCE_REGISTRY_FINGERPRINT,
+                _MAPPING_FINGERPRINT,
                 doc_table,
                 chunk_table,
                 chunk_edge,
@@ -1540,3 +1544,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"docstore: execution failed; error_type={type(exc).__name__}; message={_bounded_error_text(exc)}; inspect retained worker log", file=sys.stderr)
         sys.exit(1)
+

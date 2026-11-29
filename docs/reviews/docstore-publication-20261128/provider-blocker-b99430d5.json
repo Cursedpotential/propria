@@ -1,0 +1,105 @@
+{
+  "schema": "propria-docstore-provider-blocker-receipt-v1",
+  "observed_at": "2026-11-29T04:49:46.356773+00:00",
+  "run": {
+    "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+    "sync": "cancelled",
+    "at": "2026-11-29T04:48:09.703427+00:00",
+    "seconds": 2672,
+    "source_count": 1598,
+    "source_digest_before": "4cda7aeca412e981f7775c95e05151cfdd3ee3ec3972c349486d8f75c728d0d7",
+    "source_digest_after": null,
+    "error_type": "WorkerCancelled",
+    "cdc_verified": false,
+    "full_reprocess": false,
+    "tracking_rebuild": false
+  },
+  "publication": {
+    "publication_id": "ff62349202d24965a91fb5937c33beda",
+    "state": "failed",
+    "source_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+    "at": "2026-11-29T04:03:30Z",
+    "error_type": "RuntimeError",
+    "error": "Exact worker run did not verify the complete source",
+    "index_run_id": "b99430d56a4e45aca0ab253d8bafa1c9"
+  },
+  "source_apply": {
+    "verified": true,
+    "applied": true,
+    "generation": "271cfba0c4a04321b977ea186e3b847e",
+    "count": 2211,
+    "actual_hash_count": 2211,
+    "current_digest": "151e279d99c997ccea42de0d3ef67cdfca6111a4be22de7668abda1c550a2684",
+    "incoming_digest": "9e3322cedfcca808ee7c4bdb2ca7fbe4e41be11d4ce84bb02c1e5c4217f89be2",
+    "actual_digest": "9e3322cedfcca808ee7c4bdb2ca7fbe4e41be11d4ce84bb02c1e5c4217f89be2"
+  },
+  "source_plan": {
+    "plan_id": "b25e65ce855dcf322af3cdeea7893bf868105b4d909c099d74dab1dd4ddbd837",
+    "changed_count": 1,
+    "retracted_sources": [],
+    "retained_only_count": 654,
+    "git_selected_count": 1557,
+    "requested_retractions": []
+  },
+  "final_ingest_log": {
+    "path": "/data/probata/volumes/docstore-worker/runs/b99430d56a4e45aca0ab253d8bafa1c9-ingest.log",
+    "bytes": 1708922,
+    "sha256": "b62ed44e11128dbc07c1db1b8387832aa08773a0797e8b96880b2aa70fde747f",
+    "lines": 27046,
+    "last_modified_at": "2026-11-29T04:48:09.659033+00:00",
+    "screening_message_occurrences": 264,
+    "component_build_failed_occurrences": 66,
+    "http422_mentions": 264,
+    "exception_class_occurrences": {
+      "litellm.BadRequestError": 132,
+      "OpenAIException": 132,
+      "openai.UnprocessableEntityError": 66,
+      "litellm.llms.openai.common_utils.OpenAIError": 66,
+      "litellm.exceptions.BadRequestError": 66
+    },
+    "first_screening_line": 9,
+    "last_screening_line": 26964,
+    "explicit_source_identity_diagnostic_lines": 0,
+    "markdown_reference_lines": 276,
+    "auto_mapped_markdown_reference_lines": 276,
+    "optional_context_fallback_warning_lines": 15854
+  },
+  "counts_after_cancellation": {
+    "documents": 2357,
+    "chunks": 29624,
+    "documents_updated_since_run": 603,
+    "latest_document_update": "2026-11-29 04:48:08"
+  },
+  "pending_enrichment_count": 419,
+  "boundaries": {
+    "read_only_check": true,
+    "source_bodies_or_vectors_returned": false,
+    "new_provider_requests_from_check": 0,
+    "configuration_or_source_changes_from_check": 0,
+    "index_runs_started_from_check": 0,
+    "private_native_log_not_copied_to_git": true
+  },
+  "interpretation": {
+    "blocker": "The provider rejected embedding input with HTTP 422: input rejected by content safety screening.",
+    "cancellation": "Root stopped the exact owned run through the native cancellation path after classifying the rejection. Cancellation preserved prior source application and partial per-component target writes; it is not successful indexing or rollback.",
+    "occurrence_count_limit": "66 component failure blocks and 264 repeated HTTP 422 mentions do not establish 66 unique documents or 264 provider requests.",
+    "rejected_source_identity": "Unavailable from explicit retained component diagnostics. All 276 Markdown-path lines are AUTO-MAPPED announcements; they are not evidence linking a rejection to a source. No failed-source lifecycle is inferred.",
+    "contextual_retrieval_limit": "15,854 optional-context fallback warnings are separate from the embedding rejections. The warning retains only HTTPStatusError, not the original HTTP response status, so these failures are not all classified as HTTP 422.",
+    "partial_counts_limit": "Total document/chunk rows include historical material. The 603 updated documents are timestamp coverage, not a count of fully successful source publications.",
+    "currentness_limit": "The latest Git source bytes and a verified source apply do not certify that all projected bodies, statuses, chunks, vectors or contextual descriptions are current.",
+    "historical_preservation": "Exact before/after historical body/chunk preservation is verified separately against the frozen baseline; this receipt does not infer it from row counts."
+  },
+  "models": {
+    "embedding": "nvidia/nemotron-3.5-embed-1b",
+    "embedding_dimensions": 2048,
+    "document_input_type": "passage",
+    "query_input_type": "query",
+    "context_description": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "model_changed_for_rejection": false
+  },
+  "publication_gate": {
+    "ordinary_success": false,
+    "scheduler_acceptance": false,
+    "automatic_rejection_retry_authorized_by_this_receipt": false
+  }
+}

@@ -45,7 +45,8 @@ def _authenticated_owner(request: Request) -> str:
 
 
 @router.get("/records")
-async def list_records_endpoint(
+def list_records_endpoint(
+    request: Request,
     artifact_id: str | None = None,
     run_id: str | None = None,
     q: str | None = None,
@@ -53,7 +54,10 @@ async def list_records_endpoint(
     offset: int | None = None,
 ):
     try:
-        return inspect_service.list_records(artifact_id=artifact_id, run_id=run_id, q=q, limit=limit, offset=offset)
+        return inspect_service.list_records(
+            artifact_id=artifact_id, run_id=run_id, q=q, limit=limit, offset=offset,
+            read_records=getattr(request.app.state, "normalized_records_reader", None),
+        )
     except SpineError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from None
 
@@ -107,17 +111,22 @@ async def create_entity_endpoint(payload: EntityCreateRequest, request: Request)
 
 
 @router.get("/schemas")
-async def get_schemas_endpoint():
+def get_schemas_endpoint(request: Request):
     try:
-        return inspect_service.get_schemas()
+        return inspect_service.get_schemas(
+            read_schemas=getattr(request.app.state, "schema_inventory_reader", None),
+        )
     except SpineError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from None
 
 
 @router.get("/schemas/postgresql/{schema}/{table_name}")
-async def get_table_detail_endpoint(schema: str, table_name: str, limit: int = Query(5, ge=1, le=25)):
+def get_table_detail_endpoint(request: Request, schema: str, table_name: str, limit: int = Query(5, ge=1, le=25)):
     try:
-        return inspect_service.get_table_detail(schema, table_name, limit=limit)
+        return inspect_service.get_table_detail(
+            schema, table_name, limit=limit,
+            read_table=getattr(request.app.state, "schema_table_reader", None),
+        )
     except SpineError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from None
 

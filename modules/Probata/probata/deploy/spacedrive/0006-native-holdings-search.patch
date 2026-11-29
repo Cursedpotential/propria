@@ -1,0 +1,601 @@
+diff --git a/apps/server/src/holdings.rs b/apps/server/src/holdings.rs
+new file mode 100644
+--- /dev/null
++++ b/apps/server/src/holdings.rs
+@@ -0,0 +1,180 @@
++use super::AppState;
++use axum::{
++	body::Body,
++	extract::State,
++	http::{header, HeaderValue, StatusCode},
++	response::{IntoResponse, Response},
++	Json,
++};
++use serde_json::{json, Value};
++use std::{error::Error, time::Duration};
++use tokio::io::AsyncReadExt;
++
++pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
++const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
++const MAX_TOKEN_BYTES: usize = 8192;
++const GATEWAY_PATH: &str = "/v1/holdings/owner-gateway";
++
++/// The fixed owner gateway. Browser requests provide query data, never
++/// credentials, an upstream URL, a subject, or an authorization scope.
++pub struct HoldingsProxy {
++	client: reqwest::Client,
++	base: reqwest::Url,
++	authorization: HeaderValue,
++}
++
++impl HoldingsProxy {
++	pub async fn from_env() -> Result<Option<Self>, Box<dyn Error>> {
++		let base = std::env::var("SD_HOLDINGS_URL").ok();
++		let token_file = std::env::var("SD_HOLDINGS_TOKEN_FILE").ok();
++		let (base, token_file) = match (base, token_file) {
++			(None, None) => return Ok(None),
++			(Some(base), Some(token_file)) => (base, token_file),
++			_ => return Err("SD_HOLDINGS_URL and SD_HOLDINGS_TOKEN_FILE must be set together".into()),
++		};
++		let mut base = reqwest::Url::parse(&base)
++			.map_err(|_| "SD_HOLDINGS_URL is not a valid owner gateway URL")?;
++		if !matches!(base.scheme(), "http" | "https")
++			|| base.host_str().is_none()
++			|| !base.username().is_empty()
++			|| base.password().is_some()
++			|| base.query().is_some()
++			|| base.fragment().is_some()
++			|| base.path().trim_end_matches('/') != GATEWAY_PATH
++		{
++			return Err("SD_HOLDINGS_URL must name the owner gateway base without credentials, query or fragment".into());
++		}
++		base.set_path(GATEWAY_PATH);
++
++		let file = tokio::fs::File::open(token_file).await?;
++		let mut token = Vec::new();
++		file.take((MAX_TOKEN_BYTES + 1) as u64)
++			.read_to_end(&mut token)
++			.await?;
++		if token.len() > MAX_TOKEN_BYTES {
++			return Err("Holdings token file is too large".into());
++		}
++		let token = std::str::from_utf8(&token)
++			.map_err(|_| "Holdings token file must contain UTF-8")?
++			.trim();
++		if token.len() < 32 {
++			return Err("Holdings token file does not contain a service credential".into());
++		}
++		let mut authorization = HeaderValue::from_str(&format!("Bearer {token}"))
++			.map_err(|_| "Holdings service credential is not a valid header")?;
++		authorization.set_sensitive(true);
++
++		let client = reqwest::Client::builder()
++			.connect_timeout(Duration::from_secs(5))
++			.timeout(Duration::from_secs(30))
++			.redirect(reqwest::redirect::Policy::none())
++			.build()?;
++		Ok(Some(Self { client, base, authorization }))
++	}
++
++	async fn forward(&self, operation: &str, input: Value) -> Response {
++		let mut url = self.base.clone();
++		url.set_path(&format!("{GATEWAY_PATH}/{operation}"));
++		let body = match serde_json::to_vec(&input) {
++			Ok(body) => body,
++			Err(_) => return failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid_query"),
++		};
++		let mut upstream = match self.client
++			.post(url)
++			.header(header::AUTHORIZATION, self.authorization.clone())
++			.header(header::CONTENT_TYPE, "application/json")
++			.header(header::ACCEPT, "application/json")
++			.body(body)
++			.send()
++			.await
++		{
++			Ok(response) => response,
++			Err(error) => {
++				let status = if error.is_timeout() {
++					StatusCode::GATEWAY_TIMEOUT
++				} else {
++					StatusCode::BAD_GATEWAY
++				};
++				return failure(status, "unavailable");
++			}
++		};
++		if upstream.content_length().is_some_and(|length| length > MAX_RESPONSE_BYTES as u64) {
++			return failure(StatusCode::BAD_GATEWAY, "response_too_large");
++		}
++		let status = upstream.status();
++		let content_type = upstream.headers().get(header::CONTENT_TYPE).cloned();
++		let mut body = Vec::new();
++		loop {
++			match upstream.chunk().await {
++				Ok(Some(chunk)) => {
++					if chunk.len() > MAX_RESPONSE_BYTES.saturating_sub(body.len()) {
++						return failure(StatusCode::BAD_GATEWAY, "response_too_large");
++					}
++					body.extend_from_slice(&chunk);
++				}
++				Ok(None) => break,
++				Err(error) => {
++					let status = if error.is_timeout() {
++						StatusCode::GATEWAY_TIMEOUT
++					} else {
++						StatusCode::BAD_GATEWAY
++					};
++					return failure(status, "unavailable");
++				}
++			}
++		}
++		let mut response = Response::builder()
++			.status(status)
++			.header(header::CACHE_CONTROL, "no-store");
++		if let Some(content_type) = content_type {
++			response = response.header(header::CONTENT_TYPE, content_type);
++		}
++		response.body(Body::from(body)).expect("valid Holdings response")
++	}
++}
++
++fn failure(status: StatusCode, code: &str) -> Response {
++	(status, [(header::CACHE_CONTROL, "no-store")], Json(json!({ "code": code }))).into_response()
++}
++
++fn nonempty_string(value: &Value, max: usize) -> bool {
++	value.as_str().is_some_and(|text| !text.is_empty() && text.chars().count() <= max)
++}
++
++fn search_input(input: &Value) -> bool {
++	let Some(input) = input.as_object() else { return false; };
++	input.keys().all(|key| matches!(key.as_str(), "query" | "mode" | "quality" | "limit" | "cursor"))
++		&& input.get("query").and_then(Value::as_str)
++			.is_some_and(|query| !query.trim().is_empty() && query.chars().count() <= 4096)
++		&& input.get("mode").is_none_or(|mode| matches!(mode.as_str(), Some("name" | "body" | "both")))
++		&& input.get("quality").is_none_or(|quality| matches!(quality.as_str(), Some("good" | "bad" | "all")))
++		&& input.get("limit").is_none_or(|limit| limit.as_u64().is_some_and(|limit| (1..=100).contains(&limit)))
++		&& input.get("cursor").is_none_or(|cursor| cursor.is_null() || nonempty_string(cursor, 8192))
++}
++
++fn metadata_input(input: &Value) -> bool {
++	let Some(input) = input.as_object() else { return false; };
++	input.contains_key("occurrence_id")
++		&& input.keys().all(|key| matches!(key.as_str(), "occurrence_id" | "observation_id"))
++		&& input.values().all(|value| nonempty_string(value, 1024))
++}
++
++pub async fn search(State(state): State<AppState>, Json(input): Json<Value>) -> Response {
++	if !search_input(&input) {
++		return failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid_query");
++	}
++	match &state.holdings {
++		Some(proxy) => proxy.forward("search", input).await,
++		None => failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
++	}
++}
++
++pub async fn metadata(State(state): State<AppState>, Json(input): Json<Value>) -> Response {
++	if !metadata_input(&input) {
++		return failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid_query");
++	}
++	match &state.holdings {
++		Some(proxy) => proxy.forward("metadata", input).await,
++		None => failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
++	}
++}
+diff --git a/apps/server/src/main.rs b/apps/server/src/main.rs
+--- a/apps/server/src/main.rs
++++ b/apps/server/src/main.rs
+@@ -1,6 +1,6 @@
+ use axum::{
+ 	body::Body,
+-	extract::{Request, State},
++	extract::{DefaultBodyLimit, Request, State},
+ 	http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
+ 	middleware,
+ 	response::{
+@@ -35,6 +35,7 @@
+ use tracing::{info, warn};
+ 
+ mod auth;
++mod holdings;
+ mod login_limit;
+ 
+ /// Embedded web UI assets, built from `apps/web` via `bun run build`.
+@@ -52,6 +53,7 @@
+ struct AppState {
+ 	socket_addr: String,
+ 	data_dir: PathBuf,
++	holdings: Option<Arc<holdings::HoldingsProxy>>,
+ }
+ 
+ /// Health check endpoint
+@@ -701,11 +703,22 @@
+ 	let state = AppState {
+ 		socket_addr: socket_addr.clone(),
+ 		data_dir: data_dir.clone(),
++		holdings: holdings::HoldingsProxy::from_env().await?.map(Arc::new),
+ 	};
+ 
+ 	let app = Router::new()
+ 		.route("/health", get(health))
+ 		.route("/rpc", post(daemon_rpc))
++		.route(
++			"/holdings/search",
++			post(holdings::search)
++				.layer(DefaultBodyLimit::max(holdings::MAX_REQUEST_BYTES)),
++		)
++		.route(
++			"/holdings/metadata",
++			post(holdings::metadata)
++				.layer(DefaultBodyLimit::max(holdings::MAX_REQUEST_BYTES)),
++		)
+ 		.route("/events", get(events_sse))
+ 		.route(
+ 			"/sidecar/:library_id/:content_uuid/:kind/*variant",
+diff --git a/packages/interface/src/routes/search/HoldingsSearch.tsx b/packages/interface/src/routes/search/HoldingsSearch.tsx
+new file mode 100644
+--- /dev/null
++++ b/packages/interface/src/routes/search/HoldingsSearch.tsx
+@@ -0,0 +1,311 @@
++import {ArrowDown, MagnifyingGlass} from '@phosphor-icons/react';
++import {CircleButton, SearchBar} from '@spacedrive/primitives';
++import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query';
++import {useState} from 'react';
++import {useSearchParams} from 'react-router-dom';
++import {TopBarItem, TopBarPortal} from '../../TopBar';
++import {formatBytes} from '../explorer/utils';
++
++type SearchMode = 'name' | 'body' | 'both';
++type CopyQuality = 'good' | 'bad' | 'all';
++
++interface SearchValues {
++	query: string;
++	mode: SearchMode;
++	quality: CopyQuality;
++}
++
++interface OccurrenceRef {
++	occurrence_id: string;
++	observation_id: string;
++	provider: string;
++	account: string;
++	root: string;
++	native_id: string | null;
++	version: string | null;
++}
++
++interface HoldingsHit {
++	occurrence_ref: OccurrenceRef;
++	path: string;
++	filename: string;
++	size: number | null;
++	availability: string;
++	content_id: string | null;
++	copy_quality: string | null;
++	quality_basis: unknown;
++	snippet: string | null;
++	source_coordinates: unknown;
++	generation: string;
++	match: 'name' | 'body';
++	[key: string]: unknown;
++}
++
++interface SearchPage {
++	items: HoldingsHit[];
++	next_cursor: string | null;
++	coverage: string;
++	generation: string;
++	[key: string]: unknown;
++}
++
++class HoldingsResponseError extends Error {
++	constructor(readonly status: number, readonly body: string) {
++		super('Holdings returned HTTP ' + status);
++	}
++}
++
++async function holdingsRequest(
++	operation: 'search' | 'metadata',
++	input: unknown,
++	signal: AbortSignal
++): Promise<string> {
++	const response = await fetch('/holdings/' + operation, {
++		method: 'POST',
++		credentials: 'same-origin',
++		cache: 'no-store',
++		headers: {'Content-Type': 'application/json'},
++		body: JSON.stringify(input),
++		signal
++	});
++	const body = await response.text();
++	if (!response.ok) throw new HoldingsResponseError(response.status, body);
++	return body;
++}
++
++function searchKey(input: SearchValues) {
++	return ['holdings.search', input.query, input.mode, input.quality] as const;
++}
++
++function SearchForm({
++	initial,
++	onSearch
++}: {
++	initial: SearchValues;
++	onSearch: (input: SearchValues) => void;
++}) {
++	const [query, setQuery] = useState(initial.query);
++	const [mode, setMode] = useState(initial.mode);
++	const [quality, setQuality] = useState(initial.quality);
++	const tooLong = Array.from(query).length > 4096;
++	const canSearch = query.trim().length > 0 && !tooLong;
++	const selectClass = 'bg-app-box border-app-line text-ink rounded-lg border px-3 py-2 text-sm';
++
++	return (
++		<form
++			className="flex flex-wrap items-end gap-3"
++			onSubmit={(event) => {
++				event.preventDefault();
++				if (canSearch) onSearch({query: query.trim(), mode, quality});
++			}}
++		>
++			<label className="min-w-64 flex-1">
++				<span className="text-ink-dull mb-1 block text-xs">Search Holdings</span>
++				<SearchBar
++					value={query}
++					onChange={setQuery}
++					onClear={() => {
++						setQuery('');
++						onSearch({query: '', mode, quality});
++					}}
++					placeholder="Search filenames and indexed contents..."
++					className="w-full"
++					autoFocus
++				/>
++			</label>
++			<label className="flex flex-col gap-1">
++				<span className="text-ink-dull text-xs">Match</span>
++				<select className={selectClass} value={mode} onChange={(event) => setMode(event.target.value as SearchMode)}>
++					<option value="both">Names and contents</option>
++					<option value="name">Names</option>
++					<option value="body">Contents</option>
++				</select>
++			</label>
++			<label className="flex flex-col gap-1">
++				<span className="text-ink-dull text-xs">Copy quality</span>
++				<select className={selectClass} value={quality} onChange={(event) => setQuality(event.target.value as CopyQuality)}>
++					<option value="good">Good</option>
++					<option value="bad">Bad</option>
++					<option value="all">All</option>
++				</select>
++			</label>
++			<CircleButton type="submit" icon={MagnifyingGlass} disabled={!canSearch}>
++				Search
++			</CircleButton>
++			{tooLong && <p role="alert" className="text-ink-dull w-full text-sm">Queries can contain up to 4,096 characters.</p>}
++		</form>
++	);
++}
++
++function RequestError({error}: {error: unknown}) {
++	if (!error) return null;
++	return (
++		<div role="alert" className="bg-app-box border-app-line rounded-lg border p-3">
++			<p className="text-ink text-sm">
++				{error instanceof Error ? error.message : String(error)}
++			</p>
++			{error instanceof HoldingsResponseError && (
++				<pre className="text-ink-dull mt-2 whitespace-pre-wrap break-all text-xs">{error.body}</pre>
++			)}
++		</div>
++	);
++}
++
++function Metadata({hit}: {hit: HoldingsHit}) {
++	const ref = hit.occurrence_ref;
++	const metadata = useQuery({
++		queryKey: ['holdings.metadata', ref.occurrence_id, ref.observation_id],
++		queryFn: ({signal}) => holdingsRequest('metadata', {
++			occurrence_id: ref.occurrence_id,
++			observation_id: ref.observation_id
++		}, signal),
++		retry: false,
++		refetchOnWindowFocus: false,
++		staleTime: Infinity
++	});
++
++	return (
++		<section aria-label="Recorded metadata" aria-busy={metadata.isFetching} className="bg-app-box border-app-line min-w-0 rounded-xl border p-4">
++			<h2 className="text-ink break-all text-lg font-semibold">{hit.filename || hit.path}</h2>
++			<p className="text-ink-dull mt-1 text-sm">Recorded occurrence and observation</p>
++			<dl className="mt-4 grid grid-cols-1 gap-3 text-sm">
++				{([
++					['Provider', ref.provider],
++					['Account', ref.account],
++					['Root', ref.root],
++					['Native ID', ref.native_id],
++					['Native version', ref.version],
++					['Occurrence', ref.occurrence_id],
++					['Observation', ref.observation_id],
++					['Availability', hit.availability],
++					['Generation', hit.generation]
++				] as const).map(([label, value]) => (
++					<div key={label}>
++						<dt className="text-ink-dull text-xs">{label}</dt>
++						<dd className="text-ink break-all">{value ?? 'Not recorded'}</dd>
++					</div>
++				))}
++			</dl>
++			{metadata.isPending && <p role="status" className="text-ink-dull mt-4 text-sm">Loading recorded metadata...</p>}
++			<div className="mt-4"><RequestError error={metadata.error} /></div>
++			{metadata.data && (
++				<details className="mt-4" open>
++					<summary className="text-ink cursor-pointer text-sm font-medium">Catalog metadata</summary>
++					<pre className="text-ink-dull mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{metadata.data}</pre>
++				</details>
++			)}
++			<details className="mt-4">
++				<summary className="text-ink cursor-pointer text-sm font-medium">Search record and source coordinates</summary>
++				<pre className="text-ink-dull mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(hit, null, 2)}</pre>
++			</details>
++		</section>
++	);
++}
++
++export function HoldingsSearch() {
++	const [params, setParams] = useSearchParams();
++	const queryClient = useQueryClient();
++	const mode: SearchMode = params.get('mode') === 'name' ? 'name' : params.get('mode') === 'body' ? 'body' : 'both';
++	const quality: CopyQuality = params.get('quality') === 'bad' ? 'bad' : params.get('quality') === 'all' ? 'all' : 'good';
++	const input: SearchValues = {query: params.get('q') ?? '', mode, quality};
++	const key = JSON.stringify(searchKey(input));
++	const [selection, setSelection] = useState<{key: string; hit: HoldingsHit} | null>(null);
++	const selected = selection !== null && selection.key === key ? selection.hit : null;
++	const enabled = input.query.trim().length > 0 && Array.from(input.query).length <= 4096;
++
++	const search = useInfiniteQuery({
++		queryKey: searchKey(input),
++		initialPageParam: null as string | null,
++		queryFn: async ({pageParam, signal}): Promise<SearchPage> => {
++			const body = await holdingsRequest('search', {...input, limit: 20, cursor: pageParam}, signal);
++			const page = JSON.parse(body) as SearchPage;
++			if (!Array.isArray(page.items) || typeof page.generation !== 'string' || typeof page.coverage !== 'string') {
++				throw new Error('Holdings returned an invalid search page');
++			}
++			return page;
++		},
++		getNextPageParam: (page) => page.next_cursor ?? undefined,
++		enabled,
++		retry: false,
++		refetchOnWindowFocus: false
++	});
++	const pages = search.data?.pages ?? [];
++	const hits = pages.flatMap((page) => page.items);
++	const coverage = [...new Set(pages.map((page) => page.coverage))].join(', ');
++	const generations = [...new Set(pages.map((page) => page.generation))];
++
++	const runSearch = (next: SearchValues) => {
++		setSelection(null);
++		setParams(next.query ? {q: next.query, mode: next.mode, quality: next.quality} : {});
++		void queryClient.resetQueries({queryKey: searchKey(next), exact: true});
++	};
++
++	return (
++		<>
++			<TopBarPortal left={
++				<TopBarItem id="holdings-search-title" label="Search" priority="high">
++					<h1 className="text-ink text-xl font-bold">Search Holdings</h1>
++				</TopBarItem>
++			} />
++			<div className="flex h-full flex-col gap-5 overflow-y-auto p-6">
++				<p className="text-ink-dull text-sm">All authorized Holdings roots</p>
++				<SearchForm key={key} initial={input} onSearch={runSearch} />
++				{!enabled && <p className="text-ink-dull text-sm">Search filenames and indexed contents across the shared Holdings catalog.</p>}
++				{enabled && search.isPending && <p role="status" className="text-ink-dull text-sm">Searching Holdings...</p>}
++				<RequestError error={search.error} />
++				{search.error && (
++					<div>
++						<CircleButton icon={MagnifyingGlass} onClick={() => runSearch(input)}>Restart search</CircleButton>
++					</div>
++				)}
++				{pages.length > 0 && (
++					<div className="text-ink-dull space-y-1 text-xs" role="status">
++						<p>{hits.length} results loaded · Coverage: {coverage}</p>
++						{generations.map((generation) => <p key={generation} className="break-all">Generation: {generation}</p>)}
++					</div>
++				)}
++				<div className={selected ? 'grid items-start gap-4 lg:grid-cols-2' : 'grid gap-4'}>
++					<section aria-label="Holdings search results" className="min-w-0">
++						<ul className="space-y-2">
++							{hits.map((hit, index) => {
++								const ref = hit.occurrence_ref;
++								const active = selected !== null && selected.occurrence_ref.occurrence_id === ref.occurrence_id
++									&& selected.occurrence_ref.observation_id === ref.observation_id;
++								return (
++									<li key={ref.observation_id + ':' + index}>
++										<button type="button" onClick={() => setSelection({key, hit})} aria-pressed={active}
++											className="bg-app-box hover:bg-app-hover border-app-line text-ink w-full rounded-xl border p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
++											<div className="flex items-start justify-between gap-3">
++												<h2 className="min-w-0 break-all text-sm font-semibold">{hit.filename || hit.path}</h2>
++												<span className="text-accent shrink-0 text-xs">View metadata</span>
++											</div>
++											<p className="text-ink-dull mt-1 break-all text-xs">{hit.path}</p>
++											{hit.snippet && <p className="text-ink mt-3 whitespace-pre-wrap break-words text-sm">{hit.snippet}</p>}
++											<p className="text-ink-dull mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
++												<span>{ref.provider}</span>
++												<span>{hit.match === 'body' ? 'Content match' : 'Name match'}</span>
++												<span>Quality: {hit.copy_quality ?? 'not recorded'}</span>
++												<span>{hit.size == null ? 'Size not recorded' : formatBytes(hit.size)}</span>
++												<span>{hit.availability}</span>
++											</p>
++										</button>
++									</li>
++								);
++							})}
++						</ul>
++						{pages.length > 0 && hits.length === 0 && <p className="text-ink-dull py-6 text-sm">No results loaded.</p>}
++						{search.hasNextPage && (
++							<div className="mt-4">
++								<CircleButton icon={ArrowDown} disabled={search.isFetchingNextPage}
++									onClick={() => void search.fetchNextPage()}>
++									{search.isFetchingNextPage ? 'Loading...' : 'Load more'}
++								</CircleButton>
++							</div>
++						)}
++					</section>
++					{selected && <Metadata key={selected.occurrence_ref.observation_id} hit={selected} />}
++				</div>
++			</div>
++		</>
++	);
++}
+diff --git a/packages/interface/src/router.tsx b/packages/interface/src/router.tsx
+--- a/packages/interface/src/router.tsx
++++ b/packages/interface/src/router.tsx
+@@ -13,6 +13,7 @@
+ import {CompareVolumes} from './routes/redundancy/compare';
+ import {DuplicatesView} from './routes/redundancy/duplicates';
+ import {TrashView} from './routes/trash';
++import {HoldingsSearch} from './routes/search/HoldingsSearch';
+ import {SourcesHome} from './routes/sources';
+ import {AdaptersScreen} from './routes/sources/Adapters';
+ import {SourceDetail} from './routes/sources/SourceDetail';
+@@ -106,11 +107,7 @@
+ 			},
+ 			{
+ 				path: 'search',
+-				element: (
+-					<div className="text-ink flex h-full items-center justify-center">
+-						Search (coming soon)
+-					</div>
+-				)
++				element: <HoldingsSearch />
+ 			},
+ 			{
+ 				path: 'activity',
+diff --git a/packages/interface/src/components/Sidebar/index.tsx b/packages/interface/src/components/Sidebar/index.tsx
+--- a/packages/interface/src/components/Sidebar/index.tsx
++++ b/packages/interface/src/components/Sidebar/index.tsx
+@@ -10,6 +10,7 @@
+ 	Images,
+ 	ListBullets,
+ 	Lock,
++	MagnifyingGlass,
+ 	Plugs,
+ 	PuzzlePiece,
+ 	ShieldCheck,
+@@ -391,6 +392,14 @@
+ 								icon={House}
+ 								href="/"
+ 							/>
++							{platform.platform === 'web' && (
++								<SidebarItem
++									id="holdings-search"
++									label="Search"
++									icon={MagnifyingGlass}
++									href="/search"
++								/>
++							)}
+ 							<SidebarItem
+ 								id="recents"
+ 								label="Recents"

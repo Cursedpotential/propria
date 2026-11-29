@@ -3,8 +3,8 @@
 - **DEAD** — SuperIndex, Agno, AgentOS, Weaviate and Neo4j remain retired for Holdings.
 - **PIVOTED** — The retained pinned Spacedrive nightly reads the two scoped provider mounts through existing OpenList WebDAV and rclone. Native attachment and mounted serving have separate acceptance evidence. Holdings catalog reconciliation consumes the verified hashes across sources.
 - **RULINGS** — TASK-67 is the existing Lane B assignment. TASK-24 remains with its owner. Lane B owns `deploy/spacedrive/` and its dated receipt. TASK-69 owns production release and gateway. The retained public fixture is read-only, and writes in this lane were confined to isolated VPS scratch.
-- **UNCOMMITTED** — The runtime pin, OAuth patch, build recipe and passing mounted smoke are in `d886d5970`, verified on GitHub main. The isolated VPS directory `/tmp/holdings-task67` holds the native source builds and local receipts.
-- **BLOCKED ON OWNER** — No new decision is required for the completed VPS provider tests. Provider-target replay needs a distinct scoped destination from the integration and TASK-25 owners. Managed provider streaming and normal Logto client access remain with TASK-69.
+- **UNCOMMITTED** — None for TASK-67. Existing VPS scratch retains the build and live readback evidence.
+- **BLOCKED ON OWNER** — None for TASK-67. The scoped managed copy and receipt are verified below.
 
 The objective is Spacedrive filesystem intelligence and reusable job operations inside the existing Holdings application. The shared plan is `docs/handoffs/HANDOFF-2026-11-28-holdings-development-plan.md` at `ab0137ebd`. The runtime and bounded verification instructions are in `deploy/spacedrive/README.md`.
 
@@ -21,7 +21,7 @@ The objective is Spacedrive filesystem intelligence and reusable job operations 
 
 ## Resume
 
-The exact build and native readback logs are `build-combined.log`, `native-attach-result.log`, `native-drive-final.log` and `native-b2-final.log` in `/tmp/holdings-task67` on the existing ovh-files devbox. Retain the recorded pinned mounted route for the first canary. Run the existing Temporal package path after TASK-69 supplies the distinct authorized provider destination, then read the published receipt and native identity/version checks. Keep TASK-67 open for the unresolved provider-target and managed file-operation acceptance.
+The exact build and native readback logs are `build-combined.log`, `native-attach-result.log`, `native-drive-final.log` and `native-b2-final.log` in `/tmp/holdings-task67` on the existing ovh-files devbox. Retain the recorded pinned mounted route for the first canary. The final section records the managed provider-target run, PostgreSQL publication and exact B2 readback.
 
 Engram handoff `conv_mNXKPY9mnJuIu8bot3xXe`. [Stele TASK-67](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-67) · [Integration TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69)
 
@@ -31,4 +31,20 @@ The owner approved `b2://salem-data/holdings-task67-transfer-canary/` for the th
 
 The deployed Proffer starter and worker use `SourceCorpus/` on `proffer-desktop-v1` and have no readable placement database credential. `OrdinarySourcePlacementWorkflow` takes an existing processing-placement operation ID and validates its destination against that configured root. Container Studio's `ContainerPlacementWorkflow` uses a registered container home, hides the old source names and relocates membership. Toolkit preservation accepts local toolkit ZIP archives into its fixed recovery root. The inspected workflows cannot execute the approved isolated Holdings copy in their current contracts.
 
-TASK-68 owns the scoped Filestash provider credentials and broker. TASK-69 owns the managed release and its end-to-end readback. The requested continuation is a scoped Holdings copy-only operation on the existing Temporal worker using existing PostgreSQL receipt infrastructure. At this checkpoint it awaits owner direction and integration path assignment. The destination remains empty and no provider transfer or publication receipt has been recorded.
+## TASK-67 live acceptance
+
+The owner authorized the scoped copy-only operation on the existing worker.
+
+Managed B2 and Drive browsing and exact-version range streaming passed on hosted Workbench (broker commit a5c381759; managed read handoff a7334ce2, Docstore document:ppa1rs1yja4y40ohf873). Worker commit 2481635fbed664ea94331032776a7d17e74c49e0 built on ovh-files and deployed through Coolify job 6o7qwatdjarhsulne5jaq8le. Existing Temporal queue proffer-desktop-v1 completed holdings-task67-copy-canary-v1, run 01a22348-cdd4-741d-aa43-8c03127e5bfb. Exact B2 readback after repeated submission verified three unchanged source versions, one version per destination path, zero delete markers and matching full SHA-256 for all 19,454,693 bytes. The PostgreSQL intake.holdings_transfer_publication JSONB equaled the Temporal result, with one receipt and three durable write attempts. Scope is the owner-approved three public fixture files at b2://salem-data/holdings-task67-transfer-canary/. Engram conv_mNXKPY9mnJuIu8bot3xXe.
+
+| Relative path | Bytes | SHA-256 | B2 destination version |
+|---|---:|---|---|
+| `SHA256SUMS` | 177 | `5ba49bd15d8e2ab42818b2ddf142f93c33d954b96ccab4382d153b8e9e438d0a` | `4_z114e88e7f165bde198f00913_f112f130d6cec4382_d20261128_m175144_c004_v0402027_t0057_u01795888304575` |
+| `docs/README.md` | 14854 | `9efa76721c026a98b545fdf486f9136236b89257aae29f187c1fa0c2c8bf7a79` | `4_z114e88e7f165bde198f00913_f1008ca6a461a6a2e_d20261128_m175146_c004_v0402038_t0022_u01795888306035` |
+| `sd-server-linux-x86_64.tar.gz` | 19439662 | `1faa857b474f1f41d6a77b1a0f530b88d2e2ea674a7e400aea2371534c811ef6` | `4_z114e88e7f165bde198f00913_f10095a60fee91728_d20261128_m175148_c004_v0402023_t0003_u01795888308270` |
+
+Hosted Workbench browsed nested folders on B2 and Drive. Exact-version full reads matched all 14,854 README bytes on both providers. HTTP 206 range reads matched independent provider reads for 256 bytes. An invalid observation returned 404 and an unsatisfiable range returned 416.
+
+The worker reuses the placement provider. It locks each pinned destination key, checks version history and records a durable single-attempt claim before writing. Publication requires exact-version SHA-256 verification for every member. The B2 destination was empty before the run. After duplicate submission it held one version per path and zero delete markers. The source version IDs and hashes matched the pre-run plan.
+
+Spacedrive's native pause/resume remains unsuitable for this package operation based on the negative test above. TASK-69 retains broader release and entitlement ownership. TASK-67 has no remaining owner blocker.

@@ -56,3 +56,29 @@ TASK-69 verified the live operation journal is not enabled: the existing starter
 The B2 PUT adapter was corrected in source so replay of a verified terminal destination-collision rejection returns the original conflict without a new claim or provider call. It checks the frozen intent, journal result and durable collision evidence, including the producer completion digest. The exact candidate SHA-256 `5b54dd6a98b605640dc99031051176f26d65ec61fea1b60dc0555ef154ccfc83` passed VPS Python compilation, imports, static checks and independent source review. No live journal replay or end-to-end write was tested.
 
 Lane A's subsequent bounded format-and-folder batch added seven verified production bodies, including a native-text PDF and a DOCX, plus larger and additional-folder text. Live acceptance `task66-native-format-project-20261129T093142535149Z` opened all seven exact originals from owner body-only hits across every required range, matching 492,294 total bytes and full SHA-256; fixture/ungranted/anonymous checks denied access. The fresh shared index had 1,043 documents and 37 production bodies. Remaining folders, media, archives and document candidates are not covered by this bounded batch.
+
+## Current release and workspace checkpoint
+
+The reviewed local broker source reached canonical main at `7f3d8c9be`. The
+dedicated Desktop mount and approved broker identity passed disposable native
+SMB create, edit, file and folder copy, and cleanup checks. The existing
+Filestash browser and native MCP listed both local folders alongside the three
+cloud roots. Exchange owner operations passed through the managed broker.
+Desktop writes through the managed broker returned HTTP 502 in the last
+reported test, including after the Python shared-library correction
+`2cf074602`. Continue the existing worker repair and repeat owner application
+and MCP write acceptance before closing TASK-68.
+
+The owner-supplied VFS archive is available for personal noncommercial use
+under its CC BY-NC 4.0 terms. The application-local compatibility and child
+parameter patches are committed at `aff18961a`. The single-image build and
+actual five-root listing evidence are recorded in the [Filestash ingress
+handoff](../../../../../docs/handoffs/HANDOFF-2026-11-28-filestash-ingress.md#verified-vfs-image-build-and-five-root-owner-access).
+Native VFS activation, the Desktop write repair, and copy-backed cross-root
+moves remain separate acceptance items.
+
+The owner requested a fresh synchronized checkout. The previous shared
+checkout retains pending paths from other lanes, so those lanes should
+attribute and publish their own reviewed changes. The new checkout tracks
+canonical `origin/main`. No old working files or staging entries were moved
+into the new checkout.

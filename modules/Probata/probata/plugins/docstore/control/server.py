@@ -24,6 +24,7 @@ _SCOPE_DIR = Path(__file__).resolve().parents[3] / 'scripts' / 'docstore'
 if str(_SCOPE_DIR) not in sys.path:
     sys.path.insert(0, str(_SCOPE_DIR))
 from scope import ROOTS
+from search_status import DEFAULT_SEARCH_STATUS, SearchStatus
 
 import httpx
 import fastmcp
@@ -256,7 +257,7 @@ def build_server(config: Config, transport=None) -> FastMCP:
         return result
 
     async def semantic_search(query: str, domain: DOMAINS, limit: int, kind: KINDS,
-                              status: Literal["active", "all"], rerank: bool) -> dict:
+                              status: SearchStatus, rerank: bool) -> dict:
         if not query.strip():
             raise ToolError("Query must contain text")
         from governance import list_flags
@@ -283,9 +284,13 @@ def build_server(config: Config, transport=None) -> FastMCP:
     async def coco_docstore_search(
             query: Annotated[str, Field(min_length=2, max_length=2048)], domain: DOMAINS,
             limit: Annotated[int, Field(ge=1, le=20)] = 8, kind: KINDS = "doc",
-            status: Literal["active", "all"] = "all", rerank: bool = True,
+            status: SearchStatus = DEFAULT_SEARCH_STATUS, rerank: bool = True,
             presentation: Literal["compact", "full"] = "compact") -> dict:
-        """Primary documentation search: CocoIndex/NIM vectors searched in SurrealDB; compact uses bounded DuckDB presentation."""
+        """Primary documentation search with bounded compact or full results.
+
+        Current (default) includes active, unverified and proposed documents;
+        active is exact and all includes superseded/retracted history.
+        """
         result = await semantic_search(query, domain, limit, kind, status, rerank)
         if presentation == "full":
             return result
@@ -299,9 +304,13 @@ def build_server(config: Config, transport=None) -> FastMCP:
     async def docstore_search(query: Annotated[str, Field(min_length=2, max_length=2048)],
                               domain: DOMAINS,
                               limit: Annotated[int, Field(ge=1, le=20)] = 8,
-                              kind: KINDS = "doc", status: Literal["active", "all"] = "all",
+                              kind: KINDS = "doc", status: SearchStatus = DEFAULT_SEARCH_STATUS,
                               rerank: bool = True) -> dict:
-        """Compatibility name for full hybrid search; prefer coco_docstore_search for agent retrieval."""
+        """Compatibility name for full hybrid search; prefer coco_docstore_search.
+
+        Current (default) includes active, unverified and proposed documents;
+        active is exact and all includes superseded/retracted history.
+        """
         return await semantic_search(query, domain, limit, kind, status, rerank)
 
     @mcp.tool(annotations={**READ, "title": "Compact Docstore results"})
@@ -722,10 +731,13 @@ def build_server(config: Config, transport=None) -> FastMCP:
     register_project_registry(mcp, config, READ)
     register_handoff(mcp, config, READ)
     from release_tools import register
+    from surface import register_memory
     register(mcp, request, READ)
+    register_memory(mcp)
     return mcp
 
 
 if __name__ == "__main__":
     from cli import mcp_runtime
     build_server(Config.from_env()).run(**mcp_runtime(dict(os.environ)))
+

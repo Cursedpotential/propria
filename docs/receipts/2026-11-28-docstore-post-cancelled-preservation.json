@@ -1,0 +1,1848 @@
+{
+  "schema": "propria-docstore-post-cancelled-preservation-v1",
+  "state": "partial_lifecycle_application_after_cancelled_ingestion",
+  "completion_claim": false,
+  "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+  "run_state_before_capture": "cancelled",
+  "run_state_after_capture": "cancelled",
+  "capture_at_utc": "2026-11-29T04:49:59.891416+00:00",
+  "followup_at_utc": "2026-11-29T04:51:56.807511+00:00",
+  "container": "c78d0f0c8eb4",
+  "read_only": true,
+  "summary": {
+    "document_status_counts": {
+      "unverified": 9,
+      "superseded": 30
+    },
+    "documents_with_all_chunks_superseded": 24,
+    "chunk_status_counts": {
+      "unverified": 572,
+      "superseded": 2452,
+      "active": 349
+    },
+    "before_chunk_count": 3372,
+    "after_chunk_count": 3373,
+    "unchanged_body_and_chunk_text_documents": 36,
+    "unchanged_identity_text_chunks": 3272,
+    "all_39_lifecycles_complete": false,
+    "all_49_mirror_hashes_match_expected": true,
+    "all_24_compact_mirrors_unchanged": true,
+    "all_other_10_document_bodies_and_statuses_unchanged": true,
+    "all_prior_180_documents_1645_chunks_exactly_preserved": true,
+    "all_3_replaced_originals_physically_preserved": true,
+    "four_legacy_duplicate_identity_status_stored_hash_preserved": true,
+    "four_legacy_duplicate_body_equality_proven": false,
+    "project_canon_new_body_old_chunks": true
+  },
+  "initial_readback_sha256": "5435d717cc926ad4b98e741ddd15c9f29af3344230c2e5378fe894b4ae074055",
+  "initial_guidance_checks_unmodified": {
+    "verification_at_utc": "2026-11-29T04:49:57.429725+00:00",
+    "mode": "read-only; source/index metadata and retained text identities",
+    "all_checks_passed": false,
+    "check_count": 441,
+    "problems": [
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_18_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_18_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_19_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_19_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_20_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_20_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_21_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:advocatio_docs_compact_summary_2026_08_21_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:consignatio_intake_docs_compact_summary_2026_09_14_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:consignatio_intake_docs_compact_summary_2026_09_14_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:consignatio_intake_docs_compact_summary_2026_09_17_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:consignatio_intake_docs_compact_summary_2026_09_17_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:consignatio_docs_compact_summary_2026_09_14_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:consignatio_docs_compact_summary_2026_09_14_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_compact_summary_2026_09_14_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_compact_summary_compact_summary_2026_08_24_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_project_canon_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_12_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_14_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:docs_reviews_2026_09_06_naming_and_rename_session_digest_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:propria_docs_decisions_2026_10_05_single_case_operating_flags_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:propria_docs_decisions_2026_10_05_single_case_operating_flags_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "document:propria_docs_decisions_2026_10_30_adr_0101_containers_packages_conversations_md: superseded",
+        "passed": false,
+        "details": "unverified"
+      },
+      {
+        "check": "document:propria_docs_decisions_2026_10_30_adr_0101_containers_packages_conversations_md: all chunks superseded",
+        "passed": false
+      },
+      {
+        "check": "four_retired_duplicates document:yl03bt0i3h98jyf5zbuu: content retained",
+        "passed": false
+      },
+      {
+        "check": "four_retired_duplicates document:cphjyvuysqhhgqypltjt: content retained",
+        "passed": false
+      },
+      {
+        "check": "four_retired_duplicates document:h402ndhqe8nu72zywrs9: content retained",
+        "passed": false
+      },
+      {
+        "check": "four_retired_duplicates document:xz603mj1isizw4vvd1py: content retained",
+        "passed": false
+      },
+      {
+        "check": "mirror propria/decisions/2026-10-05-single-case-operating-flags.md: present",
+        "passed": false
+      },
+      {
+        "check": "mirror propria/decisions/2026-10-30-adr-0101-containers-packages-conversations.md: present",
+        "passed": false
+      },
+      {
+        "check": "mirror propria/planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md: present",
+        "passed": false
+      },
+      {
+        "check": "mirror propria/decisions/2026-09-26-monorepo-import.md: present",
+        "passed": false
+      },
+      {
+        "check": "mirror propria/decisions/2026-11-12-agents-md-history.md: present",
+        "passed": false
+      }
+    ],
+    "guidance_documents": [
+      {
+        "id": "document:advocatio_docs_compact_summary_2026_08_18_md",
+        "source_path": "advocatio/docs/COMPACT-SUMMARY-2026-08-18.md",
+        "status": "unverified",
+        "body_bytes": 50090,
+        "body_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "before_body_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 65,
+        "after_chunk_count": 65,
+        "chunk_status_counts": {
+          "unverified": 65
+        },
+        "after_chunk_identity_text_digest": "c8189a3483ebfd48af2255fe7623f93de48a4efdc7fb2145eff164074f3b2c13"
+      },
+      {
+        "id": "document:advocatio_docs_compact_summary_2026_08_19_md",
+        "source_path": "advocatio/docs/COMPACT-SUMMARY-2026-08-19.md",
+        "status": "unverified",
+        "body_bytes": 43638,
+        "body_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "before_body_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 52,
+        "after_chunk_count": 52,
+        "chunk_status_counts": {
+          "unverified": 52
+        },
+        "after_chunk_identity_text_digest": "27bc041558e0508bfd265f68ae74b1c451f0ee94c7632833fa0eb21d999e5a14"
+      },
+      {
+        "id": "document:advocatio_docs_compact_summary_2026_08_20_md",
+        "source_path": "advocatio/docs/COMPACT-SUMMARY-2026-08-20.md",
+        "status": "unverified",
+        "body_bytes": 10069,
+        "body_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "before_body_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 13,
+        "after_chunk_count": 13,
+        "chunk_status_counts": {
+          "unverified": 13
+        },
+        "after_chunk_identity_text_digest": "7642e68556df8b34533efbbfb13575c113a1b1ca43f0d794b5d62d2c645fea05"
+      },
+      {
+        "id": "document:advocatio_docs_compact_summary_2026_08_21_md",
+        "source_path": "advocatio/docs/COMPACT-SUMMARY-2026-08-21.md",
+        "status": "unverified",
+        "body_bytes": 154266,
+        "body_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "before_body_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 189,
+        "after_chunk_count": 189,
+        "chunk_status_counts": {
+          "unverified": 189
+        },
+        "after_chunk_identity_text_digest": "293916e968acd533a5dad092360db071ff937df2bc6592e401d97537dc6f15bd"
+      },
+      {
+        "id": "document:consignatio_intake_docs_compact_summary_2026_09_14_md",
+        "source_path": "consignatio/Intake/docs/COMPACT-SUMMARY-2026-09-14.md",
+        "status": "unverified",
+        "body_bytes": 27174,
+        "body_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "before_body_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 34,
+        "after_chunk_count": 34,
+        "chunk_status_counts": {
+          "unverified": 34
+        },
+        "after_chunk_identity_text_digest": "957e43981e44ad7471bd217af5cec2e01f31412150c6010768bab5a3aba23f85"
+      },
+      {
+        "id": "document:consignatio_intake_docs_compact_summary_2026_09_17_md",
+        "source_path": "consignatio/Intake/docs/COMPACT-SUMMARY-2026-09-17.md",
+        "status": "unverified",
+        "body_bytes": 34628,
+        "body_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "before_body_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 42,
+        "after_chunk_count": 42,
+        "chunk_status_counts": {
+          "unverified": 42
+        },
+        "after_chunk_identity_text_digest": "a01b436fb95b12277d80709f76ed37c3ad4001b063a1c6c019a0b1af3d6d1137"
+      },
+      {
+        "id": "document:consignatio_docs_compact_summary_2026_09_14_md",
+        "source_path": "consignatio/docs/COMPACT-SUMMARY-2026-09-14.md",
+        "status": "unverified",
+        "body_bytes": 54603,
+        "body_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "before_body_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 64,
+        "after_chunk_count": 64,
+        "chunk_status_counts": {
+          "unverified": 64
+        },
+        "after_chunk_identity_text_digest": "498e4a9f30bf6ac7990c9dd2df5206d21b793b295f05f65544a0375456ad0358"
+      },
+      {
+        "id": "document:docs_change_order_md",
+        "source_path": "docs/CHANGE-ORDER.md",
+        "status": "superseded",
+        "body_bytes": 54418,
+        "body_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "before_body_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 63,
+        "after_chunk_count": 63,
+        "chunk_status_counts": {
+          "superseded": 63
+        },
+        "after_chunk_identity_text_digest": "1b527c79eeb28d7d4920ae5c397a8820a6e57109b1ef7c333eb99311361cd5fd"
+      },
+      {
+        "id": "document:docs_compact_summary_2026_09_09_md",
+        "source_path": "docs/COMPACT-SUMMARY-2026-09-09.md",
+        "status": "superseded",
+        "body_bytes": 31625,
+        "body_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "before_body_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 35,
+        "after_chunk_count": 35,
+        "chunk_status_counts": {
+          "superseded": 35
+        },
+        "after_chunk_identity_text_digest": "0f78f7b24dc7765c617607d210959d28389ea13bd900257771e7c8f09bff2fdd"
+      },
+      {
+        "id": "document:docs_compact_summary_2026_09_10_md",
+        "source_path": "docs/COMPACT-SUMMARY-2026-09-10.md",
+        "status": "superseded",
+        "body_bytes": 75885,
+        "body_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "before_body_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 88,
+        "after_chunk_count": 88,
+        "chunk_status_counts": {
+          "superseded": 88
+        },
+        "after_chunk_identity_text_digest": "8dd3d6792247cd08210680b44a2577c90a7f9569c487b8491bae33fbf9c947ff"
+      },
+      {
+        "id": "document:docs_compact_summary_2026_09_14_md",
+        "source_path": "docs/COMPACT-SUMMARY-2026-09-14.md",
+        "status": "superseded",
+        "body_bytes": 27623,
+        "body_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "before_body_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 32,
+        "after_chunk_count": 32,
+        "chunk_status_counts": {
+          "unverified": 32
+        },
+        "after_chunk_identity_text_digest": "53fdd5ab3ac19074518bca3d42893851daa5240312d77af15394ab13548f02b4"
+      },
+      {
+        "id": "document:docs_compact_summary_2026_09_20_md",
+        "source_path": "docs/COMPACT-SUMMARY-2026-09-20.md",
+        "status": "superseded",
+        "body_bytes": 27331,
+        "body_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "before_body_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 34,
+        "after_chunk_count": 34,
+        "chunk_status_counts": {
+          "superseded": 34
+        },
+        "after_chunk_identity_text_digest": "b8a1c7b261e4bddb5ba4fe07758b26e3563f74325193b4254b37eba99d7fecf4"
+      },
+      {
+        "id": "document:docs_compact_summary_2026_09_24_md",
+        "source_path": "docs/COMPACT-SUMMARY-2026-09-24.md",
+        "status": "superseded",
+        "body_bytes": 30989,
+        "body_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "before_body_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 35,
+        "after_chunk_count": 35,
+        "chunk_status_counts": {
+          "superseded": 35
+        },
+        "after_chunk_identity_text_digest": "f4d9f8531bd0bf2f4e2b378add5e0a4d6c359cfeadf9c4ae396a58eea16662d7"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_08_24_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+        "status": "superseded",
+        "body_bytes": 348321,
+        "body_sha256": "b9f5e77f04f732d8a7e7a112631a5ac985995685df1baa198fd9ed9dbd316b8a",
+        "before_body_sha256": "b9f5e77f04f732d8a7e7a112631a5ac985995685df1baa198fd9ed9dbd316b8a",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 418,
+        "after_chunk_count": 418,
+        "chunk_status_counts": {
+          "superseded": 354,
+          "unverified": 64
+        },
+        "after_chunk_identity_text_digest": "44bf9383ea96826a1126417cfd34495cf047dd3843012ed1f8c7df7eb4180271"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_09_02_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-02.md",
+        "status": "superseded",
+        "body_bytes": 68340,
+        "body_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "before_body_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 77,
+        "after_chunk_count": 77,
+        "chunk_status_counts": {
+          "superseded": 77
+        },
+        "after_chunk_identity_text_digest": "93448a5b33a33eb95b0fd2f4402ca866029244e04dac4df4d0e356fddbb74b6a"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_09_03_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-03.md",
+        "status": "superseded",
+        "body_bytes": 103410,
+        "body_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "before_body_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 120,
+        "after_chunk_count": 120,
+        "chunk_status_counts": {
+          "superseded": 120
+        },
+        "after_chunk_identity_text_digest": "54b651c374145c6aabc19b802dbf70d6eb1c2fa71c44e0e44cdefc300f37e4be"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_09_06_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-06.md",
+        "status": "superseded",
+        "body_bytes": 80133,
+        "body_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "before_body_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 94,
+        "after_chunk_count": 94,
+        "chunk_status_counts": {
+          "superseded": 94
+        },
+        "after_chunk_identity_text_digest": "35c549b0a6d7b5261e184c4540ef9142f982a0a6c238c73706bfdb3e4abd4fb5"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_09_07_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-07.md",
+        "status": "superseded",
+        "body_bytes": 49989,
+        "body_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "before_body_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 61,
+        "after_chunk_count": 61,
+        "chunk_status_counts": {
+          "superseded": 61
+        },
+        "after_chunk_identity_text_digest": "e53132844cd565cf1768c0c61ca041f323eb17a5cd3317004d79c6ad02d5377a"
+      },
+      {
+        "id": "document:docs_compact_summary_compact_summary_2026_09_08_md",
+        "source_path": "docs/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-08.md",
+        "status": "superseded",
+        "body_bytes": 30144,
+        "body_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "before_body_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 37,
+        "after_chunk_count": 37,
+        "chunk_status_counts": {
+          "superseded": 37
+        },
+        "after_chunk_identity_text_digest": "1a3a467881bd8eb1e3d4cebddc3a0df5199f6ea362aedc24c260ffa712ffdf50"
+      },
+      {
+        "id": "document:docs_debt_md",
+        "source_path": "docs/DEBT.md",
+        "status": "superseded",
+        "body_bytes": 37574,
+        "body_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+        "before_body_sha256": "4624b601a14c8d2df8f44a589fc9241d35a0dd6d5bf2fb56a670643bc34a5d81",
+        "deliberate_git_reconciliation": true,
+        "before_chunk_count": 50,
+        "after_chunk_count": 51,
+        "chunk_status_counts": {
+          "superseded": 51
+        },
+        "after_chunk_identity_text_digest": "d4d6885b62d6c0e5380117afeba41db972b93b70ed13e32f1ddc3c074352a5ab"
+      },
+      {
+        "id": "document:docs_master_todo_2026_08_18_md",
+        "source_path": "docs/MASTER-TODO-2026-08-18.md",
+        "status": "superseded",
+        "body_bytes": 17677,
+        "body_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+        "before_body_sha256": "b8465d4eae880a6dbc77e47784d99427b9996623cfbb671090ec54ac1e56a1e9",
+        "deliberate_git_reconciliation": true,
+        "before_chunk_count": 21,
+        "after_chunk_count": 21,
+        "chunk_status_counts": {
+          "superseded": 21
+        },
+        "after_chunk_identity_text_digest": "9397ea73cc49d4940467293686f58017a9cc812a130ee4b04b6b8fc55867c7fd"
+      },
+      {
+        "id": "document:docs_master_todo_2026_09_09_md",
+        "source_path": "docs/MASTER-TODO-2026-09-09.md",
+        "status": "superseded",
+        "body_bytes": 94948,
+        "body_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "before_body_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 103,
+        "after_chunk_count": 103,
+        "chunk_status_counts": {
+          "superseded": 103
+        },
+        "after_chunk_identity_text_digest": "c699abdf9c5d41327b16789920d4e280f3a89b2f8a653a8c8732fb09127c3aad"
+      },
+      {
+        "id": "document:docs_project_canon_md",
+        "source_path": "docs/PROJECT_CANON.md",
+        "status": "superseded",
+        "body_bytes": 22481,
+        "body_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+        "before_body_sha256": "d2bb118dd141c37dbf3d1abdbe10d7039067a70a4a94d7b65093787e6536c1c0",
+        "deliberate_git_reconciliation": true,
+        "before_chunk_count": 29,
+        "after_chunk_count": 29,
+        "chunk_status_counts": {
+          "active": 29
+        },
+        "after_chunk_identity_text_digest": "b065c0d9d4825c8557f594ffb691705decf2f7c4876fa8992ca10fb19ba919ea"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_01_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-01.md",
+        "status": "superseded",
+        "body_bytes": 53875,
+        "body_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "before_body_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 62,
+        "after_chunk_count": 62,
+        "chunk_status_counts": {
+          "superseded": 62
+        },
+        "after_chunk_identity_text_digest": "261be383d6451e467ef654e548b96fb060e7d9db0d9bd0e22d69869ee2a4846a"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_02_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-02.md",
+        "status": "superseded",
+        "body_bytes": 190574,
+        "body_sha256": "66535c61735068e5a4f30838bbafee5478933ff7943f3fe0f2712916a986c6d5",
+        "before_body_sha256": "66535c61735068e5a4f30838bbafee5478933ff7943f3fe0f2712916a986c6d5",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 228,
+        "after_chunk_count": 228,
+        "chunk_status_counts": {
+          "superseded": 228
+        },
+        "after_chunk_identity_text_digest": "650959f75c250635869635515c3ab332f07c9a9ba6b6e021b8ee8d365abf90fd"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_03_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-03.md",
+        "status": "superseded",
+        "body_bytes": 62509,
+        "body_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "before_body_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 72,
+        "after_chunk_count": 72,
+        "chunk_status_counts": {
+          "superseded": 72
+        },
+        "after_chunk_identity_text_digest": "8460a154d6d548933acf6e0846fd69748524a6ea8c93d673d41433444fe32185"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_07_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-07.md",
+        "status": "superseded",
+        "body_bytes": 28513,
+        "body_sha256": "ebd734c55fb53f0702fd004951c5b8a7d169ca943431ed17a3160ebbe97b33ad",
+        "before_body_sha256": "ebd734c55fb53f0702fd004951c5b8a7d169ca943431ed17a3160ebbe97b33ad",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 35,
+        "after_chunk_count": 35,
+        "chunk_status_counts": {
+          "superseded": 35
+        },
+        "after_chunk_identity_text_digest": "ba73a07879442b5e372c9c32e73b6bc6a2bdb5166771ad59cbf7f5fa837b72ab"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_12_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-12.md",
+        "status": "superseded",
+        "body_bytes": 203990,
+        "body_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "before_body_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 238,
+        "after_chunk_count": 238,
+        "chunk_status_counts": {
+          "active": 64,
+          "superseded": 174
+        },
+        "after_chunk_identity_text_digest": "9ce4e13d385e561f451f57e1efa305559dd3cb09db1a937c95a7f4ae856b3758"
+      },
+      {
+        "id": "document:docs_awaiting_verification_summaries_compact_summary_2026_08_14_md",
+        "source_path": "docs/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-14.md",
+        "status": "superseded",
+        "body_bytes": 328302,
+        "body_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "before_body_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 373,
+        "after_chunk_count": 373,
+        "chunk_status_counts": {
+          "superseded": 309,
+          "active": 64
+        },
+        "after_chunk_identity_text_digest": "445fbde68af99cac8d5ae9f40600eb2506ba5b7771177911795c659500113ac8"
+      },
+      {
+        "id": "document:docs_decisions_2026_09_12_authentik_owner_correction_md",
+        "source_path": "docs/decisions/2026-09-12-authentik-owner-correction.md",
+        "status": "superseded",
+        "body_bytes": 2316,
+        "body_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "before_body_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 2,
+        "after_chunk_count": 2,
+        "chunk_status_counts": {
+          "superseded": 2
+        },
+        "after_chunk_identity_text_digest": "6c2918c6d5ff61c44dff750fb0d8d97193eaff71f7187723479e41077841b248"
+      },
+      {
+        "id": "document:docs_decisions_2026_09_12_intake_workflow_visibility_and_repair_gate_md",
+        "source_path": "docs/decisions/2026-09-12-intake-workflow-visibility-and-repair-gate.md",
+        "status": "superseded",
+        "body_bytes": 8586,
+        "body_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "before_body_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 11,
+        "after_chunk_count": 11,
+        "chunk_status_counts": {
+          "superseded": 11
+        },
+        "after_chunk_identity_text_digest": "b753be91a45739c2e30568ac7feaca2304e683791aebb4711b773d285b048dc9"
+      },
+      {
+        "id": "document:docs_decisions_2026_09_14_intake_native_panels_no_iframes_md",
+        "source_path": "docs/decisions/2026-09-14-intake-native-panels-no-iframes.md",
+        "status": "superseded",
+        "body_bytes": 3082,
+        "body_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "before_body_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 4,
+        "after_chunk_count": 4,
+        "chunk_status_counts": {
+          "superseded": 4
+        },
+        "after_chunk_identity_text_digest": "1dd819ec2c0f4c4d015983b2caea0e63fc9ee489cd9a7e6f8f29c987f23514cb"
+      },
+      {
+        "id": "document:docs_decisions_2026_09_22_the_six_steps_md",
+        "source_path": "docs/decisions/2026-09-22-the-six-steps.md",
+        "status": "superseded",
+        "body_bytes": 2485,
+        "body_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "before_body_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 3,
+        "after_chunk_count": 3,
+        "chunk_status_counts": {
+          "superseded": 3
+        },
+        "after_chunk_identity_text_digest": "e9c045d5beef28ae88b8120c9bbdf228cee75e94d8e7c2510d62516044cbc0e7"
+      },
+      {
+        "id": "document:docs_handoffs_handoff_2026_09_09_current_state_md",
+        "source_path": "docs/handoffs/HANDOFF-2026-09-09-current-state.md",
+        "status": "superseded",
+        "body_bytes": 14887,
+        "body_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "before_body_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 17,
+        "after_chunk_count": 17,
+        "chunk_status_counts": {
+          "superseded": 17
+        },
+        "after_chunk_identity_text_digest": "6406c43ed7621a39684178258b58a58169fa576487732047f0b89d8c10f381d5"
+      },
+      {
+        "id": "document:docs_reviews_2026_08_23_cross_repo_evidence_audit_claims_src_edisc_gap_analysis_md",
+        "source_path": "docs/reviews/2026-08-23-cross-repo-evidence-audit/claims-src-edisc-gap-analysis.md",
+        "status": "superseded",
+        "body_bytes": 30655,
+        "body_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "before_body_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 38,
+        "after_chunk_count": 38,
+        "chunk_status_counts": {
+          "superseded": 38
+        },
+        "after_chunk_identity_text_digest": "3d551e64b15c359c68e86ff29f9de3ca24055fd604b204f016fd3c50ad617798"
+      },
+      {
+        "id": "document:docs_reviews_2026_09_06_naming_and_rename_session_digest_md",
+        "source_path": "docs/reviews/2026-09-06-naming-and-rename-session-digest.md",
+        "status": "superseded",
+        "body_bytes": 422132,
+        "body_sha256": "cd320caa42f49a56c51d2322525224121cbdd2ad7458a86c1fd9fb6a99a4cfc1",
+        "before_body_sha256": "cd320caa42f49a56c51d2322525224121cbdd2ad7458a86c1fd9fb6a99a4cfc1",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 511,
+        "after_chunk_count": 511,
+        "chunk_status_counts": {
+          "superseded": 319,
+          "active": 192
+        },
+        "after_chunk_identity_text_digest": "302e5d09a42e356d2fe2c32f339b6acbefa7573907c73f85f45c316345371c02"
+      },
+      {
+        "id": "document:propria_docs_decisions_2026_10_05_single_case_operating_flags_md",
+        "source_path": "propria/docs/decisions/2026-10-05-single-case-operating-flags.md",
+        "status": "unverified",
+        "body_bytes": 5452,
+        "body_sha256": "c4a0a55a86d6ebaf61405e7ca7bb59de7913db77f8f50b7e71cd46ba53c57fd6",
+        "before_body_sha256": "c4a0a55a86d6ebaf61405e7ca7bb59de7913db77f8f50b7e71cd46ba53c57fd6",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 7,
+        "after_chunk_count": 7,
+        "chunk_status_counts": {
+          "unverified": 7
+        },
+        "after_chunk_identity_text_digest": "711d45df7565b087a1226737d8524d16cc015bb377010ca28e387959c33786cd"
+      },
+      {
+        "id": "document:propria_docs_decisions_2026_10_30_adr_0101_containers_packages_conversations_md",
+        "source_path": "propria/docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md",
+        "status": "unverified",
+        "body_bytes": 9079,
+        "body_sha256": "1b7a30e44d95ef95d6be22999e47cd20676b5fbc47014d3d3ee17d0cbf216b07",
+        "before_body_sha256": "1b7a30e44d95ef95d6be22999e47cd20676b5fbc47014d3d3ee17d0cbf216b07",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 10,
+        "after_chunk_count": 10,
+        "chunk_status_counts": {
+          "unverified": 10
+        },
+        "after_chunk_identity_text_digest": "62f4e8561fdd2418423627bb0a3a7b38b1de92fc1b8b58172df46c1064316d14"
+      },
+      {
+        "id": "document:propria_docs_planning_custody_analysis_20261007_current_owner_steering_md",
+        "source_path": "propria/docs/planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md",
+        "status": "superseded",
+        "body_bytes": 4967,
+        "body_sha256": "88ec572efce021ccad37e79c0445611d8e0e42a167ffbc179963ea48a49e3b14",
+        "before_body_sha256": "88ec572efce021ccad37e79c0445611d8e0e42a167ffbc179963ea48a49e3b14",
+        "deliberate_git_reconciliation": false,
+        "before_chunk_count": 5,
+        "after_chunk_count": 5,
+        "chunk_status_counts": {
+          "superseded": 5
+        },
+        "after_chunk_identity_text_digest": "545c5ee59980beef45632f20d85e13764113bd724defc9befdb12c60755f570f"
+      }
+    ],
+    "guidance_before_documents": 39,
+    "guidance_before_chunks": 3372,
+    "guidance_after_chunks": 3373,
+    "preserved_groups": {
+      "four_retired_duplicates": [
+        {
+          "id": "document:yl03bt0i3h98jyf5zbuu",
+          "source_path": "docs/decisions/2026-09-14-decision-preflight-router-root.md",
+          "status": "retracted",
+          "body_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+          "body_bytes": 3397
+        },
+        {
+          "id": "document:cphjyvuysqhhgqypltjt",
+          "source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+          "status": "retracted",
+          "body_sha256": "6b0e3bdb9535b6ab0348814ce1de174fbc608300f62304e217db14c9aeea80e7",
+          "body_bytes": 5543
+        },
+        {
+          "id": "document:h402ndhqe8nu72zywrs9",
+          "source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+          "status": "retracted",
+          "body_sha256": "36bb5ff9a237fb882f93ff83ed429ba697b92c278e448d947cc7421b12b89980",
+          "body_bytes": 2305
+        },
+        {
+          "id": "document:xz603mj1isizw4vvd1py",
+          "source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+          "status": "retracted",
+          "body_sha256": "eacf0e6e25f9d1ec8a81a38fa5a2c1aad26dabc0af4af3e5b13082f2c68f440b",
+          "body_bytes": 1515
+        }
+      ],
+      "ten_unchanged": [
+        {
+          "id": "document:consignatio_docs_decisions_2026_09_16_catalog_source_of_truth_md",
+          "source_path": "consignatio/docs/decisions/2026-09-16-catalog-source-of-truth.md",
+          "status": "unverified",
+          "body_sha256": "e583ff557cd8841c048556fb90d0ab0cc610cfd4e1f98b241a711fa0531bcd3a",
+          "body_bytes": 3470
+        },
+        {
+          "id": "document:consignatio_docs_decisions_2026_09_16_recovery_dump_extraction_exception_md",
+          "source_path": "consignatio/docs/decisions/2026-09-16-recovery-dump-extraction-exception.md",
+          "status": "unverified",
+          "body_sha256": "d6aeb9140d1e78b2fbf65038ede0b2458241032dd3061c98591393d39ec9cf90",
+          "body_bytes": 5351
+        },
+        {
+          "id": "document:consignatio_docs_receipts_user_data_preservation_20261007_archive_pairing_run01_review_md",
+          "source_path": "consignatio/docs/receipts/user-data-preservation-20261007/archive-pairing-run01/REVIEW.md",
+          "status": "unverified",
+          "body_sha256": "3b0241757047b4d1efb97dcaf33162e12d14d06b2567c1f66a610964d6638f54",
+          "body_bytes": 11795
+        },
+        {
+          "id": "document:docs_infrastructure_md",
+          "source_path": "docs/INFRASTRUCTURE.md",
+          "status": "superseded",
+          "body_sha256": "b79580af27ceedabbfdc8a9f4167192f18e3c7f292a915fff171fad227d5ff96",
+          "body_bytes": 6289
+        },
+        {
+          "id": "document:docs_decisions_2026_09_14_decision_preflight_router_root_md",
+          "source_path": "docs/decisions/2026-09-14-decision-preflight-router-root.md",
+          "status": "unverified",
+          "body_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+          "body_bytes": 3397
+        },
+        {
+          "id": "document:docs_decisions_2026_09_14_metabase_deployment_md",
+          "source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+          "status": "unverified",
+          "body_sha256": "c9981ec25cacc221d6b159fc5d5204a1ae4535a2488902c82c06718cdf158f7a",
+          "body_bytes": 7416
+        },
+        {
+          "id": "document:docs_decisions_2026_09_20_bulk_intake_owner_requirements_md",
+          "source_path": "docs/decisions/2026-09-20-bulk-intake-owner-requirements.md",
+          "status": "unverified",
+          "body_sha256": "c8119dccf3d067f267322c6ba523bc727fd51d22e572e397b1c7a9c75f75b0e4",
+          "body_bytes": 9081
+        },
+        {
+          "id": "document:docs_decisions_2026_09_26_first_party_projection_is_a_temporal_activity_md",
+          "source_path": "docs/decisions/2026-09-26-first-party-projection-is-a-temporal-activity.md",
+          "status": "unverified",
+          "body_sha256": "a63a2d700e53244ca2d35b0628db1715a5b00640a0cbbaab34080b9b3ba0b977",
+          "body_bytes": 3681
+        },
+        {
+          "id": "document:propria_docs_decisions_2026_09_26_monorepo_import_md",
+          "source_path": "propria/docs/decisions/2026-09-26-monorepo-import.md",
+          "status": "unverified",
+          "body_sha256": "cbf70b4ab4145c5530a1adb582e3aea7bf2d7c60f1c052d84028654db8451563",
+          "body_bytes": 8256
+        },
+        {
+          "id": "document:propria_docs_decisions_2026_11_12_agents_md_history_md",
+          "source_path": "propria/docs/decisions/2026-11-12-agents-md-history.md",
+          "status": "unverified",
+          "body_sha256": "15e67891b3d21536c3e0d1a77c115ac5c8a5741b0c41b2b5178e610e46ab9c5e",
+          "body_bytes": 11891
+        }
+      ]
+    },
+    "source_mirrors": [
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-18.md",
+        "raw_bytes": 50090,
+        "raw_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "normalized_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-19.md",
+        "raw_bytes": 43638,
+        "raw_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "normalized_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-20.md",
+        "raw_bytes": 10069,
+        "raw_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "normalized_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-21.md",
+        "raw_bytes": 154266,
+        "raw_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "normalized_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio-intake/COMPACT-SUMMARY-2026-09-14.md",
+        "raw_bytes": 27174,
+        "raw_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "normalized_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio-intake/COMPACT-SUMMARY-2026-09-17.md",
+        "raw_bytes": 34628,
+        "raw_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "normalized_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio/COMPACT-SUMMARY-2026-09-14.md",
+        "raw_bytes": 54603,
+        "raw_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "normalized_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/CHANGE-ORDER.md",
+        "raw_bytes": 54418,
+        "raw_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "normalized_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-09.md",
+        "raw_bytes": 31625,
+        "raw_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "normalized_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-10.md",
+        "raw_bytes": 75885,
+        "raw_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "normalized_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-14.md",
+        "raw_bytes": 27623,
+        "raw_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "normalized_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-20.md",
+        "raw_bytes": 27331,
+        "raw_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "normalized_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-24.md",
+        "raw_bytes": 30989,
+        "raw_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "normalized_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+        "raw_bytes": 348270,
+        "raw_sha256": "131ac762b3aabb9a52dc48cb82222c3d441aa053b8bf770f4fb5fd964e058978",
+        "normalized_sha256": "b9f5e77f04f732d8a7e7a112631a5ac985995685df1baa198fd9ed9dbd316b8a",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-02.md",
+        "raw_bytes": 68340,
+        "raw_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "normalized_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-03.md",
+        "raw_bytes": 103410,
+        "raw_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "normalized_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-06.md",
+        "raw_bytes": 80133,
+        "raw_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "normalized_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-07.md",
+        "raw_bytes": 49989,
+        "raw_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "normalized_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-08.md",
+        "raw_bytes": 30144,
+        "raw_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "normalized_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/DEBT.md",
+        "raw_bytes": 37574,
+        "raw_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+        "normalized_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+        "deliberate_git_reconciliation": true
+      },
+      {
+        "key": "probata/MASTER-TODO-2026-08-18.md",
+        "raw_bytes": 17677,
+        "raw_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+        "normalized_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+        "deliberate_git_reconciliation": true
+      },
+      {
+        "key": "probata/MASTER-TODO-2026-09-09.md",
+        "raw_bytes": 94948,
+        "raw_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "normalized_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/PROJECT_CANON.md",
+        "raw_bytes": 22481,
+        "raw_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+        "normalized_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+        "deliberate_git_reconciliation": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-01.md",
+        "raw_bytes": 53875,
+        "raw_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "normalized_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-02.md",
+        "raw_bytes": 190571,
+        "raw_sha256": "8d92d24643ef063a57d865490af282d8a226bd6d5d77a2fd4d9174e7b0ab51bb",
+        "normalized_sha256": "66535c61735068e5a4f30838bbafee5478933ff7943f3fe0f2712916a986c6d5",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-03.md",
+        "raw_bytes": 62509,
+        "raw_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "normalized_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-07.md",
+        "raw_bytes": 28508,
+        "raw_sha256": "86f7089dd4e2677cf82bc9462f4e070f2d0e2944174d938f8ccf09b83aa628d1",
+        "normalized_sha256": "ebd734c55fb53f0702fd004951c5b8a7d169ca943431ed17a3160ebbe97b33ad",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-12.md",
+        "raw_bytes": 203990,
+        "raw_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "normalized_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-14.md",
+        "raw_bytes": 328302,
+        "raw_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "normalized_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-12-authentik-owner-correction.md",
+        "raw_bytes": 2316,
+        "raw_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "normalized_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-12-intake-workflow-visibility-and-repair-gate.md",
+        "raw_bytes": 8586,
+        "raw_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "normalized_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-14-intake-native-panels-no-iframes.md",
+        "raw_bytes": 3082,
+        "raw_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "normalized_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-22-the-six-steps.md",
+        "raw_bytes": 2485,
+        "raw_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "normalized_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/handoffs/HANDOFF-2026-09-09-current-state.md",
+        "raw_bytes": 14887,
+        "raw_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "normalized_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/reviews/2026-08-23-cross-repo-evidence-audit/claims-src-edisc-gap-analysis.md",
+        "raw_bytes": 30655,
+        "raw_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "normalized_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/reviews/2026-09-06-naming-and-rename-session-digest.md",
+        "raw_bytes": 421816,
+        "raw_sha256": "0e03e9c1878c1bb7b7032c19b6e812046737dd2be874fa18a060f03972597d37",
+        "normalized_sha256": "cd320caa42f49a56c51d2322525224121cbdd2ad7458a86c1fd9fb6a99a4cfc1",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio/decisions/2026-09-16-catalog-source-of-truth.md",
+        "raw_bytes": 3470,
+        "raw_sha256": "e583ff557cd8841c048556fb90d0ab0cc610cfd4e1f98b241a711fa0531bcd3a",
+        "normalized_sha256": "e583ff557cd8841c048556fb90d0ab0cc610cfd4e1f98b241a711fa0531bcd3a",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio/decisions/2026-09-16-recovery-dump-extraction-exception.md",
+        "raw_bytes": 5351,
+        "raw_sha256": "d6aeb9140d1e78b2fbf65038ede0b2458241032dd3061c98591393d39ec9cf90",
+        "normalized_sha256": "d6aeb9140d1e78b2fbf65038ede0b2458241032dd3061c98591393d39ec9cf90",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "consignatio/receipts/user-data-preservation-20261007/archive-pairing-run01/REVIEW.md",
+        "raw_bytes": 11795,
+        "raw_sha256": "3b0241757047b4d1efb97dcaf33162e12d14d06b2567c1f66a610964d6638f54",
+        "normalized_sha256": "3b0241757047b4d1efb97dcaf33162e12d14d06b2567c1f66a610964d6638f54",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/INFRASTRUCTURE.md",
+        "raw_bytes": 6289,
+        "raw_sha256": "b79580af27ceedabbfdc8a9f4167192f18e3c7f292a915fff171fad227d5ff96",
+        "normalized_sha256": "b79580af27ceedabbfdc8a9f4167192f18e3c7f292a915fff171fad227d5ff96",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-14-decision-preflight-router-root.md",
+        "raw_bytes": 3397,
+        "raw_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+        "normalized_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-14-metabase-deployment.md",
+        "raw_bytes": 7416,
+        "raw_sha256": "c9981ec25cacc221d6b159fc5d5204a1ae4535a2488902c82c06718cdf158f7a",
+        "normalized_sha256": "c9981ec25cacc221d6b159fc5d5204a1ae4535a2488902c82c06718cdf158f7a",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-20-bulk-intake-owner-requirements.md",
+        "raw_bytes": 9081,
+        "raw_sha256": "c8119dccf3d067f267322c6ba523bc727fd51d22e572e397b1c7a9c75f75b0e4",
+        "normalized_sha256": "c8119dccf3d067f267322c6ba523bc727fd51d22e572e397b1c7a9c75f75b0e4",
+        "deliberate_git_reconciliation": false
+      },
+      {
+        "key": "probata/decisions/2026-09-26-first-party-projection-is-a-temporal-activity.md",
+        "raw_bytes": 3681,
+        "raw_sha256": "a63a2d700e53244ca2d35b0628db1715a5b00640a0cbbaab34080b9b3ba0b977",
+        "normalized_sha256": "a63a2d700e53244ca2d35b0628db1715a5b00640a0cbbaab34080b9b3ba0b977",
+        "deliberate_git_reconciliation": false
+      }
+    ],
+    "guidance_mapping_candidate_sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37"
+  },
+  "targeted_mirror_and_legacy_hash_clarification": {
+    "captured_at_utc": "2026-11-29T04:51:56.807511+00:00",
+    "mode": "read-only post-cancelled targeted verifier clarification",
+    "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+    "run_state": "cancelled",
+    "completion_claim": false,
+    "mirror_resolver": "Validated staged registry monorepo_root plus deployed scope.ROOTS project path",
+    "all_49_mirrors_match": true,
+    "mirrors": [
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-18.md",
+        "physical_path": "/app/docs/advocatio/COMPACT-SUMMARY-2026-08-18.md",
+        "present": true,
+        "bytes": 50090,
+        "expected_raw_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "actual_raw_sha256": "e091ee6b552b5a8edbef480605b8801738d243834295673bed8e63118b3879df",
+        "exact_match": true
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-19.md",
+        "physical_path": "/app/docs/advocatio/COMPACT-SUMMARY-2026-08-19.md",
+        "present": true,
+        "bytes": 43638,
+        "expected_raw_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "actual_raw_sha256": "919af9b00322a5a6f0dbd949196fc346e00b3a5925b65edbf9d29eccf4671692",
+        "exact_match": true
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-20.md",
+        "physical_path": "/app/docs/advocatio/COMPACT-SUMMARY-2026-08-20.md",
+        "present": true,
+        "bytes": 10069,
+        "expected_raw_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "actual_raw_sha256": "08a07f22b5b22941d8b1450b5c8ca7750c1e9fa1b28783304429c0f0c713429f",
+        "exact_match": true
+      },
+      {
+        "key": "advocatio/COMPACT-SUMMARY-2026-08-21.md",
+        "physical_path": "/app/docs/advocatio/COMPACT-SUMMARY-2026-08-21.md",
+        "present": true,
+        "bytes": 154266,
+        "expected_raw_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "actual_raw_sha256": "0d1a8816c5ef3e813fee171b91a7f423143a072d016ed2ca0e038a77d38daf1d",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio-intake/COMPACT-SUMMARY-2026-09-14.md",
+        "physical_path": "/app/docs/consignatio-intake/COMPACT-SUMMARY-2026-09-14.md",
+        "present": true,
+        "bytes": 27174,
+        "expected_raw_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "actual_raw_sha256": "fb3f8f290cafa4375a8775cc7402268da4eee673403e6b04efd4378caf1efc9f",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio-intake/COMPACT-SUMMARY-2026-09-17.md",
+        "physical_path": "/app/docs/consignatio-intake/COMPACT-SUMMARY-2026-09-17.md",
+        "present": true,
+        "bytes": 34628,
+        "expected_raw_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "actual_raw_sha256": "894fdf10701f0cd804af3bffba56527b63a032fc4f5ebb71430d1a663fcca523",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio/COMPACT-SUMMARY-2026-09-14.md",
+        "physical_path": "/app/docs/consignatio/COMPACT-SUMMARY-2026-09-14.md",
+        "present": true,
+        "bytes": 54603,
+        "expected_raw_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "actual_raw_sha256": "4003598a86a5fff249702d24bcf01b60dd9ee634a74ea7f3be48925ee5256779",
+        "exact_match": true
+      },
+      {
+        "key": "probata/CHANGE-ORDER.md",
+        "physical_path": "/app/docs/probata/CHANGE-ORDER.md",
+        "present": true,
+        "bytes": 54418,
+        "expected_raw_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "actual_raw_sha256": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-09.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY-2026-09-09.md",
+        "present": true,
+        "bytes": 31625,
+        "expected_raw_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "actual_raw_sha256": "accd0252f4b77f01138f8cb2bf8459b4a3aa121b26ca09563878f41ed612e59a",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-10.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY-2026-09-10.md",
+        "present": true,
+        "bytes": 75885,
+        "expected_raw_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "actual_raw_sha256": "d757c40bcc240fcc929bb3b1b3b7c4221cde9d3c241589841489196b0806ed92",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-14.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY-2026-09-14.md",
+        "present": true,
+        "bytes": 27623,
+        "expected_raw_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "actual_raw_sha256": "fba8a4e87e260b5795eba4a6e5274e594db5deb32edf6a84c4c2b41e321ec180",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-20.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY-2026-09-20.md",
+        "present": true,
+        "bytes": 27331,
+        "expected_raw_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "actual_raw_sha256": "310942aa9fd3244d7eddd4582393d62cdd5498ec26d204c61928759ba55cc253",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY-2026-09-24.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY-2026-09-24.md",
+        "present": true,
+        "bytes": 30989,
+        "expected_raw_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "actual_raw_sha256": "216f0cfc99c247d284fc08c1d362dc1d47c6afdb950a00174fc459bf8f0e8bb5",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+        "present": true,
+        "bytes": 348270,
+        "expected_raw_sha256": "131ac762b3aabb9a52dc48cb82222c3d441aa053b8bf770f4fb5fd964e058978",
+        "actual_raw_sha256": "131ac762b3aabb9a52dc48cb82222c3d441aa053b8bf770f4fb5fd964e058978",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-02.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-02.md",
+        "present": true,
+        "bytes": 68340,
+        "expected_raw_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "actual_raw_sha256": "0ab3f33e8c48c14ecb4c83d0f288fa2bc155fa3d3289e8dff40a8d84bdae1404",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-03.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-03.md",
+        "present": true,
+        "bytes": 103410,
+        "expected_raw_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "actual_raw_sha256": "c55b6bc3bb64e230054d71e6bd965a2e5bc23ce69e73181329cec6b88b0c16cb",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-06.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-06.md",
+        "present": true,
+        "bytes": 80133,
+        "expected_raw_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "actual_raw_sha256": "406b40d4fe1507b8d29371f5e96793386b6c6f29e80df24126556da33b7504c6",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-07.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-07.md",
+        "present": true,
+        "bytes": 49989,
+        "expected_raw_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "actual_raw_sha256": "63b2754f045b61886c62b48db2bc435addd199e943abb62e8da216ed15b5aeb7",
+        "exact_match": true
+      },
+      {
+        "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-08.md",
+        "physical_path": "/app/docs/probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-09-08.md",
+        "present": true,
+        "bytes": 30144,
+        "expected_raw_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "actual_raw_sha256": "8790ded2dacac0f29258688ff4690da8699856c01264bfe27dd89f4e8e478be5",
+        "exact_match": true
+      },
+      {
+        "key": "probata/DEBT.md",
+        "physical_path": "/app/docs/probata/DEBT.md",
+        "present": true,
+        "bytes": 37574,
+        "expected_raw_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+        "actual_raw_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+        "exact_match": true
+      },
+      {
+        "key": "probata/MASTER-TODO-2026-08-18.md",
+        "physical_path": "/app/docs/probata/MASTER-TODO-2026-08-18.md",
+        "present": true,
+        "bytes": 17677,
+        "expected_raw_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+        "actual_raw_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+        "exact_match": true
+      },
+      {
+        "key": "probata/MASTER-TODO-2026-09-09.md",
+        "physical_path": "/app/docs/probata/MASTER-TODO-2026-09-09.md",
+        "present": true,
+        "bytes": 94948,
+        "expected_raw_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "actual_raw_sha256": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+        "exact_match": true
+      },
+      {
+        "key": "probata/PROJECT_CANON.md",
+        "physical_path": "/app/docs/probata/PROJECT_CANON.md",
+        "present": true,
+        "bytes": 22481,
+        "expected_raw_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+        "actual_raw_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-01.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-01.md",
+        "present": true,
+        "bytes": 53875,
+        "expected_raw_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "actual_raw_sha256": "891561283d3e2b8409455e029d48971623aa9de5230d4c313225511ecb324d02",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-02.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-02.md",
+        "present": true,
+        "bytes": 190571,
+        "expected_raw_sha256": "8d92d24643ef063a57d865490af282d8a226bd6d5d77a2fd4d9174e7b0ab51bb",
+        "actual_raw_sha256": "8d92d24643ef063a57d865490af282d8a226bd6d5d77a2fd4d9174e7b0ab51bb",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-03.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-03.md",
+        "present": true,
+        "bytes": 62509,
+        "expected_raw_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "actual_raw_sha256": "4f363fd0709a0ff34e4061ee63347499a2f7184c8710179a78e497faaa2223b0",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-07.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-07.md",
+        "present": true,
+        "bytes": 28508,
+        "expected_raw_sha256": "86f7089dd4e2677cf82bc9462f4e070f2d0e2944174d938f8ccf09b83aa628d1",
+        "actual_raw_sha256": "86f7089dd4e2677cf82bc9462f4e070f2d0e2944174d938f8ccf09b83aa628d1",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-12.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-12.md",
+        "present": true,
+        "bytes": 203990,
+        "expected_raw_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "actual_raw_sha256": "e99dfc19232868e9bb34582a98c97f113c7d2e2f89bf6c8098103468c8e92d8f",
+        "exact_match": true
+      },
+      {
+        "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-14.md",
+        "physical_path": "/app/docs/probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-14.md",
+        "present": true,
+        "bytes": 328302,
+        "expected_raw_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "actual_raw_sha256": "edb4909fdc3d7dfebd8dc012830e063b734e004475855fd7a91efee895443bf4",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-12-authentik-owner-correction.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-12-authentik-owner-correction.md",
+        "present": true,
+        "bytes": 2316,
+        "expected_raw_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "actual_raw_sha256": "3df02dc5401124dec1433fb901502fffc8fa662e9eb56fb50a6851cb73b4e7dd",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-12-intake-workflow-visibility-and-repair-gate.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-12-intake-workflow-visibility-and-repair-gate.md",
+        "present": true,
+        "bytes": 8586,
+        "expected_raw_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "actual_raw_sha256": "5b7fa7273e1387a1ac493d330a515625540b80176ca3783ddcfd0fdf3d3aeaa7",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-14-intake-native-panels-no-iframes.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-14-intake-native-panels-no-iframes.md",
+        "present": true,
+        "bytes": 3082,
+        "expected_raw_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "actual_raw_sha256": "10ec36ca6f8d830da8ac46391e503eeb70d5e775a1c7360687a23bcc9a64f5eb",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-22-the-six-steps.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-22-the-six-steps.md",
+        "present": true,
+        "bytes": 2485,
+        "expected_raw_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "actual_raw_sha256": "f8ca7ad93a3b35a5fa155a20f7ef70307c0c18a6d9228dfcb47a72be848e10ad",
+        "exact_match": true
+      },
+      {
+        "key": "probata/handoffs/HANDOFF-2026-09-09-current-state.md",
+        "physical_path": "/app/docs/probata/handoffs/HANDOFF-2026-09-09-current-state.md",
+        "present": true,
+        "bytes": 14887,
+        "expected_raw_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "actual_raw_sha256": "900cbddb5894ba425a3a5e36d29a128341652f87f2135d80871d1345dc684254",
+        "exact_match": true
+      },
+      {
+        "key": "probata/reviews/2026-08-23-cross-repo-evidence-audit/claims-src-edisc-gap-analysis.md",
+        "physical_path": "/app/docs/probata/reviews/2026-08-23-cross-repo-evidence-audit/claims-src-edisc-gap-analysis.md",
+        "present": true,
+        "bytes": 30655,
+        "expected_raw_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "actual_raw_sha256": "f8290bfdc80d6501d7f28196c536f6c760e8121b2946e05d8425800856ecd1a6",
+        "exact_match": true
+      },
+      {
+        "key": "probata/reviews/2026-09-06-naming-and-rename-session-digest.md",
+        "physical_path": "/app/docs/probata/reviews/2026-09-06-naming-and-rename-session-digest.md",
+        "present": true,
+        "bytes": 421816,
+        "expected_raw_sha256": "0e03e9c1878c1bb7b7032c19b6e812046737dd2be874fa18a060f03972597d37",
+        "actual_raw_sha256": "0e03e9c1878c1bb7b7032c19b6e812046737dd2be874fa18a060f03972597d37",
+        "exact_match": true
+      },
+      {
+        "key": "propria/decisions/2026-10-05-single-case-operating-flags.md",
+        "physical_path": "/app/docs/decisions/2026-10-05-single-case-operating-flags.md",
+        "present": true,
+        "bytes": 5452,
+        "expected_raw_sha256": "c4a0a55a86d6ebaf61405e7ca7bb59de7913db77f8f50b7e71cd46ba53c57fd6",
+        "actual_raw_sha256": "c4a0a55a86d6ebaf61405e7ca7bb59de7913db77f8f50b7e71cd46ba53c57fd6",
+        "exact_match": true
+      },
+      {
+        "key": "propria/decisions/2026-10-30-adr-0101-containers-packages-conversations.md",
+        "physical_path": "/app/docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md",
+        "present": true,
+        "bytes": 9079,
+        "expected_raw_sha256": "1b7a30e44d95ef95d6be22999e47cd20676b5fbc47014d3d3ee17d0cbf216b07",
+        "actual_raw_sha256": "1b7a30e44d95ef95d6be22999e47cd20676b5fbc47014d3d3ee17d0cbf216b07",
+        "exact_match": true
+      },
+      {
+        "key": "propria/planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md",
+        "physical_path": "/app/docs/planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md",
+        "present": true,
+        "bytes": 4967,
+        "expected_raw_sha256": "88ec572efce021ccad37e79c0445611d8e0e42a167ffbc179963ea48a49e3b14",
+        "actual_raw_sha256": "88ec572efce021ccad37e79c0445611d8e0e42a167ffbc179963ea48a49e3b14",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio/decisions/2026-09-16-catalog-source-of-truth.md",
+        "physical_path": "/app/docs/consignatio/decisions/2026-09-16-catalog-source-of-truth.md",
+        "present": true,
+        "bytes": 3470,
+        "expected_raw_sha256": "e583ff557cd8841c048556fb90d0ab0cc610cfd4e1f98b241a711fa0531bcd3a",
+        "actual_raw_sha256": "e583ff557cd8841c048556fb90d0ab0cc610cfd4e1f98b241a711fa0531bcd3a",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio/decisions/2026-09-16-recovery-dump-extraction-exception.md",
+        "physical_path": "/app/docs/consignatio/decisions/2026-09-16-recovery-dump-extraction-exception.md",
+        "present": true,
+        "bytes": 5351,
+        "expected_raw_sha256": "d6aeb9140d1e78b2fbf65038ede0b2458241032dd3061c98591393d39ec9cf90",
+        "actual_raw_sha256": "d6aeb9140d1e78b2fbf65038ede0b2458241032dd3061c98591393d39ec9cf90",
+        "exact_match": true
+      },
+      {
+        "key": "consignatio/receipts/user-data-preservation-20261007/archive-pairing-run01/REVIEW.md",
+        "physical_path": "/app/docs/consignatio/receipts/user-data-preservation-20261007/archive-pairing-run01/REVIEW.md",
+        "present": true,
+        "bytes": 11795,
+        "expected_raw_sha256": "3b0241757047b4d1efb97dcaf33162e12d14d06b2567c1f66a610964d6638f54",
+        "actual_raw_sha256": "3b0241757047b4d1efb97dcaf33162e12d14d06b2567c1f66a610964d6638f54",
+        "exact_match": true
+      },
+      {
+        "key": "probata/INFRASTRUCTURE.md",
+        "physical_path": "/app/docs/probata/INFRASTRUCTURE.md",
+        "present": true,
+        "bytes": 6289,
+        "expected_raw_sha256": "b79580af27ceedabbfdc8a9f4167192f18e3c7f292a915fff171fad227d5ff96",
+        "actual_raw_sha256": "b79580af27ceedabbfdc8a9f4167192f18e3c7f292a915fff171fad227d5ff96",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-14-decision-preflight-router-root.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-14-decision-preflight-router-root.md",
+        "present": true,
+        "bytes": 3397,
+        "expected_raw_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+        "actual_raw_sha256": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-14-metabase-deployment.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-14-metabase-deployment.md",
+        "present": true,
+        "bytes": 7416,
+        "expected_raw_sha256": "c9981ec25cacc221d6b159fc5d5204a1ae4535a2488902c82c06718cdf158f7a",
+        "actual_raw_sha256": "c9981ec25cacc221d6b159fc5d5204a1ae4535a2488902c82c06718cdf158f7a",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-20-bulk-intake-owner-requirements.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-20-bulk-intake-owner-requirements.md",
+        "present": true,
+        "bytes": 9081,
+        "expected_raw_sha256": "c8119dccf3d067f267322c6ba523bc727fd51d22e572e397b1c7a9c75f75b0e4",
+        "actual_raw_sha256": "c8119dccf3d067f267322c6ba523bc727fd51d22e572e397b1c7a9c75f75b0e4",
+        "exact_match": true
+      },
+      {
+        "key": "probata/decisions/2026-09-26-first-party-projection-is-a-temporal-activity.md",
+        "physical_path": "/app/docs/probata/decisions/2026-09-26-first-party-projection-is-a-temporal-activity.md",
+        "present": true,
+        "bytes": 3681,
+        "expected_raw_sha256": "a63a2d700e53244ca2d35b0628db1715a5b00640a0cbbaab34080b9b3ba0b977",
+        "actual_raw_sha256": "a63a2d700e53244ca2d35b0628db1715a5b00640a0cbbaab34080b9b3ba0b977",
+        "exact_match": true
+      },
+      {
+        "key": "propria/decisions/2026-09-26-monorepo-import.md",
+        "physical_path": "/app/docs/decisions/2026-09-26-monorepo-import.md",
+        "present": true,
+        "bytes": 8256,
+        "expected_raw_sha256": "cbf70b4ab4145c5530a1adb582e3aea7bf2d7c60f1c052d84028654db8451563",
+        "actual_raw_sha256": "cbf70b4ab4145c5530a1adb582e3aea7bf2d7c60f1c052d84028654db8451563",
+        "exact_match": true
+      },
+      {
+        "key": "propria/decisions/2026-11-12-agents-md-history.md",
+        "physical_path": "/app/docs/decisions/2026-11-12-agents-md-history.md",
+        "present": true,
+        "bytes": 11891,
+        "expected_raw_sha256": "15e67891b3d21536c3e0d1a77c115ac5c8a5741b0c41b2b5178e610e46ab9c5e",
+        "actual_raw_sha256": "15e67891b3d21536c3e0d1a77c115ac5c8a5741b0c41b2b5178e610e46ab9c5e",
+        "exact_match": true
+      }
+    ],
+    "duplicates": [
+      {
+        "id": "document:yl03bt0i3h98jyf5zbuu",
+        "present": true,
+        "before_source_path": "docs/decisions/2026-09-14-decision-preflight-router-root.md",
+        "after_source_path": "docs/decisions/2026-09-14-decision-preflight-router-root.md",
+        "before_status": "retracted",
+        "after_status": "retracted",
+        "before_content_hash": "e0634491230ca2f04f914395f130c2ed28c4d1fb19ac4f83711f4ce46702e683",
+        "after_content_hash": "e0634491230ca2f04f914395f130c2ed28c4d1fb19ac4f83711f4ce46702e683",
+        "stored_identity_status_content_hash_unchanged": true,
+        "body_bytes_after": 3397,
+        "body_sha256_after": "2db31c1ad633a963822114ebc064b3681f4f7a7cf659c8cb3ce1a3717c41e82d",
+        "body_matches_stored_content_hash": false,
+        "before_body_digest_available": false,
+        "exact_body_before_after_equality_proven": false
+      },
+      {
+        "id": "document:cphjyvuysqhhgqypltjt",
+        "present": true,
+        "before_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "after_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "before_status": "retracted",
+        "after_status": "retracted",
+        "before_content_hash": "de24dd76a573c75d72eeb6e8312a1b19f2c05779408e1dc943aa046135507663",
+        "after_content_hash": "de24dd76a573c75d72eeb6e8312a1b19f2c05779408e1dc943aa046135507663",
+        "stored_identity_status_content_hash_unchanged": true,
+        "body_bytes_after": 5543,
+        "body_sha256_after": "6b0e3bdb9535b6ab0348814ce1de174fbc608300f62304e217db14c9aeea80e7",
+        "body_matches_stored_content_hash": false,
+        "before_body_digest_available": false,
+        "exact_body_before_after_equality_proven": false
+      },
+      {
+        "id": "document:h402ndhqe8nu72zywrs9",
+        "present": true,
+        "before_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "after_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "before_status": "retracted",
+        "after_status": "retracted",
+        "before_content_hash": "d852eaf470a9c235b435d755ba500cfd823d40599024b3011683ac36177d2464",
+        "after_content_hash": "d852eaf470a9c235b435d755ba500cfd823d40599024b3011683ac36177d2464",
+        "stored_identity_status_content_hash_unchanged": true,
+        "body_bytes_after": 2305,
+        "body_sha256_after": "36bb5ff9a237fb882f93ff83ed429ba697b92c278e448d947cc7421b12b89980",
+        "body_matches_stored_content_hash": false,
+        "before_body_digest_available": false,
+        "exact_body_before_after_equality_proven": false
+      },
+      {
+        "id": "document:xz603mj1isizw4vvd1py",
+        "present": true,
+        "before_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "after_source_path": "docs/decisions/2026-09-14-metabase-deployment.md",
+        "before_status": "retracted",
+        "after_status": "retracted",
+        "before_content_hash": "513c8505fcf8d636ad32e510713e824669e1e7894c73a08c67b669ee42aca2f6",
+        "after_content_hash": "513c8505fcf8d636ad32e510713e824669e1e7894c73a08c67b669ee42aca2f6",
+        "stored_identity_status_content_hash_unchanged": true,
+        "body_bytes_after": 1515,
+        "body_sha256_after": "eacf0e6e25f9d1ec8a81a38fa5a2c1aad26dabc0af4af3e5b13082f2c68f440b",
+        "body_matches_stored_content_hash": false,
+        "before_body_digest_available": false,
+        "exact_body_before_after_equality_proven": false
+      }
+    ],
+    "duplicate_limitation": "Four legacy duplicate before-records captured stored content_hash, not independent full-body hashes. Retained stored metadata and present bodies are verified; exact pre/post body equality is not established."
+  },
+  "intentional_source_reconciliations": [
+    {
+      "id": "document:docs_debt_md",
+      "source_path": "docs/DEBT.md",
+      "new_git_document_body_verified": true,
+      "before_body_sha256": "4624b601a14c8d2df8f44a589fc9241d35a0dd6d5bf2fb56a670643bc34a5d81",
+      "after_body_sha256": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+      "before_chunks": 50,
+      "after_chunks": 51,
+      "chunk_status_counts": {
+        "superseded": 51
+      },
+      "before_chunk_identity_text_digest": "dcb1dcd7e310b683b93d87e03dde9b365d61ca681a4b7ffd79f425e881a82ab9",
+      "after_chunk_identity_text_digest": "d4d6885b62d6c0e5380117afeba41db972b93b70ed13e32f1ddc3c074352a5ab",
+      "chunk_text_still_equals_prior": false
+    },
+    {
+      "id": "document:docs_master_todo_2026_08_18_md",
+      "source_path": "docs/MASTER-TODO-2026-08-18.md",
+      "new_git_document_body_verified": true,
+      "before_body_sha256": "b8465d4eae880a6dbc77e47784d99427b9996623cfbb671090ec54ac1e56a1e9",
+      "after_body_sha256": "59c52f9ec66d1dd5dffa86e020da6e5ef0cee60ca359b6a59d0925358edb9858",
+      "before_chunks": 21,
+      "after_chunks": 21,
+      "chunk_status_counts": {
+        "superseded": 21
+      },
+      "before_chunk_identity_text_digest": "1eb661bb9383047a977b16841710549774b1200eadab3805d284d8672554975a",
+      "after_chunk_identity_text_digest": "9397ea73cc49d4940467293686f58017a9cc812a130ee4b04b6b8fc55867c7fd",
+      "chunk_text_still_equals_prior": false
+    },
+    {
+      "id": "document:docs_project_canon_md",
+      "source_path": "docs/PROJECT_CANON.md",
+      "new_git_document_body_verified": true,
+      "before_body_sha256": "d2bb118dd141c37dbf3d1abdbe10d7039067a70a4a94d7b65093787e6536c1c0",
+      "after_body_sha256": "94f74b7c2c5cd78959e5adc971c48e6dc2a8f01a976521690232efa8405195cf",
+      "before_chunks": 29,
+      "after_chunks": 29,
+      "chunk_status_counts": {
+        "active": 29
+      },
+      "before_chunk_identity_text_digest": "b065c0d9d4825c8557f594ffb691705decf2f7c4876fa8992ca10fb19ba919ea",
+      "after_chunk_identity_text_digest": "b065c0d9d4825c8557f594ffb691705decf2f7c4876fa8992ca10fb19ba919ea",
+      "chunk_text_still_equals_prior": true
+    }
+  ],
+  "retained_original_sources": {
+    "schema": "propria-docstore-three-originals-preservation-v1",
+    "verified_at_utc": "2026-11-29T04:49:59.875109+00:00",
+    "read_only": true,
+    "source_publication_id": "5898abcb51474bc796eb8b6f2060d104",
+    "source_publication_state": "failed",
+    "source_apply_generation": "2551770e005749a680cc0e2385ccbb5c",
+    "source_apply_verified": true,
+    "source_publication_receipt_sha256": "4fd5bfc6d5a8866244a26eddcfc76852c093e745d45d2b7e89eb668386c464ec",
+    "observed_current_run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+    "observed_current_run_state": "cancelled",
+    "all_three_originals_preserved": true,
+    "observations": [
+      {
+        "source_path": "/app/docs/probata/DEBT.md",
+        "backup_path": "/app/docs/probata/to_be_deleted/sync-2551770e005749a680cc0e2385ccbb5c/probata/DEBT.md",
+        "receipt_binding_verified": true,
+        "exists": true,
+        "bytes": 37419,
+        "expected_sha256": "4624b601a14c8d2df8f44a589fc9241d35a0dd6d5bf2fb56a670643bc34a5d81",
+        "observed_sha256": "4624b601a14c8d2df8f44a589fc9241d35a0dd6d5bf2fb56a670643bc34a5d81",
+        "preserved_exactly": true
+      },
+      {
+        "source_path": "/app/docs/probata/MASTER-TODO-2026-08-18.md",
+        "backup_path": "/app/docs/probata/to_be_deleted/sync-2551770e005749a680cc0e2385ccbb5c/probata/MASTER-TODO-2026-08-18.md",
+        "receipt_binding_verified": true,
+        "exists": true,
+        "bytes": 17653,
+        "expected_sha256": "b8465d4eae880a6dbc77e47784d99427b9996623cfbb671090ec54ac1e56a1e9",
+        "observed_sha256": "b8465d4eae880a6dbc77e47784d99427b9996623cfbb671090ec54ac1e56a1e9",
+        "preserved_exactly": true
+      },
+      {
+        "source_path": "/app/docs/probata/PROJECT_CANON.md",
+        "backup_path": "/app/docs/probata/to_be_deleted/sync-2551770e005749a680cc0e2385ccbb5c/probata/PROJECT_CANON.md",
+        "receipt_binding_verified": true,
+        "exists": true,
+        "bytes": 22619,
+        "expected_sha256": "d2bb118dd141c37dbf3d1abdbe10d7039067a70a4a94d7b65093787e6536c1c0",
+        "observed_sha256": "d2bb118dd141c37dbf3d1abdbe10d7039067a70a4a94d7b65093787e6536c1c0",
+        "preserved_exactly": true
+      }
+    ],
+    "problems": [],
+    "bodies_included": false
+  },
+  "prior180_exact_comparison": {
+    "all_checks_passed": true,
+    "before_captured_at_utc": "2026-11-29T03:50:29.752116+00:00",
+    "after_captured_at_utc": "2026-11-29T04:49:59.438755+00:00",
+    "before_file_sha256": "78e66b696449b90eb361f7be08178d708cbec45e2ca9814e7bdd0886fae533df",
+    "after_file_sha256": "13c77a2c19538528c770a350cf9e5bfbf584c344965b5438c1bdfdee4c65aaac",
+    "documents": {
+      "before_count": 180,
+      "after_count": 180,
+      "unchanged_count": 180,
+      "missing_ids": [],
+      "unexpected_ids": [],
+      "changed": [],
+      "all_unchanged": true
+    },
+    "chunks": {
+      "before_count": 1645,
+      "after_count": 1645,
+      "unchanged_count": 1645,
+      "missing_ids": [],
+      "unexpected_ids": [],
+      "changed": [],
+      "all_unchanged": true
+    },
+    "document_identity_content_digest_before": "7697ded6fbd90e1b86913bb578f5c1c32a7ed22c337943bf399828c5c2af9974",
+    "document_identity_content_digest_after": "7697ded6fbd90e1b86913bb578f5c1c32a7ed22c337943bf399828c5c2af9974",
+    "chunk_identity_text_digest_before": "24505d9e4f998b3720654ad976b7f2fb077036a703205ee0b2cf8a5e384312bd",
+    "chunk_identity_text_digest_after": "24505d9e4f998b3720654ad976b7f2fb077036a703205ee0b2cf8a5e384312bd",
+    "body_or_chunk_text_included": false
+  },
+  "prior180_after_file": "2026-11-28-docstore-prior180-after-cancelled.json",
+  "prior180_comparison_file": "2026-11-28-docstore-prior180-preservation-comparison.json",
+  "limitations": [
+    "Cancelled ingestion is not full-source publication or CDC success.",
+    "The initial verifier resolved five Propria mirror keys under an incorrect extra propria directory. The follow-up uses the validated deployed registry and verifies all 49 hashes. Initial observations remain preserved.",
+    "The four legacy duplicate before-records captured stored content_hash, not independent body digests. Their stored metadata is unchanged and bodies are present; exact before/after body equality is not established.",
+    "PROJECT_CANON has its new Git body but the exact prior 29 chunk texts and active chunk metadata. This is partial mixed-version output.",
+    "No provider/model/content bypass, configuration change, database write, source write, or status repair was performed by these checks."
+  ]
+}

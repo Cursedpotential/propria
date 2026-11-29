@@ -11,6 +11,10 @@ from upgrade import digest
 from run_support import worker_lock
 from source_preservation import preserve, quarantine_path, validate_destination
 
+MAX_SOURCE_BYTES = 2 * 1024 * 1024
+MAX_UPLOAD_BYTES = 32 * 1024 * 1024
+MAX_SOURCE_FILES = 5000
+
 ALIASES={'probata','consignatio','consignatio-intake','advocatio','vestigia','family-court'}
 
 def excluded(project,parts):
@@ -23,8 +27,9 @@ def validated(files, declared_roots=None):
     Inputs are hashed UTF-8 bodies or explicit retain_existing references and
     optional approved project IDs; output is the validated file list. Retained
     references omit content and name a canonical SHA-256; operation() checks
-    their existing identity under the worker lock. Body upload limits remain
-    unchanged. Like state(), root identity comes from ROOTS, not file presence.
+    their existing identity under the worker lock. Body uploads allow at most
+    2 MiB per file and 32 MiB in total. Like state(), root identity comes from
+    ROOTS, not file presence.
     Legacy files-only callers must still represent every root. Effects: none.
     Choose this preflight before planning or applying a complete projection.
     Byline: Codex / GPT-6.1 / 2026-10-07.
@@ -36,7 +41,7 @@ def validated(files, declared_roots=None):
             or set(declared_roots)!=set(ROOTS)):
             raise ValueError('roots must declare exactly the seven approved docs roots')
     minimum = 0 if declared_roots is not None else len(ROOTS)
-    if not isinstance(files,list) or not minimum<=len(files)<=5000:
+    if not isinstance(files,list) or not minimum<=len(files)<=MAX_SOURCE_FILES:
         raise ValueError('A complete bounded seven-root manifest is required')
     seen=set(); file_roots=set(); size=0
     for item in files:
@@ -62,7 +67,7 @@ def validated(files, declared_roots=None):
             if not isinstance(content,str):
                 raise ValueError('Content must be UTF-8 text')
             data=content.encode('utf-8'); size+=len(data)
-            if len(data)>1024*1024 or size>32*1024*1024:
+            if len(data)>MAX_SOURCE_BYTES or size>MAX_UPLOAD_BYTES:
                 raise ValueError('Duplicate or oversized source')
             if hashlib.sha256(data).hexdigest()!=item.get('sha256'):
                 raise ValueError('Source hash mismatch')
@@ -256,3 +261,4 @@ def operation(action,payload):
                                        'plan':plan,'actual_hashes':actual,'preserved':preserved}),encoding='utf-8')
         return receipt({**plan,'applied':True,'generation':generation,'verified':True,'index_started':False,
                         'actual_hashes':actual,'preserved':preserved}, receipt_mode)
+

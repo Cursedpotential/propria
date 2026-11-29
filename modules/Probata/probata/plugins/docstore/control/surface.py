@@ -18,12 +18,12 @@ import os
 import re
 import secrets
 import time
-from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import Field
+from search_status import DEFAULT_SEARCH_STATUS, SearchStatus
 
 MODULES = Literal["probata", "proffer", "consignatio", "advocatio", "vestigia",
                   "indagatio", "intake", "workbench", "knowledge", "memory", "infra", "docs"]
@@ -81,46 +81,41 @@ DISCLAIMER = (
     "code within 10 minutes. Re-read the preview before confirming.")
 
 
-def _native_transport(url: str, auth: str, ns: str, db: str):
+def _native_transport(url: str, auth: str, ns: str, db: str, *, database_user: bool = False):
     from native_transport import DocstoreTransport, client_factory
 
-    return DocstoreTransport(url, headers={"Authorization": "Basic " + auth, "surreal-ns": ns, "surreal-db": db},
-                             httpx_client_factory=client_factory(30))
+    headers = {"Authorization": "Basic " + auth, "surreal-ns": ns, "surreal-db": db}
+    if database_user:
+        headers.update({"surreal-auth-ns": ns, "surreal-auth-db": db})
+    return DocstoreTransport(url, headers=headers, httpx_client_factory=client_factory(30))
 
 
-def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
-    get = helpers["get"]
-    gate_key = secrets.token_bytes(32)
-    mem_url = os.environ.get("MEMORY_MCP_URL", "http://100.91.190.107:8471/mcp")
-    mem_auth = os.environ.get("MEMORY_BASIC_AUTH", "")
+def _memory_transport():
+    auth = os.environ.get("MEMORY_BASIC_AUTH", "")
+    if not auth:
+        raise ToolError("Memory database login is not configured on the control server")
+    url = os.environ.get("MEMORY_MCP_URL", "https://surreal.tilapia-skilift.ts.net/mcp")
+    return _native_transport(url, auth, "probata_memory", "memory", database_user=True)
 
-    @asynccontextmanager
-    async def database(target: Literal["docs", "mem"]):
-        if target == "docs":
-            if not config.native_auth:
-                raise ToolError("Docs database login is not configured on the control server")
-            transport = _native_transport(config.native_url, config.native_auth, "probata", "docs")
-        else:
-            if not mem_auth:
-                raise ToolError("Memory database login is not configured on the control server")
-            transport = _native_transport(mem_url, mem_auth, "probata_memory", "memory")
-        async with Client(transport, timeout=40) as client:
-            yield client
 
-    async def db_call(target: Literal["docs", "mem"], op: str, args: dict) -> Any:
-        async with database(target) as client:
-            result = await client.call_tool(op, args, raise_on_error=False)
-        texts = [c.text for c in result.content if c.type == "text"]
-        payload: Any = result.structured_content if result.structured_content is not None else texts
-        if result.is_error:
-            raise ToolError("Database call failed: " + " ".join(texts)[:600])
-        # Unwrap the native {status, time_ms, truncated, value} envelope so callers get the value.
-        if isinstance(payload, dict) and payload.get("status") == "ok" and "value" in payload:
-            return payload["value"]
-        return payload
+async def _call_native(transport, op: str, args: dict) -> Any:
+    async with Client(transport, timeout=40) as client:
+        result = await client.call_tool(op, args, raise_on_error=False)
+    texts = [c.text for c in result.content if c.type == "text"]
+    payload: Any = result.structured_content if result.structured_content is not None else texts
+    if result.is_error:
+        raise ToolError("Database call failed: " + " ".join(texts)[:600])
+    # Unwrap the native {status, time_ms, truncated, value} envelope so callers get the value.
+    if isinstance(payload, dict) and payload.get("status") == "ok" and "value" in payload:
+        return payload["value"]
+    return payload
 
-    async def fn(target: Literal["docs", "mem"], name: str, arguments: list) -> Any:
-        return await db_call(target, "run", {"function": "fn::" + name, "args": arguments})
+
+def register_memory(mcp: FastMCP) -> None:
+    """Register governed Memory operations for the existing Docstore query dispatcher."""
+
+    async def run_memory(name: str, arguments: list) -> Any:
+        return await _call_native(_memory_transport(), "run", {"function": "fn::" + name, "args": arguments})
 
     def record(value: str, table: str) -> dict:
         # Typed record id for functions declared record<table>; validated so nothing else is embedded.
@@ -132,6 +127,56 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
         if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:\d{2})?)?", value):
             raise ToolError("expected an ISO date/time, e.g. 2026-09-19 or 2026-09-19T05:00:00Z")
         return {"$ql": "d'" + value + "'"}
+
+    @mcp.tool(annotations={**READ, "title": "Recall shared memory"})
+    async def read_memory(action: Literal["recall", "stats"] = "recall", query: str = "",
+                          scope: Annotated[str, Field(pattern=r"^propria(/[a-z0-9_-]+)*$")] = "propria",
+                          limit: Annotated[int, Field(ge=1, le=50)] = 10) -> Any:
+        """Recall or count shared agent memory. Scope `propria` = the whole project (default);
+        narrow to e.g. `propria/intake` only when the question concerns that one module."""
+        if action == "stats":
+            return await run_memory("memory_stats", [scope])
+        if len(query.strip()) < 2:
+            raise ToolError("recall needs a query")
+        return await run_memory("recall", [query, {"$ql": "NONE"}, scope, limit])
+
+    @mcp.tool(annotations={**WRITE, "title": "Write shared memory under the rules"})
+    async def write_memory(action: Literal["remember", "correct", "forget", "reflect"], fields: dict) -> Any:
+        """Governed memory writes (never deletes).
+        remember -> fn::remember({kind, claim, detail, evidence, scope='propria', agent, confidence})
+                    refuses silent duplicates; pass force:true or supersede:<memory:id> deliberately
+        correct  -> fn::supersede_memory(old, new_payload)   (old kept, marked superseded)
+        forget   -> fn::forget(id, reason)                     (marked retracted, never deleted)
+        reflect  -> fn::reflect(scope, since)"""
+        if action == "remember":
+            payload = {"scope": "propria", **fields}
+            return await run_memory("remember", [payload])
+        try:
+            if action == "correct":
+                return await run_memory("supersede_memory", [record(fields["old"], "memory"), {"scope": "propria", **fields["new_payload"]}])
+            if action == "forget":
+                return await run_memory("forget", [record(fields["id"], "memory"), fields["reason"]])
+            return await run_memory("reflect", [fields.get("scope", "propria"), when(fields["since"])])
+        except KeyError as missing:
+            raise ToolError(f"{action} needs field {missing}") from None
+
+
+def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
+    get = helpers["get"]
+    gate_key = secrets.token_bytes(32)
+    register_memory(mcp)
+
+    async def db_call(target: Literal["docs", "mem"], op: str, args: dict) -> Any:
+        if target == "docs":
+            if not config.native_auth:
+                raise ToolError("Docs database login is not configured on the control server")
+            transport = _native_transport(config.native_url, config.native_auth, "probata", "docs")
+        else:
+            transport = _memory_transport()
+        return await _call_native(transport, op, args)
+
+    async def fn(target: Literal["docs", "mem"], name: str, arguments: list) -> Any:
+        return await db_call(target, "run", {"function": "fn::" + name, "args": arguments})
 
     async def control(name: str, arguments: dict) -> Any:
         async with Client(mcp, timeout=300) as client:
@@ -169,10 +214,11 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
                           module: MODULES | None = None,
                           kind: Literal["doc", "adr", "decision", "handoff", "todo", "review",
                                         "blueprint", "reference", "infrastructure"] = "doc",
-                          status: Literal["all", "active", "unverified", "proposed", "superseded", "retracted"] = "all",
+                          status: SearchStatus = DEFAULT_SEARCH_STATUS,
                           limit: Annotated[int, Field(ge=1, le=20)] = 8, rerank: bool = False) -> dict:
         """Project-wide hybrid search (BM25 + vectors) over every Propria doc root. Leave `module`
-        empty unless the question concerns exactly one module."""
+        empty unless the question concerns exactly one module. Current includes active,
+        unverified and proposed; use all for retained history or an exact status."""
         params = {"q": query, "kind": kind, "status": status, "k": limit, "rerank": str(rerank).lower()}
         if module:
             params["domain"] = module
@@ -230,18 +276,6 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
             raise ToolError(f"{tool} is not a read tool; see read_discover for its category")
         return await dispatch(tool, args or {})
 
-    @mcp.tool(annotations={**READ, "title": "Recall shared memory"})
-    async def read_memory(action: Literal["recall", "stats"] = "recall", query: str = "",
-                          scope: Annotated[str, Field(pattern=r"^propria(/[a-z0-9_-]+)*$")] = "propria",
-                          limit: Annotated[int, Field(ge=1, le=50)] = 10) -> Any:
-        """Recall or count shared agent memory. Scope `propria` = the whole project (default);
-        narrow to e.g. `propria/intake` only when the question concerns that one module."""
-        if action == "stats":
-            return await fn("mem", "memory_stats", [scope])
-        if len(query.strip()) < 2:
-            raise ToolError("recall needs a query")
-        return await fn("mem", "recall", [query, {"$ql": "NONE"}, scope, limit])
-
     # ----------------------------------------------------------------- write
     @mcp.tool(annotations={**WRITE, "title": "Write a note, decision, handoff or todo"})
     async def write_note(type: Literal["note", "decision", "handoff", "todo"],
@@ -279,26 +313,6 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
         name, args = calls[action]
         try:
             return await fn("docs", name, args())
-        except KeyError as missing:
-            raise ToolError(f"{action} needs field {missing}") from None
-
-    @mcp.tool(annotations={**WRITE, "title": "Write shared memory under the rules"})
-    async def write_memory(action: Literal["remember", "correct", "forget", "reflect"], fields: dict) -> Any:
-        """Governed memory writes (never deletes).
-        remember -> fn::remember({kind, claim, detail, evidence, scope='propria', agent, confidence})
-                    refuses silent duplicates; pass force:true or supersede:<memory:id> deliberately
-        correct  -> fn::supersede_memory(old, new_payload)   (old kept, marked superseded)
-        forget   -> fn::forget(id, reason)                     (marked retracted, never deleted)
-        reflect  -> fn::reflect(scope, since)"""
-        if action == "remember":
-            payload = {"scope": "propria", **fields}
-            return await fn("mem", "remember", [payload])
-        try:
-            if action == "correct":
-                return await fn("mem", "supersede_memory", [record(fields["old"], "memory"), {"scope": "propria", **fields["new_payload"]}])
-            if action == "forget":
-                return await fn("mem", "forget", [record(fields["id"], "memory"), fields["reason"]])
-            return await fn("mem", "reflect", [fields.get("scope", "propria"), when(fields["since"])])
         except KeyError as missing:
             raise ToolError(f"{action} needs field {missing}") from None
 
@@ -361,3 +375,4 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
                     "next": "Re-read the preview. To execute, repeat this exact call with confirm=<confirm_code>."}
         return {"executed": True, "target": target, "operation": operation,
                 "result": await db_call(target, operation, args)}
+

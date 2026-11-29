@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     # --- LanceDB local whole-file staging store (no S3, no AWS env vars) ---
     lancedb_path: str = "/data/lancedb"
 
-    # --- Existing platform ingestion API (the promote target + the run spine) ---
+    # --- Existing Platform API (run and knowledge reads) ---
     platform_api_url: str = "http://100.72.169.40:8000"
     # Non-secret location only. The Platform API bearer itself is read
     # from this mounted file for every outbound Platform API request so rotation

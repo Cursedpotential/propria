@@ -23,7 +23,7 @@ import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from run_support import WorkerBusy, worker_lock, write_current_status, write_receipt, run_child
+from run_support import WorkerBusy, read_current_status, worker_lock, write_current_status, write_receipt, run_child
 from cdc_verify import retire_unexpected_projection, snapshot_sources, verify_projection
 
 # The SurrealDB reply timeout for this process's health and CDC checks is set where the connection is
@@ -74,7 +74,8 @@ async def _health() -> dict:
         await db.close()
 
 
-def main() -> int:
+def main(*, preserve_existing: bool = False) -> int:
+    """Run the full sync, optionally requiring reuse of an already-attributed index."""
     if os.environ.get('DOCSTORE_ONLY_FILES', '').strip():
         print(json.dumps({'sync':'rejected','reason':'Partial source filters can retire unselected documents; no worker started'}))
         return 2
@@ -84,7 +85,7 @@ def main() -> int:
         signal.signal(signal.SIGTERM, cancel)
         signal.signal(signal.SIGINT, cancel)
         with worker_lock(LOCK):
-            return _sync()
+            return _sync(preserve_existing=preserve_existing)
     except WorkerBusy as exc:
         print(json.dumps({'sync':'skipped','reason':str(exc)}))
         return 2
@@ -97,13 +98,11 @@ def main() -> int:
         return 1
 
 
-def _sync() -> int:
+def _sync(*, preserve_existing: bool = False) -> int:
     t0 = time.time()
     journal=LOCK.parent/'source-sync.json'
     if journal.exists() and json.loads(journal.read_text()).get('state')!='verified':
         raise RuntimeError('Incomplete source sync must be repaired before indexing')
-    from adr import refresh_projections
-    asyncio.run(refresh_projections(materialize=True))
     requested_run_id = os.environ.get('DOCSTORE_RUN_ID', '').strip()
     if requested_run_id and (len(requested_run_id) != 32 or any(c not in '0123456789abcdef' for c in requested_run_id)):
         raise ValueError('DOCSTORE_RUN_ID must be 32 lowercase hexadecimal characters')
@@ -111,7 +110,15 @@ def _sync() -> int:
     requested_paths = tuple(filter(None, os.environ.get('DOCSTORE_REQUESTED_PATHS', '').split('\n')))
     full_reprocess = os.environ.get('DOCSTORE_FULL_REPROCESS', '').strip() == '1'
     rebuild_tracking = os.environ.get('DOCSTORE_REBUILD_TRACKING', '').strip() == '1'
-    source_snapshot, source_digest = snapshot_sources()
+    allowed = frozenset(filter(None, os.environ.get('DOCSTORE_RETRACT_PATHS', '').split('\n')))
+    if preserve_existing:
+        if full_reprocess or rebuild_tracking or allowed:
+            raise ValueError("A preserving run cannot reprocess, rebuild tracking or retract sources")
+        source_snapshot, source_digest = snapshot_sources()
+    else:
+        from adr import refresh_projections
+        asyncio.run(refresh_projections(materialize=True))
+        source_snapshot, source_digest = snapshot_sources()
     source_paths = {row.source_path for row in source_snapshot}
     if requested_paths and (len(requested_paths) > 20 or len(set(requested_paths)) != len(requested_paths)
                             or any(path not in source_paths for path in requested_paths)):
@@ -126,15 +133,54 @@ def _sync() -> int:
                      'source_count':len(source_snapshot), 'source_digest_before':source_digest,
                      'cdc_verified':False}
     sequence = 0
+
     def record():
         nonlocal sequence
         path = write_receipt(RECEIPTS, run_id, sequence, summary)
         sequence += 1
         return path
+
+    def verify_completed() -> int:
+        after_snapshot, after_digest = snapshot_sources()
+        summary['source_digest_after'] = after_digest
+        if after_digest != source_digest:
+            summary['sync'] = 'degraded'
+            summary['error_type'] = 'SourceChangedDuringRun'
+            return 1
+        summary["health"] = asyncio.run(_bounded_health())
+        if summary["health"].get("hnsw") != "ready" or summary["health"].get("orphan_chunks"):
+            summary["sync"] = "degraded"
+            return 1
+        summary['cdc_attribution'] = asyncio.run(verify_projection(after_snapshot))
+        if summary['cdc_attribution'].get('status') != 'verified':
+            summary['sync'] = 'degraded'
+            return 1
+        if summary.get('enrichment',{}).get('failed_documents'):
+            summary['sync']='degraded'
+            summary['reason']='Source attribution verified; provider enrichment remains pending'
+            return 1
+        summary['sync'] = 'execution_finished'
+        return 0
+
     record()  # A durable start is required before any child is launched.
     try:
         # The current status must also be durable before expensive work begins.
         write_current_status(STATUS, {**summary, 'run_id': run_id})
+        if preserve_existing:
+            # Document attribution does not cover metadata-only changes. Regular
+            # runs still let CocoIndex evaluate those inputs and pending work.
+            current = asyncio.run(verify_projection(source_snapshot))
+            if current.get('status') != 'verified':
+                summary['sync'] = 'degraded'
+                summary['reason'] = 'Staged sources differ from the retained index'
+                summary['cdc_attribution'] = current
+                return 1
+            pending_file = LOCK.parent / 'pending-enrichment.json'
+            pending = set(json.loads(pending_file.read_text())) if pending_file.is_file() else set()
+            summary['ingest'] = {'mode': 'reused_verified_index', 'indexed_documents': 0}
+            summary['graph'] = {'mode': 'preserved'}
+            summary['enrichment'] = {'mode': 'preserved', 'pending_documents': len(pending & source_paths)}
+            return verify_completed()
         if rebuild_tracking:
             state_db = pathlib.Path(os.environ.get('DOCSTORE_COCOINDEX_DB', '')).resolve(strict=False)
             if not state_db.is_absolute() or state_db.parent != STATUS.parent.resolve(strict=False):
@@ -173,7 +219,6 @@ def _sync() -> int:
             record()
         if True:
             # 0.8.1-r3 retraction guard: only the paths this run request named in retract_paths are retracted.
-            allowed = frozenset(filter(None, os.environ.get('DOCSTORE_RETRACT_PATHS', '').split('\n')))
             summary['projection_retirement'] = asyncio.run(retire_unexpected_projection(source_snapshot, allowed=allowed))
             held = (summary['projection_retirement'] or {}).get('held_count') or 0
             if held:
@@ -201,26 +246,7 @@ def _sync() -> int:
                 summary['sync'] = 'failed'
                 return 1
             record()
-        after_snapshot, after_digest = snapshot_sources()
-        summary['source_digest_after'] = after_digest
-        if after_digest != source_digest:
-            summary['sync'] = 'degraded'
-            summary['error_type'] = 'SourceChangedDuringRun'
-            return 1
-        summary["health"] = asyncio.run(_bounded_health())
-        if summary["health"].get("hnsw") != "ready" or summary["health"].get("orphan_chunks"):
-            summary["sync"] = "degraded"
-            return 1
-        summary['cdc_attribution'] = asyncio.run(verify_projection(after_snapshot))
-        if summary['cdc_attribution'].get('status') != 'verified':
-            summary['sync'] = 'degraded'
-            return 1
-        if summary.get('enrichment',{}).get('failed_documents'):
-            summary['sync']='degraded'
-            summary['reason']='Source attribution verified; provider enrichment remains pending'
-            return 1
-        summary['sync'] = 'execution_finished'
-        return 0
+        return verify_completed()
     except BaseException as exc:
         summary['sync'] = 'cancelled' if isinstance(exc, WorkerCancelled) else 'failed'
         summary['error_type'] = type(exc).__name__
@@ -229,7 +255,7 @@ def _sync() -> int:
         summary["seconds"] = round(time.time() - t0)
         summary['receipt_path'] = str(record())
         write_current_status(STATUS, {**summary, 'run_id': run_id})
-        print(json.dumps(summary, default=str))
+        print(json.dumps(read_current_status(STATUS), default=str))
 
 
 async def _bounded_health() -> dict:

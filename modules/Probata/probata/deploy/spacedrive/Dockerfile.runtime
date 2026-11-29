@@ -1,0 +1,16 @@
+ARG SPACEDRIVE_RUNTIME_BASE
+FROM ${SPACEDRIVE_RUNTIME_BASE}
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/spacedrive
+COPY --chmod=0755 sd-cli sd-daemon sd-server runtime.sh ./
+COPY SHA256SUMS ./
+RUN sha256sum --strict --check SHA256SUMS \
+    && ./sd-cli --version \
+    && ./sd-daemon --version \
+    && ./sd-server --help | grep -F -- '--require-existing-daemon' >/dev/null
+
+ENTRYPOINT ["/opt/spacedrive/runtime.sh"]

@@ -1,0 +1,550 @@
+diff --git a/core/src/ops/files/query/directory_listing.rs b/core/src/ops/files/query/directory_listing.rs
+--- a/core/src/ops/files/query/directory_listing.rs
++++ b/core/src/ops/files/query/directory_listing.rs
+@@ -195,6 +195,12 @@
+ 		use crate::domain::file::File;
+ 		use crate::ops::indexing::{IndexScope, IndexerJob, IndexerJobConfig};
+ 
++		// Cloud paths use the connected volume's native backend. A local
++		// filesystem walk cannot open an s3:// or gdrive:// index key.
++		if self.input.path.is_cloud() {
++			return self.query_cloud_directory(&context).await;
++		}
++
+ 		// A path on another device is served from its replica, kept current
+ 		// by the peer-mount plane. Indexing happens on the owner, so there is
+ 		// no dispatch fall-through: what the replica holds is the answer.
+@@ -461,6 +467,111 @@
+ 		})
+ 	}
+ 
++	/// Read one directory through the already connected cloud volume. The
++	/// existing writer owns record identity, persistence and invalidation;
++	/// browsing never launches a recursive provider crawl.
++	async fn query_cloud_directory(
++		&self,
++		context: &Arc<CoreContext>,
++	) -> QueryResult<DirectoryListingOutput> {
++		use crate::ops::indexing::{ArenaWriter, EntryMetadata, Seen};
++		use crate::volume::error::VolumeError;
++
++		let (service, identifier, key) = self.input.path.as_cloud().ok_or_else(|| {
++			QueryError::InvalidInput("expected a cloud directory".to_string())
++		})?;
++		let directory = self.input.path.cloud_url().ok_or_else(|| {
++			QueryError::InvalidInput("cloud directory has no index key".to_string())
++		})?;
++		let volume = context
++			.volume_manager
++			.find_cloud_volume(service, identifier)
++			.await
++			.ok_or_else(|| QueryError::FileSystem {
++				path: self.input.path.to_string(),
++				error: "cloud volume is not connected".to_string(),
++			})?;
++		let backend = volume.backend.as_ref().ok_or_else(|| QueryError::FileSystem {
++			path: self.input.path.to_string(),
++			error: "cloud credentials have not been restored".to_string(),
++		})?;
++		// Complete the provider read before changing the projection. A failed
++		// or interrupted listing must not become an empty successful folder.
++		let entries = backend.read_dir(Path::new(key)).await.map_err(|error| {
++			match error {
++				VolumeError::PermissionDenied(reason) => QueryError::PermissionDenied {
++					query: "files.directory_listing".to_string(),
++					reason,
++				},
++				VolumeError::Timeout => QueryError::Timeout,
++				other => QueryError::FileSystem {
++					path: self.input.path.to_string(),
++					error: other.to_string(),
++				},
++			}
++		})?;
++		let metadata: Vec<EntryMetadata> = entries
++			.into_iter()
++			.map(|entry| EntryMetadata {
++				path: directory.join(&entry.name),
++				is_hidden: entry.name.starts_with('.'),
++				kind: entry.kind,
++				size: entry.size,
++				modified: entry.modified,
++				created: entry.created,
++				accessed: entry.accessed,
++				inode: entry.inode,
++				permissions: entry.permissions,
++				uid: entry.uid,
++				gid: entry.gid,
++				link_target: entry.link_target,
++			})
++			.filter(|entry| !crate::config::is_managed(&entry.path))
++			.collect();
++		let children: Vec<PathBuf> = metadata.iter().map(|entry| entry.path.clone()).collect();
++		let present: HashSet<PathBuf> = children.iter().cloned().collect();
++		let cache = context.volume_index();
++		cache.ensure_restored(&directory).await;
++		let index = cache.resolve_index(&directory);
++		let previous = {
++			let index = index.read().await;
++			index.list_directory(&directory).unwrap_or_default()
++				.into_iter()
++				.filter(|path| !present.contains(path))
++				.filter_map(|path| index.get_entry_ref(&path).map(|metadata| (path, metadata.kind)))
++				.collect::<Vec<_>>()
++		};
++		let writer = ArenaWriter::new(
++			index.clone(),
++			context.events.clone(),
++			cache.store_for(&directory).await,
++		);
++		let changes = writer.apply(Seen::Entries(metadata)).await;
++		if changes.len() != children.len() {
++			return Err(QueryError::Cache("could not publish the cloud directory listing".to_string()));
++		}
++		for (path, kind) in previous {
++			writer.apply(Seen::Lost {
++				path,
++				is_directory: kind == crate::ops::indexing::state::EntryKind::Directory,
++			}).await;
++		}
++		let mut files = self
++			.files_from_index(&index, children, &crate::device::get_current_device_slug())
++			.await;
++		let by_capture = matches!(self.input.sort_by, DirectorySortBy::DateTaken);
++		if by_capture {
++			crate::ops::search::capture::decorate_files(&cache, &mut files).await;
++		}
++		let mut listing = self.finalize_listing(files);
++		if !by_capture {
++			crate::ops::search::capture::decorate_files(&cache, &mut listing.files).await;
++		}
++		crate::ops::tags::decorate::decorate_files(&cache, &mut listing.files).await;
++		crate::ops::indexing::kinds::decorate_kinds(&cache, &mut listing.files).await;
++		Ok(listing)
++	}
++
+ 	/// Serve a listing from the source's store when no arena can answer: a
+ 	/// detached drive whose snapshot did not cover this directory still lists
+ 	/// what it retains. `None` when no registered source covers the path or
+@@ -575,10 +686,7 @@
+ 				}
+ 
+ 				let entry_uuid = index_write.get_or_assign_uuid(&child_path);
+-				let entry_sd_path = SdPath::Physical {
+-					device_slug: device_slug.to_string(),
+-					path: child_path.clone(),
+-				};
++				let entry_sd_path = SdPath::indexed(device_slug, child_path.clone());
+ 				let content_kind = index_write.get_content_kind(&child_path);
+ 
+ 				let mut file = File::from_arena(entry_uuid, &metadata, entry_sd_path);
+diff --git a/core/src/service/mounts/provider.rs b/core/src/service/mounts/provider.rs
+--- a/core/src/service/mounts/provider.rs
++++ b/core/src/service/mounts/provider.rs
+@@ -32,7 +32,9 @@
+ /// path for physical roots, a URI for cloud roots.
+ #[derive(Debug, Clone)]
+ pub struct ByteTarget {
+-	pub source_id: Uuid,
++	/// A registered source, when this read belongs to one. Native volume
++	/// previews do not invent source identity or enter the source cache.
++	pub source_id: Option<Uuid>,
+ 	pub path: PathBuf,
+ }
+ 
+@@ -60,6 +62,8 @@
+ #[derive(Debug)]
+ pub enum ByteError {
+ 	NotFound(String),
++	Directory,
++	PermissionDenied(String),
+ 	/// The source is registered but its bytes are not reachable from here.
+ 	Detached {
+ 		source: PathBuf,
+@@ -80,6 +84,8 @@
+ 		match self {
+ 			Self::NotFound(msg) if msg.is_empty() => write!(f, "not found"),
+ 			Self::NotFound(msg) => write!(f, "not found: {msg}"),
++			Self::Directory => write!(f, "directory"),
++			Self::PermissionDenied(msg) => write!(f, "permission denied: {msg}"),
+ 			Self::Detached { source } => {
+ 				write!(f, "source detached: {}", source.display())
+ 			}
+@@ -212,12 +218,15 @@
+ impl ByteProvider for CloudProvider {
+ 	async fn stat(&self, _target: &ByteTarget) -> Result<ByteStat, ByteError> {
+ 		match self.backend.metadata(&self.key).await {
++			Ok(meta) if meta.kind == crate::ops::indexing::state::EntryKind::Directory => {
++				Err(ByteError::Directory)
++			}
+ 			Ok(meta) => Ok(ByteStat {
+ 				size: meta.size,
+ 				modified: meta.modified,
+ 				version: None,
+ 			}),
+-			Err(err) => Err(ByteError::NotFound(err.to_string())),
++			Err(err) => Err(cloud_byte_error(err)),
+ 		}
+ 	}
+ 
+@@ -229,7 +238,7 @@
+ 		self.backend
+ 			.read_range(&self.key, range)
+ 			.await
+-			.map_err(|err| ByteError::Io(err.to_string()))
++			.map_err(cloud_byte_error)
+ 	}
+ 
+ 	fn class(&self) -> ProviderClass {
+@@ -306,8 +315,8 @@
+ 
+ 	pub fn byte_target(&self) -> ByteTarget {
+ 		let source_id = match self {
+-			Self::Local(source, _) => source.id,
+-			Self::Remote(share, _) => share.info.id,
++			Self::Local(source, _) => Some(source.id),
++			Self::Remote(share, _) => Some(share.info.id),
+ 		};
+ 		ByteTarget {
+ 			source_id,
+@@ -369,17 +378,28 @@
+ /// device, or beneath the replica holding a path on another. `None` for a path
+ /// no share holds, or one with a name the share cannot spell.
+ pub async fn share_path(context: &Arc<CoreContext>, path: &SdPath) -> Option<String> {
+-	let (mut rel, root, abs) = match path.as_local_path() {
++	let (mut rel, root, abs) = match path.index_key() {
+ 		Some(local) => {
+ 			// The volume decides how a path is spelled, so a path reached
+ 			// through an alias such as /Users/me is rewritten before it meets
+ 			// a source root.
+-			let spelled = match context.volume_manager.locate_path(local).await {
+-				Some((_, spelled)) => spelled,
+-				None => local.to_path_buf(),
++			let spelled = if path.is_cloud() {
++				local
++			} else {
++				match context.volume_manager.locate_path(&local).await {
++					Some((_, spelled)) => spelled,
++					None => local,
++				}
+ 			};
+ 			let sources = context.volume_index().sources();
+-			let source = crate::ops::paths::reach::innermost_source(&sources, &spelled)?;
++			let Some(source) = crate::ops::paths::reach::innermost_source(&sources, &spelled) else {
++				// A native cloud volume can browse and preview live without
++				// adopting its entire corpus into a source index.
++				let (service, identifier, key) = path.as_cloud()?;
++				let volume = context.volume_manager.find_cloud_volume(service, identifier).await?;
++				volume.backend.as_ref()?;
++				return Some(format!("@volumes/{}/{}", volume.id, key.trim_start_matches('/')));
++			};
+ 			(
+ 				share_name(&source.root, source.id),
+ 				source.root.clone(),
+@@ -406,6 +426,48 @@
+ 		rel.push_str(name.to_str()?);
+ 	}
+ 	Some(rel)
++}
++
++/// Open a native owner preview by its actual registered cloud volume.
++/// Only the owner-facing DAV GET/HEAD path calls this; source shares and
++/// grant clients continue to resolve exclusively through their sources.
++pub async fn cloud_volume_read(
++	context: &Arc<CoreContext>,
++	rel: &str,
++) -> Result<(Arc<dyn ByteProvider>, ByteTarget), ByteError> {
++	let rest = rel.strip_prefix("@volumes/")
++		.ok_or_else(|| ByteError::Unsupported("not a native volume preview".into()))?;
++	let (id, key) = rest.split_once('/')
++		.ok_or_else(|| ByteError::NotFound("missing cloud object key".into()))?;
++	let id = Uuid::parse_str(id).map_err(|_| ByteError::NotFound("cloud volume".into()))?;
++	if Path::new(key).components().any(|part| !matches!(part, Component::Normal(_))) {
++		return Err(ByteError::Unsupported("invalid cloud object key".into()));
++	}
++	let volume = context.volume_manager.get_all_volumes().await.into_iter()
++		.find(|volume| volume.id == id)
++		.ok_or_else(|| ByteError::NotFound("cloud volume".into()))?;
++	let (service, identifier) = volume.parse_cloud_identity()
++		.ok_or_else(|| ByteError::Unsupported("not a cloud volume".into()))?;
++	let backend = volume.backend.clone()
++		.ok_or_else(|| ByteError::NoBackend("cloud credentials have not been restored".into()))?;
++	let path = SdPath::cloud(service, identifier, key).cloud_url()
++		.ok_or_else(|| ByteError::Unsupported("invalid cloud object path".into()))?;
++	Ok((
++		Arc::new(CloudProvider { backend, key: PathBuf::from(key) }),
++		ByteTarget { source_id: None, path },
++	))
++}
++
++fn cloud_byte_error(error: crate::volume::error::VolumeError) -> ByteError {
++	use crate::volume::error::VolumeError;
++	match error {
++		VolumeError::PermissionDenied(reason) => ByteError::PermissionDenied(reason),
++		VolumeError::NotFound(reason) => ByteError::NotFound(reason),
++		VolumeError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => {
++			ByteError::NotFound(error.to_string())
++		}
++		other => ByteError::Io(other.to_string()),
++	}
+ }
+ 
+ pub async fn resolve_target(context: &Arc<CoreContext>, rel: &str) -> Option<MountTarget> {
+@@ -534,13 +596,18 @@
+ 	}
+ 	let backend = context.volume_manager.backend_for_volume(&mut volume);
+ 
+-	let abs_str = abs.to_string_lossy();
+-	let root_str = source.root.to_string_lossy();
+-	let key = abs_str
+-		.strip_prefix(root_str.as_ref())
+-		.unwrap_or(&abs_str)
+-		.trim_start_matches('/')
+-		.to_string();
++	// The backend is rooted at the volume, not at the registered source.
++	// Stripping a source such as s3://bucket/photos would incorrectly read
++	// clip.mp4 instead of photos/clip.mp4.
++	let path = SdPath::from_uri(&abs.to_string_lossy())
++		.map_err(|error| ByteError::Unsupported(error.to_string()))?;
++	let Some((service, identifier, key)) = path.as_cloud() else {
++		return Err(ByteError::Unsupported("not a cloud object path".into()));
++	};
++	if volume.parse_cloud_identity() != Some((service, identifier.to_string())) {
++		return Err(ByteError::NoBackend("source and cloud volume identities differ".into()));
++	}
++	let key = key.trim_start_matches('/');
+ 
+ 	Ok(Arc::new(CloudProvider {
+ 		backend,
+@@ -554,7 +621,7 @@
+ 
+ 	fn target() -> ByteTarget {
+ 		ByteTarget {
+-			source_id: Uuid::nil(),
++			source_id: Some(Uuid::nil()),
+ 			path: PathBuf::new(),
+ 		}
+ 	}
+diff --git a/core/src/ops/indexing/writer.rs b/core/src/ops/indexing/writer.rs
+--- a/core/src/ops/indexing/writer.rs
++++ b/core/src/ops/indexing/writer.rs
+@@ -499,10 +499,10 @@
+ 		use crate::domain::file::File;
+ 
+ 		let metadata = change.metadata.as_ref()?;
+-		let sd_path = SdPath::Physical {
+-			device_slug: crate::device::get_current_device_slug(),
+-			path: change.path.clone(),
+-		};
++		let sd_path = SdPath::indexed(
++			&crate::device::get_current_device_slug(),
++			change.path.clone(),
++		);
+ 		let mut file = File::from_arena(change.uuid, metadata, sd_path);
+ 		file.content_kind = change.content_kind;
+ 		Some(file)
+@@ -517,10 +517,7 @@
+ 		paths.dedup();
+ 		paths
+ 			.into_iter()
+-			.map(|path| SdPath::Physical {
+-				device_slug: device_slug.clone(),
+-				path,
+-			})
++			.map(|path| SdPath::indexed(&device_slug, path))
+ 			.collect()
+ 	}
+ }
+diff --git a/core/src/ops/tags/decorate.rs b/core/src/ops/tags/decorate.rs
+--- a/core/src/ops/tags/decorate.rs
++++ b/core/src/ops/tags/decorate.rs
+@@ -106,10 +106,10 @@
+ pub async fn decorate_files(cache: &VolumeIndex, files: &mut [File]) {
+ 	let mut by_store: HashMap<Uuid, (Arc<SourceStore>, Vec<usize>)> = HashMap::new();
+ 	for (position, file) in files.iter().enumerate() {
+-		let Some(path) = file.sd_path.as_local_path() else {
++		let Some(path) = file.sd_path.index_key() else {
+ 			continue;
+ 		};
+-		let Some(store) = cache.store_for(path).await else {
++		let Some(store) = cache.store_for(&path).await else {
+ 			continue;
+ 		};
+ 		by_store
+diff --git a/core/src/ops/search/capture.rs b/core/src/ops/search/capture.rs
+--- a/core/src/ops/search/capture.rs
++++ b/core/src/ops/search/capture.rs
+@@ -107,10 +107,10 @@
+ 		{
+ 			continue;
+ 		}
+-		let Some(path) = file.sd_path.as_local_path() else {
++		let Some(path) = file.sd_path.index_key() else {
+ 			continue;
+ 		};
+-		let Some(store) = cache.store_for(path).await else {
++		let Some(store) = cache.store_for(&path).await else {
+ 			continue;
+ 		};
+ 		by_store
+diff --git a/core/src/ops/indexing/kinds.rs b/core/src/ops/indexing/kinds.rs
+--- a/core/src/ops/indexing/kinds.rs
++++ b/core/src/ops/indexing/kinds.rs
+@@ -70,10 +70,10 @@
+ 		if file.kind != crate::domain::EntryKind::File {
+ 			continue;
+ 		}
+-		let Some(path) = file.sd_path.as_local_path() else {
++		let Some(path) = file.sd_path.index_key() else {
+ 			continue;
+ 		};
+-		let Some(store) = volume_index.store_for(path).await else {
++		let Some(store) = volume_index.store_for(&path).await else {
+ 			continue;
+ 		};
+ 		by_store
+diff --git a/core/src/service/mounts/webdav.rs b/core/src/service/mounts/webdav.rs
+--- a/core/src/service/mounts/webdav.rs
++++ b/core/src/service/mounts/webdav.rs
+@@ -343,37 +343,44 @@
+ ) -> Response {
+ 	let cache = context.volume_index();
+ 
+-	let Some(target) = provider::resolve_target(context, rel).await else {
+-		return (StatusCode::NOT_FOUND, "").into_response();
+-	};
+-
+-	// Directories aren't fetchable; clients browse them via PROPFIND.
+-	{
+-		let (index, abs, root) = match &target {
+-			MountTarget::Local(source, abs) => {
+-				cache.ensure_restored(&source.root).await;
+-				(cache.resolve_index(abs), abs, source.root.clone())
++	let (provider, byte_target) = if rel.starts_with("@volumes/") {
++		match provider::cloud_volume_read(context, rel).await {
++			Ok(read) => read,
++			Err(error) => return byte_error_response(error),
++		}
++	} else {
++		let Some(target) = provider::resolve_target(context, rel).await else {
++			return (StatusCode::NOT_FOUND, "").into_response();
++		};
++
++		// Directories aren't fetchable; clients browse them via PROPFIND.
++		{
++			let (index, abs, root) = match &target {
++				MountTarget::Local(source, abs) => {
++					cache.ensure_restored(&source.root).await;
++					(cache.resolve_index(abs), abs, source.root.clone())
++				}
++				MountTarget::Remote(share, abs) => (share.index.clone(), abs, share.info.root.clone()),
++			};
++			let index = index.read().await;
++			match index.get_entry_ref(abs) {
++				Some(meta) if meta.kind == EntryKind::Directory => {
++					return (StatusCode::FORBIDDEN, "directory").into_response();
++				}
++				Some(_) => {}
++				None if *abs == root => {
++					return (StatusCode::FORBIDDEN, "directory").into_response();
++				}
++				None => return (StatusCode::NOT_FOUND, "").into_response(),
+ 			}
+-			MountTarget::Remote(share, abs) => (share.index.clone(), abs, share.info.root.clone()),
++		}
++
++		let provider = match provider::provider_for(context, &target).await {
++			Ok(provider) => provider,
++			Err(err) => return byte_error_response(err),
+ 		};
+-		let index = index.read().await;
+-		match index.get_entry_ref(abs) {
+-			Some(meta) if meta.kind == EntryKind::Directory => {
+-				return (StatusCode::FORBIDDEN, "directory").into_response();
+-			}
+-			Some(_) => {}
+-			None if *abs == root => {
+-				return (StatusCode::FORBIDDEN, "directory").into_response();
+-			}
+-			None => return (StatusCode::NOT_FOUND, "").into_response(),
+-		}
+-	}
+-
+-	let provider = match provider::provider_for(context, &target).await {
+-		Ok(provider) => provider,
+-		Err(err) => return byte_error_response(err),
+-	};
+-	let byte_target = target.byte_target();
++		(provider, target.byte_target())
++	};
+ 	let len = match provider.stat(&byte_target).await {
+ 		Ok(stat) => stat.size,
+ 		Err(err) => return byte_error_response(err),
+@@ -454,6 +461,8 @@
+ fn byte_error_response(err: ByteError) -> Response {
+ 	match err {
+ 		ByteError::NotFound(msg) => (StatusCode::NOT_FOUND, msg).into_response(),
++		ByteError::Directory => (StatusCode::FORBIDDEN, "directory").into_response(),
++		ByteError::PermissionDenied(msg) => (StatusCode::FORBIDDEN, msg).into_response(),
+ 		ByteError::Unsupported(msg) => (StatusCode::NOT_IMPLEMENTED, msg).into_response(),
+ 		other => (StatusCode::SERVICE_UNAVAILABLE, other.to_string()).into_response(),
+ 	}
+diff --git a/core/src/service/mounts/cache.rs b/core/src/service/mounts/cache.rs
+--- a/core/src/service/mounts/cache.rs
++++ b/core/src/service/mounts/cache.rs
+@@ -729,7 +729,9 @@
+ 		let end = range.end.min(stat.size);
+ 		let version = version_of(&stat);
+ 		let file = file_id(&target.path, version);
+-		let source = target.source_id;
++		let Some(source) = target.source_id else {
++			return self.inner.read_range(target, range).await;
++		};
+ 
+ 		let first = range.start / BLOCK_BYTES;
+ 		let last = (end - 1) / BLOCK_BYTES;
+@@ -895,7 +897,7 @@
+ 
+ 	fn target() -> ByteTarget {
+ 		ByteTarget {
+-			source_id: Uuid::from_u128(7),
++			source_id: Some(Uuid::from_u128(7)),
+ 			path: PathBuf::from("/footage/a001.braw"),
+ 		}
+ 	}
+diff --git a/core/src/service/mounts/tree.rs b/core/src/service/mounts/tree.rs
+--- a/core/src/service/mounts/tree.rs
++++ b/core/src/service/mounts/tree.rs
+@@ -342,7 +342,7 @@
+ 		Ok(OpenedFile {
+ 			provider,
+ 			target: ByteTarget {
+-				source_id: at.source,
++				source_id: Some(at.source),
+ 				path: at.abs,
+ 			},
+ 		})
+diff --git a/core/src/service/mounts/client/mod.rs b/core/src/service/mounts/client/mod.rs
+--- a/core/src/service/mounts/client/mod.rs
++++ b/core/src/service/mounts/client/mod.rs
+@@ -438,7 +438,7 @@
+ 				ended: self.ended.clone(),
+ 			}),
+ 			target: ByteTarget {
+-				source_id: self.source,
++				source_id: Some(self.source),
+ 				path: path.to_path_buf(),
+ 			},
+ 		})
+diff --git a/core/src/service/mounts/smb.rs b/core/src/service/mounts/smb.rs
+--- a/core/src/service/mounts/smb.rs
++++ b/core/src/service/mounts/smb.rs
+@@ -703,7 +703,7 @@
+ 			trace_id: 0,
+ 			provider: Arc::new(StaticProvider { data }),
+ 			target: ByteTarget {
+-				source_id: uuid::Uuid::nil(),
++				source_id: Some(uuid::Uuid::nil()),
+ 				path: PathBuf::from("/src/a001.braw"),
+ 			},
+ 			info: file_info("a001.braw".into(), file_id("src/a001.braw"), size, None),

@@ -1,0 +1,327 @@
+{
+  "schema": "propria-docstore-live-code-verification-v1",
+  "status": "corrected_images_verified_ordinary_publication_separate",
+  "release_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+  "base_release_manifest": "release-manifest.json",
+  "base_release_commit": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "correction": {
+    "path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+    "sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+    "added_lines": 1,
+    "removed_lines": 0
+  },
+  "observed_at": "2026-11-29T04:05:14.090906+00:00",
+  "containers": [
+    {
+      "container": "ce6d72697a52",
+      "name": "8pj1itoqdz1vtbceyki4csuh-mcp-runtime-1",
+      "service": "mcp-runtime",
+      "image": "8pj1itoqdz1vtbceyki4csuh-mcp-runtime",
+      "image_id": "sha256:841857f8d7a59b678cb21304098019cb31653133947890e5130cc2fc6166847d",
+      "health": "healthy",
+      "started_at": "2026-11-29T04:04:00.982708121Z",
+      "last_healthchecks": [
+        {
+          "at": "2026-11-29T04:04:31.613698941Z",
+          "exit_code": 0
+        },
+        {
+          "at": "2026-11-29T04:05:01.892844476Z",
+          "exit_code": 0
+        }
+      ],
+      "verification": {
+        "expected_release_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+        "python": "3.13.18",
+        "packages": {
+          "cocoindex": "1.1.0",
+          "surrealdb": "3.0.0-beta.11",
+          "fastmcp": "4.1.6",
+          "fastapi": "0.162.0"
+        },
+        "files": [
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+            "runtime_path": "/app/plugins/docstore/control/cli.py",
+            "bytes": 16684,
+            "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+            "expected_sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/release_tools.py",
+            "runtime_path": "/app/plugins/docstore/control/release_tools.py",
+            "bytes": 12546,
+            "sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+            "expected_sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/server.py",
+            "runtime_path": "/app/plugins/docstore/control/server.py",
+            "bytes": 43461,
+            "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+            "expected_sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+            "runtime_path": "/app/plugins/docstore/control/surface.py",
+            "bytes": 22629,
+            "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+            "expected_sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+            "runtime_path": "/app/plugins/docstore/control/tests/test_search_status.py",
+            "bytes": 8725,
+            "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+            "expected_sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+            "runtime_path": "/app/plugins/docstore/control/tests/test_server.py",
+            "bytes": 26922,
+            "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+            "expected_sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/api.py",
+            "runtime_path": "/app/scripts/docstore/api.py",
+            "bytes": 27373,
+            "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+            "expected_sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+            "runtime_path": "/app/scripts/docstore/flow_docs.py",
+            "bytes": 70482,
+            "sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+            "expected_sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/mapping/docs-ingest-mapping.csv",
+            "runtime_path": "/app/scripts/docstore/mapping/docs-ingest-mapping.csv",
+            "bytes": 145316,
+            "sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+            "expected_sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/publish_sources.py",
+            "runtime_path": "/app/scripts/docstore/publish_sources.py",
+            "bytes": 18552,
+            "sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+            "expected_sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/recall.py",
+            "runtime_path": "/app/scripts/docstore/recall.py",
+            "bytes": 18402,
+            "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+            "expected_sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/search_status.py",
+            "runtime_path": "/app/scripts/docstore/search_status.py",
+            "bytes": 380,
+            "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+            "expected_sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/source_sync.py",
+            "runtime_path": "/app/scripts/docstore/source_sync.py",
+            "bytes": 14336,
+            "sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+            "expected_sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_publish_sources.py",
+            "runtime_path": "/app/scripts/docstore/tests/test_publish_sources.py",
+            "bytes": 11590,
+            "sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+            "expected_sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_source_sync_roots.py",
+            "runtime_path": "/app/scripts/docstore/tests/test_source_sync_roots.py",
+            "bytes": 29594,
+            "sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+            "expected_sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "container": "c78d0f0c8eb4",
+      "name": "docstore-ywo2qvc5catoa79zgdur5o2j-20261129T040212",
+      "service": "docstore",
+      "image": "propria-docstore:0.9.0",
+      "image_id": "sha256:6cc5c8d0136938ba7c6d61b8b30e9a9e2d6aad3e6203c7c4c8406a070f40bc55",
+      "health": "healthy",
+      "started_at": "2026-11-29T04:02:25.14856494Z",
+      "last_healthchecks": [
+        {
+          "at": "2026-11-29T04:04:34.488181057Z",
+          "exit_code": 0
+        },
+        {
+          "at": "2026-11-29T04:05:05.105709441Z",
+          "exit_code": 0
+        }
+      ],
+      "verification": {
+        "expected_release_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+        "python": "3.13.18",
+        "packages": {
+          "cocoindex": "1.1.0",
+          "surrealdb": "3.0.0-beta.11",
+          "fastmcp": "4.1.6",
+          "fastapi": "0.162.0"
+        },
+        "files": [
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+            "runtime_path": "/app/plugins/docstore/control/cli.py",
+            "bytes": 16684,
+            "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+            "expected_sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/release_tools.py",
+            "runtime_path": "/app/plugins/docstore/control/release_tools.py",
+            "bytes": 12546,
+            "sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+            "expected_sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/server.py",
+            "runtime_path": "/app/plugins/docstore/control/server.py",
+            "bytes": 43461,
+            "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+            "expected_sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+            "runtime_path": "/app/plugins/docstore/control/surface.py",
+            "bytes": 22629,
+            "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+            "expected_sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+            "runtime_path": "/app/plugins/docstore/control/tests/test_search_status.py",
+            "bytes": 8725,
+            "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+            "expected_sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+            "runtime_path": "/app/plugins/docstore/control/tests/test_server.py",
+            "bytes": 26922,
+            "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+            "expected_sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/api.py",
+            "runtime_path": "/app/scripts/docstore/api.py",
+            "bytes": 27373,
+            "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+            "expected_sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+            "runtime_path": "/app/scripts/docstore/flow_docs.py",
+            "bytes": 70482,
+            "sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+            "expected_sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/mapping/docs-ingest-mapping.csv",
+            "runtime_path": "/app/scripts/docstore/mapping/docs-ingest-mapping.csv",
+            "bytes": 145316,
+            "sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+            "expected_sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/publish_sources.py",
+            "runtime_path": "/app/scripts/docstore/publish_sources.py",
+            "bytes": 18552,
+            "sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+            "expected_sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/recall.py",
+            "runtime_path": "/app/scripts/docstore/recall.py",
+            "bytes": 18402,
+            "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+            "expected_sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/search_status.py",
+            "runtime_path": "/app/scripts/docstore/search_status.py",
+            "bytes": 380,
+            "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+            "expected_sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/source_sync.py",
+            "runtime_path": "/app/scripts/docstore/source_sync.py",
+            "bytes": 14336,
+            "sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+            "expected_sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_publish_sources.py",
+            "runtime_path": "/app/scripts/docstore/tests/test_publish_sources.py",
+            "bytes": 11590,
+            "sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+            "expected_sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+            "matches": true
+          },
+          {
+            "repository_path": "modules/Probata/probata/scripts/docstore/tests/test_source_sync_roots.py",
+            "runtime_path": "/app/scripts/docstore/tests/test_source_sync_roots.py",
+            "bytes": 29594,
+            "sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+            "expected_sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+            "matches": true
+          }
+        ]
+      }
+    }
+  ],
+  "method": "Read-only live file hashes, installed package versions and Docker healthcheck metadata",
+  "production_mutations": 0,
+  "ordinary_index_run_initiated": false,
+  "limitations": [
+    "This verifies deployed code and health, not the source publication or lifecycle/index completion.",
+    "The original live-code-verification receipt for41c03382 is preserved separately.",
+    "Staged sources, cron installation, public schema/routing and post-index readback have separate receipts."
+  ]
+}
+

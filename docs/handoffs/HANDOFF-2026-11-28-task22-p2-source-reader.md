@@ -39,9 +39,3 @@ Fix the original P2 404 from the exact canonical source reader without publishin
 Continue broader Brain and Analysis work from the active reviewed workflow. Preserve the 404 controls and repeat exact record and original readback when P2 is approved through its normal review.
 
 Release handoff in Docstore `document:2qg2445evtx3k3leqyzg` and Engram `conv_-nqqlWVF41xldhYzn6jca`. TASK-22 has the verified deployment and Workbench readback. MEMSearch recall returned an internal error.
-
-## Continuation after the reader release
-
-Live Temporal `progress` and `pending_reviews` confirmed the same adopted run is still waiting for the P2 revision 1 owner decision. It has 225 verified records, draft output, Brain stages enabled, and stored plan revision 1 with a plan reference and digest. The current workflow publishes the approved chunk plan before passing it to Brain. No review signal was sent, no run was started, and no runtime change was made.
-
-After P2 approval in Workbench, trace this same run into the native Brain held batch. Read back actual pack ID and version, original export spans and P3 candidate pins before owner review. After review, establish exact candidate-to-commitRef joins and check the published typed Claims and Timeline records against the original. TASK-22 remains open while those steps are pending.

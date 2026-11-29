@@ -92,7 +92,7 @@ def test_contents_forwards_case_lane_and_pagination(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert captured == {"case_id": "matter-7", "lane": "evidence", "limit": 10, "offset": 20}
+    assert captured == {"case_id": "matter-7", "lane": "evidence", "limit": 10, "offset": 20, "read_items": None}
 
 
 def test_content_detail_forwards_artifact_and_case(monkeypatch):
@@ -109,7 +109,7 @@ def test_content_detail_forwards_artifact_and_case(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert captured == {"artifact_id": "artifact-1", "case_id": "matter-9"}
+    assert captured == {"artifact_id": "artifact-1", "case_id": "matter-9", "read_item": None, "read_records": None}
 
 
 def test_content_detail_preserves_spine_not_found(monkeypatch):

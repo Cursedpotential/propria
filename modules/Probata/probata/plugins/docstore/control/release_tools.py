@@ -144,7 +144,7 @@ def register(mcp,request,read):
         Retention rechecks exact existing hashes under the worker lock, leaves
         their bytes in place and cannot create, replace or retract a source.
         Changing retention mode requires a new plan even for identical bytes.
-        Body limits remain 1 MiB each and 32 MiB total. The receipt includes full
+        Body limits are 2 MiB each and 32 MiB total. The receipt includes full
         incoming and verified actual hashes by default. receipt_mode=compact
         returns complete-manifest digests/counts and every changed/retracted
         detail; the persisted journal still contains all hashes. Presentation
@@ -195,3 +195,4 @@ def register(mcp,request,read):
 
 def locals_payload(start,relation,depth,limit):
     return {'start':start,'relation':relation,'depth':depth,'limit':limit}
+

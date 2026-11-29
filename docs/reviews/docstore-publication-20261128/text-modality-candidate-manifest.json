@@ -1,0 +1,26 @@
+{
+  "base_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+  "change": "Explicitly type Docstore passage and query requests as text under the documented NIM contract",
+  "files": [
+    {
+      "path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+      "base_sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+      "candidate_sha256": "ea839ed96ef3af9343231147a05b129fa6296ab8a099bd03447345c08319fe83",
+      "bytes": 70502,
+      "git_blob": "db1990c7a69592bac9fbfa2c0f82d48ea6193186"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/recall.py",
+      "base_sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+      "candidate_sha256": "d7ed18b2a7c79fb3b98040ffa4b6b2ebb0333be1370cd19aa5ed278d76b32484",
+      "bytes": 18434,
+      "git_blob": "8174aaa2260b8d014d7e1b7a6b0bfbc9a8cc4e87"
+    }
+  ],
+  "input_text_changes": false,
+  "model_or_endpoint_changes": false,
+  "tracking_changes": false,
+  "private_inputs_retried": false,
+  "deployment_status": "not_applied; not_a_proven_recovery_after_one_http422_probe",
+  "probe_receipt": "text-modality-contract-probe.json"
+}

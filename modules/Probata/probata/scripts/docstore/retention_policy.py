@@ -34,12 +34,12 @@ def _table(record) -> str:
 
 async def validate_batch_retirements(connection, parameters: Mapping,
                                      source_present: Callable[[str], bool],
-                                     retract_paths: frozenset[str] = frozenset()) -> None:
+                                     retract_paths: frozenset[str] = frozenset()) -> frozenset[str]:
     """Read target identities and refuse unnamed missing-source deletions.
 
     Inputs: native connection, original typed batch parameters, a current
     filesystem-presence predicate, and the run's explicitly named source paths.
-    Output: None or RetractionHeld. Effects: one bounded SELECT and filesystem
+    Output: IDs already retracted, or RetractionHeld. Effects: one bounded SELECT and filesystem
     reads only. The caller submits no part of this batch until validation passes.
     Existing-source chunk cleanup and separate relation replacements are left
     unchanged. Canonical documents always require explicit named retraction.
@@ -54,11 +54,12 @@ async def validate_batch_retirements(connection, parameters: Mapping,
     if not isinstance(deletes, list):
         raise ValueError('Unknown CocoIndex retirement batch shape; no transaction submitted')
     if not deletes:
-        return
+        return frozenset()
     tables = {str(record): _table(record) for record in deletes}
     result = await connection.query(
-        'SELECT id, source_path, in.source_path AS chunk_source_path, '
-        'out.source_path AS document_source_path FROM $targets;',
+        'SELECT id, source_path, status, in.source_path AS chunk_source_path, '
+        'out.source_path AS document_source_path, in.status AS chunk_status, '
+        'out.status AS document_status FROM $targets;',
         {'targets': deletes},
     )
     while isinstance(result, list) and len(result) == 1 and isinstance(result[0], list):
@@ -66,6 +67,7 @@ async def validate_batch_retirements(connection, parameters: Mapping,
     if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
         raise ValueError('Unexpected retention lookup response; no transaction submitted')
     held = set()
+    already_retracted = set()
     presence = {}
     seen = set()
     for row in result:
@@ -80,6 +82,11 @@ async def validate_batch_retirements(connection, parameters: Mapping,
         if not paths or len(set(paths)) != 1:
             raise ValueError('Missing or conflicting target source identity; no transaction submitted')
         path = paths[0]
+        if ((table != 'chunk_of' and row.get('status') == 'retracted')
+                or (table == 'chunk_of' and row.get('chunk_status') == 'retracted'
+                    and row.get('document_status') == 'retracted')):
+            already_retracted.add(identity)
+            continue
         if path in retract_paths:
             continue
         if table == 'document':
@@ -93,6 +100,7 @@ async def validate_batch_retirements(connection, parameters: Mapping,
     # on a PRESENT target, by contrast, failed closed above.
     if held:
         raise RetractionHeld(held)
+    return frozenset(already_retracted)
 
 
 async def prepare_retained_batch(connection, parameters: Mapping,
@@ -102,18 +110,20 @@ async def prepare_retained_batch(connection, parameters: Mapping,
 
     Input/output: CocoIndex 1.1's exact five-list typed parameter mapping. Effects:
     read-only preflight; returns a copy that moves approved document deletions to
-    the existing unf UPDATE/MERGE lane. Other deletes and every upsert/relation
-    replacement remain unchanged. Call before the native query_raw submission.
+    the existing unf UPDATE/MERGE lane and drops retirement requests for already
+    retracted rows. Other operations remain unchanged. Call before the native query_raw submission.
     """
     keys = {'ups', 'flds', 'unf', 'rels', 'dels'}
     if not isinstance(parameters, Mapping) or set(parameters) != keys or any(
             not isinstance(parameters[key], list) for key in keys):
         raise ValueError('Unknown CocoIndex typed batch shape; no transaction submitted')
-    await validate_batch_retirements(connection, parameters, source_present, retract_paths)
+    preserved = await validate_batch_retirements(connection, parameters, source_present, retract_paths)
     retained = dict(parameters)
     retained['dels'] = []
     retained['unf'] = list(parameters['unf'])
     for target in parameters['dels']:
+        if str(target) in preserved:
+            continue
         if _table(target) == 'document':
             retained['unf'].append({'id': target, 'c': {'status': 'retracted'}})
         else:

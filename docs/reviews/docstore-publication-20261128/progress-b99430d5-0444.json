@@ -1,0 +1,45 @@
+{
+  "schema": "propria-docstore-progress-observation-v1",
+  "status": "ingest_in_progress_not_acceptance",
+  "observed_at": "2026-11-29T04:44:22.910495+00:00",
+  "container": "c78d0f0c8eb4",
+  "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+  "worker_sync": "running",
+  "publication_id": "ff62349202d24965a91fb5937c33beda",
+  "publication_state": "indexing",
+  "latest_event_file": "b99430d56a4e45aca0ab253d8bafa1c9-000.json",
+  "event_sync": "running",
+  "ingest_exit_code": null,
+  "graph_exit_code": null,
+  "enrichment_failed_count": null,
+  "pending_enrichment_count": 419,
+  "counts": {
+    "documents": 2268,
+    "chunks": 28141,
+    "documents_updated_since_run": 508,
+    "latest_document_update": "2026-11-29 04:44:14"
+  },
+  "ingest_log": {
+    "bytes": 1441792,
+    "inspected_tail_limit_bytes": 131072,
+    "error_indicator_line_count": 1586,
+    "reported_error_types": [],
+    "reported_http_error_codes": [],
+    "last_modified_at": "2026-11-29T04:44:17.825467+00:00"
+  },
+  "boundaries": {
+    "read_only": true,
+    "source_bodies_or_vectors_returned": false,
+    "source_or_configuration_changes": 0,
+    "index_runs_started": 0,
+    "sdk_inspections": 0,
+    "tests_run": 0
+  },
+  "comparison": {
+    "prior_observed_at": "2026-11-29T04:15:39.197422+00:00",
+    "documents_delta": 86,
+    "chunks_delta": 2423,
+    "additional_distinct_documents_updated_since_run": 482
+  },
+  "interpretation": "Actual write coverage advanced. The active worker is not complete, and error indicators require independent classification. This snapshot does not establish successful ingestion."
+}

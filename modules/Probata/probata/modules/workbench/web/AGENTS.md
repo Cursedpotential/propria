@@ -7,9 +7,11 @@ on the owner's workstation, including browser-free smoke tests.** This is the ow
 
 > _Byline: Codex · GPT-5.6-Sol · 2026-08-30._
 
-Before starting, read the root [AGENTS.md](../../../../../../AGENTS.md) "Required Reading" (blueprint and intermediate-intelligence handoff) and "The current workflow".
+Start with the [root guide](../../../../../../AGENTS.md) and [Workbench guide](../AGENTS.md). Follow the [current design scope](../../../../../../docs/design/workspace-system/APPROVAL.md#current-scope-after-the-november-28-ui-review) for the visual reference and current workflow routing.
 
 ## Active Workbench design authority
+
+The existing Search, Container Studio and Intake interfaces were rejected on November 28. Preserve their governing contracts and reusable behavior. The [November 28 concepts](../../../../../../docs/design/ui-ux-audit-20261128/README.md) support the isolated frontend prototype under TASK-72, with clearly synthetic data and proposed read-only adapter seams. Keep prototypes outside production routes; no backend implementation or design approval follows from a mockup. Geo and Dawarich remain a separate owner discussion.
 
 The owner retired the previous Workbench design system on 2026-11-05. The
 September shared surface design, its graphite/indigo and warm-paper theme, the
@@ -25,9 +27,10 @@ no light mode and no ThemeProvider. Glide grids take `useWorkspaceGridTheme` fro
 `src/components/shared/workspace-grid-theme.ts`. The mapping and the owner's rulings are in
 `docs/planning/retired-tokens-20261110/MAPPING.md`. _Claude Code · Opus 5.5 · 2026-11-10_
 
-Open the actual owner reference, `Propria Intelligence Workspace Dashboard.png`,
-before making UI decisions. It is recorded in the
-[redesign handoff](../../../../../../docs/planning/workbench-rebuild-20261018/HANDOFF-2026-10-28-OWNER-STOP.md).
+Open the actual owner-approved workspace visual reference identified by the
+[current design scope](../../../../../../docs/design/workspace-system/APPROVAL.md#current-scope-after-the-november-28-ui-review)
+before visual implementation. Retain shared tokens and usable primitives; use current
+owning contracts for workflow requirements.
 Use the owner-approved code and functionality donors for their assigned surfaces.
 Identify the exact donor component and the behavior being reused before changing a
 view. When a reference is missing or conflicts with another, resolve that issue
@@ -49,14 +52,13 @@ working backend capabilities available while the redesigned view is reviewed.
   deployed application or live API wiring.
 - Finish and smoke-test one functional operator path before exposing another navigation
   destination. Do not advertise disconnected advanced surfaces.
-- SurrealDB owns application data, analysis results, graph data and derived works; PostgreSQL
-  owns process journaling only (current `docs/OWNER-RULES.md` supersedes the older storage wording).
-  Browser state cannot promote, approve, or rewrite evidence by implication.
+- Follow [PRP-003 data ownership](../../../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md#4-domain-specific-authority-not-one-canonical-database) and the owning contracts. Platform, Reference, Brain and Analysis data, PostgreSQL operational state/receipts and Temporal execution history have distinct authorities. Holdings owns external discovery/access. Browser state cannot promote, approve or rewrite records or evidence by implication.
 - Glide Data Grid is the target for data-heavy operator tables; migrate one complete table at a
   time and preserve its API/custody contract.
 - TanStack Query owns server-state caching, mutations, invalidation and job polling. An in-memory
-  QueryClient does not persist results across reloads. Durable results must be written by the API
-  to SurrealDB and loaded again by stable run ID; TanStack Router search owns shareable view state.
+  QueryClient does not persist results across reloads. Reopen durable results from their owning
+  backend using exact source, revision and run references; do not infer one universal database.
+  TanStack Router search owns shareable view state.
   Use the installed TanStack components instead of parallel fetch/state frameworks. If an offline
   cache is needed, use the official TanStack persistence integration with an explicit retention
   policy; it never replaces the database.
@@ -73,13 +75,13 @@ working backend capabilities available while the redesigned view is reviewed.
   on the owner's desktop (headless Chrome/Edge froze it; owner ban 2026-09-24); run them on a VPS or in CI.
   _Byline: Claude Code · Opus 5.5 · 2026-09-26_
 
-> _Sprint-mode policy REMOVED 2026-08-25 on owner order ("you're grounded — remove it entirely"). Confirm-and-discuss-before-changing is back in force._
+Follow existing owner authorization and current module scope. Bring genuine unresolved design choices to the owner and continue unaffected authorized work; do not reintroduce a blanket confirmation gate. See the [shared workflow rules](../../../../../../docs/agents-md-restructure/propria-workflow.md).
 
 ## One definition per thing (owner, 2026-11-24 08:27-08:31 EST)
 
 Matt, verbatim: "Your primary instruction at this fucking point? Don't fucking patch. Don't fucking patch. Fix the fucking code. Don't hard code. Modularize. Use variables."
 
-- Route paths live in the API client modules (`src/lib/*-client.ts`), each with one request helper. Screens never call `fetch` on an API path.
+- Keep route paths and typed domain operations in their existing API client modules. Reuse shared request transport where behavior is equivalent, including same-origin credentials, errors and cancellation. Preserve domain-specific responses, streaming, range reads and upload behavior. Screens use typed clients. Trace existing callers before consolidating transport.
 - Record-type, kind and state words become screen text through `src/lib/labels.ts` (`typeLabel`). Fix a label there, never per screen.
 - One component per job, reused. Fix the definition, not each occurrence; when touching a file that breaks this, fix the source.
 _Recorded by Claude Code · Opus 5.5 · 2026-11-24._
@@ -96,55 +98,17 @@ on a VPS only"). On Windows they skip in the default gate and `smoke:matter-flow
 supplement it; they do not replace rendered interaction, reload, or Back checks. Never use a browser
 on the desktop.
 
-## ATOMICITY — every unit must be assignable to a Temporal Activity
+## Backend operation and source boundaries
 
-> _Owner directive · 2026-09-02. Binding on every directory below this file.
-> Reinforces the 2026-08-25 boundary ruling, ADR-0061, and D-077._
+Use the existing [Probata operation rules](../../../AGENTS.md#atomicity--every-unit-must-be-assignable-to-a-temporal-activity) and [engineering standard](../../../../../../docs/specifications/standards/engineering.md). Backend processing units remain bounded and safely retryable, with sequencing and review in the owning Go/Temporal workflow. Pass approved source/version locators across orchestration boundaries. Keep source bytes and bundles out of Temporal history, any retained n8n workflow payload, and PostgreSQL Activity requests. Browser controls are ordinary UI, not a new Activity family. Reconcile any retained n8n integration against actual current callers before changing it.
 
-**Write every unit of work so it can be handed to one Temporal Activity, and never
-conflate multiple processes into one unit.**
+Original-file and attachment integrity are distinct from record identity. Do not impose mandatory per-message cryptographic hashing or a custody admission gate on context processing. Preserve exact source occurrence, native IDs, source spans and original/derivative distinctions.
 
-Owner, 2026-09-02: *"Everything needs to be modular so that it can be assigned to
-Temporal activities. We can't be conflating or mixing a bunch of processes into one.
-Yes, the engine can call individual ones, but it's going to be calling the Activity
-more likely than 99.9% of the time."* And: *"Or to be added into an n8n node which
-gets run as an activity, however that shape looks."*
+## UI acceptance
 
-Rules, in force everywhere:
+Preserve exact selection and source/version/revision pins, supported URL query/fragment and Back/return state. Distinguish loading, confirmed empty, denied, failed, partial, stale and unavailable. Show the actual date basis; unknown occurrence time remains unknown. Preserve review decisions, actual batch/run grouping and source links. Measure query fanout before optimizing it. Graph views disclose coverage and use the approved typed data contract. Follow the [dated UI finding disposition](../../../../../../docs/receipts/2026-11-28-three-audit-reconciliation.md#ui-audit) for the known gaps and existing owners.
 
-1. **One unit does one thing.** A parser parses and does nothing else (owner,
-   2026-08-29: *"they parse, they do nothing more"*). A chunker chunks. A hasher
-   hashes. If a function does two of those, it is wrong and must be split before it
-   is wired to anything.
-2. **Hashing is its own Activity family and is never folded into parsing, chunking,
-   or normalization.** Custody hashing is separate machinery with its own boundary
-   (D-077, four hash moments; see `docs/reference/HASH-TAXONOMY-2026-08-29.md`).
-3. **The Activity is the normal caller.** Direct in-process calls stay legitimate —
-   but the overwhelmingly common path is invocation *as*, or from *within*, a
-   Temporal Activity. Design signatures for that: bounded inputs, bounded outputs,
-   no ambient state, no hidden I/O, deterministic given its inputs, safely
-   retryable. An Activity may be retried; anything that breaks on a second identical
-   call is a defect.
-4. **Three call shapes, one unit.** The same unit must serve all of them without
-   knowing which is in play: (a) called directly in-process; (b) invoked as a
-   Temporal Activity; (c) **wrapped as an n8n node that is itself executed as, or
-   from within, an Activity.** n8n owns the visual flow, Temporal owns durability,
-   the unit owns one job. A unit that needs to know its caller has a boundary
-   violation in it.
-5. **Pass references, never payloads.** Source bytes and bundles move by locator
-   (`upload://`, `r2://`, sealed `file://`), never through Temporal history, an n8n
-   payload, or a PostgreSQL activity request.
-6. **No orchestration inside a unit.** Sequencing, fan-out, retries, and human gates
-   belong to the workflow (`modules/engine/proffer`) and to n8n's visual flow — never
-   buried inside a parser, decoder, chunker, or repository method.
-7. **New capability = new Activity, registered in the stage graph.** Do not widen an
-   existing Activity to cover a second concern because it is convenient.
-
-The test before adding or editing anything here: *could this be scheduled on its own,
-retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
-finished.
-
-
+Acceptance uses the deployed revision and authenticated rendered journey on the existing VPS, with actual request/response/error and source return. Source, Storybook and mockups are distinct evidence. Component or dependency overlap requires actual usage and behavior tracing before consolidation or retirement.
 
 <!-- Merged from CLAUDE.md on 2026-09-26: Claude Code v2.1.277+ reads AGENTS.md natively, so the separate CLAUDE.md is retired. -->
 <!-- Byline: Codex · GPT-5 · 2026-08-27. -->

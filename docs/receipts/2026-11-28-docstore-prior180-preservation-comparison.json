@@ -1,0 +1,30 @@
+{
+  "all_checks_passed": true,
+  "before_captured_at_utc": "2026-11-29T03:50:29.752116+00:00",
+  "after_captured_at_utc": "2026-11-29T04:49:59.438755+00:00",
+  "before_file_sha256": "78e66b696449b90eb361f7be08178d708cbec45e2ca9814e7bdd0886fae533df",
+  "after_file_sha256": "13c77a2c19538528c770a350cf9e5bfbf584c344965b5438c1bdfdee4c65aaac",
+  "documents": {
+    "before_count": 180,
+    "after_count": 180,
+    "unchanged_count": 180,
+    "missing_ids": [],
+    "unexpected_ids": [],
+    "changed": [],
+    "all_unchanged": true
+  },
+  "chunks": {
+    "before_count": 1645,
+    "after_count": 1645,
+    "unchanged_count": 1645,
+    "missing_ids": [],
+    "unexpected_ids": [],
+    "changed": [],
+    "all_unchanged": true
+  },
+  "document_identity_content_digest_before": "7697ded6fbd90e1b86913bb578f5c1c32a7ed22c337943bf399828c5c2af9974",
+  "document_identity_content_digest_after": "7697ded6fbd90e1b86913bb578f5c1c32a7ed22c337943bf399828c5c2af9974",
+  "chunk_identity_text_digest_before": "24505d9e4f998b3720654ad976b7f2fb077036a703205ee0b2cf8a5e384312bd",
+  "chunk_identity_text_digest_after": "24505d9e4f998b3720654ad976b7f2fb077036a703205ee0b2cf8a5e384312bd",
+  "body_or_chunk_text_included": false
+}

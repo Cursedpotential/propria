@@ -705,16 +705,19 @@ def create_app(
             "file_system", pattern="^(file_system|platform|analysis|evidence)$", description="Stage scope"
         ),
     ):
-        """Search the Unity index through the platform's one search module (GET /v1/search).
+        """Search through the shared Platform stage search.
 
         Inputs: q, kind, per-side limit, stage scope. Output: {items, count, query, kind, scope}, items in the one
-        search shape {match, score, path, filename, sha1, size, media_type, source, ...}. Side effects: one
-        Platform API call. Byline: count fixed and scope added, Claude Code · Opus 5.5 · 2026-11-16
+        search shape {match, score, path, filename, sha1, size, media_type, source, ...}.
         """
         try:
             client = search_client()
             rows = client.search(q, kind, limit, scope)
             return {"items": rows, "count": len(rows), "query": q, "kind": kind, "scope": scope}
+        except HTTPException as exc:
+            if exc.status_code in (422, 501):
+                raise
+            raise HTTPException(502, "Search module call failed") from None
         except Exception as exc:
             answer = getattr(exc, "response", None)  # an httpx status error keeps the search module's own answer
             if answer is not None and answer.status_code in (422, 501):

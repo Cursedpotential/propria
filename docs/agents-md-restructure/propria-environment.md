@@ -1,59 +1,39 @@
-# Propria — Environment & Tooling (imported from root AGENTS.md)
+# Propria — environment and execution
 
-## Testing & Deployment Policy — LIVE ONLY
+Use [PRP-004 §§5 and 7](../specifications/PRP-004_Engineering_and_Agent_Operations.md#5-execution-and-repository-policy) and the [engineering standards](../specifications/standards/engineering.md). This guide routes execution; dated topology or tool observations do not establish current configuration.
 
-- **All testing is live testing.** Verify against the real deployed service, real data, real endpoints. A proxy signal is not verification.
-- **No out-of-band testing.** No mocks, stubs, or synthetic fixtures standing in for a real dependency. A green unit test is not evidence the thing works.
-- **No stubs. Write the whole function.** A stub is permitted ONLY when the real data or upstream service genuinely does not exist yet.
-- **Any stub that must exist is marked LOUDLY and tracked.** Inline `# STUB:` / `// STUB:` at the site, plus an entry in `docs/URGENT-TODO.md`. A silent stub is a defect.
-- **Ship and watch.** If it works, it stays up. If it breaks, fix it and put it back up. Breakage is the feedback loop, not a reason to stage.
-- **On success, purge the test data.** Clear every row and artifact the live run created, then move on. Test data must never become canonical.
-- **On failure, adjust in place and retry live.** Fix the real thing and run it again — never retreat to a mock, a staging copy, or a parallel instance to "prove" it.
-- **No parallel stacks.** One live instance per service. No shadow deploys, no staging copies, no side-by-side `v2` beside `v1` — replace in place.
-- **Fix forward.** Roll back only to restore service, never as a substitute for fixing the cause.
+## Execution and acceptance
 
-## VPS / Devbox
+Run dependency installation, formatters, lint, tests, builds, servers, workers, browser automation and processing in the existing VPS devbox. The workstation is for source inspection/editing, Git and transfer/orchestration. Do not install or run a second local stack to work around a remote failure.
 
-- **Run on VPS devbox, not workstation.** Edit source locally; sync/copy to VPS devbox and run there. All builds, tests, servers, processing jobs.
-- **Tailnet addresses only:** `ion-control` `100.98.98.38:8000`, `ovh-app` `100.72.169.40`, `ovh-files` `100.91.190.107`, `<name>.tilapia-skilift.ts.net`. Public IPs are firewalled.
-- **Long jobs** launched detached on VPS (`docker exec + nohup`, or Coolify service), never as child of agent shell.
+Narrow schema, fixture and source checks support engineering but do not establish deployed acceptance. Verify the actual service, normal entry point, authorization and workflow required by the task. Report static checks, tests and live results separately. A green build, mock, screenshot or demo is not a live success receipt.
 
-## Environment Gotchas (Windows)
+Implement the real behavior within the authorized scope. A stub is justified only when the required upstream capability does not exist; mark it at the site with `# STUB:` or `// STUB:`, record it in `docs/URGENT-TODO.md`, and link the owning task. Owner-authorized UI prototypes and skeletons remain explicitly demonstrative until connected and verified.
 
-- `python3` = uv shim (`~/.local/bin/python3.exe`). Install: `uv pip install --python "C:\Users\matts\.local\bin\python3.exe" --break-system-packages <pkg>`
-- No Docker CLI on desktop. Validate compose with `python3 -c "import yaml; yaml.safe_load(...)"` + live HTTP probes.
-- Bash tool collapses `\\` to `\` before bash parses. Write doubled backslashes with Write/Edit tool or `chr(92)`.
-- PowerShell tool refused by sandbox; run `powershell.exe -NoProfile -Command "..."` from Bash.
-- `pathlib.write_text()` writes CRLF on Windows — use `write_bytes()` to keep line endings.
+Use existing infrastructure and one live service per capability. Do not create parallel stacks, shadow deployments or test-only infrastructure. Deployment, production mutation and source disposition require applicable authorization; an instruction to verify does not supply it. Fix forward within that scope; a rollback may restore service while the cause is repaired. Preserve the evidence of what actually ran.
 
-## Coolify
+Clean up only the disposable test data and artifacts created by the authorized run, within its approved scope. Run-created disposable test data must never become canonical. Do not purge originals, shared records, review history or another agent's work. A failed run is not permission to widen scope or retry arbitrary production mutations.
 
-- App creation: `POST /applications/private-github-app` with `github_app_uuid`
-- Env bulk: `PATCH .../envs/bulk` body `{"data":[...]}`
-- Env values rendered as literals at deploy — changes need redeploy, not restart
-- `coolify-proxy` owns host port 8080 on EVERY node — published ports get bumped
-- Apps WITHOUT watch_paths redeploy on EVERY push to their branch
+## VPS and service configuration
 
-## Database / Stores
+Use established tailnet endpoints for VPS and internal services. Use an owner-approved public entry point only where the service's access policy calls for it. Reuse the existing VPS/devbox. Verify the selected host, current service/container and task directory before execution. Launch authorized long jobs detached on that VPS through the established service or job mechanism; do not leave them dependent on an agent shell.
 
-- SurrealDB: data, vectors, graph, evidence
-- PostgreSQL 18: process journaling (`probata-db` on `100.91.190.107:5432`, tailnet only)
-- Weaviate: retired for platform
-- Neo4j: dead
-- DuckDB: preferred for bulk scans
-- Milvus: memsearch only (`memsearch-etcd` separate service, never `ETCD_USE_EMBED=true`)
+Resolve hosts, ports, namespaces, queues, provider settings and model routes from their existing canonical configuration and runbooks. Do not turn a dated example into a hardcoded fallback or copy configuration into a second authority. Consult the owning runtime/deployment task for current credentials and service state.
 
-## Model Calls
+Use [PRP-002](../specifications/PRP-002_System_Architecture.md) and [PRP-003](../specifications/PRP-003_Data_Knowledge_and_Storage.md) for data ownership. PostgreSQL operational state and Temporal execution are distinct from the ingested Reference/Brain/Analysis scopes and Holdings projections. Evidence design remains deferred. Follow [DEAD-PIVOTED](../DEAD-PIVOTED.md); no platform Weaviate or Neo4j revival.
 
-- Primary: `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA NIM via LiteLLM proxy
-- LiteLLM: `http://100.72.169.40:4110/v1` (OpenAI-compatible)
-- Callers name model `default` + LiteLLM virtual key
-- `glm-5.1` banned by owner
+Follow the existing LiteLLM/tool-runner configuration for model calls. The owner's `glm-5.1` prohibition remains in force. Keep provider credentials outside renderers, Git and logs. Verify the intended endpoint before using a provider credential.
 
-## Common Errors
+## Source and tool inspection
 
-- SQLAlchemy 2.x: `Connection.execution_options()` mutates connection in place — scope `stream_results` to the statement
-- GitHub repos with Windows-invalid filenames fail `git clone` on Windows — use ZIP or contents API
-- Multi-chat shared worktree: stage only explicit paths, never `git add -A`. Read `COORDINATION.md` before editing shared files.
-- Background agents killed by user cannot be resumed — relaunch fresh
-- AskUserQuestion timeout may mean never seen — re-ask when owner is back
+On Windows, preserve exact bytes and line endings when editing or archiving. Do not infer an executable's location, shell syntax or installed toolchain from an old receipt. Repository paths containing Windows-invalid filenames require an appropriate existing source-inspection route; do not silently drop files.
+
+Read current scoped commands before running them on the VPS. In particular, Intake's older npm backend scripts reference a Windows virtual environment and are not verified Linux commands. Do not launch a corpus worker merely to inspect source or validate documentation.
+
+For Coolify operations, inspect the current application/service, environment, watch paths and deployment source through the existing tooling. An environment edit, restart and deployment are different operations. Do not assume current ports, webhook behavior or deployed source from a historical guide.
+
+Scope streaming/database options and provider retries to the operation. Inspect library semantics and the real configured runtime when a task touches them; do not apply an old workaround globally.
+
+## Shared checkout
+
+Inspect the canonical main tree, fresh remote state and current path ownership. Preserve staged and unstaged work from other agents; explicit-path changes only. Do not reset, stash, clean or force-push to resolve concurrency. Use the established publication procedure and record any remaining local/remote divergence. Read `COORDINATION.md` where present. If access or tooling fails, report the exact limitation and preserve continuation context.

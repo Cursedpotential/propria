@@ -20,7 +20,6 @@ from app.service.chat_gateway import ChatGatewayError
 from app.service.copilot import CopilotError
 from app.service.litellm_client import LlmError
 from app.service.matter_mode import MatterModeError
-from app.service.promote import PromoteError
 from app.service.proffer_errors import ProfferError
 from app.service.run_events import RunEventsError
 from app.service.runs import RunsError
@@ -42,7 +41,6 @@ STATUS_ERRORS: tuple[type[Exception], ...] = (
     OpenCodeError,
     RunsError,
     RunEventsError,
-    PromoteError,
     UploadError,
 )
 

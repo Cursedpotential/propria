@@ -8,9 +8,10 @@ Recall, rerank and graph logic live in the same modules the CLI and slash comman
 the commands and agents all get identical results.
 
 Endpoints (JSON unless noted):
-  /health                                   liveness + store reachability
+  /ready                                    readiness backed by one active index read
+  /health                                   store reachability + latest indexing outcome
   /stats                                    document/chunk/edge counts, vector index status
-  /recall?q=&kind=doc|adr|handoff|...&k=8&status=active|all&domain=&rerank=true
+  /recall?q=&kind=doc|adr|handoff|...&k=8&status=current|active|all&domain=&rerank=true
   /doc/{record_id}                          one document (body included)
   /graph/{ref}?limit=25&format=json|mermaid ref = ADR-NNNN, document:<id>, or a path fragment
   GET /pipeline                              live app/environment identity from durable status
@@ -19,7 +20,7 @@ Endpoints (JSON unless noted):
   GET /runs/current and /runs/{run_id}       bounded durable worker status
   GET /attribution                          fresh exact source-to-store verification
   DELETE /runs/{run_id}                      cancel a run owned by this API process
-Auth: tailnet-only by network; if DOCSTORE_API_TOKEN is set, every route but /health requires
+Auth: tailnet-only by network; if DOCSTORE_API_TOKEN is set, every route but /ready and /health requires
 `Authorization: Bearer <token>`.
 """
 from __future__ import annotations
@@ -44,6 +45,7 @@ import sq  # noqa: E402
 from run_support import read_current_status  # noqa: E402
 from cdc_verify import snapshot_sources, verify_projection  # noqa: E402
 from scope import ROOTS  # noqa: E402
+from search_status import DEFAULT_SEARCH_STATUS, SearchStatus  # noqa: E402
 from source_paths import is_canonical  # noqa: E402
 
 TOKEN = os.environ.get("DOCSTORE_API_TOKEN")
@@ -301,6 +303,23 @@ async def attribution(index_kind: str = "docs", authorization: str | None = Head
                         "cdc_verified": result.get("status") == "verified", "cdc_attribution": result})
 
 
+@app.get("/ready")
+async def ready(index_kind: str = "docs") -> dict:
+    """Report whether the service can read an active document from the live index."""
+    _docs_index(index_kind)
+    try:
+        db = await sq.connect("docs", "probata", "docs")
+        try:
+            rows = _rows(await db.query("SELECT id FROM document WHERE status = 'active' LIMIT 1;"))
+        finally:
+            await db.close()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail=f"Docstore index read failed: {type(exc).__name__}") from None
+    if not rows or not isinstance(rows[0], dict) or rows[0].get("id") is None:
+        raise HTTPException(status_code=503, detail="No active indexed document is readable")
+    return {"ok": True, "store": "up", "index": "readable"}
+
+
 @app.get("/health")
 async def health(index_kind: str = "docs") -> dict:
     _docs_index(index_kind)
@@ -350,7 +369,7 @@ async def stats(index_kind: str = "docs", authorization: str | None = Header(def
 
 @app.get("/recall")
 async def recall(q: str = Query(..., min_length=2), kind: str = "doc", k: int = Query(8, ge=1, le=50),
-                 status: str = "all", domain: str | None = None, rerank: bool = True,
+                 status: SearchStatus = DEFAULT_SEARCH_STATUS, domain: str | None = None, rerank: bool = True,
                  index_kind: str = "docs",
                  authorization: str | None = Header(default=None)) -> dict:
     _auth(authorization)
@@ -511,3 +530,4 @@ async def graph_query_endpoint(ref: str, relations: str = "links_to,cites,supers
 
 from release_api import register as register_release
 register_release(app, _auth)
+

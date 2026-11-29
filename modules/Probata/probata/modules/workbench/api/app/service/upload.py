@@ -2,8 +2,7 @@
 """Upload service — hash, dedupe, stage to the object store + LanceDB.
 
 Never chunks, embeds, or writes Milvus/Postgres — this only stages a whole
-file (object-store copy + a `staged_files` row) for later promotion through
-the existing platform ingestion API (see service/promote.py).
+file (object-store copy + a `staged_files` row).
 
 The runtime layer streams the incoming upload to a temp file while computing
 its sha256 and enforcing the size cap (see runtime/upload.py); this module

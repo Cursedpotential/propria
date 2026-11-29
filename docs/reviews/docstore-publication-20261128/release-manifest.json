@@ -1,0 +1,147 @@
+{
+  "schema": "propria-docstore-release-v1",
+  "repository": "Cursedpotential/propria",
+  "commit": "41c03382be13d5387c8c9109a3fbb5fefe4ffc5b",
+  "parent_commit": "cc7aa5b1dbb6c94813239ebcc7d2b360f3a46da4",
+  "tree": "5369e35a89a4d8520827625c0a0f5c1356581666",
+  "scope": {
+    "files": 18,
+    "source_lifecycle_records": 39,
+    "metadata_rows": 523,
+    "source_retractions_requested": [],
+    "approval_promotions_requested": []
+  },
+  "validation": {
+    "publisher_source_tests": 80,
+    "retrieval_boundary_tests": 30,
+    "remote_git_blobs_verified": 18
+  },
+  "files": [
+    {
+      "path": "docs/docstore-source-registry.json",
+      "bytes": 18280,
+      "sha256": "f764066936bb7af7b440f24208b583733791b39a9820f2deae8aba615ff8c896",
+      "git_blob": "f0da6c7012469a3feabb198fac863bbb242b00c8",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/deploy/docstore-nightly.sh",
+      "bytes": 4927,
+      "sha256": "174aba33cd977c97846e28938af4d178e1c6336acc382249737c1f9117476d08",
+      "git_blob": "124aa02a7dbc4eecbf40e1dcd38f8fa66224afc5",
+      "mode": "100755"
+    },
+    {
+      "path": "modules/Probata/probata/docs/runbooks/docstore-source-publication.md",
+      "bytes": 8962,
+      "sha256": "484c733c29b6d7d05ff0191f6eaaee655285b03e3d9f9289ce23be723fccb2ee",
+      "git_blob": "378bb360ba516c7f4c9f6fa5eacc1a6f7055129a",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+      "bytes": 16684,
+      "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb",
+      "git_blob": "51a2b69f1370e1e505617f42d95e81ac6b869d25",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/release_tools.py",
+      "bytes": 12546,
+      "sha256": "1fa78f7d066157a11ad6bd1501b28959153d23f60e5d4722ca91f7387410a944",
+      "git_blob": "8d185a2b6811edf1807f2feca78acdce6625ad1f",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/server.py",
+      "bytes": 43461,
+      "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf",
+      "git_blob": "292c97d0a1a75eac61bf11204ebc47619a61aebe",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+      "bytes": 22629,
+      "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c",
+      "git_blob": "6e10ffb8b735dea0d22a5341ef97fe79deb8e412",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+      "bytes": 8725,
+      "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50",
+      "git_blob": "ccc98cc60b453ac8ad68a66dd9e447b3c3903fd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+      "bytes": 26922,
+      "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007",
+      "git_blob": "39111a76a9a3447fe1175942dcf75fa5d37f15ec",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/api.py",
+      "bytes": 27373,
+      "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091",
+      "git_blob": "7857a8526531d70054cfb3c3eae084afcf1f270e",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+      "bytes": 70401,
+      "sha256": "e0d8a7d671daf9f61d0c9c3e819fac51b49721a5e1cdabe2da15783fb362a5ad",
+      "git_blob": "c9dd7d5b27b4195b2df41c56e28b43d26e774d3b",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/mapping/docs-ingest-mapping.csv",
+      "bytes": 145316,
+      "sha256": "a645461e027506df7be92089e937593dfaa8eb826900475ff84129b31ac00b37",
+      "git_blob": "7a37aa4b59703bb82383cc289367ab86f4319f35",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/publish_sources.py",
+      "bytes": 18552,
+      "sha256": "824eaf41cff58e571dbabb28f6f638b9cc8b74e6a474e2c6933b678558c385cd",
+      "git_blob": "382f3b71c3c90dd3280b3d6ea3e086f56d6b36d6",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/recall.py",
+      "bytes": 18402,
+      "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+      "git_blob": "504f7fb576b243efb231d8064994fd7e81e1d251",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/search_status.py",
+      "bytes": 380,
+      "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656",
+      "git_blob": "525ebfaeca41fb534a99126c982b1a16e9bee947",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/source_sync.py",
+      "bytes": 14336,
+      "sha256": "469c1281508b47a19828826d5a8f6ff8ec6786da86eee23449404d0df3c0be31",
+      "git_blob": "87cff5872e937dac9bc0423bf9072a08d4beb5d9",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/tests/test_publish_sources.py",
+      "bytes": 11590,
+      "sha256": "1634c5e98c1f01d244cb5958710bc7327ba283b91f64c7f45a83dc60da294eb0",
+      "git_blob": "047a9380b3039500a8d5bb2b55c25dc6faacdca6",
+      "mode": "100644"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/tests/test_source_sync_roots.py",
+      "bytes": 29594,
+      "sha256": "45a7e1bc5b2d1eb14f05b081b23324dd320453fe19007d87489740d7ed2796c4",
+      "git_blob": "ade118fec5c0ca2fd79118cb3884f3415e250d25",
+      "mode": "100644"
+    }
+  ]
+}

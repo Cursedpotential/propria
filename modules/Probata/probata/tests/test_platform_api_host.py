@@ -50,11 +50,12 @@ def test_create_app_returns_plain_fastapi_with_native_routes() -> None:
         "/health",
         "/v1/runs",
         "/v1/records",
-        "/v1/ingest",
+        "/v1/knowledge/items",
+        "/v1/knowledge/items/{artifact_id}",
         "/v1/entities",
         "/v1/matters",
     } <= paths
-    assert not ({"/v1/context/retrieve", "/v1/context/retrieval-capabilities", "/v1/evidence/import", "/v1/ingest/path", "/v1/knowledge/reindex", "/agents", "/mcp"} & paths)
+    assert not ({"/v1/context/retrieve", "/v1/context/retrieval-capabilities", "/v1/evidence/import", "/v1/ingest", "/v1/ingest/path", "/v1/knowledge/reindex", "/agents", "/mcp"} & paths)
 
 
 def test_no_route_requires_a_credential() -> None:

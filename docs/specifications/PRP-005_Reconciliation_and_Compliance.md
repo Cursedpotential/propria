@@ -118,6 +118,8 @@ This revision resolves technology direction, not all schema or live deployment d
 
 ## 8. Source audit and implementation backlog
 
+The [November 28 three-audit disposition](../receipts/2026-11-28-three-audit-reconciliation.md) reconciles all ten UI findings, all 22 modularity/hardcoding findings and the donor report with its four ledgers and VPS continuation. It corrects the missing complete audit reread before commit `60e5528380`, maps current documentation changes, and distinguishes later scoped repairs from remaining acceptance. Use it with A-04/A-08/A-09/A-10/A-11/A-17 and TBD-008; it does not close those obligations, finish the full repository review or finalize v1. Existing task owners and reserved owner-participation design topics remain in force.
+
 The full earlier audit (including graph declaration comparison, native message writer/hash discrepancy, Brain pack provenance, identity import, format registry, Docstore schema divergence, and module dispositions) is preserved in [revision 6](../archive/documentation-reconciliation-20261127/review-checkpoint-r6/PRP-005_Reconciliation_and_Compliance.md). It is historical research, not a competing active specification. The archive manifest and exact source references enable further requirement extraction. The initial archive snapshot is a bounded inventory, not proof of complete 28-day historical or semantic review.
 
 | Obligation | Stele tasks |

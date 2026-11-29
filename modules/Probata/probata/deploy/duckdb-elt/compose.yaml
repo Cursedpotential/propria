@@ -30,12 +30,16 @@ services:
       HOLDINGS_INDEX_PATH: ${HOLDINGS_INDEX_PATH:-}
       HOLDINGS_PROVIDER_BROKER_URL: ${HOLDINGS_PROVIDER_BROKER_URL:-}
       HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: ${HOLDINGS_PROVIDER_BROKER_TOKEN_FILE:-}
+      HOLDINGS_RESOLVER_BINDINGS_FILE: /app/holdings-resolver/bindings.json
       COPY_QUALITY_REGISTRY_FILE: ${HOLDINGS_COPY_QUALITY_REGISTRY_FILE:-}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
       - /data/probata/secrets/holdings/catalog:/run/secrets/holdings:ro
+      # Directory bind allows atomic replacement of verified resolver mappings.
+      - /data/probata/config/holdings/resolver:/app/holdings-resolver:ro
+      - /data/probata/config/holdings-provider-broker/config.production.writable.candidate.json:/app/provider-broker.json:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
@@ -59,15 +63,38 @@ services:
       HOLDINGS_PROVIDER_SECRET_DIR: /run/secrets/provider-readonly
       HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: /run/secrets/holdings/provider-broker-token
       HOLDINGS_DAV_ADDR: 0.0.0.0:8315
+      HOLDINGS_DAV_WRITE_ADDR: 0.0.0.0:8316
     ports:
-      - "100.91.190.107:8315:8315"  # Private Tailnet ingress for Filestash.
+      - "100.91.190.107:8315:8315"  # Private Tailnet ingress for existing scoped readers.
+      - "100.91.190.107:8316:8316"  # Private owner writer ingress for Filestash.
     volumes:
-      - /data/probata/config/holdings-provider-broker/config.production.json:/app/provider-broker.json:ro
+      - /data/probata/config/holdings-provider-broker/config.production.writable.candidate.json:/app/provider-broker.json:ro
       - /data/probata/secrets/holdings/provider-readonly/b2-native.json:/run/secrets/provider-readonly/b2-native.json:ro
       - /data/probata/secrets/holdings/provider-readonly/b2-salem-data.json:/run/secrets/provider-readonly/b2-salem-data.json:ro
       - /data/probata/secrets/holdings/provider-readonly/gdrive-native.json:/run/secrets/provider-readonly/gdrive-native.json:ro
       - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnet.json:/run/secrets/provider-readonly/gdrive-salemnet.json:ro
       - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnma.json:/run/secrets/provider-readonly/gdrive-salemnma.json:ro
-      - /data/probata/secrets/holdings/provider-readonly/filestash-dav-users.production.json:/run/secrets/provider-readonly/filestash-dav-users.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/filestash-dav-users.writable.candidate.json:/run/secrets/provider-readonly/filestash-dav-users.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/b2-salem-data-write.json:/run/secrets/provider-readonly/b2-salem-data-write.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnet-write.json:/run/secrets/provider-readonly/gdrive-salemnet-write.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnma-write.json:/run/secrets/provider-readonly/gdrive-salemnma-write.json:ro
       - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
+      - type: bind
+        source: /data/probata/secrets/holdings/provider-readonly/desktop-smb.json
+        target: /run/secrets/provider-readonly/desktop-smb.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/holdings-desktop-broker
+        target: /holdings-local/desktop
+        bind:
+          create_host_path: false
+          propagation: rprivate
+      - type: bind
+        source: /data/probata/exchange
+        target: /holdings-local/exchange
+        bind:
+          create_host_path: false
+          propagation: rprivate
     mem_limit: 128m

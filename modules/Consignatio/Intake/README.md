@@ -1,59 +1,17 @@
-# Intake
+# Intake — source processing and retained interfaces
 
-Intake is the desktop work surface for **Consignatio**, the Vault project designated
-at `E:\AI_Workspace\Projects\Propria\Consignatio\`. See the
-[project naming and location decision](docs/UNIFIED-PROJECT.md) for the distinction
-between the Vault location and the current application source directory.
+Intake contributes source processing, version-pinned readers, native source/attachment adapters and workspace access between Studio adoption and Probata. RAGFlow supplies relevant processing and retrieval functionality; Retab/Extend document capabilities serve both Analysis and Legal. The existing Platform API and Go/Temporal workflow own execution.
 
-Unified application: React/Tauri frontend here, CocoIndex corpus backend in `backend/`.
-Start with [the project and planning index](docs/UNIFIED-PROJECT.md) for the merged
-scope, commands, diagrams, priorities, and implementation boundaries.
+Start with the [Intake agent guide](AGENTS.md) and [retained Platform interfaces](docs/contracts/platform-interfaces.md). Use [Consignatio source management](../docs/specifications/source-management.md) for Holdings, Studio, storage and downstream ownership, and the [Studio contract](../ContainerStudio/docs/contracts/adoption-and-placement.md) for adoption, membership and approved placement.
 
-Case Bible Workbench is a local-first desktop review surface for turning large,
-machine-proposed datasets and curated media albums into human-approved structure.
-It is not an evidence store and it does not create a second approval authority.
+## Work in the existing implementation
 
-The first runnable slice demonstrates the enduring interaction model:
+The retained backend is `backend/src/casebible_index/`. Trace mounted operations and current callers before changing source. An older standalone frontend, adapter or command remaining in the tree is not evidence of deployment or a second application authority.
 
-- a virtualized Glide Data Grid for dense review;
-- a synchronized contact sheet for pictures;
-- bulk selection, automatic group numbers, and tagging;
-- a provenance rail that separates source facts, machine proposals, and human decisions;
-- an explicit handoff boundary for governed Platform intake.
+Follow the [development guide](docs/DEVELOPMENT.md) and [shared engineering standards](../../../docs/specifications/standards/engineering.md). Execute on the existing VPS devbox. Verify current module commands; the older npm backend scripts use a Windows virtual environment and cannot be presented as verified Linux commands.
 
-## Run locally
+## Current work
 
-```powershell
-cd E:\AI_Workspace\casebible\workbench
-npm install
-npm run dev
-```
+[Ownership reconciliation](../docs/planning/ownership-reconciliation.md) connects the current contracts to their existing implementation tasks. UI proposals, donor source reconciliation and runtime integration remain with their assigned owners. Source review, prototypes, static checks and deployed acceptance have different evidence requirements.
 
-Storybook:
-
-```powershell
-npm run storybook
-```
-
-Desktop shell, after installing dependencies:
-
-```powershell
-npm run tauri dev
-```
-
-## Verify
-
-```powershell
-npm run test
-npm run build
-npm run build-storybook
-```
-
-## Read first
-
-- [Product brief](docs/PRODUCT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Data contracts](docs/DATA-CONTRACTS.md)
-- [Media connectors](docs/CONNECTORS.md)
-- [Interaction design](docs/INTERACTION-DESIGN.md)
-- [Implementation status](docs/STATUS.md)
+Historical product plans, receipts and schema proposals are targeted audit sources. They do not override the current module contracts or authorize a runtime change.

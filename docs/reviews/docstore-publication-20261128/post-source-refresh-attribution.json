@@ -1,0 +1,91 @@
+{
+  "schema": "propria-docstore-post-source-refresh-attribution-v1",
+  "source_commit": "5fb89ba680a1e55d419434b772172c4945660f80",
+  "source_only_receipt_id": "bd70c5146297470e8ef595c000fe9672",
+  "captured_at_utc": "2026-11-29 05:16:08 UTC",
+  "operation": "docstore_attribution_verify",
+  "mode": "read",
+  "arguments": {
+    "index_kind": "docs"
+  },
+  "boundary": "After source-only refresh of the stated commit; before archival of this receipt. No embedding, index start, or CDC success is implied.",
+  "result": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "source_digest": "47bb69b6974b3e03f9814e33386ce2ecc3461a66aae5fcd108787c2027762aa1",
+    "source_count": 1620,
+    "cdc_verified": false,
+    "cdc_attribution": {
+      "status": "mismatch",
+      "expected_documents": 1620,
+      "observed_documents": 1484,
+      "missing_count": 136,
+      "unexpected_count": 0,
+      "hash_mismatch_count": 69,
+      "missing_sample": [
+        "consignatio/Intake/docs/contracts/platform-interfaces.md",
+        "consignatio/docs/planning/ownership-reconciliation.md",
+        "consignatio/docs/specifications/source-management.md",
+        "propria/docs/blueprint/architecture.md",
+        "propria/docs/blueprint/features.md",
+        "propria/docs/blueprint/index.md",
+        "propria/docs/blueprint/structure.md",
+        "propria/docs/blueprint/views.md",
+        "propria/docs/decisions/2026-11-27-documentation-structure-and-terminology.md",
+        "propria/docs/decisions/2026-11-27-holdings-storage-boundaries.md",
+        "propria/docs/decisions/README.md",
+        "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+        "propria/docs/design/ui-ux-audit-20261128/README.md",
+        "propria/docs/design/ui-ux-audit-20261128/assets/README.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-17-agents-md-restructure.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-21-e1-format-packs-and-security.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-22-claims-intermediate-products.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-23-backend-redo-and-ai-chat-path.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-23-claude-backend-continuation.md"
+      ],
+      "unexpected_sample": [],
+      "hash_mismatch_sample": [
+        "consignatio/Intake/docs/ARCHITECTURE.md",
+        "consignatio/Intake/docs/ATOMIC-UNITS.md",
+        "consignatio/Intake/docs/DEVELOPMENT.md",
+        "consignatio/Intake/docs/UNIFIED-PROJECT.md",
+        "consignatio/docs/COMPLETED-TODO.md",
+        "consignatio/docs/LOG.md",
+        "consignatio/docs/URGENT-TODO.md",
+        "consignatio/docs/receipts/2026-10-06-corpus-inventory-preservation-repair.md",
+        "consignatio/docs/receipts/PIPELINE-HISTORY-2026-09-18.md",
+        "consignatio/docs/receipts/cnf-background-20261004.md",
+        "consignatio/docs/receipts/recovered-placement-correction-20261004.md",
+        "consignatio/docs/receipts/wiki-index-before-20261006.md",
+        "consignatio/docs/receipts/wiki-navigation-20261006.md",
+        "consignatio/docs/receipts/wiki-publication-20261004.md",
+        "consignatio/docs/receipts/wiki-publication-20261006/bundle-initial/plugin-inventory.md",
+        "consignatio/docs/wiki/INDEX.md",
+        "consignatio/docs/wiki/assets/search-reader-20261004.md",
+        "consignatio/docs/wiki/atomic-tools.md",
+        "consignatio/docs/wiki/case-bible-search.md",
+        "consignatio/docs/wiki/catalog-guide.md"
+      ]
+    }
+  }
+}

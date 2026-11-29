@@ -1,0 +1,443 @@
+diff --git a/apps/server/src/holdings.rs b/apps/server/src/holdings.rs
+--- a/apps/server/src/holdings.rs
++++ b/apps/server/src/holdings.rs
+@@ -178,3 +178,22 @@
+ 		None => failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+ 	}
+ }
++
++fn resolve_input(input: &Value) -> bool {
++	let Some(input) = input.as_object() else { return false; };
++	input.len() == 4
++		&& input.get("occurrence_id").is_some_and(|value| nonempty_string(value, 1024))
++		&& input.get("observation_id").is_some_and(|value| nonempty_string(value, 1024))
++		&& input.get("intent").and_then(Value::as_str) == Some("manage_current")
++		&& input.get("application").and_then(Value::as_str) == Some("spacedrive")
++}
++
++pub async fn resolve(State(state): State<AppState>, Json(input): Json<Value>) -> Response {
++	if !resolve_input(&input) {
++		return failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid_query");
++	}
++	match &state.holdings {
++		Some(proxy) => proxy.forward("resolve", input).await,
++		None => failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
++	}
++}
+diff --git a/apps/server/src/main.rs b/apps/server/src/main.rs
+--- a/apps/server/src/main.rs
++++ b/apps/server/src/main.rs
+@@ -719,6 +719,11 @@
+ 			post(holdings::metadata)
+ 				.layer(DefaultBodyLimit::max(holdings::MAX_REQUEST_BYTES)),
+ 		)
++		.route(
++			"/holdings/resolve",
++			post(holdings::resolve)
++				.layer(DefaultBodyLimit::max(holdings::MAX_REQUEST_BYTES)),
++		)
+ 		.route("/events", get(events_sse))
+ 		.route(
+ 			"/sidecar/:library_id/:content_uuid/:kind/*variant",
+diff --git a/packages/interface/src/routes/search/HoldingsSearch.tsx b/packages/interface/src/routes/search/HoldingsSearch.tsx
+--- a/packages/interface/src/routes/search/HoldingsSearch.tsx
++++ b/packages/interface/src/routes/search/HoldingsSearch.tsx
+@@ -1,10 +1,12 @@
+-import {ArrowDown, MagnifyingGlass} from '@phosphor-icons/react';
++import {ArrowClockwise, ArrowDown, FolderOpen, MagnifyingGlass} from '@phosphor-icons/react';
++import type {SdPath} from '@sd/ts-client';
+ import {CircleButton, SearchBar} from '@spacedrive/primitives';
+ import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query';
+ import {useState} from 'react';
+ import {useSearchParams} from 'react-router-dom';
+ import {TopBarItem, TopBarPortal} from '../../TopBar';
+ import {formatBytes} from '../explorer/utils';
++import {useExplorer} from '../explorer/context';
+ 
+ type SearchMode = 'name' | 'body' | 'both';
+ type CopyQuality = 'good' | 'bad' | 'all';
+@@ -56,7 +58,7 @@
+ }
+ 
+ async function holdingsRequest(
+-	operation: 'search' | 'metadata',
++	operation: 'search' | 'metadata' | 'resolve',
+ 	input: unknown,
+ 	signal: AbortSignal
+ ): Promise<string> {
+@@ -151,6 +153,200 @@
+ 	);
+ }
+ 
++
++type NativeCloudPath = Extract<SdPath, {Cloud: unknown}>;
++
++interface ProviderCurrent {
++	state: 'current' | 'changed';
++	native_id: string;
++	version: string;
++	locator: string;
++	provider_verified: true;
++	catalog_current: boolean;
++	changed_fields: string[];
++	kind?: 'file' | 'directory' | 'google_document';
++	version_source?: string;
++	can_download?: boolean;
++}
++
++interface CurrentResolution {
++	intent: 'manage_current';
++	application: 'spacedrive';
++	requested_ref: OccurrenceRef;
++	resolved_ref: OccurrenceRef;
++	resolution_basis: 'latest_catalog';
++	provider_verified: boolean;
++	current: ProviderCurrent | null;
++	navigation_candidate: {
++		application: 'spacedrive';
++		basis: 'latest_catalog' | 'provider_current';
++		sd_path: NativeCloudPath;
++		parent_sd_path: NativeCloudPath;
++	} | null;
++	unavailable_reason: string | null;
++}
++
++function objectValue(value: unknown): value is Record<string, unknown> {
++	return typeof value === 'object' && value !== null && !Array.isArray(value);
++}
++
++function occurrenceReference(value: unknown): value is OccurrenceRef {
++	return objectValue(value)
++		&& ['occurrence_id', 'observation_id', 'provider', 'account', 'root']
++			.every((key) => typeof value[key] === 'string')
++		&& (value.native_id === null || typeof value.native_id === 'string')
++		&& (value.version === null || typeof value.version === 'string');
++}
++
++function nativeCloudPath(value: unknown): value is NativeCloudPath {
++	if (!objectValue(value) || !objectValue(value.Cloud)) return false;
++	const cloud = value.Cloud;
++	return (cloud.service === 's3' || cloud.service === 'gdrive')
++		&& typeof cloud.identifier === 'string' && cloud.identifier.length > 0
++		&& typeof cloud.path === 'string';
++}
++
++function currentResolution(body: string, reference: OccurrenceRef): CurrentResolution {
++	const value: unknown = JSON.parse(body);
++	if (!objectValue(value)
++		|| value.intent !== 'manage_current' || value.application !== 'spacedrive'
++		|| value.resolution_basis !== 'latest_catalog'
++		|| !occurrenceReference(value.requested_ref) || !occurrenceReference(value.resolved_ref)
++		|| value.requested_ref.occurrence_id !== reference.occurrence_id
++		|| value.requested_ref.observation_id !== reference.observation_id
++		|| typeof value.provider_verified !== 'boolean'
++		|| !(value.unavailable_reason === null || typeof value.unavailable_reason === 'string')) {
++		throw new Error('Holdings returned an invalid current-file resolution');
++	}
++	const current = value.current;
++	if (current !== null && (!objectValue(current)
++		|| (current.state !== 'current' && current.state !== 'changed')
++		|| !['native_id', 'version', 'locator'].every((key) => typeof current[key] === 'string')
++		|| current.provider_verified !== true || typeof current.catalog_current !== 'boolean'
++		|| !Array.isArray(current.changed_fields)
++		|| !current.changed_fields.every((field) => typeof field === 'string'))) {
++		throw new Error('Holdings returned an invalid provider-current state');
++	}
++	const candidate = value.navigation_candidate;
++	if (candidate !== null && (!objectValue(candidate)
++		|| candidate.application !== 'spacedrive'
++		|| (candidate.basis !== 'latest_catalog' && candidate.basis !== 'provider_current')
++		|| !nativeCloudPath(candidate.sd_path) || !nativeCloudPath(candidate.parent_sd_path))) {
++		throw new Error('Holdings returned an invalid native folder candidate');
++	}
++	return value as unknown as CurrentResolution;
++}
++
++const CURRENT_FIELD_LABELS: Record<string, string> = {
++	native_id: 'Native ID', version: 'Version', locator: 'Path'
++};
++
++const CURRENT_UNAVAILABLE: Record<string, string> = {
++	not_found: 'The provider item was not found.',
++	forbidden: 'The provider denied access to this item.',
++	ambiguous_identity: 'The provider identity is ambiguous.',
++	unavailable: 'The provider could not be reached.',
++	incomplete_index: 'The catalog does not contain enough identity information for this check.',
++	unsupported_capability: 'This provider does not support the requested current-item check.',
++	native_identity_changed: 'The provider identity changed; this result cannot be opened as the same item.',
++	missing_spacedrive_binding: 'No Spacedrive volume is mapped to this root.',
++	ambiguous_spacedrive_binding: 'More than one Spacedrive volume mapping matches this root.',
++	missing_binding_config: 'Native folder mappings are not configured.',
++	missing_root_binding: 'The provider root has no mapping.',
++	ambiguous_root_binding: 'More than one provider root mapping matches.',
++	binding_config_unavailable: 'The native folder mappings could not be read.',
++	invalid_binding_config: 'The native folder mappings are invalid.',
++	missing_locator: 'The catalog has no provider path for this item.',
++	invalid_locator: 'The provider path cannot be mapped to a native folder.',
++	invalid_path: 'The provider path is invalid.',
++	locator_outside_root: 'The current provider path is outside the registered root.',
++	occurrence_unavailable: 'The catalog marks this occurrence unavailable.'
++};
++
++function CurrentProviderFile({reference}: {reference: OccurrenceRef}) {
++	const {navigateToPath} = useExplorer();
++	const resolution = useQuery({
++		queryKey: ['holdings.resolve.current', reference.occurrence_id, reference.observation_id],
++		queryFn: async ({signal}) => currentResolution(await holdingsRequest('resolve', {
++			occurrence_id: reference.occurrence_id,
++			observation_id: reference.observation_id,
++			intent: 'manage_current',
++			application: 'spacedrive'
++		}, signal), reference),
++		retry: false,
++		refetchOnWindowFocus: false,
++		staleTime: 0,
++		gcTime: 0
++	});
++	// Refreshes and failures never leave an old provider check actionable.
++	const resolved = resolution.isSuccess && !resolution.isFetching ? resolution.data : null;
++	const current = resolved?.current ?? null;
++	const candidate = resolved?.navigation_candidate;
++	const parent = current?.provider_verified === true
++		&& candidate?.basis === 'provider_current'
++		&& candidate.application === 'spacedrive'
++		? candidate.parent_sd_path : null;
++	const reason = resolved?.unavailable_reason;
++
++	return (
++		<section aria-label="Current provider file" aria-busy={resolution.isFetching}
++			className="border-app-line mt-5 space-y-3 border-t pt-4">
++			<div className="flex items-center justify-between gap-3">
++				<h3 className="text-ink text-sm font-semibold">Current provider file</h3>
++				<CircleButton icon={ArrowClockwise} disabled={resolution.isFetching}
++					onClick={() => void resolution.refetch()} title="Refresh current provider state"
++					aria-label="Refresh current provider state" />
++			</div>
++			<p className="text-ink-dull text-xs">
++				The provider check is shown separately from the selected recorded observation.
++			</p>
++			{resolution.isFetching && <p role="status" className="text-ink-dull text-sm">Checking the current provider item...</p>}
++			<RequestError error={resolution.error} />
++			{resolved && (
++				<p className="text-ink-dull break-all text-xs">
++					Latest catalog observation used for this check: {resolved.resolved_ref.observation_id}
++				</p>
++			)}
++			{current && (
++				<>
++					<p className="text-ink text-sm">
++						{current.state === 'changed'
++							? 'The provider item changed since the latest catalog observation.'
++							: 'The provider’s current ID, version and path match the latest catalog observation.'}
++					</p>
++					{current.changed_fields.length > 0 && (
++						<p className="text-ink-dull text-xs">Changed fields: {current.changed_fields.map((field) =>
++							(CURRENT_FIELD_LABELS[field] ?? field)
++						).join(', ')}</p>
++					)}
++					<dl className="grid grid-cols-1 gap-2 text-xs">
++						{([
++							['Current native ID', current.native_id],
++							['Current version', current.version],
++							['Current path', current.locator]
++						] as const).map(([label, value]) => (
++							<div key={label}>
++								<dt className="text-ink-dull">{label}</dt>
++								<dd className="text-ink break-all">{value}</dd>
++							</div>
++						))}
++					</dl>
++				</>
++			)}
++			{reason && <p role="status" className="text-ink-dull text-sm">
++				{CURRENT_UNAVAILABLE[reason] ?? reason.replaceAll('_', ' ')} <span className="text-xs">({reason})</span>
++			</p>}
++			{resolved && !parent && !reason && <p role="status" className="text-ink-dull text-sm">
++				The provider has not verified a current folder for this item.
++			</p>}
++			<CircleButton icon={FolderOpen} disabled={!parent}
++				onClick={() => { if (parent) navigateToPath(parent); }}>
++				Open containing folder
++			</CircleButton>
++		</section>
++	);
++}
++
+ function Metadata({hit}: {hit: HoldingsHit}) {
+ 	const ref = hit.occurrence_ref;
+ 	const metadata = useQuery({
+@@ -186,6 +382,7 @@
+ 					</div>
+ 				))}
+ 			</dl>
++			<CurrentProviderFile reference={ref} />
+ 			{metadata.isPending && <p role="status" className="text-ink-dull mt-4 text-sm">Loading recorded metadata...</p>}
+ 			<div className="mt-4"><RequestError error={metadata.error} /></div>
+ 			{metadata.data && (
+diff --git a/packages/interface/src/routes/explorer/views/GridView/FileCard.tsx b/packages/interface/src/routes/explorer/views/GridView/FileCard.tsx
+--- a/packages/interface/src/routes/explorer/views/GridView/FileCard.tsx
++++ b/packages/interface/src/routes/explorer/views/GridView/FileCard.tsx
+@@ -46,7 +46,7 @@
+ 		selectedFiles,
+ 		selectFile,
+ 	}: FileCardProps) {
+-		const { viewSettings, navigateToPath } = useExplorer();
++		const { viewSettings, navigateToPath, openQuickPreview } = useExplorer();
+ 		const { gridSize, showFileSize, showVideoDuration, showShotCount, showTranscriptMarker } = viewSettings;
+ 		const { renamingFileId, saveRename, cancelRename } = useSelection();
+ 
+@@ -82,6 +82,8 @@
+ 			// Open regular files with default application
+ 			if (file.kind === "File" && "Physical" in file.sd_path) {
+ 				await openWithDefault(file);
++			} else if (file.kind === "File" && "Cloud" in file.sd_path) {
++				openQuickPreview(file.id);
+ 			}
+ 		};
+ 
+diff --git a/packages/interface/src/routes/explorer/views/ListView/TableRow.tsx b/packages/interface/src/routes/explorer/views/ListView/TableRow.tsx
+--- a/packages/interface/src/routes/explorer/views/ListView/TableRow.tsx
++++ b/packages/interface/src/routes/explorer/views/ListView/TableRow.tsx
+@@ -54,7 +54,7 @@
+ 		measureRef,
+ 		selectFile,
+ 	}: TableRowProps) {
+-		const { navigateToPath } = useExplorer();
++		const { navigateToPath, openQuickPreview } = useExplorer();
+ 		const { selectedFiles } = useSelection();
+ 
+ 		const contextMenu = useFileContextMenu({
+@@ -90,8 +90,10 @@
+ 			// Open regular files with default application
+ 			if (file.kind === "File" && "Physical" in file.sd_path) {
+ 				await openWithDefault(file);
++			} else if (file.kind === "File" && "Cloud" in file.sd_path) {
++				openQuickPreview(file.id);
+ 			}
+-		}, [file, navigateToPath, openWithDefault]);
++		}, [file, navigateToPath, openWithDefault, openQuickPreview]);
+ 
+ 		const handleContextMenu = useCallback(
+ 			async (e: React.MouseEvent) => {
+diff --git a/packages/interface/src/routes/explorer/views/ColumnView/Column.tsx b/packages/interface/src/routes/explorer/views/ColumnView/Column.tsx
+--- a/packages/interface/src/routes/explorer/views/ColumnView/Column.tsx
++++ b/packages/interface/src/routes/explorer/views/ColumnView/Column.tsx
+@@ -36,6 +36,7 @@
+ 		) => void;
+ 		onNavigate: (path: SdPath) => void;
+ 	}) {
++		const { openQuickPreview } = useExplorer();
+ 		const contextMenu = useFileContextMenu({
+ 			file,
+ 			selectedFiles,
+@@ -52,8 +53,10 @@
+ 		const handleDoubleClick = useCallback(() => {
+ 			if (file.kind === "Directory" && file.sd_path) {
+ 				onNavigate(file.sd_path);
++			} else if (file.kind === "File" && "Cloud" in file.sd_path) {
++				openQuickPreview(file.id);
+ 			}
+-		}, [file, onNavigate]);
++		}, [file, onNavigate, openQuickPreview]);
+ 
+ 		const handleContextMenu = useCallback(
+ 			async (e: React.MouseEvent) => {
+diff --git a/packages/interface/src/routes/explorer/views/MediaView/MediaViewItem.tsx b/packages/interface/src/routes/explorer/views/MediaView/MediaViewItem.tsx
+--- a/packages/interface/src/routes/explorer/views/MediaView/MediaViewItem.tsx
++++ b/packages/interface/src/routes/explorer/views/MediaView/MediaViewItem.tsx
+@@ -3,6 +3,7 @@
+ import type { File } from "@sd/ts-client";
+ import { File as FileComponent } from "../../File";
+ import { useSelection } from "../../SelectionContext";
++import { useExplorer } from "../../context";
+ import { useFileContextMenu } from "../../hooks/useFileContextMenu";
+ 
+ function formatDuration(seconds: number): string {
+@@ -34,6 +35,7 @@
+ 	size,
+ }: MediaViewItemProps) {
+ 	const { selectedFiles } = useSelection();
++	const { openQuickPreview } = useExplorer();
+ 
+ 	const contextMenu = useFileContextMenu({
+ 		file,
+@@ -68,6 +70,11 @@
+ 				focused && !selected && "ring-2 ring-accent/50 ring-inset",
+ 			)}
+ 			onClick={handleClick}
++			onDoubleClick={() => {
++				if (file.kind === "File" && "Cloud" in file.sd_path) {
++					openQuickPreview(file.id);
++				}
++			}}
+ 			onContextMenu={handleContextMenu}
+ 		>
+ 			<FileComponent.Thumb
+diff --git a/packages/interface/src/routes/explorer/hooks/useFileContextMenu.ts b/packages/interface/src/routes/explorer/hooks/useFileContextMenu.ts
+--- a/packages/interface/src/routes/explorer/hooks/useFileContextMenu.ts
++++ b/packages/interface/src/routes/explorer/hooks/useFileContextMenu.ts
+@@ -72,7 +72,7 @@
+ 	selectedFiles,
+ 	selected
+ }: UseFileContextMenuProps) {
+-	const {navigateToPath, currentPath, mode} = useExplorer();
++	const {navigateToPath, openQuickPreview, currentPath, mode} = useExplorer();
+ 	const {createTab} = useTabManager();
+ 	const platform = usePlatform();
+ 	const refetchTagQueries = useRefetchTagQueries();
+@@ -177,12 +177,10 @@
+ 				icon: Eye,
+ 				label: 'Quick Look',
+ 				onClick: () => {
+-					if (!file) return;
+-					console.log('Quick Look:', file.name);
+-					// TODO: Implement quick look
++					if (file && !isVirtualFile(file)) openQuickPreview(file.id);
+ 				},
+ 				keybind: 'Space',
+-				condition: () => !!file
++				condition: () => !!file && !isVirtualFile(file)
+ 			},
+ 			{
+ 				icon: FolderOpen,
+@@ -193,6 +191,8 @@
+ 						navigateToPath(file.sd_path);
+ 					} else if ('Physical' in file.sd_path) {
+ 						await openWithDefault(file);
++					} else if (file.kind === 'File' && 'Cloud' in file.sd_path) {
++						openQuickPreview(file.id);
+ 					}
+ 				},
+ 				keybind: '⌘O',
+diff --git a/packages/interface/src/components/QuickPreview/QuickPreviewFullscreen.tsx b/packages/interface/src/components/QuickPreview/QuickPreviewFullscreen.tsx
+--- a/packages/interface/src/components/QuickPreview/QuickPreviewFullscreen.tsx
++++ b/packages/interface/src/components/QuickPreview/QuickPreviewFullscreen.tsx
+@@ -11,6 +11,7 @@
+ import { TopBarPortal, TopBarItem } from "../../TopBar";
+ import { getContentKind } from "@sd/ts-client";
+ import { useExplorer } from "../../routes/explorer/context";
++import { useSelection } from "../../routes/explorer/SelectionContext";
+ import { useNormalizedQuery } from "../../contexts/SpacedriveContext";
+ import type { File } from "@sd/ts-client";
+ 
+@@ -49,6 +50,7 @@
+ 	const [videoCallbacks, setVideoCallbacks] =
+ 		useState<VideoControlsCallbacks | null>(null);
+ 	const { currentFiles } = useExplorer();
++	const { selectedFiles } = useSelection();
+ 
+ 	// Reset zoom when file changes
+ 	useEffect(() => {
+@@ -56,8 +58,10 @@
+ 	}, [fileId]);
+ 
+ 	const listedFile = useMemo(
+-		() => currentFiles.find((f) => f.id === fileId) ?? null,
+-		[currentFiles, fileId],
++		() => currentFiles.find((f) => f.id === fileId)
++			?? selectedFiles.find((f) => f.id === fileId && "Cloud" in f.sd_path)
++			?? null,
++		[currentFiles, selectedFiles, fileId],
+ 	);
+ 
+ 	// A content search hit can name a file the current listing does not hold.

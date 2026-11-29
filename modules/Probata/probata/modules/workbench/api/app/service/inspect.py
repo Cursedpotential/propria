@@ -19,11 +19,13 @@ module docstring):
 - `POST /v1/verify/{sha256}` -> active hash verification, walking the
   H1/H2/H3 custody chain for full-tier runs (addendum 2).
 
-Never touches PostgreSQL directly — every read goes through the spine,
-same single-writer/single-reader discipline as app/service/runs.py.
+Data Explorer uses the Platform schema readers directly when mounted in Platform.
+A separate Workbench deployment calls those readers through the Platform API.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from app.repo.spine_client import SpineError, spine_json
 
@@ -88,13 +90,9 @@ def list_records(
     q: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
+    read_records: Callable[..., dict] | None = None,
 ) -> dict:
-    """GET /v1/records passthrough -> `{records: [...], total?}`.
-
-    At least one of `artifact_id`/`run_id` is expected by the spine (the
-    record browser is always scoped to one run or artifact) but that's
-    enforced spine-side, not here — this stays a dumb passthrough.
-    """
+    """Read a run- or artifact-scoped record page and shape it for Workbench."""
     params: dict[str, str | int] = {}
     if artifact_id:
         params["artifact_id"] = artifact_id
@@ -106,7 +104,7 @@ def list_records(
         params["limit"] = limit
     if offset is not None:
         params["offset"] = offset
-    result = spine_json("GET", "/v1/records", params=params)
+    result = read_records(**params) if read_records is not None else spine_json("GET", "/v1/records", params=params)
     # Defensive: normalize a bare list response into the documented
     # `{records: [...]}` shape so the frontend never has to branch on it.
     shaped = result if isinstance(result, dict) else {"records": result}
@@ -166,14 +164,9 @@ def create_entity(payload: dict) -> dict:
     return spine_json("POST", "/v1/entities", json=payload)
 
 
-def get_schemas() -> dict:
-    """GET /v1/inspect/schemas passthrough -> `{pg: {...}}`.
-
-    The PostgreSQL section can carry its own `{"error": ...}` per the contract —
-    this module doesn't unwrap or validate that, it's the Schemas page's job to
-    render it.
-    """
-    result = spine_json("GET", "/v1/inspect/schemas")
+def get_schemas(*, read_schemas: Callable[[], dict] | None = None) -> dict:
+    """Read the inventory and label table authority for Workbench."""
+    result = read_schemas() if read_schemas is not None else spine_json("GET", "/v1/inspect/schemas")
     if not isinstance(result, dict):
         return result
     pg = result.get("pg")
@@ -187,9 +180,14 @@ def get_schemas() -> dict:
     return result
 
 
-def get_table_detail(schema: str, table_name: str, *, limit: int = 5) -> dict:
+def get_table_detail(
+    schema: str, table_name: str, *, limit: int = 5, read_table: Callable[..., dict] | None = None,
+) -> dict:
     """Return bounded rows, columns, and indexes for one allowlisted PG table."""
-    result = spine_json("GET", f"/v1/inspect/tables/{schema}/{table_name}", params={"limit": limit})
+    result = (
+        read_table(schema, table_name, limit=limit) if read_table is not None
+        else spine_json("GET", f"/v1/inspect/tables/{schema}/{table_name}", params={"limit": limit})
+    )
     if isinstance(result, dict):
         result["authority"] = table_authority(schema, table_name)
     return result

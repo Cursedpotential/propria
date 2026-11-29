@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "scope": "TASK-11 Intake and instruction reconciliation tranche; not final consolidated specification v1",
+  "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+  "originals": [
+    {
+      "source_path": "AGENTS.md",
+      "git_blob": "2c529c30e2cd8102f34a616c688a4e850770c169",
+      "archive_path": "docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/AGENTS.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "b862d3c2333ed5c601b458a6ac42303fb5bb96f69b8774b802bb7c6979171191",
+      "bytes": 8908,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "docs/agents-md-restructure/propria-workflow.md",
+      "git_blob": "6348bcfee328f8a07fd6fe08e031daa5408b6547",
+      "archive_path": "docs/archive/documentation-reconciliation-20261127/docs/agents-md-restructure/propria-workflow.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "a684cce18ffe0b0514e7ed52c88bb1462d457178f26d25b6d8fbd9a04f3b277d",
+      "bytes": 2853,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "docs/agents-md-restructure/propria-environment.md",
+      "git_blob": "5026d802fd68688f13e6b9bf1f964d7cbc757a92",
+      "archive_path": "docs/archive/documentation-reconciliation-20261127/docs/agents-md-restructure/propria-environment.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "26b0b63db9ce54a130cb7ffaef7001edb5734383742d79e50de22d2e58ad0ac4",
+      "bytes": 3967,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "docs/agents-md-restructure/propria-dispatch.md",
+      "git_blob": "5083b42231446117d7d3fd2864100fcf273ecaef",
+      "archive_path": "docs/archive/documentation-reconciliation-20261127/docs/agents-md-restructure/propria-dispatch.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "bb4b79453496ba19119ca7bd6484fb1dbf6ebc41f00e0e458447b2cafa7c5874",
+      "bytes": 2118,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "docs/specifications/PRP-002_System_Architecture.md",
+      "git_blob": "5b8907e02a0888d33616d042e57de0931b9bf15b",
+      "archive_path": "docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/specifications/PRP-002_System_Architecture.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "32c9b20de8427a1c1332700e2a4eb8aeecc0d5c3cff2b16e20fb21df5ffe190a",
+      "bytes": 22804,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "docs/specifications/PRP-004_Engineering_and_Agent_Operations.md",
+      "git_blob": "3b57f15b1431f2f32c9beff9122e96b8652d748b",
+      "archive_path": "docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/specifications/PRP-004_Engineering_and_Agent_Operations.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "b0b52be22f17b41989d54c4bed941084be4fbe340e16ae09c8ec4b98bd5f2df1",
+      "bytes": 19608,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/README.md",
+      "git_blob": "678c2fd04adf7f891480032d6a18dabce4bea83c",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/README.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "c453ea41da2925455c4045490591805529d1041709ca4f1d94e8a66747fb33b2",
+      "bytes": 1750,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/docs/DEVELOPMENT.md",
+      "git_blob": "334e71543a6865d36a305d1ae81122a6c2867568",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261127/docs/DEVELOPMENT.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "309e0d30724b9ce8712942bf25a8017261be2c0cb2dbb7b4fbe19fdf09011e23",
+      "bytes": 12138,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/docs/UNIFIED-PROJECT.md",
+      "git_blob": "20e749dfc4a63cc3ddc7f6ae1fedca6cb88ca2c3",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261127/docs/UNIFIED-PROJECT.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "935f7baaf071ca6ef208bf77653a20da7522757d7613cd475558d1c59783dd71",
+      "bytes": 3887,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/docs/ATOMIC-UNITS.md",
+      "git_blob": "e38ef175b82a90c8ca467c693b860ed45c118f71",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261127/docs/ATOMIC-UNITS.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "49783fb3a64a08434bff6155475adc64feffe81a780280003bf859d98a7ace16",
+      "bytes": 3751,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/backend/docs/UNIFIED-WORKBENCH-PLAN.md",
+      "git_blob": "499b4b6ca50d3ec3bfab65d8c05f8ac73a6d10b2",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261127/backend/docs/UNIFIED-WORKBENCH-PLAN.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "e542d0576a63748fbd7ce2fd06ea7e301fbc5b126a16fe07a0edcb01ddaf60c5",
+      "bytes": 26427,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/backend/docs/UNIFIED-WORKBENCH-PLAN.html",
+      "git_blob": "ec3cb142078e59791bc1f2cfc0738a6e33f4b3f4",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/backend/docs/UNIFIED-WORKBENCH-PLAN.html",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "fa868e99088a1e6b939349dbb148aad11638174f83f102cf4f19bf1d078e3f54",
+      "bytes": 10545,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md",
+      "git_blob": "f13d6e58834a6cfd478e31984164cc98cb49bbb0",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261127/backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md",
+      "archive_status": "reused_exact_existing",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "29588d62a9329add670fd99f18c711b51c5681e1fa340e8405746127af9f523f",
+      "bytes": 19742,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/docs/specifications/source-management.md",
+      "git_blob": "c5b4b36a73e1fd327c125dc6e9aa4a134cef6117",
+      "archive_path": "modules/Consignatio/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/specifications/source-management.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "f9803339bcf8fb3fd4b4aeeda3ef9a699b6cfd85fa8a7eb40e706f85517727a2",
+      "bytes": 5779,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/docs/planning/ownership-reconciliation.md",
+      "git_blob": "e9e1d574415d70704282171f5966c50ad97ebb98",
+      "archive_path": "modules/Consignatio/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/planning/ownership-reconciliation.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "fccfe4d9de4a7b2dc88f4cc1a9cf172852b07d48ef62bba6f10fc409143086a8",
+      "bytes": 2656,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/Intake/docs/contracts/platform-interfaces.md",
+      "git_blob": "051265e8036d15a6d6f90a26d7201aef9091bafd",
+      "archive_path": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/contracts/platform-interfaces.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "e5c0a32fbe1a6b60f582de738db1426d32b2310c2653909e5ed8eed97bfe1c01",
+      "bytes": 6107,
+      "role": "historical_audit_source_not_current_guidance"
+    },
+    {
+      "source_path": "modules/Consignatio/ContainerStudio/docs/contracts/adoption-and-placement.md",
+      "git_blob": "436a86e5c360196312f4335dd15b044822d4a4ce",
+      "archive_path": "modules/Consignatio/ContainerStudio/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/docs/contracts/adoption-and-placement.md",
+      "archive_status": "new_exact_copy",
+      "source_base_commit": "56fc45517932f56a1ae5490c7daa6f411f57d474",
+      "sha256": "cbade58a469a3dfe03a816c45f93d2be0a92b9f53e524094d666d24ed74fb3f3",
+      "bytes": 5930,
+      "role": "historical_audit_source_not_current_guidance"
+    }
+  ],
+  "active_updates": [
+    "AGENTS.md",
+    "docs/specifications/PRP-002_System_Architecture.md",
+    "docs/agents-md-restructure/propria-workflow.md",
+    "docs/agents-md-restructure/propria-environment.md",
+    "docs/agents-md-restructure/propria-dispatch.md",
+    "docs/specifications/PRP-004_Engineering_and_Agent_Operations.md",
+    "modules/Consignatio/Intake/README.md",
+    "modules/Consignatio/Intake/docs/DEVELOPMENT.md",
+    "modules/Consignatio/Intake/docs/UNIFIED-PROJECT.md",
+    "modules/Consignatio/Intake/docs/ATOMIC-UNITS.md",
+    "modules/Consignatio/Intake/backend/docs/UNIFIED-WORKBENCH-PLAN.md",
+    "modules/Consignatio/Intake/backend/docs/UNIFIED-WORKBENCH-PLAN.html",
+    "modules/Consignatio/Intake/backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md",
+    "modules/Consignatio/ContainerStudio/docs/contracts/adoption-and-placement.md",
+    "modules/Consignatio/docs/specifications/source-management.md",
+    "modules/Consignatio/Intake/docs/contracts/platform-interfaces.md",
+    "modules/Consignatio/docs/planning/ownership-reconciliation.md",
+    "docs/receipts/2026-11-28-intake-instruction-reconciliation.md"
+  ],
+  "archive_attributes": [
+    "docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/.gitattributes",
+    "modules/Consignatio/ContainerStudio/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/.gitattributes",
+    "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/.gitattributes",
+    "modules/Consignatio/docs/archive/documentation-reconciliation-20261128/intake-instruction-sources/.gitattributes"
+  ]
+}

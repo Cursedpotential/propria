@@ -15,6 +15,7 @@ from fastmcp.client.transports import StdioTransport
 from native_transport import DocstoreTransport
 
 from server import Config, build_server
+from search_status import DEFAULT_SEARCH_STATUS, SEARCH_STATUSES
 
 
 # Byline: Codex / GPT-6, 2026-09-12 — canonical dedicated-store configuration.
@@ -245,7 +246,7 @@ def main() -> int:
         search.add_argument("--domain", required=True)
         search.add_argument("--limit", type=int, default=8)
         search.add_argument("--kind", default="doc")
-        search.add_argument("--status", default="active", choices=["active", "all"])
+        search.add_argument("--status", default=DEFAULT_SEARCH_STATUS, choices=SEARCH_STATUSES)
         search.add_argument("--rerank", action="store_true")
         if name == "semantic-search":
             search.add_argument("--presentation", default="compact", choices=["compact", "full"])
@@ -296,3 +297,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

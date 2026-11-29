@@ -1,0 +1,16 @@
+{
+  "schema": "propria-docstore-scheduler-procedure-review-v1",
+  "status": "reviewed_no_remaining_blocker",
+  "procedure": "scheduler-install-procedure.md",
+  "sha256": "2aaa46ddb66ee13e6a4aa81631632361cccb67026ebe70bc70cdd8c0cd09d28d",
+  "reviewer": "graph_work_products_verify",
+  "review_scope": "Read-only bounded installation procedure review",
+  "blocking_issue_resolved": "A concurrent crontab edit must not leave the new five-minute entry invoking the restored obsolete script.",
+  "resolution": [
+    "Keep installed script when current crontab differs from exact before and after snapshots; preserve unrelated edit and record reconciliation required.",
+    "Restore old script only after exact before-cron readback and only while script bytes match this installer's source.",
+    "Require an exclusive root crontab/script writer window; checks are optimistic, not an atomic compare-and-swap."
+  ],
+  "tests_run": 0,
+  "production_installation_performed": false
+}

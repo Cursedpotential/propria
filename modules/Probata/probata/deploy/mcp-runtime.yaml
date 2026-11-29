@@ -22,6 +22,7 @@ services:
       MEMORY_BASIC_AUTH: ${MEMORY_BASIC_AUTH:?set the Memory service credential}
       DOCSTORE_SOURCE_ROOT: /app/docs
       DOCSTORE_PROJECT_REGISTRY: /app/docs/docstore-source-registry.json
+      DOCSTORE_MULTI_ROOT_ENABLED: "${DOCSTORE_MULTI_ROOT_ENABLED:-1}"
       DOCSTORE_CONTROL_STATE_DIR: /data/control
       DOCSTORE_WORKER_RECEIPTS_DIR: /data/state/runs
       RUNTIME_MEMSEARCH_MEMSEARCH_MILVUS_URI: ${MEMSEARCH_MILVUS_URI:?set the current MemSearch Milvus origin}

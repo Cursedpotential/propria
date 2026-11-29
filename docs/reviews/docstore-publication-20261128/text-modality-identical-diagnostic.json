@@ -1,0 +1,61 @@
+{
+  "schema": "propria-docstore-identical-probe-diagnostic-v1",
+  "status": "screening_rejection_confirmed_on_identical_benign_text_request",
+  "original_observation": "text-modality-contract-probe.json",
+  "original_diagnostic_recovery": {
+    "artifact_rechecked": true,
+    "original_process_output_rechecked": true,
+    "error_body_or_request_id_available": false
+  },
+  "authorization": "Root authorized one identical benign diagnostic repeat only after existing artifacts could not recover the error body.",
+  "request": {
+    "method": "POST",
+    "endpoint": "https://integrate.api.nvidia.com/v1/embeddings",
+    "model": "nvidia/nemotron-3.5-embed-1b",
+    "input": [
+      "Obtain data: Send query q to Src at time tau;"
+    ],
+    "input_type": "passage",
+    "modality": "text",
+    "encoding_format": "float",
+    "runtime_container": "c78d0f0c8eb4",
+    "payload_changed_from_original": false,
+    "credential_changed": false,
+    "credential_location": "Existing original container environment; never printed or copied",
+    "redirects_allowed": false,
+    "retries": 0,
+    "timeout_seconds": 45
+  },
+  "result": {
+    "recorded_at": "2026-11-29T04:57:19.691830+00:00",
+    "payload_sha256": "a1be71323256bf1070abdbf580e6e3c22291f8667cfbf88323f82687eaed6e15",
+    "input_sha256": "fc9cfc70802aeb5ea09827b74453d596e3c512f928055d9403e0ea16f46516f2",
+    "provider_requests": 1,
+    "http_status": 422,
+    "error_type": null,
+    "error_message": "input rejected by content safety screening",
+    "detail": null,
+    "request_id": "3edcbc30-674f-4c4b-889b-d3f85147f60b",
+    "diagnostic_character_count": 78,
+    "raw_headers_or_vectors_returned": false
+  },
+  "boundaries": {
+    "new_provider_requests_under_this_authorization": 1,
+    "total_benign_text_modality_probe_requests_across_two_authorizations": 2,
+    "private_source_inputs_sent": 0,
+    "input_text_changes": 0,
+    "model_or_endpoint_changes": 0,
+    "followup_requests_after_screening_response": 0,
+    "source_or_configuration_mutations": 0,
+    "normal_index_runs_started": 0,
+    "deployments_started": 0,
+    "raw_response_headers_auth_or_vectors_returned": false
+  },
+  "interpretation": [
+    "The identical benign request returned the same screening message recorded in the stopped corpus run, even with the documented text modality.",
+    "This proves a rejection of this benign request; it does not establish which corpus documents were rejected or that any corpus content is unsafe.",
+    "No schema-mismatch diagnostic was returned. The service returned the content-screening message.",
+    "The documented text-modality candidate remains unproven as a recovery and unapplied.",
+    "All provider probing stopped after this response. Provider-supported review can use the retained request ID and exact benign payload."
+  ]
+}

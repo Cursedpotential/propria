@@ -1,0 +1,64 @@
+{
+  "tests": {
+    "content": [
+      {
+        "type": "text",
+        "text": "[Reading 3 new lines (total: 3 lines)]\n\nInstalled 82 packages in 161ms\n..............................                                           [100%]\n30 passed, 58 deselected in 12.84s\n✅ Process completed with exit code 0 (runtime: 17.58s)"
+      },
+      {
+        "type": "text",
+        "text": "\n[executed on device: Cursed-WS (34576b96-cdcf-4b9a-b18f-048a7acf683c)]"
+      }
+    ],
+    "structuredContent": null,
+    "isError": false
+  },
+  "hashes": {
+    "content": [
+      {
+        "type": "text",
+        "text": "[Reading 8 new lines (total: 8 lines)]\n\n74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768  modules/Probata/probata/scripts/docstore/recall.py\n8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091  modules/Probata/probata/scripts/docstore/api.py\nd3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656  modules/Probata/probata/scripts/docstore/search_status.py\n01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf  modules/Probata/probata/plugins/docstore/control/server.py\nb30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c  modules/Probata/probata/plugins/docstore/control/surface.py\n94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb  modules/Probata/probata/plugins/docstore/control/cli.py\nc7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50  modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py\n6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007  modules/Probata/probata/plugins/docstore/control/tests/test_server.py\n✅ Process completed with exit code 0 (runtime: 1.36s)"
+      },
+      {
+        "type": "text",
+        "text": "\n[executed on device: Cursed-WS (34576b96-cdcf-4b9a-b18f-048a7acf683c)]"
+      }
+    ],
+    "structuredContent": null,
+    "isError": false
+  },
+  "manifest": [
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/cli.py",
+      "sha256": "94ca045d36fe9a252d26d756aa3ceb92521c4f3e8d6e57fa45ab1b176b40d9fb"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/server.py",
+      "sha256": "01de959ed98b7d5577f00d1ab54a6769278ce6e156488d141e1406cbeb60febf"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/surface.py",
+      "sha256": "b30e5d5642552668a7a02b0f61c41e60f660c6c0f6d97fbc1ea22e962e79713c"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_search_status.py",
+      "sha256": "c7599aac9ce88d8caaa18375f0d65af241e876530b72ef4477c3144a372bbd50"
+    },
+    {
+      "path": "modules/Probata/probata/plugins/docstore/control/tests/test_server.py",
+      "sha256": "6519a17afdbe140d64635ad40b8218187dd6510ab129f6fc34d6f89d1c13e007"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/api.py",
+      "sha256": "8808e0ed9988ebad31baa6bbdd5fc1bcf14942264e9a27d46af22408ce187091"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/recall.py",
+      "sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768"
+    },
+    {
+      "path": "modules/Probata/probata/scripts/docstore/search_status.py",
+      "sha256": "d3921cd8685672661177a71d1d93e0c90d5641562438681a3976707f6e04e656"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "schema": "propria-docstore-text-modality-probe-v1",
+  "recorded_at": "2026-11-29T04:54:47.790436+00:00",
+  "status": "http422_documented_text_modality_not_a_proven_recovery",
+  "primary_contract": {
+    "url": "https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3_5-embed-1b-infer",
+    "method": "POST",
+    "endpoint": "https://integrate.api.nvidia.com/v1/embeddings",
+    "documented_modality_values": [
+      "text",
+      "image",
+      "text_image"
+    ],
+    "omitted_modality_behavior": "inferred from input",
+    "passage_and_query_purposes_documented": true,
+    "native_dimensions": 2048
+  },
+  "registry": {
+    "source_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+    "yaml_git_blob": "bcaebc5d9b8b8aeec85f1ebc65005ff846ae4998",
+    "loader_git_blob": "3fb162b0ea30cfdeb654e47fb1a7519159eeeeee",
+    "model": "nvidia/nemotron-3.5-embed-1b",
+    "dimensions": 2048,
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "modality_field_present_before": false,
+    "shared_registry_changed": false
+  },
+  "request_forwarding": {
+    "installed_cocoindex": "1.1.0",
+    "installed_operation_source_sha256": "263c67f351ecbefdc70aba560d025f203aa89a04f3ee8da2c940151ee6ed5faf",
+    "method": "_build_call_kwargs copies constructor kwargs and overlays call kwargs; constructor extra_body remains in the forwarded request",
+    "passage_candidate": "Add modality=text to the existing extra_body alongside registry-derived passage input_type",
+    "query_candidate": "Add modality=text to the existing direct request JSON alongside registry-derived query input_type",
+    "existing_input_normalization_modified": false
+  },
+  "probe": {
+    "provider_requests": 1,
+    "method": "One direct standard-library HTTP POST inside the existing Docstore container",
+    "runtime_container": "c78d0f0c8eb4",
+    "input_text": "Obtain data: Send query q to Src at time tau;",
+    "input_utf8_bytes": 45,
+    "input_sha256": "fc9cfc70802aeb5ea09827b74453d596e3c512f928055d9403e0ea16f46516f2",
+    "input_type": "passage",
+    "modality": "text",
+    "encoding_format": "float",
+    "input_text_modified": false,
+    "private_source_inputs_sent": 0,
+    "model_or_endpoint_changed": false,
+    "credentials_source": "Existing environment inside the container; not copied or printed",
+    "redirects_allowed": false,
+    "retries": 0,
+    "timeout_seconds": 45,
+    "http_status": 422,
+    "returned_vector_dimensions": null,
+    "all_vector_values_finite": null,
+    "response_body_retained": false,
+    "same_screening_message_proven_by_this_probe": false,
+    "additional_requests_after_failure": 0
+  },
+  "candidate": {
+    "base_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+    "change": "Explicitly type Docstore passage and query requests as text under the documented NIM contract",
+    "files": [
+      {
+        "path": "modules/Probata/probata/scripts/docstore/flow_docs.py",
+        "base_sha256": "0c7de7e664f6d6831548b86d80968c800b2b718b039bd5f5effd34d188ef9ff8",
+        "candidate_sha256": "ea839ed96ef3af9343231147a05b129fa6296ab8a099bd03447345c08319fe83",
+        "bytes": 70502,
+        "git_blob": "db1990c7a69592bac9fbfa2c0f82d48ea6193186"
+      },
+      {
+        "path": "modules/Probata/probata/scripts/docstore/recall.py",
+        "base_sha256": "74f2968f58551f2e484157570523e211d2086fc691932bff7fb5cd30aa263768",
+        "candidate_sha256": "d7ed18b2a7c79fb3b98040ffa4b6b2ebb0333be1370cd19aa5ed278d76b32484",
+        "bytes": 18434,
+        "git_blob": "8174aaa2260b8d014d7e1b7a6b0bfbc9a8cc4e87"
+      }
+    ],
+    "input_text_changes": false,
+    "model_or_endpoint_changes": false,
+    "tracking_changes": false,
+    "private_inputs_retried": false,
+    "deployment_status": "candidate_only_pending_root_review"
+  },
+  "verification_limits": [
+    "A benign request using the documented text modality returned HTTP422. The response body was not retained because the authorized output was dimensions/finite values or HTTP error code only.",
+    "This result does not prove the exact response reason or that any corpus document is unsafe.",
+    "The documented request-typing candidate is not a proven fix for the publication blocker.",
+    "No failed corpus input was resubmitted, modified, split, encoded, sent to another model, or sent to another endpoint.",
+    "No candidate compilation, test, normal indexing run, deployment, tracking mutation or production source edit was performed after this failed probe."
+  ]
+}
