@@ -1,5 +1,50 @@
 # Holdings Filestash access — 2026-11-28
 
+## Live write and plugin follow-up — 2026-11-29
+
+- **DEAD** — OpenList is the legacy source inventory, not the current Holdings browse transport. SuperIndex is retired.
+- **PIVOTED** — The owner directed read/write and delete through both Filestash and native MCP on the three named production roots, and all linked plugins in one Filestash image. Older read-only receipts below are historical.
+- **RULINGS** — TASK-68 is open. Lane C owns provider and broker source. Lane D owns the existing Filestash service and image. TASK-69 coordinates the shared search and catalog writer.
+- **UNCOMMITTED** — The current-path lookup source is on canonical main at `9124af032` but has not yet been deployed. The owner-review plugin manifest in `docs/handoffs/HANDOFF-2026-11-28-filestash-native-release-plan.md` has a local uncommitted correction.
+- **BLOCKED ON OWNER** — No further consent is needed for the three named provider write grants. Native VFS still needs the compatible vendor utility package and a usable license for the intended use.
+
+The owner approved write access to the `salem-data` bucket and both
+Google Drive accounts. The scoped B2 writer and both Drive writer grants
+were verified on their providers. The existing read-only grants still
+refreshed with their original scopes. Managed ELT/broker job
+`xpas8fskxcnrqlcca7ykszlz` deployed source `f99d15f42` with the
+separate owner write listener. Its root listing returned 207, anonymous and
+reader credentials returned 401, and the old reader rejected the writer.
+Full-file reads on that listener matched the three retained real provider
+receipts. The live `/resolve-current` endpoint returned the matching
+provider ID, version and locator for all three observations.
+
+Lane D activated the existing Filestash preset against the writer and reports
+create, edit, read, rename and delete passed on all three roots through both
+the browser API and native MCP. Each change received a byte readback and the
+created files were cleaned up. Admin credential recovery passed session and
+settings HTTP 200, a wrong credential returned 403 and anonymous canonical
+admin redirected to Logto. The prior image was restored after an incompatible
+Office plugin stopped the first expanded image. The corrected existing-service
+image `sha256:3e9a7d6cb66e7f474b6e52c3c1aab8e73a57d52ac4d869cf24e5d3d4c28533b4`
+then started and repeated those checks. Lane D's receipt is `253a202f2`.
+
+Independent live registry readback confirmed the corrected image includes
+Backblaze, Google Drive, Git, IPFS, local, NFS, NFSv4, PostgreSQL, S3,
+Samba, Syncthing and WebDAV, plus SQLite FTS, OIDC, Proxy, Favourite and
+native MCP. DOCX and Office runtime viewers are registered. Native SQLite
+FTS has not yet passed an active body-search test. Native `virtualfs`
+is absent because the vendor source package imports a missing enterprise
+utility. Actual owner-browser visual acceptance remains outstanding.
+
+The writer's stock rclone DAV transport has no durable pre-operation intent,
+post-effect identity receipt or catalog publication. TASK-69 owns the
+durable reconciliation path. The new `/lookup-current` source resolves a
+trusted current path to provider ID and version, including Drive
+parent-chain and unique-name checks. It matched real source receipts on the
+VPS but is not deployed or a replacement for an operation journal. Use
+the exact recorded source references for catalog reconciliation.
+
 ## OpenList parity and native Filestash add-ons
 
 TASK-68 is active again. The owner requested the local disk and shared drives
