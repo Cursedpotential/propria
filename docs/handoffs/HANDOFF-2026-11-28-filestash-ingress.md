@@ -339,3 +339,51 @@ For the search-scope rollback, restore the previous search settings from the ser
 `config.before-next-coverage-20261129T062024125738Z.json` and restart the same app through Coolify.
 The staged plan receipt is `fts-next-coverage-active-20261129T062024125738Z.json`. The scoped
 search expansion leaves TASK-68 and TASK-69 acceptance open.
+
+## Neighboring-folder search expansion and operation-ID review
+
+A second metadata pass expanded the verified single-image SQLite index through five exact
+directories. The sample walked neighbors of already measured folders and bounded the number of
+locations without recursively crawling a provider account. It observed 24 direct files in 15 B2
+folders, with one failed listing; 782 in 15 salemnet folders; and 1,086 in five salemnma folders.
+The sample encountered 72 small Office/PDF files in salemnet outside the current plain-text
+selection. These sample counts can include locations previously measured. The five folders
+selected for indexing held 16 new eligible plain-text files totaling 206,870 bytes.
+
+| Source | New folders | New direct file observations | New eligible bodies | Cumulative eligible bodies |
+| --- | ---: | ---: | ---: | ---: |
+| B2 Holdings | 1 | 1 | 1 | 18 |
+| Google Drive salemnet | 4 | 41 | 15 | 127 |
+| Google Drive salemnma | 0 | 0 | 0 | 7 |
+| Total | 5 | 42 | 16 | 152 |
+
+Coolify applied the folder configuration to the same single-image app on ovh-app. Restart returned
+HTTP 200. The serving container reported start `2026-11-29T06:34:14.812573468Z` on image
+`sha256:06fefccf09b1e5ac19827f9d45d8b33f9d0c4804c5272d6438455dd40deec43b`.
+One native worker indexed all 16 additional bodies. The live SQLite state contained 152 of 152
+eligible bodies, 1,277 metadata rows and zero paths outside the scheduled scopes. The verifier
+observed 3,848 to 3,821 MiB available RAM and 22,795 MiB free disk at the end.
+
+A root body-only query and filename query found a new file on B2 and salemnet and retained the
+successful salemnma regression. Authenticated REST and native MCP returned the exact source bytes
+for all three. MCP initialization and tools/list exposed nine tools. The canonical anonymous
+request redirected to Logto with HTTP 302. The test measured scheduled folders only. No full
+provider count, expansion to Office/PDF content, or shared Tantivy body promotion was performed.
+
+Restore the earlier search settings from the managed app's protected
+`config.before-neighbor-coverage-20261129T063350835551Z.json` and restart the same app through
+Coolify to roll back the scope. The measured activation receipt is
+`fts-neighbor-coverage-active-20261129T063350835551Z.json`.
+
+The operation-ID review established the wire mapping with Lane C. `Idempotency-Key` will carry
+the UUID mapped to `client_operation_id` in §6.1. Browser simple mutations share an AJAX helper.
+Native MCP reconstructs a backend per tool message from the authenticated session and therefore
+needs a caller-supplied tool argument for retries across reconnects. The WebDAV backend's common
+request method serves MKCOL, DELETE, MOVE, and PUT. TUS upload creation detaches request context
+and starts a pipe-backed Save, so the prepared ID must survive upload finalization. The rdiff
+path produces a temporary Save, MOVE, and possible DELETE fallback. Its distinct effects need
+a coordinated plan or the existing full-file save path before activation on the future writer.
+Current writes use their existing behavior. The Go producer and provider interception are outside
+this live search release. Stele TASK-69 reviews: `08fc81b1` and `83838048`.
+
+[Pinned WebDAV request source](https://raw.githubusercontent.com/mickael-kerjean/filestash/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/plugin/plg_backend_webdav/index.go) · [Pinned upload handlers](https://raw.githubusercontent.com/mickael-kerjean/filestash/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/pkg/files/handler_save.go)
