@@ -176,3 +176,37 @@ and submit verified sealed results to the current catalog writer and projector.
 A future schedule could use the existing Temporal runtime and pass only opaque
 references. This is a design candidate. Lane A continues its read-only 21-file
 timing pass. The audit created no schedule or deployment.
+
+### Live checkpoint storage audit
+
+On ovh-files, the managed Proffer worker's existing platform connection ran
+a PostgreSQL read-only transaction as `platform_runtime`. The audit queried
+relation names, columns, role privileges, and constraint metadata. It read no
+table rows. The earlier Lane A probe used the separate DuckLake catalog
+connection and found only DuckLake metadata in the active catalog schema.
+
+The platform connection can read and insert the existing
+`intake.holdings_transfer_write_attempt` and `intake.holdings_transfer_publication`.
+The first binds a destination key to a workflow ID, digest and byte length.
+The second stores the final transfer receipt by workflow ID. The other live
+`intake` relations cover package process, review and purge receipts. The
+canonical `0101_holdings_operations.sql` defines an intent and immutable event
+contract for provider mutations. Its two operation relations were absent from
+the live intake schema checked here.
+
+The context hash manifest requires raw or normalized record generations, and
+`working.extraction_run` describes an extractor pass without inventory
+pages, per-version outcomes or publication progress. The production worker
+role lacks SELECT and INSERT on the generic-looking `analysis` and `ops`
+workflow run/stage tables. No compatible live Holdings sweep relation or
+checkpoint routine surfaced.
+
+The recommended design is dedicated sweep state in the existing operational
+PostgreSQL, with the existing Temporal worker and one catalog writer/Tantivy
+projector. The state must make each provider page and its next cursor durable
+together and retain exact version references, extraction results and published
+batch identities. A restart and replay must resume the same page or batch
+without duplicate publication. The persistence change is pending owner
+approval. The audit made no schema, runtime or writer change. The completed
+three-root census, verified HTML repair and exact twelve-file search/open
+acceptance are recorded in `448765bc7`.
