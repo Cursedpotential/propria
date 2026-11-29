@@ -113,3 +113,26 @@ For every file, fixture reads returned 404, authenticated ungranted search and r
 through both owner gateway and Workbench search and the same denials per root on the serving ELT. The ELT stayed online at the prior
 `2026-11-29T07:13:39.788000673Z` start. Both writer slots are released.
 Whole-provider corpus coverage and broader TASK-69 mutation reconciliation remain open.
+
+## Fourteen-file bounded-text completion
+
+Lane A processed every bounded-text candidate in the same three measured direct folders.
+Sealed run `task66-live-smalltext-20261129T080817239569Z-1881` identified 14 newly
+eligible exact versions, ten in B2 salem-data and four in Google Drive salemnet.
+The two same-name salemnma candidates remained excluded from this transaction pending
+live exact-native-ID handling.
+
+The existing writer registered all 14 in `task66-batch4-register-20261129T082044919679Z-144504`,
+advanced DuckLake from snapshot 7 to 8, preserved all 1,020 prior rows, and inserted zero
+on exact replay. Existing Tantivy projection run `task66-next-body-publish-20261129T082102156687Z-2191`
+added 14 bodies and wrote zero on replay. A fresh index reopen found 1,034 distinct
+observations and 30 searchable bodies, of which 28 are production. The live generation
+was `36875d93b88ccbb5305a9e5f8c7af0eb0fb1bd2d90e6c4994080537772fdca74`. Earlier identities
+and body hashes remained equal.
+
+All 14 authenticated owner body-only hits opened the exact provider version and matched
+full SHA-256 over 173,360 bytes. Each fixture exact read returned 404, authenticated
+ungranted search/read returned 403, and anonymous search/read returned 401. The existing
+ELT stayed online. Both shared writer slots were released. Across the three sampled
+folders, 25 of 27 bounded-text entries have verified current shared bodies. The two
+same-name exceptions, other formats and provider-wide coverage remain open.

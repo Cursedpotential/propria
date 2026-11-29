@@ -590,3 +590,43 @@ comparing the configured bcrypt admin password. Neither storage middleware imple
 native admin SSO on the exact pin. The verified existing Logto/passthrough flow remains
 deployed. Identity-driven native VFS mounts still require the vendor VFS dependency.
 [Filestash authentication guide](https://www.filestash.app/docs/guide/authentication.html)
+
+## Live owner Logto to native Proxy storage login
+
+The existing Filestash service on ovh-app was restarted through Coolify once to activate
+its native Proxy storage middleware on the same image
+`sha256:06fefccf09b1e5ac19827f9d45d8b33f9d0c4804c5272d6438455dd40deec43b`.
+Filestash started at `2026-11-29T08:21:30.249292236Z` and its existing OAuth2 Proxy
+started at `2026-11-29T08:21:30.521231011Z`. The managed service restart returned
+HTTP 200. No storage broker, provider, admin credential, image, or extra service changed.
+
+The dedicated OAuth2 Proxy still checks the same single owner account. It replaces the
+upstream email header with the authenticated identity and explicitly suppresses its
+default synthetic Basic authorization and OAuth token forwarding. Filestash's native
+Proxy matches that header and issues the existing three-root WebDAV preset only for the
+owner email sourced from the approved allowlist. The claim name is protected from
+unsigned callback state. Existing server-supplied storage credentials, encryption key,
+and encrypted config format were preserved.
+
+The owner browser used its existing Logto session to complete the native callback and
+render the canonical `/files/` tree with B2 Holdings, Google Drive salemnet and Google
+Drive salemnma, without another storage login. On the VPS a new trusted owner callback
+returned HTTP 303 and a three-root listing returned HTTP 200. Missing and mismatched
+claims and an unsigned state claim each denied storage listing with HTTP 401. Anonymous
+canonical requests carrying an email header were redirected to Logto with HTTP 302.
+The new storage session initialized native MCP, discovered nine tools and returned all
+three roots.
+
+The browser's earlier legacy error view cleared on refresh and displayed the stock
+admin password prompt behind Logto. The normal storage session received HTTP 403 for
+admin config. The existing bcrypt hash and admin session key matched the protected
+rollback source. Stock admin uses its separate password flow. The browser completed a fresh sign-in with the existing password and displayed the
+admin navigation with no error. Logto protects the route and the stock password
+creates the administrator session. Identity-driven native VFS remains a separate
+vendor delivery gate.
+
+To roll back the scoped auth config, restore the two protected snapshots
+`config.before-native-proxy-20261129T082046924224Z.json` and
+`oauth2-proxy.before-native-proxy-20261129T082046924224Z.cfg` and restart the same
+Coolify service. The recipe, service identity, ports, mount paths, and image remained
+the same. [Filestash authentication guide](https://www.filestash.app/docs/guide/authentication.html)
