@@ -33,6 +33,14 @@ binding uses an empty `locator_prefix` and a bucket-scoped key with only
 separate `authorized_user` credential with Google’s `drive.readonly` scope.
 Bind the OAuth credential to the verified native Drive root folder ID.
 
+The owner-facing Filestash connection can use one unified WebDAV login.
+In the private registry, set `unified.dav_login` to the dedicated login
+and list `unified.mounts` with each folder `label` and its exact
+`provider`, `account` and `root`. The broker's rclone Combine backend
+joins those scoped roots into a read-only tree. Filestash uses one Direct
+passthrough preset behind the owner-only Logto proxy. Native MCP uses that
+same Filestash session and tree.
+
 ## Search, browse and exact opens
 
 - `POST /browse` accepts `provider`, `account`, `root` and optional
