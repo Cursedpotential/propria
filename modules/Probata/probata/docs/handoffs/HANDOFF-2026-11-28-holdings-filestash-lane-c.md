@@ -34,10 +34,13 @@ Backblaze, Google Drive, Git, IPFS, local, NFS, NFSv4, PostgreSQL, S3,
 Samba, Syncthing and WebDAV, plus SQLite FTS, OIDC, Proxy, Favourite and
 native MCP. DOCX and Office runtime viewers are registered. Lane D later
 deployed the expanded native SQLite release, image `06fefccf09b1`, and
-reports after restart 101 of 101 scheduled file bodies ready, with 657
-metadata rows and none outside the scheduled scopes. Each of the three roots
-returned a real content-only hit at the unified root with exact REST and
-native MCP bytes. These scheduled folders are partial coverage; unscheduled
+subsequently reported 152 eligible file bodies ready in its scheduled folders
+(18 B2, 127 salemnet, seven salemnma), with 1,277 metadata rows and none
+outside those scopes. Each of the three roots returned a real content-only
+hit at the unified root with exact REST and native MCP bytes. The active
+shared Tantivy separately reached 14 production bodies across the three
+roots; all eight hits in the latest batch opened exact provider versions.
+These scheduled folders are partial coverage; unscheduled
 Drive subtrees and broader Holdings inventory remain open. Native `virtualfs`
 is absent because the vendor source package imports a missing enterprise
 utility. Actual owner-browser visual acceptance remains outstanding.
