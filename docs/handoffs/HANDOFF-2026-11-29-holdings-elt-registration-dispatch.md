@@ -67,3 +67,17 @@ matched native file ID, immutable provider version, complete byte count and SHA-
 This completes the requested three-file batch, restart, and post-restart access acceptance.
 TASK-69's broader integrated acceptance still requires successful native mutations to
 reconcile into the catalog and index and propagate across both graphical applications.
+
+## Next bounded production coverage window
+
+TASK-69 reserved the next existing catalog and active Tantivy writer window for Lane A's
+TASK-66 measurement. Lane A is using one previously measured folder per approved root and
+will report up to three additional current UTF-8 versions per root, the measured format
+counts, and a private receipt before dispatch. The previous batch remains the baseline
+at snapshot 6, 1,012 indexed identities, and eight bodies.
+
+Live VPS inspection found the existing Go starter and proffer worker running with their
+Holdings operation and publication descriptors unset. The reservation is recorded in
+TASK-69 comment `1dbbc655`. It holds the slot idle for the exact verified set. TASK-69
+retains registration in the existing operational catalog, followed by Lane A's exclusive
+projection and verifier. No import, projection, provider write, or managed restart occurred.
