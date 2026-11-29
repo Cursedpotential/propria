@@ -18,7 +18,8 @@ fi
 for patch in \
     "$lane_dir/0001-drive-oauth-modes.patch" \
     "$lane_dir/0002-keep-registered-cloud-volumes.patch" \
-    "$lane_dir/0003-require-existing-daemon.patch"; do
+    "$lane_dir/0003-require-existing-daemon.patch" \
+    "$lane_dir/0004-native-cloud-browse.patch"; do
     if git apply --check "$patch"; then
         git apply "$patch"
     else
