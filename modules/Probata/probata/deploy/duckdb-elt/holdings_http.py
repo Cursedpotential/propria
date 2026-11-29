@@ -3,12 +3,14 @@
 import hmac
 import json
 import logging
+import posixpath
+import re
 from pathlib import Path
 from socket import timeout as SocketTimeout
 
 
 WORKBENCH_PREFIX = "/v1/holdings/"
-WORKBENCH_OPERATIONS = frozenset({"search", "browse", "read"})
+WORKBENCH_OPERATIONS = frozenset({"search", "browse", "read", "resolve"})
 GATEWAY_OPERATIONS = WORKBENCH_OPERATIONS | {"metadata", "copies", "history", "duplicates", "plan_migration"}
 GATEWAY_PREFIX = "/v1/holdings/gateway/"
 MAX_REQUEST_BYTES = 64 * 1024
@@ -65,6 +67,16 @@ def _search_request(body):
 def _catalog_request(operation, body):
     if operation == "search":
         return _search_request(body)
+    if operation == "resolve":
+        if (
+            set(body) != {"occurrence_id", "observation_id", "intent", "application"}
+            or any(not isinstance(body[key], str) or not 1 <= len(body[key]) <= 1024
+                   for key in ("occurrence_id", "observation_id"))
+            or body["intent"] not in ("manage_current", "read_recorded")
+            or body["application"] not in ("spacedrive", "filestash")
+        ):
+            raise ValueError("invalid resolver request")
+        return body
     if operation == "browse":
         if not {"provider", "account", "root"} <= body.keys() <= {"provider", "account", "root", "directory"}:
             raise ValueError("invalid browse fields")
@@ -112,6 +124,146 @@ def _root_grants(grants_file, subject):
     ):
         raise ValueError("invalid Holdings root grant")
     return frozenset(tuple(root) for root in roots)
+
+
+def _occurrence_reference(row):
+    reference = {key: row[key] for key in (
+        "occurrence_id", "observation_id", "provider", "account", "root", "native_id",
+    )}
+    reference["version"] = row["native_version"]
+    return reference
+
+
+def _binding_scope(item):
+    if not isinstance(item, dict) or any(
+        not isinstance(item.get(key), str) or not item[key]
+        for key in ("provider", "account", "root")
+    ):
+        raise ValueError("invalid binding scope")
+    return tuple(item[key] for key in ("provider", "account", "root"))
+
+
+def _path_parts(value):
+    if not isinstance(value, str) or "\\" in value or "\0" in value:
+        raise ValueError("invalid native path")
+    if value == "":
+        return []
+    parts = value.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise ValueError("invalid native path")
+    return parts
+
+
+def _navigation_candidate(row, application, bindings_file):
+    """Map a catalog locator through explicit bindings, without contacting a provider."""
+    if row["availability"] in ("deleted", "missing", "unavailable"):
+        return None, "occurrence_unavailable"
+    if not bindings_file:
+        return None, "missing_binding_config"
+    try:
+        config = json.loads(Path(bindings_file).read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or not config.keys() <= {"broker_config_path", "spacedrive"}:
+            raise ValueError("invalid resolver binding config")
+        broker_path = config.get("broker_config_path")
+        if not isinstance(broker_path, str) or not Path(broker_path).is_absolute():
+            raise ValueError("invalid provider binding path")
+        broker = json.loads(Path(broker_path).read_text(encoding="utf-8"))
+        if not isinstance(broker, dict) or not isinstance(broker.get("roots"), list):
+            raise ValueError("invalid provider root config")
+        scope = _binding_scope(row)
+        roots = [item for item in broker["roots"] if _binding_scope(item) == scope]
+        if not roots:
+            return None, "missing_root_binding"
+        if len(roots) != 1:
+            return None, "ambiguous_root_binding"
+        prefix, locator = roots[0].get("locator_prefix"), row.get("locator")
+        if not isinstance(prefix, str):
+            raise ValueError("invalid locator prefix")
+        if not isinstance(locator, str) or not locator:
+            return None, "missing_locator"
+        root_locator = prefix.rstrip("/")
+        if not prefix:
+            relative_locator = locator
+        elif locator == root_locator:
+            relative_locator = ""
+        elif locator.startswith(root_locator + "/"):
+            relative_locator = locator[len(root_locator) + 1:]
+        else:
+            return None, "locator_outside_root"
+        try:
+            relative_parts = _path_parts(relative_locator)
+        except ValueError:
+            return None, "invalid_locator"
+        relative_path = "/".join(relative_parts)
+        if application == "filestash":
+            unified = broker.get("unified")
+            if not isinstance(unified, dict) or not isinstance(unified.get("mounts"), list):
+                return None, "missing_filestash_mount"
+            mounts = unified["mounts"]
+            selected = [item for item in mounts if _binding_scope(item) == scope]
+            if not selected:
+                return None, "missing_filestash_mount"
+            if len(selected) != 1:
+                return None, "ambiguous_filestash_mount"
+            label = selected[0].get("label")
+            if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}", label):
+                raise ValueError("invalid Filestash mount label")
+            if sum(item.get("label") == label for item in mounts) != 1:
+                return None, "ambiguous_filestash_mount"
+            return {"application": application, "basis": "latest_catalog",
+                    "mount_label": label, "relative_path": relative_path}, None
+        bindings = config.get("spacedrive", [])
+        if not isinstance(bindings, list):
+            raise ValueError("invalid Spacedrive bindings")
+        selected = [item for item in bindings if _binding_scope(item) == scope]
+        if not selected:
+            return None, "missing_spacedrive_binding"
+        if len(selected) != 1:
+            return None, "ambiguous_spacedrive_binding"
+        binding = selected[0]
+        if set(binding) != {"provider", "account", "root", "service", "identifier", "path_prefix"}:
+            raise ValueError("invalid Spacedrive binding fields")
+        service, identifier, path_prefix = (binding[key] for key in ("service", "identifier", "path_prefix"))
+        if (service != {"b2": "s3", "gdrive": "gdrive"}.get(row["provider"])
+                or not isinstance(service, str)
+                or not isinstance(identifier, str) or not 1 <= len(identifier) <= 1024
+                or not isinstance(path_prefix, str)):
+            raise ValueError("invalid Spacedrive volume binding")
+        prefix_parts = _path_parts(path_prefix[:-1] if path_prefix.endswith("/") else path_prefix)
+        native_path = "/".join([*prefix_parts, *relative_parts])
+        cloud = {"service": service, "identifier": identifier, "path": native_path}
+        parent = {**cloud, "path": posixpath.dirname(native_path)}
+        return {"application": application, "basis": "latest_catalog",
+                "sd_path": {"Cloud": cloud}, "parent_sd_path": {"Cloud": parent}}, None
+    except (OSError, UnicodeError):
+        return None, "binding_config_unavailable"
+    except (ValueError, TypeError, KeyError):
+        return None, "invalid_binding_config"
+
+
+def resolve_occurrence(catalog, *, roots, occurrence_id, observation_id, intent, application, bindings_file=""):
+    """Resolve authorized catalog references; a navigation candidate is not provider verification."""
+    selected = catalog.metadata(occurrence_id, roots=roots, observation_id=observation_id)
+    recorded = intent == "read_recorded"
+    resolved = selected if recorded else catalog.metadata(occurrence_id, roots=roots)
+    response = {
+        "intent": intent, "application": application,
+        "requested_ref": _occurrence_reference(selected),
+        "resolved_ref": _occurrence_reference(resolved),
+        "locator": resolved["locator"], "availability": resolved["availability"],
+        "observed_at": resolved["observed_at"],
+        "resolution_basis": "recorded_observation" if recorded else "latest_catalog",
+        "provider_verified": False, "navigation_candidate": None, "read_ref": None,
+        "unavailable_reason": None,
+    }
+    if recorded:
+        # This is an exact reference, not a claim that a provider can still serve its bytes.
+        response["read_ref"] = {key: selected[key] for key in ("occurrence_id", "observation_id")}
+    else:
+        response["navigation_candidate"], response["unavailable_reason"] = _navigation_candidate(
+            resolved, application, bindings_file,
+        )
+    return response
 
 
 def serve_holdings(handler, *, operation, token_file, grants_file, lookup, gateway_subject=None):
