@@ -294,3 +294,48 @@ and checks separately.
 | Workflow Mail | Absent | Previously reviewed vendor archive returned HTTP 404. |
 
 [Vendor plugin catalog](https://www.filestash.app/docs/plugin/) · [Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html)
+
+
+## Next measured production content coverage
+
+The existing Filestash app on ovh-app used the same single image and a single SQLite worker. A metadata-only
+DAV pass selected seven exact directories for 35 additional eligible text files, totaling 629,050 source
+bytes. The follow-up B2 pass covered branches adjoining the two previously verified B2 files. The broader
+sample passes overlap some folders, so their counts are not additive. Three initial B2 listings failed.
+Drive samplers encountered small Office/PDF files outside this plain-text batch. Eligibility remains
+`txt`, `md`, `org`, `json`, or `csv` below 256 KiB.
+
+| Source | Newly scheduled exact directories | Direct file observations in those directories | New eligible bodies | Cumulative eligible bodies |
+| --- | ---: | ---: | ---: | ---: |
+| B2 Holdings | 1 | 19 | 15 | 17 |
+| Google Drive salemnet | 5 | 90 | 16 | 112 |
+| Google Drive salemnma | 1 | 465 | 4 | 7 |
+| Total | 7 | 574 | 35 | 136 |
+
+Both before and after the persistence restart, all 136 eligible files contained a nonempty SQLite body.
+The index contained 1,231 metadata rows and zero paths outside the scheduled folders. The one worker
+used the vendor ten-second cycle. To verify the new coverage, the VPS test queried the unified Filestash
+root with a word from inside a newly indexed file on each source. Each search returned the intended
+path even though the word did not match its filename. Filename search also returned the same files.
+Authenticated REST and Filestash's native MCP reproduced the exact source bytes for all three samples.
+Native MCP initialize and tools/list returned nine tools. The canonical anonymous request redirected
+to Logto with HTTP 302. The post-restart test completed without scheduling any folders.
+
+Both managed Coolify restarts returned HTTP 200. The final running container started at
+`2026-11-29T06:24:49.494560118Z` on image
+`sha256:06fefccf09b1e5ac19827f9d45d8b33f9d0c4804c5272d6438455dd40deec43b`.
+Available host memory was 3,879 to 3,854 MiB across the indexing and initial checks, with
+22,796 MiB free disk at the end. The reload and read tests saw 3,857 to 3,869 MiB available.
+The restart and test did not change the software image, providers, or grants.
+
+The counts describe only scheduled folders. A fresh Lane A census found 1,009 DuckLake snapshot 5
+observations and 1,009 matching shared Tantivy records. Its only two body-bearing documents were
+fixture READMEs. The production catalog and index counts were 2 for B2, 102 for salemnet, and
+7 for salemnma, with zero production bodies. This bounded historical migration and production sample
+cannot supply the live provider estate denominator. A larger body rollout needs measured current
+metadata and additional parser coverage for formats such as Office and PDF.
+
+For the search-scope rollback, restore the previous search settings from the server's protected
+`config.before-next-coverage-20261129T062024125738Z.json` and restart the same app through Coolify.
+The staged plan receipt is `fts-next-coverage-active-20261129T062024125738Z.json`. The scoped
+search expansion leaves TASK-68 and TASK-69 acceptance open.
