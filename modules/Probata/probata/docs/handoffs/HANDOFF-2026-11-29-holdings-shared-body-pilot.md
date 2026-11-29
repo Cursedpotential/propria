@@ -4,7 +4,7 @@
 - **PIVOTED** — Shared Holdings search uses the existing DuckLake catalog and active Tantivy generation. Filestash also has its own bounded native SQLite coverage.
 - **RULINGS** — Lane A owns shared production extraction and projection under reopened TASK-66. The TASK-69 coordinator controls the existing shared writer slot and runtime release. The first run uses only the three already registered owner-scoped current provider observations.
 - **UNCOMMITTED** — The run used the existing deployed binaries and current catalog. The exact-version reader byte hash matched canonical `ca97a507f5b3273cb2d2cac5e5a91cb1c6b9c7cd`. This handoff is the only file added for the run.
-- **BLOCKED ON OWNER** — No owner input remains for the two bounded batches. Broader recursive inventory and extraction are separate work.
+- **BLOCKED ON OWNER** — No owner input remains for the completed bounded batches. Provider-wide inventory and extraction are still open.
 
 ## Live VPS receipt
 
@@ -41,3 +41,19 @@ TASK-69 restarted the managed ELT once through Coolify job `gl5tt8pxke4qcko70w8o
 | `salemnma` | 1 | 3,048 bytes, matched | 404 | 403 | 401 |
 
 Independent post-restart Tantivy inspection found 1,012 documents, 1,012 distinct exact identities, and eight stored bodies. Search and direct index readback observed the same persisted generation `61dcb32b700590fc9318e3bc5ad97934026b6e9b6624685fff84f70187811d97`. The next-file-per-root acceptance passed. Full recursive provider coverage and provider-wide body extraction remain open. [TASK-66](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-66) · [TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69)
+
+## Expanded measured production batch
+
+Read-only run `task66-measured-next-20261129T075850379048Z-1406` reused one previously measured direct folder per approved root. It classified live direct entries and examined four previously scheduled candidates per root. One candidate per root was already registered. One `salemnma` candidate was stale. Eight current versions passed exact native lookup, whole-byte SHA-256 and strict UTF-8 extraction. No eligible extraction failed.
+
+| Root | Live direct files | Text files within the single-read limit | Added and verified | Shared production bodies now |
+| --- | ---: | ---: | ---: | ---: |
+| `salem-data` | 19 | 14 | 3 | 5 |
+| `salemnet` | 63 | 8 | 3 | 5 |
+| `salemnma` | 498 | 5 | 2 | 4 |
+
+Text eligibility for this batch used the existing complete exact-read path for nonempty `txt`, `md`, `org`, `json` and `csv` files up to 64 KiB. B2 had five other text files outside that check. `salemnet` had two text files outside the check, three Office files, 12 PDFs, two media files, 21 archives and 15 other files. `salemnma` had 476 media files, one archive and 16 other files. Those categories were counted from metadata. Their bodies were outside the extraction scope. The selected folders' child trees remain outside the measured denominator.
+
+Registration `task69-measured3-register-20261129T080233520438Z` committed the eight observations through the existing writer. DuckLake advanced from snapshot 6 to 7, all 1,012 prior rows matched, and replay matched eight and inserted zero. Projection `task66-next-body-publish-20261129T080306546014Z-1525` wrote eight bodies, replay wrote zero, and all prior index identities and body hashes were preserved. The existing ELT remained in service and Lane A released the exclusive index slot after the readback.
+
+All eight owner body-only hits opened their exact Workbench provider version and matched complete SHA-256 across 50,285 source bytes. Each returned 404 for the fixture exact read, 403 for authenticated ungranted search and read, and 401 for anonymous search and read. A fresh process reopened generation `ebe1d386a0f6b155fea54bf198ac0d0ceaaa4152c256bfc1aeab18ab3d23fbdf` with 1,020 distinct index documents and 16 bodies, including 14 production bodies and two retained fixtures. This measurement covers three direct folders. Full-provider inventory and body coverage remain open.
