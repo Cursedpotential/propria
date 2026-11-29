@@ -741,3 +741,28 @@ open. The existing unified owner tree continues through the writable broker.
 No rollback was needed. Image rollback uses the retained
 `propria-filestash:8a85e85b-plugins-06fefccf09b1` tag on the same Coolify
 service. The protected backup provides independent search-flag rollback.
+
+### Existing owner tree preflight for the two local folders
+
+The owner approved read/write access to Desktop and Exchange. Lane C reported a
+disposable write, read and cleanup on the Desktop share under the broker's
+specific service identity. The currently running broker on ovh-files, at
+`877d7476c`, has its existing cloud read and write DAV listeners and zero
+local root mounts. The Desktop check establishes access to that share before
+application integration.
+
+An authenticated VPS check against the live Filestash image `f68540921d03`
+returned the three named cloud roots, HTTP 303 for the owner Proxy callback,
+HTTP 401 for missing or ungranted claims, HTTP 302 for anonymous requests at
+the canonical hostname, and HTTP 403 for the storage session on the admin API.
+Content search remains enabled. The authenticated backend inventory registers
+local, WebDAV, Backblaze and Drive. Native `virtualfs` is absent.
+
+Lane C owns the local adapter and mounts. Lane D owns the existing Filestash
+image, owner preset and end-to-end release. The present writer registry ties
+its configured mount tuples to a subset of the read registry. The final
+contract must keep both approved local roots specific to the intended owner
+paths. When the reviewed broker contract is supplied, verify that both local
+folders appear in the current single owner tree and that owner file management
+works through the browser and native MCP. Repeat the cloud and denial checks
+on the resulting managed release. This preflight changed no running service.
