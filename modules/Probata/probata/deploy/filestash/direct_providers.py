@@ -4,7 +4,7 @@ import base64
 import json
 import re
 from threading import Lock
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
@@ -77,6 +77,19 @@ class B2Root:
             raise AccessError("stale_version")
         return open_b2_version(self.download_url, self.token, occurrence.version, locator, byte_range)
 
+    def current(self, locator):
+        if not locator.startswith(self.prefix):
+            raise AccessError("not_found")
+        args = {"bucketId": self.bucket, "prefix": locator, "startFileName": locator, "maxFileCount": 1}
+        page = _json(f"{self.api_url}/b2api/v4/b2_list_file_names", self.token, args)
+        files = page.get("files", [])
+        if not files or files[0].get("fileName") != locator or files[0].get("action") != "upload":
+            raise AccessError("not_found")
+        current = files[0]
+        if current.get("bucketId") != self.bucket or not current.get("fileId"):
+            raise AccessError("unavailable")
+        return {"native_id": current["fileId"], "version": current["fileId"], "locator": locator}
+
 
 class DriveRoot:
     def __init__(self, secret, folder_id):
@@ -143,9 +156,75 @@ class DriveRoot:
         ]
 
     def open(self, occurrence, path, byte_range):
-        file = self._match(self._resolve(path[:-1]), path[-1])
-        if file["id"] != occurrence.native_id or file.get("headRevisionId") != occurrence.version:
+        file = self.current(occurrence.native_id)
+        if file["relative_path"] != list(path) or file["version"] != occurrence.version:
             raise AccessError("stale_version")
-        if not file.get("capabilities", {}).get("canDownload"):
-            raise AccessError("forbidden")
-        return open_drive_revision(self._access_token(), occurrence.native_id, occurrence.version, byte_range)
+        media = open_drive_revision(self._access_token(), occurrence.native_id, occurrence.version, byte_range)
+        try:
+            if self.current(occurrence.native_id) != file:
+                raise AccessError("stale_version")
+        except Exception:
+            media.body.close()
+            raise
+        return media
+
+    def current(self, native_id):
+        token = self._access_token()
+        fields = "id,name,mimeType,parents,trashed,headRevisionId,capabilities(canDownload)"
+
+        def metadata(file_id):
+            query = urlencode({"fields": fields, "supportsAllDrives": "true"})
+            return _json(f"{DRIVE_API}/{quote(file_id, safe='')}?{query}", f"Bearer {token}")
+
+        root_id = self.folder_id
+        if root_id == "root":
+            root_id = metadata("root").get("id")
+        if not isinstance(root_id, str) or not DRIVE_FOLDER_ID.fullmatch(root_id):
+            raise AccessError("unavailable")
+        row = metadata(native_id)
+        if row.get("id") != native_id or row.get("trashed"):
+            raise AccessError("not_found")
+        if row.get("mimeType", "").startswith("application/vnd.google-apps."):
+            raise AccessError("not_found")
+        if not row.get("headRevisionId") or not row.get("capabilities", {}).get("canDownload"):
+            raise AccessError("unavailable")
+        original = row
+        names = []
+        visited = set()
+        ancestry = []
+        while row.get("id") != root_id:
+            current_id = row.get("id")
+            name = row.get("name")
+            parents = row.get("parents", [])
+            if (
+                not isinstance(current_id, str) or current_id in visited or len(visited) >= 32
+                or not isinstance(name, str) or not name or name in (".", "..")
+                or any(char in name for char in "/\\\0")
+                or not isinstance(parents, list) or len(parents) != 1
+                or not isinstance(parents[0], str) or not DRIVE_FOLDER_ID.fullmatch(parents[0])
+            ):
+                raise AccessError("not_found")
+            visited.add(current_id)
+            names.append(name)
+            parent_id = parents[0]
+            ancestry.append((row, parent_id))
+            if parent_id == root_id:
+                break
+            row = metadata(parent_id)
+            if row.get("id") != parent_id or row.get("trashed") or row.get("mimeType") != DRIVE_FOLDER:
+                raise AccessError("not_found")
+        if not names:
+            raise AccessError("not_found")
+        anchor = metadata(root_id)
+        if anchor.get("id") != root_id or anchor.get("trashed") or anchor.get("mimeType") != DRIVE_FOLDER:
+            raise AccessError("not_found")
+        for snapshot, parent_id in reversed(ancestry):
+            final = metadata(snapshot["id"])
+            if any(final.get(field) != snapshot.get(field) for field in (
+                "id", "name", "parents", "trashed", "mimeType", "headRevisionId",
+            )):
+                raise AccessError("unavailable")
+            if self._match(parent_id, snapshot["name"])["id"] != snapshot["id"]:
+                raise AccessError("ambiguous_identity")
+        return {"native_id": native_id, "version": original["headRevisionId"],
+                "relative_path": list(reversed(names))}

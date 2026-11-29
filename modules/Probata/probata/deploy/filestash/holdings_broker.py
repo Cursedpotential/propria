@@ -76,6 +76,34 @@ class ProviderBroker:
         directory = _segments(payload.get("directory", []))
         return {"entries": self._provider(root).list(directory)}
 
+    def resolve_current(self, payload):
+        ref = payload.get("occurrence")
+        if not isinstance(ref, dict):
+            raise ValueError("Invalid occurrence reference")
+        root = _root(ref)
+        binding = self.bindings.get(root)
+        if binding is None:
+            raise AccessError("not_found")
+        native_id, version, locator = (ref.get(key) for key in ("native_id", "version", "locator"))
+        if any(not isinstance(value, str) or not NATIVE_ID.fullmatch(value) for value in (native_id, version)):
+            raise AccessError("ambiguous_identity")
+        prefix = binding["locator_prefix"]
+        if not isinstance(locator, str) or not locator.startswith(prefix):
+            raise AccessError("not_found")
+        _segments(locator.removeprefix(prefix).split("/"))
+        provider = self._provider(root)
+        if root.provider == "b2":
+            if native_id != version:
+                raise AccessError("stale_version")
+            current = provider.current(locator)
+        else:
+            current = provider.current(native_id)
+            current["locator"] = prefix + "/".join(_segments(current.pop("relative_path")))
+        current["state"] = "current" if (current["native_id"], current["version"], current["locator"]) == (
+            native_id, version, locator,
+        ) else "changed"
+        return current
+
     def read(self, payload):
         ref = payload.get("occurrence")
         if not isinstance(ref, dict):
@@ -135,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
         if not hmac.compare_digest(provided.encode(), self.server.authorization):
             self._json(401, {"code": "auth_required"})
             return
-        if self.path not in ("/browse", "/read"):
+        if self.path not in ("/browse", "/read", "/resolve-current"):
             self._json(404, {"code": "not_found"})
             return
         try:
@@ -147,6 +175,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid request body")
             if self.path == "/browse":
                 self._json(200, self.server.broker.listing(payload))
+                return
+            if self.path == "/resolve-current":
+                self._json(200, self.server.broker.resolve_current(payload))
                 return
             version, content_range, body = self.server.broker.read(payload)
             verification = (
