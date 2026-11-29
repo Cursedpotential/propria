@@ -432,3 +432,40 @@ Workbench and gateway readback as recorded in `95bec71e3`. The Filestash scoped 
 is still 152 and the whole-provider count remains unmeasured.
 
 [Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html) · [Go template semantics](https://pkg.go.dev/text/template) · [Vendor enterprise archive](https://downloads.filestash.app/upload/enterprise.tar.gz)
+
+## Owner VFS archive build attempt
+
+The owner-supplied `plg_backend_virtualfs (1).zip` was independently matched to SHA-256
+`4d2237bc7e2a8405776dfd82171a269b146df43a24054e53ea88f0eb327a0bfe`. Its 12 files were
+extracted unchanged into an isolated VPS build context. The exact canonical `Dockerfile.fts`
+from `ad1550218` pinned Filestash at `8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551`.
+The trial added the VFS Go plugin to that recipe's source imports and ran its package
+compile before the full app build. `Wrap`, `WithAuditUser`, `WithDenylist` and
+`WithAllowlist` were preserved and verified before compilation.
+
+Both builds exited 1 at `server/plugin/plg_backend_virtualfs/index.go:16:2`.
+With read-only Go module resolution the compiler could not find the enterprise utilities
+package. With public module resolution enabled, the same import failed and the Go proxy
+returned HTTP 404. Independent public proxy checks returned 404 for both the enterprise
+module and the utilities subpackage. GitHub returned HTTP 200 for a baseline source path at
+the exact pin and HTTP 404 for the imported enterprise utilities path at the same pin.
+The package-local VFS helper file is included in the ZIP. The compiled import is
+`github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils`.
+
+The official public enterprise archive was audited separately. Archive SHA-256
+`9a8024d98302c37ffc76d6f34465ab60bee688550ac83192ae258b4dca696c6b` contains a
+92,137,584-byte x86-64 Filestash executable with member timestamp
+`2026-01-05T10:30:30Z`. Static inspection found VFS, its four utility wrappers and
+native MCP. The Go metadata reports Go 1.24.1 and provides no Filestash VCS revision.
+Static checks did not find markers for the requested SQLite FTS, Favourite, DOCXJS,
+CodeMirror, S3 or NFS gateway components in this executable. The archive contains
+the built executable and service/install materials. It provides no source package to
+link into the pinned Go build. A compatible vendor source bundle or a supported
+one-image artifact with the requested plugin manifest remains the native VFS dependency.
+
+Both builds used the build target with cache-only output. The vendor binary was inspected
+as data. Live VPS readback confirmed the same serving image and startup timestamp,
+the authenticated three-root tree HTTP 200, and `/about` and `/api/backend` HTTP 200
+with native VFS absent. TASK-68 remains open on this gate.
+
+[Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html) · [Official enterprise reference archive](https://downloads.filestash.app/upload/enterprise.tar.gz)
