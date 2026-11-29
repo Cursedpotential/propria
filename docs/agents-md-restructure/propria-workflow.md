@@ -1,43 +1,29 @@
-# Propria — Workflow & Collaboration Rules (imported from root AGENTS.md)
+# Propria — workflow and collaboration
 
-## Receipts & Logs
+Use the [engineering standards](../specifications/standards/engineering.md) and [PRP-004](../specifications/PRP-004_Engineering_and_Agent_Operations.md) for governing requirements. This is a scoped delivery guide, not a separate rule authority.
 
-- Receipts, exports, hash ledgers and evidence lists live inside the owning repo (`docs/receipts/`, payloads gitignored), never in a workspace-root scratch folder.
-- Record a change in ONE place — the owning repo's log (`docs/LOG.md` for Consignatio; open items in `docs/URGENT-TODO.md`, finished ones in `docs/COMPLETED-TODO.md`). Never fan the same fact out across a README, a memory note, a handoff and the log; handoffs summarize and hold no facts.
-- A handoff the owner asks for is written to a file (the owning repo's handoff folder) in the same turn, not only into chat.
+## Receipts and continuation
 
-## Bug Fixes
+Keep source-scoped receipts, export manifests and evidence lists in the owning repository's documented receipt path; private payloads and credentials stay outside Git. Record the full result once, then link it from the existing task, memory and handoff. For Consignatio, use its existing `docs/LOG.md`, `docs/URGENT-TODO.md` and `docs/COMPLETED-TODO.md` where applicable. Do not scatter conflicting copies of the same status.
 
-- Fix known bugs in apps we wrote instead of working around them. If a permission block stops the apply, package the fix (patch file + proof on a throwaway instance of the same engine version), name the blocker in the reply, and never route the blocked action to a peer session.
+Write an owner-requested handoff to the owning handoff folder in the same turn. It cites durable receipts and carries enough evidence and remaining work to resume. Follow the [handoff convention](../handoffs/HANDOFF-CONVENTION.md).
 
-## Design Choices
+## Fixes and choices
 
-- When two designs are both viable, cheap and reversible, build both as selectable options or settings instead of asking the owner to pick one; architecture, library and product-shape choices still go to him as lettered options with a default.
+Fix the underlying implementation. If authorization or an environment blocks a change, preserve the scoped patch and evidence obtained in the approved environment, name the blocker, and continue unaffected work. Do not route a blocked operation through another session or create a parallel test instance.
 
-## Transcripts
+When two in-scope designs are both viable, inexpensive and reversible, support them as selectable options within the same approved implementation where practical; do not create competing applications or stores. The owner explicitly wants complementary parsing and processing engines integrated according to their strengths; follow the [Intake contract](../../modules/Consignatio/Intake/docs/contracts/platform-interfaces.md#source-fidelity-and-complementary-processors). This does not authorize building multiple applications, schemas or workflows. Bring genuinely unresolved architecture, library, product or domain choices to the owner as concise lettered alternatives with a recommended default. A pending review does not stop unrelated authorized work.
 
-- Any transcript the owner shares from another service/model/platform is saved verbatim into the owning project's `docs/transcripts/<date>-<service>-<topic>.md` with provenance front matter and tags before it is used, so it is findable and Docstore-indexed.
+## Sources and coordination
 
-## Subagent Summaries
+Preserve owner messages and shared transcripts verbatim with source, date and provenance through the authorized project record before relying on them. For material approved for that repository, use its `docs/transcripts/<date>-<service>-<topic>.md` convention with provenance front matter and tags; never commit credentials or private corpus content. Docstore publication remains governed by PRP-004 §8. Saving a transcript does not authorize indexing or changing retrieval flags.
 
-- Never trust a subagent's summary of the owner's words: read the source message before acting on it or writing it down.
+Read the original owner message before relying on a subagent's account of it. Search current Engram/Stele context, relevant repository source and the available original logs before claiming that something was decided, never evaluated or completed. Docstore and other retrieval results are discovery leads; verify the original file/revision and later corrections.
 
-## Review Gates
+## Scope and transfers
 
-- A review-gated item never blocks unrelated queued work: keep every other task moving while one waits on the owner.
+State which component, lifecycle stage and verified environment a claim covers. Use [PRP-002](../specifications/PRP-002_System_Architecture.md) and [PRP-003](../specifications/PRP-003_Data_Knowledge_and_Storage.md) for current ownership, and [DEAD-PIVOTED](../DEAD-PIVOTED.md) for retirement status. Target architecture, source presence, test results and deployed acceptance are distinct claims.
 
-## Search Before Claiming
+Before an authorized transfer, perform a dry run or equivalent scope check. Identify source, destination, exact selection, count/size where available, version and collision behavior, and material cost. Never run a broad or recursive transfer that can sweep in unintended data. Existing authorization covers its exact scope, including approved code synchronization or Studio placement; obtain authorization when that exact scope is not already covered. Expanded scope, destructive disposition or a materially different cost needs the applicable owner decision. Do not infer deletion from deduplication, copy, indexing or a documentation change.
 
-- Before claiming "alternatives already known" or "never evaluated", search first and cite the record: Propria Docstore, auto-memory, session logs, Codex rollouts, CNF, and the repo with ripgrep.
-
-## Module Facts
-
-- A module fact is not a platform fact: say which module a claim covers (SurrealDB is Intake's filesystem graph; Neo4j, Postgres, Weaviate and DuckDB serve other parts of Propria).
-
-## Data Transfers
-
-- Before ANY data-moving command (rclone copy/move/sync, bulk up/downloads, R2/cloud ops), DRY-RUN or scope-check FIRST and state exactly what will move: object count, size, source→dest, and the transaction/$ implication. Get sign-off. NEVER run a broad/recursive transfer that can sweep in unintended data.
-
-## Contradiction Sweeps
-
-- When docs/config/code disagree: arbitrate from session logs — the NEWEST owner-approved statement wins (owner corrections > newer docs/ADRs > older docs > code comments); resolve mechanically-clear cases autonomously citing the winning source, escalate only log-silent conflicts.
+When sources conflict, follow the latest applicable explicit owner decision and the current governing specifications. A newer observation or commit does not by itself supersede an owner decision. Resolve mechanically clear conflicts with source references; record genuine unresolved conflicts in TASK-11 and keep unaffected work moving.

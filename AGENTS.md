@@ -77,7 +77,7 @@ Check `docs/DEAD-PIVOTED.md` before using any legacy system name. Do not resurre
 | Module | Path | Owns |
 |--------|------|------|
 | Probata | `modules/Probata/probata/` | Source processing, context and reviewed Analysis; Evidence design deferred |
-| Consignatio | `modules/Consignatio/` | Vault, Intake filesystem organizer |
+| Consignatio | `modules/Consignatio/` | Vault, Studio adoption/placement, retained Intake processing, native readers and workspace interfaces |
 | Vestigia | `modules/vestigia-geodata_processor/` | Location data, geo analysis |
 | Legal-desktop | `modules/Legal-desktop/` | Advocatio, AI Legal Team |
 | Family-court | `modules/family-court/` | FL-MCP workbench |
