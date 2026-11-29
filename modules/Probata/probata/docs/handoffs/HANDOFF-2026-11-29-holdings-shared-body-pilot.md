@@ -111,3 +111,20 @@ TASK-69 ran the existing dedicated catalog writer. The decoded readback and exac
 | `salemnma` | 2 | 80,281 | Image OCR and additional-folder text |
 
 Projection and live acceptance `task66-mixed-format-project-20261129T103230905615Z` added nine bodies and verified zero projection changes on exact replay. The prior index identities and body hashes matched. Every owner Workbench body-only hit opened the complete original from its pinned provider ID and revision. Each range and the reassembled source SHA-256 matched across 1,248,063 original bytes. Authenticated ungranted search and read returned 403, anonymous search and read returned 401, and fixture exact reads returned 404 for all nine. An independent fresh index reader matched generation `ed7188bc356afc0d1124618580b060bc24bdaa7940607800b9145eed8652a798`, with 1,052 distinct documents and 48 bodies, including 46 production and two fixtures. Production body totals are 19 `salem-data`, 18 `salemnet`, and nine `salemnma`. The ELT remained in service and the writer slot was released.
+
+## Recovered HTML and the next cross-root batch
+
+The initial full-file check `task66-exact-html-diagnosis-20261129T104612712981Z` verified the pinned originals for all five Salemnet HTML files. All five failed strict UTF-8 beyond the previously checked prefix. The repair run `task66-exact-html-repair-20261129T104856310419Z` reused the UTF-8 replacement behavior in `server/tools/extractors/html_text/_common.py` and lxml visible-text parsing from the existing devbox. Across 113,884 original bytes, the decoder found ten invalid bytes. The five visible bodies contained zero replacement characters. The protected receipt recorded each immutable source version, full original SHA-256 and size, decoder, separate extracted body SHA-256 and source coordinates.
+
+Protected packet `task66-census-mixed-preflight-20261129T105102278753Z` sealed the five HTML and seven further production versions discovered by the native census. All twelve were current and unregistered at preflight. Five additional B2 PDF-named entries failed the PDF signature check, five image candidates failed the supported dimensions or encoding check, and three B2 versions no longer matched provider current metadata. Three Salemnma text candidates were already registered. The writer received only the twelve accepted versions.
+
+| Root | Body-only hits and exact opens | Full source bytes | Extracted formats |
+| --- | ---: | ---: | --- |
+| `salem-data` | 1 | 46 | Plain text |
+| `salemnet` | 9 | 309,814 | Five HTML, DOCX, image OCR, PDF and plain text |
+| `salemnma` | 2 | 17,750 | Image OCR and plain text |
+| **Total** | **12** | **327,610** | |
+
+TASK-69 ran the existing catalog writer in `task69-html-census-register-20261129T105340552917Z`. DuckLake advanced from snapshot 11 to 12. It inserted twelve observations, preserved all 1,052 prior rows, and matched all twelve on replay with zero inserts. Lane A added twelve bodies using the existing exclusive Tantivy projection in `task66-census-html-project-20261129T105607885710Z`. The replay wrote zero and all prior indexed identities and body hashes matched.
+
+The first acceptance invocation used a search page size of 200, above the deployed HTTP maximum of 100. Read-only rerun `task66-census-html-live-verify-20261129T105746176170Z` used 100 and rehashed every stored body against its protected receipt. The owner gateway and the named Workbench backend found all twelve using body-only search. All twelve Workbench hit references returned their exact original ranges and matched the complete sealed SHA-256. Fixture search omitted every result and fixture exact reads returned 404. Authenticated ungranted search and read returned 403, and anonymous search and read returned 401. The fresh index check matched generation `fc3ac951f586e077b79def75a2025f3aced7dfdf4bf4bb0ebac2f065cccb4331` with 1,064 distinct documents and 60 bodies, including two fixture bodies. The 58 production bodies are 20 on Salem-data, 27 on Salemnet, and 11 on Salemnma. The ELT stayed online and the exclusive slot was released.
