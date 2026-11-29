@@ -32,8 +32,13 @@ then started and repeated those checks. Lane D's receipt is `253a202f2`.
 Independent live registry readback confirmed the corrected image includes
 Backblaze, Google Drive, Git, IPFS, local, NFS, NFSv4, PostgreSQL, S3,
 Samba, Syncthing and WebDAV, plus SQLite FTS, OIDC, Proxy, Favourite and
-native MCP. DOCX and Office runtime viewers are registered. Native SQLite
-FTS has not yet passed an active body-search test. Native `virtualfs`
+native MCP. DOCX and Office runtime viewers are registered. Lane D later
+deployed the expanded native SQLite release, image `06fefccf09b1`, and
+reports after restart 101 of 101 scheduled file bodies ready, with 657
+metadata rows and none outside the scheduled scopes. Each of the three roots
+returned a real content-only hit at the unified root with exact REST and
+native MCP bytes. These scheduled folders are partial coverage; unscheduled
+Drive subtrees and broader Holdings inventory remain open. Native `virtualfs`
 is absent because the vendor source package imports a missing enterprise
 utility. Actual owner-browser visual acceptance remains outstanding.
 
@@ -61,6 +66,8 @@ The pinned connector explicitly rejects `Mv` and disables move/rename; it expose
 The source-only candidate `deploy/filestash/patches/backblaze-b2-v4-scoped-auth.patch` has SHA-256 `3039f162497360821b0b42b059a56e50b9fbee33874e01189110551e666578cf` and was published in `58d2465a9`. It passed forward/reverse application checks against the exact upstream pin and compiled in the existing VPS devbox with Go 1.26.0. A fresh isolated process used the existing authorized read-only B2 identity: v4 scope readback showed only `listFiles` and `readFiles` on the intended bucket, connector root contained that one bucket, and its listing returned three entries. The connector read an existing 46-byte file; an independent exact native file-ID download matched all bytes and SHA-256. No provider writes or production service changes occurred. This bounded live read does not establish production readiness. The inherited native backend ignores some input stream and seek errors during save; its deletion selects by prefix and pages incompletely; its listing omits pagination; and its session cache must be verified across expiry/restart. Do not activate a writable native Backblaze preset until those issues and move semantics are resolved and real operations pass.
 
 The source-only follow-on `deploy/filestash/patches/backblaze-b2-pagination-save.patch` (SHA-256 `59ef079f6ebd597c84c4651f8b37c18c13d66193f03a9d3cd5828d6f22b76485`) applies after the auth patch. It follows Backblaze listing cursors and handles upload input, encoding and rewind errors. The patch applied forward and reverse and compiled with Go 1.26 on the VPS; independent source review found no pagination or revised upload-handling blocker. In a fresh read-only provider check, Backblaze returned three entries on the first page and 11 on the continuation. The connector returned all 14 in provider order with matching names, types, sizes and timestamps. A separate forced-smaller-page attempt timed out; the default pagination proof succeeded. Upload fixes have not been exercised with a real write, and neither patch is deployed. Session expiry/restart, exact delete and move semantics remain open.
+
+Independent session source review found the pinned backend deletes its password from the same parameter map before Filestash serializes it into the encrypted session, while its provider cache expires after five minutes. A warm native read does not prove the existing browser session can reauthorize after cache expiry or process restart. Retaining the provider key in the browser-held encrypted session would change the current server-held-key boundary. No new credential-resolution design has been approved or implemented; coordinate with the image and shared-integration owners, then prove cold-session renewal and invalid/revoked reference denial before deployment.
 
 TASK-68 is active again. The owner requested the local disk and shared drives
 available through OpenList and explicitly asked to install Filestash's SQLite
