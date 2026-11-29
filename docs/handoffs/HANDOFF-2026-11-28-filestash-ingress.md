@@ -206,6 +206,11 @@ After a Coolify restart, the body-only request matched on its first attempt befo
 persisted row count and exact open matched again. On that final image, browser API and native MCP separately
 passed create, edit, read, rename, delete and cleanup for all three actual provider roots.
 
+For an existing DOCX in the salemnet Drive, the authenticated viewer page and file source both returned HTTP 200.
+The viewer page carried `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`. The source size matched the live listing. Both runtime viewer
+packages appeared in `/about`. Owner-browser visual rendering remains pending.
+
 To disable scoped body discovery while preserving the current writer preset, restore only the previous search
 settings from `config.before-scoped-fts-20261129T052436905022Z.json` in the protected Filestash config backup
 directory and restart the existing app. To roll back the image, restore the saved source from
