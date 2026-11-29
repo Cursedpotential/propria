@@ -78,7 +78,30 @@ drawn from the four ledgers (IDs in brackets):
 6. Not "junk". The scrambled folder is a corrupted, unusable folder, tracked as such in the catalog.
    Be specific; he has no junk right now.
 
-Conflicts 7–14 are still open.
+**Answered 2026-11-29 12:09 EST (conflicts 7–14; verbatim in the same Engram conversation; the
+lines below are Claude's reading):**
+
+7. Neural chunking for AI chats stands. He had already said so three times; the Probata
+   `AGENTS.md` "not the general default" line is wrong and is to be corrected.
+8. AI chats do not get the metadata step. They are not attached to a person, a device or a
+   discovery time; all context comes out of the conversation itself. PRP-002 §8 and the Brain
+   publication contract are to be corrected.
+9. Not answerable as asked: the item did not say whether it meant messaging or AI chat. For AI
+   chats he restated the process: split semantically, feed to the Brain so the right domain packs
+   pick it up. Look up AN-056's source before raising it again.
+10. Created works are not immutable. They are made by us, never evidence, and must be correctable.
+    The specs' immutable created-work revisions are to be corrected.
+11. Not answerable as asked (unclear question). Look up AN-011's source; do not re-ask without it.
+12. Intermediate intelligence means the work products derived across the whole extraction and
+    analysis process. They are not cleanly divided: some need parts from Brain extraction and from
+    messaging analysis, and are not finished until legal analysis. The specs have a boundary and
+    definitions problem here. He wants to discuss this further; do not settle it without him.
+13. Keep it simple: the fewest blockers possible. The tailnet is the boundary; the authenticated
+    worker boundary in the Studio contract is over-built.
+14. Not answerable as asked (he did not recognise "Context_Files stop"). Look up WB-663's source.
+
+Lesson for the next session: items 9, 11 and 14 were put to him without their source. Look the
+source up first; ask only with the quote, the date and which data it concerns.
 
 Also unanswered: which Codex mistake he caught (he chose not to say).
 
