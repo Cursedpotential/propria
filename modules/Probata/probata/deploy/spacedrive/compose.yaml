@@ -1,5 +1,5 @@
 x-runtime: &runtime
-  image: ${SPACEDRIVE_IMAGE:?set the verified Spacedrive runtime image}
+  image: ${SPACEDRIVE_IMAGE:?set the shared Spacedrive release image tag}
   user: "${SPACEDRIVE_UID:?set the state owner UID}:${SPACEDRIVE_GID:?set the state owner GID}"
   restart: unless-stopped
   init: true
@@ -11,6 +11,12 @@ x-runtime: &runtime
 services:
   spacedrive-daemon:
     <<: *runtime
+    pull_policy: build
+    build:
+      context: ${SPACEDRIVE_ARTIFACT_CONTEXT:?set the absolute host artifact directory}
+      dockerfile: Dockerfile.runtime
+      args:
+        SPACEDRIVE_RUNTIME_BASE: ${SPACEDRIVE_RUNTIME_BASE:?set the pinned ABI-compatible base image}
     command: [daemon]
     environment:
       DATA_DIR: /var/lib/spacedrive
@@ -36,6 +42,7 @@ services:
 
   spacedrive-server:
     <<: *runtime
+    pull_policy: never
     command: [server]
     network_mode: service:spacedrive-daemon
     depends_on:
