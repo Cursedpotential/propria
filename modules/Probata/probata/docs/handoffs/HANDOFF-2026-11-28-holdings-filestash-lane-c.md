@@ -81,6 +81,8 @@ The source-only `deploy/filestash/holdings_spool.py` supplies an explicit Linux 
 
 The source-only `deploy/filestash/holdings_asgi_body.py` bridges decoded ASGI body events to one synchronous spool-owning worker. Explicit deadline and byte bounds apply; only a drained terminal request event returns EOF. Disconnect, timeout, cancellation, malformed events and quota overflow stop preparation. Source review and VPS syntax/import/static checks passed. It does not start a server, choose a parser, join the worker or establish loop-side cancellation settlement. Live fixed-length/chunked truncation, reconnect, cancellation and complete-empty-body tests remain mandatory after the actual ingress is composed. No managed service was changed.
 
+The companion source-only `deploy/filestash/holdings_asgi_gate.py` seals the request-scoped receive path and tracks the raw receive task through cancellation and settlement on its owner loop. Independent source review and VPS syntax/import/static checks passed. The future runner must separately join the actual spool-owning worker and observe gate settlement before releasing the request or admission; cancellation does not establish a provider outcome. The gate has not been exercised against a live ASGI server.
+
 TASK-68 is active again. The owner requested the local disk and shared drives
 available through OpenList and explicitly asked to install Filestash's SQLite
 full-text search add-on. The shared Holdings index already uses Tantivy.
