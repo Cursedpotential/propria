@@ -45,7 +45,8 @@ def _authenticated_owner(request: Request) -> str:
 
 
 @router.get("/records")
-async def list_records_endpoint(
+def list_records_endpoint(
+    request: Request,
     artifact_id: str | None = None,
     run_id: str | None = None,
     q: str | None = None,
@@ -53,7 +54,10 @@ async def list_records_endpoint(
     offset: int | None = None,
 ):
     try:
-        return inspect_service.list_records(artifact_id=artifact_id, run_id=run_id, q=q, limit=limit, offset=offset)
+        return inspect_service.list_records(
+            artifact_id=artifact_id, run_id=run_id, q=q, limit=limit, offset=offset,
+            read_records=getattr(request.app.state, "normalized_records_reader", None),
+        )
     except SpineError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from None
 

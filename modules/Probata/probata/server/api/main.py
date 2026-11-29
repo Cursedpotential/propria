@@ -141,7 +141,7 @@ def create_app() -> FastAPI:
     app.state.run_report_reader = read_run_report
     app.state.knowledge_catalog_reader = list_items
     app.state.knowledge_item_reader = get_item
-    app.state.knowledge_records_reader = list_normalized_records
+    app.state.normalized_records_reader = list_normalized_records
     app.state.schema_inventory_reader = inspect_schemas
     app.state.schema_table_reader = inspect_table
     register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))

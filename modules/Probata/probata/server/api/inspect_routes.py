@@ -77,6 +77,7 @@ _CAPABILITY_FOR_WORKFLOW = {
 _EXACT_COUNT_THRESHOLD = 100_000
 _INSPECT_SCHEMAS = ("evidence", "working", "analysis", "reference", "ops")
 _TABLE_SAMPLE_MAX = 25
+_RECORD_PAGE_MAX = 1000
 _CELL_PREVIEW_CHARS = 2_000
 _BINARY_PREVIEW_BYTES = 256
 
@@ -254,6 +255,10 @@ def list_normalized_records(
     offset: int = 0,
 ) -> dict[str, Any]:
     """Read one page of the existing normalized-record projection."""
+    if not 1 <= limit <= _RECORD_PAGE_MAX:
+        raise HTTPException(422, f"limit must be between 1 and {_RECORD_PAGE_MAX}")
+    if offset < 0:
+        raise HTTPException(422, "offset must be at least 0")
     resolved_artifact_id = _resolve_artifact_id(artifact_id, run_id)
 
     where = ["nr.artifact_id = :artifact_id"]
@@ -353,7 +358,7 @@ def _register_records_routes(app: FastAPI) -> None:
         artifact_id: str | None = Query(None),
         run_id: str | None = Query(None),
         q: str | None = Query(None),
-        limit: int = Query(100, ge=1, le=1000),
+        limit: int = Query(100, ge=1, le=_RECORD_PAGE_MAX),
         offset: int = Query(0, ge=0),
     ) -> dict[str, Any]:
         return list_normalized_records(artifact_id=artifact_id, run_id=run_id, q=q, limit=limit, offset=offset)

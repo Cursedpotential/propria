@@ -90,13 +90,9 @@ def list_records(
     q: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
+    read_records: Callable[..., dict] | None = None,
 ) -> dict:
-    """GET /v1/records passthrough -> `{records: [...], total?}`.
-
-    At least one of `artifact_id`/`run_id` is expected by the spine (the
-    record browser is always scoped to one run or artifact) but that's
-    enforced spine-side, not here — this stays a dumb passthrough.
-    """
+    """Read a run- or artifact-scoped record page and shape it for Workbench."""
     params: dict[str, str | int] = {}
     if artifact_id:
         params["artifact_id"] = artifact_id
@@ -108,7 +104,7 @@ def list_records(
         params["limit"] = limit
     if offset is not None:
         params["offset"] = offset
-    result = spine_json("GET", "/v1/records", params=params)
+    result = read_records(**params) if read_records is not None else spine_json("GET", "/v1/records", params=params)
     # Defensive: normalize a bare list response into the documented
     # `{records: [...]}` shape so the frontend never has to branch on it.
     shaped = result if isinstance(result, dict) else {"records": result}

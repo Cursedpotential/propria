@@ -80,7 +80,7 @@ def get_knowledge_content_endpoint(
         return knowledge_service.get_content(
             artifact_id, case_id=case_id,
             read_item=getattr(request.app.state, "knowledge_item_reader", None),
-            read_records=getattr(request.app.state, "knowledge_records_reader", None),
+            read_records=getattr(request.app.state, "normalized_records_reader", None),
         )
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
