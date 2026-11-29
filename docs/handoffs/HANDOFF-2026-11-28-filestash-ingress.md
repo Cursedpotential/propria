@@ -790,3 +790,20 @@ Lane C is preparing the application-local compatibility source for review. The
 existing one-image recipe can reuse checksum-pinned archive extraction, license
 notice retention, and compiled registration. Lane D retains that integration
 and release. The isolated build left the current managed cloud service in place.
+
+#### VFS source composition to carry into the image
+
+The current supplied archive registers the outer VFS with `WithAuditUser`,
+`WithDenylist` and `WithAllowlist`, in that order. Each configured child
+receives `withChroot` followed by `WithAuthorisation` and retains the VFS type
+marker in its parameters. Lane C's older vendor binary trace informs the
+individual wrapper behavior. The current ZIP controls how the wrappers compose.
+
+The archive checksum matched `4d2237bc7e2a`. It contains eleven Go sources
+and a standalone `LICENSE` file. The stock recipe's checksum-pinned ZIP step,
+license-notice copy and single-binary backend import can carry the source into
+the existing image once the reviewed adapter is available. Acceptance must
+exercise listing filters and per-child operations through browser and native
+MCP on the rebuilt artifact. Lane C also owns a per-mount parameter-copy fix
+for repeated child initialization. This source check made no image or preset
+change.
