@@ -630,3 +630,34 @@ To roll back the scoped auth config, restore the two protected snapshots
 `oauth2-proxy.before-native-proxy-20261129T082046924224Z.cfg` and restart the same
 Coolify service. The recipe, service identity, ports, mount paths, and image remained
 the same. [Filestash authentication guide](https://www.filestash.app/docs/guide/authentication.html)
+
+## Native Backblaze owner profile source review
+
+Lane C requested the existing verified owner identity hook for its proposed native
+Backblaze profile. The pinned Proxy archive authenticates and decrypts its callback
+payload and checks its age before returning the header map. Read the exact lowercased
+key `x-forwarded-email` from that result in
+[SessionAuthMiddleware](https://github.com/mickael-kerjean/filestash/blob/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/pkg/session/handler.go#L288-L311)
+before template values are merged. The existing Logto OAuth2 Proxy checks its single
+owner allowlist and sets `X-Forwarded-Email` from the authenticated session. The private
+origin and upstream header replacement are prerequisites for that claim. The vendor
+plugin's `filter` setting selects the header prefix. Filestash uses
+`middleware.identity_provider.type`, `middleware.identity_provider.params` and
+`middleware.attribute_mapping.params`.
+
+The browser supplies the callback label and can supply values for missing template
+variables. Treat the verified callback identity and the server-configured owner,
+preset, backend and root assignment as the authority for issuance. After resolving
+that assignment, put the server-issued, integrity-protected profile reference into
+the backend session before
+[backend initialization and encryption](https://github.com/mickael-kerjean/filestash/blob/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/pkg/session/handler.go#L378-L437).
+Reject profile references supplied by forms, state, direct sessions or generic
+templates. Resolve the scoped provider key from the server's credential store.
+
+[Native MCP backend initialization](https://github.com/mickael-kerjean/filestash/blob/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/plugin/plg_handler_mcp/handler.go#L229-L241)
+decrypts the serialized backend session and creates a fresh backend with a background
+context. That session is the place to carry the sealed reference across native MCP
+requests. Acceptance for the candidate still requires owner browser and native MCP
+reads after backend cache expiry and managed restart, plus ungranted denial. The
+source review issued no profile and made no live changes. The live unified tree
+continues through the existing WebDAV preset.
