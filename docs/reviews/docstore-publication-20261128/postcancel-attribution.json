@@ -1,0 +1,85 @@
+{
+  "schema": "propria-docstore-post-cancelled-attribution-v1",
+  "observation_boundary": "After cancelled run b99430d56a4e45aca0ab253d8bafa1c9 and before any later source-only refresh",
+  "method": "Public read-only docstore_attribution_verify",
+  "result": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "source_digest": "4cda7aeca412e981f7775c95e05151cfdd3ee3ec3972c349486d8f75c728d0d7",
+    "source_count": 1598,
+    "cdc_verified": false,
+    "cdc_attribution": {
+      "status": "mismatch",
+      "expected_documents": 1598,
+      "observed_documents": 1484,
+      "missing_count": 114,
+      "unexpected_count": 0,
+      "hash_mismatch_count": 69,
+      "missing_sample": [
+        "consignatio/Intake/docs/contracts/platform-interfaces.md",
+        "consignatio/docs/planning/ownership-reconciliation.md",
+        "consignatio/docs/specifications/source-management.md",
+        "propria/docs/blueprint/architecture.md",
+        "propria/docs/blueprint/features.md",
+        "propria/docs/blueprint/index.md",
+        "propria/docs/blueprint/structure.md",
+        "propria/docs/blueprint/views.md",
+        "propria/docs/decisions/2026-11-27-documentation-structure-and-terminology.md",
+        "propria/docs/decisions/2026-11-27-holdings-storage-boundaries.md",
+        "propria/docs/decisions/README.md",
+        "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+        "propria/docs/design/ui-ux-audit-20261128/README.md",
+        "propria/docs/design/ui-ux-audit-20261128/assets/README.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-17-agents-md-restructure.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-21-e1-format-packs-and-security.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-22-claims-intermediate-products.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-23-backend-redo-and-ai-chat-path.md",
+        "propria/docs/handoffs/HANDOFF-2026-11-23-claude-backend-continuation.md"
+      ],
+      "unexpected_sample": [],
+      "hash_mismatch_sample": [
+        "consignatio/Intake/docs/ARCHITECTURE.md",
+        "consignatio/Intake/docs/ATOMIC-UNITS.md",
+        "consignatio/Intake/docs/DEVELOPMENT.md",
+        "consignatio/Intake/docs/UNIFIED-PROJECT.md",
+        "consignatio/docs/COMPLETED-TODO.md",
+        "consignatio/docs/LOG.md",
+        "consignatio/docs/URGENT-TODO.md",
+        "consignatio/docs/receipts/2026-10-06-corpus-inventory-preservation-repair.md",
+        "consignatio/docs/receipts/PIPELINE-HISTORY-2026-09-18.md",
+        "consignatio/docs/receipts/cnf-background-20261004.md",
+        "consignatio/docs/receipts/recovered-placement-correction-20261004.md",
+        "consignatio/docs/receipts/wiki-index-before-20261006.md",
+        "consignatio/docs/receipts/wiki-navigation-20261006.md",
+        "consignatio/docs/receipts/wiki-publication-20261004.md",
+        "consignatio/docs/receipts/wiki-publication-20261006/bundle-initial/plugin-inventory.md",
+        "consignatio/docs/wiki/INDEX.md",
+        "consignatio/docs/wiki/assets/search-reader-20261004.md",
+        "consignatio/docs/wiki/atomic-tools.md",
+        "consignatio/docs/wiki/case-bible-search.md",
+        "consignatio/docs/wiki/catalog-guide.md"
+      ]
+    }
+  },
+  "scope": "Full 3564acf5 source snapshot; document path/body attribution only, not complete chunk or successful execution proof"
+}

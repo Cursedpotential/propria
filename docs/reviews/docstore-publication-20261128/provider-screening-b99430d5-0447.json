@@ -1,0 +1,48 @@
+{
+  "at": "2026-11-29T04:47:23.111014+00:00",
+  "log_bytes": 1572864,
+  "inspected_bytes": 1572864,
+  "inspected_start_offset": 0,
+  "inspected_sha256": "7c11b567eab86a450efaf7df13485924a2bc0de608c2d5118dcbf1d4ee64fdce",
+  "line_count": 24891,
+  "screening_message_occurrences": 244,
+  "component_build_failed_occurrences": 61,
+  "exception_class_occurrences": {
+    "litellm.BadRequestError": 122,
+    "OpenAIException": 122,
+    "openai.UnprocessableEntityError": 61,
+    "litellm.llms.openai.common_utils.OpenAIError": 61,
+    "litellm.exceptions.BadRequestError": 61
+  },
+  "http_error_code_occurrences": {
+    "422": 244
+  },
+  "first_screening_line": 9,
+  "last_screening_line": 24601,
+  "first_screening_near_timestamp": null,
+  "last_screening_near_timestamp": null,
+  "quoted_content_redacted_component_samples": [
+    "\u001b[1;31mGive Feedback / Get Help: [endpoint]",
+    "LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.",
+    "component build failed: litellm.BadRequestError: OpenAIException - Error code: 422 - input rejected by content safety screening",
+    "Traceback (most recent call last):",
+    "docstore: indexing chunk without optional context (HTTPStatusError)"
+  ],
+  "quoted_content_redacted_context_markers": [],
+  "counts_are_log_occurrences_not_provider_attempts": true,
+  "schema": "propria-docstore-provider-rejection-observation-v1",
+  "run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+  "publication_id": "ff62349202d24965a91fb5937c33beda",
+  "status": "provider_rejections_observed_not_acceptance",
+  "source_identity_status": "No exact source/record identity emitted by the bounded component diagnostics; unrelated Markdown references inside the log are not treated as affected-source evidence.",
+  "error_message": "HTTP 422: input rejected by content safety screening",
+  "retry_assessment": "Installed SDK HTTP classifier and batch-wrapper semantics are under independent read-only review. Log occurrences are not unique provider attempts.",
+  "actions": {
+    "provider_requests_from_this_check": 0,
+    "source_mutations": 0,
+    "configuration_changes": 0,
+    "index_runs_started": 0,
+    "tracking_changes": 0,
+    "cancellations": 0
+  }
+}

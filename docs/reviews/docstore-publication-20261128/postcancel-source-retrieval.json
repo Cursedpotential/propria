@@ -1,0 +1,1073 @@
+{
+  "schema": "propria-docstore-postcancel-source-retrieval-v1",
+  "observed_at_utc": "2026-11-29T04:52:07.631211+00:00",
+  "phase": "post-cancellation partial readback",
+  "worker_run_id": "b99430d56a4e45aca0ab253d8bafa1c9",
+  "worker_status_reported_by_root": "cancelled",
+  "source_verification": {
+    "checked_at": "2026-11-29T04:52:07.626816+00:00",
+    "files": [
+      {
+        "source_path": "propria/docs/reviews/five-audit-status-20261128/README.md",
+        "document_status": "missing",
+        "expected_hash": "3a7db7fd2a7ed782c0244cac35077a631430156cb8dff7b31911a892f4a436b7",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+        "document_status": "missing",
+        "expected_hash": "552fa5fa08ab4426fa39fba0d1bb3c1473fc0d36684280853e8e3f9f7fd7aa4f",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/design/ui-ux-audit-20261128/README.md",
+        "document_status": "missing",
+        "expected_hash": "a3bee43ec2e0337982a4c6543e23c44c29771398eb69d81b369bac162d7816bb",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+        "document_status": "missing",
+        "expected_hash": "7d23e59f9dce199ebfa8ef6b42a0bce9cfc183529cabd165fca020aebdbd861b",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+        "document_status": "missing",
+        "expected_hash": "3e114c3f1cc57bf4f8b743a957dc9fc5df8fbcb1c3a757e909d4af231c31d604",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+        "document_status": "missing",
+        "expected_hash": "54d27c4f56268b5b45bac5c3f963a944d06d02946b1e2f23045c1deb64f4ca68",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-integration-audit.md",
+        "document_status": "hash_match",
+        "expected_hash": "3e36fac2183a1eab87805d97eed93f3f358007e82f35a48d796661ce067840ff",
+        "stored_document": {
+          "content_hash": "3e36fac2183a1eab87805d97eed93f3f358007e82f35a48d796661ce067840ff",
+          "id": "document:propria_docs_specifications_donors_source_integration_audit_md",
+          "observed_at": "2026-11-29 04:40:40",
+          "source_path": "propria/docs/specifications/donors/source-integration-audit.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:40:40"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 69,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+        "document_status": "hash_match",
+        "expected_hash": "1b72e8045428b6fcd8b1b2cca2f47148be5c68a0e10bad87f76621eb300ed3aa",
+        "stored_document": {
+          "content_hash": "1b72e8045428b6fcd8b1b2cca2f47148be5c68a0e10bad87f76621eb300ed3aa",
+          "id": "document:propria_docs_specifications_donors_source_ledger_catalog_retrieval_md",
+          "observed_at": "2026-11-29 04:40:28",
+          "source_path": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:40:28"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 38,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+        "document_status": "hash_match",
+        "expected_hash": "9ef26ab0185a2e2e1e468baa06c73712bdf36b288fde323ee9e0addf884f97c7",
+        "stored_document": {
+          "content_hash": "9ef26ab0185a2e2e1e468baa06c73712bdf36b288fde323ee9e0addf884f97c7",
+          "id": "document:propria_docs_specifications_donors_source_ledger_timeline_comms_md",
+          "observed_at": "2026-11-29 04:40:24",
+          "source_path": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:40:24"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 54,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+        "document_status": "hash_match",
+        "expected_hash": "89abfe4216139e2823d5354a5ea72732217332c6a2b883f4d82d3dc2c48f8028",
+        "stored_document": {
+          "content_hash": "89abfe4216139e2823d5354a5ea72732217332c6a2b883f4d82d3dc2c48f8028",
+          "id": "document:propria_docs_specifications_donors_source_ledger_document_annotation_md",
+          "observed_at": "2026-11-29 04:39:49",
+          "source_path": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:39:49"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 63,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+        "document_status": "hash_match",
+        "expected_hash": "3c23a500a81ad1af58ff8e693c2c04f49824c37726a44ae54ea69e37d4bb3462",
+        "stored_document": {
+          "content_hash": "3c23a500a81ad1af58ff8e693c2c04f49824c37726a44ae54ea69e37d4bb3462",
+          "id": "document:propria_docs_specifications_donors_source_ledger_context_investigation_md",
+          "observed_at": "2026-11-29 04:40:10",
+          "source_path": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:40:10"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 42,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+        "document_status": "hash_match",
+        "expected_hash": "4a39218fc4ec1ce86b1ca7a7f68ce9077e85e0225184f6fb84b9ab6b9d5eee42",
+        "stored_document": {
+          "content_hash": "4a39218fc4ec1ce86b1ca7a7f68ce9077e85e0225184f6fb84b9ab6b9d5eee42",
+          "id": "document:propria_docs_specifications_donors_source_ledger_vps_evidence_md",
+          "observed_at": "2026-11-29 04:39:52",
+          "source_path": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:39:52"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 10,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+        "document_status": "missing",
+        "expected_hash": "3e14f676fe88d93658170d782c72070df2f17558911480fe3c73a3e0c123858c",
+        "stored_document": null,
+        "projection_status": "absent",
+        "chunk_count_observed": 0,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": null,
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/specifications/analysis-graph.md",
+        "document_status": "hash_match",
+        "expected_hash": "a1e43ed58a8a39f27557ad7da243ebcc70bb07f950ad310abecc12a3f5a6158d",
+        "stored_document": {
+          "content_hash": "a1e43ed58a8a39f27557ad7da243ebcc70bb07f950ad310abecc12a3f5a6158d",
+          "id": "document:docs_specifications_analysis_graph_md",
+          "observed_at": "2026-11-29 04:09:12",
+          "source_path": "docs/specifications/analysis-graph.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:09:12"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 14,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/contracts/analysis-storage-mapping.md",
+        "document_status": "hash_match",
+        "expected_hash": "18ff75f5c67855657aed4c6802bfa376773600eb151e53717117ae28ebbc549b",
+        "stored_document": {
+          "content_hash": "18ff75f5c67855657aed4c6802bfa376773600eb151e53717117ae28ebbc549b",
+          "id": "document:docs_contracts_analysis_storage_mapping_md",
+          "observed_at": "2026-11-29 04:37:06",
+          "source_path": "docs/contracts/analysis-storage-mapping.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:37:06"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 20,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/specifications/analysis-delivery-plan.md",
+        "document_status": "hash_match",
+        "expected_hash": "cbc962bac69fcd755c30d3215341f99e6903256f02005969f34e2dc5d55b7a48",
+        "stored_document": {
+          "content_hash": "cbc962bac69fcd755c30d3215341f99e6903256f02005969f34e2dc5d55b7a48",
+          "id": "document:docs_specifications_analysis_delivery_plan_md",
+          "observed_at": "2026-11-29 04:09:04",
+          "source_path": "docs/specifications/analysis-delivery-plan.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:09:04"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 6,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/specifications/intermediate-work-products.md",
+        "document_status": "hash_match",
+        "expected_hash": "4c536b144d3c9d5390f7729f8622c9593515bbfae603f7d6a492005b681da460",
+        "stored_document": {
+          "content_hash": "4c536b144d3c9d5390f7729f8622c9593515bbfae603f7d6a492005b681da460",
+          "id": "document:docs_specifications_intermediate_work_products_md",
+          "observed_at": "2026-11-29 04:08:21",
+          "source_path": "docs/specifications/intermediate-work-products.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:08:21"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 11,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/specifications/work-product-capabilities.md",
+        "document_status": "hash_match",
+        "expected_hash": "c7603b36931bc457f38823642ced3a503d591b4b6834899f5031c9061c914d6f",
+        "stored_document": {
+          "content_hash": "c7603b36931bc457f38823642ced3a503d591b4b6834899f5031c9061c914d6f",
+          "id": "document:docs_specifications_work_product_capabilities_md",
+          "observed_at": "2026-11-29 04:09:06",
+          "source_path": "docs/specifications/work-product-capabilities.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:09:06"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 22,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/contracts/intermediate-work-products.md",
+        "document_status": "hash_match",
+        "expected_hash": "d5cf0665435ae471f50668e5b593249b6fba978d74f76eda68ff19a84f69057c",
+        "stored_document": {
+          "content_hash": "d5cf0665435ae471f50668e5b593249b6fba978d74f76eda68ff19a84f69057c",
+          "id": "document:docs_contracts_intermediate_work_products_md",
+          "observed_at": "2026-11-29 04:37:05",
+          "source_path": "docs/contracts/intermediate-work-products.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:37:05"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 17,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      },
+      {
+        "source_path": "docs/runbooks/docstore-source-publication.md",
+        "document_status": "hash_match",
+        "expected_hash": "484c733c29b6d7d05ff0191f6eaaee655285b03e3d9f9289ce23be723fccb2ee",
+        "stored_document": {
+          "content_hash": "484c733c29b6d7d05ff0191f6eaaee655285b03e3d9f9289ce23be723fccb2ee",
+          "id": "document:docs_runbooks_docstore_source_publication_md",
+          "observed_at": "2026-11-29 04:37:44",
+          "source_path": "docs/runbooks/docstore-source-publication.md",
+          "status": "unverified",
+          "updated": "2026-11-29 04:37:44"
+        },
+        "projection_status": "present_unverified",
+        "chunk_count_observed": 12,
+        "invalid_embedding_dimensions": 0,
+        "broken_document_links": 0,
+        "chunk_result_truncated": false,
+        "active_search_eligible": false,
+        "stored_lifecycle": "unverified",
+        "cdc_execution": "unproven",
+        "exact_projection_freshness": "unproven",
+        "reason": "Current worker has no durable correlated per-document CDC receipt; hash agreement is not execution proof"
+      }
+    ],
+    "fingerprint_profile": "docstore-fold-non-bmp-v1",
+    "namespace": "probata",
+    "database": "docs",
+    "indexing_triggered": false,
+    "worker_started": false,
+    "all_cdc_verified": false
+  },
+  "representative_documents": [
+    {
+      "content_hash": "d3e61c0bfbed11248aebf223d77163cb0c25ea9785c7ef23d614fb4345225da3",
+      "id": "document:docs_debt_md",
+      "source_path": "docs/DEBT.md",
+      "status": "superseded",
+      "updated": "2026-11-29 04:10:16"
+    },
+    {
+      "content_hash": "0c3bf2ad9917fdb65de9062d72ea9163d4cbe8bde31c075768b34ee0339be141",
+      "id": "document:docs_change_order_md",
+      "source_path": "docs/CHANGE-ORDER.md",
+      "status": "superseded",
+      "updated": "2026-11-29 04:04:20"
+    },
+    {
+      "content_hash": "fb95900117b80b44cce5f1f1ff1d6bd6aa463cffa85bc5ce84872e44f61d7eb7",
+      "id": "document:docs_master_todo_2026_09_09_md",
+      "source_path": "docs/MASTER-TODO-2026-09-09.md",
+      "status": "superseded",
+      "updated": "2026-11-29 04:04:10"
+    },
+    {
+      "content_hash": "4cf65e8d8f2bbdf6cac57fe144a5c49527c1c59a1d07fb88e5a6de00a488c5d0",
+      "id": "document:docs_decision_log_md",
+      "source_path": "docs/DECISION_LOG.md",
+      "status": "retracted",
+      "updated": "2026-11-28 21:22:38"
+    },
+    {
+      "content_hash": "b637fd09b7b0bce2345f74b51cad36726c51b3339f86d6f168484a06c71524b5",
+      "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+      "source_path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+      "status": "unverified",
+      "updated": "2026-11-29 04:42:40"
+    }
+  ],
+  "lifecycle_eligibility": {
+    "current": {
+      "allowed_statuses": [
+        "active",
+        "unverified",
+        "proposed"
+      ],
+      "documents": [
+        "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md"
+      ]
+    },
+    "active": {
+      "allowed_statuses": [
+        "active"
+      ],
+      "documents": []
+    },
+    "all": {
+      "allowed_statuses": null,
+      "documents": [
+        "document:docs_debt_md",
+        "document:docs_change_order_md",
+        "document:docs_master_todo_2026_09_09_md",
+        "document:docs_decision_log_md",
+        "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md"
+      ]
+    }
+  },
+  "hybrid_search_executed": false,
+  "provider_requests": 0,
+  "indexing_started": false,
+  "source_commit": "3564acf5b5ec81f216ecc2754ca844ed1da79a82",
+  "publication_id": "ff62349202d24965a91fb5937c33beda",
+  "publication_state_reported_by_root": "failed",
+  "summary": {
+    "selected_sources": 20,
+    "hash_matching_documents": 13,
+    "missing_documents": 7,
+    "observed_chunks": 378,
+    "invalid_dimensions": 0,
+    "broken_links": 0,
+    "structurally_incomplete_projections": 0,
+    "full_ingestion_verified": false
+  },
+  "public_verifier_attempt": {
+    "operation": "docstore_verify_index",
+    "mode": "read",
+    "paths": [
+      "propria/docs/reviews/five-audit-status-20261128/README.md",
+      "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+      "propria/docs/design/ui-ux-audit-20261128/README.md",
+      "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+      "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+      "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+      "propria/docs/specifications/donors/source-integration-audit.md",
+      "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+      "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+      "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+      "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+      "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+      "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+      "docs/specifications/analysis-graph.md",
+      "docs/contracts/analysis-storage-mapping.md",
+      "docs/specifications/analysis-delivery-plan.md",
+      "docs/specifications/intermediate-work-products.md",
+      "docs/specifications/work-product-capabilities.md",
+      "docs/contracts/intermediate-work-products.md",
+      "docs/runbooks/docstore-source-publication.md"
+    ],
+    "isError": true,
+    "error": "Selected source missing or unreadable; no indexing started",
+    "conclusion": "Public shared-MCP source resolution failed before completing verification."
+  },
+  "source_resolution_before": [
+    {
+      "container": "c78d0f0c8eb4",
+      "exit_code": 0,
+      "result": {
+        "settings": {
+          "DOCSTORE_SOURCE_ROOT": null,
+          "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+          "DOCSTORE_MULTI_ROOT_ENABLED": "1"
+        },
+        "sources": [
+          {
+            "source_path": "propria/docs/reviews/five-audit-status-20261128/README.md",
+            "resolved_source": "propria/docs/reviews/five-audit-status-20261128/README.md",
+            "file": "/app/docs/reviews/five-audit-status-20261128/README.md",
+            "bytes": 9526,
+            "sha256": "3a7db7fd2a7ed782c0244cac35077a631430156cb8dff7b31911a892f4a436b7",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+            "resolved_source": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+            "file": "/app/docs/reviews/five-audit-status-20261128/graph-verification.md",
+            "bytes": 18379,
+            "sha256": "552fa5fa08ab4426fa39fba0d1bb3c1473fc0d36684280853e8e3f9f7fd7aa4f",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/design/ui-ux-audit-20261128/README.md",
+            "resolved_source": "propria/docs/design/ui-ux-audit-20261128/README.md",
+            "file": "/app/docs/design/ui-ux-audit-20261128/README.md",
+            "bytes": 23035,
+            "sha256": "a3bee43ec2e0337982a4c6543e23c44c29771398eb69d81b369bac162d7816bb",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+            "resolved_source": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+            "file": "/app/docs/design/ui-ux-audit-20261128/GALLERY.md",
+            "bytes": 1721,
+            "sha256": "7d23e59f9dce199ebfa8ef6b42a0bce9cfc183529cabd165fca020aebdbd861b",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+            "resolved_source": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+            "file": "/app/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+            "bytes": 26831,
+            "sha256": "3e114c3f1cc57bf4f8b743a957dc9fc5df8fbcb1c3a757e909d4af231c31d604",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+            "resolved_source": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+            "file": "/app/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+            "bytes": 27175,
+            "sha256": "54d27c4f56268b5b45bac5c3f963a944d06d02946b1e2f23045c1deb64f4ca68",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-integration-audit.md",
+            "resolved_source": "propria/docs/specifications/donors/source-integration-audit.md",
+            "file": "/app/docs/specifications/donors/source-integration-audit.md",
+            "bytes": 57680,
+            "sha256": "3e36fac2183a1eab87805d97eed93f3f358007e82f35a48d796661ce067840ff",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+            "resolved_source": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+            "file": "/app/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+            "bytes": 36845,
+            "sha256": "1b72e8045428b6fcd8b1b2cca2f47148be5c68a0e10bad87f76621eb300ed3aa",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+            "resolved_source": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+            "file": "/app/docs/specifications/donors/source-ledger-timeline-comms.md",
+            "bytes": 48760,
+            "sha256": "9ef26ab0185a2e2e1e468baa06c73712bdf36b288fde323ee9e0addf884f97c7",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+            "resolved_source": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+            "file": "/app/docs/specifications/donors/source-ledger-document-annotation.md",
+            "bytes": 52328,
+            "sha256": "89abfe4216139e2823d5354a5ea72732217332c6a2b883f4d82d3dc2c48f8028",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+            "resolved_source": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+            "file": "/app/docs/specifications/donors/source-ledger-context-investigation.md",
+            "bytes": 37304,
+            "sha256": "3c23a500a81ad1af58ff8e693c2c04f49824c37726a44ae54ea69e37d4bb3462",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+            "resolved_source": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+            "file": "/app/docs/specifications/donors/source-ledger-vps-evidence.md",
+            "bytes": 7783,
+            "sha256": "4a39218fc4ec1ce86b1ca7a7f68ce9077e85e0225184f6fb84b9ab6b9d5eee42",
+            "readable": true
+          },
+          {
+            "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+            "resolved_source": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+            "file": "/app/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+            "bytes": 4844,
+            "sha256": "3e14f676fe88d93658170d782c72070df2f17558911480fe3c73a3e0c123858c",
+            "readable": true
+          },
+          {
+            "source_path": "docs/specifications/analysis-graph.md",
+            "resolved_source": "docs/specifications/analysis-graph.md",
+            "file": "/app/docs/probata/specifications/analysis-graph.md",
+            "bytes": 10972,
+            "sha256": "a1e43ed58a8a39f27557ad7da243ebcc70bb07f950ad310abecc12a3f5a6158d",
+            "readable": true
+          },
+          {
+            "source_path": "docs/contracts/analysis-storage-mapping.md",
+            "resolved_source": "docs/contracts/analysis-storage-mapping.md",
+            "file": "/app/docs/probata/contracts/analysis-storage-mapping.md",
+            "bytes": 16146,
+            "sha256": "18ff75f5c67855657aed4c6802bfa376773600eb151e53717117ae28ebbc549b",
+            "readable": true
+          },
+          {
+            "source_path": "docs/specifications/analysis-delivery-plan.md",
+            "resolved_source": "docs/specifications/analysis-delivery-plan.md",
+            "file": "/app/docs/probata/specifications/analysis-delivery-plan.md",
+            "bytes": 5414,
+            "sha256": "cbc962bac69fcd755c30d3215341f99e6903256f02005969f34e2dc5d55b7a48",
+            "readable": true
+          },
+          {
+            "source_path": "docs/specifications/intermediate-work-products.md",
+            "resolved_source": "docs/specifications/intermediate-work-products.md",
+            "file": "/app/docs/probata/specifications/intermediate-work-products.md",
+            "bytes": 9132,
+            "sha256": "4c536b144d3c9d5390f7729f8622c9593515bbfae603f7d6a492005b681da460",
+            "readable": true
+          },
+          {
+            "source_path": "docs/specifications/work-product-capabilities.md",
+            "resolved_source": "docs/specifications/work-product-capabilities.md",
+            "file": "/app/docs/probata/specifications/work-product-capabilities.md",
+            "bytes": 23452,
+            "sha256": "c7603b36931bc457f38823642ced3a503d591b4b6834899f5031c9061c914d6f",
+            "readable": true
+          },
+          {
+            "source_path": "docs/contracts/intermediate-work-products.md",
+            "resolved_source": "docs/contracts/intermediate-work-products.md",
+            "file": "/app/docs/probata/contracts/intermediate-work-products.md",
+            "bytes": 12620,
+            "sha256": "d5cf0665435ae471f50668e5b593249b6fba978d74f76eda68ff19a84f69057c",
+            "readable": true
+          },
+          {
+            "source_path": "docs/runbooks/docstore-source-publication.md",
+            "resolved_source": "docs/runbooks/docstore-source-publication.md",
+            "file": "/app/docs/probata/runbooks/docstore-source-publication.md",
+            "bytes": 8962,
+            "sha256": "484c733c29b6d7d05ff0191f6eaaee655285b03e3d9f9289ce23be723fccb2ee",
+            "readable": true
+          }
+        ]
+      }
+    },
+    {
+      "container": "ce6d72697a52",
+      "exit_code": 0,
+      "result": {
+        "settings": {
+          "DOCSTORE_SOURCE_ROOT": "/app/docs",
+          "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+          "DOCSTORE_MULTI_ROOT_ENABLED": null
+        },
+        "sources": [
+          {
+            "source_path": "propria/docs/reviews/five-audit-status-20261128/README.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/design/ui-ux-audit-20261128/README.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-integration-audit.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/specifications/analysis-graph.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/contracts/analysis-storage-mapping.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/specifications/analysis-delivery-plan.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/specifications/intermediate-work-products.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/specifications/work-product-capabilities.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/contracts/intermediate-work-products.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          },
+          {
+            "source_path": "docs/runbooks/docstore-source-publication.md",
+            "readable": false,
+            "error_type": "LookupError",
+            "error": "Selected source missing or unreadable"
+          }
+        ]
+      }
+    }
+  ],
+  "shared_mcp_candidate": {
+    "runtime_change": false,
+    "probe": "docker exec -e DOCSTORE_MULTI_ROOT_ENABLED=1 in one disposable read-only process",
+    "result": {
+      "settings": {
+        "DOCSTORE_SOURCE_ROOT": "/app/docs",
+        "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+        "DOCSTORE_MULTI_ROOT_ENABLED": "1"
+      },
+      "sources": [
+        {
+          "source_path": "propria/docs/reviews/five-audit-status-20261128/README.md",
+          "resolved_source": "propria/docs/reviews/five-audit-status-20261128/README.md",
+          "file": "/app/docs/reviews/five-audit-status-20261128/README.md",
+          "bytes": 9526,
+          "sha256": "3a7db7fd2a7ed782c0244cac35077a631430156cb8dff7b31911a892f4a436b7",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+          "resolved_source": "propria/docs/reviews/five-audit-status-20261128/graph-verification.md",
+          "file": "/app/docs/reviews/five-audit-status-20261128/graph-verification.md",
+          "bytes": 18379,
+          "sha256": "552fa5fa08ab4426fa39fba0d1bb3c1473fc0d36684280853e8e3f9f7fd7aa4f",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/design/ui-ux-audit-20261128/README.md",
+          "resolved_source": "propria/docs/design/ui-ux-audit-20261128/README.md",
+          "file": "/app/docs/design/ui-ux-audit-20261128/README.md",
+          "bytes": 23035,
+          "sha256": "a3bee43ec2e0337982a4c6543e23c44c29771398eb69d81b369bac162d7816bb",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+          "resolved_source": "propria/docs/design/ui-ux-audit-20261128/GALLERY.md",
+          "file": "/app/docs/design/ui-ux-audit-20261128/GALLERY.md",
+          "bytes": 1721,
+          "sha256": "7d23e59f9dce199ebfa8ef6b42a0bce9cfc183529cabd165fca020aebdbd861b",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+          "resolved_source": "propria/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+          "file": "/app/docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md",
+          "bytes": 26831,
+          "sha256": "3e114c3f1cc57bf4f8b743a957dc9fc5df8fbcb1c3a757e909d4af231c31d604",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+          "resolved_source": "propria/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+          "file": "/app/docs/receipts/2026-11-28-three-audit-reconciliation.md",
+          "bytes": 27175,
+          "sha256": "54d27c4f56268b5b45bac5c3f963a944d06d02946b1e2f23045c1deb64f4ca68",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-integration-audit.md",
+          "resolved_source": "propria/docs/specifications/donors/source-integration-audit.md",
+          "file": "/app/docs/specifications/donors/source-integration-audit.md",
+          "bytes": 57680,
+          "sha256": "3e36fac2183a1eab87805d97eed93f3f358007e82f35a48d796661ce067840ff",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+          "resolved_source": "propria/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+          "file": "/app/docs/specifications/donors/source-ledger-catalog-retrieval.md",
+          "bytes": 36845,
+          "sha256": "1b72e8045428b6fcd8b1b2cca2f47148be5c68a0e10bad87f76621eb300ed3aa",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+          "resolved_source": "propria/docs/specifications/donors/source-ledger-timeline-comms.md",
+          "file": "/app/docs/specifications/donors/source-ledger-timeline-comms.md",
+          "bytes": 48760,
+          "sha256": "9ef26ab0185a2e2e1e468baa06c73712bdf36b288fde323ee9e0addf884f97c7",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+          "resolved_source": "propria/docs/specifications/donors/source-ledger-document-annotation.md",
+          "file": "/app/docs/specifications/donors/source-ledger-document-annotation.md",
+          "bytes": 52328,
+          "sha256": "89abfe4216139e2823d5354a5ea72732217332c6a2b883f4d82d3dc2c48f8028",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+          "resolved_source": "propria/docs/specifications/donors/source-ledger-context-investigation.md",
+          "file": "/app/docs/specifications/donors/source-ledger-context-investigation.md",
+          "bytes": 37304,
+          "sha256": "3c23a500a81ad1af58ff8e693c2c04f49824c37726a44ae54ea69e37d4bb3462",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+          "resolved_source": "propria/docs/specifications/donors/source-ledger-vps-evidence.md",
+          "file": "/app/docs/specifications/donors/source-ledger-vps-evidence.md",
+          "bytes": 7783,
+          "sha256": "4a39218fc4ec1ce86b1ca7a7f68ce9077e85e0225184f6fb84b9ab6b9d5eee42",
+          "readable": true
+        },
+        {
+          "source_path": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+          "resolved_source": "propria/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+          "file": "/app/docs/handoffs/HANDOFF-2026-11-28-donor-source-integration-audit.md",
+          "bytes": 4844,
+          "sha256": "3e14f676fe88d93658170d782c72070df2f17558911480fe3c73a3e0c123858c",
+          "readable": true
+        },
+        {
+          "source_path": "docs/specifications/analysis-graph.md",
+          "resolved_source": "docs/specifications/analysis-graph.md",
+          "file": "/app/docs/probata/specifications/analysis-graph.md",
+          "bytes": 10972,
+          "sha256": "a1e43ed58a8a39f27557ad7da243ebcc70bb07f950ad310abecc12a3f5a6158d",
+          "readable": true
+        },
+        {
+          "source_path": "docs/contracts/analysis-storage-mapping.md",
+          "resolved_source": "docs/contracts/analysis-storage-mapping.md",
+          "file": "/app/docs/probata/contracts/analysis-storage-mapping.md",
+          "bytes": 16146,
+          "sha256": "18ff75f5c67855657aed4c6802bfa376773600eb151e53717117ae28ebbc549b",
+          "readable": true
+        },
+        {
+          "source_path": "docs/specifications/analysis-delivery-plan.md",
+          "resolved_source": "docs/specifications/analysis-delivery-plan.md",
+          "file": "/app/docs/probata/specifications/analysis-delivery-plan.md",
+          "bytes": 5414,
+          "sha256": "cbc962bac69fcd755c30d3215341f99e6903256f02005969f34e2dc5d55b7a48",
+          "readable": true
+        },
+        {
+          "source_path": "docs/specifications/intermediate-work-products.md",
+          "resolved_source": "docs/specifications/intermediate-work-products.md",
+          "file": "/app/docs/probata/specifications/intermediate-work-products.md",
+          "bytes": 9132,
+          "sha256": "4c536b144d3c9d5390f7729f8622c9593515bbfae603f7d6a492005b681da460",
+          "readable": true
+        },
+        {
+          "source_path": "docs/specifications/work-product-capabilities.md",
+          "resolved_source": "docs/specifications/work-product-capabilities.md",
+          "file": "/app/docs/probata/specifications/work-product-capabilities.md",
+          "bytes": 23452,
+          "sha256": "c7603b36931bc457f38823642ced3a503d591b4b6834899f5031c9061c914d6f",
+          "readable": true
+        },
+        {
+          "source_path": "docs/contracts/intermediate-work-products.md",
+          "resolved_source": "docs/contracts/intermediate-work-products.md",
+          "file": "/app/docs/probata/contracts/intermediate-work-products.md",
+          "bytes": 12620,
+          "sha256": "d5cf0665435ae471f50668e5b593249b6fba978d74f76eda68ff19a84f69057c",
+          "readable": true
+        },
+        {
+          "source_path": "docs/runbooks/docstore-source-publication.md",
+          "resolved_source": "docs/runbooks/docstore-source-publication.md",
+          "file": "/app/docs/probata/runbooks/docstore-source-publication.md",
+          "bytes": 8962,
+          "sha256": "484c733c29b6d7d05ff0191f6eaaee655285b03e3d9f9289ce23be723fccb2ee",
+          "readable": true
+        }
+      ]
+    },
+    "all_twenty_source_hashes_match_docstore_mount": true,
+    "provider_requests": 0,
+    "database_writes": 0
+  },
+  "exact_public_gets": [
+    {
+      "id": "document:docs_debt_md",
+      "status": "superseded",
+      "source_path": "docs/DEBT.md",
+      "body_characters": 37348,
+      "body_was_bounded": true,
+      "isError": false
+    },
+    {
+      "id": "document:docs_change_order_md",
+      "status": "superseded",
+      "source_path": "docs/CHANGE-ORDER.md",
+      "body_characters": 53910,
+      "body_was_bounded": true,
+      "isError": false
+    },
+    {
+      "id": "document:docs_master_todo_2026_09_09_md",
+      "status": "superseded",
+      "source_path": "docs/MASTER-TODO-2026-09-09.md",
+      "body_characters": 59996,
+      "body_was_bounded": true,
+      "isError": false
+    },
+    {
+      "id": "document:docs_decision_log_md",
+      "status": "retracted",
+      "source_path": "docs/DECISION_LOG.md",
+      "body_characters": 60000,
+      "body_was_bounded": true,
+      "isError": false
+    },
+    {
+      "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+      "status": "unverified",
+      "source_path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+      "body_characters": 51241,
+      "body_was_bounded": true,
+      "isError": false
+    }
+  ],
+  "eligibility_method": "Read actual parent-document lifecycle values and apply the deployed CURRENT_STATUSES/explicit-active/all predicates from recall.py. No hybrid search or new embedding request was run.",
+  "limitations": [
+    "This is a frozen partial readback after cancellation, not a successful publication or CDC result.",
+    "All 20 files are readable in the staged source mirror, but seven have no stored document or chunk projection.",
+    "The available error log cannot identify which sources produced provider safety refusals; missing projections are not labelled as rejected inputs.",
+    "Bounded public GET readability is not full-body preservation proof.",
+    "Current lifecycle eligibility does not establish semantic accuracy or final specification approval."
+  ]
+}

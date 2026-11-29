@@ -1,0 +1,54 @@
+{
+  "schema": "propria-docstore-shared-mcp-multiroot-proposal-v1",
+  "status": "prepared_not_applied",
+  "application_uuid": "8pj1itoqdz1vtbceyki4csuh",
+  "application_name": "propria-mcp-runtime",
+  "compose_path": "modules/Probata/probata/deploy/mcp-runtime.yaml",
+  "inspected_main_commit": "94c6e960f06b9462e0d5a49aa9dbfe33c5a00f66",
+  "inspected_compose_git_blob": "b394551bd9ade78f501c7e0b324db8319e01a3ac",
+  "runtime_before": {
+    "container": "ce6d72697a52",
+    "DOCSTORE_SOURCE_ROOT": "/app/docs",
+    "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+    "DOCSTORE_MULTI_ROOT_ENABLED": null,
+    "canonical_targets_resolved": 0
+  },
+  "desired_compose_binding": "DOCSTORE_MULTI_ROOT_ENABLED: \"${DOCSTORE_MULTI_ROOT_ENABLED:-1}\"",
+  "desired_coolify_variable": {
+    "key": "DOCSTORE_MULTI_ROOT_ENABLED",
+    "value": "1",
+    "runtime": true
+  },
+  "scope": "Add one existing-service environment binding and set the corresponding nonsecret runtime variable through the normal Coolify configuration/deployment flow.",
+  "candidate_probe": {
+    "method": "One disposable docker-exec process with this one environment override; existing mounts and all other environment values unchanged",
+    "canonical_targets_resolved": 20,
+    "source_hashes_matched_against_docstore": 20,
+    "provider_requests": 0,
+    "database_writes": 0,
+    "live_configuration_changed": false
+  },
+  "preserve": [
+    "Existing source-root and registry paths",
+    "Existing source, state and control mounts",
+    "API/provider credentials",
+    "Other Compose environment bindings and concurrent Git changes",
+    "No index start or tracking reset"
+  ],
+  "acceptance": [
+    "Use a fresh main baseline before applying the one-line change",
+    "Deploy the normal existing shared MCP service",
+    "Verify live environment flag is1 and all20canonical sources resolve",
+    "Re-run public docstore_verify_index as a read-only partial-state check; do not convert its result into CDC success"
+  ],
+  "rollback": "Restore only this variable/binding if the normal deployment fails; retain unrelated configuration and all source/index state.",
+  "candidate": {
+    "path": "five-audit-review/docstore-mcp-multiroot-fix/modules/Probata/probata/deploy/mcp-runtime.yaml",
+    "bytes": 4931,
+    "sha256": "e79bab1c55bc916cbec03c431f48ff1050166c8ea51cc444ac8e5b967bcdc6b2",
+    "git_blob": "6009e017f3a8900a6b0864d9b6efe3081551bd22",
+    "added_lines": 1,
+    "removed_lines": 0,
+    "other_bytes_preserved": true
+  }
+}
