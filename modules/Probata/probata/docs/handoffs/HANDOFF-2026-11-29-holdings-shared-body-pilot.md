@@ -79,3 +79,19 @@ TASK-69 then assigned the exclusive existing writer slot for the two verified ob
 Projection run `task66-salemnma-dupe-publish-20261129T091842250131Z-483` wrote two bodies with zero exact-replay changes. The prior index identities and body hashes matched. A local path-only test helper needed correction after the projection committed. The full rerun `task66-salemnma-dupe-publish-20261129T091932108528Z-572` wrote zero changes and passed both owner-scoped Workbench body-hit opens. Each hit resolved to its own native ID and immutable revision and matched its complete provider hash. For each file, fixture exact read returned 404, authenticated ungranted search and read returned 403, and anonymous search and read returned 401. Path-only lookup continued to return 409. Lane A released the writer slot.
 
 A fresh reader on the same serving ELT reopened generation `21cefc4690a48387d63a3fa18524dbf04825ad11d311a8d0788d9a6a350df7b9`, with 1,036 distinct documents and 32 bodies, including two fixtures. Shared production totals are 15 `salem-data`, nine `salemnet`, and six `salemnma`. All 27 bounded text listings in the three measured direct folders have verified current shared bodies. Provider-wide inventory and other-format extraction remain open.
+
+## Larger text, native PDF, DOCX and additional folders
+
+Live inventory run `task66-format-folder-census-20261129T092414784782Z` measured six known direct folders on the VPS. The three additional folders contained one `salem-data` file, six `salemnet` files and eight `salemnma` files. All six direct scopes contained 595 current file listings. Their child trees remain outside that denominator.
+
+Read-only preflight `task66-native-formats-20261129T092534597914Z` verified seven unregistered, current provider revisions and their complete source SHA-256. It also recorded a separate hash and source coordinates for each extracted body. The larger plain-text files used the existing 64 KiB exact read repeatedly. The PDF used the installed native Poppler `pdftotext` 24.02.0 converter. The DOCX used the installed Pandoc 3.13 converter. One already registered `salemnma` candidate was skipped. All seven admitted extracts passed.
+
+| Root | New verified bodies | Complete original bytes read back from Workbench | Extraction |
+| --- | ---: | ---: | --- |
+| `salem-data` | 2 | 133,225 | Larger UTF-8 and additional-folder UTF-8 |
+| `salemnet` | 4 | 325,741 | Native PDF, DOCX, larger UTF-8 and additional-folder UTF-8 |
+| `salemnma` | 1 | 33,328 | Additional-folder UTF-8 |
+
+Registration `task66-native-format-register-20261129T092952575164Z-154949` added exactly seven observations through the existing writer. DuckLake advanced from snapshot 9 to 10, preserved the prior 1,036 observations, and matched all seven on replay with zero inserts. Projection `task66-native-format-project-20261129T093142535149Z` reused the exact readers and converters, verified the prepared body hashes, and added seven bodies with zero replay changes. It preserved all prior index identities and body hashes.
+
+All seven owner-scoped body-only hits opened the complete pinned original through Workbench. Each range matched the provider identity and length, and the full SHA-256 matched across 492,294 bytes. For every file, fixture exact reads returned HTTP 404, authenticated ungranted search and read returned 403, and anonymous search and read returned 401. Lane A released the writer without a restart or provider mutation. Independent readback reopened generation `b2d0a28ce4982a88589727e1366725377134901f508ef2a4fb414960813f136a`, with 1,043 distinct exact documents and 39 bodies, including 37 production and two fixtures. Shared production totals are 17 `salem-data`, 13 `salemnet`, and seven `salemnma`. Full provider inventory, remaining folders, media, archives and untested document formats remain open.
