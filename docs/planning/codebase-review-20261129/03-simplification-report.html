@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propria Simplification Report</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--mut:#66625a;--card:#fff;--line:#e3dfd6;--acc:#2f5d50;--strong:#2f5d50;--worth:#8a6d1f;--spec:#7a4a6a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#ecebe6;--mut:#a29e94;--card:#20201e;--line:#34332f;--acc:#7fbfa9;--strong:#7fbfa9;--worth:#d9b75a;--spec:#d29ac0}}
+:root[data-theme="dark"]{--bg:#171716;--fg:#ecebe6;--mut:#a29e94;--card:#20201e;--line:#34332f;--acc:#7fbfa9;--strong:#7fbfa9;--worth:#d9b75a;--spec:#d29ac0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif;margin:0;padding:24px 16px}
+main{max-width:980px;margin:0 auto}h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:32px 0 10px}
+.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.card h3{margin:0 0 6px;font-size:16px}.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px}
+.s{color:var(--strong)}.w{color:var(--worth)}.p{color:var(--spec)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.ba div{border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:13px}
+.ba b{display:block;font-size:12px;color:var(--mut)}code{font-size:12.5px;word-break:break-word}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+.bar{height:8px;background:var(--acc);border-radius:4px}
+@media(max-width:640px){.ba{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Propria simplification report</h1>
+<p class="mut">This reviews the modularity audit (baseline <code>c7c1ba5be</code>) against <code>main</code> at <code>3fdbee305</code>, 2026-11-29. Items are ranked by value to the owner: less code, fewer moving parts, and fewer places to edit one value. Line counts are estimates from file sizes and hit counts; nothing was run. The interactive grilling step was left out on purpose. Open decisions are listed at the end.</p>
+
+<h2>Ranking</h2>
+<table><tr><th>#</th><th>Item</th><th>Est. lines removed</th><th>Risk</th><th>Stele</th></tr>
+<tr><td>1</td><td>Delete the Python Temporal worker (one engine)</td><td>~1,500</td><td>Medium</td><td>TASK-27</td></tr>
+<tr><td>2</td><td>One queue; delete <code>superindex</code> / <code>evidence-pipeline</code> queues</td><td>~400</td><td>Medium (replay)</td><td>TASK-27</td></tr>
+<tr><td>3</td><td>Holdings: one file server; read and read-write tool servers</td><td>~250</td><td>Low</td><td>TASK-68/69</td></tr>
+<tr><td>4</td><td>Remove live Neo4j code and migration scripts</td><td>~900</td><td>Low</td><td><b>none</b></td></tr>
+<tr><td>5</td><td>Delete the stopped standalone Workbench profile and its HTTP adapters</td><td>~1,200</td><td>Low–Medium</td><td>TASK-27</td></tr>
+<tr><td>6</td><td>Shared deployment env: one declaration per host/bucket/queue</td><td>~300 YAML; ~600 literal sites become 1</td><td>Medium</td><td>TASK-27</td></tr>
+<tr><td>7</td><td>Model names only from the registry and LiteLLM alias; drop the dead model</td><td>~250</td><td>Low</td><td>TASK-37/16</td></tr>
+<tr><td>8</td><td>Rename/move <code>engine/superindex</code>; remove Studio <code>CS_SUPERINDEX_*</code></td><td>~150 net</td><td>Medium (replay)</td><td>TASK-27</td></tr>
+<tr><td>9</td><td>Delete dead registrars, Agno status path, stale mount comments, test-only <code>container_api.py</code></td><td>~1,100</td><td>Low</td><td>TASK-69/38/27</td></tr>
+<tr><td>10</td><td>One web transport module (91 direct <code>fetch</code> files)</td><td>~700</td><td>Medium</td><td><b>none</b> (TASK-27/72 adjacent)</td></tr>
+<tr><td>11</td><td>Generate contracts (aliases, message record, enums, TS types)</td><td>~800 hand-written</td><td>Medium</td><td>TASK-19/21</td></tr>
+<tr><td>12</td><td>Bucket constant: one reader instead of nine</td><td>~40</td><td>Low</td><td>TASK-27/25</td></tr>
+</table>
+
+<div class="card"><h3>1. One engine: delete <code>server/temporal/</code> <span class="badge s">Strong</span></h3>
+<p><b>Delete:</b> <code>P/server/temporal/</code> (worker.py:63 and the <code>*_activities.py</code> modules) and <code>P/deploy/temporal-worker.yaml</code>. Move any activity still called into <code>server/pystep.py</code>, which the Go worker already spawns.</p>
+<p><b>Files:</b> <code>server/temporal/*</code>, <code>deploy/temporal-worker.yaml</code>, and the Go <code>evidence-pipeline</code> references in <code>contextgraphflow/contracts.go:13</code>, <code>discoveryflow/workflow.go:19</code>, <code>extraction/flow/types.go:45</code> and <code>proffer/context_chunks.go:25</code>.</p>
+<p><b>Risk:</b> medium. First confirm in Temporal visibility that nothing polls <code>evidence-pipeline</code>. Owner ruling 2026-11-16: "Go wraps Python; no Python worker".</p>
+<div class="ba"><div><b>Before</b>Go worker + Python worker, two queues, two deploys</div><div><b>After</b>Go worker → Python child steps, one deploy</div></div></div>
+
+<div class="card"><h3>2. One queue <span class="badge s">Strong</span></h3>
+<p><b>Change:</b> keep the single required <code>TEMPORAL_TASK_QUEUE</code> (<code>profferworker/config.go:159</code>, no default). Remove the defaults and literals at <code>exec.yaml:340</code>, starter :59, worker :115, <code>native_chatgpt_api.py:201</code>, <code>container_api.py:319,482,552,647</code>, <code>package_process.py:535</code>, <code>unit_catalog.py:446</code>, <code>superindex/workflow.go:15</code>, <code>native_chatgpt.go:92-93</code>, <code>runtimeapi/datasets.go:94</code> and <code>datasets_composition.go:19</code>. Register the three native-ChatGPT delta Activities on the Go worker, or delete that path if nobody calls it.</p>
+<p><b>Risk:</b> medium. Drain or keep histories (visibility showed none on 11-28).</p>
+<div class="ba"><div><b>Before</b>3 queue names, about 15 edit sites, defaults disagree</div><div><b>After</b>1 name, 1 env var</div></div></div>
+
+<div class="card"><h3>3. Holdings: one deployment, two tool servers <span class="badge s">Strong</span></h3>
+<p><b>Delete:</b> the writable rclone server in <code>P/deploy/filestash/run_broker.py</code> (~:61-95), port 8316 and the <code>-write.json</code> mounts in <code>duckdb-elt/compose.yaml:69,72-81</code>, the second config example, and <code>INTERNAL_OWNER_DAV_ADDR</code>. Keep one file server with one credential set. The read MCP tool server is the default; a separate read-write tool server is the deliberate switch.</p>
+<p><b>Risk:</b> low. Owner ruling 2026-11-29 (<code>conv_0vJmrj0toHs9M5QK5e0ic</code>). <b>TASK-68/69 are building the opposite</b> and need re-scoping.</p>
+<div class="ba"><div><b>Before</b>broker → ro DAV :8315 + rw DAV :8316, 2 credential sets</div><div><b>After</b>1 DAV, 1 credential → read tools (default) | read-write tools</div></div></div>
+
+<div class="card"><h3>4. Remove Neo4j <span class="badge s">Strong</span></h3>
+<p><b>Delete:</b> the Neo4j paths in <code>server/analysis/semantica_wiring.py:43-63,97,126</code>, <code>retained_graph.py</code> and <code>graphiti_case_client.py</code>; <code>DestinationNeo4jGraph</code> in <code>engine/proposal/model.go:39,50</code>; <code>Literal["neo4j"]</code> in <code>workbench/api/app/types/proffer_resources.py:69</code> plus its TS mirror; the scripts <code>phase2_standup.sh</code>, <code>verify_neo4j_milvus_migration.py</code>, <code>phase1b_coldcopy.sh</code> and <code>fetch_migration_verify_secrets.sh</code>.</p>
+<p><b>Risk:</b> low. Dead since 2026-11-09. <b>No Stele task owns this.</b></p></div>
+
+<div class="card"><h3>5. Drop the standalone Workbench profile <span class="badge w">Worth exploring</span></h3>
+<p><b>Delete:</b> <code>deploy/workbench.trial.yaml</code>, <code>workbench/api/app/repo/spine_client.py</code>, the httpx path in <code>service/runs.py:48-115</code> and the remote branches in <code>knowledge.py</code>, <code>case_management.py</code>, <code>flags.py</code>, <code>run_events.py</code>, <code>inspect.py</code> and <code>repairs.py</code>. That profile is stopped, and every recent increment kept it "not live-tested".</p>
+<p><b>Risk:</b> low–medium. <b>This is an owner decision:</b> is the separate Workbench deployment still wanted?</p>
+<div class="ba"><div><b>Before</b>every read has an in-process adapter and an HTTP adapter</div><div><b>After</b>in-process only</div></div></div>
+
+<div class="card"><h3>6. One declaration per shared value <span class="badge s">Strong</span></h3>
+<p><b>Change:</b> each host, bucket, root map and queue is declared once, in the shared Coolify environment or one profile, and referenced by <code>exec.yaml</code>, <code>proffer-starter.yaml</code>, <code>proffer-worker.yaml</code>, <code>brain.yaml</code> and <code>memory-mcp.yaml</code>. Code defaults that are tailnet IPs (<code>workbench/api/app/config/settings.py:46,103,176</code>, <code>vestigia/ops/build_graph.py:27</code>, <code>memory-mcp/server.py:27</code>) become required with an empty default. 201 non-test files contain <code>salem-data</code> and 284 contain a tailnet address; most are scripts that should read the same env var.</p>
+<p><b>Risk:</b> medium. A missing variable now fails loudly instead of silently using the wrong host. That is intended, not a new guard.</p></div>
+
+<div class="card"><h3>7. Models from one place <span class="badge s">Strong</span></h3>
+<p><b>Change:</b> delete the literals and equality checks in <code>ai_content_provider.py:30-36,179,366,367,397</code>; callers pass a LiteLLM alias. Delete the dead-model defaults in <code>memory-mcp/server.py:36</code>, <code>cocoindex_surreal_memory.py:35</code>, Intake <code>embedders.py</code>/<code>config.py</code>/<code>search.py</code>/<code>pg_search.py</code>/<code>datasets/providers.py</code>, <code>chat-rag-surreal/embeddings.py</code>, <code>model_catalog.py</code> and <code>family-court/console/.../store.ts</code>; read <code>registry/embedding.yaml</code> instead. Check whether the Portkey configs (<code>deploy/docker/gateway/portkey/configs/*.json</code>) are used. If not, delete them.</p>
+<p><b>Risk:</b> low. 3.5 reads 3's vectors, so no re-embed is needed (owner decision).</p></div>
+
+<div class="card"><h3>8. Retire the Superindex name from live code <span class="badge w">Worth exploring</span></h3>
+<p><b>Change:</b> move the <code>engine/superindex/*.go</code> workflows into their real owners (<code>packageprocess</code>, <code>proffer</code>), keeping registered type strings for replay. In ContainerStudio rename <code>CS_SUPERINDEX_PREFIXES_JSON</code> (<code>api.py:94-105</code>) and the Studio route <code>/api/studio/api/superindex</code>.</p>
+<p><b>Risk:</b> medium. The package rename touches many imports, and Temporal type names must stay stable.</p></div>
+
+<div class="card"><h3>9. Delete dead side paths <span class="badge s">Strong</span></h3>
+<p><b>Delete:</b> <code>tool-runner/register_superindex_search.py</code>, <code>register_unity_search.py</code>, <code>superindex-registration-receipt.json</code> and the <code>domain_registry.json:163</code> entry; the Legal Agno route <code>main.py:68,279-280</code>, <code>services/agno_client.py</code>, <code>TerminalShell.tsx:13,316</code> and <code>client.ts:73</code>; the stale comments in <code>server/intake/mount.py:17-23</code>; <code>Intake/.../container_api.py</code> plus its tests if they have no runtime caller; <code>P/server/AGENTS.md</code> stale table (TASK-28).</p>
+<p><b>Risk:</b> low. Verify ContextForge registrations first.</p></div>
+
+<div class="card"><h3>10. One browser transport <span class="badge w">Worth exploring</span></h3>
+<p><b>Change:</b> the existing <code>web/src/lib/api-client.ts</code> becomes the only <code>fetch</code> caller. The 91 files call typed functions instead; top offenders are <code>geo-client.ts</code>, <code>studio/package-view.tsx</code>, <code>review/discovery-review.tsx</code> and <code>context/context-message-reader.tsx</code>. Export the Studio prefix once (<code>studio-client.ts:11</code>). Do the same in Legal (four pages).</p>
+<p><b>Risk:</b> medium. Wide surface. The UI is also being redesigned (TASK-72), so this may be cheaper there. <b>No task owns it.</b></p></div>
+
+<div class="card"><h3>11. Generate the contracts <span class="badge w">Worth exploring</span></h3>
+<p><b>Change:</b> extend the existing <code>cmd/formatregistry</code> generator to emit the alias map (<code>sourceformat/format_ids.go:21</code>) and TS/Python format IDs; generate <code>message_record.go</code> from <code>canonical_message.v1.schema.json</code>; generate TS types from OpenAPI (extending <code>proffer-parser.generated.ts</code>); emit run/stage enums once.</p>
+<p><b>Risk:</b> medium. This removes hand edits; the generated code still exists.</p></div>
+
+<div class="card"><h3>12. Bucket constant <span class="badge s">Strong</span></h3>
+<p><b>Change:</b> keep <code>ContainerStudio/locations.py:44/:144</code> (<code>CS_SOURCE_BUCKET</code>) as the reader and import it in <code>documents.py:30</code>, <code>listing.py:20</code>, <code>mount_listing.py:39</code>, <code>placement.py:23</code>, <code>uploads.py:37</code>, <code>catalog.py:118</code>, Intake <code>container_move.py:25</code> and <code>attachments.py:198</code>. This matters if packages move to Drive (TASK-25).</p>
+<p><b>Risk:</b> low.</p></div>
+
+<h2>Top recommendation</h2>
+<p>Start with <b>#3 Holdings</b>. It is small, low-risk, directly ordered by the owner, and it stops two active lanes from building more of the rejected design. Then do <b>#1 and #2 together</b> (one engine, one queue). Those remove the largest moving part and the misrouting class of bug the audit put first.</p>
+
+<h2>Open decisions for the owner</h2>
+<ol>
+<li>Is the separate (stopped) Workbench deployment still wanted? This decides #5.</li>
+<li>Native ChatGPT delta path: register it on the Go worker, or delete it? This decides part of #2.</li>
+<li>Where do shared values live: Coolify shared environment variables, or one rendered profile file? This decides #6.</li>
+<li>Portkey gateway configs: used, or delete them? This decides part of #7.</li>
+<li>Re-scope TASK-68/69 to the 11-29 Holdings ruling now, or after their current increment?</li>
+<li>Web transport consolidation: do it in the current Workbench, or only in the TASK-72 redesign?</li>
+</ol>
+
+<h2>Stele and Engram cross-reference</h2>
+<p>Owners: TASK-27 (in_progress) covers #1, 2, 5, 6, 8, 12. TASK-68/69 cover #3. Their current work contradicts the 2026-11-29 ruling (<code>conv_0vJmrj0toHs9M5QK5e0ic</code>). TASK-37 (open, unclaimed) and TASK-16 cover #7. TASK-19/21 cover #11. TASK-38/35 cover the Legal parts of #9. <b>No task covers</b> #4 Neo4j, #10 web transport, or the dead-model sweep. Rulings cited: one engine (2026-11-16), one source and no hardcoding (2026-11-24), dead means removed now (2026-11-24), Holdings tool-server split (2026-11-29). No item contradicts a recorded ruling, and none adds a guard.</p>
+<p class="mut">Not covered: forks, vendored code, generated catalogs, live deployment state (effective Coolify env vars, Temporal pollers, ContextForge registrations), test-suite health, dependency versions and outdated packages, and per-file line counts. Line estimates are rough.</p>
+</main></body></html>
