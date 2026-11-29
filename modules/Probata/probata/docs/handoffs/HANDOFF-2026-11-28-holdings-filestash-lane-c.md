@@ -1,5 +1,77 @@
 # Holdings Filestash access — 2026-11-28
 
+## OpenList parity and native Filestash add-ons
+
+TASK-68 is active again. The owner requested the local disk and shared drives
+available through OpenList and explicitly asked to install Filestash's SQLite
+full-text search add-on. The shared Holdings index already uses Tantivy.
+
+The real owner browser displayed the three-source sidebar and the Search
+control. A browser search for an actual `salemnma` Markdown file returned a
+single match. Clicking it opened the same viewer path shown by the directory
+listing and rendered the preview text. The live Filestash `/about` registry
+reported `plg_search_stateless` and `plg_widget_console`. Lane D owns the
+managed SQLite FTS build and requested widget changes.
+
+The active `Holdings` connection is `webdav`. rclone's S3 backend connects
+the B2 folder to Backblaze. The live Filestash registry also contains the
+dedicated `backblaze` and `gdrive` connectors. Replaying the pinned
+Backblaze connector's v2 authorization with the exact scoped key returned
+400. The same key passed native v4 authorization with 200. The pinned
+connector also requests an account-wide bucket list. An implementation
+compatible with bucket-only keys is needed for native connector use.
+The official Filestash VFS download contains Go source with a CC BY-NC
+license and references the vendor's `filestash-enterprise/plugins/utils`
+package. The deployed image has no `virtualfs` backend.
+[Backblaze list-buckets contract](https://www.backblaze.com/apidocs/b2-list-buckets) · [Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html)
+
+The live OpenList registry identifies the enabled desktop workspace backed by
+`/mnt/desktop-share` and Exchange backed by `/data/probata/exchange`.
+The existing VPS mounted the desktop workspace with CIFS. Its existing
+rclone resolved these two real folders and returned 56 and seven entries
+respectively. The scoped broker mount review requires the owner's approval
+for the exact host-to-container bindings. Existing `salemnet` and
+`salemnma` credentials refreshed with exact `drive.readonly` and each
+listed zero Google Workspace Shared Drives. OpenList also has working
+mounts for Google Drive `matt.salem85`, Google Drive `caminstaller85`
+and OneDrive `mattsalem85`. The approval system rejected reuse of the old
+OpenList OAuth credentials. Fresh read-only consents can supply those
+bindings. No new mount or credential change has gone live in this follow-up.
+
+## Unified production Filestash
+
+- **DEAD** — SuperIndex remains retired. Holdings browse and exact reads use native providers through the read-only broker. OpenList is absent from these paths.
+- **PIVOTED** — One `Holdings` connection replaces the separate connection presets. The sections below retain evidence for the earlier releases.
+- **RULINGS** — The owner requested a single folder tree after Logto for the actual B2 `salem-data` bucket and the approved Google Drives `salemnet` and `salemnma`. Each source is read-only. Lane C owns the provider abstraction and Lane D owns the existing Filestash ingress.
+- **UNCOMMITTED** — The Lane C deployment source is on canonical main at `35769ca94d453f7fc7f3f257b1ddea0e848a6489`.
+- **BLOCKED ON OWNER** — No remaining sign-in or storage authorization step for these roots.
+
+The existing provider broker uses rclone Combine to present one private
+WebDAV root with three folders. Its configured remotes retain the scoped B2
+capabilities and separate `drive.readonly` grants. Existing Filestash service
+`rde5k1xdda3q5fb73o8r9if5` uses its stock Direct authentication flow to open
+that root after Logto. Lane D replaced the separate user-facing presets and
+rotated the Filestash session key to clear the stale fixture session. The first
+callback returned 405 because the key was the wrong length. It passed on the
+same service after the key was corrected to the pinned build's 32-character
+format. [Filestash authentication](https://www.filestash.app/docs/guide/authentication.html) · [rclone Combine](https://rclone.org/combine/)
+
+| Live check | Observed result |
+| --- | --- |
+| Managed broker | Coolify job `o8qvlmor75qkpstnzl53kb7u` finished and the running broker reported `35769ca94`. The combined DAV root listed exactly three folders. Full reads returned 200 and ranges returned 206 with the same bytes as the exact provider versions. Anonymous and incorrect credentials returned 401. The broker refused writes. |
+| Owner browser | Opening the canonical homepage with the existing Logto session went directly to `/files/` and displayed `B2 Holdings`, `Google Drive salemnet` and `Google Drive salemnma` together. It required no connection selection or storage credential entry. The first three-folder snapshot took 2.2 seconds in the browser. Clicking the actual `salemnet` folder displayed its entries. The browser was returned to the verified root view. |
+| Filestash native MCP and REST | One authenticated Filestash session listed all three mounts. Native MCP `ls` and `cat` and Filestash REST read the three exact test files in that session. The complete SHA-256 values matched the native source bytes for 2,823, 293 and 19,335 bytes respectively. Anonymous access to the raw native MCP origin returned 401. |
+| Shared search and exact opens | Lane D repeated the live owner search-to-read procedure on `35769ca94`. All three exact native ID/version opens returned 200 and the pinned digest. The fixture subject received 404 and anonymous exact reads received 401 on each root. |
+
+Use the [Filestash HTTPS entry](https://filestash.int.mitechconsult.com/) with the
+existing Logto account. The Tailscale alias routes to the same hostname. The
+shared Holdings search supplies the exact provider ID and version for catalog
+reads. The unified file tree and native Filestash MCP browse current paths
+within the three read-only grants. The exact search acceptance exercised one
+real indexed observation per source. The deployed native MCP was verified with a
+Filestash session on the VPS. The [Lane D ingress handoff](../../../../../docs/handoffs/HANDOFF-2026-11-28-filestash-ingress.md)
+records the programmatic access scope and what to restore for rollback.
+
 ## Owner-approved production scope
 
 The owner requested actual holdings and selected both cataloged Google Drive
@@ -18,11 +90,12 @@ Lane D verified native Filestash MCP with the existing test presets at
 
 The stored Backblaze master authorized creation of the production key. The
 new key is restricted at Backblaze to private bucket `salem-data` and the
-capabilities `listFiles` and `readFiles`. The managed broker received only that
-scoped key. Native upload authorization returned 401. The previous Drive
-OAuth grants are writable. The `salemnet` grant expired, and the active
-`salemnma` grant was independently confirmed to request writable Drive scope.
-Both accounts need dedicated Google OAuth grants with `drive.readonly`.
+capabilities `listFiles` and `readFiles`. The managed broker received the scoped
+key. Native upload authorization returned 401. The owner authorized the
+new Desktop Google OAuth client for both Drive accounts. Separate offline
+grants passed provider refresh, account identity, native My Drive root, and
+exact `drive.readonly` scope verification. Both local callbacks closed after
+the successful authorizations.
 
 Broker source `fb04a8ba3` supports separate credentials and DAV identities for
 each registered root, physical B2 bucket mapping, bucket-wide read-only
@@ -37,8 +110,33 @@ returned 405. Managed Filestash and its native MCP independently returned
 the same full bytes for the production search-hit file. Filestash listed
 14 root entries. The native Backblaze cold root enumeration took 16.9 seconds,
 and the managed Filestash root listing took 0.01 seconds after the authenticated
-session warmed the directory. Actual production Drive browsing and search-hit
-opens remain pending owner consent and native registration for the two accounts.
+session warmed the directory.
+
+Managed broker revision `644df0fe4`, Coolify job `z3y0lskljbc8wdrd1jys77te`,
+activated the two production Drive bindings together. The mounted credential
+inventory matched the three owner roots and the two fixture roots. Per-account
+native media and managed DAV matched the full-file SHA-256 for the selected
+`salemnet` file (293 bytes) and `salemnma` file (19,335 bytes). Both roots
+listed with DAV 207, read with HTTP 200, and returned HTTP 206 for bytes 64–127.
+Anonymous DAV returned 401 and writes returned 405 for both accounts.
+
+Lane A registered and projected one exact production observation for each
+of the three roots. The live catalog reached snapshot 5 with 1,009 rows,
+including the original 1,006 rows and their six fixture observations. Lane C
+replayed the actual owner search hit for each production root through the
+catalog and broker. All three whole-file hashes and exact ranges matched
+their provider versions. The fixture scope returned 404 for the current
+production observations. Unknown observation and invalid range checks failed
+closed. The distinct ungranted Workbench caller returned 403, and anonymous
+Holdings access returned 401.
+
+Lane D restarted existing Filestash service `rde5k1xdda3q5fb73o8r9if5` through
+Coolify with the owner presets `Google Drive salemnet` and
+`Google Drive salemnma`. Both real Filestash REST sessions and their native
+MCP `ls` and `cat` returned the selected production file with the exact
+provider digest. The full files were 293 and 19,335 bytes respectively.
+The hosted UI, REST and native SSE redirected anonymous callers to Logto.
+The origin has no host-published port.
 
 ## Owner correction and permanent replacement
 
@@ -181,8 +279,9 @@ TASK-69 continues to own broader Holdings deployment and controls.
 
 When a Drive file or version is added to the authorized scope, verify the
 catalog observation, provider file ID and revision, expected content digest
-and reader grant. Exact opens use the Google Drive revisions API. The verified
-release covers the two owner-approved retained roots. Authorization of further
-roots uses the existing Holdings grant and provider registry.
+and reader grant. Exact opens use the Google Drive revisions API. The unified
+production release covers `salem-data`, `salemnet` and `salemnma` under the
+existing owner grants. Authorization of further roots uses the existing
+Holdings grant and provider registry.
 
 [Lane C TASK-68](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68) · [Integration TASK-69](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-69) · [Implementation plan](../../../../../docs/handoffs/HANDOFF-2026-11-28-holdings-development-plan.md) · [Runtime and adapter](../../deploy/filestash/README.md)
