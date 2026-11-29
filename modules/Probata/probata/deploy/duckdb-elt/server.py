@@ -194,8 +194,11 @@ def holdings_lookup(operation, *, authorized_roots, **request):
                 result["stale_hits_omitted"] = page["stale_hits_omitted"]
             return result
         if operation == "resolve":
+            from holdings_provider import resolve_current
+
             return resolve_occurrence(catalog, roots=authorized_roots,
-                                      bindings_file=HOLDINGS_RESOLVER_BINDINGS_FILE, **request)
+                                      bindings_file=HOLDINGS_RESOLVER_BINDINGS_FILE,
+                                      current_lookup=resolve_current, **request)
         if operation == "plan_migration":
             from holdings_plan import plan_migration
 
