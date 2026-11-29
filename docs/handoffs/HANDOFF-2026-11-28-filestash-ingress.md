@@ -469,3 +469,28 @@ the authenticated three-root tree HTTP 200, and `/about` and `/api/backend` HTTP
 with native VFS absent. TASK-68 remains open on this gate.
 
 [Vendor VFS guide](https://www.filestash.app/docs/guide/virtual-filesystem.html) · [Official enterprise reference archive](https://downloads.filestash.app/upload/enterprise.tar.gz)
+
+## B2 PUT integration review
+
+The source review compared the Filestash operation-ID patch `ad1550218`, the Go journal
+contract `450232d1`, and the B2 single-object PUT candidate `e5afa5ff5`. Filestash forwards
+the logical UUID to the broker. Its TUS final write is a pipe-backed WebDAV PUT and does not
+provide a verified length or SHA-256. The authenticated broker ingress must prepare the
+actual bytes and hash under its resource budget before reservation. Coordinate one private
+spool or prepared input with the existing B2 candidate, which currently takes trusted
+expected length/hash and opens a spool of its own. The provider request uses a fixed length.
+
+The WebDAV adapter must match the prepared intent on same-ID replay before returning a
+stored applied result. The existing `by_client` route supports that comparison. Applied and
+uncertain records grant no additional physical dispatch. A lost provider reply can leave
+the attempt without a native file ID. Matching the key, size and digest alone can describe
+a concurrent write, so this case remains uncertain until correlated with the attempt.
+The compiled Go intent represents an absent target without a prior object. The README
+still describes an unused target, while the B2 candidate checks current-visible absence
+and preserves hidden history. The coordinator confirmed current-visible absence and the
+non-atomic check before the effect.
+Lane C is coordinating the single-spool ingress interface.
+
+The broker and provider journal were not deployed for this review. TASK-69 source review
+receipt `7d9603b6-9f0d-4048-ad85-a7210031840f`.
+[Backblaze native upload specification](https://www.backblaze.com/apidocs/b2-upload-file)
