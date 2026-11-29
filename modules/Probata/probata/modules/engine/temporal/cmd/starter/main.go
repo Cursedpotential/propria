@@ -286,6 +286,11 @@ func run() error {
 	if routes, err = mountSourcePlacementRoutes(routes, placementService, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
 		return err
 	}
+	// Holdings uses this existing HTTPS service/pool and one configured dispatch owner.
+	routes, recoverHoldings, err := mountHoldingsOperationsRoutes(context.Background(), routes, pool, c, cfg.TemporalTaskQueue, tsnetEnabled)
+	if err != nil {
+		return err
+	}
 	// Tailnet-only listener (owner directive 2026-09-07; D-134). With the
 	// rollout flag on, the starter's only socket belongs to its own Tailscale
 	// identity: no host bind, no published docker port, no Traefik router. The
@@ -308,6 +313,9 @@ func run() error {
 	defer stop()
 	if recoverDiscovery != nil {
 		go recoverDiscovery(shutdownContext)
+	}
+	if recoverHoldings != nil {
+		go recoverHoldings(shutdownContext)
 	}
 	serveErrors := make(chan error, 1)
 	go func() {

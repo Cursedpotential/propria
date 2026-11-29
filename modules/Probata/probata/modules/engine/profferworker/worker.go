@@ -619,6 +619,10 @@ func Run(ctx context.Context, cfg Config) error {
 	registerOptionalDiscovery(temporalWorker, pool)
 	RegisterApprovedGraph(temporalWorker, approvedGraph)
 	RegisterApprovedAIGraph(temporalWorker, approvedAIGraph)
+	// The optional fixed-authority publication lane reuses this worker and pool.
+	if err := registerHoldingsPublication(ctx, temporalWorker, pool); err != nil {
+		return err
+	}
 	if err := temporalWorker.Start(); err != nil {
 		return fmt.Errorf("proffer worker: start Temporal worker: %w", err)
 	}
