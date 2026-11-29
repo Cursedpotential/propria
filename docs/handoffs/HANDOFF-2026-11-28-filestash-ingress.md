@@ -1,7 +1,7 @@
 # Filestash Logto cutover and storage API verification
 
-**Current release, November 29.** The existing managed app uses one plugin image with owner writes and active
-SQLite body search in one verified B2 folder. See the last sections for live acceptance and remaining work.
+**Current release, November 29.** The existing managed app uses one plugin image with owner writes and staged
+native SQLite content coverage across the three approved roots. See the last sections for the measured coverage.
 
 ## DEAD
 
@@ -217,3 +217,51 @@ directory and restart the existing app. To roll back the image, restore the save
 `compose.before-scoped-fts-1212384a4c8f.b64`. Revert the settings first if changing to an image with different
 crawler behavior. The native VFS vendor dependency, other unavailable plugins, owner visual acceptance, and
 durable write-to-catalog reconciliation remain open.
+
+## Three-root content coverage and scheduled direct folders
+
+The current single Filestash image is
+`sha256:06fefccf09b1e5ac19827f9d45d8b33f9d0c4804c5272d6438455dd40deec43b`.
+The existing Coolify service returned HTTP 200 and exact Compose readback. Through the unified root, Filestash
+combines its existing filename search with the persisted SQLite body results from authorized configured folders.
+Queries leave discovery scheduling to directory and file hints. Directory discovery, existing-file reindexing and
+maintenance enforce the selected scope before reading backing storage.
+
+The first batch indexed five text documents of five eligible files across four measured leaf folders. Each root
+returned a genuine body-only hit from the unified root. REST and native MCP opened the matching provider bytes.
+A long-lived MCP test session timed out on salemnma and the repeat with a fresh session passed. Direct SQLite
+readback found zero content-ready rows outside the batch.
+
+The second batch selected the direct files of salemnet and salemnma with one native crawler, three-second cycles,
+and the selected text formats below 256 KiB. The approved leaves remain in the same search configuration.
+Salemnet listed 638 direct files and 61 child folders. Salemnma listed five direct files and three child folders.
+The live batch eligible counts were 94 and two respectively, totaling 2,941,662 source bytes. The crawler's
+direct-folder boundary excludes those child trees unless a folder is explicitly selected for a separate batch.
+CSV uses the existing native plain-text converter. The configuration includes the actual extension casing
+seen in the selected batch.
+
+The single crawler eventually completed every eligible file. At the end of the first six-minute verification
+window, Salemnet had 86 of 94 direct files ready and was advancing. The read-only monitor continued while the
+same crawler finished. The persisted counts were verified again after the managed restart at 06:05:42 UTC.
+
+| Root | Content-ready from the scheduled folders | Measured scope |
+| --- | ---: | --- |
+| B2 Holdings | 2 of 2 eligible | Two sampled leaves containing six direct files. Two nearby sampled parents contained child folders and zero direct files. |
+| Google Drive salemnet | 96 of 96 eligible | 94 direct files at the root plus two files in a measured leaf. |
+| Google Drive salemnma | 3 of 3 eligible | Two direct files at the root plus one file in a measured leaf. |
+
+Eligible formats were `txt`, `md`, `org`, `json`, and `csv` below 256 KiB. These counts cover the scheduled
+folders. Overall provider coverage and the remaining descendants have no measured denominator in this release.
+After restart SQLite contained 101 content-ready documents, 657 metadata rows, and zero outside-scope paths.
+Before the verifier queued any folder, authenticated search at the unified root found one genuine body-only
+hit per provider. Filename search passed for each sample and REST and native MCP reproduced the provider bytes.
+Observed host headroom during the verifier was approximately 3.6–3.9 GiB available memory and about 22 GiB
+free disk. A live spot check observed the Filestash container using about 92 MiB. No second crawler or
+application was used for this rollout.
+
+For a search-scope rollback, restore the previous search settings from
+`config.before-direct-folder-fts-20261129T055621500416Z.json` and restart through Coolify. For image rollback,
+disable discovery first and restore `compose.before-direct-fts-06fefccf09b1.b64`. Existing indexed rows are
+retained for recovery. The shared Holdings catalog and authoritative Tantivy lookup are served through the existing
+scoped Holdings APIs. Full recursive coverage still needs a measured provider inventory and a coordinated
+body-indexing plan under TASK-69.

@@ -30,37 +30,58 @@ func init() {
 	Hooks.Register.Onload(register)
 }
 
-func register() {
-	root := Config.Get("features.search.content_root").Schema(func(f *FormElement) *FormElement {
+func folderSetting(name, description string) string {
+	return Config.Get("features.search."+name).Schema(func(f *FormElement) *FormElement {
 		if f == nil {
 			f = &FormElement{}
 		}
-		f.Name = "content_root"
-		f.Type = "text"
-		f.Description = "Folder to include in full-text indexing. Use an absolute Filestash path."
+		f.Name = name
+		f.Type = "textarea"
+		f.Description = description
 		return f
 	}).String()
+}
+
+func readFolders(configured string) ([]string, bool) {
+	var dirs []string
+	for _, line := range strings.Split(configured, "\n") {
+		root := strings.TrimSuffix(line, "\r")
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		if !path.IsAbs(root) {
+			Log.Warning("SQLite search scope requires absolute Filestash paths")
+			return nil, false
+		}
+		dirs = append(dirs, path.Clean(root))
+	}
+	return dirs, true
+}
+
+func register() {
+	configured := folderSetting("content_roots", "Folder subtrees to index, one absolute Filestash path per line.")
+	direct := folderSetting("content_folders", "Folders whose direct files to index, one absolute Filestash path per line.")
+	if configured == "" {
+		configured = Config.Get("features.search.content_root").String()
+	}
+	subtrees, validSubtrees := readFolders(configured)
+	folders, validFolders := readFolders(direct)
 	filename := Hooks.Get.SearchEngine()
-	if !config.SEARCH_ENABLE() || !path.IsAbs(root) || filename == nil {
+	if !config.SEARCH_ENABLE() || !validSubtrees || !validFolders || len(subtrees)+len(folders) == 0 || filename == nil {
 		return
 	}
-	root = path.Clean(root)
-	contains := func(candidate string) bool {
-		if !path.IsAbs(candidate) {
-			return false
-		}
-		candidate = path.Clean(candidate)
-		return root == "/" || candidate == root || strings.HasPrefix(candidate, root+"/")
-	}
 
+	roots := contentRoots{subtrees: subtrees, folders: folders}
 	daemon := crawler.NewDaemon(true)
+	daemon.AllowsDirectory = roots.containsDirectory
+	daemon.AllowsFile = roots.containsFile
 	Hooks.Register.SearchEngine(scopedSearch{
-		filename: filename, content: SearchEngine{Daemon: &daemon}, contains: contains,
+		filename: filename, content: SearchEngine{Daemon: &daemon}, roots: roots,
 	})
 	Hooks.Register.AuthorisationMiddleware(crawler.FileHook{
-		Daemon: scopedIndexer{IndexerOp: &daemon, contains: contains},
+		Daemon: scopedIndexer{IndexerOp: &daemon, roots: roots},
 	})
-	Hooks.Register.WorkflowAction(workflow.StepIndexer{Daemon: &daemon, ContainsPath: contains})
+	Hooks.Register.WorkflowAction(workflow.StepIndexer{Daemon: &daemon, ContainsPath: roots.containsDirectory})
 	for i := 0; i < config.SEARCH_PROCESS_PAR(); i++ {
 		go func() {
 			for {
@@ -75,15 +96,64 @@ func register() {
 	}
 }
 
+type contentRoots struct {
+	subtrees []string
+	folders []string
+}
+
+func isWithin(root, candidate string) bool {
+	return root == "/" || candidate == root || strings.HasPrefix(candidate, root+"/")
+}
+
+func (roots contentRoots) containsDirectory(candidate string) bool {
+	if !path.IsAbs(candidate) {
+		return false
+	}
+	candidate = path.Clean(candidate)
+	for _, root := range roots.subtrees {
+		if isWithin(root, candidate) {
+			return true
+		}
+	}
+	for _, folder := range roots.folders {
+		if folder == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func (roots contentRoots) containsFile(candidate string) bool {
+	return path.IsAbs(candidate) && roots.containsDirectory(path.Dir(candidate))
+}
+
+func (roots contentRoots) intersects(directory string) bool {
+	if !path.IsAbs(directory) {
+		return false
+	}
+	directory = path.Clean(directory)
+	for _, root := range roots.subtrees {
+		if isWithin(directory, root) || isWithin(root, directory) {
+			return true
+		}
+	}
+	for _, folder := range roots.folders {
+		if isWithin(directory, folder) {
+			return true
+		}
+	}
+	return false
+}
+
 type scopedSearch struct {
 	filename core.ISearch
 	content SearchEngine
-	contains func(string) bool
+	roots contentRoots
 }
 
 func (s scopedSearch) Query(app App, directory, keyword string) ([]IFile, error) {
 	hits, err := s.filename.Query(app, directory, keyword)
-	if err != nil || !s.contains(directory) {
+	if err != nil || !s.roots.intersects(directory) {
 		return hits, err
 	}
 	content, err := s.content.Query(app, directory, keyword)
@@ -96,7 +166,7 @@ func (s scopedSearch) Query(app App, directory, keyword string) ([]IFile, error)
 	}
 	for _, file := range content {
 		key := path.Clean(file.Path())
-		if s.contains(key) && !seen[key] {
+		if !file.IsDir() && s.roots.containsFile(key) && !seen[key] {
 			hits = append(hits, file)
 			seen[key] = true
 		}
@@ -106,25 +176,69 @@ func (s scopedSearch) Query(app App, directory, keyword string) ([]IFile, error)
 
 type scopedIndexer struct {
 	crawler.IndexerOp
-	contains func(string) bool
+	roots contentRoots
 }
 
 func (s scopedIndexer) HintLs(app *App, directory string) {
-	if s.contains(directory) {
-		s.IndexerOp.HintLs(app, directory)
+	if s.roots.containsDirectory(directory) {
+		request := *app
+		s.IndexerOp.HintLs(&request, directory)
 	}
 }
 
 func (s scopedIndexer) HintRm(app *App, target string) {
-	if s.contains(target) {
+	if s.roots.containsDirectory(target) || s.roots.containsFile(target) {
 		s.IndexerOp.HintRm(app, target)
 	}
 }
 
 func (s scopedIndexer) HintFile(app *App, target string) {
-	if s.contains(target) {
+	if s.roots.containsFile(target) {
 		s.IndexerOp.HintFile(app, target)
 	}
+}
+EOF
+# Search the saved SQLite index without adding the requested directory to discovery.
+COPY <<'EOF' /src/server/plugin/plg_search_sqlitefts/query.go
+package plg_search_sqlitefts
+
+import (
+	. "github.com/mickael-kerjean/filestash/server/common"
+	. "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/config"
+	. "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/crawler"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/indexer"
+)
+
+type SearchEngine struct {
+	Daemon searchDaemon
+}
+
+type searchDaemon interface {
+	GetCrawler(app *App, create bool) (Crawler, error)
+}
+
+func (s SearchEngine) Query(app App, directory, keyword string) ([]IFile, error) {
+	if SEARCH_GLOBAL() {
+		directory = "/"
+	}
+	current, err := s.Daemon.GetCrawler(&app, false)
+	if err == nil {
+		return current.State.Search(directory, keyword)
+	}
+	if err != ErrNotFound {
+		return nil, err
+	}
+
+	id := GenerateID(app.Session)
+	if SEARCH_SHARED_INDEX() {
+		id = ""
+	}
+	state := indexer.NewIndex(id)
+	if err := state.Init(); err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	return state.Search(directory, keyword)
 }
 EOF
 ADD --checksum=sha256:236368f2805698e587e56b153bb6e490142ca0a54322cffbe03bff830ea2d4fe https://downloads.filestash.app/latest/plugins/plg_authenticate_openid.zip /tmp/vendor/openid.zip
@@ -161,7 +275,23 @@ RUN set -eu; \
     sed -i '/Daemon SearchDaemon/a\    ContainsPath func(string) bool' server/plugin/plg_search_sqlitefts/workflow/index.go; \
     sed -i '/crwlr, err := this.Daemon.GetCrawler(app, true)/i\    if this.ContainsPath != nil && !this.ContainsPath(path) { return input, ErrNotAuthorized }' \
         server/plugin/plg_search_sqlitefts/workflow/index.go; \
-    sed -i 's/case "text\/plain":/case "text\/plain", "application\/json":/' \
+    sed -i '/^type \(daemonState\|Crawler\) struct {/a\    AllowsDirectory func(string) bool\n    AllowsFile func(string) bool' \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go; \
+    sed -i '/FoldersUnknown: make(HeapDoc, 0, 1),/a\        AllowsDirectory: this.AllowsDirectory,\n        AllowsFile: this.AllowsFile,' \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go; \
+    sed -i '/Log.Debug("search::debug phase=discovery/i\    if this.AllowsDirectory != nil && !this.AllowsDirectory(doc.Path) { return true }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    sed -i '/p := filepath.Join(doc.Path, name)/a\            if this.AllowsDirectory != nil && !this.AllowsDirectory(p) { continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    sed -i '/if err := dbUpsert(doc.Path, f, tx)/i\            if this.AllowsFile != nil && !this.AllowsFile(filepath.Join(doc.Path, name)) { continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    grep -q '^[[:space:]]*"time"$' server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go || \
+        sed -i '/^import (/a\    "time"' server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go; \
+    sed -i '/if err = updateFile(r.Path, this.Backend, tx)/i\        if this.AllowsFile != nil && !this.AllowsFile(r.Path) { tx.IndexTimeUpdate(r.Path, time.Now().UTC()); continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go; \
+    sed -i '/if r.CType == "directory" {/i\        if (r.CType == "directory" && this.AllowsDirectory != nil && !this.AllowsDirectory(r.Path)) || (r.CType != "directory" && this.AllowsFile != nil && !this.AllowsFile(r.Path)) { tx.IndexTimeUpdate(r.Path, time.Now().UTC()); continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_maintain.go; \
+    sed -i 's/case "text\/plain":/case "text\/plain", "application\/json", "text\/csv":/' \
         server/plugin/plg_search_sqlitefts/converter/index.go; \
     sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.download").Bool() { Hooks.Register.Static(STATIC, "assets") } })' \
         server/plugin/plg_override_download/index.go; \
@@ -186,7 +316,9 @@ RUN set -eu; \
         server/plugin/plg_image_light/lib_transcode_linux_amd64.go; \
     gofmt -w server/plugin/index.go server/plugin/plg_handler_syncthing/index.go \
         server/plugin/plg_search_sqlitefts/index.go server/plugin/plg_search_sqlitefts/workflow/index.go \
-        server/plugin/plg_search_sqlitefts/converter/index.go \
+        server/plugin/plg_search_sqlitefts/converter/index.go server/plugin/plg_search_sqlitefts/query.go \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go server/plugin/plg_search_sqlitefts/crawler/phase_explore.go \
+        server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go server/plugin/plg_search_sqlitefts/crawler/phase_maintain.go \
         server/plugin/plg_widget_chat/handler.go \
         server/plugin/plg_override_download/index.go server/plugin/plg_override_actiondelete/index.go \
         server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
