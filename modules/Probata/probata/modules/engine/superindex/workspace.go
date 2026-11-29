@@ -21,6 +21,7 @@ type WorkspaceRequest struct {
 	UnitID            string `json:"unit_id"`
 	Revision          string `json:"revision"`
 	ReceiptID         string `json:"receipt_id"`
+	AuthorityKind     string `json:"authority_kind,omitempty"`
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
 	RoutingVersion    int    `json:"routing_version,omitempty"`
 }

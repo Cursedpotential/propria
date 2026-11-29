@@ -1,0 +1,15 @@
+# Staging overlay for the existing propria-mcp-runtime Coolify application.
+# Merge with mcp-runtime.yaml only for the reviewed release.
+services:
+  contextforge-docs-mcp:
+    build:
+      context: .
+      dockerfile: modules/Probata/probata/deploy/docker/contextforge-docs/Dockerfile.mcp
+    environment:
+      CONTEXTFORGE_DOCS_INDEX_URL: ${CONTEXTFORGE_DOCS_INDEX_URL:-http://100.72.169.40:8791/search/search_index.json}
+    ports:
+      - "${MCP_RUNTIME_TAILSCALE_IP:?set the existing ovh-files tailnet address}:${CONTEXTFORGE_DOCS_MCP_PORT:-8190}:8080"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

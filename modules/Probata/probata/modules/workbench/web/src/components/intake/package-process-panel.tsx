@@ -36,7 +36,7 @@ function failedFirst(members: PackageProcessMember[]): PackageProcessMember[] {
  * Inputs: the members, the package id and a way to build reader links. Output: a table; failed rows sort first with wrapped, selectable error text; verified rows link into the reader;
  * the row being worked has a 2 px primary bar. Effects: none (links navigate). Choose it inside `PackageProcessPanel`; it has no format control.
  */
-export function PackageProcessMembers({ packageId, members, readerHref, readAt = 0 }: { packageId: string; members: PackageProcessMember[]; readerHref: (params: Record<string, string>) => string; readAt?: number }) {
+export function PackageProcessMembers({ packageId, members, readerHref, workflowId, readAt = 0 }: { packageId: string; members: PackageProcessMember[]; readerHref: (params: Record<string, string>) => string; workflowId?: string; readAt?: number }) {
   const rows = useMemo(() => failedFirst(members), [members]);
   return (
     <div className="process-members-wrap">
@@ -44,7 +44,7 @@ export function PackageProcessMembers({ packageId, members, readerHref, readAt =
         <thead><tr><th scope="col">Member</th><th scope="col">Stage / step</th><th scope="col">Result</th><th scope="col">Detected format</th><th scope="col">Route</th><th scope="col">Records</th><th scope="col">B2 version</th></tr></thead>
         <tbody>
           {rows.map((member) => {
-            const reader = memberReaderParams(packageId, member);
+            const reader = memberReaderParams(packageId, member, workflowId);
             return (
               <tr key={`${member.path}/${member.b2_version}`} className={cx(!memberIsTerminal(member) && !memberIsWaiting(member) && "process-members__working", (member.error || member.stage_error) && "process-members__failed")}>
                 <td className="process-members__path" title={member.path}>{middleTruncate("", member.path).replace(/^\//, "")}</td>
@@ -134,7 +134,7 @@ export function PackageProcessPanel({ packageId, memberCount, workflowId, onWork
       {noWorkerWarning(open, status?.pollers) && <div role="alert" className="intake-alert">{noWorkerWarning(open, status?.pollers)}</div>}
       {status?.reminder_error && <div role="alert" className="intake-alert">{status.reminder_error}</div>}
       {failedRun && !readError && <div role="alert" className="intake-alert">{`Processing failed. Workflow ${workflowId} ended as ${status?.state}.${status?.error ? ` ${status.error}` : ""}`}</div>}
-      {members.length > 0 ? <PackageProcessMembers packageId={packageId} members={members} readerHref={readerHref} readAt={run.dataUpdatedAt} />
+      {members.length > 0 ? <PackageProcessMembers packageId={packageId} members={members} readerHref={readerHref} workflowId={workflowId} readAt={run.dataUpdatedAt} />
         : <p className="process-panel__empty">{workflowId ? "No members reported yet." : memberCount !== undefined ? `${memberCount.toLocaleString("en-US")} member${memberCount === 1 ? "" : "s"}. Each member's format and route appear when processing starts.` : "Each member's format and route appear when processing starts."}</p>}
     </section>
   );

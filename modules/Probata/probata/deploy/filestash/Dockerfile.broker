@@ -1,8 +1,12 @@
+FROM rclone/rclone:1.70.3@sha256:34c729127386abec1c610b2aa024e39b4498dc2b4a72a0798ae21fbdc1b0493b AS rclone
 FROM ghcr.io/astral-sh/uv:0.9.7-python3.12-bookworm-slim
 
 WORKDIR /app
-COPY holdings_access.py holdings_broker.py ./
+RUN uv pip install --system 'google-auth[requests,cryptography]==2.63.1'
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
+COPY holdings_access.py holdings_broker.py direct_providers.py provider_credentials.py run_broker.py ./
+COPY --chmod=755 provider_dav_auth.py ./
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-EXPOSE 8314
-CMD ["python", "holdings_broker.py"]
+EXPOSE 8314 8315
+CMD ["python", "run_broker.py"]

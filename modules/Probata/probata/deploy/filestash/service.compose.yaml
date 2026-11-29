@@ -1,0 +1,28 @@
+services:
+  filestash:
+    image: propria-filestash:8a85e85b-plugins-f68540921d03
+    pull_policy: never
+    restart: unless-stopped
+    volumes:
+      - propria-filestash-preview:/app/data/state/
+      - /data/probata/config/filestash-direct:/app/data/state/config
+    environment:
+      APPLICATION_URL: filestash.int.mitechconsult.com
+      CANARY: 'false'
+    env_file:
+      - /data/probata/secrets/filestash-auth/provider-sessions.env
+
+  filestash-auth:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    restart: unless-stopped
+    command: ['--config=/run/secrets/filestash-oauth.cfg']
+    depends_on:
+      - filestash
+    ports:
+      - '100.72.169.40:3023:4180'
+    volumes:
+      - /data/probata/secrets/filestash-auth/oauth2-proxy.cfg:/run/secrets/filestash-oauth.cfg:ro
+      - /data/probata/secrets/filestash-auth/allowed-emails:/run/secrets/filestash-allowed-emails:ro
+
+volumes:
+  propria-filestash-preview:

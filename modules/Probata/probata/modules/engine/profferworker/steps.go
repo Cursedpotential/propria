@@ -37,6 +37,7 @@ func allSteps() []steprunner.Step {
 			{Child: "PROPRIA_WORKSPACE_USERNAME"},
 			{Child: "PROPRIA_WORKSPACE_PASSWORD_FILE"},
 			{Child: "PROFFER_PLACEMENT_URL"},
+			{Child: "INTAKE_CONTEXT_BACKEND_URL"},
 		},
 	})
 }

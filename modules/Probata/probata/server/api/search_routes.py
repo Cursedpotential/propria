@@ -26,9 +26,7 @@ def register_search_routes(app: FastAPI) -> None:
     exist yet, 502 naming the failing store. Pick these over the ``/api`` routes for any caller without a Workbench
     identity.
     """
-    from app.config import settings
     from app.runtime.intake_discovery import copies_endpoint, quality_endpoint, search_endpoint
-    from app.service import search_cache, search_scopes
 
     app.add_api_route("/v1/search", search_endpoint, methods=["GET"], tags=["search"],
                       summary="Search the Unity index (file system, platform, analysis, evidence, code)")
@@ -36,28 +34,32 @@ def register_search_routes(app: FastAPI) -> None:
                       summary="Every recorded copy of one content, by sha1 or md5")
     app.add_api_route("/v1/search/quality", quality_endpoint, methods=["POST"], tags=["search"],
                       summary="Copy quality of catalog files by B2 key")
+    app.add_api_route("/v1/search/status", search_status, methods=["GET"], tags=["search"])
 
-    @app.get("/v1/search/status", tags=["search"])
-    async def search_status() -> dict:
-        """Describe the search module without touching any store: its scopes, kinds, settings and cache.
 
-        No inputs. Output: ``{backend, kinds, scopes{name: {available, reason}}, unity_configured,
-        vectors_configured, cache}``. Side effects: none (no probe; a scope's ``available`` says whether its stage
-        record exists, not whether the stores answer right now). Pick this before calling ``/v1/search`` to learn
-        which scopes can answer.
-        """
-        scopes = {}
-        for name in search_scopes.SCOPES:
-            try:
-                search_scopes.check(name)
-                scopes[name] = {"available": True, "reason": None}
-            except search_scopes.ScopeNotAvailable as missing:
-                scopes[name] = {"available": False, "reason": str(missing)}
-        return {
-            "backend": "unity_search",
-            "kinds": ["vectors", "names", "both"],
-            "scopes": scopes,
-            "unity_configured": bool(settings.search_unity_url and settings.search_b2_key_file),
-            "vectors_configured": bool(settings.search_surreal_url and settings.litellm_base_url),
-            "cache": search_cache.status(),
-        }
+def search_status() -> dict:
+    """Describe the search module without touching any store: its scopes, kinds, settings and cache.
+
+    No inputs. Output: ``{backend, kinds, scopes{name: {available, reason}}, unity_configured,
+    vectors_configured, cache}``. Side effects: none (no probe; a scope's ``available`` says whether its stage
+    record exists, not whether the stores answer right now). Pick this before calling ``/v1/search`` to learn
+    which scopes can answer.
+    """
+    from app.config import settings
+    from app.service import search_cache, search_scopes
+
+    scopes = {}
+    for name in search_scopes.SCOPES:
+        try:
+            search_scopes.check(name)
+            scopes[name] = {"available": True, "reason": None}
+        except search_scopes.ScopeNotAvailable as missing:
+            scopes[name] = {"available": False, "reason": str(missing)}
+    return {
+        "backend": "unity_search",
+        "kinds": ["vectors", "names", "both"],
+        "scopes": scopes,
+        "unity_configured": bool(settings.search_unity_url and settings.search_b2_key_file),
+        "vectors_configured": bool(settings.search_surreal_url and settings.litellm_base_url),
+        "cache": search_cache.status(),
+    }

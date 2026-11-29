@@ -246,6 +246,7 @@ Secrets/
 !/plugins/docstore/claude/.state/.gitkeep
 
 # Evidence corpora and location data: kept on disk, never committed to the monorepo.
+/docs/planning/intermediate-intelligence-20261113/manual-example-20261124/
 /modules/vestigia-geodata_processor/raw_api_responses/
 /modules/vestigia-geodata_processor/TraceIQ_Main/
 /modules/vestigia-geodata_processor/TraceIQ_Backups/
@@ -287,3 +288,7 @@ Secrets/
 /modules/Probata/probata/docs/receipts/**/*.ndjson
 /modules/family-court/console/src/mcp-app/src/generated-widgets.ts
 /modules/vestigia-geodata_processor/vestigia/history.txt
+/.codex-attachments/
+/.codex-mcp-release-20261128/
+/.codex-memsearch-proof-20261128/
+/.task11-b2-audit-20261128/

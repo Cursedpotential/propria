@@ -283,6 +283,27 @@ class HoldingsCatalog:
     def copies(self, occurrence_id, *, roots):
         return [hit["occurrence"] for hit in self.duplicates(occurrence_id, roots=roots)["verified"]]
 
+    def package_members(self, occurrence_id, *, observation_id, roots):
+        """Read observed package members in the current exact anchor's authorized root."""
+        with self.lock:
+            anchor = self.metadata(occurrence_id, roots=roots)
+            if anchor["observation_id"] != observation_id:
+                raise HoldingsError("stale_version", "The package anchor is no longer current")
+            packages = {item["package_id"] for item in anchor["memberships"] if item.get("package_id")}
+            if len(packages) != 1:
+                raise HoldingsError("invalid_package", "The anchor must identify one cataloged package")
+            package_id = packages.pop()
+            members = _rows(self.connection.execute(
+                f"SELECT * FROM ({CURRENT.format(restriction='')}) AS observed"
+                " WHERE provider = ? AND account = ? AND root = ?"
+                " AND EXISTS (SELECT 1 FROM json_each(observed.memberships) AS membership"
+                " WHERE membership.value->>'package_id' = ?) ORDER BY occurrence_id LIMIT 257",
+                [anchor["provider"], anchor["account"], anchor["root"], package_id],
+            ))
+        if len(members) > 256:
+            raise HoldingsError("invalid_package", "The preview exceeds the placement workflow's member limit")
+        return {"package_id": package_id, "members": members}
+
     def search(self, query, *, roots, mode="both", quality="good", limit=50, cursor=None):
         from .lexical import search
 

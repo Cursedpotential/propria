@@ -1,0 +1,303 @@
+diff --git a/filestash-enterprise/plugins/utils/vfs_compat.go b/filestash-enterprise/plugins/utils/vfs_compat.go
+new file mode 100644
+--- /dev/null
++++ b/filestash-enterprise/plugins/utils/vfs_compat.go
+@@ -0,0 +1,298 @@
++// SPDX-License-Identifier: CC-BY-NC-4.0
++//
++// Compatibility implementation for the Filestash VFS plugin by Mickael Kerjean.
++// Behavior is based on the public Filestash interfaces and observed behavior
++// of a vendor-distributed enterprise executable. The executable predates the
++// VFS source archive, so this is not a claim of identical vendor source.
++
++package utils
++
++import (
++	"io"
++	"os"
++	"path"
++	"strings"
++
++	. "github.com/mickael-kerjean/filestash/server/common"
++)
++
++func Wrap(backend IBackend, wrappers ...func(IBackend) IBackend) IBackend {
++	for _, wrapper := range wrappers {
++		backend = wrapper(backend)
++	}
++	return backend
++}
++
++func WithAuditUser(backend IBackend) IBackend {
++	return &auditUser{IBackend: backend}
++}
++
++type auditUser struct {
++	IBackend
++}
++
++func (a *auditUser) Init(params map[string]string, app *App) (IBackend, error) {
++	if params != nil {
++		params["username"] = strings.TrimSpace(params["username"])
++	}
++	child, err := a.IBackend.Init(params, app)
++	if err != nil {
++		return nil, err
++	}
++	return WithAuditUser(child), nil
++}
++
++func (a *auditUser) Meta(path string) Metadata {
++	return backendMeta(a.IBackend, path)
++}
++
++func WithDenylist(backend IBackend) IBackend {
++	return &access{IBackend: backend, setting: "denylist"}
++}
++
++func WithAllowlist(backend IBackend) IBackend {
++	return &access{IBackend: backend, setting: "folders"}
++}
++
++func WithAuthorisation(backend IBackend) IBackend {
++	return &access{IBackend: backend, setting: "authorization"}
++}
++
++type access struct {
++	IBackend
++	setting string
++	base    string
++	values  []string
++}
++
++func (a *access) Init(params map[string]string, app *App) (IBackend, error) {
++	child, err := a.IBackend.Init(params, app)
++	if err != nil {
++		return nil, err
++	}
++	base := params["path"]
++	if base == "" {
++		base = "/"
++	}
++	var values []string
++	if raw := params[a.setting]; raw != "" {
++		for _, item := range strings.Split(raw, ",") {
++			item = strings.TrimSpace(item)
++			if (a.setting == "folders" && !bareName(item)) ||
++				(a.setting == "denylist" && (item == "" || !validPath("/"+strings.TrimPrefix(item, "/")))) {
++				return nil, ErrNotAllowed
++			}
++			values = append(values, item)
++		}
++	}
++	return &access{IBackend: child, setting: a.setting, base: base, values: values}, nil
++}
++
++func (a *access) hasToken(want string) bool {
++	for _, token := range a.values {
++		if token == want {
++			return true
++		}
++	}
++	return false
++}
++
++func (a *access) check(action string, paths ...string) error {
++	for _, path := range paths {
++		if !validPath(path) {
++			return ErrNotAllowed
++		}
++	}
++	if len(a.values) == 0 {
++		return nil
++	}
++	if a.setting == "authorization" {
++		if a.hasToken(action) {
++			return nil
++		}
++		return ErrPermissionDenied
++	}
++	for _, path := range paths {
++		matches := false
++		for _, entry := range a.values {
++			if within(path, JoinPath(a.base, entry), a.setting == "denylist") {
++				matches = true
++				break
++			}
++		}
++		if matches == (a.setting == "denylist") {
++			return ErrNotAllowed
++		}
++	}
++	return nil
++}
++
++func validPath(name string) bool {
++	return strings.HasPrefix(name, "/") && !strings.ContainsAny(name, "\\\x00") &&
++		(name == "/" || path.Clean(name) == strings.TrimSuffix(name, "/"))
++}
++
++func bareName(name string) bool {
++	return name != "" && !strings.Contains(name, "/") && validPath("/"+name)
++}
++
++func within(name, root string, foldCase bool) bool {
++	cleanRoot := path.Clean(root)
++	if !foldCase {
++		return name == cleanRoot || strings.HasPrefix(name, EnforceDirectory(cleanRoot))
++	}
++	if cleanRoot == "/" {
++		return true
++	}
++	parts := strings.Split(strings.Trim(name, "/"), "/")
++	rootParts := strings.Split(strings.Trim(cleanRoot, "/"), "/")
++	if len(parts) < len(rootParts) {
++		return false
++	}
++	for i, part := range rootParts {
++		if !strings.EqualFold(parts[i], part) {
++			return false
++		}
++	}
++	return true
++}
++
++// A recursive backend operation must not affect a path hidden by a deny rule.
++// Checking the configured paths avoids racing a recursive listing.
++func (a *access) checkTree(action string, paths ...string) error {
++	if err := a.check(action, paths...); err != nil {
++		return err
++	}
++	if a.setting == "denylist" {
++		for _, parent := range paths {
++			for _, entry := range a.values {
++				if within(JoinPath(a.base, entry), parent, true) {
++					return ErrNotAllowed
++				}
++			}
++		}
++	}
++	return nil
++}
++
++func (a *access) Ls(path string) ([]os.FileInfo, error) {
++	if !validPath(path) {
++		return nil, ErrNotAllowed
++	}
++	atAllowRoot := a.setting == "folders" && EnforceDirectory(path) == EnforceDirectory(a.base)
++	if !atAllowRoot {
++		if err := a.check("ls", path); err != nil {
++			return nil, err
++		}
++	}
++	items, err := a.IBackend.Ls(path)
++	if err != nil || len(a.values) == 0 || (!atAllowRoot && a.setting != "denylist") {
++		return items, err
++	}
++	visible := make([]os.FileInfo, 0, len(items))
++	for _, item := range items {
++		name := item.Name()
++		if !bareName(name) {
++			continue
++		}
++		if atAllowRoot {
++			if a.hasToken(name) {
++				visible = append(visible, item)
++			}
++		} else if a.check("ls", JoinPath(path, name)) == nil {
++			visible = append(visible, item)
++		}
++	}
++	return visible, nil
++}
++
++func (a *access) Stat(path string) (os.FileInfo, error) {
++	if err := a.check("cat", path); err != nil {
++		return nil, err
++	}
++	return a.IBackend.Stat(path)
++}
++
++func (a *access) Cat(path string) (io.ReadCloser, error) {
++	if err := a.check("cat", path); err != nil {
++		return nil, err
++	}
++	return a.IBackend.Cat(path)
++}
++
++func (a *access) Mkdir(path string) error {
++	if err := a.check("mkdir", path); err != nil {
++		return err
++	}
++	return a.IBackend.Mkdir(path)
++}
++
++func (a *access) Rm(path string) error {
++	if err := a.checkTree("rm", path); err != nil {
++		return err
++	}
++	return a.IBackend.Rm(path)
++}
++
++func (a *access) Mv(from, to string) error {
++	if err := a.checkTree("mv", from, to); err != nil {
++		return err
++	}
++	return a.IBackend.Mv(from, to)
++}
++
++func (a *access) Save(path string, file io.Reader) error {
++	if err := a.check("save", path); err != nil {
++		return err
++	}
++	return a.IBackend.Save(path, file)
++}
++
++func (a *access) Touch(path string) error {
++	if err := a.check("touch", path); err != nil {
++		return err
++	}
++	return a.IBackend.Touch(path)
++}
++
++func (a *access) Meta(path string) Metadata {
++	if !validPath(path) || (a.setting != "authorization" && a.check("cat", path) != nil) {
++		return Metadata{CanSee: NewBool(false), CanCreateFile: NewBool(false), CanCreateDirectory: NewBool(false), CanRename: NewBool(false), CanMove: NewBool(false), CanUpload: NewBool(false), CanDelete: NewBool(false), CanShare: NewBool(false)}
++	}
++	if a.setting == "authorization" && len(a.values) != 0 && !a.hasToken("cat") {
++		return Metadata{CanSee: NewBool(false)}
++	}
++	meta := backendMeta(a.IBackend, path)
++	if a.setting == "denylist" && a.checkTree("rm", path) != nil {
++		meta.CanDelete = NewBool(false)
++		meta.CanRename = NewBool(false)
++		meta.CanMove = NewBool(false)
++	}
++	if a.setting != "authorization" || len(a.values) == 0 {
++		return meta
++	}
++	for _, capability := range []struct {
++		action string
++		flag   **bool
++	}{
++		{"cat", &meta.CanSee},
++		{"touch", &meta.CanCreateFile},
++		{"mkdir", &meta.CanCreateDirectory},
++		{"mv", &meta.CanMove},
++		{"mv", &meta.CanRename},
++		{"save", &meta.CanUpload},
++		{"rm", &meta.CanDelete},
++	} {
++		if !a.hasToken(capability.action) {
++			*capability.flag = NewBool(false)
++		}
++	}
++	return meta
++}
++
++func backendMeta(backend IBackend, path string) Metadata {
++	if optional, ok := backend.(interface{ Meta(string) Metadata }); ok {
++		return optional.Meta(path)
++	}
++	return Metadata{}
++}

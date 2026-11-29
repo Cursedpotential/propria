@@ -1,17 +1,18 @@
 {
-  "filestash_origin": "http://100.72.169.40:3023",
-  "dav_url": "http://100.91.190.107:5244/dav",
   "roots": [
     {
       "provider": "b2",
       "account": "salem-data",
       "root": "holdings-evaluation-task24-20261128-51cebd16bb",
+      "s3_endpoint": "<provider-advertised-https-endpoint>",
+      "s3_region": "<provider-advertised-region>",
       "locator_prefix": "holdings-evaluation-task24-20261128-51cebd16bb/package/"
     },
     {
       "provider": "gdrive",
       "account": "matt.salem85",
       "root": "holdings-evaluation-task24-20261128-51cebd16bb",
+      "folder_id": "<native-id-of-the-authorized-drive-folder>",
       "locator_prefix": "holdings-evaluation-task24-20261128-51cebd16bb/package/"
     }
   ]

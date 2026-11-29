@@ -20,23 +20,14 @@
  * means the run is stopped at a gate and the NEXT pending stage is the
  * gated one — surfaced here as a prominent banner with Continue/Abort.
  * While running, Abort is still available but takes effect at the next
- * stage boundary, not instantly. A terminal-failed run gets a Retry button
- * that starts a new run and — since this dialog is controlled by the
- * parent's `runId` state, not its own — asks the parent (`onNavigateToRun`)
- * to swap over to the new run so the operator watches it land.
+ * stage boundary, not instantly.
  *
  * C2.6 requirement 3 (louder failures): a failed run now gets a prominent
  * red banner at the TOP of the dialog with the failing stage name and its
- * full error text (monospace, copy button) — replaces the old small
- * failed-stage callout that used to sit below the stage rail. When the
- * failing stage is specifically "knowledge", a second "Retry from
- * knowledge" button (server/evidence/workflows.py's
- * `run_knowledge_from_store`, C2.6 requirement 1) sits next to the regular
- * full Retry — it skips straight to re-running the knowledge stage over
- * this run's already-stored records instead of a full rerun.
+ * full error text (monospace, copy button).
  */
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Pause, RotateCcw, Zap } from "lucide-react";
+import { AlertTriangle, Pause } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -54,8 +45,7 @@ import { StageDrawer } from "./stage-drawer";
 import { CopyButton } from "./stage-output-view";
 import { ingestStageLabel } from "./stage-label";
 import { RunReportPanel } from "./run-report-panel";
-import { RunEventsPanel } from "./run-events-panel";
-import { ApiError, abortRun, continueRun, getRun, getRunReport, retryRun } from "@/lib/api-client";
+import { ApiError, abortRun, continueRun, getRun, getRunReport } from "@/lib/api-client";
 import { useRefresh } from "@/lib/refresh-context";
 import { formatDate } from "@/lib/utils";
 import type { RunDetail, RunReport, RunStageDetail } from "@/lib/shared/types";
@@ -66,9 +56,7 @@ interface RunDetailDialogProps {
   runId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** C2: called with a new run_id after a successful Retry, so the parent
-   * can point this same dialog at the freshly created run instead of
-   * closing it. Optional so existing callers keep working untouched. */
+  /** Open a historical run referenced by this run's ledger entry. */
   onNavigateToRun?: (runId: string) => void;
 }
 
@@ -212,23 +200,6 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
     }
   };
 
-  const handleRetry = async (fromKnowledge = false) => {
-    if (!runId) return;
-    setActionPending(true);
-    try {
-      const result = await retryRun(runId, fromKnowledge ? "knowledge" : undefined);
-      toast.success(
-        fromKnowledge ? `Retried from knowledge stage as ${result.run_id}` : `Retried as ${result.run_id}`,
-      );
-      triggerRefresh();
-      onNavigateToRun?.(result.run_id);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Failed to retry run");
-    } finally {
-      setActionPending(false);
-    }
-  };
-
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => { if (!next) setAbortConfirmOpen(false); onOpenChange(next); }}>
@@ -324,8 +295,6 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                 gatedSeq={gatedStage?.seq}
               />
 
-              <RunEventsPanel runId={run.run_id} />
-
               {run.status === "running" && (
                 <div className="flex justify-end">
                   <Tooltip>
@@ -336,40 +305,6 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                     </TooltipTrigger>
                     <TooltipContent>Takes effect at the next stage boundary, not instantly</TooltipContent>
                   </Tooltip>
-                </div>
-              )}
-
-              {run.status === "failed" && (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {/* C2.6 requirement 1: when the knowledge stage is
-                      specifically what failed, offer the targeted retry
-                      that skips custody/parse/store and re-runs only
-                      knowledge over this run's already-stored records
-                      (server/evidence/workflows.py's run_knowledge_from_store) —
-                      faster, and sidesteps the custody-dedupe/no-new-rows
-                      trap a full rerun could otherwise hit. */}
-                  {failedStage?.name === "knowledge" && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleRetry(true)}
-                          disabled={actionPending}
-                        >
-                          <Zap className="size-4" />
-                          Retry from knowledge
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        Uses this historical run&apos;s already-stored records
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                  <Button size="sm" onClick={() => handleRetry()} disabled={actionPending}>
-                    <RotateCcw className="size-4" />
-                    Retry
-                  </Button>
                 </div>
               )}
 

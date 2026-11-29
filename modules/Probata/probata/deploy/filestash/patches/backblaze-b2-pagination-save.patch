@@ -1,0 +1,252 @@
+diff --git a/server/plugin/plg_backend_backblaze/index.go b/server/plugin/plg_backend_backblaze/index.go
+index 4963088..fae7520 100644
+--- a/server/plugin/plg_backend_backblaze/index.go
++++ b/server/plugin/plg_backend_backblaze/index.go
+@@ -10,7 +10,6 @@ import (
+ 	"net/http"
+ 	"net/url"
+ 	"os"
+-	"path/filepath"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+@@ -18,7 +17,10 @@ import (
+ 	. "github.com/mickael-kerjean/filestash/server/common"
+ )
+ 
+-const backblazeAPIVersion = "/b2api/v4/"
++const (
++	backblazeAPIVersion   = "/b2api/v4/"
++	backblazeListPageSize = 1000
++)
+ 
+ var backblaze_cache AppCache
+ 
+@@ -191,54 +193,67 @@ func (this Backblaze) Ls(path string) ([]os.FileInfo, error) {
+ 		return files, nil
+ 	}
+ 
+-	// prepare the query
+ 	p := this.path(path)
+-	reqJSON, _ := json.Marshal(struct {
+-		BucketId     string `json:"bucketId"`
+-		Delimiter    string `json:"delimiter"`
+-		MaxFileCount int    `json:"maxFileCount"`
+-		Prefix       string `json:"prefix"`
+-	}{p.BucketId, "/", 10000, p.Prefix})
+-	res, err := this.request(
+-		"POST",
+-		this.ApiUrl+backblazeAPIVersion+"b2_list_file_names",
+-		bytes.NewReader(reqJSON),
+-		nil,
+-	)
+-	if err != nil {
+-		return nil, err
+-	}
+-	body, err := io.ReadAll(res.Body)
+-	res.Body.Close()
+-	if err != nil {
+-		return nil, err
+-	}
+-	var resBody struct {
+-		Files []struct {
+-			FType string `json:"action"`
+-			Size  int64  `json:"contentLength"`
+-			Name  string `json:"fileName"`
+-			Time  int64  `json:"uploadTimestamp"`
+-		} `json:"files"`
+-	}
+-	if err = json.Unmarshal(body, &resBody); err != nil {
+-		return nil, err
+-	}
+-	files := make([]os.FileInfo, len(resBody.Files))
+-	for i := range resBody.Files {
+-		files[i] = File{
+-			FName: strings.TrimSuffix(strings.TrimPrefix(resBody.Files[i].Name, p.Prefix), "/"),
+-			FType: func() string {
+-				if resBody.Files[i].FType == "folder" {
+-					return "directory"
+-				}
+-				return "file"
+-			}(),
+-			FSize: resBody.Files[i].Size,
+-			FTime: resBody.Files[i].Time / 1000,
++	query := struct {
++		BucketId      string `json:"bucketId"`
++		Delimiter     string `json:"delimiter"`
++		MaxFileCount  int    `json:"maxFileCount"`
++		Prefix        string `json:"prefix"`
++		StartFileName string `json:"startFileName,omitempty"`
++	}{
++		BucketId: p.BucketId, Delimiter: "/", MaxFileCount: backblazeListPageSize, Prefix: p.Prefix,
++	}
++	files := make([]os.FileInfo, 0)
++	cursors := make(map[string]struct{})
++	for {
++		reqJSON, err := json.Marshal(query)
++		if err != nil {
++			return nil, err
+ 		}
++		res, err := this.request(
++			"POST",
++			this.ApiUrl+backblazeAPIVersion+"b2_list_file_names",
++			bytes.NewReader(reqJSON),
++			nil,
++		)
++		if err != nil {
++			return nil, err
++		}
++		var page struct {
++			Files []struct {
++				FType string `json:"action"`
++				Size  int64  `json:"contentLength"`
++				Name  string `json:"fileName"`
++				Time  int64  `json:"uploadTimestamp"`
++			} `json:"files"`
++			NextFileName string `json:"nextFileName"`
++		}
++		err = json.NewDecoder(res.Body).Decode(&page)
++		res.Body.Close()
++		if err != nil {
++			return nil, err
++		}
++		for _, item := range page.Files {
++			kind := "file"
++			if item.FType == "folder" {
++				kind = "directory"
++			}
++			files = append(files, File{
++				FName: strings.TrimSuffix(strings.TrimPrefix(item.Name, p.Prefix), "/"),
++				FType: kind,
++				FSize: item.Size,
++				FTime: item.Time / 1000,
++			})
++		}
++		if page.NextFileName == "" {
++			return files, nil
++		}
++		if _, repeated := cursors[page.NextFileName]; repeated {
++			return nil, NewError("Backblaze B2 returned a repeated file-list cursor", http.StatusBadGateway)
++		}
++		cursors[page.NextFileName] = struct{}{}
++		query.StartFileName = page.NextFileName
+ 	}
+-	return files, nil
+ }
+ 
+ func (this Backblaze) Cat(path string) (io.ReadCloser, error) {
+@@ -405,6 +420,11 @@ func (this Backblaze) Mv(from string, to string) error {
+ 	return ErrNotSupported
+ }
+ 
++func encodeBackblazeFileName(name string) string {
++	// Backblaze requires %20 for spaces in the upload filename header.
++	return strings.ReplaceAll(url.QueryEscape(name), "+", "%20")
++}
++
+ func (this Backblaze) Touch(path string) error {
+ 	p := this.path(path)
+ 
+@@ -435,12 +455,12 @@ func (this Backblaze) Touch(path string) error {
+ 	res, err = this.request(
+ 		"POST",
+ 		resBody.UploadUrl,
+-		nil,
++		http.NoBody,
+ 		func(r *http.Request) {
++			r.ContentLength = 0
+ 			r.Header.Set("Authorization", resBody.Token)
+-			r.Header.Set("X-Bz-File-Name", url.QueryEscape(p.Prefix))
++			r.Header.Set("X-Bz-File-Name", encodeBackblazeFileName(p.Prefix))
+ 			r.Header.Set("Content-Type", "application/octet-stream")
+-			r.Header.Set("Content-Length", "0")
+ 			r.Header.Set("X-Bz-Content-Sha1", "da39a3ee5e6b4b0d3255bfef95601890afd80709")
+ 		},
+ 	)
+@@ -463,6 +483,17 @@ func (this Backblaze) Touch(path string) error {
+ }
+ 
+ func (this Backblaze) Save(path string, file io.Reader) error {
++	closer, _ := file.(io.Closer)
++	closeInput := func() error {
++		if closer == nil {
++			return nil
++		}
++		input := closer
++		closer = nil
++		return input.Close()
++	}
++	defer closeInput()
++
+ 	p := this.path(path)
+ 
+ 	// Step 1: get the URL we will proceed to the upload
+@@ -488,50 +519,41 @@ func (this Backblaze) Save(path string, file io.Reader) error {
+ 		return err
+ 	}
+ 
+-	// Step 2: get details backblaze requires to perform the upload
+-	backblazeFileDetail := struct {
+-		path          string
+-		ContentLength int64
+-		Sha1          []byte
+-	}{}
+-	backblazeFileDetail.path = filepath.Join(
+-		GetAbsolutePath(TMP_PATH),
+-		"data_"+QuickString(20)+".dat",
+-	)
+-	f, err := os.OpenFile(backblazeFileDetail.path, os.O_CREATE|os.O_RDWR, os.ModePerm)
++	// Spool and hash the complete input before sending it to Backblaze.
++	f, err := os.CreateTemp(GetAbsolutePath(TMP_PATH), "data_*.dat")
+ 	if err != nil {
+ 		return err
+ 	}
++	defer os.Remove(f.Name())
+ 	defer f.Close()
+-	defer os.Remove(backblazeFileDetail.path)
+-	io.Copy(f, file)
+-	if obj, ok := file.(io.Closer); ok {
+-		obj.Close()
++
++	hash := sha1.New()
++	size, err := io.Copy(io.MultiWriter(f, hash), file)
++	if closeErr := closeInput(); err == nil {
++		err = closeErr
+ 	}
+-	s, err := f.Stat()
+ 	if err != nil {
+ 		return err
+ 	}
+-	backblazeFileDetail.ContentLength = s.Size()
+-	f.Seek(0, io.SeekStart)
+-	h := sha1.New()
+-	if _, err := io.Copy(h, f); err != nil {
++	if _, err := f.Seek(0, io.SeekStart); err != nil {
+ 		return err
+ 	}
+-	backblazeFileDetail.Sha1 = h.Sum(nil)
+ 
+-	// Step 3: perform the upload
+-	f.Seek(0, io.SeekStart)
++	// A zero-length file handle would leave the POST body length unknown in net/http.
++	var upload io.Reader = http.NoBody
++	if size != 0 {
++		upload = f
++	}
+ 	res, err = this.request(
+ 		"POST",
+ 		resBody.UploadUrl,
+-		f,
++		upload,
+ 		func(r *http.Request) {
+-			r.ContentLength = backblazeFileDetail.ContentLength
++			r.ContentLength = size
+ 			r.Header.Set("Authorization", resBody.Token)
+-			r.Header.Set("X-Bz-File-Name", url.QueryEscape(p.Prefix))
++			r.Header.Set("X-Bz-File-Name", encodeBackblazeFileName(p.Prefix))
+ 			r.Header.Set("Content-Type", "application/octet-stream")
+-			r.Header.Set("X-Bz-Content-Sha1", fmt.Sprintf("%x", backblazeFileDetail.Sha1))
++			r.Header.Set("X-Bz-Content-Sha1", fmt.Sprintf("%x", hash.Sum(nil)))
+ 		},
+ 	)
+ 	if err != nil {

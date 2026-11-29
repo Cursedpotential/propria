@@ -14,10 +14,16 @@ from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import SourceInspectionError
 from app.service.unit_workspace import workspace_original, workspace_request
 from app.service.workspace_selection import resolve_workspace_selection
-from app.types.matter_mode import LIVE
 from app.types.workspace_selection import WorkspaceSelectionRequest
 
 router = APIRouter(prefix="/workspaces", tags=["unit-workspaces"])
+
+
+def _studio(request: Request):
+    reader = getattr(request.app.state, "studio_processing_input", None)
+    if reader is None:
+        raise HTTPException(503, "Container Studio placement receipts are unavailable")
+    return reader
 
 
 def _subject(request: Request) -> str:
@@ -40,7 +46,7 @@ async def selection_endpoint(
     """
     _subject(request)
     try:
-        return await resolve_workspace_selection(body, mode=LIVE)
+        return await resolve_workspace_selection(_studio(request), body)
     except (SourceInspectionError, ProfferError) as error:
         raise HTTPException(error.status_code, error.detail) from None
 
@@ -59,12 +65,12 @@ async def workspace_endpoint(
     """
     try:
         return await workspace_request(
+            _studio(request),
             _subject(request),
             unit_id,
             revision,
             receipt_id,
             publish=request.method == "POST",
-            mode=LIVE,
         )
     except (SourceInspectionError, ProfferError) as error:
         raise HTTPException(error.status_code, error.detail) from None
@@ -87,12 +93,12 @@ async def original_endpoint(
     """
     try:
         source = await workspace_original(
+            _studio(request),
             _subject(request),
             unit_id,
             revision,
             receipt_id,
             member_id,
-            mode=LIVE,
         )
         return await run_in_threadpool(
             source_content_endpoint,

@@ -5,17 +5,23 @@
 import { ApiError } from "./api-client";
 
 export type NativeFields = Record<string, unknown>;
-export interface ContextSelection { unit_id: string; occurrence_id: string; version_id: string; generation_id?: string }
+export interface ContextSelection { unit_id: string; occurrence_id: string; version_id: string; generation_id?: string; p2_workflow_id?: string }
 export interface ContextSourceVersion { matter_id: string; unit_id: string; occurrence_id: string; version_id: string; source_ref: string; provider_version_id?: string | null; source_kind: "ai_conversation" | "human_messaging" | "document" | "image" | "geodata"; attribution: "first_party" | "second_party" | "owner_ai" | "unknown"; acquired_at?: string | null; raw_acquired_at?: string | null; metadata: NativeFields }
 export interface ContextGeneration { generation_id: string; parser_id: string; parser_version: string; metadata: NativeFields }
 /** `warning` is set client-side when the record fails an identity, locator or ordering check; the record is still shown with the warning. */
 export interface ContextRecord { warning?: string; native_id: string; ordinal: number; locator: NativeFields; kind: string; content?: string | null; role?: string | null; parent_native_ids: string[]; branch_id?: string | null; occurred_at?: string | null; known_at?: string | null; raw_time?: string | null; native: NativeFields }
 export interface SourceAnnotation { revision: number; title: string; notes: string }
-export interface ContextSourceEnvelope { warnings?: string[]; scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; annotation?: SourceAnnotation; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string } }
+export interface ContextSourceEnvelope { warnings?: string[]; scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; annotation?: SourceAnnotation; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string; review_state?: "pending_p2" } }
 export interface ContextGenerationEnvelope extends ContextSourceEnvelope { generation: ContextGeneration }
 export interface ContextRecordsEnvelope extends ContextGenerationEnvelope { items: ContextRecord[]; next_after_ordinal: number | null }
 
 const prefix = `${import.meta.env.VITE_API_URL || ""}/api/context-reader`;
+
+/** Keep a review-authorized response out of the published reader's cache entry. */
+export function contextReaderKey(selection?: ContextSelection | null) {
+  return ["context-reader", selection?.unit_id, selection?.occurrence_id, selection?.version_id,
+    selection?.generation_id ?? null, ...(selection?.p2_workflow_id ? [selection.p2_workflow_id] : [])] as const;
+}
 
 /** Keep each exact source coordinate in a read request without filling absent identifiers. */
 function coordinates(selection: ContextSelection): URLSearchParams {
@@ -25,6 +31,7 @@ function coordinates(selection: ContextSelection): URLSearchParams {
     params.set(key, selection[key]);
   }
   if (selection.generation_id) params.set("generation_id", selection.generation_id);
+  if (selection.p2_workflow_id) params.set("p2_workflow_id", selection.p2_workflow_id);
   return params;
 }
 
@@ -122,5 +129,8 @@ export async function readContextRecordOriginal(selection: ContextSelection, ord
 export function contextSelectionFromParams(params: URLSearchParams): ContextSelection | null {
   const unit = params.get("context_unit"); const occurrence = params.get("occurrence"); const version = params.get("version");
   if (!unit || !occurrence || !version) return null;
-  return { unit_id: unit, occurrence_id: occurrence, version_id: version, ...(params.get("generation") ? { generation_id: params.get("generation")! } : {}) };
+  const generation = params.get("generation");
+  const p2Workflow = params.get("p2_workflow_id");
+  return { unit_id: unit, occurrence_id: occurrence, version_id: version, ...(generation ? { generation_id: generation } : {}),
+    ...(generation && p2Workflow ? { p2_workflow_id: p2Workflow } : {}) };
 }

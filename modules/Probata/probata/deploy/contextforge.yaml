@@ -350,6 +350,32 @@ services:
       - traefik.http.middlewares.mcp-path-surrealdb-sse.replacepathregex.replacement=/servers/b67cbe99052a46209acad26308a871e9/sse
       - traefik.http.middlewares.mcp-path-surrealdb-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/surrealdb/mcp/?$
       - traefik.http.middlewares.mcp-path-surrealdb-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/b67cbe99052a46209acad26308a871e9/mcp
+      # surreal-cloud-db -> a23fe9af556c4f19841c67b55f2a7cf5
+      - traefik.http.routers.mcp-path-surreal-cloud-db.rule=Host(`mcp.mitechconsult.com`) && (Path(`/surreal-cloud-db/mcp`) || Path(`/surreal-cloud-db/mcp/`) || Path(`/.well-known/oauth-protected-resource/surreal-cloud-db/mcp`) || Path(`/.well-known/oauth-protected-resource/surreal-cloud-db/mcp/`))
+      - traefik.http.routers.mcp-path-surreal-cloud-db.entryPoints=https
+      - traefik.http.routers.mcp-path-surreal-cloud-db.tls=true
+      - traefik.http.routers.mcp-path-surreal-cloud-db.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-surreal-cloud-db.service=contextforge
+      - traefik.http.routers.mcp-path-surreal-cloud-db.priority=200
+      - traefik.http.routers.mcp-path-surreal-cloud-db.middlewares=mcp-path-surreal-cloud-db-mcp,mcp-path-surreal-cloud-db-wk,mcp-path-surreal-cloud-db-hdr
+      - traefik.http.middlewares.mcp-path-surreal-cloud-db-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/surreal-cloud-db/mcp
+      - traefik.http.middlewares.mcp-path-surreal-cloud-db-mcp.replacepathregex.regex=^/surreal-cloud-db/mcp/?$
+      - traefik.http.middlewares.mcp-path-surreal-cloud-db-mcp.replacepathregex.replacement=/servers/a23fe9af556c4f19841c67b55f2a7cf5/mcp
+      - traefik.http.middlewares.mcp-path-surreal-cloud-db-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/surreal-cloud-db/mcp/?$
+      - traefik.http.middlewares.mcp-path-surreal-cloud-db-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/a23fe9af556c4f19841c67b55f2a7cf5/mcp
+      # surreal-agent-memory -> 73e159b542594f47828a373a9c53bf39
+      - traefik.http.routers.mcp-path-surreal-agent-memory.rule=Host(`mcp.mitechconsult.com`) && (Path(`/surreal-agent-memory/mcp`) || Path(`/surreal-agent-memory/mcp/`) || Path(`/.well-known/oauth-protected-resource/surreal-agent-memory/mcp`) || Path(`/.well-known/oauth-protected-resource/surreal-agent-memory/mcp/`))
+      - traefik.http.routers.mcp-path-surreal-agent-memory.entryPoints=https
+      - traefik.http.routers.mcp-path-surreal-agent-memory.tls=true
+      - traefik.http.routers.mcp-path-surreal-agent-memory.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-surreal-agent-memory.service=contextforge
+      - traefik.http.routers.mcp-path-surreal-agent-memory.priority=200
+      - traefik.http.routers.mcp-path-surreal-agent-memory.middlewares=mcp-path-surreal-agent-memory-mcp,mcp-path-surreal-agent-memory-wk,mcp-path-surreal-agent-memory-hdr
+      - traefik.http.middlewares.mcp-path-surreal-agent-memory-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/surreal-agent-memory/mcp
+      - traefik.http.middlewares.mcp-path-surreal-agent-memory-mcp.replacepathregex.regex=^/surreal-agent-memory/mcp/?$
+      - traefik.http.middlewares.mcp-path-surreal-agent-memory-mcp.replacepathregex.replacement=/servers/73e159b542594f47828a373a9c53bf39/mcp
+      - traefik.http.middlewares.mcp-path-surreal-agent-memory-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/surreal-agent-memory/mcp/?$
+      - traefik.http.middlewares.mcp-path-surreal-agent-memory-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/73e159b542594f47828a373a9c53bf39/mcp
       # tools -> 85016c5244f6440eb665e2e9c9338eb1
       - traefik.http.routers.mcp-path-tools.rule=Host(`mcp.mitechconsult.com`) && (Path(`/tools/mcp`) || Path(`/tools/mcp/`) || Path(`/tools/sse`) || Path(`/tools/sse/`) || Path(`/.well-known/oauth-protected-resource/tools/mcp`) || Path(`/.well-known/oauth-protected-resource/tools/mcp/`))
       - traefik.http.routers.mcp-path-tools.entryPoints=https

@@ -163,7 +163,6 @@ def prepare_unit_projection(
         raise UnitProjectionError("PG accepted unit identity or revision changed")
     if accepted.get("acceptance_state") != "accepted":
         raise UnitProjectionError("unit is not an accepted catalog revision")
-    manifest_ref = _text(accepted.get("pg_manifest_ref"), "authoritative manifest ref")
     members = accepted.get("members")
     if not isinstance(members, list):
         raise UnitProjectionError("authoritative membership list is unavailable")
@@ -171,6 +170,9 @@ def prepare_unit_projection(
     authority_kind = _text(
         accepted.get("authority_kind", "accepted_pg_catalog_revision"), "authority kind", 128
     )
+    studio = authority_kind == "container_studio_placement_receipt"
+    ref_field = "studio_receipt_ref" if studio else "pg_manifest_ref"
+    manifest_ref = _text(accepted.get(ref_field), "authoritative manifest ref")
     member_revision = accepted.get("member_revision")
     if member_revision is not None:
         member_revision = _revision(member_revision)
@@ -180,9 +182,15 @@ def prepare_unit_projection(
     incoming_metadata = accepted.get("unit_metadata", {})
     if not isinstance(incoming_metadata, Mapping):
         raise UnitProjectionError("invalid authoritative unit metadata")
-    if set(incoming_metadata) - {
+    metadata_fields = {
         "unit_slug", "boundary", "category", "package_format", "decision_ref", "identity_ref"
-    }:
+    }
+    if studio:
+        metadata_fields.update({
+            "container_id", "membership_revision_id", "placement_plan_digest",
+            "publication_receipt_id", "relocation_receipt_id",
+        })
+    if set(incoming_metadata) - metadata_fields:
         raise UnitProjectionError("unrecognized authoritative unit metadata")
     unit_metadata: dict[str, str] = {}
     for field, value in incoming_metadata.items():
@@ -286,11 +294,11 @@ def prepare_unit_projection(
         files.append((f"{revision_root}/{pointer_path}", _json(pointer)))
         summaries.append({"member_id": member_id, "pointer": pointer_path})
     manifest = {
-        "contract": "propria-surrealfs-unit-reference-v1",
+        "contract": "propria-surrealfs-studio-workspace-v1" if studio else "propria-surrealfs-unit-reference-v1",
         "unit_id": unit_id,
         "revision": revision,
         "acceptance_state": "accepted",
-        "pg_manifest_ref": manifest_ref,
+        ref_field: manifest_ref,
         "authority_kind": authority_kind,
         "member_revision": member_revision,
         "content_version": content_version,

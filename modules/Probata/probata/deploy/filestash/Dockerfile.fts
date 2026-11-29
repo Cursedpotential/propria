@@ -1,0 +1,398 @@
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS build
+ARG FILESTASH_REVISION=8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git make unzip \
+    libjpeg-dev libtiff-dev libpng-dev libwebp-dev libraw-dev libheif-dev libgif-dev libvips-dev \
+    libavcodec-dev libavdevice-dev libavfilter-dev libavformat-dev libswresample-dev libswscale-dev libavutil-dev
+RUN git init -q && \
+    git fetch --depth 1 https://github.com/mickael-kerjean/filestash.git "$FILESTASH_REVISION" && \
+    git checkout -q --detach FETCH_HEAD && \
+    test "$(git rev-parse HEAD)" = "$FILESTASH_REVISION"
+# Compose the two native search engines through Filestash's single search hook.
+COPY <<'EOF' /src/server/plugin/plg_search_sqlitefts/index.go
+package plg_search_sqlitefts
+
+import (
+	"path"
+	"strings"
+	"time"
+
+	. "github.com/mickael-kerjean/filestash/server/common"
+	"github.com/mickael-kerjean/filestash/server/pkg/core"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/config"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/crawler"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/workflow"
+)
+
+func init() {
+	Hooks.Register.Onload(register)
+}
+
+func folderSetting(name, description string) string {
+	return Config.Get("features.search."+name).Schema(func(f *FormElement) *FormElement {
+		if f == nil {
+			f = &FormElement{}
+		}
+		f.Name = name
+		f.Type = "textarea"
+		f.Description = description
+		return f
+	}).String()
+}
+
+func readFolders(configured string) ([]string, bool) {
+	var dirs []string
+	for _, line := range strings.Split(configured, "\n") {
+		root := strings.TrimSuffix(line, "\r")
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		if !path.IsAbs(root) {
+			Log.Warning("SQLite search scope requires absolute Filestash paths")
+			return nil, false
+		}
+		dirs = append(dirs, path.Clean(root))
+	}
+	return dirs, true
+}
+
+func register() {
+	configured := folderSetting("content_roots", "Folder subtrees to index, one absolute Filestash path per line.")
+	direct := folderSetting("content_folders", "Folders whose direct files to index, one absolute Filestash path per line.")
+	if configured == "" {
+		configured = Config.Get("features.search.content_root").String()
+	}
+	subtrees, validSubtrees := readFolders(configured)
+	folders, validFolders := readFolders(direct)
+	filename := Hooks.Get.SearchEngine()
+	if !config.SEARCH_ENABLE() || !validSubtrees || !validFolders || len(subtrees)+len(folders) == 0 || filename == nil {
+		return
+	}
+
+	roots := contentRoots{subtrees: subtrees, folders: folders}
+	daemon := crawler.NewDaemon(true)
+	daemon.AllowsDirectory = roots.containsDirectory
+	daemon.AllowsFile = roots.containsFile
+	Hooks.Register.SearchEngine(scopedSearch{
+		filename: filename, content: SearchEngine{Daemon: &daemon}, roots: roots,
+	})
+	Hooks.Register.AuthorisationMiddleware(crawler.FileHook{
+		Daemon: scopedIndexer{IndexerOp: &daemon, roots: roots},
+	})
+	Hooks.Register.WorkflowAction(workflow.StepIndexer{Daemon: &daemon, ContainsPath: roots.containsDirectory})
+	for i := 0; i < config.SEARCH_PROCESS_PAR(); i++ {
+		go func() {
+			for {
+				current := daemon.NextCrawler()
+				if current == nil {
+					time.Sleep(5 * time.Second)
+					continue
+				}
+				current.Run()
+			}
+		}()
+	}
+}
+
+type contentRoots struct {
+	subtrees []string
+	folders []string
+}
+
+func isWithin(root, candidate string) bool {
+	return root == "/" || candidate == root || strings.HasPrefix(candidate, root+"/")
+}
+
+func (roots contentRoots) containsDirectory(candidate string) bool {
+	if !path.IsAbs(candidate) {
+		return false
+	}
+	candidate = path.Clean(candidate)
+	for _, root := range roots.subtrees {
+		if isWithin(root, candidate) {
+			return true
+		}
+	}
+	for _, folder := range roots.folders {
+		if folder == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func (roots contentRoots) containsFile(candidate string) bool {
+	return path.IsAbs(candidate) && roots.containsDirectory(path.Dir(candidate))
+}
+
+func (roots contentRoots) intersects(directory string) bool {
+	if !path.IsAbs(directory) {
+		return false
+	}
+	directory = path.Clean(directory)
+	for _, root := range roots.subtrees {
+		if isWithin(directory, root) || isWithin(root, directory) {
+			return true
+		}
+	}
+	for _, folder := range roots.folders {
+		if isWithin(directory, folder) {
+			return true
+		}
+	}
+	return false
+}
+
+type scopedSearch struct {
+	filename core.ISearch
+	content SearchEngine
+	roots contentRoots
+}
+
+func (s scopedSearch) Query(app App, directory, keyword string) ([]IFile, error) {
+	hits, err := s.filename.Query(app, directory, keyword)
+	if err != nil || !s.roots.intersects(directory) {
+		return hits, err
+	}
+	content, err := s.content.Query(app, directory, keyword)
+	if err != nil {
+		return hits, nil
+	}
+	seen := make(map[string]bool, len(hits))
+	for _, file := range hits {
+		seen[path.Clean(file.Path())] = true
+	}
+	for _, file := range content {
+		key := path.Clean(file.Path())
+		if !file.IsDir() && s.roots.containsFile(key) && !seen[key] {
+			hits = append(hits, file)
+			seen[key] = true
+		}
+	}
+	return hits, nil
+}
+
+type scopedIndexer struct {
+	crawler.IndexerOp
+	roots contentRoots
+}
+
+func (s scopedIndexer) HintLs(app *App, directory string) {
+	if s.roots.containsDirectory(directory) {
+		request := *app
+		s.IndexerOp.HintLs(&request, directory)
+	}
+}
+
+func (s scopedIndexer) HintRm(app *App, target string) {
+	if s.roots.containsDirectory(target) || s.roots.containsFile(target) {
+		s.IndexerOp.HintRm(app, target)
+	}
+}
+
+func (s scopedIndexer) HintFile(app *App, target string) {
+	if s.roots.containsFile(target) {
+		s.IndexerOp.HintFile(app, target)
+	}
+}
+EOF
+# Search the saved SQLite index without adding the requested directory to discovery.
+COPY <<'EOF' /src/server/plugin/plg_search_sqlitefts/query.go
+package plg_search_sqlitefts
+
+import (
+	. "github.com/mickael-kerjean/filestash/server/common"
+	. "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/config"
+	. "github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/crawler"
+	"github.com/mickael-kerjean/filestash/server/plugin/plg_search_sqlitefts/indexer"
+)
+
+type SearchEngine struct {
+	Daemon searchDaemon
+}
+
+type searchDaemon interface {
+	GetCrawler(app *App, create bool) (Crawler, error)
+}
+
+func (s SearchEngine) Query(app App, directory, keyword string) ([]IFile, error) {
+	if SEARCH_GLOBAL() {
+		directory = "/"
+	}
+	current, err := s.Daemon.GetCrawler(&app, false)
+	if err == nil {
+		return current.State.Search(directory, keyword)
+	}
+	if err != ErrNotFound {
+		return nil, err
+	}
+
+	id := GenerateID(app.Session)
+	if SEARCH_SHARED_INDEX() {
+		id = ""
+	}
+	state := indexer.NewIndex(id)
+	if err := state.Init(); err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	return state.Search(directory, keyword)
+}
+EOF
+ADD --checksum=sha256:236368f2805698e587e56b153bb6e490142ca0a54322cffbe03bff830ea2d4fe https://downloads.filestash.app/latest/plugins/plg_authenticate_openid.zip /tmp/vendor/openid.zip
+ADD --checksum=sha256:df45c8b49218e2185fb8485e39c2999082d66018ba74af05ea5f0046981713b2 https://downloads.filestash.app/latest/plugins/plg_authenticate_proxy.zip /tmp/vendor/proxy.zip
+ADD --checksum=sha256:2412eaee15ec18e4290b80bb4cc60e570e59acda77c1c03cb5f5fe87cd57d4a8 https://downloads.filestash.app/latest/plugins/plg_gateway_sftp.zip /tmp/vendor/sftp.zip
+ADD --checksum=sha256:bdbbe55d20edae0351257ee0fc2f92690be06b7917c0c16b9d2a7f9c95464519 https://downloads.filestash.app/latest/plugins/plg_gateway_s3.zip /tmp/vendor/s3.zip
+ADD --checksum=sha256:4d2237bc7e2a8405776dfd82171a269b146df43a24054e53ea88f0eb327a0bfe https://downloads.filestash.app/latest/plugins/plg_backend_virtualfs.zip /tmp/vendor/virtualfs.zip
+ADD --checksum=sha256:3995105374e8ccde905db6a580bf8b62afb97dba946ab036d42df4fc33ef87da https://downloads.filestash.app/upload/libresize_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libresize_linux_amd64.a
+ADD --checksum=sha256:68161ea0fb903cb69683286db148c36bd3f89e23f5ac1adafdb9117b3ba78600 https://downloads.filestash.app/upload/libtranscode_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libtranscode_linux_amd64.a
+RUN set -eu; \
+    mkdir -p /vendor-notices; \
+    for archive in /tmp/vendor/*.zip; do \
+        unzip -oq "$archive" -d /src/server/plugin; \
+    done; \
+    for plugin in authenticate_openid authenticate_proxy backend_virtualfs gateway_s3 gateway_sftp; do \
+        cp "server/plugin/plg_$plugin/LICENSE" "/vendor-notices/plg_$plugin.LICENSE"; \
+    done
+COPY patches/virtualfs-enterprise-utils-compat.patch \
+     patches/virtualfs-copy-child-params.patch /tmp/virtualfs-patches/
+RUN git apply /tmp/virtualfs-patches/virtualfs-enterprise-utils-compat.patch && \
+    git apply /tmp/virtualfs-patches/virtualfs-copy-child-params.patch
+RUN set -eu; \
+    for plugin in \
+        application_office authenticate_admin authenticate_openid authenticate_proxy \
+        backend_ipfs backend_nfs4 backend_syncthing backend_virtualfs handler_syncthing gateway_s3 gateway_sftp \
+        search_sqlitefts image_bimg image_golang image_light image_transcode video_thumbnail \
+        override_actiondelete override_download \
+        widget_chat widget_description widget_favourite widget_pgp widget_recent; do \
+        test -d "server/plugin/plg_$plugin"; \
+        sed -i "/plg_search_stateless\"/a\\\t_ \"github.com/mickael-kerjean/filestash/server/plugin/plg_$plugin\"" server/plugin/index.go; \
+        grep -Fq "/plg_$plugin\"" server/plugin/index.go; \
+    done; \
+    sed -i 's/func(r \*mux.Router, _ \*App) error/func(r *mux.Router) error/' \
+        server/plugin/plg_handler_syncthing/index.go; \
+    sed -i '/^import (/a\	"github.com/mickael-kerjean/filestash/server/pkg/core"' \
+        server/plugin/plg_widget_chat/handler.go; \
+    sed -i 's/\[\]DirectoryUser{}/[]core.DirectoryUser{}/g' \
+        server/plugin/plg_widget_chat/handler.go; \
+    sed -i '/Daemon SearchDaemon/a\    ContainsPath func(string) bool' server/plugin/plg_search_sqlitefts/workflow/index.go; \
+    sed -i '/crwlr, err := this.Daemon.GetCrawler(app, true)/i\    if this.ContainsPath != nil && !this.ContainsPath(path) { return input, ErrNotAuthorized }' \
+        server/plugin/plg_search_sqlitefts/workflow/index.go; \
+    sed -i '/^type \(daemonState\|Crawler\) struct {/a\    AllowsDirectory func(string) bool\n    AllowsFile func(string) bool' \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go; \
+    sed -i '/FoldersUnknown: make(HeapDoc, 0, 1),/a\        AllowsDirectory: this.AllowsDirectory,\n        AllowsFile: this.AllowsFile,' \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go; \
+    sed -i '/Log.Debug("search::debug phase=discovery/i\    if this.AllowsDirectory != nil && !this.AllowsDirectory(doc.Path) { return true }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    sed -i '/p := filepath.Join(doc.Path, name)/a\            if this.AllowsDirectory != nil && !this.AllowsDirectory(p) { continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    sed -i '/if err := dbUpsert(doc.Path, f, tx)/i\            if this.AllowsFile != nil && !this.AllowsFile(filepath.Join(doc.Path, name)) { continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_explore.go; \
+    grep -q '^[[:space:]]*"time"$' server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go || \
+        sed -i '/^import (/a\    "time"' server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go; \
+    sed -i '/if err = updateFile(r.Path, this.Backend, tx)/i\        if this.AllowsFile != nil && !this.AllowsFile(r.Path) { tx.IndexTimeUpdate(r.Path, time.Now().UTC()); continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go; \
+    sed -i '/if r.CType == "directory" {/i\        if (r.CType == "directory" && this.AllowsDirectory != nil && !this.AllowsDirectory(r.Path)) || (r.CType != "directory" && this.AllowsFile != nil && !this.AllowsFile(r.Path)) { tx.IndexTimeUpdate(r.Path, time.Now().UTC()); continue }' \
+        server/plugin/plg_search_sqlitefts/crawler/phase_maintain.go; \
+    sed -i 's/case "text\/plain":/case "text\/plain", "application\/json", "text\/csv":/' \
+        server/plugin/plg_search_sqlitefts/converter/index.go; \
+    sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.download").Bool() { Hooks.Register.Static(STATIC, "assets") } })' \
+        server/plugin/plg_override_download/index.go; \
+    sed -i '/Hooks.Register.StaticPatch/c\    Hooks.Register.Onload(func() { if Config.Get("features.overrides.action_delete").Bool() { Hooks.Register.StaticPatch(PATCH) } })' \
+        server/plugin/plg_override_actiondelete/index.go; \
+    sed -i '/"net\/http"/a\    "strings"' server/plugin/plg_application_office/middleware.go; \
+    sed -i '/head := res.Header()/i\            if !strings.HasPrefix(req.URL.Path, WithBase("/view/")) { h(app, res, req); return }\n            switch GetMimeType(req.URL.Path) {\n            case "application/word", "application/msword", "application/rtf", "application/vnd.oasis.opendocument.text", "application/excel", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "application/powerpoint", "application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.presentation":\n            default: h(app, res, req); return\n            }' \
+        server/plugin/plg_application_office/middleware.go; \
+    sed -i '/^type Filestash struct {/a\    Headers http.Header' server/pkg/sdk/index.go; \
+    printf '\nfunc (client Filestash) WithHeaders(headers http.Header) Filestash {\n\tclient.Headers = headers\n\treturn client\n}\n' >> server/pkg/sdk/index.go; \
+    sed -i '/req.Header.Set("X-Requested-With", "SdkHttpRequest")/a\    for name, value := range this.Headers { req.Header[name] = value }' server/pkg/sdk/utils.go; \
+    sed -i '/ProcessFileContentBeforeSend(func/,/return CreateThumbnail(transform)/ { \
+        s/(io.ReadCloser, error) {/(io.ReadCloser, bool, error) {/; \
+        s/if plugin_enable() == false {/if !Config.Get("features.image.enable_light_processor").Bool() || !plugin_enable() {/; \
+        s/return reader, nil/return reader, false, nil/; \
+        s/return reader, ErrFilesystemError/return reader, true, ErrFilesystemError/; \
+        s/return CreateThumbnail(transform)/thumbnail, err := CreateThumbnail(transform)\n        return thumbnail, true, err/; \
+    }' server/plugin/plg_image_light/index.go; \
+    sed -i 's/-lm -lgmodule-2.0 -lgobject-2.0 -lglib-2.0 -ldl -L.\/deps -l:libresize_linux_amd64.a/-lc -ldl -L.\/deps -l:libresize_linux_amd64.a -lm -lgmodule-2.0 -lgobject-2.0 -lglib-2.0/' \
+        server/plugin/plg_image_light/lib_resize_linux_amd64.go; \
+    sed -i 's/-lm -lpthread -L.\/deps/-lm -lc -lpthread -L.\/deps/' \
+        server/plugin/plg_image_light/lib_transcode_linux_amd64.go; \
+    gofmt -w server/plugin/index.go server/plugin/plg_handler_syncthing/index.go \
+        server/plugin/plg_search_sqlitefts/index.go server/plugin/plg_search_sqlitefts/workflow/index.go \
+        server/plugin/plg_search_sqlitefts/converter/index.go server/plugin/plg_search_sqlitefts/query.go \
+        server/plugin/plg_search_sqlitefts/crawler/daemon.go server/plugin/plg_search_sqlitefts/crawler/phase_explore.go \
+        server/plugin/plg_search_sqlitefts/crawler/phase_indexing.go server/plugin/plg_search_sqlitefts/crawler/phase_maintain.go \
+        server/plugin/plg_widget_chat/handler.go \
+        server/plugin/plg_override_download/index.go server/plugin/plg_override_actiondelete/index.go \
+        server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
+        server/pkg/sdk/index.go server/pkg/sdk/utils.go
+
+# Native Backblaze uses the scoped provider grant and the owner profile minted by Proxy.
+COPY patches/backblaze-b2-v4-scoped-auth.patch \
+     patches/backblaze-b2-pagination-save.patch \
+     patches/backblaze-b2-managed-profile.patch /tmp/backblaze-patches/
+RUN git apply /tmp/backblaze-patches/backblaze-b2-v4-scoped-auth.patch && \
+    git apply /tmp/backblaze-patches/backblaze-b2-pagination-save.patch && \
+    git apply /tmp/backblaze-patches/backblaze-b2-managed-profile.patch
+
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    GOMAXPROCS=2 make init
+
+# The pinned image plugin uses exact-name static archives in its cgo directives.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_LDFLAGS_ALLOW='-l:lib(gif|jpeg|png|pthread|raw|resize_linux_amd64|sharpyuv|stdc\+\+|transcode_linux_amd64|webp|z)\.a|-fopenmp' \
+    GOMAXPROCS=2 make build
+
+FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS viewers
+RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal zip
+COPY --from=build /src/server/plugin/plg_application_docxjs /viewers/docx
+COPY --from=build /src/server/plugin/plg_application_office /viewers/office
+ADD --checksum=sha256:b5c34d9fb04b3d70ba8cde8a71e2d361325993652ea917817654ed9431750432 https://registry.npmjs.org/docx-preview/-/docx-preview-0.4.1.tgz /tmp/docx-preview.tgz
+ADD --checksum=sha256:5117f4a2a645aeb307bf3b829c575ad58135cc97e75291e594532ab5b5b21b23 https://registry.npmjs.org/jszip/-/jszip-3.10.1.tgz /tmp/jszip.tgz
+ADD --checksum=sha256:5143e5354f470b87f86ba272bcfef857bd13e6f07b59666e48a7ccb89643cd77 https://cdn.zetaoffice.net/zetaoffice_latest/soffice.js /viewers/office/lib/lowa/soffice.js
+ADD --checksum=sha256:a11808aaba3c9a4412a865bde645247fd9d0b262b5baa0680a9fced29a8656e4 https://cdn.zetaoffice.net/zetaoffice_latest/soffice.wasm /viewers/office/lib/lowa/soffice.wasm.br
+ADD --checksum=sha256:9d3c1cf3c904ce570905052ba6844f3383fde93ad1267b65a3ae4b236db2fd05 https://cdn.zetaoffice.net/zetaoffice_latest/soffice.data /viewers/office/lib/lowa/soffice.data.br
+ADD --checksum=sha256:5d9d909d0b9b38443c0f19704032d0fc12d654f6c9c24c2c3b237739c4848ae3 https://cdn.zetaoffice.net/zetaoffice_latest/soffice.data.js.metadata /viewers/office/lib/lowa/soffice.data.js.metadata
+ADD --checksum=sha256:b70ee7022908822c512535bbf43c4e44c297acc364e7542abba0d3071f5f9bfd https://zetaoffice.net/demos/standalone/assets/vendor/zetajs/zeta.js /viewers/office/lib/lowa/zeta.js
+RUN set -eu; \
+    mkdir -p /bundled /viewers/docx/lib/vendor; \
+    tar -xzOf /tmp/docx-preview.tgz package/dist/docx-preview.js > /viewers/docx/lib/vendor/docx-preview.js; \
+    tar -xzOf /tmp/jszip.tgz package/dist/jszip.min.js > /viewers/docx/lib/vendor/jszip.min.js; \
+    tar -xzOf /tmp/docx-preview.tgz package/LICENSE > /viewers/docx/lib/vendor/docx-preview.LICENSE; \
+    tar -xzOf /tmp/jszip.tgz package/LICENSE.markdown > /viewers/docx/lib/vendor/jszip.LICENSE; \
+    cd /viewers/docx; \
+    zip -q -r /bundled/propria_application_docx.zip manifest.json loader_docx.js loader_docx.css lib; \
+    cd /viewers/office; \
+    python3 -c 'import json; from pathlib import Path; p = Path("manifest.json"); m = json.loads(p.read_text()); modules = m["modules"]; assert sum(x["type"] == "middleware" for x in modules) == 1; m["modules"] = [x for x in modules if x["type"] != "middleware"]; assert m["modules"] and all(x["type"] == "xdg-open" for x in m["modules"]); p.write_text(json.dumps(m) + "\n")'; \
+    zip -q -r /bundled/propria_application_office.zip manifest.json loader_lowa.js loader_lowa.css loader_lowa.uno.js lib
+
+FROM machines/filestash@sha256:eb4cc83cc8d0c9cb26e6e661465b0208f1a12ec52b82ddfb031ec2a29d1a8839
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libvips42t64 \
+    && rm -rf /var/lib/apt/lists/*
+USER filestash
+COPY --from=build --chown=filestash:filestash --chmod=730 /src/dist/filestash /app/filestash
+COPY --from=build /vendor-notices/ /app/vendor-plugin-notices/
+COPY --from=viewers /bundled/ /app/bundled-filestash-plugins/
+COPY --chmod=755 <<'EOF' /app/install-bundled-viewers
+#!/bin/sh
+set -eu
+
+plugin_dir=/app/data/state/plugins
+mkdir -p "$plugin_dir"
+for archive in /app/bundled-filestash-plugins/*.zip; do
+    target="$plugin_dir/${archive##*/}"
+    if ! cmp -s "$archive" "$target"; then
+        cp "$archive" "$target.tmp"
+        mv "$target.tmp" "$target"
+    fi
+done
+
+exec "$@"
+EOF
+ENTRYPOINT ["/app/install-bundled-viewers"]
+CMD ["/app/filestash"]
+LABEL org.opencontainers.image.source="https://github.com/mickael-kerjean/filestash" \
+    org.opencontainers.image.revision="8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551"

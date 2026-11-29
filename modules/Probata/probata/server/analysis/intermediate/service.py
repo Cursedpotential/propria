@@ -116,10 +116,12 @@ class IntermediateService:
             raise PermissionError("Context products require a currently adopted package")
         container_id = package["owner_container_id"]
         membership = self.membership(container_id, package_id)
-        current = asyncio.run(
-            read_package_context(actor=actor, matter_ref=matter_ref, container_id=container_id, package_id=package_id)
-        )
         pins = {"occurrence_id": occurrence_id, "version_id": version_id, "generation_id": generation_id}
+        current = asyncio.run(
+            read_package_context(
+                actor=actor, matter_ref=matter_ref, container_id=container_id, package_id=package_id, generation_pins=pins
+            )
+        )
         generation = next(
             (
                 value

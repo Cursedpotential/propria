@@ -28,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import HTTPException
 
@@ -161,7 +162,8 @@ def read_held_batch(
     client; the applied P3 decision row when there is one; the run's live member state when read from progress.
     Output: the record's pins and counts, the decision (ID, ticked, rejected) or live state, and per recorded document
     its chunk and held candidates, each with ``source`` and, after a decision, ``p3`` (kept, rejected or held).
-    Effects: one plan SELECT, one Brain GET per page per document. Raises HTTPException 409 (not an AI chat, plan or
+    Effects: one plan SELECT, one Brain GET per page and one run-provenance GET per document with candidates.
+    Raises HTTPException 409 (not an AI chat, plan or
     document off the record's pins) or 404/503 from the plan read.
     """
     from server.context_chunks.brain_handoff import HandoffInputError, submitted_layout
@@ -186,6 +188,7 @@ def read_held_batch(
             raise HTTPException(409, f"recorded document {pair!r} is not one of this plan's chunks")
         chunk, document_id = chunks[pair[0]], str(pair[1])
         candidates: list[dict[str, Any]] = []
+        runs_by_id: dict[str, Any] | None = None
         start: int | None = 0
         while start is not None and not truncated:
             page = brain.held_page(document_id, start, PAGE)
@@ -197,10 +200,19 @@ def read_held_batch(
                 if total >= MAX_CANDIDATES:
                     truncated = True
                     break
+                run_id = candidate.get("runId")
+                if isinstance(run_id, str) and run_id and runs_by_id is None:
+                    detail = brain.get(f"/v1/documents/{quote(document_id, safe='')}")
+                    if detail.get("id") != document_id:
+                        raise HTTPException(409, "Brain extraction runs do not belong to the selected document")
+                    runs_by_id = {run["runId"]: run for run in detail.get("runs") or [] if run.get("runId")}
                 source = _source(chunk, candidate.get("span"))
                 generated += 1 if source and source["generated"] else 0
                 unproven += 1 if source is None else 0
                 entry = {**candidate, "source": source}
+                run = runs_by_id.get(run_id) if runs_by_id is not None and isinstance(run_id, str) else None
+                if run and all(isinstance(run.get(key), str) and run[key] for key in ("packId", "packVersion")):
+                    entry["extraction_pack"] = {"id": run["packId"], "version": run["packVersion"]}
                 if decision is not None:
                     cid = candidate.get("id")
                     entry["p3"] = "kept" if cid in ticked else "rejected" if cid in rejected else "held"

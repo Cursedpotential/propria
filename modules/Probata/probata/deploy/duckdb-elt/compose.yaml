@@ -22,16 +22,20 @@ services:
       HOLDINGS_ROOT_GRANTS_FILE: ${HOLDINGS_ROOT_GRANTS_FILE:-}
       HOLDINGS_GATEWAY_TOKEN_FILE: ${HOLDINGS_GATEWAY_TOKEN_FILE:-}
       HOLDINGS_GATEWAY_SUBJECT: ${HOLDINGS_GATEWAY_SUBJECT:-}
+      HOLDINGS_OWNER_GATEWAY_TOKEN_FILE: ${HOLDINGS_OWNER_GATEWAY_TOKEN_FILE:-}
+      HOLDINGS_OWNER_GATEWAY_SUBJECT: ${HOLDINGS_OWNER_GATEWAY_SUBJECT:-}
       HOLDINGS_POSTGRES_DSN_FILE: ${HOLDINGS_POSTGRES_DSN_FILE:-}
       HOLDINGS_METADATA_SCHEMA: ${HOLDINGS_METADATA_SCHEMA:-}
       HOLDINGS_DATA_PATH: ${HOLDINGS_DATA_PATH:-}
       HOLDINGS_INDEX_PATH: ${HOLDINGS_INDEX_PATH:-}
+      HOLDINGS_PROVIDER_BROKER_URL: ${HOLDINGS_PROVIDER_BROKER_URL:-}
+      HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: ${HOLDINGS_PROVIDER_BROKER_TOKEN_FILE:-}
       COPY_QUALITY_REGISTRY_FILE: ${HOLDINGS_COPY_QUALITY_REGISTRY_FILE:-}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
-      - /data/probata/secrets/holdings:/run/secrets/holdings:ro
+      - /data/probata/secrets/holdings/catalog:/run/secrets/holdings:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
@@ -40,3 +44,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 45s
+
+  holdings-provider-broker:
+    build:
+      context: ../filestash
+      dockerfile: Dockerfile.broker
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      HOLDINGS_PROVIDER_BIND: 0.0.0.0
+      HOLDINGS_PROVIDER_PORT: 8314
+      HOLDINGS_PROVIDER_CONFIG: /app/provider-broker.json
+      HOLDINGS_PROVIDER_SECRET_DIR: /run/secrets/provider-readonly
+      HOLDINGS_PROVIDER_BROKER_TOKEN_FILE: /run/secrets/holdings/provider-broker-token
+      HOLDINGS_DAV_ADDR: 0.0.0.0:8315
+    ports:
+      - "100.91.190.107:8315:8315"  # Private Tailnet ingress for Filestash.
+    volumes:
+      - /data/probata/config/holdings-provider-broker/config.production.json:/app/provider-broker.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/b2-native.json:/run/secrets/provider-readonly/b2-native.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/b2-salem-data.json:/run/secrets/provider-readonly/b2-salem-data.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-native.json:/run/secrets/provider-readonly/gdrive-native.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnet.json:/run/secrets/provider-readonly/gdrive-salemnet.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnma.json:/run/secrets/provider-readonly/gdrive-salemnma.json:ro
+      - /data/probata/secrets/holdings/provider-readonly/filestash-dav-users.production.json:/run/secrets/provider-readonly/filestash-dav-users.json:ro
+      - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
+    mem_limit: 128m

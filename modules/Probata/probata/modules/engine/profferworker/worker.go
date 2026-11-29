@@ -612,6 +612,7 @@ func Run(ctx context.Context, cfg Config) error {
 	registrations.AgentBrain = agentBrain
 	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, workerOptions(cfg))
 	RegisterAll(temporalWorker, registrations)
+	registerHoldingsCopy(temporalWorker, pool, cfg.DeriveScratchDir, registrations.ToolkitPreservation.Stores)
 	RegisterExtraction(temporalWorker, registrations.Extraction)
 	RegisterConversationExtraction(temporalWorker, registrations.Conversation)
 	// Byline: Codex · GPT-6 · 2026-10-11. Independently enabled downstream analysis.

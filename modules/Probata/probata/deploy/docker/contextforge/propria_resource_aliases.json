@@ -31,5 +31,7 @@
   "https://surrealdb.mcp.mitechconsult.com/mcp": "b67cbe99052a46209acad26308a871e9",
   "https://tools.mcp.mitechconsult.com/mcp": "85016c5244f6440eb665e2e9c9338eb1",
   "https://mcp.mitechconsult.com/storage-read/mcp": "c83487af917a423b96aa2e8c601a5605",
-  "https://mcp.mitechconsult.com/storage-write/mcp": "e97971505cba4833ab5c1149f233c323"
+  "https://mcp.mitechconsult.com/storage-write/mcp": "e97971505cba4833ab5c1149f233c323",
+  "https://mcp.mitechconsult.com/surreal-cloud-db/mcp": "a23fe9af556c4f19841c67b55f2a7cf5",
+  "https://mcp.mitechconsult.com/surreal-agent-memory/mcp": "73e159b542594f47828a373a9c53bf39"
 }

@@ -4,7 +4,7 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ContextOriginalPreview } from "@/components/context/context-original-preview";
 import { CandidateDecision } from "@/components/review/candidate-decision";
 import { Button } from "@/components/ui/button";
-import { contextOriginalUrl, readContextRecords, readContextSource, type ContextSelection } from "@/lib/context-reader-client";
+import { contextOriginalUrl, contextSelectionFromParams, readContextRecords, readContextSource, type ContextSelection } from "@/lib/context-reader-client";
 import { IntakeError, memberReaderParams, packageProcessParam, readPackageProcess, recordCountText, runIsOpen, type PackageProcessMember } from "@/lib/intake-client";
 import { queryClient } from "@/lib/query-client";
 import { readPendingReviews } from "@/lib/review-client";
@@ -64,7 +64,8 @@ function RunInspector({ packageId, workflow, container, fileKey, batchKey }: {
     && reviewRun?.pending?.package_id === packageId && reviewRun.pending.workflow_id === workflow
     ? reviewRun.pending.reviews.find(item => selected && item.file_key === selected.file_key && item.pause === selected.pause && item.revision === selected.revision)
     : undefined;
-  const reader = selected && memberReaderParams(packageId, selected);
+  const reader = selected && memberReaderParams(packageId, selected, workflow);
+  const reviewSelection = reader && contextSelectionFromParams(new URLSearchParams(reader));
   const p3File = selected?.file_key || fileKey;
   const p3Batch = batchKey || selected?.batch_key || (pending?.pause === "P3" ? pending.batch_key : undefined);
   const p3Review = p3File && p3Batch ? { fileKey: p3File, batchKey: p3Batch, packageId, workflowId: workflow } : null;
@@ -123,8 +124,8 @@ function RunInspector({ packageId, workflow, container, fileKey, batchKey }: {
     {p3Review && <CandidateDecision key={JSON.stringify([p3File, p3Batch])} batchRef={p3Review} container={container} />}
     {selected && <>
       {selected.occurrence_id && selected.version_id ? <RunComparison
-        key={JSON.stringify([selected.occurrence_id, selected.version_id, selected.generation_id])}
-        selection={{ unit_id: packageId, occurrence_id: selected.occurrence_id, version_id: selected.version_id, generation_id: selected.generation_id }} />
+        key={JSON.stringify([selected.occurrence_id, selected.version_id, selected.generation_id, reviewSelection && reviewSelection.p2_workflow_id])}
+        selection={reviewSelection || { unit_id: packageId, occurrence_id: selected.occurrence_id, version_id: selected.version_id }} />
         : <p className={muted}>Comparison is unavailable until this run reports an exact source version for the file.</p>}
     </>}
   </div>;

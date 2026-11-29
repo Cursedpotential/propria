@@ -8,5 +8,6 @@
 - [ ] Cloudflare. Federate the existing vendor-hosted `https://mcp.cloudflare.com/mcp` through ContextForge with Cloudflare OAuth enabled.
 - [ ] ContextForge. Provide access to the gateway and documentation skills for using it.
 - [ ] Connector metadata. Fill supported fields with accurate descriptions and verify what clients display.
+- [ ] Holdings TASK-68. Install Filestash SQLite full-text search and the requested file widgets, verify the existing tree and exact file opens, and match authorized local-disk and shared-drive access from OpenList. Check the dedicated Backblaze connector and native virtual filesystem against the scoped production credentials.
 
 Defer the platform-wide atomic tool catalog until the Think and Family Court rewrites. It should let the owner or an agent discover and run individual workflow steps on demand.
