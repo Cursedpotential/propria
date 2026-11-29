@@ -552,3 +552,18 @@ a replay does not create another provider effect. This is separate from the test
 incomplete body never reaches reservation. No parser selection or deployment was made.
 TASK-69 source review `12196cf9`.
 [Python cross-thread scheduling](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.run_coroutine_threadsafe)
+
+### Published body reader review
+
+The C reader source at `5faf46a4` owns at most one pending receive on the worker side,
+bounds the body and individual events, and returns EOF only after the terminal event
+has drained. Its cancelled proxy future can be cleared before the underlying event-loop
+receive exits. The runtime will need a request-local gate to refuse queued receive
+entries during cleanup and separately await already-entered receives.
+
+If the broker selects Uvicorn h11, the pinned implementation applies its read
+high-water mark after accumulating bytes and hands the accumulated body to the ASGI
+app. The high-water mark supplies flow control. The app's event limit needs independent
+validation with real large ordinary and TUS writes. No parser or live writer was selected
+for this review. TASK-69 comment `cf651b3a`.
+[Pinned Uvicorn h11 source](https://github.com/encode/uvicorn/blob/0.54.0/uvicorn/protocols/http/h11_impl.py)
