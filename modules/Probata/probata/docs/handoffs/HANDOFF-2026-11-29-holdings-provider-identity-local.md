@@ -30,7 +30,7 @@ Lane A verified two distinct same-name Drive files in private receipt `task66-na
 
 Commit `f194a9057c9140fe93f47ca78f0b7566d7e56770` changes the provider source so explicit native-ID reads can select a duplicate leaf by ID while path lookup and duplicate ancestor names remain fail-closed. VPS Python compilation and an independent source review passed. The live broker has not been updated, and no live exact-open acceptance has been performed for this change. Existing ancestry checks occur before media consumption and do not establish uninterrupted membership throughout the read.
 
-The coordinator committed an independent 14-file catalog batch, preserving the previous 1,020 rows with replay zero. Projection and live search-hit acceptance were in progress at this handoff; consult TASK-69 for the final readback. Do not include either ambiguous Drive file in this batch.
+The coordinator committed an independent 14-file catalog batch, preserving the previous 1,020 rows with replay zero. Lane A reports all 14 projected, replay zero, and live owner body-only hits opening the exact pinned versions with full SHA-256 matches (173,360 bytes total). Each returned fixture 404, ungranted search/read 403, and anonymous search/read 401. The independently reopened index had 1,034 documents and 28 production bodies. These counts cover bounded work, not the full estate. Both ambiguous Drive files remain excluded.
 
 ## References and resumption
 
