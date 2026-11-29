@@ -79,4 +79,22 @@ services:
       - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnet-write.json:/run/secrets/provider-readonly/gdrive-salemnet-write.json:ro
       - /data/probata/secrets/holdings/provider-readonly/gdrive-salemnma-write.json:/run/secrets/provider-readonly/gdrive-salemnma-write.json:ro
       - /data/probata/secrets/holdings/catalog/provider-broker-token:/run/secrets/holdings/provider-broker-token:ro
+      - type: bind
+        source: /data/probata/secrets/holdings/provider-readonly/desktop-smb.json
+        target: /run/secrets/provider-readonly/desktop-smb.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/holdings-desktop-broker
+        target: /holdings-local/desktop
+        bind:
+          create_host_path: false
+          propagation: rprivate
+      - type: bind
+        source: /data/probata/exchange
+        target: /holdings-local/exchange
+        bind:
+          create_host_path: false
+          propagation: rprivate
     mem_limit: 128m

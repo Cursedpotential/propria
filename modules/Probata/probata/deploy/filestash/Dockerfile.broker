@@ -1,10 +1,20 @@
 FROM rclone/rclone:1.70.3@sha256:34c729127386abec1c610b2aa024e39b4498dc2b4a72a0798ae21fbdc1b0493b AS rclone
+FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS localdav
+WORKDIR /build
+COPY localdav/go.mod localdav/go.sum ./
+RUN go mod download
+COPY localdav/*.go ./
+RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /holdings-local-dav .
+
 FROM ghcr.io/astral-sh/uv:0.9.7-python3.12-bookworm-slim
 
 WORKDIR /app
-RUN uv pip install --system 'google-auth[requests,cryptography]==2.63.1'
+RUN uv pip install --system 'google-auth[requests,cryptography]==2.63.1' 'smbprotocol==1.16.0' 'pyspnego==0.12.0'
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
+COPY --from=localdav /holdings-local-dav /app/holdings-local-dav
+RUN install -d /holdings-local/desktop /holdings-local/exchange
 COPY holdings_access.py holdings_broker.py direct_providers.py provider_credentials.py run_broker.py ./
+COPY desktop_smb_put.py ./
 COPY --chmod=755 provider_dav_auth.py ./
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
