@@ -1,0 +1,186 @@
+{
+  "date": "2026-11-28",
+  "task": "TASK-11",
+  "status": "working documentation correction; final v1 review remains open",
+  "reviewed_commit": "60e55283803164ac865b7b142e7800da06821e46",
+  "comparison_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+  "sources": [
+    {
+      "file": "donor-source-integration-audit.md",
+      "bytes": 57680,
+      "sha256": "3e36fac2183a1eab87805d97eed93f3f358007e82f35a48d796661ce067840ff",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "donor-source-integration-handoff.md",
+      "bytes": 4844,
+      "sha256": "3e14f676fe88d93658170d782c72070df2f17558911480fe3c73a3e0c123858c",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "source-ledger-catalog-retrieval.md",
+      "bytes": 36845,
+      "sha256": "1b72e8045428b6fcd8b1b2cca2f47148be5c68a0e10bad87f76621eb300ed3aa",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "source-ledger-context-investigation.md",
+      "bytes": 37304,
+      "sha256": "3c23a500a81ad1af58ff8e693c2c04f49824c37726a44ae54ea69e37d4bb3462",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "source-ledger-document-annotation.md",
+      "bytes": 52328,
+      "sha256": "89abfe4216139e2823d5354a5ea72732217332c6a2b883f4d82d3dc2c48f8028",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "source-ledger-timeline-comms.md",
+      "bytes": 48760,
+      "sha256": "9ef26ab0185a2e2e1e468baa06c73712bdf36b288fde323ee9e0addf884f97c7",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "source-ledger-vps-evidence.md",
+      "bytes": 7783,
+      "sha256": "4a39218fc4ec1ce86b1ca7a7f68ce9077e85e0225184f6fb84b9ab6b9d5eee42",
+      "identity": "exact source bytes recovered from canonical workstation; remain unpublished in owning lane"
+    },
+    {
+      "file": "ui-audit-DOC-70.md",
+      "bytes": 13036,
+      "sha256": "e4d1826bcc07b5d8acd44e709ad1da2bf72ae48e9264a1c2688a7dbcb31fafc2",
+      "identity": "UTF-8 capture of Stele DOC-70; current committed amendments at 52c2acfba6a9fefe1a8c4af779b0072f299815ba"
+    },
+    {
+      "file": "Propria_Modularity_and_Unified_API_Audit(2).md",
+      "bytes": 37879,
+      "sha256": "f7d376e00c5b4a183c4f805159999bcb9d2d41a5637526d458ee2c76954b3dd8",
+      "identity": "owner-supplied audit; preserved byte-identically in archive"
+    }
+  ],
+  "originals": [
+    {
+      "source": "docs/specifications/PRP-002_System_Architecture.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "0485c92ffa3d792448969fce9208d3ea261638e0",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/specifications/PRP-002_System_Architecture.md"
+    },
+    {
+      "source": "docs/specifications/standards/engineering.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "515b19c13fcbdcc1aca2d22b5b7b5da812ed66e8",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/specifications/standards/engineering.md"
+    },
+    {
+      "source": "modules/Consignatio/ContainerStudio/docs/contracts/adoption-and-placement.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "06e39f02af7d0b3b18e46baeb9b4b2bb4a5082de",
+      "archive": "modules/Consignatio/ContainerStudio/docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/contracts/adoption-and-placement.md"
+    },
+    {
+      "source": "modules/Consignatio/Intake/docs/contracts/platform-interfaces.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "a4f2acf4341e92dfe4109561b7cc49e4a7928fd6",
+      "archive": "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/contracts/platform-interfaces.md"
+    },
+    {
+      "source": "docs/specifications/donors/adoption-contract.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "9f895cc7563fa9a64ae7c8dcd89c30b736ae4522",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/specifications/donors/adoption-contract.md"
+    },
+    {
+      "source": "docs/DONORS.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "a9daa26c1f66a3bb512802e88288f46dfd8319d0",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/DONORS.md"
+    },
+    {
+      "source": "docs/specifications/donors/capability-reconciliation.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "4e1d62a71d87e73b4dbe0eabb249e47eac52a341",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/specifications/donors/capability-reconciliation.md"
+    },
+    {
+      "source": "docs/specifications/PRP-005_Reconciliation_and_Compliance.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "472e2ced29949c13835ab03399ccaeb6b080d81c",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/specifications/PRP-005_Reconciliation_and_Compliance.md"
+    },
+    {
+      "source": "modules/Consignatio/docs/planning/ownership-reconciliation.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "cfb5edbdda67d55b500e716b7bd6ebcd2095d1a8",
+      "archive": "modules/Consignatio/docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/planning/ownership-reconciliation.md"
+    },
+    {
+      "source": "docs/design/workspace-system/APPROVAL.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "afdbc50d7f8f1cca68ed59ea2ff4b10ee73a2087",
+      "archive": "docs/archive/documentation-reconciliation-20261128/three-audit-sources/docs/design/workspace-system/APPROVAL.md"
+    },
+    {
+      "source": "modules/Probata/probata/modules/workbench/AGENTS.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "91c5b046a347cc90e62147d779443c16ac1342f2",
+      "archive": "modules/Probata/probata/docs/archive/documentation-reconciliation-20261128/three-audit-sources/modules/workbench/AGENTS.md"
+    },
+    {
+      "source": "modules/Probata/probata/modules/workbench/web/AGENTS.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "cd223d8557d08817997168b9571c65718a35cccd",
+      "archive": "modules/Probata/probata/docs/archive/documentation-reconciliation-20261128/three-audit-sources/modules/workbench/web/AGENTS.md"
+    },
+    {
+      "source": "modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/AGENTS.md",
+      "source_commit": "2033939e1d6221afb3fe0b26fb1ebe43b21a7a90",
+      "git_blob": "1e61cb1f92cf17e5cd078a5c94aac4e8405b1d59",
+      "archive": "modules/Probata/probata/docs/archive/documentation-reconciliation-20261128/three-audit-sources/modules/workbench/web/src/app/unit-workspace/AGENTS.md"
+    }
+  ],
+  "updated_documents": [
+    "docs/specifications/PRP-002_System_Architecture.md",
+    "docs/specifications/standards/engineering.md",
+    "modules/Consignatio/ContainerStudio/docs/contracts/adoption-and-placement.md",
+    "modules/Consignatio/Intake/docs/contracts/platform-interfaces.md",
+    "docs/specifications/donors/adoption-contract.md",
+    "docs/DONORS.md",
+    "docs/specifications/donors/capability-reconciliation.md",
+    "docs/specifications/PRP-005_Reconciliation_and_Compliance.md",
+    "modules/Consignatio/docs/planning/ownership-reconciliation.md",
+    "docs/design/workspace-system/APPROVAL.md",
+    "modules/Probata/probata/modules/workbench/AGENTS.md",
+    "modules/Probata/probata/modules/workbench/web/AGENTS.md",
+    "modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/AGENTS.md",
+    "docs/receipts/2026-11-28-three-audit-reconciliation.md"
+  ],
+  "preserved_input": "docs/archive/documentation-reconciliation-20261128/three-audit-inputs/Propria_Modularity_and_Unified_API_Audit.md",
+  "archive_attributes": [
+    "docs/archive/documentation-reconciliation-20261128/three-audit-sources/.gitattributes",
+    "modules/Consignatio/ContainerStudio/docs/archive/documentation-reconciliation-20261128/three-audit-sources/.gitattributes",
+    "modules/Consignatio/Intake/docs/archive/documentation-reconciliation-20261128/three-audit-sources/.gitattributes",
+    "modules/Consignatio/docs/archive/documentation-reconciliation-20261128/three-audit-sources/.gitattributes",
+    "modules/Probata/probata/docs/archive/documentation-reconciliation-20261128/three-audit-sources/.gitattributes",
+    "docs/archive/documentation-reconciliation-20261128/three-audit-inputs/.gitattributes"
+  ],
+  "verification": {
+    "phase": "prepublication verified",
+    "independent_reviews": [
+      "UI alignment",
+      "modularity and hardcoding alignment",
+      "donor alignment"
+    ],
+    "required_review_fixes_applied": true,
+    "original_git_blobs_reproduced": 13,
+    "preserved_modularity_sha256": "f7d376e00c5b4a183c4f805159999bcb9d2d41a5637526d458ee2c76954b3dd8",
+    "relative_links_resolved": 103,
+    "heading_links_resolved": 25,
+    "scoped_git_whitespace_diagnostics": 0,
+    "publication_path_count": 35,
+    "publication_readback": "Recorded in TASK-11 checkpoint with resulting commit",
+    "application_tests_run": false,
+    "runtime_data_schema_deployment_changes": false
+  }
+}

@@ -26,6 +26,8 @@ The owner-confirmed core application donors (nine, with repeated Extend deduplic
 
 **Taro** and **Synapse** are candidates, not mandatory integrations. Evaluate their actual useful investigation, contextual knowledge and graph reasoning capabilities against existing Propria functionality and ownership. Preserve existing useful implementations; do not infer a requirement to port every feature or remove existing code. Record the fit and any remaining owner decision.
 
+The source audit separately evaluates **Label Studio** for template-driven multimodal annotation, regions/relations and reversible results. It is an evaluation reference, with no selected adoption and no change to the nine core donors. Compare its incremental value against the existing document, communication and native candidate-review tools before proposing integration.
+
 ## Integrated component applications and infrastructure
 
 **Spacedrive** (filesystem intelligence, native provider volumes and operations) and **Filestash** (unified provider access, browse/read and file interaction) are Holdings component applications/infrastructure, not application donors. They are existing integration lanes, not part of the core donor count or donor-adoption backlog. Their Holdings owners retain implementation and runtime acceptance responsibility.
@@ -66,6 +68,6 @@ Read the [major donor adoption contract](specifications/donors/adoption-contract
 
 ## Verification and delivery
 
-The [full adoption contract](specifications/donors/adoption-contract.md) and [capability/source reconciliation](specifications/donors/capability-reconciliation.md) records current source evidence and gaps. A fork, library installation, source import, Storybook component or dated deployment receipt is not end-to-end acceptance. Verify major donor capabilities through actual normal-entrypoint source/record readback, source return, error behavior, revision/scope and human review, and compare the actual upstream or fork behavior.
+The [full adoption contract](specifications/donors/adoption-contract.md) and [capability/source reconciliation](specifications/donors/capability-reconciliation.md) record current source evidence and gaps. The [source audit index](https://app.stele-ai.dev/p/propria-bhian/nodes/DOC-71) and [dated three-audit disposition](receipts/2026-11-28-three-audit-reconciliation.md#donor-source-audit) distinguish complete report/ledger reading, traced source, later repairs and outstanding runtime parity. A fork, library installation, source import, Storybook component or dated deployment receipt is not end-to-end acceptance. Verify major donor capabilities through actual normal-entrypoint source/record readback, source return, error behavior, revision/scope and human review, and compare the actual upstream or fork behavior.
 
 UI reviewers should study relevant skills, documented usability practices and comparable investigative/forensic/e-discovery applications; challenge redundant steps and preserve the real donor functionality needed for Propria's reconstruction journey. Distinguish necessary capabilities from unnecessary screens. Coordinate existing implementation lanes. This documentation does not authorize new services, schemas, deployments or source deletion.

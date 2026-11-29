@@ -1,12 +1,6 @@
 # Approved workspace baseline
 
-Read `E:/AI_Workspace/Projects/Propria/docs/design/workspace-system/APPROVAL.md`
-and `README.md` before editing this workspace. The owner authorized implementation
-on November5 at14:26EST. Baseline1.0.0-rc.1 is pinned by approval-manifest.json.
-APPROVAL.md supersedes pending wording retained in the original reviewed files.
-
-Use the exact assets/approved-workspace.png and the package foundations, component,
-interaction and acceptance contracts. The old theme and rejected preview are history.
+Follow the [browser application guide](../../../AGENTS.md#active-workbench-design-authority). It routes current Search, Studio and Intake work to the latest owner-approved requirements and preserves shared visual primitives. The November 5 design approval retains its original reviewed scope; the November 28 workflow correction governs these interfaces. Use the actual approved visual assets for applicable styling, and the current owning contracts for interaction and acceptance. Geo and Dawarich remain deferred to their separate owner discussion. The old theme and rejected preview are history.
 Compact cards are read-only. Agent Chat is no longer a card: on 2026-11-22 19:06 EST
 the owner chose a right-side chat dock ("Go with A: right-side chat dock"), replacing
 the 2026-11-14 compact chat card. The dock sits beside every view, collapses to a strip

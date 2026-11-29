@@ -32,6 +32,14 @@ The current package-folder contract is one approved package directory under the 
 
 Manifests identify container/package, approved membership revision and whole-file members, source URI/version/original path, roles, source occurrences, dependencies, placement state/receipt, completeness and unresolved linkage. Verification receipts do not prove evidentiary admission. Keep generated sidecars separate from source trees; preserve source structure and exact original bytes. Use existing manifest writers and schema, not another independently maintained manifest definition.
 
+## Actor-private Workbench workspace
+
+The November 28 owner decision selects existing Studio placement receipts as the authority for preparing a Workbench workspace for an already-adopted package. Use the existing scoped Proffer workspace identity and actor isolation. For a complete placement on one finalized plan, resolve the current adopted membership and frozen plan/revision/digest, distinct publication and relocation audit IDs, current pointers, and exact provider version and size before preparing or reopening pointers. Record the saved Studio plan as `studio_receipt_ref` with its underlying receipt identities. Do not substitute an absent legacy PostgreSQL placement table or a newly minted receipt for this authority.
+
+Preserve exact source-occurrence and relocated-original pins, retained source history and member-relative paths. Prepare and reopen must return the same authorized manifest and member pointers for the same receipt; retries cannot move a package or start processing implicitly. PostgreSQL continues to own operational state and receipts and Temporal execution history. The Workbench action retains actor authorization and frozen selection. The Proffer workspace Activity uses its existing scoped identity and preserves idempotent projection; placement approval and its distinct worker callbacks keep their own authorization.
+
+The [recorded workspace acceptance](../../../../../docs/handoffs/HANDOFF-2026-11-28-modularity-unified-api.md#studio-workbench-workspace-acceptance) covers one complete finalized, source-retained revision-2 package, followed by repeat prepare/reopen and exact original range read. It does not establish mixed-plan, partial-placement or arbitrary package acceptance. See the [dated audit disposition](../../../../../docs/receipts/2026-11-28-three-audit-reconciliation.md) for evidence and remaining work.
+
 ## Existing implementation and acceptance
 
 - [membership API](../../src/propria_containerkit/membership_api.py): container and package proposals, enumerations, approval/rejection, home, listing, membership revision bundles, processing queue. Preserve authenticated owner/worker authorization.
