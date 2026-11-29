@@ -766,3 +766,27 @@ paths. When the reviewed broker contract is supplied, verify that both local
 folders appear in the current single owner tree and that owner file management
 works through the browser and native MCP. Repeat the cloud and denial checks
 on the resulting managed release. This preflight changed no running service.
+
+### Personal-use native VFS build with the pinned application files
+
+The owner confirmed personal, noncommercial use. The checksum-matched VFS source
+declares `CC-BY-NC-4.0`. The new isolated VPS trial verified both
+`server/common/index.go` and `server/common/constants.go` against the exact
+Filestash image source pin `8a85e85b`, and matched the vendor VFS archive to the
+supplied source. Go 1.26.11 with FTS5 reported the unresolved utility import at
+`plg_backend_virtualfs/index.go:16`. A second package compile with normal public
+module resolution and `-mod=mod` reported no matching version for
+`github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/utils`.
+
+`server/common/index.go` exports the backend registry, connection initializer,
+authorization hooks, logging and related interfaces. `constants.go` exposes the
+environment constants. The supplied VFS source still calls `Wrap`,
+`WithAuditUser`, `WithDenylist`, `WithAllowlist` and `WithAuthorisation` in the utility
+package. The pinned file handlers run authorization hooks at the HTTP handler
+boundary, and native MCP invokes backend methods directly. The build therefore
+needs equivalents that retain these checks at the backend boundary.
+
+Lane C is preparing the application-local compatibility source for review. The
+existing one-image recipe can reuse checksum-pinned archive extraction, license
+notice retention, and compiled registration. Lane D retains that integration
+and release. The isolated build left the current managed cloud service in place.
