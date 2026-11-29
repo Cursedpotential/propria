@@ -245,6 +245,7 @@ ADD --checksum=sha256:236368f2805698e587e56b153bb6e490142ca0a54322cffbe03bff830e
 ADD --checksum=sha256:df45c8b49218e2185fb8485e39c2999082d66018ba74af05ea5f0046981713b2 https://downloads.filestash.app/latest/plugins/plg_authenticate_proxy.zip /tmp/vendor/proxy.zip
 ADD --checksum=sha256:2412eaee15ec18e4290b80bb4cc60e570e59acda77c1c03cb5f5fe87cd57d4a8 https://downloads.filestash.app/latest/plugins/plg_gateway_sftp.zip /tmp/vendor/sftp.zip
 ADD --checksum=sha256:bdbbe55d20edae0351257ee0fc2f92690be06b7917c0c16b9d2a7f9c95464519 https://downloads.filestash.app/latest/plugins/plg_gateway_s3.zip /tmp/vendor/s3.zip
+ADD --checksum=sha256:4d2237bc7e2a8405776dfd82171a269b146df43a24054e53ea88f0eb327a0bfe https://downloads.filestash.app/latest/plugins/plg_backend_virtualfs.zip /tmp/vendor/virtualfs.zip
 ADD --checksum=sha256:3995105374e8ccde905db6a580bf8b62afb97dba946ab036d42df4fc33ef87da https://downloads.filestash.app/upload/libresize_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libresize_linux_amd64.a
 ADD --checksum=sha256:68161ea0fb903cb69683286db148c36bd3f89e23f5ac1adafdb9117b3ba78600 https://downloads.filestash.app/upload/libtranscode_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libtranscode_linux_amd64.a
 RUN set -eu; \
@@ -252,13 +253,17 @@ RUN set -eu; \
     for archive in /tmp/vendor/*.zip; do \
         unzip -oq "$archive" -d /src/server/plugin; \
     done; \
-    for plugin in authenticate_openid authenticate_proxy gateway_s3 gateway_sftp; do \
+    for plugin in authenticate_openid authenticate_proxy backend_virtualfs gateway_s3 gateway_sftp; do \
         cp "server/plugin/plg_$plugin/LICENSE" "/vendor-notices/plg_$plugin.LICENSE"; \
     done
+COPY patches/virtualfs-enterprise-utils-compat.patch \
+     patches/virtualfs-copy-child-params.patch /tmp/virtualfs-patches/
+RUN git apply /tmp/virtualfs-patches/virtualfs-enterprise-utils-compat.patch && \
+    git apply /tmp/virtualfs-patches/virtualfs-copy-child-params.patch
 RUN set -eu; \
     for plugin in \
         application_office authenticate_admin authenticate_openid authenticate_proxy \
-        backend_ipfs backend_nfs4 backend_syncthing handler_syncthing gateway_s3 gateway_sftp \
+        backend_ipfs backend_nfs4 backend_syncthing backend_virtualfs handler_syncthing gateway_s3 gateway_sftp \
         search_sqlitefts image_bimg image_golang image_light image_transcode video_thumbnail \
         override_actiondelete override_download \
         widget_chat widget_description widget_favourite widget_pgp widget_recent; do \
