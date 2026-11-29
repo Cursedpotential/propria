@@ -14,7 +14,9 @@ from typing import BinaryIO, Callable, ContextManager, Protocol
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from holdings_access import AccessError, Occurrence, Root, open_b2_version, open_occurrence, verify_exact_media
-from holdings_operation_client import CompletionReceipt, HoldingsOperationClient, HoldingsOperationError, HoldingsOperationUncertain
+from holdings_operation_client import (
+    CompletionReceipt, HoldingsOperationClient, HoldingsOperationError, HoldingsOperationUncertain, _completion_digest,
+)
 
 
 _AUTH_ORIGIN = "https://api.backblazeb2.com"
@@ -89,10 +91,19 @@ class StoredB2PutOutcome:
     event: dict
 
 
-class B2PutReplayCleanupError(AccessError):
-    """Spool cleanup failed after the earlier applied outcome was verified."""
+class StoredB2PutRejection(AccessError):
+    """A prior destination conflict confirmed from the journal and its evidence."""
 
-    def __init__(self, outcome: StoredB2PutOutcome):
+    def __init__(self, operation: dict):
+        super().__init__("conflict")
+        self.operation = operation
+        self.operation_id = operation["operation_id"]
+
+
+class B2PutReplayCleanupError(AccessError):
+    """Spool cleanup failed after an earlier terminal outcome was verified."""
+
+    def __init__(self, outcome: StoredB2PutOutcome | StoredB2PutRejection):
         super().__init__("spool_cleanup_failed")
         self.operation_id = outcome.operation["operation_id"]
         self.outcome = outcome
@@ -501,6 +512,70 @@ def _stored_outcome(journal, store, reserved, intent, binding, locator, length, 
         ) from None
 
 
+def _stored_collision(journal, store, reserved, intent, binding, locator):
+    operation_id = reserved["operation_id"]
+    try:
+        page = journal.status(operation_id, after_sequence=0, limit=1, expected_intent=intent)
+        op = page["operation"]
+        attempt_id = op.get("attempt_id")
+        evidence_ref = op.get("outcome_evidence_ref")
+        if (
+            op["fingerprint"] != reserved["fingerprint"] or op["scope"] != reserved["scope"]
+            or op["revision"] != reserved["revision"] or op["revision"] < 3
+            or op.get("effect_state") != "rejected" or op.get("error_code") != "destination_exists"
+            or not attempt_id or attempt_id != reserved.get("attempt_id") or op.get("active_step") != 0
+            or op["last_event_sequence"] != 0 or page["events"] or page["next_after_sequence"] is not None
+            or not _valid_reference(evidence_ref)
+        ):
+            raise ValueError
+        completion = {
+            "attempt_id": attempt_id, "step_id": _STEP, "expected_revision": op["revision"] - 1,
+            "outcome": "rejected", "error_code": "destination_exists", "evidence_ref": evidence_ref,
+            "verified_no_effect": True,
+        }
+        if op.get("completion_digest") != reserved.get("completion_digest") or (
+            op.get("completion_digest") != _completion_digest(completion)
+        ):
+            raise ValueError
+        progress, = op["steps"]
+        if (
+            progress["step_id"] != _STEP or progress["claimed"] is not True or progress["complete"] is not False
+            or type(progress["verified_result_count"]) is not int or progress["verified_result_count"] != 0
+            or progress.get("last_checkpoint_digest")
+        ):
+            raise ValueError
+
+        evidence = store.read(evidence_ref)
+        if (
+            not isinstance(evidence, B2PutEvidence)
+            or (evidence.operation_id, evidence.attempt_id, evidence.phase)
+            != (operation_id, attempt_id, "precondition_collision")
+            or evidence.root != binding.root or evidence.bucket_id != binding.bucket_id
+            or evidence.provider_call != "b2_list_file_names" or evidence.status_code != 200
+            or store.find(operation_id, attempt_id, "precondition_collision") != (evidence_ref, evidence)
+        ):
+            raise ValueError
+        item = dict(evidence.response)
+        requested, found = evidence.request_key, item.get("fileName")
+        if (
+            len(item) != len(evidence.response) or item.get("bucketId") != binding.bucket_id
+            or item.get("action") != "upload" or not _matches(_NATIVE_ID, item.get("fileId"))
+            or not isinstance(requested, str) or not isinstance(found, str)
+        ):
+            raise ValueError
+        if requested == locator + "/":
+            matches_collision = found.startswith(requested)
+        else:
+            matches_collision = found == requested and (requested == locator or locator.startswith(requested + "/"))
+        if not matches_collision:
+            raise ValueError
+        return StoredB2PutRejection(op)
+    except Exception:
+        raise HoldingsB2PutUncertain(
+            operation_id, "stored_rejection_unconfirmed", upload_attempted_here=False,
+        ) from None
+
+
 def _mark_uncertain(journal, operation_id, reference, reason, *, attempted, native_file_id=None, verified=False):
     try:
         journal.complete(operation_id, outcome="uncertain", error_code=reason, **reference)
@@ -550,8 +625,10 @@ def put_absent_b2_object(
     candidate before validation and spool close, and the exact read separately.
     These records are discoverable by operation and attempt after restart.
     An exact applied replay returns a stored outcome after matching journal
-    status and those records and closing its spool. If cleanup fails after
-    verification, B2PutReplayCleanupError carries that known outcome.
+    status and those records and closing its spool. A verified collision
+    replay raises the original conflict with the stored operation identity.
+    If cleanup fails after verification, B2PutReplayCleanupError carries the
+    known terminal outcome.
     The absence checks observe current-visible keys. Retained B2 versions are
     preserved. B2 can accept a concurrent write after the final check.
     """
@@ -571,6 +648,7 @@ def put_absent_b2_object(
     operation_id = None
     file_id = None
     stored_outcome = None
+    stored_rejection = None
     attempted = False
     stage_done = False
     reason = "precondition_unavailable"
@@ -585,6 +663,8 @@ def put_absent_b2_object(
                 stored_outcome = _stored_outcome(
                     journal, evidence_store, reserved, intent, binding, locator, length, sha256, sha1,
                 )
+            elif reserved["effect_state"] == "rejected":
+                stored_rejection = _stored_collision(journal, evidence_store, reserved, intent, binding, locator)
             elif reserved["effect_state"] != "reserved":
                 raise HoldingsB2PutUncertain(operation_id, "existing_operation", upload_attempted_here=False)
             else:
@@ -632,6 +712,8 @@ def put_absent_b2_object(
     except Exception as error:
         if stored_outcome is not None:
             raise B2PutReplayCleanupError(stored_outcome) from None
+        if stored_rejection is not None:
+            raise B2PutReplayCleanupError(stored_rejection) from None
         if isinstance(error, HoldingsOperationUncertain):
             raise
         if reference is not None:
@@ -645,6 +727,8 @@ def put_absent_b2_object(
         raise AccessError("retryable_io")
     if stored_outcome is not None:
         return stored_outcome
+    if stored_rejection is not None:
+        raise stored_rejection
 
     if collision is not None:
         prefix, item = collision
