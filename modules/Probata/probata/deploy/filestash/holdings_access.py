@@ -2,8 +2,9 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from http.client import HTTPResponse
+from http.client import HTTPException, HTTPResponse
 from http.cookiejar import CookieJar
+import hashlib
 import json
 import re
 from urllib.error import HTTPError, URLError
@@ -201,6 +202,41 @@ def open_occurrence(
                     return replace(media, occurrence=row)
     media.body.close()
     raise AccessError("unavailable")
+
+
+def verify_exact_media(media: Media, expected_length: int) -> tuple[str, int]:
+    """Consume and close a fresh, unread full response, returning SHA-256 and byte count.
+
+    The caller supplies the full object length and uses the exact-version opener
+    to establish provider identity. A consumed unframed stream can appear to
+    match a shorter expected length. EOF and the excess probe apply to the
+    parsed HTTP body. Bytes beyond Content-Length fall outside that frame.
+    """
+    try:
+        if media.body.closed:
+            raise AccessError("unavailable")
+        with media.body as body:
+            if type(expected_length) is not int or expected_length < 0:
+                raise AccessError("invalid_request")
+            if media.status != 200 or media.content_range is not None:
+                raise AccessError("unavailable")
+            if media.occurrence is None or not (media.occurrence.native_id and media.occurrence.version):
+                raise AccessError("ambiguous_identity")
+            if media.content_length is not None and media.content_length != expected_length:
+                raise AccessError("conflict")
+
+            digest = hashlib.sha256()
+            count = 0
+            while chunk := body.read(min(1024 * 1024, expected_length - count + 1)):
+                count += len(chunk)
+                if count > expected_length:
+                    raise AccessError("conflict")
+                digest.update(chunk)
+            if count != expected_length:
+                raise AccessError("retryable_io")
+            return digest.hexdigest(), count
+    except (HTTPException, OSError):
+        raise AccessError("retryable_io") from None
 
 
 def _native_media(url: str, token: str, byte_range: str | None) -> Media:
