@@ -52,6 +52,12 @@ references for catalog reconciliation.
 
 ## OpenList parity and native Filestash add-ons
 
+### Native Backblaze connector — source proposal, not deployed
+
+The pinned [Filestash Backblaze connector](https://github.com/mickael-kerjean/filestash/blob/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/plugin/plg_backend_backblaze/index.go) initializes with v2 authorization and then performs account-wide bucket discovery; its request helper also needs explicit non-success status handling. The real scoped key returned HTTP 400 on that v2 attempt, but that status alone does not prove the cause. Backblaze now documents [v4 authorization](https://www.backblaze.com/apidocs/b2-authorize-account), including the nested storage API information and authorized buckets. A candidate adaptation should validate the authorization response, use the verified authorized bucket ID and name for a scoped grant, avoid account-wide discovery for that grant, and use documented v4 file APIs. Preserve unrestricted-key behavior and verify actual provider calls with the existing bucket-scoped key before claiming success.
+
+The pinned connector explicitly rejects `Mv` and disables move/rename; it exposes only its own bucket tree. A native B2 session therefore needs separate composition with the two Drive roots, and connector move support is not provided merely by enabling VFS. Backblaze [copy](https://www.backblaze.com/apidocs/b2-copy-file) produces a destination version and [hide](https://www.backblaze.com/apidocs/b2-hide-file) preserves prior source versions. Copy plus hide is not an atomic rename: interruption, concurrent changes, destination conflicts, metadata and verified operation receipts need a coordinated contract. Copies whose result is 5 GB or larger need [multipart copy](https://www.backblaze.com/apidocs/b2-copy-part). These are design constraints, not implemented or live-tested behavior. TASK-69 owns durable operation publication; Lane D owns the Filestash image and active preset. Keep the currently working tree in service while the implementation is coordinated.
+
 TASK-68 is active again. The owner requested the local disk and shared drives
 available through OpenList and explicitly asked to install Filestash's SQLite
 full-text search add-on. The shared Holdings index already uses Tantivy.
