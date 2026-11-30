@@ -28,7 +28,9 @@ None from this lane. `modules/Probata/probata/deploy/litellm-model-gateway/db_mo
 
 ## BLOCKED ON OWNER
 
-None. The owner answered all four questions on 2026-11-29 at 19:24; his words are verbatim in Engram. The follow-up below implements those answers.
+1. **Read tool server scope.** The read server is the private ContextForge `Holdings` server, which has nine read tools and no write tools. Its gateway grant covers only the public fixture roots. `holdings-browse` returns 404 for `salem-data`, `salemnet` and `salemnma`. To let agents read those three roots, the three production roots must be added to that gateway subject in `/data/probata/secrets/holdings/root-grants.json`. That widens what agents can read, so it needs your yes.
+2. **Read-write tool server reachability.** The read-write server is Filestash's native MCP, which uses your Logto session over the same tree. Traefik routes public `/mcp` on `filestash.int.mitechconsult.com` to `noop`. Registering it in ContextForge as a second filtered server needs a Filestash credential stored at the gateway, and that is a new credential. Choose one: keep native MCP for owner sessions only, or approve storing a gateway credential.
+3. **Port number.** The one DAV port stays 8316 (`HOLDINGS_DAV_PORT`). Filestash's `Holdings` preset URL is encrypted in its config, and changing it needs the Filestash admin password. The unused port 8315 is gone.
 
 ## What runs now
 
@@ -60,36 +62,3 @@ It reads one config file, `/data/probata/config/holdings-provider-broker/holding
 2. On a yes to blocker 1, add the three production roots to the fixture gateway subject's grant. Then verify `holdings-browse` and `holdings-read` on each root.
 3. Have the owner open Filestash and confirm all five folders.
 4. Complete TASK-265.
-
-## Follow-up: owner answers implemented (2026-11-30 00:55 UTC)
-
-- **Read server widened.** `contextforge:holdings-canary` in `secrets/holdings/catalog/root-grants.json` now also holds `b2/internal-replay/salem-data`, `gdrive/internal-replay/salemnet` and `gdrive/internal-replay/salemnma`. The ELT broker timeout went from 12 s to 60 s, because a B2 bucket-root listing takes about 15 s.
-- **Names.**
-  - `svc:holdings` (100.76.152.232, `holdings.tilapia-skilift.ts.net`, `tag:docker`, auto-approved) is advertised from ovh-files and serves port 8316.
-  - The Filestash `Holdings` preset now points at that name. A backup of the old config is at `config.before-holdings-name-*.json` in `secrets/filestash-auth`.
-  - The existing `svc:filestash` on ovh-app gained `/sse` and `/messages` handlers. They forward to Filestash's native MCP, now bound to `127.0.0.1:8334`.
-- **Gateway credential.** The credential is a static Filestash session bearer, minted once with Filestash's own session encryption. It is kept at `secrets/filestash-auth/mcp-gateway-bearer` on ovh-app. It is the gateway's `bearer` auth on the new private gateway `holdings-filestash`.
-- **ContextForge fix.** `patch_empty_cursor.py` stops paging when the cursor is an empty string. Filestash returns `nextCursor: ""` for `prompts/list`, so without the fix the registration stored every prompt twice and failed. The ContextForge tests pass on the devbox.
-- **Tool servers.**
-  - `holdings-read` (`fe850a62acf4458eb6d6b966ae888bbf`) has 13 tools and no write tools.
-  - `holdings-write` (`371eceefc50d40a6bcbab6b310bc37d0`) has 18 tools.
-- **Deploys:**
-  - ContextForge `wjg2h1m56gxms5bubeoud7hh`
-  - ELT `akkc9o9stbaweijewtbmxk9m`, at `27fe46f94`
-  - Filestash compose updated, then a service restart
-
-### Live evidence
-
-- Through the gateway, `holdings-read` browsed all three real roots: B2 `salem-data` (14 entries), salemnet and salemnma. Filestash `ls /` listed all five folders. A write tool called on `holdings-read` returned `Unknown tool`.
-- Through the gateway, `holdings-write` ran `mkdir`, `save`, `cat` (exact text), `mv`, `ls`, `rm` and `rm` on `/B2 Holdings/_task265-scratch`, with no browser involved. Direct native MCP by Tailscale name did the same on Exchange. All five mounts return 404 for the scratch path afterwards.
-- `holdings.tilapia-skilift.ts.net` answers 401 without a login. `filestash.tilapia-skilift.ts.net/sse` serves MCP to the bearer.
-- `https://filestash.int.mitechconsult.com/`, `/sse` and `/messages` each redirect with 302 to Logto (`login.mitechconsult.com/oidc/auth`).
-- Desktop PUT 502 is still open under TASK-68.
-
-### Filestash native MCP as the storage gateway
-
-1. Filestash's MCP plugin serves `/sse` and `/messages`. Its bearer token is an encrypted Filestash session holding one storage connection.
-2. That connection is the one Holdings WebDAV tree. Its nine tools (ls, cat, pwd, cd, save, mv, mkdir, touch, rm) act on B2, both Drives, Desktop and Exchange through that tree.
-3. The plugin itself has no read/write split. The split comes from the two ContextForge tool lists over the one gateway.
-4. Yes: the read-write tool server is simply that MCP, reached through the gateway. Nothing else was built.
-5. Limits: there are no ranged or version-pinned reads (the catalog's `holdings-read` covers those). Desktop writes still fail at the broker.
