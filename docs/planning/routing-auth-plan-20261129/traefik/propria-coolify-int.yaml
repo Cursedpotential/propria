@@ -1,0 +1,44 @@
+# TASK-293: Coolify dashboard at coolify.int.mitechconsult.com, tailnet only (owner 2026-11-30 04:33).
+# Byline: Claude Code . Sonnet 5.5 . 2026-11-30
+# Deployed copy: ovh-app /data/coolify/proxy/dynamic/propria-coolify-int.yaml (new file; no existing file edited).
+# Upstream: Coolify runs on ion-control (tailnet 100.98.98.38): dashboard :8000, realtime :6001, terminal :6002.
+# Gate: tailnet-only@file only. No forward-auth on purpose: Coolify keeps its own login, so the oauth2-proxy
+# can never lock the owner out of Coolify. The old way in (coolify-tailnet-forward, ts.net name) is untouched.
+http:
+  routers:
+    coolify-int:
+      rule: "Host(`coolify.int.mitechconsult.com`)"
+      entryPoints: ["https"]
+      service: coolify-int-svc
+      middlewares: ["tailnet-only@file"]
+      tls:
+        certResolver: letsencrypt
+    coolify-int-realtime:
+      rule: "Host(`coolify.int.mitechconsult.com`) && PathPrefix(`/app`)"
+      entryPoints: ["https"]
+      service: coolify-int-realtime-svc
+      middlewares: ["tailnet-only@file"]
+      priority: 100
+      tls:
+        certResolver: letsencrypt
+    coolify-int-terminal:
+      rule: "Host(`coolify.int.mitechconsult.com`) && PathPrefix(`/terminal/ws`)"
+      entryPoints: ["https"]
+      service: coolify-int-terminal-svc
+      middlewares: ["tailnet-only@file"]
+      priority: 100
+      tls:
+        certResolver: letsencrypt
+  services:
+    coolify-int-svc:
+      loadBalancer:
+        servers:
+          - url: "http://100.98.98.38:8000"
+    coolify-int-realtime-svc:
+      loadBalancer:
+        servers:
+          - url: "http://100.98.98.38:6001"
+    coolify-int-terminal-svc:
+      loadBalancer:
+        servers:
+          - url: "http://100.98.98.38:6002"
