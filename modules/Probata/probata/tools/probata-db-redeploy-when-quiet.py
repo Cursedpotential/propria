@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-10-02_
 
-WHY. A redeploy restarts PostgreSQL, which drops every client's connection (Temporal, Infisical,
+WHY. A redeploy restarts PostgreSQL, which drops every client's connection (Temporal,
 ContextForge, the Probata services) and aborts any transaction in flight. A Proffer/context import
 holds row locks on dozens of platform tables for many minutes (2026-10-02: 51 and 75 tables, 18+
 minutes), so the restart waits for a quiet moment. Since 2026-10-02 `ai` refuses network logins, so

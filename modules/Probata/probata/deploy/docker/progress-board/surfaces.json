@@ -111,11 +111,6 @@
     "status": "Sign-in required"
   },
   {
-    "name": "Infisical",
-    "lane": "Infrastructure",
-    "url": "https://infisical.tilapia-skilift.ts.net/"
-  },
-  {
     "name": "LibreChat",
     "lane": "Developer tools",
     "url": null,

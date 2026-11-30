@@ -31,7 +31,7 @@ def test_composition_root_has_no_agno_import() -> None:
 
 def test_fresh_import_loads_no_agno_or_database_settings() -> None:
     environment = os.environ.copy()
-    for name in ("PLATFORM_DB_URL", "INFISICAL_HOST", "DB_PASS"):
+    for name in ("PLATFORM_DB_URL", "DB_PASS"):
         environment.pop(name, None)
     code = (
         "import sys; import server.api.main; "

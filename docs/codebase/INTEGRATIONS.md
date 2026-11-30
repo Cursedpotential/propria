@@ -19,7 +19,6 @@
 | Coolify | Deploy platform | Builds/deploys from this repo (auto-deploy off per owner notes) | Coolify API | med | `Probata/probata/deploy/WATCH-PATHS.md`, `docs/monorepo-coolify-cutover-2026-09-26.json` |
 | Docstore / ctl | Hosted doc service | Documentation index; helper in tool-runner | [TODO] | med | `modules/tool-runner/docstore_helper.py` (auth model [TODO]), `.github/workflows/docstore-helper-checks.yml` |
 | CourtListener | HTTP API | Case-law lookup in Advocatio sources | [TODO] auth not read | low | `Legal-desktop/api/legal_workspace/services/sources.py` |
-| Infisical | Secrets manager | Secret distribution for services | [TODO] | med | `Probata/probata/deploy/infisical.yaml` |
 
 ## 2) Data Stores
 

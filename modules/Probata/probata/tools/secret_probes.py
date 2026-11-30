@@ -1,12 +1,11 @@
 """Read-only probes that decide whether a credential is still accepted by its service.
 
-One registry, imported by every caller, because a second copy drifts. Today two callers use it:
+One registry, imported by every caller, because a second copy drifts. Today one caller uses it:
 
-    secrets-validate.py     reads ~/.secrets      the one-time migration audit
-    infisical-validate.py   reads Infisical       the durable one, runs anywhere
+    secrets-validate.py     reads ~/.secrets
 
 Nothing here knows where a secret came from. A probe receives the credential's name and the
-whole group it belongs to -- a file's env, or a folder in Infisical -- because most credentials
+whole group it belongs to -- a file's env -- because most credentials
 are pairs: R2 needs an id beside its secret, Tailscale an OAuth client id, Backblaze a key id.
 Probing a value alone is why an earlier pass could only test 19 of 1,083 entries.
 

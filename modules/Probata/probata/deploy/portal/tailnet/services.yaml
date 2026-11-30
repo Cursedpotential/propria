@@ -268,11 +268,6 @@
         description: Model gateway console · Tailscale access required
         icon: mdi-boom-gate
         siteMonitor: http://100.72.169.40:4110/health/liveliness
-    - Infisical:
-        href: https://infisical.tilapia-skilift.ts.net/
-        description: Secrets manager
-        icon: mdi-key-chain-variant
-        siteMonitor: http://100.91.190.107:8880/api/status
     - Edit portal:
         description: Edits a retired host copy; current portal configuration is built from Git
         icon: mdi-file-document-edit-outline

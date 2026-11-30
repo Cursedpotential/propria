@@ -66,8 +66,7 @@ import sys as _sys
 _sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import secret_probes  # noqa: E402
 
-# The probe registry lives in secret_probes so this tool and infisical-validate.py cannot drift
-# apart on what counts as revoked. Everything below is only about reading ~/.secrets.
+# The probe registry lives in secret_probes so every caller agrees on what counts as revoked. Everything below is only about reading ~/.secrets.
 digest = lambda value: __import__("hashlib").sha256(value.encode()).hexdigest()[:12]
 PLACEHOLDER = secret_probes.PLACEHOLDER
 NOT_A_SECRET = secret_probes.NOT_A_SECRET
