@@ -443,7 +443,7 @@ async def start_registration(request: Request, who: Owner) -> dict:
     if not address or not queue:
         raise HTTPException(503, "Existing Go Intake workflow is not configured")
     payload = command.model_dump(mode="json") | {"mode": "LIVE", "subject": subject, "matter_id": matter,
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex")}
+        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"]}
     if len(canonical(payload).encode()) > MAX_PAYLOAD_BYTES:
         raise HTTPException(413, "Complete Intake workflow command exceeds the 1.5 MiB Temporal payload limit")
     fingerprint = identity([canonical(command.model_dump(mode="json"))])

@@ -41,7 +41,7 @@ const (
 	containerMaxError = 500
 )
 
-// Python Activity names (registered by the Intake worker on the "superindex" queue).
+// Python Activity names (registered on the Go worker's queue).
 const (
 	containerMembersActivity   = "intake_container_members_activity"
 	containerInventoryActivity = "intake_archive_inventory_activity"
@@ -156,7 +156,7 @@ func resultDetail(result map[string]interface{}) string {
 // ContainerWorkflow selects and marks one container or package: pin members, inventory, write the manifest, record the mark.
 // Inputs: a LIVE ContainerCommand. Outputs: the final ContainerProgress (also served by the `progress` query
 // while running: ordered steps with state and detail). Effects: Python Activities on the command's
-// ActivityTaskQueue or "superindex", strictly in order. A container runs intake_container_members_activity
+// ActivityTaskQueue or the workflow's own queue, strictly in order. A container runs intake_container_members_activity
 // (pin every member's B2 version into the catalog, paged), intake_archive_inventory_activity (only when it has
 // an archive: zip central directory by ranged GET, tar.gz streamed, entries mapped to extracted files with every
 // mismatch recorded), intake_write_manifest_activity (the `.propria.json` next to the files, as a new B2
@@ -191,7 +191,7 @@ func ContainerWorkflow(ctx workflow.Context, in ContainerCommand) (ContainerProg
 	}
 	queue := in.ActivityTaskQueue
 	if queue == "" {
-		queue = TaskQueue
+		queue = workflow.GetInfo(ctx).TaskQueueName
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 6 * time.Hour, HeartbeatTimeout: 10 * time.Minute,

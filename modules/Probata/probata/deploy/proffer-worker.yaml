@@ -102,7 +102,7 @@ services:
       SBV_CONTEXT_BATCH_RECORDS: ${SBV_CONTEXT_BATCH_RECORDS:-100}
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
-      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
       # Opt-in (2026-10-31): the shared placement lane starts only once its restricted catalog secret is
       # provisioned on the host; set SOURCE_PLACEMENT_DATABASE_URL_FILE=/run/secrets/source-placement-database-url
       # in Coolify then. Unset leaves placement disabled instead of stopping the whole service at startup.

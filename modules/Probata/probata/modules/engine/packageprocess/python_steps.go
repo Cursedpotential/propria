@@ -5,7 +5,7 @@ package packageprocess
 //
 // The Python steps of PackageProcessWorkflow and MemberExtractWorkflow run on the Go worker that runs the workflows,
 // each call as a capped child process (engine/steprunner). They used to be scheduled on the retired Superindex worker's
-// "superindex" queue (the eight Intake steps) and on the Python worker's "evidence-pipeline" queue (the chunk plan).
+// "superindex" and "evidence-pipeline" queues, which no longer exist.
 
 import (
 	"time"

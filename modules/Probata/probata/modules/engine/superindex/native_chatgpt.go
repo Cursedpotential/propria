@@ -29,10 +29,9 @@ type NativeChatGPTSelection struct {
 	AccountScope         string `json:"account_scope"`
 }
 
-// NativeChatGPTExportRequest selects the native export and its existing Python worker queue.
+// NativeChatGPTExportRequest selects the native export. Its Activities run on the workflow's own queue.
 type NativeChatGPTExportRequest struct {
 	NativeChatGPTSelection
-	ActivityTaskQueue string `json:"activity_task_queue"`
 }
 
 // NativeChatGPTCounts describes the native rows without passing content through Temporal.
@@ -71,7 +70,7 @@ type NativeChatGPTProgress struct {
 }
 
 // NativeChatGPTExportWorkflow stages, registers and projects one pinned native ChatGPT export.
-// Input: the exact export selection and the superindex Python Activity queue. Output: the projection
+// Input: the exact export selection. Output: the projection
 // receipt. Effects: three sequential Activities write the staged Delta data, register its manifest,
 // and project it. Query "progress" for the current step. Choose this for a native ChatGPT export
 // selected for context processing, independently of package format routing and evidence workflows.
@@ -88,9 +87,6 @@ func NativeChatGPTExportWorkflow(ctx workflow.Context, in NativeChatGPTExportReq
 			err = temporal.NewNonRetryableApplicationError(message, "NativeChatGPTExportContract", nil)
 		}
 		return NativeChatGPTProjectionReceipt{}, err
-	}
-	if in.ActivityTaskQueue != TaskQueue {
-		return fail("activity_task_queue must be superindex", nil)
 	}
 	for _, field := range []struct{ name, value string }{
 		{"source_occurrence_id", in.SourceOccurrenceID},
@@ -111,7 +107,6 @@ func NativeChatGPTExportWorkflow(ctx workflow.Context, in NativeChatGPTExportReq
 	}
 
 	python := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue:              TaskQueue,
 		ScheduleToStartTimeout: PythonScheduleToStart,
 		StartToCloseTimeout:    20 * time.Minute,
 		ScheduleToCloseTimeout: 60 * time.Minute,

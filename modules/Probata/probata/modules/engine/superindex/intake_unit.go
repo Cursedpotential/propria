@@ -90,7 +90,7 @@ func IntakeUnitWorkflow(ctx workflow.Context, command IntakeUnitCommand) (Intake
 	}
 	queue := command.ActivityTaskQueue
 	if queue == "" {
-		queue = TaskQueue
+		queue = workflow.GetInfo(ctx).TaskQueueName
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 3 * time.Minute,

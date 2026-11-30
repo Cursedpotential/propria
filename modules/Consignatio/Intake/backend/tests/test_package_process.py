@@ -84,6 +84,7 @@ class FakeTemporal:
 @pytest_asyncio.fixture
 async def rig(tmp_path, monkeypatch):
     monkeypatch.setenv("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "proffer-desktop-v1")
+    monkeypatch.setenv("TEMPORAL_TASK_QUEUE", "proffer-desktop-v1")
     state = SimpleNamespace(temporal=FakeTemporal(), unit=unit("a.xml", "b.json"), reads=0)
 
     async def read_unit_payload(subject, matter, unit_id):
@@ -204,7 +205,7 @@ async def test_start_dispatches_one_workflow_with_the_exact_payload(rig):
         "matter_id": "m1",
         "request_key": "run-1",
         "package_id": "pkg-1",
-        "activity_task_queue": "superindex",
+        "activity_task_queue": "proffer-desktop-v1",
         "context_products_version": "retained-context-products/v1",
     }
 

@@ -16,7 +16,7 @@ import (
 // Inputs: none. Outputs: valid bounded input. Effects: none; choose for workflow tests.
 func datasetFixture() Input {
 	revision := int64(3)
-	return Input{ContractVersion: ContractVersion, DatasetID: "dataset-1", DocumentID: "doc-1", SourceRef: "b2://fixture/document.md", ProviderVersionID: "version-1", MatterID: "matter-1", ActorSubjectUID: "owner", RequestID: "dataset-document:test", ExpectedRevision: &revision, ActivityTaskQueue: "superindex"}
+	return Input{ContractVersion: ContractVersion, DatasetID: "dataset-1", DocumentID: "doc-1", SourceRef: "b2://fixture/document.md", ProviderVersionID: "version-1", MatterID: "matter-1", ActorSubjectUID: "owner", RequestID: "dataset-document:test", ExpectedRevision: &revision, ActivityTaskQueue: "proffer-v1"}
 }
 
 // registerStages installs bounded synthetic Activity implementations with independent stage hooks.
@@ -58,7 +58,7 @@ func TestDatasetWorkflowSeparatesStagesAndReadback(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	seen := registerStages(env, func(stage string, in ActivityRequest, r *Receipt) error {
-		require.Equal(t, "superindex", in.ActivityTaskQueue)
+		require.Equal(t, "proffer-v1", in.ActivityTaskQueue)
 		if stage != "parsed" {
 			require.Nil(t, in.ExpectedRevision)
 			require.Equal(t, "artifact:parsed", in.ParsedRef)

@@ -198,7 +198,7 @@ async def start_native_chatgpt(
     with suppress(WorkflowAlreadyStartedError):
         await client.start_workflow(
             "NativeChatGPTExportWorkflow",
-            selected | {"activity_task_queue": "superindex"},
+            selected,
             id=workflow_id,
             task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
             execution_timeout=timedelta(hours=3),

@@ -90,8 +90,8 @@ func (h *DatasetsHTTPHandler) startDataset(w http.ResponseWriter, r *http.Reques
 	in := datasets.Input{ContractVersion: b.ContractVersion, Operation: b.Operation, DatasetID: b.DatasetID, DocumentID: b.DocumentID, SourceRef: b.SourceRef, ProviderVersionID: b.ProviderVersionID, MatterID: b.MatterID, ActorSubjectUID: actor.SubjectUID, ExpectedRevision: b.ExpectedRevision, MaxSourceBytes: b.MaxSourceBytes, MaxTextBytes: b.MaxTextBytes, MaxChunks: b.MaxChunks}
 	// Canonical JSON includes optional revision and limits, preventing key reuse across different requests.
 	in.RequestID = datasets.WorkflowIDPrefix + flow.DeterministicID("dataset_document", requestDigest(key, actor, b))
-	// The runtime client overwrites this marker with its explicitly configured existing Python queue.
-	in.ActivityTaskQueue = "superindex"
+	// The runtime client overwrites this marker with the one configured Temporal queue.
+	in.ActivityTaskQueue = "set-by-client"
 	if e = in.Validate(); e != nil {
 		previewError(w, http.StatusUnprocessableEntity, e)
 		return

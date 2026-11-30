@@ -54,7 +54,7 @@ func PrepareUnitWorkspaceWorkflow(ctx workflow.Context, request WorkspaceRequest
 		// Old histories retain their explicit Activity queue or the original fallback.
 		queue = request.ActivityTaskQueue
 		if queue == "" {
-			queue = TaskQueue
+			queue = workflow.GetInfo(ctx).TaskQueueName
 		}
 	case 1:
 		if request.ActivityTaskQueue != "" {

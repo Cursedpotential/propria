@@ -331,13 +331,13 @@ services:
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
       PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
       # Go workflow starts (workspace prepare, package process). Package processing and container placement run
-      # their Python steps on the Go worker itself (pymove, 2026-11-16) and ignore TEMPORAL_TASK_QUEUE; the Intake
-      # unit registration workflow still names this queue, whose Superindex worker is gone (owner 2026-11-16 09:19).
+      # their Python steps on the Go worker itself (pymove, 2026-11-16). TEMPORAL_TASK_QUEUE is the one queue the Go
+      # worker polls (TASK-262); PROPRIA_WORKSPACE_WORKFLOW_QUEUE is read from it, not set separately.
       # The Workbench /workspaces routes call Intake's workspace code in this process.
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
-      PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
-      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-superindex}
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
+      PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
       PROPRIA_DUCKDB_ELT_URL: ${PROPRIA_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
       PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
     healthcheck:

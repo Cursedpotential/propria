@@ -532,7 +532,7 @@ async def start_processing(
         "matter_id": matter,
         "request_key": command.request_key,
         "package_id": package_id,
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
         "context_products_version": "retained-context-products/v1",
     }
     with suppress(WorkflowAlreadyStartedError):

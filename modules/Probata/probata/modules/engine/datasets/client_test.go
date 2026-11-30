@@ -86,7 +86,7 @@ func (f *temporalFixture) CancelWorkflow(_ context.Context, id, run string) erro
 // Effects: SDK test recorder only; no new runtime resource is created.
 func TestDatasetClientStartsOnExistingQueuesAndRejoinsClosedRun(t *testing.T) {
 	f := &temporalFixture{}
-	c, e := NewClient(f, "proffer-v1", "superindex")
+	c, e := NewClient(f, "proffer-v1", "proffer-v1")
 	require.NoError(t, e)
 	in := datasetFixture()
 	in.ActivityTaskQueue = "caller-cannot-select-queue"
@@ -94,7 +94,7 @@ func TestDatasetClientStartsOnExistingQueuesAndRejoinsClosedRun(t *testing.T) {
 	require.NoError(t, e)
 	require.Equal(t, Started{in.RequestID, "run-1"}, started)
 	require.Equal(t, "proffer-v1", f.options.TaskQueue)
-	require.Equal(t, "superindex", f.input.ActivityTaskQueue)
+	require.Equal(t, "proffer-v1", f.input.ActivityTaskQueue)
 	require.Equal(t, WorkflowName, f.name)
 	require.Equal(t, enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, f.options.WorkflowIDReusePolicy)
 	f.startErr = serviceerror.NewWorkflowExecutionAlreadyStarted("already completed", "request", "original-run")
@@ -108,7 +108,7 @@ func TestDatasetClientStartsOnExistingQueuesAndRejoinsClosedRun(t *testing.T) {
 // Effects: test recorder only; source and artifact content are never queried.
 func TestDatasetClientStatusAndCancellationRespectTemporalTerminalState(t *testing.T) {
 	f := &temporalFixture{progress: Progress{ActorSubjectUID: "owner", MatterID: "matter-1", Status: "running", ParsedRef: "artifact:parsed"}, state: enums.WORKFLOW_EXECUTION_STATUS_CANCELED}
-	c, e := NewClient(f, "proffer-v1", "superindex")
+	c, e := NewClient(f, "proffer-v1", "proffer-v1")
 	require.NoError(t, e)
 	out, e := c.Status(context.Background(), "dataset-document:test")
 	require.NoError(t, e)

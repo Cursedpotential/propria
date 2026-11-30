@@ -96,10 +96,10 @@ def test_parser_and_worker_join_external_networks_and_only_starter_uses_host_net
     assert "networks" not in starter_compose
 
 
-def test_worker_and_starter_share_dedicated_nonlegacy_queue_default() -> None:
+def test_worker_and_starter_share_the_one_required_queue_setting() -> None:
     worker_queue = _compose(WORKER_DEPLOY)["services"]["proffer-worker"]["environment"]["TEMPORAL_TASK_QUEUE"]
     starter_queue = _compose(STARTER_DEPLOY)["services"]["proffer-starter"]["environment"]["TEMPORAL_TASK_QUEUE"]
-    assert worker_queue == starter_queue == "${TEMPORAL_TASK_QUEUE:-proffer-v1}"
+    assert worker_queue == starter_queue == "${TEMPORAL_TASK_QUEUE:?set}"
     assert "evidence-pipeline" not in worker_queue
 
 

@@ -16,7 +16,7 @@ import (
 // Inputs: existing routes, Temporal client, queue and service token path. Outputs: guarded routes.
 // Effects: registers handlers; dispatch happens only on an authenticated request.
 func mountDatasetRoutes(existing http.Handler, temporalClient client.Client, queue, token string) (http.Handler, error) {
-	starter, err := datasets.NewClient(temporalClient, queue, "superindex")
+	starter, err := datasets.NewClient(temporalClient, queue, queue)
 	if err != nil {
 		return nil, err
 	}

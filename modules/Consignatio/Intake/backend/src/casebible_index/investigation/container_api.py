@@ -316,7 +316,7 @@ async def create_container(who: Caller, body: CreateContainerBody) -> dict:
         "base": base,
         "path_kind": path_kind,
         "label": label,
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
     }
     workflow_id = await start_workflow(
         CONTAINER_PREFIX, [subject, matter, container_id, body.request_key], payload
@@ -479,7 +479,7 @@ async def create_package(who: Caller, container_id: Id, request: Request) -> dic
         "package_name": body.name,
         "fingerprint": fingerprint,
         "members": [m.model_dump() for m in body.members],
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
     }
     workflow_id = await start_workflow(
         PACKAGE_PREFIX, [subject, matter, container_id, body.request_key, fingerprint], payload
@@ -549,7 +549,7 @@ async def republish_package_manifest(
         "package_id": package_id,
         "package_name": package["name"],
         "fingerprint": package["fingerprint"],
-        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
     }
     # The package row's revision moves on every recorded run, so each completed attempt frees a new
     # ID while concurrent clicks during one run join it.
@@ -644,7 +644,7 @@ async def read_workflow(who: Caller, container_id: Id, workflow_id: Id) -> dict:
         "temporal_status": status.name,
         "pollers": await queue_pollers(client, queue),
         "activity_pollers": await queue_pollers(
-            client, os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"), activity=True
+            client, os.environ["TEMPORAL_TASK_QUEUE"], activity=True
         ),
     }
 

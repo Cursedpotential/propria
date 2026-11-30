@@ -364,7 +364,7 @@ func TestMemberExtractReportsEveryStepToItsParent(t *testing.T) {
 		steps = append(steps, arg.(MemberUpdate).Step)
 		return nil
 	})
-	env.ExecuteWorkflow(MemberExtractWorkflow, MemberRequest{Subject: "owner", MatterID: "matter", PackageID: "pkg", Index: 1, Member: member("chat"), ParentWorkflowID: "parent-1", ActivityTaskQueue: "superindex"})
+	env.ExecuteWorkflow(MemberExtractWorkflow, MemberRequest{Subject: "owner", MatterID: "matter", PackageID: "pkg", Index: 1, Member: member("chat"), ParentWorkflowID: "parent-1", ActivityTaskQueue: "proffer-v1"})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}

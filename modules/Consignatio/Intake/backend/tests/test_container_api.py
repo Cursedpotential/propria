@@ -603,8 +603,8 @@ async def test_pollers_are_counted_and_a_failed_lookup_is_null_never_zero():
     assert await queue_pollers(_Client(_Service(fail=True)), "proffer-desktop-v1") is None
     assert await queue_pollers(_Client(_Service(1)), "") is None
     service = _Service(2)
-    await queue_pollers(_Client(service), "superindex", activity=True)
-    assert service.asked == [("superindex", 2)]  # TASK_QUEUE_TYPE_ACTIVITY
+    await queue_pollers(_Client(service), "proffer-desktop-v1", activity=True)
+    assert service.asked == [("proffer-desktop-v1", 2)]  # TASK_QUEUE_TYPE_ACTIVITY
 
 
 async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_view():

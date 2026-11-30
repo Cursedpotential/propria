@@ -121,7 +121,7 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 	// 2. Package processing: package_resolve_members_activity runs as a Python child and returns the member.
 	pkg := "pymove-e2e-pkg-" + queue
 	prun, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: pkg, TaskQueue: queue}, packageprocess.PackageProcessWorkflowName,
-		map[string]string{"subject": "pymove-e2e", "matter_id": "matter-pymove-e2e", "request_key": "k1", "package_id": "pkg_pymove_e2e", "activity_task_queue": "superindex"})
+		map[string]string{"subject": "pymove-e2e", "matter_id": "matter-pymove-e2e", "request_key": "k1", "package_id": "pkg_pymove_e2e", "activity_task_queue": "proffer-v1"})
 	if err != nil {
 		t.Fatal(err)
 	}
