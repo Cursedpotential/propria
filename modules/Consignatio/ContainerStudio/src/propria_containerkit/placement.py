@@ -20,7 +20,7 @@ from .workspace import digest_id, utcnow
 CONTRACT = "container-studio.placement/v1"
 VOLUME_NAME = "casevault.placement.vault"
 VOLUME_ROOT = "s3://salem-data/vault"  # one Unity volume over vault/ (owner, 2026-11-11 18:30-21:29)
-BUCKET = "salem-data"
+from .locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
 HOME_PREFIX = "vault/propria-containers/"
 # Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
 SOURCE_PREFIXES = ("archive/", "consignatio/")

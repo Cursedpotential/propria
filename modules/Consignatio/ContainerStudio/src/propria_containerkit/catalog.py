@@ -19,6 +19,7 @@ from typing import Any, Iterable, Iterator, Mapping, Protocol
 
 from .inventory import inventory_from_records
 from .models import InventoryRow
+from .locations import DEFAULT_BUCKET  # the one bucket declaration (TASK-263)
 
 
 PLATFORM_API_ENV = "PLATFORM_API_URL"
@@ -115,7 +116,7 @@ class WorkbenchSearchClient:
             params["include_bad"] = "true"
         return self._get("/v1/search/copies", params)
 
-    def quality(self, keys: list[str], bucket: str = "salem-data") -> dict[str, dict]:
+    def quality(self, keys: list[str], bucket: str | None = None) -> dict[str, dict]:
         """Copy quality of the catalog files at these B2 keys (POST /v1/search/quality), keyed by key.
 
         Output: ``{key: {copy_quality, quality_basis, good_copy_sha1}}``; a key the catalog does not hold is absent.
@@ -128,7 +129,7 @@ class WorkbenchSearchClient:
         with httpx.Client(timeout=self.timeout) as client:
             for start in range(0, len(keys), QUALITY_BATCH):
                 resp = client.post(f"{self.base_url}/v1/search/quality",
-                                   json={"bucket": bucket, "keys": keys[start:start + QUALITY_BATCH]})
+                                   json={"bucket": bucket or DEFAULT_BUCKET, "keys": keys[start:start + QUALITY_BATCH]})
                 resp.raise_for_status()
                 for row in resp.json().get("items") or []:
                     out[row["key"]] = {k: row.get(k) for k in ("copy_quality", "quality_basis", "good_copy_sha1")}

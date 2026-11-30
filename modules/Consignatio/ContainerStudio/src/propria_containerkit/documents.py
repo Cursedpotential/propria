@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-HOME_BUCKET = "salem-data"          # same values as listing.HOME_BUCKET / HOME_ROOT (owner, 2026-11-09 18:06-18:12)
+from .locations import DEFAULT_BUCKET as HOME_BUCKET  # the one bucket declaration (TASK-263); HOME_ROOT as listing
 HOME_ROOT = "vault/propria-containers"
 CONTAINERS_VOLUME = "casevault.placement.vault"
 

@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
-BUCKET = "salem-data"
+from propria_containerkit.locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
 HOME_PREFIX = "vault/propria-containers/"
 SINGLE_COPY_LIMIT = 5_000_000_000  # B2's largest CopyObject
 PART = 128 * 1024 * 1024

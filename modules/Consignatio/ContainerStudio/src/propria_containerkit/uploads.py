@@ -34,7 +34,7 @@ from .workspace import digest_id, utcnow
 
 BATCH_KIND = "upload_batch"
 FILE_KIND = "upload_file"
-LANDING_BUCKET = "salem-data"
+from .locations import DEFAULT_BUCKET as LANDING_BUCKET  # the one bucket declaration (TASK-263)
 LANDING_ROOT = "uploads/"
 MAX_KEY_LENGTH = 1024
 #: B2's largest object (10 TB); a bigger file is refused before a multipart upload is started.

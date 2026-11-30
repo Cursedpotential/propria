@@ -195,7 +195,7 @@ async def verify_chunks(fs, directory: str, expected: Complete) -> list[dict]:
 
 SURREALFS_STORAGE_CLASS = "surrealfs_chunked"
 BESIDE_SOURCE_STORAGE_CLASS = "b2_beside_source"  # Go: adapters/sbv/beside_source_sink.go BesideSourceStorageClass
-B2_BUCKET = "salem-data"  # same bucket container_move.BUCKET names; kept local so this module stays import-light
+from propria_containerkit.locations import DEFAULT_BUCKET as B2_BUCKET  # the one bucket declaration (TASK-263)
 CONTAINER_HOME_PREFIX = "vault/propria-containers/"  # Go: sbv.ContainerHomePrefix
 READ_CHUNK_BYTES = 1024 * 1024
 

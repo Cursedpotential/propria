@@ -36,7 +36,7 @@ from .inventory import inventory_from_records
 from .quality import QUALITY_FIELDS, copy_quality_policy, exclusion_summary
 from .models import InventoryRow
 
-BUCKET = "salem-data"
+from .locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
 SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit <= 100)
 
 # Names Matt's SMS Backup & Restore flow produces: the backups (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) and the

@@ -29,6 +29,8 @@ from __future__ import annotations
 import json
 from urllib.parse import quote, unquote, urlsplit
 
+from .locations import DEFAULT_BUCKET  # the one bucket declaration (TASK-263)
+
 PINNED = "pinned"
 #: ``resolution_basis`` of a pin to the verified destination of a completed move (the source is hidden).
 PLACEMENT_MOVE = "placement_move"
@@ -127,7 +129,7 @@ def resolve_pins(sources: list[dict], *, placed: dict[str, dict] | None = None, 
         oid = source["observation_id"]
         row = placed.get(oid)
         if row and row.get("key") and row.get("object_version_id"):
-            queries.append(source | {"source_locator": b2_uri(row["bucket"] or "salem-data", row["key"]),
+            queries.append(source | {"source_locator": b2_uri(row["bucket"] or DEFAULT_BUCKET, row["key"]),
                                      "provider_version": row["object_version_id"],
                                      "source_occurrence_id": row.get("file_id") or source.get("source_occurrence_id")})
         else:
@@ -162,7 +164,7 @@ def pinned_source(source: dict, row: dict) -> dict:
     if source.get("size") is not None and row.get("size") is not None and source["size"] != row["size"]:
         raise ValueError(f"indexed size {row['size']} differs from the adopted size {source['size']}")
     old = source.get("source_locator")
-    new = b2_uri(row.get("bucket") or "salem-data", row["key"])
+    new = b2_uri(row.get("bucket") or DEFAULT_BUCKET, row["key"])
     out = {k: v for k, v in source.items() if k != "unpinned_reason"}
     out.update({"source_locator": new, "provider_version": row["object_version_id"],
                 "source_version_id": row["object_version_id"], "version_state": PINNED,

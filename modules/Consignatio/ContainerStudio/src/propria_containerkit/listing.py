@@ -17,7 +17,7 @@ from .membership import MembershipError, MembershipStore
 from .workspace import digest_id
 
 CONTRACT = "container-studio.listing/v1"
-HOME_BUCKET = "salem-data"
+from .locations import DEFAULT_BUCKET as HOME_BUCKET  # the one bucket declaration (TASK-263)
 HOME_ROOT = "vault/propria-containers"
 SUMMARY_KIND = "listing_summary/v2"  # v2 (2026-11-23): each package carries its ``folder``
 
