@@ -242,7 +242,7 @@ services:
       # any env is now a no-op and safe to delete from the Coolify app env too.
       SBV_SERVICE_PASS: ${SBV_SERVICE_PASS:-}
       # ---- Workbench surface (moved from the retired Workbench app, 2026-11-04) ----
-      # Identity: Traefik forward-auth door (oauth2-proxy/Keycloak since 2026-11-12; socket peer 10.201.8.1 on workbench-publish) and the
+      # Identity: Traefik forward-auth door (oauth2-proxy/Logto; socket peer 10.201.8.1 on workbench-publish) and the
       # Tailscale Serve door (socket peer = this host's tailnet address). Same settings as before.
       TRUSTED_AUTH_PROXY_CIDRS: ${TRAEFIK_PROXY_CIDR}  # bare: Coolify renders a `:?` message literally; auth.py fails closed on empty
       TAILNET_AUTH_BYPASS_ENABLED: ${WORKBENCH_TAILNET_AUTH_BYPASS_ENABLED:-false}

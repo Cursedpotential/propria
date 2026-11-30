@@ -32,7 +32,7 @@
 # See deploy/service-port-registry.json. Tailscale Service svc:metabase serves
 # http://100.72.169.40:9074 -> https://metabase.tilapia-skilift.ts.net (tailnet
 # only for now; public metabase.int.mitechconsult.com is served by the Traefik file provider behind
-# oauth2-proxy/Keycloak; traefik labels below are pre-wired but traefik.enable=false, route NOT opened).
+# oauth2-proxy/Logto; traefik labels below are pre-wired but traefik.enable=false, route NOT opened).
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (inert Authentik labels removed with Authentik)
 #
 # Owner explicitly does NOT want the admin account created by an agent: the
@@ -105,7 +105,7 @@ services:
       - traefik.http.routers.metabase.tls=true
       - traefik.http.routers.metabase.tls.certresolver=letsencrypt
       - traefik.http.routers.metabase.service=metabase
-      # Public route and its forward-auth (oauth2-proxy/Keycloak) live in the Traefik file provider:
+      # Public route and its forward-auth (oauth2-proxy/Logto) live in the Traefik file provider:
       # modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml. Authentik was removed 2026-11-12.
       - traefik.http.services.metabase.loadbalancer.server.port=3000
 

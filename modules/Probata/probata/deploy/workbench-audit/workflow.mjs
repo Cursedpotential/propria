@@ -1,7 +1,7 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity: Keycloak client-credentials, Authentik removed)
 // Byline: Codex · GPT-6 · 2026-10-06.
 /** Prove the Sources → Activity → Read workflow through read-only remote browser interactions.
- * Inputs: private output directory; existing audit.sh Chrome/Keycloak environment.
+ * Inputs: private output directory; existing audit.sh Chrome environment.
  * Outputs: redacted workflow.json/counts and private workflow-*.png screenshots.
  * Effects: remote Chrome/CDP, machine-token exchange, GETs and four exact allowlisted read POSTs.
  * Pick with AUDIT_SCRIPT=workflow.mjs after integration/deploy; never run a desktop browser.

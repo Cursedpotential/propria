@@ -140,7 +140,7 @@ class Settings(BaseSettings):
     # Workbench-owned state in this data-volume file (2026-09-22). ---
     source_unit_marks_path: str = "/data/sources/unit-marks.json"
 
-    # --- Authentication: Traefik forward-auth (oauth2-proxy/Keycloak) trusted-proxy ingress ---
+    # --- Authentication: Traefik forward-auth (oauth2-proxy/Logto) trusted-proxy ingress ---
     # Comma-separated CIDRs of trusted proxies (e.g., Traefik). Empty/fail-closed.
     # Only socket peers inside these CIDRs are accepted for protected routes.
     # Invalid/empty config denies all protected traffic — no silent trust.

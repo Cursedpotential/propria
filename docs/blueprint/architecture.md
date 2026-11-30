@@ -26,7 +26,7 @@ flowchart TB
             LiteLLM[LiteLLM Proxy :4110]
             Docstore[Docstore]
             n8n[n8n]
-            Keycloak[Keycloak]
+            Logto[Logto]
         end
 
         subgraph Stores [Data Stores]
@@ -54,9 +54,9 @@ flowchart TB
     BrainAPI --> LiteLLM
     LiteLLM -->|NVIDIA NIM / OpenRouter| NIM[NVIDIA NIM / OpenRouter]
     n8n --> PlatformAPI
-    Keycloak -->|OIDC| PlatformAPI
-    Keycloak -->|OIDC| WorkbenchWeb
-    Keycloak -->|OIDC| IntakeWeb
+    Logto -->|OIDC| PlatformAPI
+    Logto -->|OIDC| WorkbenchWeb
+    Logto -->|OIDC| IntakeWeb
     SurrealDB -.->|SurrealFS| B2
     PG -.->|Journaling| B2
     Unity -.->|Delta Lake| B2
@@ -243,7 +243,7 @@ flowchart TB
             LiteLLM[rikoni2ph5wcyv4zfedj0yve\nLiteLLM Proxy]
             Docstore[Docstore]
             n8n[n8n]
-            Keycloak[Keycloak]
+            Logto[Logto]
             BrainAPI[gqvp41flx6eri9ltcvdbu32o\nBrain API\nDeployed 2026-11-13\n%% UNVERIFIED: Not deployed by THIS lane]
         end
 
@@ -259,7 +259,7 @@ flowchart TB
         B2[(B2 / salem-data)]
         NIM[NVIDIA NIM API]
         OpenRouter[OpenRouter API]
-        KeycloakExt[Keycloak SSO]
+        LogtoExt[Logto SSO]
     end
 
     IDE -->|sync/copy| VPS
@@ -268,7 +268,7 @@ flowchart TB
     BrainAPI -->|tailnet| Data
     LiteLLM -->|HTTPS| NIM
     LiteLLM -->|HTTPS| OpenRouter
-    Keycloak -->|OIDC| KeycloakExt
+    Logto -->|OIDC| LogtoExt
     SurrealDB -.->|SurrealFS| B2
     PG -.->|backups| B2
     Temporal -.->|persistence| SurrealDB
@@ -285,7 +285,6 @@ flowchart TB
 | A1 | Exact SurrealDB namespace permissions for `analysis` write from Brain MCP tool | `docs/planning/intermediate-intelligence-20261113/INTEGRATION-DELTA.md` | Forward |
 | A2 | HITL Signal schema for Brain consolidation (reuse `ClassificationBatchPipeline`?) | `server/temporal/classification_workflow.py` | Forward |
 | A3 | Unity Catalog table shape for `casevault.index.files` (Delta Lake) | Owner ruling 2026-11-08/09 | Forward |
-| A4 | Keycloak migration timeline (Authentik → Keycloak click-tests) | `docs/HANDOFF-2026-11-11-orchestrator.md` | Forward |
 | A5 | SurrealDB tenant mapping for Brain `co_<companyId>` → single `analysis` namespace | `modules/Probata/probata/modules/forks/inite-brain/propria/STORAGE.md` | Forward |
 | A6 | Exact `consolidate_to_analysis` MCP tool input/output schema | `docs/planning/intermediate-intelligence-20261113/PIPELINE.md` (forward) | Forward |
 | A7 | DuckDB 2.0 Quack server deployment (standalone vs embedded) | Owner ruling 2026-11-09 | Forward |

@@ -313,7 +313,7 @@ flowchart TB
 | Aspect | Specification |
 |--------|---------------|
 | **Protocol** | REST + GraphQL + MCP + WebSocket |
-| **Authentication** | Keycloak OIDC + Virtual Keys (LiteLLM) |
+| **Authentication** | Logto OIDC + Virtual Keys (LiteLLM) |
 | **Rate Limiting** | Per-virtual-key, per-team, per-model (LiteLLM) |
 | **Observability** | OpenTelemetry traces → Jaeger/Grafana |
 | **Versioning** | URL versioning (`/api/v1/`) + semantic versioning |

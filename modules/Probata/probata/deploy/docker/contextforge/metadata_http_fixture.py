@@ -48,14 +48,14 @@ def serve() -> None:
             db.add(Server(id=server_id, name="fixture-" + server_id, enabled=True,
                           visibility="team" if server_id in TEAM_METADATA_DISCOVERY_IDS else "public",
                           oauth_enabled=True, oauth_config={
-                              "authorization_servers": ["https://id.int.mitechconsult.com/realms/propria"],
+                              "authorization_servers": ["https://login.mitechconsult.com/oidc"],
                               "resource": ORIGIN,
                               "scopes_supported": ["openid", "profile", "email", "offline_access"],
                               "client_secret": "fixture-marker-never-publish",
                           }))
         for server_id, visibility, enabled in [(HIDDEN_IDS[0], "team", True), (HIDDEN_IDS[1], "private", True), (HIDDEN_IDS[2], "public", False)]:
             db.add(Server(id=server_id, name="hidden-fixture", enabled=enabled, visibility=visibility,
-                          oauth_enabled=True, oauth_config={"authorization_servers": ["https://id.int.mitechconsult.com/realms/propria"]}))
+                          oauth_enabled=True, oauth_config={"authorization_servers": ["https://login.mitechconsult.com/oidc"]}))
         db.commit()
         team = db.get(Server, APPROVED_TEAM)
         metadata = ServerService.get_oauth_protected_resource_metadata(None, db, APPROVED_TEAM, ORIGIN + "/agent-workers/mcp")

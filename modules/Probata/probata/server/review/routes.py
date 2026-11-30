@@ -18,7 +18,7 @@ Routes (Platform API, behind the Workbench identity middleware, which sets ``req
 
 Who may decide: only Matt (owner 2026-11-15 17:04), by the same check Container Studio's approve route uses
 (``propria_containerkit.membership_api.is_owner``, imported, not copied): Matt, or an internal tailnet caller on his
-explicit direction (Matt 2026-11-25 14:19). A service account is refused with 403. The one exception is test mode (owner E5, 2026-11-16: a dedicated Keycloak test client): the
+explicit direction (Matt 2026-11-25 14:19). A service account is refused with 403. The one exception is test mode (owner E5, 2026-11-16: a dedicated test client): the
 principal ``keycloak-sa:<REVIEW_TEST_CLIENT_ID>`` may decide only on a run named in ``REVIEW_TEST_WORKFLOW_IDS`` (the
 throwaway parity run), and its decisions are stored with ``is_test`` so they can be purged.
 
@@ -75,13 +75,13 @@ def _csv(value: str | None) -> set[str]:
 
 
 def test_client_principal(env: dict[str, str]) -> str | None:
-    """Return the principal the dedicated Keycloak test client signs in as, or None when it is not configured.
+    """Return the principal the dedicated test client signs in as, or None when it is not configured.
 
     Inputs: the environment. Output: ``keycloak-sa:<REVIEW_TEST_CLIENT_ID>`` or None. Effects: none. The Workbench
     identity middleware sets that principal for a verified service-account token whose ``azp`` is the client ID,
-    so the client must also be on ``KEYCLOAK_JWT_ALLOWED_CLIENTS``.
+    so the client must also be in ``LOGTO_JWT_CLIENT_PRINCIPALS``.
     """
-    # The dedicated test client (owner E5, 2026-11-16) is Keycloak client ``propria-review-test`` in realm propria
+    # The dedicated test client (owner E5, 2026-11-16) is client ``propria-review-test``
     # (confidential, client-credentials only, audience propria-platform-api, created 2026-11-16 by task S2). Unset
     # REVIEW_TEST_CLIENT_ID means no agent can decide; a keycloak-sa: subject is never an owner (is_owner).
     client_id = (env.get("REVIEW_TEST_CLIENT_ID") or "").strip()
@@ -361,7 +361,7 @@ def register_review_routes(
         """Restart a rejected file's stage once its cause is corrected; the file then pauses for Matt again.
 
         Inputs: JSON ``{request_key, file_key, stage?, reason?}`` (``stage`` metadata or chunks; empty = the stage that
-        was rejected). Any signed-in caller may send it: an agent with its verified Keycloak token, or Matt. Output:
+        was rejected). Any signed-in caller may send it: an agent with its verified Logto token, or Matt. Output:
         ``{restart_id, workflow_id, file_key, requested_by, outcome}`` with the run's answer (``restarting`` and the
         stage). Effects: one ``restart_stage`` Update whose ID is ``rst_`` + a hash of the run and request key, so a
         resend is idempotent; nothing is stored here and nothing is committed: the re-run output is a draft again.

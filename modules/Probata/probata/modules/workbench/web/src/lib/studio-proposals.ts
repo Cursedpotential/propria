@@ -146,7 +146,7 @@ export function proposerLabel(subject: string): string {
   if (subject.startsWith("authentik-sa:"))
     return "Agent (Authentik service account)";
   if (subject.startsWith("tailscale-device:")) return "Tailnet device";
-  if (subject.startsWith("keycloak:")) return "Keycloak sign-in";
+  if (subject.startsWith("keycloak:")) return "Owner sign-in";
   if (subject.startsWith("tailscale:")) return "Tailnet sign-in";
   if (subject === "desktop-owner") return "Desktop owner";
   return "Signed-in user";

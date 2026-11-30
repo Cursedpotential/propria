@@ -57,11 +57,11 @@ def verified_caller(request: Request) -> Identity:
 
     Owner, 2026-11-16 11:13: "You should be able to start a flow. Just container creation,
     package membership and final commit to stores stops at me." Agents start flows under their
-    own verified Keycloak token; Matt keeps his own Workbench session. Inputs: the request.
+    own verified Logto token; Matt keeps his own Workbench session. Inputs: the request.
     Output: Identity(subject, approved matter). Effects: none.
 
     The Platform API overrides this dependency (``server/intake/mount.py``): on its ``/api/...``
-    paths the Workbench identity middleware has verified the caller (a Keycloak service-account
+    paths the Workbench identity middleware has verified the caller (a Logto service-account
     Bearer token on the Serve or Traefik door, or Matt's signed-in session) and the matter is the
     one approved case identity. Without that override (this package's own app, a tailnet-open
     ``/context/...`` path) there is no verified identity, so the request is refused with 401
@@ -72,7 +72,7 @@ def verified_caller(request: Request) -> Identity:
     raise HTTPException(
         401,
         "This route needs a verified identity, not identity headers: call it through the "
-        "Platform API at /api/intake/packages/... with a Keycloak bearer token (agents) or "
+        "Platform API at /api/intake/packages/... with a Logto bearer token (agents) or "
         "the Workbench session (Matt)",
     )
 
@@ -83,7 +83,7 @@ def owner_caller(request: Request) -> Identity:
     For the older routes that create or commit without a review (unit registration, the native
     ChatGPT run). Inputs: the request. Output: Identity(subject, approved matter). Effects: none.
     The Platform API overrides it with the verified Workbench identity plus Container Studio's
-    owner check (a Keycloak service account or a device is never Matt); without that override it
+    owner check (a service account or a device is never Matt); without that override it
     refuses like ``verified_caller``. Byline: Claude Code · Opus 5.5 · 2026-11-16.
     """
     raise HTTPException(

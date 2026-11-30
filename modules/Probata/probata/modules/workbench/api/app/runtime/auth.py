@@ -24,9 +24,9 @@ from fastapi.responses import JSONResponse
 
 _AUTHENTIK_UID_HEADER = "x-authentik-uid"
 _AUTHENTIK_USERNAME_HEADER = "x-authentik-username"
-# oauth2-proxy (keycloak-oidc) forward-auth response headers that Traefik copies onto the request. Traefik deletes
+# oauth2-proxy (Logto OIDC) forward-auth response headers that Traefik copies onto the request. Traefik deletes
 # any client-sent copy of each listed authResponseHeader before setting it, so these are the proxy's values.
-_OAUTH2_PROXY_USER_HEADER = "x-auth-request-user"  # the Keycloak `sub` (oauth2-proxy's default user claim)
+_OAUTH2_PROXY_USER_HEADER = "x-auth-request-user"  # the identity provider `sub` (oauth2-proxy's default user claim)
 _OAUTH2_PROXY_USERNAME_HEADER = "x-auth-request-preferred-username"
 _TRAEFIK_CLIENT_IP_HEADER = "x-real-ip"
 _TAILSCALE_LOGIN_HEADER = "tailscale-user-login"
@@ -135,7 +135,7 @@ async def authentication_middleware(
        trusted proxy CIDRs (fail-closed on empty/invalid config).
     3. Only after trusted peer verification, require the forward-auth identity
        headers of the configured family: oauth2-proxy's X-Auth-Request-User
-       (Keycloak ``sub``, stored as ``keycloak:<sub>``) and
+       (identity provider ``sub``, stored as ``keycloak:<sub>``) and
        X-Auth-Request-Preferred-Username, or Authentik's X-authentik-uid and
        X-authentik-username. Both non-blank, no control chars.
     4. Store principal (username) and immutable subject UID in request.state.
@@ -228,7 +228,7 @@ async def authentication_middleware(
         if not sub or not name:
             return JSONResponse(
                 status_code=403,
-                content={"detail": "Missing or invalid Keycloak identity"},
+                content={"detail": "Missing or invalid identity"},
             )
         request.state.principal = name
         request.state.subject_uid = f"keycloak:{sub}"

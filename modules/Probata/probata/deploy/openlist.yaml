@@ -61,7 +61,7 @@ services:
       - traefik.http.routers.openlist.tls.certresolver=letsencrypt
       - traefik.http.routers.openlist.service=openlist
       - traefik.http.services.openlist.loadbalancer.server.port=5244
-      # Public route and its forward-auth (oauth2-proxy/Keycloak) live in the Traefik file provider:
+      # Public route and its forward-auth (oauth2-proxy/Logto) live in the Traefik file provider:
       # modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml. Authentik was removed 2026-11-12.
 
   # Tailnet hostname: served by the HOST's tailscaled as a Tailscale Service (`tailscale serve --service=svc:<name>`),

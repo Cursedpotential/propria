@@ -27,7 +27,7 @@ They keep Intake's own header identity (X-Propria-Subject / X-Propria-Matter-Id)
 today. The Workbench identity middleware does not run on them. Exceptions (task gates, Claude Code · Opus 5.5 ·
 2026-11-16; owner 11:13 "Just container creation, package membership and final commit to stores stops at me"):
 starting package processing and reading its progress take only a verified identity (``verified_caller``: an agent's
-Keycloak token or Matt's session, on ``/api/intake/packages/...``), and unit registration and the native ChatGPT run
+Logto token or Matt's session, on ``/api/intake/packages/...``), and unit registration and the native ChatGPT run
 take only Matt's own session (``owner_caller``); header identity is refused on all four.
 
 Startup: Intake's ``prepare_schemas`` (idempotent DDL) runs in the background after the app starts; a database
@@ -170,8 +170,8 @@ def _map_workbench_identity(app: FastAPI) -> None:
     def verified_caller(request: Request) -> Any:
         """Only the Workbench middleware's verified identity, with the approved matter; never identity headers.
 
-        Task gates (owner 2026-11-16 11:13: agents start flows): an agent's verified Keycloak service-account token
-        (principal ``keycloak-sa:<client>``, client on KEYCLOAK_JWT_ALLOWED_CLIENTS) or Matt's session. On the
+        Task gates (owner 2026-11-16 11:13: agents start flows): an agent's verified Logto service-account token
+        (principal ``keycloak-sa:<client>``, client in LOGTO_JWT_CLIENT_PRINCIPALS) or Matt's session. On the
         tailnet-open ``/context`` paths no middleware ran, so this answers 401 naming the ``/api`` path.
         """
         return workbench_identity(request) or intake_identity.verified_caller(request)

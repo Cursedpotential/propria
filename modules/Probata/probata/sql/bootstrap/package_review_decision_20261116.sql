@@ -8,7 +8,7 @@
 -- delivery fields after each send attempt; the workflow reads it back through GET /v1/reviews/decisions/{id}.
 -- Effects: additive table only. decision_id is sha256 of [review-decision/v1, workflow_id, pause, request_key], so
 -- a resend lands on the same row; it is also the Temporal Update ID.
--- Test decisions (is_test = true, the dedicated Keycloak test client on a throwaway parity run) are purged by a
+-- Test decisions (is_test = true, the dedicated test client on a throwaway parity run) are purged by a
 -- DBA after the exit test:  DELETE FROM intake.package_review_decision WHERE is_test AND workflow_id = '<parity run>';
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS intake;

@@ -497,7 +497,7 @@ async def start_processing(
     Choose it for a registered package; poll GET .../process/{workflow_id} for progress.
 
     Who (task gates, owner 2026-11-16 11:13 "You should be able to start a flow"): an agent with
-    its own verified Keycloak token or Matt's session, through the Platform API's
+    its own verified Logto token or Matt's session, through the Platform API's
     ``/api/intake/packages/{id}/process``; the subject is the verified one and the matter the one
     approved case identity, never X-Propria-* headers (401 on the tailnet-open ``/context`` path).
     Starting commits nothing: the run's output stays a draft until Matt's commit decision.

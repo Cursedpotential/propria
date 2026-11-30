@@ -150,7 +150,7 @@ test("an agent's service account is named as an agent", () => {
   assert.equal(p.proposerLabel(created.proposed_by), "Agent (service account)");
   assert.equal(
     p.proposerLabel("keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"),
-    "Keycloak sign-in",
+    "Owner sign-in",
   );
 });
 
