@@ -6,17 +6,16 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app.service import inspect
 
 
-def test_list_records_adds_fail_closed_projection_defaults(monkeypatch):
-    monkeypatch.setattr(
-        inspect,
-        "spine_json",
-        lambda *args, **kwargs: {"records": [{"id": "r1", "artifact_id": "a1", "seq": 2}]},
+def test_list_records_adds_fail_closed_projection_defaults():
+    result = inspect.list_records(
+        artifact_id="a1",
+        read_records=lambda **kwargs: {"records": [{"id": "r1", "artifact_id": "a1", "seq": 2}]},
     )
-
-    result = inspect.list_records(artifact_id="a1")
 
     row = result["records"][0]
     assert row["idx"] == 2
@@ -64,29 +63,33 @@ def test_governed_entities_forward_search_and_create(monkeypatch):
     ]
 
 
-def test_table_detail_uses_neutral_spine_route(monkeypatch):
+def test_table_detail_uses_the_in_process_reader():
     captured = {}
 
-    def fake_spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, kwargs=kwargs)
+    def read_table(schema, table_name, **kwargs):
+        captured.update(schema=schema, table=table_name, kwargs=kwargs)
         return {"schema": "working", "table": "normalized_record", "rows": []}
 
-    monkeypatch.setattr(inspect, "spine_json", fake_spine_json)
-    result = inspect.get_table_detail("working", "normalized_record", limit=7)
+    result = inspect.get_table_detail("working", "normalized_record", limit=7, read_table=read_table)
 
     assert result["table"] == "normalized_record"
     assert result["authority"] == "authored"
-    assert captured == {
-        "method": "GET",
-        "path": "/v1/inspect/tables/working/normalized_record",
-        "kwargs": {"params": {"limit": 7}},
-    }
+    assert captured == {"schema": "working", "table": "normalized_record", "kwargs": {"limit": 7}}
 
 
-def test_schema_catalog_labels_mixed_postgresql_authority(monkeypatch):
-    def fake_spine_json(method, path, **kwargs):
-        assert method == "GET"
-        assert path == "/v1/inspect/schemas"
+def test_reads_without_a_mounted_reader_answer_503():
+    for call in (
+        lambda: inspect.list_records(artifact_id="a1"),
+        lambda: inspect.get_schemas(),
+        lambda: inspect.get_table_detail("working", "normalized_record"),
+    ):
+        with pytest.raises(inspect.SpineError) as error:
+            call()
+        assert error.value.status_code == 503
+
+
+def test_schema_catalog_labels_mixed_postgresql_authority():
+    def read_schemas():
         return {
             "pg": {
                 "evidence": [{"table": "source", "columns": []}],
@@ -99,9 +102,7 @@ def test_schema_catalog_labels_mixed_postgresql_authority(monkeypatch):
             },
         }
 
-    monkeypatch.setattr(inspect, "spine_json", fake_spine_json)
-
-    result = inspect.get_schemas()
+    result = inspect.get_schemas(read_schemas=read_schemas)
 
     assert result["pg"]["evidence"][0]["authority"] == "authored"
     assert result["pg"]["working"][0]["authority"] == "authored"

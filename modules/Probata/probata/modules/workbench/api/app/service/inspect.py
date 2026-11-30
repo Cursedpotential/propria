@@ -19,8 +19,8 @@ module docstring):
 - `POST /v1/verify/{sha256}` -> active hash verification, walking the
   H1/H2/H3 custody chain for full-tier runs (addendum 2).
 
-Data Explorer uses the Platform schema readers directly when mounted in Platform.
-A separate Workbench deployment calls those readers through the Platform API.
+Records, schemas and table detail use the Platform's in-process readers (mounted on app.state by
+server/api/main.py); without them those three reads answer 503.
 """
 
 from __future__ import annotations
@@ -104,7 +104,9 @@ def list_records(
         params["limit"] = limit
     if offset is not None:
         params["offset"] = offset
-    result = read_records(**params) if read_records is not None else spine_json("GET", "/v1/records", params=params)
+    if read_records is None:
+        raise SpineError("record reader is not mounted in this process", 503)
+    result = read_records(**params)
     # Defensive: normalize a bare list response into the documented
     # `{records: [...]}` shape so the frontend never has to branch on it.
     shaped = result if isinstance(result, dict) else {"records": result}
@@ -166,7 +168,9 @@ def create_entity(payload: dict) -> dict:
 
 def get_schemas(*, read_schemas: Callable[[], dict] | None = None) -> dict:
     """Read the inventory and label table authority for Workbench."""
-    result = read_schemas() if read_schemas is not None else spine_json("GET", "/v1/inspect/schemas")
+    if read_schemas is None:
+        raise SpineError("schema reader is not mounted in this process", 503)
+    result = read_schemas()
     if not isinstance(result, dict):
         return result
     pg = result.get("pg")
@@ -184,10 +188,9 @@ def get_table_detail(
     schema: str, table_name: str, *, limit: int = 5, read_table: Callable[..., dict] | None = None,
 ) -> dict:
     """Return bounded rows, columns, and indexes for one allowlisted PG table."""
-    result = (
-        read_table(schema, table_name, limit=limit) if read_table is not None
-        else spine_json("GET", f"/v1/inspect/tables/{schema}/{table_name}", params={"limit": limit})
-    )
+    if read_table is None:
+        raise SpineError("table reader is not mounted in this process", 503)
+    result = read_table(schema, table_name, limit=limit)
     if isinstance(result, dict):
         result["authority"] = table_authority(schema, table_name)
     return result

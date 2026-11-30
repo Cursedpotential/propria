@@ -67,26 +67,9 @@ async def _spine_request(method: str, path: str, **kwargs) -> httpx.Response:
     return response
 
 
-async def list_runs(status: str | None = None, limit: int | None = None) -> list[dict]:
-    """GET /v1/runs passthrough."""
-    params: dict[str, str | int] = {}
-    if status:
-        params["status"] = status
-    if limit:
-        params["limit"] = limit
-    response = await _spine_request("GET", "/v1/runs", params=params)
-    return response.json()
-
-
 async def get_run(run_id: str) -> dict:
     """GET /v1/runs/{id} passthrough."""
     response = await _spine_request("GET", f"/v1/runs/{run_id}")
-    return response.json()
-
-
-async def get_run_report(run_id: str) -> dict:
-    """GET the versioned, authoritative report projection for one run."""
-    response = await _spine_request("GET", f"/v1/runs/{run_id}/report")
     return response.json()
 
 

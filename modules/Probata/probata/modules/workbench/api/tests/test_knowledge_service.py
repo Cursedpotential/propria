@@ -90,11 +90,11 @@ def test_search_rejects_unsafe_inputs(kwargs, message):
         knowledge.search(**kwargs)
 
 
-def test_list_contents_uses_neutral_canonical_route_and_maps_operator_metadata(monkeypatch):
+def test_list_contents_uses_in_process_catalog_reader_and_maps_operator_metadata():
     captured = {}
 
-    def fake_spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, kwargs=kwargs)
+    def read_items(**params):
+        captured.update(params=params)
         return [
             {
                 "artifact_id": "00000000-0000-4000-8000-000000000001",
@@ -111,14 +111,9 @@ def test_list_contents_uses_neutral_canonical_route_and_maps_operator_metadata(m
             }
         ]
 
-    monkeypatch.setattr(knowledge, "spine_json", fake_spine_json)
-    result = knowledge.list_contents(case_id="matter-7", lane="evidence", limit=20, offset=0)
+    result = knowledge.list_contents(case_id="matter-7", lane="evidence", limit=20, offset=0, read_items=read_items)
 
-    assert captured == {
-        "method": "GET",
-        "path": "/v1/knowledge/items",
-        "kwargs": {"params": {"matter_id": "matter-7", "lane": "evidence", "limit": 500}},
-    }
+    assert captured == {"params": {"matter_id": "matter-7", "lane": "evidence", "limit": 500}}
     row = result["data"][0]
     assert row["name"] == "messages.xml"
     assert row["metadata"] == {
@@ -136,28 +131,26 @@ def test_list_contents_uses_neutral_canonical_route_and_maps_operator_metadata(m
     assert result["meta"]["truncated"] is False
 
 
-def test_list_contents_paginates_neutral_results(monkeypatch):
-    def fake_spine_json(method, path, **kwargs):
+def test_list_contents_paginates_neutral_results():
+    def read_items(**params):
         return [
             {"artifact_id": "a", "matter_id": "primary", "lane": "context"},
             {"artifact_id": "b", "matter_id": "primary", "lane": "context"},
         ]
 
-    monkeypatch.setattr(knowledge, "spine_json", fake_spine_json)
-    result = knowledge.list_contents(case_id="primary", lane="context", limit=1, offset=1)
+    result = knowledge.list_contents(case_id="primary", lane="context", limit=1, offset=1, read_items=read_items)
 
     assert [row["id"] for row in result["data"]] == ["b"]
     assert result["meta"]["total_count"] == 2
     assert result["meta"]["page"] == 2
 
 
-def test_get_content_forwards_matter_scope_and_enriches_from_record_attrs(monkeypatch):
+def test_get_content_forwards_matter_scope_and_enriches_from_record_attrs():
     captured = []
 
-    def fake_spine_json(method, path, **kwargs):
-        captured.append({"method": method, "path": path, "kwargs": kwargs})
-        if path == "/v1/records":
-            return {
+    def read_records(**params):
+        captured.append(params)
+        return {
                 "records": [
                     {
                         "id": "record-1",
@@ -170,6 +163,9 @@ def test_get_content_forwards_matter_scope_and_enriches_from_record_attrs(monkey
                     }
                 ]
             }
+
+    def read_item(artifact_id, matter_id):
+        captured.append({"artifact_id": artifact_id, "matter_id": matter_id})
         return {
             "artifact_id": "artifact-1",
             "source_sha256": "b" * 64,
@@ -193,19 +189,10 @@ def test_get_content_forwards_matter_scope_and_enriches_from_record_attrs(monkey
             ],
         }
 
-    monkeypatch.setattr(knowledge, "spine_json", fake_spine_json)
-    result = knowledge.get_content("artifact-1", case_id="matter-9")
+    result = knowledge.get_content("artifact-1", case_id="matter-9", read_item=read_item, read_records=read_records)
 
-    assert captured[0] == {
-        "method": "GET",
-        "path": "/v1/knowledge/items/artifact-1",
-        "kwargs": {"params": {"matter_id": "matter-9"}},
-    }
-    assert captured[1] == {
-        "method": "GET",
-        "path": "/v1/records",
-        "kwargs": {"params": {"artifact_id": "artifact-1", "limit": 1000, "offset": 0}},
-    }
+    assert captured[0] == {"artifact_id": "artifact-1", "matter_id": "matter-9"}
+    assert captured[1] == {"artifact_id": "artifact-1", "limit": 1000, "offset": 0}
     assert result["source_name"] == "messages.xml"
     assert result["parser_id"] == "sbv.messages"
     assert result["chunker_id"] == "chonkie.semantic@1.7.0"
@@ -215,23 +202,24 @@ def test_get_content_forwards_matter_scope_and_enriches_from_record_attrs(monkey
     assert result["chunks"][0]["chunk_id"] == "chunk-1"
 
 
-def test_get_content_paginates_all_projection_rows(monkeypatch):
+def test_get_content_paginates_all_projection_rows():
     calls = []
 
-    def fake_spine_json(method, path, **kwargs):
-        calls.append((path, kwargs.get("params")))
-        if path.startswith("/v1/knowledge/items/"):
-            return {
-                "artifact_id": "artifact-many",
-                "source_ref": "source",
-                "source_sha256": "c" * 64,
-                "matter_id": "primary",
-                "record_count": 1,
-                "chunk_count": 0,
-                "chunks": [],
-                "records": [{"record_id": "target", "artifact_id": "artifact-many", "attrs": {}}],
-            }
-        offset = kwargs["params"]["offset"]
+    def read_item(artifact_id, matter_id):
+        return {
+            "artifact_id": "artifact-many",
+            "source_ref": "source",
+            "source_sha256": "c" * 64,
+            "matter_id": "primary",
+            "record_count": 1,
+            "chunk_count": 0,
+            "chunks": [],
+            "records": [{"record_id": "target", "artifact_id": "artifact-many", "attrs": {}}],
+        }
+
+    def read_records(**params):
+        calls.append(params)
+        offset = params["offset"]
         if offset == 0:
             return {"total": 1001, "records": [{"id": f"r-{index}"} for index in range(1000)]}
         return {
@@ -249,11 +237,9 @@ def test_get_content_paginates_all_projection_rows(monkeypatch):
             ],
         }
 
-    monkeypatch.setattr(knowledge, "spine_json", fake_spine_json)
+    result = knowledge.get_content("artifact-many", case_id="primary", read_item=read_item, read_records=read_records)
 
-    result = knowledge.get_content("artifact-many", case_id="primary")
-
-    assert calls[-1][1]["offset"] == 1000
+    assert calls[-1]["offset"] == 1000
     assert result["records"][0]["source_kind"] == "third_party_acquired"
     assert result["records"][0]["projection_kind"] == "derived_third_party"
 

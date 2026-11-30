@@ -15,14 +15,18 @@ from app.service.runs import (
     abort_run,
     continue_run,
     create_review_action,
-    get_run,
-    get_run_report,
-    list_runs,
 )
 from app.types.runs import RunReviewActionRequest
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
+
+def _reader(request: Request, name: str):
+    """Return the Platform's in-process run reader mounted on app.state; 503 when this app has none."""
+    reader = getattr(request.app.state, name, None)
+    if reader is None:
+        raise HTTPException(503, f"{name} is not mounted: run receipts are served by the Platform API process")
+    return reader
 
 
 @router.post("/runs")
@@ -36,41 +40,23 @@ async def list_runs_endpoint(
     status: str | None = None,
     limit: Annotated[int | None, Query(ge=0, le=500)] = None,
 ) -> list[dict[str, Any]]:
-    reader = getattr(request.app.state, "run_list_reader", None)
-    if reader is not None:
-        return await run_in_threadpool(reader, status=status or None, limit=limit or 50)
-    try:
-        return await list_runs(status=status, limit=limit)
-    except RunsError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail) from None
+    return await run_in_threadpool(_reader(request, "run_list_reader"), status=status or None, limit=limit or 50)
 
 
 @router.get("/runs/{run_id}")
 async def get_run_endpoint(request: Request, run_id: str) -> dict[str, Any]:
-    reader = getattr(request.app.state, "run_detail_reader", None)
-    if reader is not None:
-        run = await run_in_threadpool(reader, run_id)
-        if run is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-        return run
-    try:
-        return await get_run(run_id)
-    except RunsError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail) from None
+    run = await run_in_threadpool(_reader(request, "run_detail_reader"), run_id)
+    if run is None:
+        raise HTTPException(404, f"run {run_id!r} not found")
+    return run
 
 
 @router.get("/runs/{run_id}/report")
 async def get_run_report_endpoint(request: Request, run_id: str):
-    reader = getattr(request.app.state, "run_report_reader", None)
-    if reader is not None:
-        report = await reader(run_id)
-        if report is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-        return report
-    try:
-        return await get_run_report(run_id)
-    except RunsError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail) from None
+    report = await _reader(request, "run_report_reader")(run_id)
+    if report is None:
+        raise HTTPException(404, f"run {run_id!r} not found")
+    return report
 
 
 @router.post("/runs/{run_id}/review-actions", status_code=201)

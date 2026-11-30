@@ -151,10 +151,9 @@ def list_contents(
         raise ValueError("offset must be greater than or equal to 0")
 
     params = {"matter_id": normalized_case, "lane": lane, "limit": _MAX_CONTENT_ITEMS}
-    items = (
-        read_items(**params) if read_items is not None
-        else spine_json("GET", "/v1/knowledge/items", params=params)
-    )
+    if read_items is None:
+        raise SpineError("knowledge catalog reader is not mounted in this process", 503)
+    items = read_items(**params)
     if not isinstance(items, list):
         raise SpineError("spine returned an invalid canonical knowledge catalog")
 
@@ -211,14 +210,11 @@ def get_content(
     """Return canonical records/chunks and custody provenance for one source."""
     normalized_artifact = _require_text(artifact_id, "artifact_id")
     normalized_case = _require_text(case_id, "case_id")
-    if read_item is None:
-        item = spine_json(
-            "GET", f"/v1/knowledge/items/{normalized_artifact}", params={"matter_id": normalized_case},
-        )
-    else:
-        item = read_item(normalized_artifact, matter_id=normalized_case)
-        if item is None:
-            raise SpineError("knowledge item not found", 404)
+    if read_item is None or read_records is None:
+        raise SpineError("knowledge readers are not mounted in this process", 503)
+    item = read_item(normalized_artifact, matter_id=normalized_case)
+    if item is None:
+        raise SpineError("knowledge item not found", 404)
     if not isinstance(item, dict):
         raise SpineError("spine returned an invalid canonical knowledge item")
 
@@ -228,10 +224,7 @@ def get_content(
     projection_limit = 1000
     while True:
         params = {"artifact_id": normalized_artifact, "limit": projection_limit, "offset": projection_offset}
-        projection_page = (
-            read_records(**params) if read_records is not None
-            else spine_json("GET", "/v1/records", params=params)
-        )
+        projection_page = read_records(**params)
         page_rows = projection_page.get("records") if isinstance(projection_page, dict) else None
         if not isinstance(page_rows, list):
             raise SpineError("spine returned an invalid normalized-record projection page")
