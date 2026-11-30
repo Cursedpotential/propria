@@ -1,0 +1,32 @@
+# RFC 8414 authorization-server metadata for the Logto issuer (TASK-293).
+# The issuer has a path (https://login.mitechconsult.com/oidc), so clients look for
+# its metadata at the path-inserted and path-appended well-known names. Each one
+# is rewritten to Logto's existing OIDC discovery document, which is a superset.
+# Live copy: ovh-app /data/coolify/proxy/dynamic/propria-logto-oauth-metadata.yaml
+# (Traefik file provider, watched; no restart). Remove that file to roll back.
+http:
+  routers:
+    propria-logto-oauth-metadata:
+      rule: >-
+        Host(`login.mitechconsult.com`) && (
+        Path(`/.well-known/oauth-authorization-server/oidc`) ||
+        Path(`/.well-known/openid-configuration/oidc`) ||
+        Path(`/oidc/.well-known/oauth-authorization-server`))
+      entryPoints:
+        - https
+      priority: 300
+      middlewares:
+        - propria-logto-oauth-metadata-path
+      service: propria-logto-core
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    propria-logto-oauth-metadata-path:
+      replacePath:
+        path: /oidc/.well-known/openid-configuration
+  services:
+    propria-logto-core:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://logto-otj5marmhwyfgwls7rnwq7n7:3001

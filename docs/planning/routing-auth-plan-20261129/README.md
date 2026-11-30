@@ -130,7 +130,20 @@ This session has no Cloudflare code-mode connector, and no Cloudflare DNS-edit t
 - the DNS-01 resolver, which needs `CF_DNS_API_TOKEN` in the Traefik environment;
 - repointing the A records to the tailnet IP with `proxied=false`.
 
-No `int.` name has been moved.
+No `int.` name has been moved. (Superseded below.)
+
+### Steps 2–3, done 2026-11-30 04:40–05:00 UTC, after the owner authorized Cloudflare
+
+- **Records moved.** 22 `int.` A records now point to 100.72.169.40 (ovh-app tailnet), `proxied=false`. progress went first, then the rest. The old values (A 40.160.5.19) and record ids are in a TASK-293 comment.
+- **n8n removed.** The owner ruled n8n dead. Its record and router are deleted.
+- **Routers restricted.** Every `int.` router in `propria-public-portal.yaml` and `filestash-owner-logto.yaml` now carries `tailnet-only@file`. That middleware is an ipAllowList for 100.64.0.0/10 and fd7a:115c:a1e0::/48. Live copies are in `traefik/`; backups are `*.bak-task293` on ovh-app.
+- **Verified for every name:**
+  - From the tailnet: HTTPS valid, 302 to sign-in.
+  - Public IPv4 with the Host header: 403.
+  - Public IPv6: no response.
+- **Unchanged after the moves.** `mcp.` returns 401 anonymous and `login.` discovery returns 200.
+- **DNS-01 resolver and wildcard certificate: waiting on the owner.** The steps are in `traefik/PROXY-DNS01-CHANGE.md`. The deadline is about 2026-12-01, when the `kasm.int` renewal starts.
+- **Not done: public names outside `int.`** About 45 names still point to public IPs, for example `coolify.`, `workbench.`, `weaviate.` and `agentos.`. Many are dead or redirect-only, and each needs an owner decision.
 
 The inventory comes from the Traefik routes, not the DNS zone. The zone may hold further records. ovh-app also answers these names on its public IP by Host header, so a DNS move alone does not make them unreachable from outside. Each route also has to be bound to the tailnet, or the public entry points refused.
 
