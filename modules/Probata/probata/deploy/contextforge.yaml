@@ -260,6 +260,36 @@ services:
       - traefik.http.routers.mcp-path-storage-write-canonical-discovery.middlewares=mcp-path-storage-write-canonical-discovery-rewrite,mcp-path-storage-write-canonical-discovery-resource
       - traefik.http.middlewares.mcp-path-storage-write-canonical-discovery-rewrite.replacepath.path=/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp
       - traefik.http.middlewares.mcp-path-storage-write-canonical-discovery-resource.headers.customrequestheaders.X-MCP-Resource=
+      # holdings -> fe850a62acf4458eb6d6b966ae888bbf (holdings-read tool server, TASK-265/TASK-293)
+      - traefik.http.routers.mcp-path-holdings.rule=Host(`mcp.mitechconsult.com`) && (Path(`/holdings/mcp`) || Path(`/holdings/mcp/`) || Path(`/holdings/sse`) || Path(`/holdings/sse/`) || Path(`/.well-known/oauth-protected-resource/holdings/mcp`) || Path(`/.well-known/oauth-protected-resource/holdings/mcp/`))
+      - traefik.http.routers.mcp-path-holdings.entryPoints=https
+      - traefik.http.routers.mcp-path-holdings.tls=true
+      - traefik.http.routers.mcp-path-holdings.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-holdings.service=contextforge
+      - traefik.http.routers.mcp-path-holdings.priority=200
+      - traefik.http.routers.mcp-path-holdings.middlewares=mcp-path-holdings-mcp,mcp-path-holdings-sse,mcp-path-holdings-wk,mcp-path-holdings-hdr
+      - traefik.http.middlewares.mcp-path-holdings-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/holdings/mcp
+      - traefik.http.middlewares.mcp-path-holdings-mcp.replacepathregex.regex=^/holdings/mcp/?$
+      - traefik.http.middlewares.mcp-path-holdings-mcp.replacepathregex.replacement=/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp
+      - traefik.http.middlewares.mcp-path-holdings-sse.replacepathregex.regex=^/holdings/sse/?$
+      - traefik.http.middlewares.mcp-path-holdings-sse.replacepathregex.replacement=/servers/fe850a62acf4458eb6d6b966ae888bbf/sse
+      - traefik.http.middlewares.mcp-path-holdings-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/holdings/mcp/?$
+      - traefik.http.middlewares.mcp-path-holdings-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp
+      # holdings-write -> 371eceefc50d40a6bcbab6b310bc37d0 (holdings-write tool server, TASK-265/TASK-293)
+      - traefik.http.routers.mcp-path-holdings-write.rule=Host(`mcp.mitechconsult.com`) && (Path(`/holdings-write/mcp`) || Path(`/holdings-write/mcp/`) || Path(`/holdings-write/sse`) || Path(`/holdings-write/sse/`) || Path(`/.well-known/oauth-protected-resource/holdings-write/mcp`) || Path(`/.well-known/oauth-protected-resource/holdings-write/mcp/`))
+      - traefik.http.routers.mcp-path-holdings-write.entryPoints=https
+      - traefik.http.routers.mcp-path-holdings-write.tls=true
+      - traefik.http.routers.mcp-path-holdings-write.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-path-holdings-write.service=contextforge
+      - traefik.http.routers.mcp-path-holdings-write.priority=200
+      - traefik.http.routers.mcp-path-holdings-write.middlewares=mcp-path-holdings-write-mcp,mcp-path-holdings-write-sse,mcp-path-holdings-write-wk,mcp-path-holdings-write-hdr
+      - traefik.http.middlewares.mcp-path-holdings-write-hdr.headers.customrequestheaders.X-MCP-Resource=https://mcp.mitechconsult.com/holdings-write/mcp
+      - traefik.http.middlewares.mcp-path-holdings-write-mcp.replacepathregex.regex=^/holdings-write/mcp/?$
+      - traefik.http.middlewares.mcp-path-holdings-write-mcp.replacepathregex.replacement=/servers/371eceefc50d40a6bcbab6b310bc37d0/mcp
+      - traefik.http.middlewares.mcp-path-holdings-write-sse.replacepathregex.regex=^/holdings-write/sse/?$
+      - traefik.http.middlewares.mcp-path-holdings-write-sse.replacepathregex.replacement=/servers/371eceefc50d40a6bcbab6b310bc37d0/sse
+      - traefik.http.middlewares.mcp-path-holdings-write-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource/holdings-write/mcp/?$
+      - traefik.http.middlewares.mcp-path-holdings-write-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/371eceefc50d40a6bcbab6b310bc37d0/mcp
       # coolify -> e0bc95b5e93148e785154c350fc72830
       - traefik.http.routers.mcp-path-coolify.rule=Host(`mcp.mitechconsult.com`) && (Path(`/coolify/mcp`) || Path(`/coolify/mcp/`) || Path(`/coolify/sse`) || Path(`/coolify/sse/`) || Path(`/.well-known/oauth-protected-resource/coolify/mcp`) || Path(`/.well-known/oauth-protected-resource/coolify/mcp/`))
       - traefik.http.routers.mcp-path-coolify.entryPoints=https

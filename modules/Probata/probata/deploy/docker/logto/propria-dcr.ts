@@ -16,11 +16,6 @@ const registeredAppDescription = 'Automatically registered MCP OAuth client';
 const grantTypes = ['authorization_code', 'refresh_token'] as const;
 const responseTypes = ['code'] as const;
 const allowedUserScopes = new Set(['profile', 'email']);
-const hostedCallbacks = new Set([
-  'https://chatgpt.com/connector_platform_oauth_redirect',
-  'https://claude.ai/api/mcp/auth_callback',
-  'https://claude.com/api/mcp/auth_callback',
-]);
 
 export const dcrEnabled = (envSet: EnvSet) =>
   Boolean(issuer && mcpOrigin?.protocol === 'https:' && envSet.oidc.issuer === issuer);
@@ -32,17 +27,11 @@ export const dcrRegistration = (envSet: EnvSet) => ({
   idFactory: () => generateStandardId(),
 });
 
+// Any client may register its own callbacks (RFC 7591). The provider then
+// exact-matches the redirect_uri at authorization against what was registered,
+// and its native-client rules still apply (http only on loopback).
 function isAllowedCallback(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length > 512) {
-    return false;
-  }
-
-  if (hostedCallbacks.has(value)) {
-    return true;
-  }
-
-  return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):[1-9][0-9]{0,4}\/[a-zA-Z0-9/_-]+$/.test(value)
-    && URL.canParse(value);
+  return typeof value === 'string' && value.length <= 512 && URL.canParse(value);
 }
 
 const invalidMetadata = (description: string) => new errors.InvalidClientMetadata(description);
@@ -56,7 +45,7 @@ function normalizeRegistration(body: unknown): Json {
   const redirects = request.redirect_uris;
   if (!Array.isArray(redirects) || redirects.length < 1 || redirects.length > 5
       || !redirects.every(isAllowedCallback)) {
-    throw new errors.InvalidRedirectUri('Use a supported MCP client callback URI.');
+    throw new errors.InvalidRedirectUri('Register one to five valid redirect URIs.');
   }
 
   if (request.token_endpoint_auth_method !== undefined
