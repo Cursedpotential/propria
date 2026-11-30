@@ -28,8 +28,9 @@ export const dcrRegistration = (envSet: EnvSet) => ({
 });
 
 // Any client may register its own callbacks (RFC 7591). The provider then
-// exact-matches the redirect_uri at authorization against what was registered,
-// and its native-client rules still apply (http only on loopback).
+// exact-matches the redirect_uri at authorization against what was registered.
+// The provider still refuses unsafe schemes such as javascript:; http and https
+// callbacks on any host register (checked live 2026-11-30, TASK-293).
 function isAllowedCallback(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 512 && URL.canParse(value);
 }

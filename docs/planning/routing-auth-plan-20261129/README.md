@@ -61,6 +61,8 @@ Sources: coolify.io/docs/knowledge-base/how-to/secure-your-server, .../proxy/tra
 
 - **Cause found.** Letta Cloud (user agent `node`, Google Cloud addresses) reached Logto on 2026-11-29 17:26–17:28 UTC. It read the protected-resource document, then OIDC discovery, then `POST /oidc/reg` returned 400 four times. The 250-byte body is `invalid_redirect_uri`, the hosted-callback allow-list.
 - **DCR patch.** `propria-dcr.ts` no longer has an allow-list. Any well-formed redirect URI of up to 512 characters registers, one to five per client. At `/oidc/auth`, oidc-provider exact-matches the registered value. Public clients only, PKCE S256 required.
+- **What still registers.** `http://example.org/cb` and loopback both return 201. `javascript:` is refused by the provider. No extra guard was added.
+- **Consent.** A fresh DCR client gets `mcp:access` on every `mcp.` resource, including memsearch and coolify, the two Letta tried. It also gets `profile` and `email`. This matches the scopes the protected-resource documents advertise.
 - **Image.** `local/propria-logto:1.46.0-dcr-r3` was built on ovh-app, because the devbox has no Docker daemon. Build args and env match r2. The bundle no longer contains the allow-list. Logto service `otj5marmhwyfgwls7rnwq7n7` runs r3. Rollback: `set-service-image` to `-r2`, then restart the service.
 - **RFC 8414.** The Traefik file `propria-logto-oauth-metadata.yaml` (repo `deploy/docker/logto/oauth-metadata.traefik.yaml`) serves these from the OIDC document:
   - `/.well-known/oauth-authorization-server/oidc`
@@ -83,7 +85,7 @@ Sources: coolify.io/docs/knowledge-base/how-to/secure-your-server, .../proxy/tra
   - The probe clients were deleted (204).
 - **Route matrix.** All 35 aliases plus the two new ones were probed before and after: anonymous initialize, the protected-resource document, and authenticated `tools/list`. The only changes are the two Holdings aliases, which went from 404 to 200. Anonymous calls return 401 everywhere. An anonymous `tools/call` of `holdings-filestash-rm` on `/holdings-write/mcp` returned 401.
 - **Already broken before this work.** cloudflare-docs, context7, context-awesome and remote-mcp return 404 even with a token, because their servers no longer exist. `/think/mcp` has 0 tools and its protected-resource document returns 404.
-- **`id.int` configs.** No local MCP config names `id.int`. surreal points at `https://mcp.mitechconsult.com/surrealdb/mcp`, whose protected-resource document already advertises `login.`. unified-thinking points at `/think/mcp`. The stale issuer is cached Claude Code OAuth state in `~/.claude/.credentials.json` (9 references). The owner clears it with `/mcp` > server > clear authentication or re-authenticate. The agent did not edit credentials.
+- **`id.int` configs.** No local MCP config names `id.int`. surreal points at `https://mcp.mitechconsult.com/surrealdb/mcp`, whose protected-resource document already advertises `login.`. unified-thinking points at `/think/mcp`, but its challenge advertises a protected-resource document that returns 404 "Server not found", even at the canonical `/servers/0b1f…/mcp` path. That is a ContextForge-side fault, which clearing auth will not fix. The stale issuer is cached Claude Code OAuth state in `~/.claude/.credentials.json` (9 references). The owner clears it with `/mcp` > server > clear authentication or re-authenticate. The agent did not edit credentials.
 
 ### Step 1, `int.` inventory (2026-11-30 03:40 UTC)
 
@@ -129,6 +131,8 @@ This session has no Cloudflare code-mode connector, and no Cloudflare DNS-edit t
 - repointing the A records to the tailnet IP with `proxied=false`.
 
 No `int.` name has been moved.
+
+The inventory comes from the Traefik routes, not the DNS zone. The zone may hold further records. ovh-app also answers these names on its public IP by Host header, so a DNS move alone does not make them unreachable from outside. Each route also has to be bound to the tailnet, or the public entry points refused.
 
 ## Standing checks
 
