@@ -33,7 +33,9 @@ async function main() {
     await page.goto(report.path);
     const panel = "document.querySelector('[aria-label=\"P3 candidate review\"]')";
     await page.waitFor(panel, "p3_panel_missing");
-    await page.waitFor(`${panel}?.innerText.includes('held candidates read from') || ${panel}?.querySelector('[role=alert]')`, "p3_batch_not_read", LOAD_MS);
+    await page.waitFor(`${panel}?.querySelector('li h3') || ${panel}?.querySelector('[role=alert]')`, "p3_first_rows_missing", LOAD_MS);
+    report.firstRowsMs = Date.now() - started;
+    await page.waitFor(`((m) => m && m[1] === m[2])((${panel}?.innerText || '').match(/read from ([0-9]+) of ([0-9]+) Brain documents/)) || ${panel}?.querySelector('[role=alert]')`, "p3_batch_not_read", LOAD_MS);
     report.loadMs = Date.now() - started;
     report.panel = await page.eval(`(() => { const p = ${panel}; const buttons = [...p.querySelectorAll('button')];
       const count = name => buttons.filter(b => (b.getAttribute('aria-label') || '').startsWith(name)).length;
@@ -62,7 +64,7 @@ async function main() {
   }
   report.requests = observed.length;
   writeFileSync(join(out, "p3-review.json"), JSON.stringify(report, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify({ error: report.error, loadMs: report.loadMs, network: report.network, panel: report.panel, modifyForm: report.modifyForm, sourceReader: report.sourceReader, browser: report.browser }));
+  console.log(JSON.stringify({ error: report.error, firstRowsMs: report.firstRowsMs, loadMs: report.loadMs, network: report.network, panel: report.panel, modifyForm: report.modifyForm, sourceReader: report.sourceReader, browser: report.browser }));
   process.exitCode = report.error ? 1 : 0;
 }
 await main();

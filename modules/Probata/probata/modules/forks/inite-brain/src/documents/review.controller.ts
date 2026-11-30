@@ -10,6 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiKeyGuard, RequireScopes } from '../auth/api-key.guard';
 import { PolicyAction } from '../policy/action-registry';
 import type { AuthenticatedRequest } from '../auth/api-key.types';
@@ -147,6 +148,9 @@ export class ReviewController {
    * and `next` (null on the last page). Read-only.
    */
   // eslint-disable-next-line max-params -- decorated route handler: @Req/@Param/@Query bindings
+  // A read of stored rows, no model call: the per-credential 'expensive' bucket (10/min) is for model-backed
+  // routes. Without this skip a 63-document P3 batch read waited ~7 minutes on 429s (Propria TASK-22, 2026-11-30).
+  @SkipThrottle({ expensive: true })
   @Get('documents/:id/held')
   @RequireScopes('brain:read')
   @PolicyAction('rest.documents.held')

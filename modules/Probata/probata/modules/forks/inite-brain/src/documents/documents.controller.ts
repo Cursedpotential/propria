@@ -9,6 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ApiKeyGuard, RequireScopes } from '../auth/api-key.guard';
 import { PolicyAction } from '../policy/action-registry';
 import type { AuthenticatedRequest } from '../auth/api-key.types';
@@ -35,6 +36,9 @@ export class DocumentsController {
     private readonly candidates: CandidateStoreService,
   ) {}
 
+  // A read of stored rows, no model call: the per-credential 'expensive' bucket (10/min) is for model-backed
+  // routes. Without this skip a 63-document P3 batch read waited ~7 minutes on 429s (Propria TASK-22, 2026-11-30).
+  @SkipThrottle({ expensive: true })
   @Get(':id')
   @RequireScopes('brain:read')
   @PolicyAction('rest.documents.get')
@@ -62,6 +66,9 @@ export class DocumentsController {
     return { ...doc, runs, ...(chunks ? { chunks } : {}) };
   }
 
+  // A read of stored rows, no model call: the per-credential 'expensive' bucket (10/min) is for model-backed
+  // routes. Without this skip a 63-document P3 batch read waited ~7 minutes on 429s (Propria TASK-22, 2026-11-30).
+  @SkipThrottle({ expensive: true })
   @Get(':id/candidates')
   @RequireScopes('brain:read')
   @PolicyAction('rest.documents.candidates')

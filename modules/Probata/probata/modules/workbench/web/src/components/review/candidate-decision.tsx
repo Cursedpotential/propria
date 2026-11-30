@@ -8,7 +8,7 @@ import { retainedReaderHref } from "@/lib/intermediate-client";
 import {
   ReviewError, decisionInResponse, readHeldBatch, readPendingReviews, readReviewDecision,
   retryStoredDecision, sendCandidateDecision, type CandidateDecisionBody,
-  type DecisionView, type HeldBatchReference, type HeldCandidate,
+  type DecisionView, type HeldBatch, type HeldBatchReference, type HeldCandidate,
 } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
 import { ReviewStatusChip } from "@/platform-ui/review-controls";
@@ -48,10 +48,13 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
   const [reviewError, setReviewError] = useState("");
   const [page, setPage] = useState(0);
   const [modifying, setModifying] = useState<string | null>(null);
+  const [partial, setPartial] = useState<HeldBatch | null>(null);
   const held = useQuery({
-    queryKey: batchQueryKey, queryFn: ({ signal }) => readHeldBatch(batchRef, signal), retry: false,
+    queryKey: batchQueryKey, queryFn: ({ signal }) => readHeldBatch(batchRef, signal, setPartial), retry: false,
+    refetchOnWindowFocus: false,
   });
-  const batch = held.data;
+  /* Rows show as each page arrives; deciding waits for the whole batch (held.data). */
+  const batch = held.data ?? partial ?? undefined;
   const revision = batch?.decision?.revision ?? batch?.run?.revision ?? null;
   const { draft, recoveryError, saveDraft, priorDrafts } = useCandidateReviewDraft(batchRef, revision);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
@@ -116,7 +119,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
   const decision = readback.dataUpdatedAt >= submission.submittedAt ? decisionReadback ?? submittedDecision : submittedDecision ?? decisionReadback;
   const applied = batch?.decision || decision?.delivery_state === "applied";
   const editable = !applied && !draft.attempt && !recoveryError && draft.revision === revision && !checking
-    && batch?.run?.pause === "P3" && typeof batch.run.revision === "number" && !held.isError;
+    && !!held.data && batch?.run?.pause === "P3" && typeof batch.run.revision === "number" && !held.isError;
   const candidates = batch?.documents.flatMap(document => document.candidates.map(candidate => ({ document, candidate }))) ?? [];
   const visible = candidates.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   /* Default keep (Matt 2026-11-24 07:21): only junk is filtered out, so an item counts as kept until Matt drops or parks it. */
@@ -209,7 +212,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
       <h2 className="text-lg font-semibold">Review extracted candidates</h2>
       {editable && <p className={muted}>Check the source words, then select what to keep for Analysis. Unselected candidates stay held.</p>}
     </header>
-    {held.isPending && <p role="status">Reading held candidates…</p>}
+    {held.isPending && <p role="status">Reading held candidates… {partial ? `${partial.candidates_read.toLocaleString()} so far; review can start, Approve waits for all.` : ""}</p>}
     {held.isError && <div role="alert" className="space-y-2"><p>{held.error.message}</p><Button variant="outline" onClick={() => void held.refetch()}>Retry held batch read</Button></div>}
     {recoveryError && <p role="alert">Package draft recovery unavailable: {recoveryError}. Existing records are retained; submission requires a successful save.</p>}
     {reviewError && <p role="alert">{reviewError}</p>}

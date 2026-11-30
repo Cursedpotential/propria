@@ -308,7 +308,7 @@ export function sendChunkDecision(workflowId: string, body: ChunkDecisionBody): 
  * Inputs: exact batch reference and signal. Output: the whole batch (all pages joined); effects: GETs only.
  * Each page holds whole Brain documents; every page must carry the same run, file, batch and source pins.
  */
-export async function readHeldBatch(ref: HeldBatchReference, signal?: AbortSignal): Promise<HeldBatch> {
+export async function readHeldBatch(ref: HeldBatchReference, signal?: AbortSignal, onPage?: (partial: HeldBatch) => void): Promise<HeldBatch> {
   let whole: HeldBatch | null = null;
   let after = -1;
   for (;;) {
@@ -330,6 +330,7 @@ export async function readHeldBatch(ref: HeldBatchReference, signal?: AbortSigna
     } : page;
     whole = joined;
     if (page.next_after_document === null) return joined;
+    onPage?.(joined); // show the rows read so far; Approve waits for the whole batch
     if (!Number.isInteger(page.next_after_document) || page.next_after_document <= after) {
       throw new ReviewError(502, { detail: "The held batch page cursor did not advance." });
     }
