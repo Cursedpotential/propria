@@ -82,3 +82,27 @@ checkout retains pending paths from other lanes, so those lanes should
 attribute and publish their own reviewed changes. The new checkout tracks
 canonical `origin/main`. No old working files or staging entries were moved
 into the new checkout.
+
+## Conversation closeout — 2026-11-29
+
+The owner asked to commit completed work, update Stele and Engram, and end this
+conversation. The latest owner decision supersedes the earlier split broker
+and journal proposals above. Holdings uses one writable storage deployment,
+with separate read and read/write tool servers. [TASK-265](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-265)
+owns that change. Canonical `b0ae7fa55` implements the consolidation in source
+and removes the unshipped operation-journal modules. Continue from that source
+and verify the managed runtime before relying on the new layout.
+
+At the last verified Filestash release, the owner browser and native MCP listed
+all five roots. Exchange passed managed broker file operations. Desktop native
+SMB probes passed but managed PUT still returned HTTP 502 after `2cf074602`.
+The native VFS image built from `ebf34c96b`, with acceptance still pending
+through the real owner browser and MCP. These are last verified results, not a
+fresh runtime status check. [TASK-68](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-68)
+remains in progress. Coordinate actual Desktop write and native VFS acceptance
+with TASK-265 and TASK-69 in the existing deployment.
+
+All completed Lane C source and handoff commits were verified in GitHub main.
+The fresh checkout was fast-forwarded to the remote before publishing this
+checkpoint. TASK-74 separately reconciled the shared checkout and preserved the
+original broad local checkpoint in a recovery reference.
