@@ -243,7 +243,8 @@ class Page {
           this.readRequests = this.readRequests.slice(-64); // Private memory only; never copied into reports.
         }
         const headers = Object.entries(event.request.headers).filter(([name]) => name.toLowerCase() !== "authorization").map(([name, value]) => ({ name, value }));
-        if (new URL(event.request.url).origin === new URL(BASE).origin) {
+        // No getter: the audit is carried over the calling machine's tailnet login (audit.sh tunnel), no bearer token.
+        if (this.getToken && new URL(event.request.url).origin === new URL(BASE).origin) {
           try { headers.push({ name: "Authorization", value: `Bearer ${await this.getToken()}` }); }
           catch { this.counts.auth_failures += 1; throw proofError("machine_auth_failed"); }
         }
