@@ -8,6 +8,14 @@
 
 **OWNER / RECOVERED — November 27 (R10 D01–D20, E15):** one Holdings container hosts the shared API/MCP, DuckDB/DuckLake external inventory, Tantivy lexical projection, embedded SurrealKV relationship projection and bounded indexing/reconciliation workers. Reuse existing ContextForge for its MCP exposure and existing PostgreSQL for DuckLake metadata and durable Holdings operational state. Temporal remains workflow execution authority. The platform targets one SurrealDB 4 instance for ingested full-text, vectors, graph, identity, membership and suitable relational data after verified consolidation. No duplicate ingested Tantivy index without demonstrated benefit. DuckLake replaces Unity/Delta after verified migration; do not revive SuperIndex. DuckDB remains the analytical engine and adapter, not a competing catalog. Verify existing ELT consumers before absorbing or replacing their service.
 
+**OWNER — November 29: one platform, one of each thing.** The platform is an ultramodular collection of tools that can be swapped in and out and shared across the platform.
+- **One API surface controls the entire platform.** Every platform action goes through that one API, never only through a screen. Browser, agents, CLI and MCP all use it. Domain modules sit behind it as in-process libraries, not separate HTTP apps. Container Studio becomes an internal Go library, orchestrated by a Temporal-durable langchaingo agent.
+- **MCP tools are generated from that API**, not written separately.
+- **Screens are self-contained views over the API**, not tied to one web shell.
+- **Same thing, same one.** Schemas, parsers, templates, detectors, types and code are each defined once and referenced everywhere, never copied. Each file format has one file handler: detection (in-file patterns, folder structure and surrounding files), a quick DuckDB reader for preview and metadata, one full parser, one output schema and its templates. For SMS, SBV is the full parser.
+- **Shared or changeable values are variables.** A value that might ever change, or that more than one place uses, is defined once in Coolify shared variables and referenced. The JSON export in `config/shared-variables.json` re-imports it.
+- **Version two** (not built yet; do not design it out): a WebMCP built-in agent that views and drives the web app, and the platform loaded as an MCP App inside the Claude and ChatGPT desktop apps.
+
 The diagram is a functional target, not a deployment diagram or proof of service topology. Component ownership must be reconciled with actual monorepo modules and active services. Do not equate logical responsibilities with one independently deployed service each.
 
 ## 2. Responsibility boundaries

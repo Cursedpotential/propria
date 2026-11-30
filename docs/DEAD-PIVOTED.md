@@ -13,7 +13,12 @@
 | **Weaviate** | DEAD | 2026-11-24 08:46 | SurrealDB (vectors) | Owner: "weiviate is dead". Retired for platform 2026-11-09 but code and the Coolify app `data-weaviate-native-v1` were left running; app stopped 2026-11-24 (volume kept). Remove every client, setting and deploy file. Removed from Consignatio 2026-11-24 (bb8d1b0c5, 70efea60a, ac7c9fad7). Removed from Probata 2026-11-25: every Proffer publish/readback stage that wrote it (conversation chunks, AI content, context-first AI, documents) and the chunk backfill/removal workflows; the dead Superindex cycle workflow that published to it; the Python store/service/rechunk modules, the AI-chat projection outbox and `ingest.context-drain` tool, the Proffer/AI retrieval legs, semantica's vector projector config; `weaviate-client`; `deploy/data-weaviate*.yaml` and the weaviate-ui admin surface. Embeddings stay retained in the bundles; the NIM embedder reads the shared registry. Still to do outside Git: delete the stopped Coolify app `data-weaviate-native-v1` and its volume (owner), and remove its env keys from `propria-platform-api` and `proffer-worker`. |
 | **Xplorer** | DEAD | 2026-11-24 08:46 | — | Owner: "xplorer is dead". `modules/Consignatio/Intake/xplorer-copilot-buildkit` and the Coolify app `intake-engine`; app stopped 2026-11-24 (volume kept). Remove the build kit and anything that imports it. |
 | **`nvidia/nemotron-3-embed-1b`** | DEAD | 2026-11-23 | `nvidia/nemotron-3.5-embed-1b` | Retired by NVIDIA (HTTP 410). 3.5 reads vectors made with 3; no re-embed. The name lives in one shared definition, never as a literal. |
-| **Neo4j** | DEAD | 2026-11-09 | SurrealDB graph | Graph database replaced by SurrealDB. |
+| **Neo4j** | DEAD | 2026-11-09 | SurrealDB graph | Graph database replaced by SurrealDB. Live code removed 2026-11-29 (f3a35a5c3). |
+| **Portkey** | DEAD | 2026-11-29 | LiteLLM | Owner: "portkey is dead". |
+| **Authentik** | DEAD | 2026-11-29 | Logto (`login.mitechconsult.com`) | Owner: "authentik is dead". |
+| **Keycloak** | DEAD | 2026-11-29 | Logto (`login.mitechconsult.com`) | Owner: "keycloke dead". `id.int.mitechconsult.com` no longer resolves. |
+| **Infisical** | DEAD | 2026-11-29 | Coolify shared variables and secrets | Owner: "infiscal never set uo right agents never used tem might as well be dead". |
+| **n8n** | DEAD | 2026-11-29 | — | Owner: "N8N is essentially dead." |
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
 | **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
 | **D-159 step 3 (custody-first)** | SUPERSEDED | 2026-10-08 | Context-first | Hash-first ELT guidance and approval-before-context instructions superseded. |
@@ -38,7 +43,6 @@
 | SurrealDB | ACTIVE — data, vectors, graph, evidence |
 | PostgreSQL 18 | ACTIVE — process journaling |
 | Temporal | ACTIVE — durability |
-| n8n | ACTIVE — visual business/agent flow |
 | DuckDB | ACTIVE — bulk scans |
 | memsearch | ACTIVE — shared agent memory (Milvus) |
 | CCC / CocoIndex Code | ACTIVE — local code indexes |
