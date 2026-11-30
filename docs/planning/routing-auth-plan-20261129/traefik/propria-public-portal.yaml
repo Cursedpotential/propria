@@ -13,9 +13,8 @@
 # survives Coolify redeploys of any individual application (those only
 # regenerate each app's OWN docker-compose.yaml, never this file).
 #
-# Auth (since 2026-11-30, TASK-293): oauth2-proxy signs in at Logto (https://login.mitechconsult.com/oidc,
-# app "Propria Portal") and sets one cookie on .int.mitechconsult.com valid for every host (middlewares
-# oauth2-forwardauth / -token below). Upstreams use tailnet MagicDNS names, never raw IPs.
+# Auth (2026-11-30, TASK-293/298): none. Every `int.` router carries only tailnet-only@file (tailnet addresses only).
+# oauth2-proxy and the old Propria portal were removed 2026-11-30 (owner). Upstreams use tailnet MagicDNS names, never raw IPs.
 # Byline amendment: Claude Code . Opus 5.5 . 2026-11-30 (Logto, MagicDNS upstreams, dead hosts removed)
 #
 # workbench-public-fixed below intentionally overrides (by higher priority)
@@ -26,61 +25,6 @@
 # workbench app's own Coolify config was touched.
 
 http:
-  middlewares:
-    # oauth2-proxy (Coolify app oauth2-proxy on ovh-app, Probata deploy/oauth2-proxy.yaml, tailnet port 9078)
-    # signs in at Logto; one session cookie on .int.mitechconsult.com covers every host. No session: browsers
-    # get a 302 to Logto, JSON/XHR requests a 401. With a session it answers 202 and the headers below, which
-    # Traefik copies onto the request after deleting any client-sent copy of each. X-Auth-Request-User is the Logto `sub`.
-    oauth2-forwardauth:
-      forwardAuth:
-        address: "http://ovh-app.tilapia-skilift.ts.net:9078/"
-        trustForwardHeader: true
-        authResponseHeaders:
-          - X-Auth-Request-User
-          - X-Auth-Request-Email
-          - X-Auth-Request-Preferred-Username
-          - X-Auth-Request-Groups
-    # Same, plus the signed-in user's Logto access token, for the one backend that verifies a JWT
-    # itself (Advocatio's BFF forwards it to legal-api). Other backends never receive the token.
-    oauth2-forwardauth-token:
-      forwardAuth:
-        address: "http://ovh-app.tilapia-skilift.ts.net:9078/"
-        trustForwardHeader: true
-        authResponseHeaders:
-          - X-Auth-Request-User
-          - X-Auth-Request-Email
-          - X-Auth-Request-Preferred-Username
-          - X-Auth-Request-Groups
-          - X-Auth-Request-Access-Token
-    # Blank Authentik's identity headers on routes that left Authentik, so a client cannot send its own
-    # to a backend that still knows the old family (Traefik removes a header set to "").
-    strip-legacy-identity:
-      headers:
-        customRequestHeaders:
-          X-authentik-uid: ""
-          X-authentik-username: ""
-          X-authentik-email: ""
-          X-authentik-name: ""
-          X-authentik-groups: ""
-          X-authentik-entitlements: ""
-          X-authentik-jwt: ""
-
-    # Added 2026-09-15 (Claude Code · Sonnet 5) for the portal editor's
-    # side-by-side live preview: the editor's Simple Browser frames
-    # homepage-public inside code-server's webview. Neither Homepage
-    # backend set any X-Frame-Options/CSP before this (verified via
-    # curl -I on both :3010 and :3012 -- no framing header present), so
-    # this is a net NEW restriction, not a relaxation: it closes an
-    # open clickjacking gap by naming only the two editor origins,
-    # never "*". The tailnet homepage (served by `tailscale serve`
-    # directly from :3010, outside Traefik) is not covered by this
-    # middleware -- tailnet membership is already its access boundary,
-    # and it carries no CSP of its own; out of scope for this pass.
-    portal-editor-frame-ancestors:
-      headers:
-        customResponseHeaders:
-          Content-Security-Policy: "frame-ancestors 'self' https://edit.int.mitechconsult.com https://portal-edit.tilapia-skilift.ts.net"
-
   routers:
     # Portal editor (code-server) -- public route, forward-auth-gated same as
     # every other *.int.mitechconsult.com host. Added 2026-09-15 (Claude
@@ -92,43 +36,7 @@ http:
       rule: "Host(`edit.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: portal-editor-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
-      tls:
-        certResolver: letsencrypt
-
-    # oauth2-proxy's own paths (sign-in callback, sign-out) on the host its Logto client redirects to.
-    oauth2-proxy-paths:
-      rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/oauth2/`)"
-      entryPoints: ["https"]
       middlewares: ["tailnet-only@file"]
-      service: oauth2-proxy-svc
-      priority: 100
-      tls:
-        certResolver: letsencrypt
-
-    homepage-progress-path:
-      rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/progress`)"
-      entryPoints: ["https"]
-      service: progress-board-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
-      priority: 20
-      tls:
-        certResolver: letsencrypt
-
-    homepage-public:
-      rule: "Host(`homepage.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: homepage-public-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth", "portal-editor-frame-ancestors"]
-      priority: 5
-      tls:
-        certResolver: letsencrypt
-
-    progress-public:
-      rule: "Host(`progress.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: progress-board-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -136,7 +44,7 @@ http:
       rule: "Host(`workbench.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: workbench-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       priority: 50
       tls:
         certResolver: letsencrypt
@@ -145,7 +53,7 @@ http:
       rule: "Host(`legal.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: legal-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth-token"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -153,7 +61,7 @@ http:
       rule: "Host(`metabase.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: metabase-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -161,7 +69,7 @@ http:
       rule: "Host(`attu.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: attu-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -170,7 +78,7 @@ http:
       rule: "Host(`filestash.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: filestash-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -178,7 +86,7 @@ http:
       rule: "Host(`files.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: openlist-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -191,14 +99,14 @@ http:
       rule: "Host(`fileflows.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: fileflows-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
     # family-court-console (Coolify app sokv65ibdq2y8xdaqmd6p4rq, ovh-files:9077) -- public route,
     # now the Family Law Toolkit web app on / and /api/* (2026-09-28, Claude Code · Opus 5.5): the app
     # admits only this Traefik peer (100.72.169.40) carrying X-Auth-Request-User/-Preferred-Username (oauth2-proxy, since 2026-11-12) from the
-    # forward-auth below; /mcp on the same port keeps its bearer.
+    # forward-auth (removed 2026-11-30); /mcp on the same port keeps its bearer.
     # same owner decision as fileflows-public above. Fixed and moved off host port 8765 the same
     # day (superindex owns 8765; see deploy/family-court-console.yaml). DNS record created BEFORE
     # this router (the fileflows pass caught Traefik's ACME giving up on a router that raced ahead
@@ -207,7 +115,7 @@ http:
       rule: "Host(`family-court.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: family-court-console-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -216,7 +124,7 @@ http:
       rule: "Host(`temporal.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: temporal-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -224,7 +132,7 @@ http:
       rule: "Host(`contextforge.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: contextforge-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -233,7 +141,7 @@ http:
       rule: "Host(`llmprobe.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: llmprobe-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -241,7 +149,7 @@ http:
       rule: "Host(`opencode.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: opencode-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth", "opencode-native-auth@file"]
+      middlewares: ["tailnet-only@file", "opencode-native-auth@file"]
       tls:
         certResolver: letsencrypt
 
@@ -250,7 +158,7 @@ http:
       rule: "Host(`databasement.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: databasement-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -263,7 +171,7 @@ http:
       rule: "Host(`devbox.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: devbox-kasm-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -275,7 +183,7 @@ http:
       rule: "Host(`kasm.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: kasm-workspaces-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
@@ -287,27 +195,15 @@ http:
       rule: "Host(`librechat.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: librechat-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
+      middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt
 
   services:
-    oauth2-proxy-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:9078"
-    homepage-public-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:3012"
     portal-editor-svc:
       loadBalancer:
         servers:
           - url: "http://ovh-app.tilapia-skilift.ts.net:9077"
-    progress-board-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:3020"
     # The Workbench's tailnet-bound door (Probata deploy/workbench.yaml). Docker masquerades
     # this hop to 10.201.8.1, the declared gateway of workbench-publish, which is the
     # Workbench's exact trusted proxy (TRAEFIK_PROXY_CIDR=10.201.8.1/32). 2026-09-27.

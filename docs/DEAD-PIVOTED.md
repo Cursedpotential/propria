@@ -17,6 +17,8 @@
 | **Portkey** | DEAD | 2026-11-29 | LiteLLM | Owner: "portkey is dead". |
 | **Authentik** | DEAD | 2026-11-29 | Logto (`login.mitechconsult.com`) | Owner: "authentik is dead". |
 | **Keycloak** | DEAD | 2026-11-29 | Logto (`login.mitechconsult.com`) | Owner: "keycloke dead". `id.int.mitechconsult.com` no longer resolves. |
+| **Old Propria portal (homepage.int, progress.int)** | DEAD | 2026-11-30 | — | Owner 08:35: "yes remove those". Coolify app `propria-portal` (`tvnv932wjspjd6xj8uvb2r0f`), its Traefik routes, DNS records `homepage.int`, `homepage`, `progress.int` and the Logto app "Propria Portal" (`is8oufncmjkcby7r3en0j`) removed (TASK-293/298). |
+| **oauth2-proxy / OAuth on `int.`** | DEAD | 2026-11-30 | tailnet-only@file | Owner model: `int.` names are tailnet-only with no OAuth. Coolify app `oauth2-proxy` (`aarflwqxkcgvkixy9lfzwsr9`) and the `oauth2-forwardauth` middlewares removed. Logto stays for `mcp.` and `login.` only. Still to remove in Coolify (delete was blocked): project shared variables `LOGTO_ISSUER_URL`, `OAUTH2_PROXY_CLIENT_ID`, `OAUTH2_PROXY_CLIENT_SECRET`. |
 | **Infisical** | DEAD | 2026-11-29 | Coolify shared variables and secrets | Owner: "infiscal never set uo right agents never used tem might as well be dead". |
 | **n8n** | DEAD | 2026-11-29 | — | Owner: "N8N is essentially dead." |
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
