@@ -124,7 +124,5 @@ FOR $raw_id IN $message_raw_ids {
 };
 LET $links = SELECT VALUE message FROM $message_raw_ids WHERE message != NONE;
 IF array::len($links) != array::len($message_raw_ids) { THROW 'message_link_conflict'; };
--- Resolved sender/recipient person and display name on the normalized rows (DDL 10, owner 2026-11-30 12:17).
-LET $named = fn::refresh_names(array::distinct($links));
 RETURN {normalized_messages: array::len(array::distinct($links)),
   raw_mms_delivery_receipts: array::len($delivery_receipts)};

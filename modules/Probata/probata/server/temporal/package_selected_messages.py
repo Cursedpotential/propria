@@ -730,9 +730,26 @@ async def publish_selected_messages(*, request_key: str, projection_run: str | N
         projection = next((item for item in results if isinstance(item, dict) and "normalized_messages" in item), None)
         if projection is None:
             raise RuntimeError("Analysis did not return the selected message projection receipt")
+        projection["named_messages"] = await _refresh_names(db, selection)
         return {"status": "published", "request_key": request_key, "generation_key": selection.generation_key,
                 "sms_occurrences": counts["sms_backup_sms"], "mms_occurrences": counts["sms_backup_mms"],
                 **projection}
+
+
+NAME_REFRESH_BATCH = 500  # fn::refresh_names runs ~15 ms a message; 500 stays well inside the SDK's 30 s reply budget
+
+
+async def _refresh_names(db: Any, selection: Selection) -> int:
+    """Fill sender/recipient person and name on the thread's normalized messages (DDL 10), in short batches.
+
+    Kept out of the thread transaction: resolving every message there took 76 s against the SDK's 30 s reply budget.
+    Re-running is safe; the fields are refreshed, never appended.
+    """
+    ids = (await analysis_query(db, "SELECT VALUE id FROM message WHERE thread = $thread;",
+                                {"thread": _decision_params(selection)["thread"]}))[0] or []
+    for start in range(0, len(ids), NAME_REFRESH_BATCH):
+        await analysis_query(db, "RETURN fn::refresh_names($ids);", {"ids": ids[start:start + NAME_REFRESH_BATCH]})
+    return len(ids)
 
 
 async def package_selected_messages_activity(argument: dict) -> dict[str, Any]:
