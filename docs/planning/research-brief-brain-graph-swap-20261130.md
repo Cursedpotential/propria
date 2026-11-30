@@ -50,6 +50,7 @@ SurrealDB might stay for documents only. Treat that as an open option, not a dec
 - **Cognee leads.** basic-memory is the alternative.
 - **HelixDB** is a community adapter, but a supported one.
 - Cognee "100%" offers temporal awareness, graph, vector, full-text and hybrid search. basic-memory probably does too.
+- **All candidates are open source and self-hostable** (owner, 03:29). Confirm the licence and that no feature is cloud-only.
 - **Both handle the ELT,** so they could take in everything with no chunking step.
   - This would replace the earlier Chonkie neural-chunking ruling. That is not decided until the research confirms it.
 
