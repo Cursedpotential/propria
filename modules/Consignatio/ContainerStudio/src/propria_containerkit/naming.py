@@ -27,6 +27,8 @@ from functools import lru_cache
 from importlib import resources
 from zoneinfo import ZoneInfo
 
+from .metadata_paths import is_metadata_path
+
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 _NOT_ALLOWED = re.compile(r"[^A-Za-z0-9_-]")
 
@@ -151,7 +153,7 @@ def package_folder_name(name: str, package_id: str, taken, parent: str | None = 
     """The folder a package gets inside its container home: the package's own name, as typed.
 
     Matt 2026-11-23 17:03-17:06 (``docs/OWNER-RULES.md``): the package goes into a new folder inside the container,
-    named after the package, with ``.propria/`` and the original file or directory beside it. Inputs: the package's name
+    named after the package, with ``.PACK/`` and the original file or directory beside it. Inputs: the package's name
     (its label), its ID, the paths already used in that container home (other packages' folders and the top-level
     names of loose files), compared ignoring case, and ``parent``: the ``<service>/<account>`` path of an AI-chat
     package (``chat_service_path``), else None. Output: ``[parent/]name`` when the name passes ``check_name`` and the
@@ -163,7 +165,7 @@ def package_folder_name(name: str, package_id: str, taken, parent: str | None = 
     folder = safe_folder_name(name)
     used = {str(item).casefold() for item in taken}
     full = f"{parent}/{folder}" if parent else folder
-    if full.casefold() in used or folder.casefold() == ".propria":
+    if full.casefold() in used or is_metadata_path(folder):
         full = f"{full}__{package_id[:12]}"
     return full
 

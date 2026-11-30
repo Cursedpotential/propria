@@ -337,12 +337,12 @@ def membership_router(available, config, roots, home_writer=None, volumes=None, 
 ``package_types`` (2026-11-21): a ``package_types.PackageTypes`` over the host's format registry; it lists the
 package types (``GET /api/package-types``) and checks the type Matt chooses at approval.
 
-Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.propria/``; None in
+Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.CELL/``; None in
 a host without B2) and ``volumes`` (a ``unity.ContainersVolume``, the one external volume; None in a host without
 Unity, such as the desktop).
 Output: router. Effects occur only on explicit commands; hosted writes use the existing signed-in subject, desktop
-uses local owner. Creating a container also checks the one Unity volume and writes its ``.propria/``; every later
-committed revision rewrites ``.propria/``. The response's ``home`` says whether that write happened.
+uses local owner. Creating a container also checks the one Unity volume and writes its ``.CELL/``; every later
+committed revision rewrites ``.CELL/``. The response's ``home`` says whether that write happened.
 The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``create_app`` puts on
 ``app.state.proposal_runner`` for the host's approval workflow (2026-11-16).
 ``source_resolver`` (task studioproc, 2026-11-16): the host's Unity file-index resolver; every MembershipStore here
@@ -384,7 +384,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             return {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
 
     def with_home(result):
-        """Write ``.propria/`` and the SurrealFS view for each committed head; leave error responses alone."""
+        """Write ``.CELL/`` and the SurrealFS view for each committed head; leave error responses alone."""
         if not isinstance(result, dict):
             return result
         from .home import write_home
@@ -567,7 +567,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         return invoke(MembershipEnumeration(available()).page_enumeration, enumeration_id, after, limit)
 
     def create_flow(command: dict, subject: str, proposal_id: str | None = None, project_view: bool = True):
-        """Create the container Matt approved: database row, Unity check, ``.propria/`` (see ``create_container``).
+        """Create the container Matt approved: database row, Unity check, ``.CELL/`` (see ``create_container``).
 
         ``project_view`` False skips the SurrealFS view, for a block approval whose adoption step writes it right after
         (2026-11-16).
@@ -598,8 +598,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                 return fail("unity", f"{type(exc).__name__}: {exc}")
         home = write_home(available(), cid, home_writer, volume)
         if home["state"] == "write_failed" or (home["state"] == "not_configured" and volumes is not None):
-            if home_writer is not None:
-                for key in home.get("keys", []):
+            if home_writer is not None and not replay:
+                for key in home.get("written_keys", []):
                     try:
                         home_writer.delete(home["bucket"], key)
                     except Exception:
@@ -612,14 +612,14 @@ gets it, so adoption pins members to their real B2 key and version and the locat
     def undo_create(created: dict) -> list[str]:
         """Undo a container this approval just created, when a later block of the same approval failed.
 
-        Same steps as ``create_flow``'s own rollback: hide the ``.propria/`` keys it wrote in B2, then discard the
+        Same steps as ``create_flow``'s own rollback: hide the ``.CELL/`` keys it wrote in B2, then discard the
         first-revision container row (``MembershipStore.discard_new``). Output: what was undone, or why not. Byline:
         Claude Code · Opus 5.5 · 2026-11-16.
         """
         undone = []
         home = created.get("home") or {}
-        if home_writer is not None and home.get("keys"):
-            for key in home["keys"]:
+        if home_writer is not None and not created.get("idempotent") and home.get("written_keys"):
+            for key in home["written_keys"]:
                 try:
                     home_writer.delete(home["bucket"], key)
                 except Exception:
@@ -757,13 +757,13 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers", status_code=201)
     def create_container(body: CreateContainer, request: Request):
-        """Matt creates an empty working container (propose and approve in one step) and its ``.propria/``.
+        """Matt creates an empty working container (propose and approve in one step) and its ``.CELL/``.
 
         Requires Matt's identity (403 otherwise; an agent proposes it with ``POST /api/proposals/containers``).
 
         Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: check that the one
         volume ``casevault.placement.vault`` is registered, EXTERNAL and at ``vault/propria-containers``; (3) ``b2_home``:
-        ``containers/<ctr_id>/.propria/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
+        ``containers/<ctr_id>/.CELL/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
         3 fails, the response is HTTP 502 with ``error.step`` naming it and (for a first-time create) the container
         row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone. A retry with the
         same request key replays safely. A host without Unity (``volumes`` None) skips step 2. Adopts no files and
@@ -773,10 +773,10 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.get("/containers/{container_id}/volume")
     def container_volume(container_id: str):
-        """Show one container: its row, the one external Unity volume it sits in, and its ``.propria/`` listing in B2.
+        """Show one Cell: its row, known external volume and current/legacy metadata listing.
 
         Output: ``{container, unity, propria, home}``. ``unity`` is the volume from Unity's API (or an error
-        object), ``propria`` the B2 objects under ``containers/<ctr_id>/.propria/``,
+        object), ``propria`` the B2 objects under ``containers/<ctr_id>/.CELL/``,
         ``home`` the last write record. Each part reports its own error instead of failing the route. Read-only.
         """
         from .home import list_home
@@ -792,8 +792,9 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                 unity = volumes.check()
             except Exception as exc:
                 unity = {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
+        metadata = list_home(home_writer, container_id, stored_home_folder(row, container_id))
         return {"container": available()._strip(row), "unity": unity,
-                "propria": list_home(home_writer, container_id, stored_home_folder(row, container_id)),
+                "metadata": metadata, "propria": metadata,
                 "home": (available()._read("cs_meta", digest_id("home-write", container_id)) or {}).get("result")}
 
     @router.get("/membership/proposals/{package_id}")
@@ -826,7 +827,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers/{container_id}/accept-packages")
     def accept_packages(container_id: str, body: AcceptPackages, request: Request):
-        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, then moves them.
+        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.CELL/``, then moves them.
 
         Approving a package IS the move (Matt 2026-11-23 17:03): the adopted packages move into their folders in the
         container home through the one placement workflow (``move_approved``); the answer carries ``placement``.
@@ -838,7 +839,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers/{container_id}/membership")
     def edit_membership(container_id: str, body: EditMembership, request: Request):
-        """Matt commits revision-checked association changes and rewrites ``.propria/``; excluded files stay put.
+        """Matt commits revision-checked association changes and rewrites ``.CELL/``; excluded files stay put.
 
         Requires Matt's identity (an agent proposes it with ``POST /api/proposals/containers/{id}/membership``).
         """
@@ -846,7 +847,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/packages/{package_id}/reassign")
     def reassign(package_id: str, body: ReassignPackage, request: Request):
-        """Matt moves one adopted package between his containers, both revisions checked; rewrites both ``.propria/``.
+        """Matt moves one adopted package between his containers, both revisions checked; rewrites both ``.CELL/``.
 
         Requires Matt's identity (an agent proposes it with ``POST /api/proposals/packages/{id}/reassign``).
         """
@@ -966,7 +967,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         a new attempt). Effects: the same code a block approval runs (``run_blocks``): a new container is created with
         its Name+ID home (``create_flow``) or the existing one is used at its current revision, and every hashed file
         of the batch is adopted, pinned to its exact B2 version, as one ``create_package`` of the chosen type and name;
-        ``.propria/`` and the SurrealFS view are rewritten. No detector, no candidate, no move. Refuses (403) a batch
+        ``.CELL/`` and the SurrealFS view are rewritten. No detector, no candidate, no move. Refuses (403) a batch
         whose stored creator is not Matt, and (409) a batch with a file that has no recorded hash. The request keys
         come from the batch ID and its attempt, so an Activity retry replays the committed steps. A placed batch
         returns its recorded outcome. Byline: Claude Code · Opus 5.5 · 2026-11-23 (task upload).
@@ -1246,7 +1247,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers/{container_id}/home")
     def rewrite_home(container_id: str, request: Request):
-        """Write ``.propria/`` again for the head revision (after a write_failed); changes no membership."""
+        """Write ``.CELL/`` again for the head revision (after a write_failed); changes no membership."""
         actor(request)
         from .home import write_home
         try:

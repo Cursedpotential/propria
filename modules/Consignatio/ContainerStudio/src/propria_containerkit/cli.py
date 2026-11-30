@@ -78,7 +78,7 @@ def parser():
     s=sub.add_parser('scan',help='Discover and classify; source never modified')
     _add_source(s)
     s.add_argument('--details',action='store_true',help='Print full findings and packages (may be long)')
-    s.add_argument('--output',help='Separate directory where generated .propria sidecars may be written')
+    s.add_argument('--output',help='Separate directory where generated Vault, Cell and Package sidecars may be written')
     s.add_argument('--write-sidecars',action='store_true',help='Explicitly write sidecar manifests; requires --output')
     s.add_argument('--require-parquet',action='store_true',help='Fail if PyArrow is unavailable')
     r=sub.add_parser('roster',help='List discovered human conversation counterpart keys')

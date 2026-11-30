@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from .membership import MembershipError, MembershipStore
+from .metadata_paths import CELL_METADATA, LEGACY_METADATA
 from .workspace import digest_id
 
 CONTRACT = "container-studio.listing/v1"
@@ -36,16 +37,24 @@ def stored_home_folder(row: dict | None, container_id: str) -> str:
     return folder if isinstance(folder, str) and folder else container_id
 
 
-def home_of(container_id: str, folder: str | None = None) -> dict:
-    """Return the container's home in B2: bucket, prefix and its ``.propria/`` keys.
+def home_of(container_id: str, folder: str | None = None, written: dict | None = None) -> dict:
+    """Return the Cell's B2 home, canonical keys and known legacy read keys.
 
     ``folder`` is the stored home folder (``stored_home_folder``); without it the legacy ``<ctr_id>`` folder is used
     (owner ruling 2026-11-09). Readers that have a workspace call ``home_for`` so they never guess the folder.
     """
     prefix = f"{HOME_ROOT}/{folder or container_id}/"
-    return {"bucket": HOME_BUCKET, "prefix": prefix, "propria_prefix": prefix + ".propria/",
-            "manifest_key": prefix + ".propria/manifest.json",
-            "inventory_key": prefix + ".propria/inventory.parquet",
+    metadata_prefix = f"{prefix}{CELL_METADATA}/"
+    legacy_prefix = f"{prefix}{LEGACY_METADATA}/"
+    keys = (written or {}).get("keys", [])
+    selected = (legacy_prefix if metadata_prefix + "manifest.json" not in keys
+                and legacy_prefix + "manifest.json" in keys else metadata_prefix)
+    return {"bucket": HOME_BUCKET, "prefix": prefix, "metadata_prefix": metadata_prefix,
+            "propria_prefix": legacy_prefix,
+            "manifest_key": selected + "manifest.json",
+            "inventory_key": selected + "inventory.parquet",
+            "legacy_manifest_key": legacy_prefix + "manifest.json",
+            "legacy_inventory_key": legacy_prefix + "inventory.parquet",
             "folder": folder or container_id}
 
 
@@ -157,7 +166,7 @@ class ContainerListing:
         return head, header, files, prefix + cursor if more else None
 
     def all_files(self, container_id: str, revision: int | None = None) -> tuple[dict, list[dict]]:
-        """Return the listing head and every included file of one revision (for ``.propria/`` writing)."""
+        """Return the listing head and every included file of one revision (for metadata writing)."""
         page = self.container(container_id, revision, limit=2000)
         files = list(page["files"])
         while page["next_cursor"]:
@@ -168,14 +177,15 @@ class ContainerListing:
     def _head(self, row: dict, header: dict) -> dict:
         """Shape the container header fields shared by both listing calls."""
         first = self.ws._read("cs_membership_revision", digest_id(row["container_id"], "1")) or {}
+        written = self._home_state(row["container_id"])
         return {"contract": CONTRACT, "container_id": row["container_id"], "label": row.get("label"),
                 "created_at": first.get("committed_at"), "membership_revision": header["revision"],
                 "membership_revision_id": header["unit_id"], "membership_digest": header["digest"],
-                "home": home_of(row["container_id"], stored_home_folder(row, row["container_id"]))
-                        | {"written": self._home_state(row["container_id"])}}
+                "home": home_of(row["container_id"], stored_home_folder(row, row["container_id"]), written)
+                        | {"written": written}}
 
     def _home_state(self, container_id: str) -> dict | None:
-        """The last ``.propria/`` write recorded for this container (revision, keys, error), or None."""
+        """The last metadata write recorded for this container (revision, keys, error), or None."""
         record = self.ws._read("cs_meta", digest_id("home-write", container_id))
         return record.get("result") if record else None
 

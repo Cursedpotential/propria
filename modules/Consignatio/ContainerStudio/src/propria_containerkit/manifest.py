@@ -1,4 +1,4 @@
-"""Portable, source-safe .propria sidecars with JSON, YAML, optional Parquet."""
+"""Portable, source-safe Vault, Cell and Package sidecars with JSON, YAML, optional Parquet."""
 from __future__ import annotations
 import json
 from pathlib import Path
@@ -6,6 +6,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 import yaml
 from .models import Container,Package,DiscoveryReport,InventoryRow
+from .metadata_paths import CELL_METADATA, VAULT_METADATA, package_metadata_prefix
 
 SCHEMA_VERSION='1.0.0'
 
@@ -60,13 +61,14 @@ def write_sidecars(report:DiscoveryReport,out_root:str|Path,*,source_root:str|Pa
         except ImportError as exc:raise RuntimeError('Install container-studio[analytics] for Parquet output') from exc
     results=[]
     for container in report.containers:
-        directory=output/container.id/'.propria'
+        cell = output / container.id
+        directory = cell / CELL_METADATA
         directory.mkdir(parents=True,exist_ok=True)
         _json(directory/'manifest.json',source_manifest(report,container))
         (directory/'container.yaml').write_text(yaml.safe_dump(container.as_dict(),sort_keys=False,allow_unicode=True),encoding='utf-8')
         packages=[p for p in report.packages if p.container_id==container.id and p.selection=='keep']
         for p in packages:
-            loc=directory/'packages'/p.id
+            loc = cell / package_metadata_prefix(p.id)
             loc.mkdir(parents=True,exist_ok=True)
             doc=package_manifest(p)
             _json(loc/'manifest.json',doc)
@@ -98,4 +100,15 @@ def write_sidecars(report:DiscoveryReport,out_root:str|Path,*,source_root:str|Pa
             'inventory_format':format})
         results.append({'container_id':container.id,'path':str(directory),
                         'packages':len(packages),'inventory_format':format})
+    vault_metadata = output / VAULT_METADATA
+    vault_metadata.mkdir(parents=True, exist_ok=True)
+    _json(vault_metadata / "manifest.json", {
+        "schema_version": SCHEMA_VERSION,
+        "manifest_type": "vault_sidecar_index",
+        "cells": [
+            {"container_id": entry["container_id"],
+             "manifest": f"{entry['container_id']}/{CELL_METADATA}/manifest.json"}
+            for entry in results
+        ],
+    })
     return results

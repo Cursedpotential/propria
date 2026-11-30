@@ -101,7 +101,7 @@ def container_studio_upload_place_step(request: dict[str, Any]) -> dict[str, Any
     Inputs: ``{batch_id}``. Output: ``{status, body}`` with references only: ``batch_id``, ``container_id``,
     ``package_id``, ``membership_revision``, ``membership_revision_id``, ``receipt_id``, ``files`` and, when the
     placement failed, ``error``. A failed placement is an outcome (its status in the answer), not an error; the batch
-    is then ``failed``. Effects: Container Studio's create/adopt code, its ``.propria/`` home and SurrealFS view.
+    is then ``failed``. Effects: Container Studio's create/adopt code, its ``.CELL/`` home and SurrealFS view.
     """
     batch_id = _batch(request, {"batch_id"})
     with _runner() as runner:

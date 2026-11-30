@@ -62,7 +62,7 @@ def client(workspace, unity, b2):
     return TestClient(app)
 
 
-def test_create_checks_volume_and_writes_propria(workspace):
+def test_create_checks_volume_and_writes_cell_metadata(workspace):
     unity, b2 = FakeUnity(), FakeB2()
     with client(workspace, unity, b2) as c:
         response = c.post("/api/containers", json={"request_key": "k1", "label": "B3-test"})
@@ -70,13 +70,14 @@ def test_create_checks_volume_and_writes_propria(workspace):
         body = response.json()
         cid = body["container_id"]
         assert body["home"]["state"] == "written"
-        prefix = f"vault/propria-containers/B3-test__{cid[:12]}/.propria/"  # Name + ID home, stored at creation (Matt 2026-11-23)
+        prefix = f"vault/propria-containers/B3-test__{cid[:12]}/.CELL/"
         assert {prefix + "container.yaml", prefix + "manifest.json"} <= set(b2.objects)
         assert b"in_external_volume" in b2.objects[prefix + "container.yaml"]
         shown = c.get(f"/api/containers/{cid}/volume").json()
         assert shown["container"]["unit_id"] == cid
         assert shown["unity"]["full_name"] == VOLUME_NAME
-        assert shown["propria"]["state"] == "listed" and len(shown["propria"]["objects"]) >= 2
+        assert shown["propria"] == shown["metadata"]
+        assert shown["metadata"]["state"] == "listed" and len(shown["metadata"]["objects"]) >= 2
 
 
 def test_unity_failure_names_step_and_leaves_nothing(workspace):

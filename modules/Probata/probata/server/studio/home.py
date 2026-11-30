@@ -1,4 +1,4 @@
-"""The Platform API's B2 writer for Container Studio's ``.propria/`` home metadata.
+"""The Platform API's B2 writer for Cell Studio's Cell and Package home metadata.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09_
 

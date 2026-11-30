@@ -23,11 +23,11 @@ def test_sidecar_zip_requires_keep_and_source_stays_untouched(phone_files,tmp_pa
         assert response.status_code==200
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             names=archive.namelist()
-            assert '.propria/container.yaml' in names
-            assert '.propria/manifest.json' in names
-            assert f".propria/packages/{pkg['unit_id']}/package.yaml" in names
-            assert '.propria/inventory.jsonl' in names
-            docs=json.loads(archive.read('.propria/manifest.json'))
+            assert '.CELL/container.yaml' in names
+            assert '.CELL/manifest.json' in names
+            assert f".CELL/packages/{pkg['unit_id']}/.PACK/package.yaml" in names
+            assert '.CELL/inventory.jsonl' in names
+            docs=json.loads(archive.read('.CELL/manifest.json'))
             assert pkg['unit_id'] in docs['package_ids']
     after={x.relative_to(phone_files).as_posix():x.stat().st_size for x in phone_files.rglob('*') if x.is_file()}
     assert after==before
