@@ -93,5 +93,16 @@
       "description": "Unity Catalog server (tailnet)"
     }
   ],
-  "secrets": []
+  "secrets": [
+    {
+      "name": "CF_DNS_API_TOKEN",
+      "scope": "project",
+      "description": "Cloudflare token 0d5364e5 (DNS Write + Zone Read, mitechconsult.com) for Traefik DNS-01 on ovh-app; Traefik reads /data/coolify/proxy/secrets/cf-dns-token (TASK-293)"
+    },
+    {
+      "name": "NVIDIA_API_KEY",
+      "scope": "project",
+      "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
+    }
+  ]
 }
