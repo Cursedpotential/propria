@@ -33,10 +33,40 @@
       "description": "DuckDB ELT extraction server (tailnet)"
     },
     {
+      "name": "ION_CONTROL_TAILNET_HOST",
+      "scope": "project",
+      "value": "ion-control.tilapia-skilift.ts.net",
+      "description": "ion-control (Coolify control plane) MagicDNS name"
+    },
+    {
       "name": "LITELLM_BASE_URL",
       "scope": "project",
       "value": "http://100.72.169.40:4110/v1",
       "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
+    },
+    {
+      "name": "LOGTO_ISSUER_URL",
+      "scope": "project",
+      "value": "https://login.mitechconsult.com/oidc",
+      "description": "Logto OIDC issuer; every OIDC client points here"
+    },
+    {
+      "name": "OAUTH2_PROXY_CLIENT_ID",
+      "scope": "project",
+      "value": "is8oufncmjkcby7r3en0j",
+      "description": "Logto app 'Propria Portal' (traditional web) used by oauth2-proxy forward auth"
+    },
+    {
+      "name": "OVH_APP_TAILNET_HOST",
+      "scope": "project",
+      "value": "ovh-app.tilapia-skilift.ts.net",
+      "description": "ovh-app MagicDNS name; use instead of its raw tailnet IP"
+    },
+    {
+      "name": "OVH_FILES_TAILNET_HOST",
+      "scope": "project",
+      "value": "ovh-files.tilapia-skilift.ts.net",
+      "description": "ovh-files MagicDNS name; use instead of its raw tailnet IP"
     },
     {
       "name": "PLATFORM_API_URL",
@@ -75,6 +105,12 @@
       "description": "Container Studio and Propria workspace SurrealDB RPC endpoint (tailnet)"
     },
     {
+      "name": "TAILNET_DOMAIN",
+      "scope": "project",
+      "value": "tilapia-skilift.ts.net",
+      "description": "Tailscale MagicDNS suffix for every tailnet machine and service name"
+    },
+    {
       "name": "TEMPORAL_ADDRESS",
       "scope": "project",
       "value": "100.91.190.107:7233",
@@ -103,6 +139,11 @@
       "name": "NVIDIA_API_KEY",
       "scope": "project",
       "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
+    },
+    {
+      "name": "OAUTH2_PROXY_CLIENT_SECRET",
+      "scope": "project",
+      "description": "Logto 'Propria Portal' app secret for oauth2-proxy; value only in Coolify"
     }
   ]
 }

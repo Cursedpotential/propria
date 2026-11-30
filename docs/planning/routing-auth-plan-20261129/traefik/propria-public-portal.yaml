@@ -1,13 +1,11 @@
 # Byline: Claude Code . Sonnet 5 . 2026-09-14
 # Byline amendment: Claude Code . Opus 5.5 . 2026-09-27 (Authentik hop via svc:authentik)
 # Byline amendment: Claude Code . Opus 5.5 . 2026-11-12 (Authentik middleware/routers/service removed)
-# Byline amendment: Claude Code . Opus 5.5 . 2026-11-11 (Keycloak cutover: oauth2-proxy forward-auth,
-# routes moved off authentik-forwardauth; plan docs/planning/2026-11-09-keycloak-replaces-authentik.md)
 # Byline amendment: Claude Code . Sonnet 5 . 2026-09-27 (fileflows-public router; force a reload
 # so Traefik re-attempts the ACME cert now that DNS exists -- the first attempt raced ahead of it)
 # Deployed copy: ovh-app /data/coolify/proxy/dynamic/propria-public-portal.yaml. Tracked copy:
-# Propria repo modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml. Keep them
-# byte-identical; back up the deployed copy beside itself before every edit.
+# Propria repo docs/planning/routing-auth-plan-20261129/traefik/propria-public-portal.yaml. Keep them
+# byte-identical; back up the deployed copy to /data/coolify/proxy/backups/ (outside this watched dir).
 # Owner order 2026-09-14 17:21 EDT: the whole Propria Homepage portal goes
 # public with every human surface reachable behind ONE Authentik login.
 # This file is the single source of truth for that public routing. It lives
@@ -15,9 +13,10 @@
 # survives Coolify redeploys of any individual application (those only
 # regenerate each app's OWN docker-compose.yaml, never this file).
 #
-# Auth (since 2026-11-12, Keycloak cutover): oauth2-proxy signs in at Keycloak and sets one cookie on
-# .int.mitechconsult.com valid for every host (middlewares oauth2-forwardauth / -token below). The
-# Authentik was removed on 2026-11-12 (owner "kill authentik"); its middleware, routers and service are gone.
+# Auth (since 2026-11-30, TASK-293): oauth2-proxy signs in at Logto (https://login.mitechconsult.com/oidc,
+# app "Propria Portal") and sets one cookie on .int.mitechconsult.com valid for every host (middlewares
+# oauth2-forwardauth / -token below). Upstreams use tailnet MagicDNS names, never raw IPs.
+# Byline amendment: Claude Code . Opus 5.5 . 2026-11-30 (Logto, MagicDNS upstreams, dead hosts removed)
 #
 # workbench-public-fixed below intentionally overrides (by higher priority)
 # the existing broken docker-label router "workbench@docker", whose
@@ -28,26 +27,24 @@
 
 http:
   middlewares:
-    # Keycloak cutover (2026-11-11). oauth2-proxy (Coolify app oauth2-proxy on ovh-app, Probata
-    # deploy/oauth2-proxy.yaml, tailnet 100.72.169.40:9078) signs in at Keycloak realm `propria`
-    # (https://id.int.mitechconsult.com) with client `propria-portal`; one session cookie on
-    # .int.mitechconsult.com covers every host. No session: browsers get a 302 to Keycloak, JSON/XHR
-    # requests a 401. With a session it answers 202 and the headers below, which Traefik copies onto
-    # the request after deleting any client-sent copy of each. X-Auth-Request-User is the Keycloak `sub`.
+    # oauth2-proxy (Coolify app oauth2-proxy on ovh-app, Probata deploy/oauth2-proxy.yaml, tailnet port 9078)
+    # signs in at Logto; one session cookie on .int.mitechconsult.com covers every host. No session: browsers
+    # get a 302 to Logto, JSON/XHR requests a 401. With a session it answers 202 and the headers below, which
+    # Traefik copies onto the request after deleting any client-sent copy of each. X-Auth-Request-User is the Logto `sub`.
     oauth2-forwardauth:
       forwardAuth:
-        address: "http://100.72.169.40:9078/"
+        address: "http://ovh-app.tilapia-skilift.ts.net:9078/"
         trustForwardHeader: true
         authResponseHeaders:
           - X-Auth-Request-User
           - X-Auth-Request-Email
           - X-Auth-Request-Preferred-Username
           - X-Auth-Request-Groups
-    # Same, plus the signed-in user's Keycloak access token, for the one backend that verifies a JWT
+    # Same, plus the signed-in user's Logto access token, for the one backend that verifies a JWT
     # itself (Advocatio's BFF forwards it to legal-api). Other backends never receive the token.
     oauth2-forwardauth-token:
       forwardAuth:
-        address: "http://100.72.169.40:9078/"
+        address: "http://ovh-app.tilapia-skilift.ts.net:9078/"
         trustForwardHeader: true
         authResponseHeaders:
           - X-Auth-Request-User
@@ -99,7 +96,7 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # oauth2-proxy's own paths (sign-in callback, sign-out) on the host its Keycloak client redirects to.
+    # oauth2-proxy's own paths (sign-in callback, sign-out) on the host its Logto client redirects to.
     oauth2-proxy-paths:
       rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/oauth2/`)"
       entryPoints: ["https"]
@@ -168,13 +165,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    neo4j-public:
-      rule: "Host(`neo4j.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: neo4j-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
-      tls:
-        certResolver: letsencrypt
 
     filestash-public:
       rule: "Host(`filestash.int.mitechconsult.com`)"
@@ -238,13 +228,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    portkey-public:
-      rule: "Host(`portkey.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: portkey-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
-      tls:
-        certResolver: letsencrypt
 
     llmprobe-public:
       rule: "Host(`llmprobe.int.mitechconsult.com`)"
@@ -262,13 +245,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    infisical-public:
-      rule: "Host(`infisical.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: infisical-svc
-      middlewares: ["tailnet-only@file", "strip-legacy-identity", "oauth2-forwardauth"]
-      tls:
-        certResolver: letsencrypt
 
     databasement-public:
       rule: "Host(`databasement.int.mitechconsult.com`)"
@@ -319,104 +295,88 @@ http:
     oauth2-proxy-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:9078"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:9078"
     homepage-public-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:3012"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3012"
     portal-editor-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:9077"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:9077"
     progress-board-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:3020"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3020"
     # The Workbench's tailnet-bound door (Probata deploy/workbench.yaml). Docker masquerades
     # this hop to 10.201.8.1, the declared gateway of workbench-publish, which is the
     # Workbench's exact trusted proxy (TRAEFIK_PROXY_CIDR=10.201.8.1/32). 2026-09-27.
     workbench-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:9071"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:9071"
     legal-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:3011"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3011"
     metabase-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:9074"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:9074"
     attu-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:3001"
-    neo4j-svc:
-      loadBalancer:
-        servers:
-          - url: "http://100.91.190.107:7474"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:3001"
     filestash-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:3023"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3023"
     openlist-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:5244"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:5244"
     fileflows-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:9076"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:9076"
     family-court-console-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:9077"
-    n8n-svc:
-      loadBalancer:
-        servers:
-          - url: "http://100.91.190.107:5678"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:9077"
     temporal-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:8233"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:8233"
     contextforge-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:4444"
-    portkey-svc:
-      loadBalancer:
-        servers:
-          - url: "http://100.72.169.40:8787"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:4444"
     llmprobe-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:8031"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:8031"
     opencode-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:4096"
-    infisical-svc:
-      loadBalancer:
-        servers:
-          - url: "http://100.91.190.107:8880"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:4096"
     databasement-svc:
       loadBalancer:
         servers:
-          - url: "http://100.72.169.40:3022"
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3022"
     devbox-kasm-svc:
       loadBalancer:
         serversTransport: kasm-selfsigned
         servers:
-          - url: "https://100.91.190.107:6901"
+          - url: "https://ovh-files.tilapia-skilift.ts.net:6901"
     kasm-workspaces-svc:
       loadBalancer:
         serversTransport: kasm-selfsigned
         servers:
-          - url: "https://100.91.190.107:8443"
+          - url: "https://ovh-files.tilapia-skilift.ts.net:8443"
     librechat-svc:
       loadBalancer:
         servers:
-          - url: "http://100.91.190.107:3080"
+          - url: "http://ovh-files.tilapia-skilift.ts.net:3080"
 
   serversTransports:
     # Kasm (KasmVNC) presents a self-signed certificate on 6901; verification is skipped for that

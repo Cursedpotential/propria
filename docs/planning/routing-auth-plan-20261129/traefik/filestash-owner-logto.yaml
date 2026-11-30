@@ -40,5 +40,5 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: http://100.72.169.40:3023
+          - url: http://ovh-app.tilapia-skilift.ts.net:3023
 

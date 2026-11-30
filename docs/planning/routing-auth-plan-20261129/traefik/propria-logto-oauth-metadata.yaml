@@ -4,6 +4,8 @@
 # is rewritten to Logto's existing OIDC discovery document, which is a superset.
 # Live copy: ovh-app /data/coolify/proxy/dynamic/propria-logto-oauth-metadata.yaml
 # (Traefik file provider, watched; no restart). Remove that file to roll back.
+# Upstream `logto` is the Logto compose service name (a Docker alias on the Logto network, which
+# coolify-proxy joins), never the UUID container name (owner 2026-11-30 05:02).
 http:
   routers:
     propria-logto-oauth-metadata:
@@ -29,4 +31,4 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: http://logto-otj5marmhwyfgwls7rnwq7n7:3001
+          - url: http://logto:3001
