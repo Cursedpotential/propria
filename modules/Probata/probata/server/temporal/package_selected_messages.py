@@ -599,7 +599,7 @@ FOR $row IN $rows {
     } ELSE { $row.document };
     LET $box = IF $row.kind = 'mms' { $native.msg_box } ELSE { $native.type };
     LET $body = IF $row.kind = 'mms' {
-      array::join($native.parts.filter(|$part| $part.ct = 'text/plain').map(|$part| $part.text ?? ''), '\\n')
+      array::join(($native.parts ?? []).filter(|$part| $part.ct = 'text/plain').map(|$part| $part.text ?? ''), '\\n')
     } ELSE { $native.body ?? '' };
     -- The body/time match key is for comparison. Publication uses the exact native hash.
     LET $match_key = [$row.kind, $native.address ?? '', fn::sbr_direction($box), $native.date ?? '', crypto::sha256($body)];

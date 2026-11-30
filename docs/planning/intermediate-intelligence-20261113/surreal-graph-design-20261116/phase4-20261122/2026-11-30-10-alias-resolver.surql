@@ -131,7 +131,7 @@ DEFINE FUNCTION OVERWRITE fn::refresh_names($rows: array<record>) -> int {
     LET $r = SELECT sender, recipients, holder, occurred_at FROM ONLY $row;
     IF $r != NONE {
       LET $s = fn::alias_display($r.sender, $r.occurred_at);
-      LET $to = $r.recipients.map(|$i| fn::alias_display($i, $r.occurred_at));
+      LET $to = ($r.recipients ?? []).map(|$i| fn::alias_display($i, $r.occurred_at)) ?? [];
       UPDATE $row SET sender_person = $s.person, sender_name = $s.name,
         recipient_person = array::distinct($to.filter(|$d| $d.person != NONE).map(|$d| $d.person)),
         recipient_name = array::join($to.map(|$d| $d.name ?? ''), ', ') RETURN NONE;
