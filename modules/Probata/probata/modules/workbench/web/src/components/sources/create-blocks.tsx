@@ -15,15 +15,15 @@ import { RescanCandidates } from "./detect";
 /** A package block Matt is building from rows he selected: the items, his package and folder name, his package type. */
 export interface PackageDraft { key: string; items: SelectedItem[]; label: string; package_format: string }
 
-/** Region C: create a container, or add to one, with one package block per selected item set or candidate, in the block
- * template from `/proposals`. First the container block (a new container and its name, or an existing container from one
+/** Region C: create a cell, or add to one, with one package block per selected item set or candidate, in the block
+ * template from `/proposals`. First the cell block (a new cell and its name, or an existing cell from one
  * dropdown), the package blocks from Search and Browse (`drafts`: each with its name, its package type and the files it
  * holds, dependents included, from `POST /selections/expand`), and the candidates Matt adds; Create records one block
  * proposal (`POST /proposals/blocks`). The proposal then shows in the same template as `/proposals`: each package with its
  * files, a checkbox each, names and types editable, and Approve (one approval, `POST /proposals/{id}/approve`, Matt's
  * identity only). The two hard rules (never split a file; keep dependent files together) are checked by the template and
  * again by the server. Nothing is adopted until Approve, and nothing moves.
- * Inputs: `target` (empty for a new container) and `onTarget`, the region's one container selector; `drafts`, `onDrafts`,
+ * Inputs: `target` (empty for a new cell) and `onTarget`, the region's one cell selector; `drafts`, `onDrafts`,
  * `openKey` and `onOpen`, the package blocks the data rows add to. Effects: read-only expansions while building; at Create,
  * membership proposal and head reads and one proposal write; then Approve or Reject.
  */
@@ -48,11 +48,11 @@ export function CreateBlocks({ target, onTarget, drafts, onDrafts, openKey, onOp
   });
   const containers = listing.data?.containers ?? [];
   const blocks = picked.size + drafts.length;
-  // A new container needs its name, unless a candidate's naming template can suggest one.
+  // A new cell needs its name, unless a candidate's naming template can suggest one.
   const canCreate = !busy && (target ? blocks > 0 : !!name.trim() || picked.size > 0) && drafts.every((d) => d.items.length > 0);
   const change = (key: string, next: Partial<PackageDraft>) => onDrafts(drafts.map((d) => (d.key === key ? { ...d, ...next } : d)));
 
-  /** Record the block proposal: the container block first, then the selected-item blocks, then one block per candidate. */
+  /** Record the block proposal: the cell block first, then the selected-item blocks, then one block per candidate. */
   const create = async () => {
     setBusy(true); setError("");
     try {
@@ -84,8 +84,8 @@ export function CreateBlocks({ target, onTarget, drafts, onDrafts, openKey, onOp
   }
   return <div className="src-create">
     <div className="src-create__container">
-      <label>Container<select value={target} onChange={(event) => onTarget(event.target.value)}>
-        <option value="">New container</option>
+      <label>Cell<select value={target} onChange={(event) => onTarget(event.target.value)}>
+        <option value="">New cell</option>
         {containers.map((c) => <option key={c.container_id} value={c.container_id}>{c.label || c.container_id}</option>)}
       </select></label>
       {!target && <label>Name<input value={name} maxLength={512} onChange={(event) => setName(event.target.value)} /></label>}
@@ -152,7 +152,7 @@ function DraftBlock({ draft, index, open, onOpen, onChange, onRemove }: {
 }
 
 /** The paged candidate list with a checkbox per row that adds or removes a package block. Candidates already adopted into a
- * container cannot be added again. */
+ * cell cannot be added again. */
 function CandidateListPicker({ enabled, picked, onPick }: {
   enabled: boolean; picked: Map<string, StudioCandidateSummary>; onPick: (next: Map<string, StudioCandidateSummary>) => void;
 }) {

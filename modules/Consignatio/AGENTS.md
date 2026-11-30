@@ -2,7 +2,7 @@
 
 Read the [root guide](../../AGENTS.md) and [shared specification index](../../docs/specifications/00_START_HERE.md) for relevant PRP-002/003/004 requirements. Read the [source-management specification](docs/specifications/source-management.md) for Holdings, Studio, retained Intake and downstream ownership.
 
-- [Container Studio guide](ContainerStudio/AGENTS.md) — candidate detection, preview, membership, adoption, placement.
+- [Cell Studio guide](ContainerStudio/AGENTS.md) — candidate detection, preview, membership, adoption, placement.
 - [Intake guide](Intake/AGENTS.md) — retained reader, processing, native source and workspace interfaces.
 - [Ownership reconciliation plan](docs/planning/ownership-reconciliation.md) — only when resolving module boundaries or retiring obsolete references.
 

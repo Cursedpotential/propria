@@ -29,7 +29,7 @@ function candidateTitle(candidate: HeldCandidate): string {
 }
 
 /** Review one exact held batch with package-owned recovery and explicit keep/relevance choices.
- * Inputs: actual batch pins and container. Output: candidates, frozen decisions and publication readback.
+ * Inputs: actual batch pins and cell. Output: candidates, frozen decisions and publication readback.
  * Effects: existing GETs and owner-triggered POSTs only; use in Processing, never as an automatic approver.
  */
 export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatchReference; container: string }) {

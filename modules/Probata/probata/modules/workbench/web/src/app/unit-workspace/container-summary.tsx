@@ -1,6 +1,6 @@
-/** The Sources card bound to Container Studio. Top: the B2 data with its search. Below it: the containers a person created (it says
- * plainly when there are none) and the place to create one. With `container=<id>` in the URL it shows that container's packages and
- * file count instead. A container exists only when a person creates it; detector output is a candidate and has no display here yet.
+/** The Sources card bound to Cell Studio. Top: the B2 data with its search. Below it: the cells a person created (it says
+ * plainly when there are none) and the place to create one. With `container=<id>` in the URL it shows that cell's packages and
+ * file count instead. A cell exists only when a person creates it; detector output is a candidate and has no display here yet.
  * Every value comes from `/api/studio/api/*`. The other cards are not bound to containers here; each says so itself (`NOT_WIRED` in
  * workspace-summary.tsx).
  * Byline: Claude Code · Opus 5.5 · 2026-11-09; cut down to the Sources card (chunk F1), Claude Code · Fable 5.2 · 2026-11-09;
@@ -32,7 +32,7 @@ function thumbKind(pkg: StudioPackage): "image" | "json" | "file" | "device" {
   return "file";
 }
 
-/** Link that binds the Workspace to one container (or clears the binding), keeping every other pin in the URL. */
+/** Link that binds the Workspace to one cell (or clears the binding), keeping every other pin in the URL. */
 function containerHref(params: URLSearchParams, id: string | null): string {
   return intakeWorkspaceHref(params, { [CONTAINER_PARAM]: id, view: null }, "/workspace");
 }
@@ -44,14 +44,14 @@ function sourcesContainersHref(params: URLSearchParams, id?: string): string {
 
 type Listing = UseQueryResult<{ containers: StudioListedContainer[] }>;
 
-/** The created containers, newest first, each row binding the Workspace to that container; or the plain statement that there are none. */
+/** The created cells, newest first, each row binding the Workspace to that cell; or the plain statement that there are none. */
 function CreatedContainers({ listing, params }: { listing: Listing; params: URLSearchParams }) {
-  if (listing.isPending) return <SummaryState title="Reading containers…">Loading the containers you created from Container Studio.</SummaryState>;
-  if (listing.isError) return <SummaryState title="Container list unavailable" error>{studioErrorText(listing.error)}</SummaryState>;
+  if (listing.isPending) return <SummaryState title="Reading cells…">Loading the cells you created from Cell Studio.</SummaryState>;
+  if (listing.isError) return <SummaryState title="Cell list unavailable" error>{studioErrorText(listing.error)}</SummaryState>;
   const rows = [...listing.data.containers].sort((a: StudioListedContainer, b: StudioListedContainer) => (b.created_at || "").localeCompare(a.created_at || ""));
   return <>
     <div className="pw-source-title"><h3>{rows.length ? "Your containers" : "No containers created yet"}</h3></div>
-    {rows.length ? <ul className="pw-container-list" aria-label="Containers you created">
+    {rows.length ? <ul className="pw-container-list" aria-label="Cells you created">
       {rows.slice(0, LIST_ROWS).map(container => <li key={container.container_id}>
         <AppLink href={containerHref(params, container.container_id)} title={`${container.label || container.container_id} · ${container.container_id}`}>
           <Boxes size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -60,8 +60,8 @@ function CreatedContainers({ listing, params }: { listing: Listing; params: URLS
           <span className="pw-container-meta">{plural(container.counts.files, "file", "files")}</span>
         </AppLink>
       </li>)}
-    </ul> : <p className="pw-summary-description">A container exists only when you create one. Name one below.</p>}
-    {rows.length > LIST_ROWS && <AppLink className="pw-container-more" href={sourcesContainersHref(params)}>All {rows.length.toLocaleString()} containers in Sources</AppLink>}
+    </ul> : <p className="pw-summary-description">A cell exists only when you create one. Name one below.</p>}
+    {rows.length > LIST_ROWS && <AppLink className="pw-container-more" href={sourcesContainersHref(params)}>All {rows.length.toLocaleString()} cells in Sources</AppLink>}
   </>;
 }
 
@@ -74,22 +74,22 @@ function SourcesHome({ params }: { params: URLSearchParams }) {
     <B2Search />
     <CreatedContainers listing={listing} params={params} />
     <CreateContainer />
-    {containers && <StatStrip label="Container inventory" cells={[
-      { icon: Boxes, value: count(containers.length), label: "Containers" },
+    {containers && <StatStrip label="Cell inventory" cells={[
+      { icon: Boxes, value: count(containers.length), label: "Cells" },
       { icon: FileText, value: count(totalFiles(containers)), label: "Files" },
     ]} />}
   </div>;
 }
 
-/** Read the bound container once; every card shares the cached view. Renders loading and error states itself. */
+/** Read the bound cell once; every card shares the cached view. Renders loading and error states itself. */
 function WithContainer({ id, children }: { id: string; children: (view: StudioContainerView) => ReactNode }) {
   const view = useStudioContainerView(id);
-  if (view.isPending) return <SummaryState title="Reading container…">Loading {shortId(id, 8)} from Container Studio.</SummaryState>;
-  if (view.isError) return <SummaryState title="Container unavailable" error>{studioErrorText(view.error)}</SummaryState>;
+  if (view.isPending) return <SummaryState title="Reading cell…">Loading {shortId(id, 8)} from Cell Studio.</SummaryState>;
+  if (view.isError) return <SummaryState title="Cell unavailable" error>{studioErrorText(view.error)}</SummaryState>;
   return <>{children(view.data)}</>;
 }
 
-/** Sources card for the bound container: its name, its packages as previews, and the package/file/finding strip. */
+/** Sources card for the bound cell: its name, its packages as previews, and the package/file/finding strip. */
 function ContainerSources({ view, params }: { view: StudioContainerView; params: URLSearchParams }) {
   const { container, packages, findings } = view;
   const files = container.member_count ?? packages.reduce((sum, pkg) => sum + (pkg.member_count || 0), 0);
@@ -98,10 +98,10 @@ function ContainerSources({ view, params }: { view: StudioContainerView; params:
     <div className="pw-source-title"><h3 title={container.unit_id}>{containerLabel(container)}</h3>{container.provider && <Pill>{container.provider.toUpperCase()}</Pill>}</div>
     <p className="pw-summary-description pw-clamp-2">
       {packages.length ? <>{plural(packages.length, "package", "packages")} holding {count(files)} files{completeness ? `; ${readable(completeness).toLowerCase()}` : ""}.</> : "No packages yet."}{" "}
-      <AppLink href={sourcesContainersHref(params, container.unit_id)}>Open in Sources</AppLink> · <AppLink href={containerHref(params, null)}>All containers</AppLink>
+      <AppLink href={sourcesContainersHref(params, container.unit_id)}>Open in Sources</AppLink> · <AppLink href={containerHref(params, null)}>All cells</AppLink>
     </p>
     <Thumbnails items={packages.slice(0, 4).map(pkg => ({ name: packageLabel(pkg), kind: thumbKind(pkg) }))} />
-    <StatStrip label="Container contents" cells={[
+    <StatStrip label="Cell contents" cells={[
       { icon: Layers3, value: packages.length.toLocaleString(), label: "Packages" },
       { icon: FileText, value: count(files), label: "Files" },
       { icon: TriangleAlert, value: findings.length.toLocaleString(), label: "Findings" },
@@ -109,9 +109,9 @@ function ContainerSources({ view, params }: { view: StudioContainerView; params:
   </div>;
 }
 
-/** The Sources card body bound to Container Studio.
- * Inputs: the bound container id (empty = nothing selected) and the URL. Output: the B2 search, the created containers and the create
- * form, or the bound container's packages and files. Effects: the reads above, and one write when a container is created.
+/** The Sources card body bound to Cell Studio.
+ * Inputs: the bound cell id (empty = nothing selected) and the URL. Output: the B2 search, the created cells and the create
+ * form, or the bound cell's packages and files. Effects: the reads above, and one write when a cell is created.
  */
 export function ContainerSummary({ containerId, params }: { containerId: string; params: URLSearchParams }) {
   if (!containerId) return <SourcesHome params={params} />;

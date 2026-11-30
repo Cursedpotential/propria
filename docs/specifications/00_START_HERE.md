@@ -18,7 +18,7 @@ Read only the applicable specification(s), then the owning module's AGENTS.md an
 
 | Scope | Actual module entry point | Module documentation |
 |---|---|---|
-| Container Studio, Vault, Intake | [Consignatio](../../modules/Consignatio/AGENTS.md), [Intake](../../modules/Consignatio/Intake/AGENTS.md) | [Consignatio docs](../../modules/Consignatio/docs/), [Intake docs](../../modules/Consignatio/Intake/docs/) |
+| Cell Studio, Vault, Intake | [Consignatio](../../modules/Consignatio/AGENTS.md), [Intake](../../modules/Consignatio/Intake/AGENTS.md) | [Consignatio docs](../../modules/Consignatio/docs/), [Intake docs](../../modules/Consignatio/Intake/docs/) |
 | Probata processing, Brain, Analysis, Workbench | [Probata](../../modules/Probata/probata/AGENTS.md) | [Probata docs index](../../modules/Probata/probata/docs/INDEX.md) |
 | Geo | [Vestigia](../../modules/vestigia-geodata_processor/AGENTS.md), [Geo implementation](../../modules/vestigia-geodata_processor/vestigia/AGENTS.md) | [Geo docs](../../modules/vestigia-geodata_processor/vestigia/docs/) |
 | Advocatio | [Legal-desktop](../../modules/Legal-desktop/AGENTS.md) | [Legal docs](../../modules/Legal-desktop/docs/) |

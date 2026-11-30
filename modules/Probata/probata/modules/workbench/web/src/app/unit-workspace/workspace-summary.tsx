@@ -36,7 +36,7 @@ export interface WorkspaceSummaryProps {
   params: URLSearchParams;
   knowledgeView: "proposed" | "completed";
   onKnowledgeView: (view: "proposed" | "completed") => void;
-  /** Container Studio route id of the selected container; empty unless a container, and no narrower source, is selected. */
+  /** Cell Studio route id of the selected cell; empty unless a cell, and no narrower source, is selected. */
   containerId: string;
 }
 
@@ -155,7 +155,7 @@ function SourcesSummary({ source, selection, raw, handle, params }: WorkspaceSum
   const selected = !!(selection || raw || handle || params.get("context_unit") || params.get("unit"));
   const name = raw?.key.split("/").at(-1) || (source ? sourceTitle(source) : selected ? "Selected package" : "No source selected");
   const kind = source?.source.source_kind;
-  const description = !selected ? "Find files in the vault and organize container or package membership before processing."
+  const description = !selected ? "Find files in the vault and organize cell or package membership before processing."
     : source ? `${readableLabel(kind!)}${nativeValue(source, ["platform", "provider", "export_platform"]) ? ` from ${nativeValue(source, ["platform", "provider", "export_platform"])}` : ""}. Catalog membership ${readableLabel(source.catalog.membership_state).toLowerCase()}; metadata ${readableLabel(source.catalog.metadata_state).toLowerCase()}.`
     : raw ? "Original message backup read from its exact pinned version." : "Source selection is retained while you inspect its contents and processing.";
   return <div className="pw-summary pw-summary--sources">
@@ -163,7 +163,7 @@ function SourcesSummary({ source, selection, raw, handle, params }: WorkspaceSum
     <p className="pw-summary-description pw-clamp-2">{description}</p>
     <Thumbnails items={selected && name !== "Selected package" ? [{ name, kind: fileKind(name) }] : []} />
     <StatStrip label="Current source inventory" cells={[
-      { icon: Boxes, value: count(counts.containers), label: "Containers" },
+      { icon: Boxes, value: count(counts.containers), label: "Cells" },
       { icon: Layers3, value: count(counts.files), label: "Files" },
       { icon: HardDrive, value: raw ? bytes(raw.byte_length) : source ? readableLabel(kind!) : DASH, label: raw ? "Original size" : "Source type" },
     ]} />
@@ -257,7 +257,7 @@ function KnowledgeSummary({ handle, selection, knowledgeView, onKnowledgeView }:
 }
 
 /** Geo Data card: the loaded export's points, paths and visits, its Eastern date range and enrichment, read from
- * /api/geo (Vestigia's analysis/geo database). Not bound to the selected container: location exports are loaded on
+ * /api/geo (Vestigia's analysis/geo database). Not bound to the selected cell: location exports are loaded on
  * their own. Claude Code · Opus 5.5 · 2026-11-10. */
 function GeoSummary() {
   const sources = useGeoSources();
@@ -324,7 +324,7 @@ function NativeSummary(props: WorkspaceSummaryProps) {
     <div className="pw-source-title"><h3>ChatGPT context</h3><Pill>AI CONVERSATION</Pill></div>
     <p className="pw-summary-description pw-clamp-2">Native export {pin.memberId} of package {shortId(pin.unitId, 8)}; generation {shortId(pin.generationId, 8)}.</p>
     <Thumbnails items={[{ name: `${pin.memberId}.json`, kind: "json" }]} />
-    <StatStrip label="Current source inventory" cells={[{ icon: Boxes, value: count(counts.containers), label: "Containers" }, { icon: Layers3, value: count(counts.files), label: "Files" }, { icon: HardDrive, value: "AI conversation", label: "Source type" }]} />
+    <StatStrip label="Current source inventory" cells={[{ icon: Boxes, value: count(counts.containers), label: "Cells" }, { icon: Layers3, value: count(counts.files), label: "Files" }, { icon: HardDrive, value: "AI conversation", label: "Source type" }]} />
   </div>;
   if (section === "metadata") return <div className="pw-summary"><SummaryFields fields={[["Source Type", "AI conversation", FileJson], ["Reader", "ChatGPT context"], ["Member", pin.memberId], ["Generation", shortId(pin.generationId, 12)], ["Metadata", DASH], ["Unresolved", DASH]]} /></div>;
   if (section === "provenance") return <div className="pw-summary">
@@ -352,16 +352,16 @@ function NativeSummary(props: WorkspaceSummaryProps) {
 }
 
 /** What each card that is not bound to containers waits on, in plain words. No numbers, charts or sample rows stand in for it.
- * Sources is absent: it reads Container Studio. Chunk F1, Claude Code · Fable 5.2 · 2026-11-09.
+ * Sources is absent: it reads Cell Studio. Chunk F1, Claude Code · Fable 5.2 · 2026-11-09.
  */
 export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
-  metadata: "This card does not read containers yet. A container's fields will show here once it is bound to Container Studio.",
-  provenance: "This card does not read containers yet. Where a container's files came from will show here once it is bound to Container Studio.",
-  viewer: "Messages wait on the work step that reads and parses a container. Nothing has been parsed, so no messages are shown.",
-  context: "AI conversations wait on the work step that reads and parses a container. Nothing has been parsed, so none are shown.",
+  metadata: "This card does not read cells yet. A cell's fields will show here once it is bound to Cell Studio.",
+  provenance: "This card does not read cells yet. Where a cell's files came from will show here once it is bound to Cell Studio.",
+  viewer: "Messages wait on the work step that reads and parses a cell. Nothing has been parsed, so no messages are shown.",
+  context: "AI conversations wait on the work step that reads and parses a cell. Nothing has been parsed, so none are shown.",
   chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
-  graph: "People and relationships wait on the work step that reads and parses a container. No graph is shown.",
-  workflow: "This card does not read containers yet. Processing runs for a container will show here once it is wired.",
+  graph: "People and relationships wait on the work step that reads and parses a cell. No graph is shown.",
+  workflow: "This card does not read cells yet. Processing runs for a cell will show here once it is wired.",
   media: "No backend is chosen for audio and video yet. No recordings or transcripts are shown.",
 };
 /** Cards that can still read an older pinned catalog source (their existing bodies); they keep doing so. */
@@ -377,7 +377,7 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   if (native.kind === "selected" && ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)) return <NativeSummary {...props} />;
   if (selection && sourceError && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Source unavailable" error>{sourceError.message}</SummaryState>;
   if (selection && sourcePending && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Reading selected source…">The source identity and revision are retained while metadata loads.</SummaryState>;
-  /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
+  /* Sources is bound to Cell Studio: the cell listing, or the selected cell's packages and files. */
   const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
   if (section === "viewer" && !props.containerId && !legacySource && !props.params.has("raw_message_source")) {

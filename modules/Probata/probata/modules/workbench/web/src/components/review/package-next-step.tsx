@@ -1,5 +1,5 @@
 /** The next step for one package: one sentence and one button. Shown on its own page (`/package/<id>`) and, with `inline`,
- * on each package row of a container on Sources, so the row says where the package is without a second screen.
+ * on each package row of a cell on Sources, so the row says where the package is without a second screen.
  * Inputs: the package ID; `containerId` and `inline` from a row. With `inline` the run address is kept in the row, not the
  * URL, and no page title is drawn. Effects: reads, plus the one action on screen. Moved from app/package/page.tsx 2026-11-24.
  */
@@ -77,7 +77,7 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
     enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"), retry: false, refetchInterval: 10_000 });
   const summaries = usePackageSmsSummaries(packageId);
   const isMessages = (summaries.data?.length ?? 0) > 0;
-  const containerName = view.data ? containerLabel(view.data.container) : "its container";
+  const containerName = view.data ? containerLabel(view.data.container) : "its cell";
   const setWorkflow = (id: string) => { if (inline) { setRowWorkflow(id); return; } const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); };
 
   const add = useMutation({
@@ -126,7 +126,7 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
       <p className="pk-sentence">This package is ready to add to {containerName}.</p>
       {isMessages && summaries.data!.map(item => <SmsLine key={item.path} item={item} />)}
       {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
-      <div><button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Add to container"}</button></div>
+      <div><button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Add to cell"}</button></div>
       {isMessages && <details className="pk-peek" onToggle={event => setShowSmsPreview(event.currentTarget.open)}>
         <summary>Preview messages</summary>
         {showSmsPreview && summaries.data!.map(item => <SmsFirstPage key={item.path} item={item} />)}

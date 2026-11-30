@@ -7,8 +7,8 @@ import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import { studioApi, studioKeys } from "@/lib/studio-client";
 import { listedContainerRow } from "@/components/studio/studio-adapter";
 
-/** Containers: every container Matt created, from the listing contract (`GET /listing/containers`) with its package and file
- * counts, in the ported Dremio listing, newest first. Opening a row opens the container in place. Plan step 1 (Claude Code ·
+/** Cells: every cell Matt created, from the listing contract (`GET /listing/containers`) with its package and file
+ * counts, in the ported Dremio listing, newest first. Opening a row opens the cell in place. Plan step 1 (Claude Code ·
  * Opus 5.5 · 2026-11-21): the counts come with the listing; the 81 MB all-candidates read is gone.
  */
 export function ContainersListing({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
@@ -27,7 +27,7 @@ export function ContainersListing({ onOpenContainer }: { onOpenContainer: (id: s
   const title = (
     <div className="flex items-center gap-1 min-w-0">
       <PureEntityIcon entityType="HOME" style={{ width: 24, height: 24 }} />
-      <BreadCrumbs fullPath={["Containers"]} />
+      <BreadCrumbs fullPath={["Cells"]} />
     </div>
   );
   return (
@@ -40,8 +40,8 @@ export function ContainersListing({ onOpenContainer }: { onOpenContainer: (id: s
         onRetry={() => void listing.refetch()}
         onFilter={setFilter}
         onOpen={(node) => onOpenContainer(String(node.meta?.containerId ?? ""))}
-        typeOf={() => "Container"}
-        emptyTitle={filter ? "No matching containers." : "No containers."}
+        typeOf={() => "Cell"}
+        emptyTitle={filter ? "No matching cells." : "No cells."}
       />
     </div>
   );

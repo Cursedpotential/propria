@@ -1,9 +1,9 @@
 /** The one template every proposal is shown with: its blocks, top to bottom (owner, 2026-11-16 00:22, C1: "Just add
  * more blocks to it. Do it block based ... if you got two packages, we'll show both packages. Just add another
  * another block."; 00:02: the approval page "needs to be a template itself. You shouldn't have to make it every time").
- * Blocks: the container (a new one, with its name, or an existing one), one block per package (its name, its files
+ * Blocks: the cell (a new one, with its name, or an existing one), one block per package (its name, its files
  * with a checkbox each and where they land, and a preview), and for older edit/move proposals a change block.
- * Reads: each package's candidate, its current fingerprint, the container head, and file previews. Writes: none; the
+ * Reads: each package's candidate, its current fingerprint, the cell head, and file previews. Writes: none; the
  * names Matt types and what he unticks go up through `onEdits`, and Approve sends them.
  * Reshaping (owner 2026-11-16 02:05): detector output is only candidates. Matt may untick files, move files into a
  * New package (a split), move whole packages into one (a merge, the whole export), or add every file under a folder
@@ -144,8 +144,8 @@ function TemplateGaps({ gaps }: { gaps: readonly string[] | undefined }) {
   return <Fields rows={[["Missing", gaps.join(", ")]]} />;
 }
 
-/** One block of a rename proposal: the container or adopted package, its current name and the new one (editable
- * while open). Only the container's name and the package's folder change; every file keeps its own name.
+/** One block of a rename proposal: the cell or adopted package, its current name and the new one (editable
+ * while open). Only the cell's name and the package's folder change; every file keeps its own name.
  * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
 function RenameBlockCard({ block, editable, value, onChange }: {
   block: RenameBlock; editable: boolean; value: string | undefined; onChange: (value: string) => void;
@@ -160,10 +160,10 @@ function RenameBlockCard({ block, editable, value, onChange }: {
   });
   if (block.target === "container")
     return (
-      <section className="pp-card pp-block" aria-label="Rename container">
-        <ContainerCard id={block.container_id} title="Container" expectedRevision={block.expected_membership_revision ?? undefined} />
+      <section className="pp-card pp-block" aria-label="Rename cell">
+        <ContainerCard id={block.container_id} title="Cell" expectedRevision={block.expected_membership_revision ?? undefined} />
         {block.label !== null && block.label !== undefined && (
-          <NameField id="pp-rename-container" label="New container name" value={value ?? block.label} editable={editable}
+          <NameField id="pp-rename-container" label="New cell name" value={value ?? block.label} editable={editable}
             kind="container" onChange={onChange} />
         )}
       </section>
@@ -189,11 +189,11 @@ function ContainerBlockCard({ block, editable, value, onChange }: {
     retry: false,
   });
   if (block.mode === "existing")
-    return <ContainerCard id={block.container_id ?? ""} title="Into this container" expectedRevision={block.expected_membership_revision ?? undefined} />;
+    return <ContainerCard id={block.container_id ?? ""} title="Into this cell" expectedRevision={block.expected_membership_revision ?? undefined} />;
   return (
-    <section className="pp-card pp-block" aria-label="New container">
-      <h3>New container</h3>
-      <NameField id="pp-container-name" label="Container name" value={value ?? block.label ?? ""} editable={editable}
+    <section className="pp-card pp-block" aria-label="New cell">
+      <h3>New cell</h3>
+      <NameField id="pp-container-name" label="Cell name" value={value ?? block.label ?? ""} editable={editable}
         kind="container" onChange={onChange} />
       <TemplateGaps gaps={block.name_suggestion?.gaps} />
       {basis && (
@@ -288,7 +288,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
       <PackageTypeField id={`pp-package-type-${index}`} value={edit.package_format ?? block.package_format ?? block.sniffed_format ?? ""}
         editable={nameEditable && adopting} onChange={(value) => onChange({ ...edit, package_format: value })} />
       {candidate.isError && <ReadError what={`package ${id}`} error={candidate.error} />}
-      {c?.adopted_into && <p className="pp-warn">Already adopted into container {c.adopted_into}.</p>}
+      {c?.adopted_into && <p className="pp-warn">Already adopted into cell {c.adopted_into}.</p>}
       {current.data && current.data.proposal_revision !== block.proposal_revision && (
         <p className="pp-warn" role="status">
           This package changed after it was proposed (fingerprint now <code>{current.data.proposal_revision}</code>). Approving is
@@ -334,7 +334,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
                 <div className="pp-adopt-text">
                   <strong>{file.source_path ?? file.source_uri ?? key}</strong>
                   <small className="pp-lands-at">
-                    {ticked ? <>Lands at: {containerLabel || "(new container)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
+                    {ticked ? <>Lands at: {containerLabel || "(new cell)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
                   </small>
                   {composes.length > 0 && file.member_id && (
                     <select aria-label={`Move ${file.source_path ?? key} to a new package`} value=""
@@ -345,7 +345,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
                   )}
                   {ticked && file.collisions.map((other, i) => (
                     <small key={i} className="pp-error" role="alert">
-                      {other.source_path ?? other.source_uri} ({other.package_id}{other.already_in_container ? ", already in the container" : ""}) would
+                      {other.source_path ?? other.source_uri} ({other.package_id}{other.already_in_container ? ", already in the cell" : ""}) would
                       land at the same path; placement refuses it until one is renamed.
                     </small>
                   ))}
@@ -457,7 +457,7 @@ function SelectionBlockCard({ proposalId, block, index, containerLabel, editable
                   <strong>{file.source_path ?? key}</strong>
                   {file.dependent && <small className="pp-note">Dependent</small>}
                   <small className="pp-lands-at">
-                    {ticked ? <>Lands at: {containerLabel || "(new container)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
+                    {ticked ? <>Lands at: {containerLabel || "(new cell)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
                   </small>
                 </div>
               </li>
@@ -517,7 +517,7 @@ function ComposeBlockCard({ compose, index, containerLabel, files, allFiles, onN
               <div className="pp-adopt-text">
                 <strong>{file.source_path ?? file.source_uri}</strong>
                 <small className="pp-lands-at">
-                  Lands at: {containerLabel || "(new container)"}/{composedPath(file.source_path ?? "", paths, compose.label || `new-package-${index + 1}`)}
+                  Lands at: {containerLabel || "(new cell)"}/{composedPath(file.source_path ?? "", paths, compose.label || `new-package-${index + 1}`)}
                 </small>
                 <button type="button" className="pp-cancel" onClick={() => onMove([file.member_id!], null)}>Put back</button>
               </div>

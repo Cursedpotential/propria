@@ -17,8 +17,8 @@ type RetainedContextProps = {
 };
 
 /** Mount package reviews independently from the retained-output reader's availability.
- * Inputs: selected container, section and view state. Output: existing card composition plus P1.
- * Effects: child reads and explicit owner actions; pick for container-bound workspace cards.
+ * Inputs: selected cell, section and view state. Output: existing card composition plus P1.
+ * Effects: child reads and explicit owner actions; pick for cell-bound workspace cards.
  */
 export function RetainedContainerContext(props: RetainedContextProps) {
   if (props.section === "workflow") return <PackageActivity containerId={props.containerId} params={props.params} expanded={props.expanded} />;
@@ -39,7 +39,7 @@ function RetainedContainerBody({ containerId, section, params, expanded = false 
     mutationFn: (conversation: RetainedConversation) => recoverConversationWorks(containerId, overview.data!.membership_revision, conversation),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
-  if (overview.isPending) return <SummaryState title="Reading retained context…">Loading the selected container’s processed packages.</SummaryState>;
+  if (overview.isPending) return <SummaryState title="Reading retained context…">Loading the selected cell’s processed packages.</SummaryState>;
   if (overview.isError) return <SummaryState title="Context unavailable" error>{overview.error.message}</SummaryState>;
   const data = overview.data;
   const generations = data.packages.flatMap(pkg => pkg.generations);

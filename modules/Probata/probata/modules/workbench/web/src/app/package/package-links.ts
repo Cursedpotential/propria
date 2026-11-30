@@ -5,7 +5,7 @@
 /* Matt, 2026-11-23 17:03-17:14 EST: "It's a preview. Just read the file"; approving a package IS the move; "Yes, that bar". */
 export const STEPS = [
   { id: "preview", name: "Preview" },
-  { id: "add", name: "Add to container" },
+  { id: "add", name: "Add to cell" },
   { id: "process", name: "Process" },
   { id: "review", name: "Review" },
   { id: "results", name: "Results" },

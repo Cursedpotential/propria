@@ -1,4 +1,4 @@
-/** Existing-container context projections and exact saved work publications from the Platform API. */
+/** Existing-cell context projections and exact saved work publications from the Platform API. */
 import type { ContextSelection } from "./context-reader-client";
 
 export interface RetainedConversation {
@@ -31,7 +31,7 @@ export async function readContainerContext(containerId: string, signal?: AbortSi
   const response = await fetch(`/api/intermediate/containers/${encodeURIComponent(containerId)}/overview`, { credentials: "same-origin", signal });
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Context read failed (${response.status})`);
-  if (data.contract !== "container-context-overview/v1" || data.container_id !== containerId) throw new Error("Context response does not match the selected container");
+  if (data.contract !== "container-context-overview/v1" || data.container_id !== containerId) throw new Error("Context response does not match the selected cell");
   return data;
 }
 

@@ -1,8 +1,8 @@
 /** One app frame: the Workspace's top bar, rail and right-side Agent Chat dock, shared by every desktop screen.
  * Matt, 2026-11-23 03:17 EST ("do the one app shell next"), review item 2A in docs/planning/workbench-review-20261122/REVIEW.md:
- * Search, Proposals and Processing used to open in their own shells and drop the selected container.
+ * Search, Proposals and Processing used to open in their own shells and drop the selected cell.
  * `WorkspaceFrame` wraps those screens; the Workspace page composes the same top bar, rail and dock itself because it keeps
- * its own card, focus and expanded-chat state. A selected container rides along in every rail link (`container=`).
+ * its own card, focus and expanded-chat state. A selected cell rides along in every rail link (`container=`).
  * Claude Code · Opus 5.5 · 2026-11-23.
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -23,7 +23,7 @@ import "./workspace.css";
 /** A place the rail can show as current: the overview, a Workspace section, or one of the framed screens. */
 export type RailPlace = WorkspaceSection | "overview" | "search" | "proposals";
 
-/** Link to a rail place, keeping the selected container. Inputs: place and optional container id. Output: an app href. */
+/** Link to a rail place, keeping the selected cell. Inputs: place and optional cell id. Output: an app href. */
 export function workspaceLink(place: RailPlace, container?: string): string {
   const params = new URLSearchParams();
   if (container) params.set("container", container);
@@ -95,7 +95,7 @@ export function ChatDock({ state, onOpen, onCollapse, onExpand, hostRef }: {
   </aside>;
 }
 
-/** Wrap a non-Workspace screen in the one app frame. `crumbs` is the breadcrumb after Workspace and the selected container. */
+/** Wrap a non-Workspace screen in the one app frame. `crumbs` is the breadcrumb after Workspace and the selected cell. */
 export function WorkspaceFrame({ current, crumbs, children, waiting = true }: { current: RailPlace; crumbs: ReactNode; children: ReactNode; waiting?: boolean }) {
   return <QueryClientProvider client={queryClient}><Frame current={current} crumbs={crumbs} waiting={waiting}>{children}</Frame></QueryClientProvider>;
 }
@@ -106,7 +106,7 @@ function Frame({ current, crumbs, children, waiting }: { current: RailPlace; cru
   const navigate = useAppNavigate();
   const container = selectedContainerId(params);
   const view = useStudioContainerView(container);
-  const containerName = !container ? "" : view.data ? containerLabel(view.data.container) : view.isError ? "Container unavailable" : "Reading container…";
+  const containerName = !container ? "" : view.data ? containerLabel(view.data.container) : view.isError ? "Cell unavailable" : "Reading cell…";
   const [navOpen, setNavOpen] = useState(false);
   const [dockOpen, setDockOpen] = useChatDockOpen();
   const [host, setHost] = useState<HTMLElement | null>(null);

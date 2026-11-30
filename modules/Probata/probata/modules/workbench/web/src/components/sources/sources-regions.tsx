@@ -36,8 +36,8 @@ export interface PackageActions {
   openName: string;
 }
 
-/** The Sources screen (plan §5): A the header, B the data (search or browse), C add to a container, D the containers,
- * E the open container. One surface and one layer; nothing above it changes when the card is expanded.
+/** The Sources screen (plan §5): A the header, B the data (search or browse), C add to a cell, D the cells,
+ * E the open cell. One surface and one layer; nothing above it changes when the card is expanded.
  * Inputs: URL state (`src_data`, `studio_root`, `studio_path`, `studio_file`, `studio_container`). Output: the screen.
  * Effects: the reads of each region; writes only through region C's own buttons. The package blocks Matt is building
  * (`drafts`) live here so a row in Search or Browse can start one or add to the open one.
@@ -76,13 +76,13 @@ export function SourcesScreen() {
       {mode === "search" ? <DataSearch actions={actions} /> : <DataBrowse actions={actions} />}
     </section>
     <section className="src-region" aria-labelledby="src-create-title">
-      <div className="src-region__bar"><h2 id="src-create-title">Create container</h2></div>
+      <div className="src-region__bar"><h2 id="src-create-title">Create cell</h2></div>
       <CreateBlocks target={target} onTarget={setTarget} drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
     </section>
-    <section className="src-region" aria-label="Containers">
+    <section className="src-region" aria-label="Cells">
       <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
     </section>
-    {containerId && <section className="src-region" aria-label="Container">
+    {containerId && <section className="src-region" aria-label="Cell">
       <ContainerDetail key={containerId} id={containerId} onClose={() => go({ [INTAKE_PARAMS.container]: null })}
         onAddPackages={() => { setTarget(containerId); toCreate(); }} />
     </section>}

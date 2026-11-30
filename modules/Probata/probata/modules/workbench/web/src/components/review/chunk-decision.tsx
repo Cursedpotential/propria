@@ -97,7 +97,7 @@ function ChunkReadback({ file, ids }: { file: PackageReviewFile; ids: string[] }
 }
 
 /** Review actual chunk-plan geometry and source turns through the retained RAGFlow list.
- * Inputs: selected container and compact/expanded mode. Output: package-owned P2 choices/readbacks.
+ * Inputs: selected cell and compact/expanded mode. Output: package-owned P2 choices/readbacks.
  * Effects: reads and explicit owner Send/Retry only; no chunk-text reconstruction, parser choice or workflow start.
  * Pick for Proposed Knowledge; Completed remains the existing reader.
  */

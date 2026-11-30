@@ -1,6 +1,6 @@
-/** Sources card, place to create a container: a name field and a Create button.
- * Inputs: the typed name. Output: a new empty container in the list above, or the server's own reason it could not be created.
- * Effects: one write on submit, `POST /api/studio/api/containers` (`membershipApi.create`): the container row and its first revision,
+/** Sources card, place to create a cell: a name field and a Create button.
+ * Inputs: the typed name. Output: a new empty cell in the list above, or the server's own reason it could not be created.
+ * Effects: one write on submit, `POST /api/studio/api/containers` (`membershipApi.create`): the cell row and its first revision,
  * a check of the one Unity containers volume, and the container's `.propria/` folder in B2. It adopts no files and moves nothing; a
  * failed step undoes the row and names the step. Packages (made from files picked in the data above) are a later step.
  * Byline: Claude Code · Sonnet · 2026-11-09 (chunk C1).
@@ -15,7 +15,7 @@ import { membershipApi, proposalApi } from "@/lib/studio-membership-client";
 import { waitingCount } from "@/lib/studio-proposals";
 import { SummaryState } from "./workspace-summary";
 
-/** Name-and-create form for one empty container. */
+/** Name-and-create form for one empty cell. */
 export function CreateContainer() {
   const client = useQueryClient();
   const [name, setName] = useState("");
@@ -26,12 +26,12 @@ export function CreateContainer() {
   });
   const label = name.trim();
   return <div className="pw-create-container">
-    <form aria-label="Create a container" onSubmit={event => { event.preventDefault(); if (label && !create.isPending) { setCreated(""); create.mutate(label); } }}>
+    <form aria-label="Create a cell" onSubmit={event => { event.preventDefault(); if (label && !create.isPending) { setCreated(""); create.mutate(label); } }}>
       <Plus size={16} aria-hidden="true" />
-      <input type="text" value={name} maxLength={512} onChange={event => setName(event.target.value)} placeholder="Name a new container…" aria-label="Container name" />
-      <button type="submit" className="pw-button" disabled={!label || create.isPending}>{create.isPending ? "Creating…" : "Create container"}</button>
+      <input type="text" value={name} maxLength={512} onChange={event => setName(event.target.value)} placeholder="Name a new cell…" aria-label="Cell name" />
+      <button type="submit" className="pw-button" disabled={!label || create.isPending}>{create.isPending ? "Creating…" : "Create cell"}</button>
     </form>
-    {create.isError && <SummaryState title="Container not created" error>{create.error instanceof Error ? create.error.message : "Container Studio did not create it."}</SummaryState>}
+    {create.isError && <SummaryState title="Cell not created" error>{create.error instanceof Error ? create.error.message : "Cell Studio did not create it."}</SummaryState>}
     {created && !create.isPending && <p className="pw-summary-description" role="status">Created “{created}”. Open it from the list to make it the Workspace's subject.</p>}
     <ProposalsLink />
   </div>;

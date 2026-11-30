@@ -295,7 +295,7 @@ export const membershipApi = {
   /** Complete a saved enumeration without accepting any entry or claiming partial coverage is complete. */
   allEnumeration: async (first: MembershipEnumerationPage, signal?: AbortSignal): Promise<MembershipEnumerationPage> =>
     mergeEnumerationPages(await collect(first, (after) => membershipApi.enumerationPage(first.enumeration_id, { after, limit: 1000 }, signal), (page) => checkEnumeration(first, page), signal)),
-  /** Create an empty working container; an optional enumeration basis never implies membership. */
+  /** Create an empty working cell; an optional enumeration basis never implies membership. */
   create: (body: MembershipCreateCommand, signal?: AbortSignal) => request<MembershipWriteResult>("/containers", body, signal),
   /** Read the exact saved proposal fingerprint, which remains a string in acceptance requests. */
   proposal: (id: string, signal?: AbortSignal) => request<MembershipProposal>(`/membership/proposals/${pathId(id)}`, undefined, signal),
@@ -309,21 +309,21 @@ export const membershipApi = {
   },
   /** Save individual membership/layout edits against the caller's reviewed head. */
   edit: (id: string, body: MembershipCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/containers/${pathId(id)}/membership`, body, signal),
-  /** Atomically transfer one package owner using both reviewed container heads and its package revision. */
+  /** Atomically transfer one package owner using both reviewed cell heads and its package revision. */
   reassign: (id: string, body: MembershipReassignCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/packages/${pathId(id)}/reassign`, body, signal),
   /** Read one frozen revision's complete manifest; does not dispatch processing or placement. */
   bundle: (id: string, revision: number, signal?: AbortSignal) => request<MembershipBundle>(`/containers/${pathId(id)}/membership/${revision}/bundle`, undefined, signal),
 };
 
-/** What an agent (or Matt) asked Container Studio to do; it runs only when Matt approves it (`cs_proposal`).
- * `blocks` (2026-11-16, owner C1): one container block plus any number of package blocks, approved together. */
+/** What an agent (or Matt) asked Cell Studio to do; it runs only when Matt approves it (`cs_proposal`).
+ * `blocks` (2026-11-16, owner C1): one cell block plus any number of package blocks, approved together. */
 export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks" | "rename";
 /** `approving`: Matt's decision is stored and the approval workflow is carrying it out (2026-11-16). */
 export type StudioProposalState = "pending" | "approving" | "approved" | "rejected" | "failed";
 /** What Matt's naming template made of a block (`naming.suggest_names`): the name, or the inputs it is missing
  * (`gaps`), never a guess. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
 export interface NameSuggestion { value: string | null; gaps: string[]; inputs?: Record<string, unknown> }
-/** The container block: create a new container (named) or use an existing one. Byline: Claude Code · Opus 5.5 · 2026-11-16. */
+/** The cell block: create a new cell (named) or use an existing one. Byline: Claude Code · Opus 5.5 · 2026-11-16. */
 export interface ContainerBlock {
   block: "container";
   mode: "create" | "existing";
@@ -384,7 +384,7 @@ export interface PackageTypeList {
 }
 /** An older edit or move proposal, shown as text inside the one template. */
 export interface ChangeBlock { block: "change"; kind: StudioProposalKind; target: string; request: Record<string, unknown> }
-/** A rename proposal's block (`proposals.blocks_of`): the new name of the container (`target` "container") or of one
+/** A rename proposal's block (`proposals.blocks_of`): the new name of the cell (`target` "container") or of one
  * adopted package and its folder (`target` "package", `proposal_id` = the package ID). File names never change.
  * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
 export interface RenameBlock {
@@ -407,7 +407,7 @@ export type BlockApproval =
 export interface StudioProposal {
   proposal_id: string;
   kind: StudioProposalKind;
-  /** Container ID (adopt, edit), package ID (reassign), or empty (create). */
+  /** Cell ID (adopt, edit), package ID (reassign), or empty (create). */
   target: string;
   /** The body the direct route would take, with its `request_key`. */
   request: Record<string, unknown>;
@@ -422,7 +422,7 @@ export interface StudioProposal {
   error?: Record<string, unknown> | null;
   /** What Matt approved when he approved it in part; `request` stays the original. */
   approved_request?: Record<string, unknown>;
-  /** Adoption only: where each file of each package would land in the container, and collisions (2026-11-13). */
+  /** Adoption only: where each file of each package would land in the cell, and collisions (2026-11-13). */
   placement?: ProposalPlacement[];
   placement_error?: string;
   /** Every proposal read as blocks, older kinds included; the page renders only these (2026-11-16). */
@@ -435,7 +435,7 @@ export interface StudioProposal {
   reminders?: number;
   last_reminded_at?: string | null;
 }
-/** One file of an adoption proposal: its container path (the package's own name, no scan folders) and its source.
+/** One file of an adoption proposal: its cell path (the package's own name, no scan folders) and its source.
  * `collisions` names every other source that would sit at the same path; placement refuses those until one is renamed.
  * Byline: Claude Code · Opus 5.5 · 2026-11-13. */
 export interface ProposalPlacement {
@@ -453,7 +453,7 @@ export interface ProposalPlacement {
   error?: string;
 }
 export interface StudioProposalPage { proposals: StudioProposal[]; next_cursor: string | null }
-/** Approve's answer: the command's own result (the created container or the committed revision) plus the decided proposal. */
+/** Approve's answer: the command's own result (the created cell or the committed revision) plus the decided proposal. */
 export interface StudioProposalApproval {
   proposal: StudioProposal;
   container_id?: string;
@@ -511,7 +511,7 @@ export interface StudioAdoptedPackage extends Omit<StudioCandidatePackage, "cand
   package_id: string;
   container_id: string;
 }
-/** A container Matt created (`GET /documents/containers/{id}`), packages cut to what was asked for. */
+/** A cell Matt created (`GET /documents/containers/{id}`), packages cut to what was asked for. */
 export interface StudioCreatedContainer {
   container: { container_id: string; label: string; membership_revision: number | null; package_count: number; tags: string[] };
   packages_truncated: boolean;
@@ -547,7 +547,7 @@ export const proposalApi = {
   /** Matt approves: his decision is stored, then the approval workflow carries it out. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
    * `selection` approves an older adoption in part (`packages`), or a block proposal with the names he typed and what he unticked (`blocks`); the server only narrows, never widens. */
   approve: (id: string, selection?: { packages?: string[] } | { blocks: BlockApproval[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
-  /** Propose a container block and its package blocks (`POST /proposals/blocks`); nothing changes until Matt approves.
+  /** Propose a cell block and its package blocks (`POST /proposals/blocks`); nothing changes until Matt approves.
    * Package blocks name candidate packages by their membership proposal (`proposal_id`, `proposal_revision`); a block without a
    * `label` takes Matt's naming template on the server. Sources region C, Claude Code · Opus 5.5 · 2026-11-21. */
   proposeBlocks: (body: { request_key: string; blocks: Array<Record<string, unknown>> }) => request<StudioProposal>("/proposals/blocks", body),
@@ -565,7 +565,7 @@ export const proposalApi = {
   /** A package Matt adopted, with up to `memberLimit` members. */
   adoptedPackage: (id: string, memberLimit = 50, signal?: AbortSignal) =>
     request<StudioAdoptedPackage>(`/documents/packages/${pathId(id)}?member_limit=${memberLimit}`, undefined, signal),
-  /** A container Matt created: label and head revision (one package row at most). */
+  /** A cell Matt created: label and head revision (one package row at most). */
   container: (id: string, signal?: AbortSignal) =>
     request<StudioCreatedContainer>(`/documents/containers/${pathId(id)}?package_limit=1`, undefined, signal),
 };

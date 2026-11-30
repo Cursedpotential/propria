@@ -32,7 +32,7 @@ export function useAgentWorkspaceTools(context: AgentChatContext) {
     return [
       toolDefinition({
         name: "get_workspace_context",
-        description: "Read the current workspace URL and exact selected source, package and container coordinates. Returns locators, not source content.",
+        description: "Read the current workspace URL and exact selected source, package and cell coordinates. Returns locators, not source content.",
         inputSchema: z.object({}),
       }).client(() => ({ ...snapshot })),
       toolDefinition({
@@ -46,12 +46,12 @@ export function useAgentWorkspaceTools(context: AgentChatContext) {
       }),
       toolDefinition({
         name: "list_created_containers",
-        description: "List the actual containers already created in Container Studio. Detector candidates and unadopted source files are not container members.",
+        description: "List the actual cells already created in Cell Studio. Detector candidates and unadopted source files are not cell members.",
         inputSchema: z.object({}),
       }).client(async () => studioApi.containerListing()),
       toolDefinition({
         name: "select_workspace_container",
-        description: "Verify and select an existing created container, then open Sources. Preserves the active chat and clears the previous source selection; moves and processes nothing.",
+        description: "Verify and select an existing created cell, then open Sources. Preserves the active chat and clears the previous source selection; moves and processes nothing.",
         inputSchema: z.object({ container_id: z.string().trim().min(1) }),
       }).client(async ({ container_id }) => {
         const view = await studioApi.containerView(container_id);

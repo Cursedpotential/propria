@@ -1,7 +1,7 @@
 // Byline: Claude Code · Sonnet 5.5 · 2026-11-10 (Find-7)
 /** The Search workspace: find files by name and by meaning, check one in the Inspector, open it.
  * Inputs: `q` (the typed words), `sel` (the selected row's path) and `lane` (names or vectors) in the query string.
- * Output: two lanes side by side (stacked when narrow) and the Inspector. Effects: reads only; it changes nothing and builds no container.
+ * Output: two lanes side by side (stacked when narrow) and the Inspector. Effects: reads only; it changes nothing and builds no cell.
  */
 import { useCallback, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";

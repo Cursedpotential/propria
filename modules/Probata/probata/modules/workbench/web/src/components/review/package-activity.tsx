@@ -8,7 +8,7 @@ import { usePackageReviews } from "./use-package-reviews";
 import { formatReviewWait } from "./review-time";
 
 /** Show actual per-file package progress in the existing Activity card without starting work.
- * Inputs: selected container, workspace params and expanded state. Output: actual known-run stages.
+ * Inputs: selected cell, workspace params and expanded state. Output: actual known-run stages.
  * Effects: existing membership/pending/progress GETs only. Pick instead of inferring work from retained output counts.
  */
 export function PackageActivity({ containerId, params, expanded = false }: { containerId: string; params: URLSearchParams; expanded?: boolean }) {

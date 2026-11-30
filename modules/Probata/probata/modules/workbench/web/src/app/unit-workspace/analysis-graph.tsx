@@ -95,7 +95,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   const open = (id: string) => { setSelected(id); if (id.startsWith("event:")) setView("event"); };
 
   return <div className="ag">
-    {cut && <p className="pk-bad" role="alert">This view is cut off: it shows the first {eventList.length.toLocaleString()} events and {claimList.length.toLocaleString()} statements, and more exist. Narrow it to one container or package.</p>}
+    {cut && <p className="pk-bad" role="alert">This view is cut off: it shows the first {eventList.length.toLocaleString()} events and {claimList.length.toLocaleString()} statements, and more exist. Narrow it to one cell or package.</p>}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Graph view">
       {([["people", "People and links"], ["events", "Events by date"], ["event", "One event"]] as const).map(([value, label]) =>
         <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}

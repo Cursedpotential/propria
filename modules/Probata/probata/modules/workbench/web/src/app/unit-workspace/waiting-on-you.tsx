@@ -2,7 +2,7 @@
  * Matt, 2026-11-22 20:25 EST, chose this from the workflow review (docs/planning/workbench-review-20261122/REVIEW.md, 1A):
  * the chatgpt export sat at its metadata review for almost six days with nothing on the overview saying so.
  * Inputs: the review API's pending list (the same read the Metadata and Knowledge review screens use) and the created
- * containers, to name each package and open its review with the container selected.
+ * cells, to name each package and open its review with the cell selected.
  * Output: one row per waiting package and review step, oldest first; nothing at all when nothing waits.
  * Effects: GET reads only, refreshed on focus and every 15 s; no run is started or released here.
  * Claude Code · Opus 5.5 · 2026-11-22.
@@ -139,7 +139,7 @@ export function WaitingOnYou() {
         return <li key={item.key}>
           <span className="pw-waiting-step">{step.label}</span>
           <span className="pw-waiting-what" title={"Originally at:\n" + item.files.join("\n")}>
-            <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
+            <strong>{item.containerName ?? (resolving ? "Reading cell…" : "Cell not found")}</strong>
             <span>{files}</span>
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting for you since {readableTime(item.since)}</time>

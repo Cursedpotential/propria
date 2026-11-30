@@ -1,7 +1,7 @@
 /** User-facing strings of the native intake selection parts, kept in one module for later i18n (interaction spec, section 8). English only; nothing is concatenated across grammar. */
 export const S = {
   trayEmpty: "Nothing selected. Check folders, files or archives in the tree.",
-  markContainer: "Mark container",
+  markContainer: "Mark cell",
   markPackage: "Mark package",
   clear: "Clear",
   open: "Open",

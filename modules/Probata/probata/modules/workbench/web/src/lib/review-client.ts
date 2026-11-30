@@ -177,7 +177,7 @@ async function reviewRequest<T>(path: string, method: "GET" | "POST", body?: unk
 
 /** Read waiting reviews, retaining global truncation and each run's query error.
  * Inputs: optional exact workflow and abort signal. Output: pending response; effects: GET only.
- * Pick before a decision and on focus; the caller filters actual container membership.
+ * Pick before a decision and on focus; the caller filters actual cell membership.
  */
 export async function readPendingReviews(workflowId?: string, signal?: AbortSignal): Promise<PendingResponse> {
   const params = new URLSearchParams({ limit: "200" });

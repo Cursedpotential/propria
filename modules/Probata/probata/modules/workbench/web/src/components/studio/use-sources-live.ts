@@ -12,7 +12,7 @@ export const LIVE_SETTLE_MS = 400;
 /** Keep both modes of the Source Package card current from the one live channel (plan D10).
  * Inputs: `enabled` (the card is open). Output: none. Effects: opens one same-origin `EventSource` on `/api/live` while enabled;
  * `change` events go to `applyStudioLiveEvent` (Intake) and `applyCatalogLiveEvent` (Catalog), batched by LIVE_SETTLE_MS; a `status`
- * event with `resync: true` refetches every Container Studio and catalog read. Activation and each successful connection
+ * event with `resync: true` refetches every Cell Studio and catalog read. Activation and each successful connection
  * also refresh these reads, recovering changes missed while a retained panel was hidden or its stream disconnected.
  * Writes and selection/draft state never go through here. Reads refresh on activation even without EventSource support.
  */

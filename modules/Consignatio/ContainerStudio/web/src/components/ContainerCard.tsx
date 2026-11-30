@@ -118,7 +118,7 @@ export function ContainerBody({ view, full = false }: { view: ContainerView; ful
       <section><h3 className="section-subtitle">Members</h3><MemberTree paths={payload.members || []} max={full ? 20000 : 3000} /></section>
       <section>
         <h3 className="section-subtitle">Packages ({view.packages.length})</h3>
-        {view.packages.length === 0 ? <p className="muted">No packages found in this container.</p> : <div className="package-list">{view.packages.map(p => <PackageRow key={p.unit_id} p={p} />)}</div>}
+        {view.packages.length === 0 ? <p className="muted">No packages found in this cell.</p> : <div className="package-list">{view.packages.map(p => <PackageRow key={p.unit_id} p={p} />)}</div>}
         <h3 className="section-subtitle">Unresolved findings and missing parts ({findings.length})</h3>
         <FindingList findings={findings} />
       </section>
@@ -132,10 +132,10 @@ export function ContainerCard({ id, full = false }: { id: string; full?: boolean
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1 })
   // A 404 means the list the click came from is stale (a merge or cleanup ran since); refresh it.
   useEffect(() => { if (error instanceof ApiError && error.status === 404) void client.invalidateQueries({ queryKey: ['containers'] }) }, [error, client])
-  if (isPending) return <Loading message="Loading container…" />
+  if (isPending) return <Loading message="Loading cell…" />
   if (error instanceof ApiError && error.status === 404) return <div className="surface pad">
-    <EmptyState title="This container no longer exists" subtitle="It was merged into another container or removed." />
-    <p className="muted" style={{ textAlign: 'center' }}><Link className="quiet-link" to="/containers">All containers</Link></p></div>
+    <EmptyState title="This cell no longer exists" subtitle="It was merged into another cell or removed." />
+    <p className="muted" style={{ textAlign: 'center' }}><Link className="quiet-link" to="/containers">All cells</Link></p></div>
   if (error) return <ErrorState error={error} />
-  return <>{data.merged_from && <p role="status" className="inline-note">The container you opened ({data.merged_from}) was merged into this one.</p>}<ContainerBody view={data} full={full} /></>
+  return <>{data.merged_from && <p role="status" className="inline-note">The cell you opened ({data.merged_from}) was merged into this one.</p>}<ContainerBody view={data} full={full} /></>
 }

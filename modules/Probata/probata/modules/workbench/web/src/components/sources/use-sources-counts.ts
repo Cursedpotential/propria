@@ -2,8 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { studioApi, studioKeys } from "@/lib/studio-client";
 
-/** Count containers and their files from the Container Studio listing.
- * Inputs: none. Output: both counts, each `undefined` while loading and `null` when the read failed or no container reports a
+/** Count cells and their files from the Cell Studio listing.
+ * Inputs: none. Output: both counts, each `undefined` while loading and `null` when the read failed or no cell reports a
  * file count, plus the read error. Effects: `GET /api/studio/api/containers` (shared cache with the Intake mode). Read-only.
  * The retired intake unit catalog (`/api/unit-catalog`) is no longer read (owner, 2026-11-09: containers and packages replace it).
  */

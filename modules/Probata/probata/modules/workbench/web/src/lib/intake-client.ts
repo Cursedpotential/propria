@@ -11,7 +11,7 @@ import type { Relevance, ReviewPause } from "./review-client";
 export type IntakeRootKind = "b2" | "catalog";
 export interface IntakeRoot { id: string; label: string; kind: IntakeRootKind }
 
-/** What a tree row is: a folder (B2 prefix), a file, or an archive (zip/tar.gz) that can become a container. */
+/** What a tree row is: a folder (B2 prefix), a file, or an archive (zip/tar.gz) that can become a cell. */
 export type IntakeEntryKind = "folder" | "file" | "archive";
 export type IntakeMarkKind = "container" | "package";
 export interface IntakeMark { kind: IntakeMarkKind; id: string; name: string }
@@ -123,7 +123,7 @@ export function readPackageProcess(packageId: string, workflowId: string, signal
 
 /** True while a process or marking run can still change.
  * Inputs: the run state from the BFF. Output: false for every closed state, true otherwise, so polling never stops early.
- * Closed: any `completed*` state (the package run reports `completed_with_issues`, the container run `completed_with_warnings`),
+ * Closed: any `completed*` state (the package run reports `completed_with_issues`, the cell run `completed_with_warnings`),
  * plus failed, succeeded, canceled, terminated and timed_out.
  */
 export function runIsOpen(state: string | undefined): boolean {

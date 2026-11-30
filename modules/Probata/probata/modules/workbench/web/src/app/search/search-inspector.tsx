@@ -13,7 +13,7 @@ import { lookupCopies, resolveReaderUrl } from "@/lib/search-client";
 import { formatDistance, formatSize, locatePath, type LaneKind, type SearchRow } from "@/lib/search-model";
 import type { LaneEntry } from "./search-lane";
 
-/** The existing Container Studio surface (Sources, Intake mode). A plain link: it carries nothing and adds nothing. */
+/** The existing Cell Studio surface (Sources, Intake mode). A plain link: it carries nothing and adds nothing. */
 const CONTAINER_STUDIO_HREF = "/workspace?view=units&source_mode=intake";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -72,7 +72,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
       {lane === "vectors" && <Field label="Meaning match">distance {formatDistance(row.score)} (lower is closer){chunks > 1 ? `, ${chunks} chunks matched` : ""}</Field>}
     </dl>
     <OpenActions path={row.path} lane={lane} row={row} />
-    <AppLink className="inline-block text-sm text-pw-accent underline underline-offset-4" href={CONTAINER_STUDIO_HREF}>Open in Container Studio</AppLink>
+    <AppLink className="inline-block text-sm text-pw-accent underline underline-offset-4" href={CONTAINER_STUDIO_HREF}>Open in Cell Studio</AppLink>
     <section aria-label="Every copy">
       <h3 className="mb-1 text-sm font-semibold">Every copy</h3>
       {!hashed && <p className="text-xs text-pw-text-muted">No hash recorded — copies can't be looked up.</p>}

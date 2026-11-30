@@ -1,6 +1,6 @@
 // > _Byline: Claude Code · Opus 5.5 · 2026-11-04_ — ported from the kit's PackageDetail, PackageFileTree and FilePreview
 // (modules/Consignatio/ContainerStudio/web/src, 2ae900a1) into the Workbench Intake mode; the browser path only (no Tauri).
-// The same viewer serves a package and a whole container (owner request 2026-11-04 20:04 EST), with views for tables,
+// The same viewer serves a package and a whole cell (owner request 2026-11-04 20:04 EST), with views for tables,
 // email, SQLite and documents from the kit's file handlers (handlers.py, 82a2634c).
 // Exported package source with the whole-ZIP option, and `initialEntry`, for the Proposals review: Claude Code · Opus 5.5 · 2026-11-12.
 // No "Open raw file" for a record inside a file (conversations.json#json:/[3]); raw serves whole files only: 2026-11-13.
@@ -28,7 +28,7 @@ interface ViewerEmail { headers: Record<string, string>; text: string; html: str
 interface ViewerSqlite { tables: Array<{ name: string; columns: string[]; count: number; rows: Array<Array<string | null>> }>; table_count: number }
 type ViewerPreview = Omit<StudioTextPreview, "kind"> & { view?: "head" | "tail" | "page"; byte_start?: number; byte_end?: number; partial?: boolean; decoding_errors?: boolean; boundary_note?: string; kind: ViewerKind; table?: ViewerTable; email?: ViewerEmail; sqlite?: ViewerSqlite };
 
-/** Where the viewer reads a file list and file contents from: a package or a container (same kit contract). */
+/** Where the viewer reads a file list and file contents from: a package or a cell (same kit contract). */
 export interface ViewerSource {
   key: readonly unknown[];
   tree: (signal?: AbortSignal) => Promise<StudioPackageTree>;
@@ -62,7 +62,7 @@ async function studioGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
   if (!response.ok) {
     const detail = body && typeof body === "object" && "detail" in body ? (body as { detail: unknown }).detail : null;
-    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Container Studio request failed (${response.status})`);
+    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Cell Studio request failed (${response.status})`);
   }
   return body as T;
 }
@@ -86,7 +86,7 @@ export function selectionSource(proposalId: string, selectionId: string): Viewer
   };
 }
 
-/** Every file of a container, including files no package claims (`/containers/{id}/tree|preview|raw`, 82a2634c). */
+/** Every file of a cell, including files no package claims (`/containers/{id}/tree|preview|raw`, 82a2634c). */
 function containerSource(id: string): ViewerSource {
   const base = `/containers/${encodeURIComponent(id)}`;
   const rawUrl = (path: string, entry: string) => `${STUDIO_API_BASE}${base}/raw?${new URLSearchParams({ path, entry })}`;
@@ -98,7 +98,7 @@ function containerSource(id: string): ViewerSource {
       const response = await fetch(rawUrl(path, entry), { credentials: "same-origin", signal });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { detail?: unknown } | null;
-        throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Container Studio request failed (${response.status})`);
+        throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Cell Studio request failed (${response.status})`);
       }
       return response.blob();
     },
@@ -416,7 +416,7 @@ function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anch
   );
 }
 
-/** File viewer: the files of a package or container as they sit, and a read-only preview of the selected one.
+/** File viewer: the files of a package or cell as they sit, and a read-only preview of the selected one.
  * Inputs: a ViewerSource, a title and subtitle, the expected file count before the tree loads, and an optional close
  * callback. Effects: the source's tree, preview and raw reads only; nothing is copied or written. */
 export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath, initialEntry, membership }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string; initialEntry?: string; membership?: PreviewMembership }) {
@@ -514,13 +514,13 @@ export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClos
   return <StudioFileViewer source={source} title={`${pkg.kind.replace(/_/g, " ")} · ${pkg.group_key}`} subtitle={pkg.representation} expected={pkg.member_count} onClose={onClose} />;
 }
 
-/** Every file of a container, including files no package claims, with a preview (owner request 2026-11-04). */
+/** Every file of a cell, including files no package claims, with a preview (owner request 2026-11-04). */
 export function StudioContainerFiles({ containerId, expected }: { containerId: string; expected?: number }) {
   const source = useMemo(() => containerSource(containerId), [containerId]);
-  return <StudioFileViewer source={source} title="Container files" subtitle="Every file in this container, packaged or not" expected={expected} />;
+  return <StudioFileViewer source={source} title="Cell files" subtitle="Every file in this cell, packaged or not" expected={expected} />;
 }
 
-/** Read-only viewer for one authorized vault file before any scan or container exists.
+/** Read-only viewer for one authorized vault file before any scan or cell exists.
  * Inputs: root ID and relative file path from the vault tree. Reads the same file handlers as package views;
  * no catalog writes, source moves or discovery prerequisite. Archives expose their bounded member listing.
  */

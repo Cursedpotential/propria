@@ -105,7 +105,7 @@ See module AGENTS.md for commands. All run on VPS devbox.
 - [Specification index](docs/specifications/00_START_HERE.md) — shared requirements and actual module paths
 - Use the owning module's current AGENTS.md and exact local contract. Do not auto-load old agent packets.
 - [docs/DONORS.md](docs/DONORS.md) — donor decisions (mandatory before UI work)
-- [Architecture](docs/specifications/PRP-002_System_Architecture.md) — current component and container/package boundaries.
+- [Architecture](docs/specifications/PRP-002_System_Architecture.md) — current component and cell/package boundaries.
 
 ## Handoffs — One Place, One Name
 

@@ -12,7 +12,7 @@ export function candidateName(candidate: StudioCandidateSummary): string {
 }
 
 /** Candidate packages a page at a time from `GET /candidates/candidate_packages`, for as long as `enabled` holds.
- * Inputs: `enabled` (false until the list is shown) and an optional candidate container. Output: the TanStack infinite query and
+ * Inputs: `enabled` (false until the list is shown) and an optional candidate cell. Output: the TanStack infinite query and
  * the flattened rows. Effects: one GET per page; nothing is read while hidden. Choose it instead of the whole-table `GET /packages` read.
  */
 export function useCandidatePages(enabled: boolean, candidateContainerId = "") {
