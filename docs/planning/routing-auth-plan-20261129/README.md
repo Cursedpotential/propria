@@ -1,6 +1,6 @@
 # Routing and external MCP sign-in plan — 2026-11-29
 
-Status: plan only. The owner has not approved execution. Owner words are in Engram
+Status: step 0 executed under TASK-293 (see Execution log); steps 2–3 wait on Cloudflare access. Owner words are in Engram
 `conv_0vJmrj0toHs9M5QK5e0ic` (20:16–20:32 EST). This file is Claude's summary.
 
 ## Target exposure model (owner)
@@ -45,6 +45,90 @@ Status: plan only. The owner has not approved execution. Owner words are in Engr
 4. **Upgrade ContextForge** to the current release, with the optional web UI, desktop companion app and CLI.
    - Record virtual-server IDs before the upgrade; re-check every alias after it.
 5. **Drift check.** A read-only script compares the four layers against the map and reports drift. It blocks nothing.
+
+## Coolify's documented method (read 2026-11-29)
+
+Sources: coolify.io/docs/knowledge-base/how-to/secure-your-server, .../proxy/traefik/dns-challenge, .../proxy/traefik/wildcard-certs, .../servers/firewall.
+
+- **DNS-01:** in Servers > server > Proxy > Configuration, add `CF_DNS_API_TOKEN` to the traefik service environment. Replace the `httpchallenge` flags with `--certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare` and `...dnschallenge.delaybeforecheck=0`, then restart the proxy. The token needs DNS edit on the zone.
+- **Wildcard:** a Proxy > Dynamic Configuration file with a `HostRegexp` router, `tls.certResolver: letsencrypt` and `domains: main/sans ['*.int.mitechconsult.com']`. It covers one level only.
+- **Server hardening:** close ports in the provider firewall, because Docker bypasses UFW. Allow 22 only from the owner's IP. Keep 80/443 open. Close 8000/6001/6002 once the dashboard works by domain or on the Tailscale IP. The dashboard can be moved to the Tailscale IP. Verify with an external `nmap`.
+- Private names follow the `expose-private-service` skill: an A record to the tailnet IP with `proxied=false`, plus one Traefik route file per service.
+
+## Execution log (TASK-293, Claude Code · Opus 5.5, 2026-11-30 UTC)
+
+### Step 0, external sign-in: done and verified (commit 10d1e5c99)
+
+- **Cause found.** Letta Cloud (user agent `node`, Google Cloud addresses) reached Logto on 2026-11-29 17:26–17:28 UTC. It read the protected-resource document, then OIDC discovery, then `POST /oidc/reg` returned 400 four times. The 250-byte body is `invalid_redirect_uri`, the hosted-callback allow-list.
+- **DCR patch.** `propria-dcr.ts` no longer has an allow-list. Any well-formed redirect URI of up to 512 characters registers, one to five per client. At `/oidc/auth`, oidc-provider exact-matches the registered value. Public clients only, PKCE S256 required.
+- **Image.** `local/propria-logto:1.46.0-dcr-r3` was built on ovh-app, because the devbox has no Docker daemon. Build args and env match r2. The bundle no longer contains the allow-list. Logto service `otj5marmhwyfgwls7rnwq7n7` runs r3. Rollback: `set-service-image` to `-r2`, then restart the service.
+- **RFC 8414.** The Traefik file `propria-logto-oauth-metadata.yaml` (repo `deploy/docker/logto/oauth-metadata.traefik.yaml`) serves these from the OIDC document:
+  - `/.well-known/oauth-authorization-server/oidc`
+  - `/.well-known/openid-configuration/oidc`
+  - `/oidc/.well-known/oauth-authorization-server`
+
+  All three return 200 publicly, with issuer `https://login.mitechconsult.com/oidc`. Rollback: delete the file.
+- **Holdings aliases.**
+  - `/holdings/mcp` routes to holdings-read (`fe850a62…`, 13 tools).
+  - `/holdings-write/mcp` routes to holdings-write (`371eceef…`, 18 tools).
+  - The ContextForge app `git_commit_sha` was changed from `27fe46f94` to `10d1e5c99`, then deployed.
+  - Both servers are private with OAuth off, so they accept the gateway bearer only. Their protected-resource documents return 404.
+- **Verified live:**
+  - Registration with `https://app.letta.com/oauth/callback` returned 201, as public and native.
+  - Registrations with `https://example.org/cb` and the claude.ai callback both returned 201.
+  - `client_secret_post` is still refused with 400 `invalid_client_metadata`.
+  - `/oidc/auth` with S256 and `resource=…/docstore/mcp` returned 303 to `/sign-in?app_id=…`, which is the interaction before consent.
+  - A mismatched `redirect_uri` returned 400 `invalid_redirect_uri`.
+  - A request without PKCE was rejected with "requires PKCE".
+  - The probe clients were deleted (204).
+- **Route matrix.** All 35 aliases plus the two new ones were probed before and after: anonymous initialize, the protected-resource document, and authenticated `tools/list`. The only changes are the two Holdings aliases, which went from 404 to 200. Anonymous calls return 401 everywhere. An anonymous `tools/call` of `holdings-filestash-rm` on `/holdings-write/mcp` returned 401.
+- **Already broken before this work.** cloudflare-docs, context7, context-awesome and remote-mcp return 404 even with a token, because their servers no longer exist. `/think/mcp` has 0 tools and its protected-resource document returns 404.
+- **`id.int` configs.** No local MCP config names `id.int`. surreal points at `https://mcp.mitechconsult.com/surrealdb/mcp`, whose protected-resource document already advertises `login.`. unified-thinking points at `/think/mcp`. The stale issuer is cached Claude Code OAuth state in `~/.claude/.credentials.json` (9 references). The owner clears it with `/mcp` > server > clear authentication or re-authenticate. The agent did not edit credentials.
+
+### Step 1, `int.` inventory (2026-11-30 03:40 UTC)
+
+- All 23 names below have a public A record to 40.160.5.19, answered by 1.1.1.1. That means the records are DNS-only, not proxied.
+- From outside, each name returns 302 on 443.
+- Each name is served by a Traefik file route on ovh-app in `propria-public-portal.yaml`. filestash also has routes in `filestash-owner-logto.yaml`.
+- `coolify.int` and `id.int` do not resolve (NXDOMAIN).
+- The old value of every record below is A 40.160.5.19.
+
+| Name | Upstream |
+|---|---|
+| attu | 100.91.190.107:3001 |
+| contextforge | 100.72.169.40:4444 |
+| databasement | 100.72.169.40:3022 |
+| devbox | https 100.91.190.107:6901 |
+| edit | 100.72.169.40:9077 |
+| family-court | 100.91.190.107:9077 |
+| fileflows | 100.91.190.107:9076 |
+| files | 100.91.190.107:5244 |
+| filestash | 100.72.169.40:3023 |
+| homepage | 100.72.169.40:3012, plus progress 3020 and oauth2-proxy 9078 |
+| infisical | 100.91.190.107:8880 |
+| kasm | https 100.91.190.107:8443 |
+| legal | 100.72.169.40:3011 |
+| librechat | 100.91.190.107:3080 |
+| llmprobe | 100.91.190.107:8031 |
+| metabase | 100.72.169.40:9074 |
+| n8n | 100.91.190.107:5678 |
+| neo4j | 100.91.190.107:7474 |
+| opencode | 100.91.190.107:4096 |
+| portkey | 100.72.169.40:8787 |
+| progress | 100.72.169.40:3020 |
+| temporal | 100.91.190.107:8233 |
+| workbench | 100.72.169.40:9071 |
+
+Three of these names belong to dead systems: neo4j, portkey and infisical.
+
+### Steps 2–3: waiting on Cloudflare
+
+This session has no Cloudflare code-mode connector, and no Cloudflare DNS-edit token is on file. Two steps need it:
+
+- the DNS-01 resolver, which needs `CF_DNS_API_TOKEN` in the Traefik environment;
+- repointing the A records to the tailnet IP with `proxied=false`.
+
+No `int.` name has been moved.
 
 ## Standing checks
 
