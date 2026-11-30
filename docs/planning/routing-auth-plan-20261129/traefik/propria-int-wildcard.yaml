@@ -1,0 +1,14 @@
+# TASK-293: one wildcard certificate for *.int.mitechconsult.com via DNS-01 (Cloudflare), resolver letsencrypt-dns.
+# Byline: Claude Code . Opus 5.5 . 2026-11-30
+# Every *.int router also names certResolver letsencrypt-dns, so Traefik serves this wildcard for them.
+http:
+  routers:
+    propria-int-wildcard:
+      rule: "Host(`wildcard-anchor.int.mitechconsult.com`)"
+      entryPoints: ["https"]
+      middlewares: ["tailnet-only@file"]
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt-dns
+        domains:
+          - main: "*.int.mitechconsult.com"

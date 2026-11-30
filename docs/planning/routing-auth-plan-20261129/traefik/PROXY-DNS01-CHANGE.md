@@ -1,32 +1,40 @@
-# Owner step: add the DNS-01 resolver to Coolify's Traefik (TASK-293)
+# DNS-01 resolver on Coolify's Traefik (TASK-293) — DONE 2026-11-30
 
-No Coolify tool can restart the proxy. A hand-made `docker compose up` would detach it from its 23 networks, which would take down `login.` and `mcp.`. Make this change in Coolify itself.
+Applied 2026-11-30 17:44 UTC by Claude Code (Opus 5.5) from the CLI, through Coolify's own API. No UI, no hand-run `docker compose`.
 
-Where: Coolify > Servers > ovh-app > Proxy > Configuration.
+## Method (repeatable)
 
-1. Under `traefik:`, add an `environment:` block:
+Coolify stores the proxy compose in its database (`servers.proxy.last_saved_proxy_configuration`) and rewrites `/data/coolify/proxy/docker-compose.yml` from it on restart. The 16:01 UI attempt never reached that field (the database held only the original `system` version), so the restart regenerated the old file.
 
-   ```yaml
-       environment:
-         - CF_DNS_API_TOKEN_FILE=/traefik/secrets/cf-dns-token
-   ```
+The Coolify API (this instance) has the endpoints:
 
-   The token file already exists on ovh-app at `/data/coolify/proxy/secrets/cf-dns-token`, mode 600. It holds Cloudflare token `0d5364e5`, with DNS Write and Zone Read on mitechconsult.com only. The same value is the Coolify project secret `CF_DNS_API_TOKEN`.
+- `GET   /api/v1/servers/{uuid}/proxy` (configuration needs a `read:sensitive` token)
+- `PUT   /api/v1/servers/{uuid}/proxy/configuration` body `{"configuration": "<full compose yaml>"}` — saves to the database, records a version, writes the file on the server
+- `POST  /api/v1/servers/{uuid}/proxy/restart` — queues Coolify's `RestartProxyJob`, which reconnects the proxy's networks itself
 
-2. Under `command:`, keep the existing `letsencrypt` lines (HTTP-01) and add:
+ovh-app server uuid: `fmuao9enq3nxk8qw5hqjzzce`. Calls made with the coolify-write connector's `coolify-write-coolify-api` passthrough (`confirm_destructive=true`).
 
-   ```yaml
-         - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge=true'
-         - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge.provider=cloudflare'
-         - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53'
-         - '--certificatesresolvers.letsencrypt-dns.acme.storage=/traefik/acme-dns.json'
-   ```
+The saved compose is `coolify-proxy-docker-compose.yml` in this folder. Additions:
 
-3. Save, then click Restart Proxy.
+```yaml
+    environment:
+      - CF_DNS_API_TOKEN_FILE=/traefik/secrets/cf-dns-token
+...
+      - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge=true'
+      - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge.provider=cloudflare'
+      - '--certificatesresolvers.letsencrypt-dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53'
+      - '--certificatesresolvers.letsencrypt-dns.acme.storage=/traefik/acme-dns.json'
+```
 
-Afterwards, the agent will do the following. They need no restart.
+The token file is `/data/coolify/proxy/secrets/cf-dns-token` on ovh-app (mode 600; Cloudflare token with DNS Write and Zone Read on mitechconsult.com only; same value as the Coolify project secret `CF_DNS_API_TOKEN`).
 
-- Add the dynamic file `propria-int-wildcard.yaml`. It holds a router with `tls.certResolver: letsencrypt-dns` and `domains: [{main: "*.int.mitechconsult.com"}]`.
-- Switch every `*.int` router's `certResolver` to `letsencrypt-dns`.
+## Result
 
-Deadline: after the move, the per-host certificates cannot renew over HTTP-01. The first to expire is `kasm.int` on 2026-12-31, and renewal is attempted from about 2026-12-01. Every other `int.` certificate is valid until February 2027.
+- Restart: container started 17:44:39 UTC; networks 21 before, 21 after (same names). Outage about 20-25 s.
+- After: `login.` OIDC discovery 200, `mcp./mcp` anonymous 401, coolify.int, workbench.int and `coolify.tilapia-skilift.ts.net` answer.
+- Dynamic files (no restart needed): added `propria-int-wildcard.yaml` (wildcard `*.int.mitechconsult.com`, resolver `letsencrypt-dns`); every `*.int` router in `propria-public-portal.yaml`, `propria-coolify-int.yaml` and `filestash-owner-logto.yaml` now uses `letsencrypt-dns`. Backups: `/data/coolify/proxy/backups/*.20261130T174753Z.bak`.
+- Wildcard cert issued (Let's Encrypt YR2, valid to 2027-02-28). Names without a valid per-host cert (workbench.int, coolify.int, ...) now serve it. Names that already held a per-host cert (contextforge, filestash, devbox, kasm ...) still serve it until it expires.
+
+## Rollback
+
+`PUT .../proxy/configuration` with the previous compose (Coolify keeps versions; also `ProxyConfigurationVersion`), then `POST .../proxy/restart`. Restore the dynamic files from the backups.

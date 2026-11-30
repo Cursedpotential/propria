@@ -7,7 +7,7 @@ http:
       middlewares: ["tailnet-only@file"]
       service: filestash-authenticated
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     filestash-native-oauth-private:
       rule: >-
@@ -20,7 +20,7 @@ http:
       middlewares: ["tailnet-only@file"]
       service: noop@internal
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     filestash-tailnet-canonical:
       rule: Host(`filestash.tilapia-skilift.ts.net`)

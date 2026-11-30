@@ -38,7 +38,7 @@ http:
       service: portal-editor-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     workbench-public-fixed:
       rule: "Host(`workbench.int.mitechconsult.com`)"
@@ -47,7 +47,7 @@ http:
       middlewares: ["tailnet-only@file"]
       priority: 50
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     legal-public:
       rule: "Host(`legal.int.mitechconsult.com`)"
@@ -55,7 +55,7 @@ http:
       service: legal-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     metabase-public:
       rule: "Host(`metabase.int.mitechconsult.com`)"
@@ -63,7 +63,7 @@ http:
       service: metabase-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     attu-public:
       rule: "Host(`attu.int.mitechconsult.com`)"
@@ -71,7 +71,7 @@ http:
       service: attu-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
 
     filestash-public:
@@ -80,7 +80,7 @@ http:
       service: filestash-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     files-public:
       rule: "Host(`files.int.mitechconsult.com`)"
@@ -88,7 +88,7 @@ http:
       service: openlist-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     # FileFlows (Coolify app `fileflows`, ovh-files:9076) -- public route, forward-auth-gated like
     # every other *.int host. Added 2026-09-27 (Claude Code), owner decision 02:46 EDT: fileflows
@@ -101,7 +101,7 @@ http:
       service: fileflows-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     # family-court-console (Coolify app sokv65ibdq2y8xdaqmd6p4rq, ovh-files:9077) -- public route,
     # now the Family Law Toolkit web app on / and /api/* (2026-09-28, Claude Code · Opus 5.5): the app
@@ -117,7 +117,7 @@ http:
       service: family-court-console-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
 
     temporal-public:
@@ -126,7 +126,7 @@ http:
       service: temporal-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     contextforge-public:
       rule: "Host(`contextforge.int.mitechconsult.com`)"
@@ -134,7 +134,7 @@ http:
       service: contextforge-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
 
     llmprobe-public:
@@ -143,7 +143,7 @@ http:
       service: llmprobe-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     opencode-public:
       rule: "Host(`opencode.int.mitechconsult.com`)"
@@ -151,7 +151,7 @@ http:
       service: opencode-svc
       middlewares: ["tailnet-only@file", "opencode-native-auth@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
 
     databasement-public:
@@ -160,7 +160,7 @@ http:
       service: databasement-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     # Devbox Kasm desktop (Coolify app `devbox`, ovh-files:6901) -- public route, forward-auth-gated
     # like every other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:35 "all yes"
@@ -173,7 +173,7 @@ http:
       service: devbox-kasm-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     # Kasm Workspaces CE (installer-managed on ovh-files, proxy :8443) -- public route, forward-auth-gated like
     # every other *.int host. Added 2026-10-02 (Claude Code · Opus 5.5), P-1 step 4 (owner GO 08:39). Kasm keeps
@@ -185,7 +185,7 @@ http:
       service: kasm-workspaces-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
     # LibreChat (Coolify app `librechat`, ovh-files:3080) -- public route, forward-auth-gated like every
     # other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:17/23:35/23:43 ("I want
@@ -197,7 +197,7 @@ http:
       service: librechat-svc
       middlewares: ["tailnet-only@file"]
       tls:
-        certResolver: letsencrypt
+        certResolver: letsencrypt-dns
 
   services:
     portal-editor-svc:
