@@ -669,8 +669,11 @@ async def run_alias_csv(path: str, apply: bool) -> dict[str, Any]:
             if apply:
                 await _query(db, "BEGIN TRANSACTION;" + _ALIAS_LOAD + "COMMIT TRANSACTION;", variables)
                 if label == "analysis":
-                    await _query(db, "RETURN fn::refresh_names(array::union((SELECT VALUE id FROM message), "
-                                     "(SELECT VALUE id FROM call)));")
+                    # ~15 ms a message: batches of 500 stay inside the SDK's 30 s reply budget (TASK-21).
+                    ids = (await _query(db, "RETURN array::union((SELECT VALUE id FROM message), "
+                                            "(SELECT VALUE id FROM call));"))[0] or []
+                    for start in range(0, len(ids), 500):
+                        await _query(db, "RETURN fn::refresh_names($ids);", {"ids": ids[start:start + 500]})
             counts = await _query(db, "RETURN [count(SELECT id FROM person), count(SELECT id FROM identifier), "
                                       "count(SELECT id FROM identifies)];")
             report["targets"][label] = {"person_identifier_identifies": counts[0]}
