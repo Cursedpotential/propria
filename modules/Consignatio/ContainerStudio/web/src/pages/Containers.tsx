@@ -17,9 +17,9 @@ export function Containers(){
   const types=[...new Set((data||[]).map(v=>v.provider))]
   const count=(id:string)=>(packages||[]).filter(p=>p.container_id===id).length
   return <div className="fade-in">
-    <div className="page-heading"><div><div className="eyebrow">SOURCE STRUCTURE</div><h1>Containers</h1><p>Every container found by a scan. Open one to see its members, packages and findings.</p></div></div>
-    <div className="toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search source, folder, provider…" aria-label="Search containers"/></div><select value={provider} onChange={e=>setProvider(e.target.value)} aria-label="Filter provider"><option value="all">All providers</option>{types.map(v=><option key={v} value={v}>{providerNames[v]??v}</option>)}</select><span className="record-count">{filtered.length} containers</span></div>
-    {filtered.length===0?<div className="surface"><EmptyState title="No matching containers" subtitle="Use Discovery to scan a folder, or change the filter."/></div>:
+    <div className="page-heading"><div><div className="eyebrow">SOURCE STRUCTURE</div><h1>Cells</h1><p>Every cell found by a scan. Open one to see its members, packages and findings.</p></div></div>
+    <div className="toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search source, folder, provider…" aria-label="Search cells"/></div><select value={provider} onChange={e=>setProvider(e.target.value)} aria-label="Filter provider"><option value="all">All providers</option>{types.map(v=><option key={v} value={v}>{providerNames[v]??v}</option>)}</select><span className="record-count">{filtered.length} cells</span></div>
+    {filtered.length===0?<div className="surface"><EmptyState title="No matching cells" subtitle="Use Discovery to scan a folder, or change the filter."/></div>:
       <div className="container-grid">{filtered.map(c=><Link className="container-tile" key={c.unit_id} to="/containers/$containerId" params={{containerId:c.unit_id}}>
         <div className="tile-head"><span className="tile-icon"><FileArchive size={21}/></span><Tag tone={c.provider==='generic'?'yellow':'blue'}>{providerNames[c.provider]??c.provider}</Tag><Tag tone={c.confidence==='probable'||c.confidence==='verified'?'teal':'neutral'}>{c.confidence}</Tag></div>
         <strong title={c.export_key}>{c.export_key}</strong><small className="muted" title={c.source_label}>{c.source_label}</small>

@@ -7,7 +7,7 @@ import { api } from '../api'
 const nav = [
   {to: '/', label: 'Overview', icon: Boxes},
   {to: '/discover', label: 'Discovery', icon: FolderSearch},
-  {to: '/containers', label: 'Containers', icon: Layers3},
+  {to: '/containers', label: 'Cells', icon: Layers3},
   {to: '/packages', label: 'Candidate packages & triage', icon: ListFilter},
   {to: '/roster', label: 'People roster', icon: ChartNetwork},
   {to: '/findings', label: 'Missing links', icon: SearchCheck},
@@ -20,7 +20,7 @@ export function Layout(){
   const current = nav.find(v=>v.to===location.pathname)
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-logo"><Box size={22} strokeWidth={1.8}/></span><div><strong>Container Studio</strong><small>Source intelligence</small></div></div>
+      <div className="brand"><span className="brand-logo"><Box size={22} strokeWidth={1.8}/></span><div><strong>Cell Studio</strong><small>Source intelligence</small></div></div>
       <div className="nav-caption">WORKSPACE</div>
       <nav className="nav-links">
       {nav.map(({to,label,icon:Icon})=><Link key={to} to={to} className="nav-link" activeProps={{className:'nav-link active'}} activeOptions={{exact:true}}><Icon size={18} strokeWidth={1.8}/><span>{label}</span>{location.pathname===to&&<ChevronRight className="nav-chevron" size={16}/>}</Link>)}

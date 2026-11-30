@@ -40,7 +40,7 @@ export function PackageDetail() {
     <p className="muted" style={{ textAlign: 'center' }}><Link className="quiet-link" to="/packages">All packages</Link></p></div>
   if (pkg.error) return <ErrorState error={pkg.error} />
   const p = pkg.data
-  const containerName = container.data?.container.export_key ?? (container.isPending ? 'Container' : p.container_id)
+  const containerName = container.data?.container.export_key ?? (container.isPending ? 'Cell' : p.container_id)
   return <div className="fade-in pv-page">
     <div className="pv-header">
       <div className="pv-header-main">
