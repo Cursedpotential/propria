@@ -39,7 +39,7 @@ def _post(operation, payload):
     request = Request(f"{origin}/{operation}", data=json.dumps(payload).encode(),
                       headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     try:
-        return build_opener(ProxyHandler({}), _NoRedirect()).open(request, timeout=12)
+        return build_opener(ProxyHandler({}), _NoRedirect()).open(request, timeout=60)
     except HTTPError as error:
         code = {403: "forbidden", 404: "not_found", 409: "stale_version", 416: "invalid_range",
                 501: "unsupported_capability"}.get(error.code)

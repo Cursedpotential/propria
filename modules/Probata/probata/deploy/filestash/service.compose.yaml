@@ -3,6 +3,9 @@ services:
     image: propria-filestash:8a85e85b-plugins-f68540921d03
     pull_policy: never
     restart: unless-stopped
+    ports:
+      # Host-local only. Tailscale service svc:filestash forwards /sse and /messages (native MCP) here.
+      - '127.0.0.1:8334:8334'
     volumes:
       - propria-filestash-preview:/app/data/state/
       - /data/probata/config/filestash-direct:/app/data/state/config
