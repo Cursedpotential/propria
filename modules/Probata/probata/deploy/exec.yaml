@@ -176,7 +176,7 @@ services:
       # Find-6: the one search function (app/service/search_core.py) behind /api/intake/discovery/search.
       # Vectors live in SurrealDB propria.index on surreal-analysis (SurrealDB 4.0.1, ovh-files, port 8471 since the 2026-11-13 cutover); the file list is the Unity
       # table casevault.index.files (a Delta table on B2, read with the casebible-b2.json credentials).
-      SEARCH_SURREAL_URL: ${SEARCH_SURREAL_URL:-http://100.91.190.107:8471}
+      SEARCH_SURREAL_URL: ${SURREAL_CASE_URL:?set}
       SEARCH_SURREAL_NS: propria
       SEARCH_SURREAL_DB: index
       # The fct root login was removed from surreal-case on 2026-11-10 (Matt: "fct … period");
@@ -188,11 +188,11 @@ services:
       # through the same surreal-analysis login the search uses (no new credential). Read-only use.
       # Byline: Claude Code · Opus 5.5 · 2026-11-16.
       PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
-      PROPRIA_PLATFORM_SURREAL_URL: ${SEARCH_SURREAL_URL:-http://100.91.190.107:8471}
+      PROPRIA_PLATFORM_SURREAL_URL: ${SURREAL_CASE_URL:?set}
       PROPRIA_PLATFORM_SURREAL_USER: propria_admin
       PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE: /run/secrets/search-surreal-pass
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: root
-      SEARCH_UNITY_URL: http://100.91.190.107:8078/api/2.1/unity-catalog
+      SEARCH_UNITY_URL: ${UNITY_CATALOG_URL:?set}/api/2.1/unity-catalog
       SEARCH_B2_KEY_FILE: /run/secrets/casebible-b2.json
       HOLDINGS_API_URL: ${HOLDINGS_API_URL:-}
       HOLDINGS_WORKBENCH_TOKEN_FILE: ${HOLDINGS_WORKBENCH_TOKEN_FILE:-}
@@ -261,29 +261,29 @@ services:
       PLATFORM_API_URL: http://127.0.0.1:8000
       # P3 held-batch read (GET /api/review/runs/{id}/held-batch; task brainwire, 2026-11-22): the Brain origin and a
       # key file with brain:read and brain:read_pii (mount it under /run/secrets before setting the path). Empty = 503.
-      BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
+      BRAIN_BASE_URL: ${BRAIN_BASE_URL:?set}
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
-      ANALYSIS_SURREAL_URL: ${ANALYSIS_SURREAL_URL:-ws://100.91.190.107:8479/rpc}
+      ANALYSIS_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
       ANALYSIS_SURREAL_NAMESPACE: analysis
       ANALYSIS_SURREAL_DATABASE: main
       ANALYSIS_SURREAL_USER: ${ANALYSIS_SURREAL_USER:-s5_analysis_reader}
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/s5-analysis-reader-password
-      PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
+      PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:?set}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}
       MCP_DIRECT_BYPASS_ALLOWED: ${MCP_DIRECT_BYPASS_ALLOWED:-false}
       CONTEXTFORGE_TOKEN: ${CONTEXTFORGE_TOKEN:-${CF_GATEWAY_TOKEN:-}}
-      OPENCODE_URL: ${OPENCODE_URL:-http://100.72.169.40:4096}
+      OPENCODE_URL: ${OPENCODE_URL:?set}
       OPENCODE_USERNAME: ${OPENCODE_USERNAME:-opencode}
       OPENCODE_MODEL: ${OPENCODE_MODEL:-groq/llama-3.3-70b-versatile}
       OPENCODE_WORKSPACE_DIR: ${OPENCODE_WORKSPACE_DIR:-/workspace/copilot}
       COPILOT_PRESETS_PATH: ${COPILOT_PRESETS_PATH:-/data/copilot/presets.json}
-      INTAKE_DISCOVERY_PG_HOST: ${INTAKE_DISCOVERY_PG_HOST:-100.91.190.107}
+      INTAKE_DISCOVERY_PG_HOST: ${DATA_PG_HOST:?set}
       INTAKE_DISCOVERY_PG_PORT: ${INTAKE_DISCOVERY_PG_PORT:-5433}
       INTAKE_DISCOVERY_PG_DATABASE: casebible
       INTAKE_DISCOVERY_PG_USER: metabase_ro
       INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
-      IMPORTED_PG_HOST: ${IMPORTED_PG_HOST:-100.91.190.107}
+      IMPORTED_PG_HOST: ${DATA_PG_HOST:?set}
       IMPORTED_PG_PORT: ${IMPORTED_PG_PORT:-5432}
       IMPORTED_PG_DATABASE: platform
       IMPORTED_PG_USER: workbench_reader
@@ -308,7 +308,7 @@ services:
       CS_SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
       # Unity Catalog on ovh-files. Fixed here, not taken from the Coolify env, which still held the
       # retired trial address (100.84.202.29:18880) on 2026-11-09; no trial hosts (owner, 2026-11-09).
-      PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
+      PROPRIA_PLACEMENT_UNITY_URL: ${UNITY_CATALOG_URL:?set}
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       # Review decisions (server/review, E1 S2; Claude Code · Opus 5.5 · 2026-11-16). Empty = no agent may decide.
@@ -326,7 +326,7 @@ services:
       STADIA_API_KEY: ${STADIA_API_KEY:-}
       # Intake routes (server/intake, CP step 3): the same intake/context database and login as
       # PROPRIA_CONTEXT_SURREAL_*, under the names casebible_index reads; values as on the Superindex.
-      PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}
+      PROPRIA_WORKSPACE_ENDPOINT: ${SURREAL_WORKSPACE_URL:?set}
       PROPRIA_WORKSPACE_NAMESPACE: intake
       PROPRIA_WORKSPACE_DATABASE: context
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
@@ -335,11 +335,11 @@ services:
       # their Python steps on the Go worker itself (pymove, 2026-11-16). TEMPORAL_TASK_QUEUE is the one queue the Go
       # worker polls (TASK-262); PROPRIA_WORKSPACE_WORKFLOW_QUEUE is read from it, not set separately.
       # The Workbench /workspaces routes call Intake's workspace code in this process.
-      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
-      PROPRIA_DUCKDB_ELT_URL: ${PROPRIA_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
+      PROPRIA_DUCKDB_ELT_URL: ${DUCKDB_ELT_URL:?set}
       PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]

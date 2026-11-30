@@ -48,7 +48,7 @@ services:
       DERIVED_ROOTS_JSON: ''
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
-      ANALYSIS_SURREAL_URL: http://100.91.190.107:8471
+      ANALYSIS_SURREAL_URL: ${SURREAL_CASE_URL:?set}
       ANALYSIS_SURREAL_NAMESPACE: propria
       ANALYSIS_SURREAL_DATABASE: platform
       ANALYSIS_SURREAL_AUTH_LEVEL: database

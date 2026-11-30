@@ -15,10 +15,40 @@
       "description": "LiteLLM alias for AI conversation and document segmentation"
     },
     {
+      "name": "BRAIN_BASE_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8096",
+      "description": "Brain service base URL (tailnet)"
+    },
+    {
+      "name": "DATA_PG_HOST",
+      "scope": "project",
+      "value": "100.91.190.107",
+      "description": "Host of the platform and Case Bible PostgreSQL servers (tailnet)"
+    },
+    {
+      "name": "DUCKDB_ELT_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:9495",
+      "description": "DuckDB ELT extraction server (tailnet)"
+    },
+    {
       "name": "LITELLM_BASE_URL",
       "scope": "project",
       "value": "http://100.72.169.40:4110/v1",
       "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
+    },
+    {
+      "name": "PLATFORM_API_URL",
+      "scope": "project",
+      "value": "http://100.72.169.40:9071",
+      "description": "Platform API Workbench door, used by the worker for /context and review reads (tailnet)"
+    },
+    {
+      "name": "PROFFER_STARTER_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8091",
+      "description": "Proffer starter: workflow start, preview and placement bridge (tailnet)"
     },
     {
       "name": "SOURCE_BUCKET",
@@ -27,10 +57,40 @@
       "description": "B2 bucket that holds the source corpus and case vault"
     },
     {
+      "name": "SURREAL_ANALYSIS_URL",
+      "scope": "project",
+      "value": "ws://100.91.190.107:8479/rpc",
+      "description": "surreal-analysis SurrealDB RPC endpoint (tailnet)"
+    },
+    {
+      "name": "SURREAL_CASE_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8471",
+      "description": "Platform/case SurrealDB HTTP endpoint (tailnet)"
+    },
+    {
+      "name": "SURREAL_WORKSPACE_URL",
+      "scope": "project",
+      "value": "ws://100.91.190.107:8473/rpc",
+      "description": "Container Studio and Propria workspace SurrealDB RPC endpoint (tailnet)"
+    },
+    {
+      "name": "TEMPORAL_ADDRESS",
+      "scope": "project",
+      "value": "100.91.190.107:7233",
+      "description": "Temporal frontend host:port (tailnet)"
+    },
+    {
       "name": "TEMPORAL_TASK_QUEUE",
       "scope": "project",
       "value": "proffer-desktop-v1",
       "description": "The one Temporal task queue the Go Proffer worker polls"
+    },
+    {
+      "name": "UNITY_CATALOG_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8078",
+      "description": "Unity Catalog server (tailnet)"
     }
   ],
   "secrets": []

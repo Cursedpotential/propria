@@ -97,7 +97,7 @@ services:
       # STEP 2 package processing (2026-10-31): the Go Activities call the Intake API. Since CP step 3 (2026-11-05)
       # that is the Platform API on ovh-app (tailnet 9071, the tailnet-open /context paths), not the Superindex.
       # No service token (owner 2026-10-31): the private tailnet is the boundary and no Authorization header is sent.
-      INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-http://100.72.169.40:9071}
+      INTAKE_CONTEXT_BACKEND_URL: ${PLATFORM_API_URL:?set}
       # Each SBV batch uses one Intake transaction. Bound the record count separately from its wire bytes.
       SBV_CONTEXT_BATCH_RECORDS: ${SBV_CONTEXT_BATCH_RECORDS:-100}
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
@@ -111,8 +111,8 @@ services:
       SOURCE_PLACEMENT_PREFIX: SourceCorpus/
       SOURCE_PLACEMENT_MAX_BYTES: "268435456"
       SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
-      PROFFER_PLACEMENT_URL: ${PROFFER_PLACEMENT_URL:-http://100.91.190.107:8091}
-      PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}
+      PROFFER_PLACEMENT_URL: ${PROFFER_STARTER_URL:?set}
+      PROPRIA_WORKSPACE_ENDPOINT: ${SURREAL_WORKSPACE_URL:?set}
       PROPRIA_WORKSPACE_NAMESPACE: intake
       PROPRIA_WORKSPACE_DATABASE: context
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
@@ -157,7 +157,7 @@ services:
       # working; every E1 run then fails at its first Activity naming the missing setting.
       # Byline: Claude Code · Opus 5.5 · 2026-11-16.
       PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
-      PLATFORM_API_URL: ${PLATFORM_API_URL:-http://100.72.169.40:9071}
+      PLATFORM_API_URL: ${PLATFORM_API_URL:?set}
       PACKAGE_BRAIN_STAGES: ${PACKAGE_BRAIN_STAGES:-off}
       # The processing queue starts runs as the agent's own subject (engine/agent/config.go SubjectEnv); unset, every
       # "Run queue now" fails (2026-11-23). Default: the worker's own tailnet device identity, the subject of the
@@ -166,12 +166,12 @@ services:
       # S3c/S4 Brain steps (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the Brain origin, the package run's own
       # key file (brain:read and brain:write; mount it under /run/secrets before setting the path) and the ingest pace.
       # Empty key file = the steps refuse naming it; nothing is sent.
-      BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
+      BRAIN_BASE_URL: ${BRAIN_BASE_URL:?set}
       PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-/run/secrets/brain-agent-key}
       PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       # S5 (Analysis): configure the mounted review key and the scoped analysis/main writer login.
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
-      PACKAGE_ANALYSIS_SURREAL_URL: ${PACKAGE_ANALYSIS_SURREAL_URL:-ws://100.91.190.107:8479/rpc}
+      PACKAGE_ANALYSIS_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
       PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL: ${PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL:-database}
       PACKAGE_ANALYSIS_SURREAL_USER_FILE: /run/secrets/s5-analysis-writer/user
       PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/s5-analysis-writer/password
@@ -188,7 +188,7 @@ services:
       # hold at once, as the sum of their caps: 6 GiB mem_limit less 512 MiB for the Go worker and 1.5 GiB for the
       # legacy platform-python program. Per step: STEP_<NAME>_MEMORY_MB / _MAX_PARALLEL / _TIMEOUT_SECONDS.
       # Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove).
-      PACKAGE_STEP_DUCKDB_ELT_URL: ${PACKAGE_STEP_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
+      PACKAGE_STEP_DUCKDB_ELT_URL: ${DUCKDB_ELT_URL:?set}
       PACKAGE_STEP_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
       STEP_RUNNER_BUDGET_MB: ${STEP_RUNNER_BUDGET_MB:-4096}
       # Container Studio approvals as child steps (S4 option B, Matt 2026-11-16 10:27-10:32: no HTTP hop): the two
@@ -199,7 +199,7 @@ services:
       # steps see them (studioproposal.stepEnv); the Go worker itself reads none. CS_OWNER_SUBJECTS is passed through
       # when set (it is unset on platform-api too; S2 open item 2). Byline: Claude Code · Opus 5.5 · 2026-11-16.
       CS_DB_MODE: hosted
-      CS_DB_URL: ${CS_DB_URL:-ws://100.91.190.107:8473/rpc}
+      CS_DB_URL: ${SURREAL_WORKSPACE_URL:?set}
       CS_DB_NAMESPACE: ${CS_DB_NAMESPACE:-container_studio}
       CS_DB_DATABASE: ${CS_DB_DATABASE:-workspace}
       CS_DB_USERNAME: ${CS_DB_USERNAME:-container_studio}
@@ -214,7 +214,7 @@ services:
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
       # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json). The bucket is SOURCE_BUCKET.
       CS_SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
-      PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
+      PROPRIA_PLACEMENT_UNITY_URL: ${UNITY_CATALOG_URL:?set}
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
       # /data/probata/volumes/proffer/derive-scratch on the host. Stage sources
@@ -314,7 +314,7 @@ services:
       #   chown 10001:10001 /data/probata/secrets/surreal-case/user /data/probata/secrets/surreal-case/password
       #   chmod 0400        /data/probata/secrets/surreal-case/user /data/probata/secrets/surreal-case/password
       # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-      SURREAL_CASE_URL: ${SURREAL_CASE_URL:-http://100.91.190.107:8471}
+      SURREAL_CASE_URL: ${SURREAL_CASE_URL:?set}
       SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-propria}
       SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-platform}
       SURREAL_CASE_AUTH_LEVEL: database
