@@ -1,5 +1,26 @@
 # HANDOFF 2026-11-30 — orchestrator session close
 
+> _Byline: Claude Code · Opus 5.5 (Fable 5.2 advisor) · 2026-11-30_
+STATUS: PARTIAL
+BUILD_STATUS: UNKNOWN. Agents reported devbox test runs per lane, but no full build ran this session. The proffer-worker image build is known to FAIL on one test that still expects the bucket literal `salem-data`.
+
+## UNRESOLVED (mandatory)
+
+- **TASK-21: SMS into the normalized tables.** No SMS rows have been written to Analysis yet.
+  - Why: the run is waiting at P1 for owner approval. Two code gaps also block it: no writer for the P1 device record, and no `call` table.
+  - Tried: the P1 values were prepared and nothing was submitted.
+  - Shortcomings: the SBV viewer in production is still the 11-24 build.
+- **TASK-22: the Brain sends 73% of chunks to `_general`.**
+  - Why: our embedder scores chunks 0.06–0.46 against a 0.30 threshold.
+  - Tried: diagnosis only. The cause is reproduced on 63 real chunks and is not fixed. The fork audit has been handed to Codex.
+- **TASK-293: DNS-01 certificate resolver.** It is not applied.
+  - Why: it needs a proxy restart, and no tool can perform one safely.
+  - Shortcomings: the `int.` certificates can no longer renew through HTTP-01.
+- **TASK-298: removal of the dead systems is incomplete.** The n8n engine coupling, the authentik headers and the keycloak prefixes remain, and the Coolify and DNS deletions are pending.
+- **TASK-263 item 4: the module-by-module sweep for literals.** The remaining modules are ContainerStudio, Intake, the Probata server, casebible, scripts, vestigia, family-court and tool-runner.
+- **TASK-250: the AGENTS.md rewrite.** The ledger is done; the rewrite has not started.
+- **Docstore.** Indexing of new text has not been confirmed since the NVIDIA key fix.
+
 Claude Code orchestrator session, 2026-11-29 18:00 to 2026-11-30 01:00 EST. The owner's words are kept verbatim in Engram `conv_0vJmrj0toHs9M5QK5e0ic`. No agents are running.
 
 ## DEAD
