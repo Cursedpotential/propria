@@ -30,6 +30,27 @@ See `docs/DEAD-PIVOTED.md`.
 - Matt alone makes review decisions. The UI must never act for him.
 - Use real names, never party labels. Never redact.
 
+## THE DIRECTION: build from the approved design proposal (read this first)
+
+The governing record is `docs/design/ui-ux-audit-20261128/README.md`: the owner amendments and the "Proposed post-audit concept direction". The gallery is `GALLERY.md` and the assets are in `assets/`. The plan builds on the **seven concept images the owner liked**. It does not patch today's screens.
+
+- **The current Search, Container Studio and intake screens are rejected as a whole.** They are not patterns to preserve. Keep only their contracts and their reusable functional code: source identity, provenance, whole-package boundaries, adoption authorization, and placement kept separate from processing.
+- **Concept surfaces to plan:**
+  - unified search and inspection
+  - reconstruction workspace
+  - intake workspace
+  - investigation workspace and cockpit
+  - analysis cross-reference with derived works
+  - post-adoption corpus workspace
+- **Authorized scope:** isolated frontend prototype skeletons plus adapter seams. Make no backend changes in this task.
+- **Visual system:** keep the existing workspace dark tokens (`docs/design/workspace-system/`). Do not add a new theme.
+- **Donors are distinct applications only** (owner correction 2026-11-28). Libraries and components are not donors.
+  - The application donors are SBV, Timesketch (interaction patterns only), RAGFlow (selected components), Dremio (selected browsing UI), Weavit/turbopuffer-gui (viewer components), Spacedrive and Filestash (through Holdings only), and Retab/Extend (candidates).
+  - `docs/DONORS.md` is stale (UX-007). Take each donor's capability from the audit's per-donor section, not from DONORS.md.
+- **INITE Brain is under review.** Owner, 2026-11-30: the Brain fork may be replaced by a modular extraction pipeline, made of Docling, spaCy and Presidio, LangExtract and a decision model, run by Temporal and stored in Surreal. See `docs/planning/extraction-bakeoff-brief-20261130.md`. Plan the review screens against review-decision contracts, not against Brain-specific UI.
+- **Deferred:** Geo and Dawarich (TASK-29). Semantica is dead.
+- **Filestash is reachable from outside only through MCP.** In the UI, file viewing goes through Holdings.
+
 ## Owner requirements already given (verbatim where quoted)
 
 - **Search screen: rejected as "AI slop".**
