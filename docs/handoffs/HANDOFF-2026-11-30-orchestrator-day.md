@@ -71,6 +71,8 @@ Earlier dead systems: see `docs/DEAD-PIVOTED.md`.
 
 ## Running at handoff
 
+> _Correction 2026-11-30 16:32 (Claude Code · Opus 5.5):_ the cleanup agent finished (`aa57c68f1`, TASK-298 comment `49691259`): run 01a22d9f, the 9630 review_decision, the /tmp debug files and kasm.int are all deleted. The extraction lane belongs to **Codex**; my extraction agent was stopped with no changes made. Owner answers: d1.2 is on OpenRouter, so refresh the LiteLLM list; P2 approval goes through the loosened guard; the held-candidate DDL is not yet approved (owner checking). The lines below are superseded.
+
 - **Cleanup agent.** Deletes:
   - failed run 01a22d9f and its 9630 decision
   - debug files in /tmp on ovh-files
