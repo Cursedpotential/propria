@@ -756,24 +756,6 @@
    }
   },
   {
-   "model_name": "embedding/openrouter-free/nvidia/nemotron-3-embed-1b:free",
-   "litellm_params": {
-    "model": "openrouter/nvidia/nemotron-3-embed-1b:free",
-    "api_key": "os.environ/OPENROUTER_API_KEY"
-   },
-   "model_info": {
-    "mode": "embedding",
-    "display_name": "OpenRouter / FREE | Embedding | nvidia/nemotron-3-embed-1b:free",
-    "catalog_group": "OpenRouter Free",
-    "access_tier": "free",
-    "tags": [
-     "openrouter",
-     "free",
-     "embedding"
-    ]
-   }
-  },
-  {
    "model_name": "embedding/openrouter-free/nvidia/nemotron-3.5-embed-1b:free",
    "litellm_params": {
     "model": "openrouter/nvidia/nemotron-3.5-embed-1b:free",

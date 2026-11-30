@@ -8,7 +8,7 @@ Tables (casebible on casebible-pg, schema si; DDL and load in
 
 - ``si.si_chunk_text_20261015``: one row per chunk of the active snapshot, GIN full-text index on
   ``to_tsvector('english', text)``.
-- ``si.si_text_vector_nim_20261015``: the stored nemotron-3-embed-1b vectors (2048-d) keyed by
+- ``si.si_text_vector_nim_20261015``: the stored vectors of the registry embedding space (2048-d) keyed by
   ``content_hash``, HNSW on the ``halfvec(2048)`` cast with cosine distance.
 
 A query runs two candidate lists, keyword (``websearch_to_tsquery`` in the 'english' and 'simple'

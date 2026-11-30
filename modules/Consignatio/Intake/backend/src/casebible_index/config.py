@@ -37,6 +37,14 @@ DEFAULT_CATALOG_QUERY_FILE = (
 SOURCE_MODES = ("filesystem", "catalog")
 
 
+def _required_env(name: str) -> str:
+    """A setting with no default: the model name comes from the platform registry, set by the deploy."""
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is required (the embedding model in Probata registry/embedding.yaml)")
+    return value
+
+
 def _int_env(name: str, default: int) -> int:
     raw = os.getenv(name)
     return default if raw is None else int(raw)
@@ -120,7 +128,7 @@ class Settings:
             nim_base_url=os.getenv("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip(
                 "/"
             ),
-            embed_model=os.getenv("NIM_EMBED_MODEL", "nvidia/nemotron-3-embed-1b"),
+            embed_model=_required_env("NIM_EMBED_MODEL"),
             summary_model=os.getenv("NIM_SUMMARY_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"),
             embed_dimensions=_int_env("NIM_EMBED_DIMENSIONS", 2048),
             chunk_size=_int_env("CASEBIBLE_CHUNK_SIZE", 2400),

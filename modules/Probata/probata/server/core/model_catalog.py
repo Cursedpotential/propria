@@ -172,7 +172,7 @@ NVIDIA_NIM_EMBED_MODELS: list[str] = [
     "nvidia/llama-3.2-nv-embedqa-1b-v1",
     "nvidia/llama-nemotron-embed-1b-v2",
     "nvidia/llama-nemotron-embed-vl-1b-v2",
-    "nvidia/nemotron-3-embed-1b",
+    "nvidia/nemotron-3.5-embed-1b",
     "nvidia/nv-embed-v1",
     "nvidia/nv-embedcode-7b-v1",
     "nvidia/nv-embedqa-e5-v5",

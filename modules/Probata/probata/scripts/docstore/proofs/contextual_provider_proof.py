@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import sq
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
 from contextual_retrieval import ContextPolicy, build_request, describe_context, digest, search_metadata
 from nim_input import embed_input
 
@@ -46,7 +48,7 @@ async def run(paths: list[str], *, expected_hashes: dict[str, str] | None = None
         raise ValueError("Choose one to three unique canonical source paths")
     policy = ContextPolicy(model=os.environ.get("DOCSTORE_LLM_MODEL", ""),
                            api_base=os.environ.get("DOCSTORE_LLM_BASE_URL", ""),
-                           embedding_model=os.environ.get("EMBED_MODEL", "nvidia/nemotron-3-embed-1b"),
+                           embedding_model=embedding_settings().cache_identity_model,
                            disable_thinking=os.environ.get("DOCSTORE_LLM_DISABLE_THINKING") == "1")
     key = os.environ.get("NVIDIA_API_KEY") or os.environ.get("NVIDIA_NIM_API_KEY")
     if not key:

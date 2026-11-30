@@ -11,7 +11,8 @@ https://cocoindex.io/blogs/multi-vector/).
 
 Slots (``INTAKE_VECTOR_SLOTS``, comma separated, default ``text_nim``):
 
-* ``text_nim``  NVIDIA NIM ``nvidia/nemotron-3-embed-1b``, 2048-d, a real batched ``/embeddings``
+* ``text_nim``  NVIDIA NIM embedder named by ``NIM_EMBED_MODEL`` (required, no default; the platform value is
+  ``model`` in Probata ``registry/embedding.yaml``), 2048-d, a real batched ``/embeddings``
 array, with the
   input guards the endpoint needs: the lowercase text ``data:image/`` is rewritten to ``data:
   image/`` and a blank
@@ -119,9 +120,15 @@ def load_slots(env: Mapping[str, str] | None = None) -> list[VectorSlot]:
     slots: list[VectorSlot] = []
     for name in names:
         if name == "text_nim":
+            model = env.get("NIM_EMBED_MODEL", "").strip()
+            if not model:
+                raise ValueError(
+                    "Slot 'text_nim' is enabled but NIM_EMBED_MODEL is not set; "
+                    "the model comes from the platform embedding registry, never a default here"
+                )
             slot = VectorSlot(
                 name="text_nim",
-                model=env.get("NIM_EMBED_MODEL", "").strip() or "nvidia/nemotron-3-embed-1b",
+                model=model,
                 dimensions=_int(env, "NIM_EMBED_DIMENSIONS", 2048),
                 base_url=(
                     env.get("NIM_BASE_URL", "").strip() or "https://integrate.api.nvidia.com/v1"

@@ -70,7 +70,7 @@ func TestDocumentActualPythonStages(t *testing.T) {
 	if err := env.GetWorkflowResult(&result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Context.Status != "complete" || result.Context.EmbeddingsRef == "" || result.Context.Chunks < 1 || result.Context.EmbeddingModelID != "nvidia/nemotron-3-embed-1b" {
+	if result.Context.Status != "complete" || result.Context.EmbeddingsRef == "" || result.Context.Chunks < 1 || result.Context.EmbeddingModelID == "" {
 		t.Fatalf("actual stage integration incomplete: %+v", result.Context)
 	}
 	t.Logf("real Chonkie/NIM stage integration: chunks=%d model=%s; SDK orchestration", result.Context.Chunks, result.Context.EmbeddingModelID)

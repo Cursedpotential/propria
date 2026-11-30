@@ -17,6 +17,10 @@ import json
 import pathlib
 import asyncio
 import datetime
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve()
 ENV_FILE = pathlib.Path(".docstore/.env")
@@ -51,13 +55,15 @@ async def embed(text: str) -> list[float] | None:
         return None
     import urllib.request
 
+    settings = embedding_settings()
     body = json.dumps({
         "input": [text],
-        "model": "nvidia/nemotron-3-embed-1b",
+        "model": settings.model,
+        "input_type": settings.input_type("query"),
         "encoding_format": "float",
     }).encode()
     req = urllib.request.Request(
-        "https://integrate.api.nvidia.com/v1/embeddings",
+        f"{settings.base_url}/embeddings",
         data=body,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )

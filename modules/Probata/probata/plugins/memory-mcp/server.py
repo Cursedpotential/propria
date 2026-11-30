@@ -33,7 +33,8 @@ SURREAL_PASS = os.getenv("SURREAL_PASS", "root")
 # Your VPS LiteLLM deployment
 LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "http://100.91.190.107:4000")
 LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
-LITELLM_EMBED_MODEL = os.getenv("LITELLM_EMBED_MODEL", "nvidia/nemotron-3-embed-1b")
+# The embedding alias has no default: the deploy sets it to `litellm_model` from registry/embedding.yaml.
+LITELLM_EMBED_MODEL = os.environ["LITELLM_EMBED_MODEL"]
 LITELLM_RERANK_MODEL = os.getenv("LITELLM_RERANK_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 
 server = Server(SERVER_NAME)

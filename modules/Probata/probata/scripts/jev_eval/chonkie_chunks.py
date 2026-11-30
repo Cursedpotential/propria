@@ -20,6 +20,7 @@ import base64
 import json
 import os
 import pathlib
+import sys
 
 import numpy as np
 from chonkie import BaseEmbeddings, SemanticChunker, SlumberChunker
@@ -27,9 +28,12 @@ from chonkie.genie import BaseGenie
 
 import block_review_llm as B
 
-NIM = "https://integrate.api.nvidia.com/v1/embeddings"
-MODEL = "nvidia/nemotron-3-embed-1b"
-DIM = 2048
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
+
+NIM = embedding_settings().base_url + "/embeddings"
+MODEL = embedding_settings().model
+DIM = embedding_settings().dimensions
 BOUTS = "bouts/c2024_bouts_v2.jsonl"
 SEMANTIC_RUNS = {  # name: SemanticChunker settings (chonkie 1.7 defaults: threshold 0.8, window 3, min chars 24)
     "semantic_t80_w3": {"threshold": 0.8, "similarity_window": 3, "min_characters_per_sentence": 24},

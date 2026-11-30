@@ -37,17 +37,19 @@ def test_guards_rewrite_data_image_and_placeholder_blanks_without_dropping():
 
 
 def test_default_slot_is_the_nim_embedder_and_legal_needs_a_model():
-    [only] = load_slots({})
+    with pytest.raises(ValueError, match="NIM_EMBED_MODEL"):
+        load_slots({})
+    [only] = load_slots({"NIM_EMBED_MODEL": "configured-embed"})
     assert (only.name, only.model, only.dimensions, only.style) == (
         "text_nim",
-        "nvidia/nemotron-3-embed-1b",
+        "configured-embed",
         2048,
         "nim",
     )
     with pytest.raises(ValueError, match="INTAKE_VECTOR_LEGAL_MODEL"):
-        load_slots({"INTAKE_VECTOR_SLOTS": "text_nim,legal"})
+        load_slots({"NIM_EMBED_MODEL": "configured-embed", "INTAKE_VECTOR_SLOTS": "text_nim,legal"})
     both = load_slots(
-        {"INTAKE_VECTOR_SLOTS": "text_nim,legal", "INTAKE_VECTOR_LEGAL_MODEL": "voyage-law-2"}
+        {"NIM_EMBED_MODEL": "configured-embed", "INTAKE_VECTOR_SLOTS": "text_nim,legal", "INTAKE_VECTOR_LEGAL_MODEL": "voyage-law-2"}
     )
     assert (
         [s.name for s in both] == ["text_nim", "legal"]
@@ -57,7 +59,7 @@ def test_default_slot_is_the_nim_embedder_and_legal_needs_a_model():
     with pytest.raises(ValueError, match="Unknown vector slot"):
         load_slots({"INTAKE_VECTOR_SLOTS": "mystery"})
     with pytest.raises(ValueError, match="repeats"):
-        load_slots({"INTAKE_VECTOR_SLOTS": "text_nim,text_nim"})
+        load_slots({"NIM_EMBED_MODEL": "configured-embed", "INTAKE_VECTOR_SLOTS": "text_nim,text_nim"})
 
 
 def test_request_bodies_follow_each_providers_shape():

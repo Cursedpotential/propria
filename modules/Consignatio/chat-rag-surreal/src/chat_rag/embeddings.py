@@ -1,4 +1,4 @@
-"""Remote OpenAI-compatible embedder (default NVIDIA NIM nvidia/nemotron-3-embed-1b). No local model, ever.
+"""Remote OpenAI-compatible embedder (model from the required EMBEDDING_MODEL setting, no default). No local model, ever.
 
 Swap the model by env (EMBEDDING_ENDPOINT / MODEL / DIMENSIONS / API_KEY); the vector index dimension follows
 EMBEDDING_DIMENSIONS. Never sends a `dimensions` parameter (NIM rejects anything but the native size).

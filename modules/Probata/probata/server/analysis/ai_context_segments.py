@@ -44,7 +44,7 @@ DOMAINS = (
 )
 DEFAULT_SEGMENT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 DEFAULT_SEGMENT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-# Embedder (nemotron-3-embed-1b) input is cut at 8000 characters by nim_input; chunk plus
+# Embedder (registry/embedding.yaml model) input is cut at 8000 characters by nim_input; chunk plus
 # overlap stays at or below 7500, the same margin MAX_CHUNK_CHARS keeps.
 SENTENCE_CHUNK_CHARS = 6000
 OVERLAP_FRACTION = 0.25

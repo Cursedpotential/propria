@@ -20,6 +20,7 @@ import asyncio
 import os
 import pathlib
 import re
+import sys
 from dataclasses import dataclass
 from typing import Annotated, AsyncIterator, Any
 from numpy.typing import NDArray
@@ -29,12 +30,15 @@ from cocoindex.connectors import localfs, surrealdb
 from cocoindex.ops.text import RecursiveSplitter
 import httpx
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
+
 # Your VPS LiteLLM deployment
 LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "http://100.91.190.107:4000")
 LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
-LITELLM_EMBED_MODEL = os.getenv("LITELLM_EMBED_MODEL", "nvidia/nemotron-3-embed-1b")
+LITELLM_EMBED_MODEL = embedding_settings().litellm_model
 LITELLM_RERANK_MODEL = os.getenv("LITELLM_RERANK_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
-EMBED_DIM = 2048
+EMBED_DIM = embedding_settings().dimensions
 
 SURREAL_DB: coco.ContextKey[surrealdb.ConnectionFactory] = coco.ContextKey("surreal_db")
 

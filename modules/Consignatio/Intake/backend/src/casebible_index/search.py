@@ -17,7 +17,7 @@ from .pg_search import search_chunks_pg
 from .snapshots import newest_snapshot
 from .summaries import documents_relation
 
-# The embed stage's slot whose vectors match the query embedder (nemotron-3-embed-1b, 2048-d).
+# The embed stage's slot whose vectors match the query embedder (the registry embedding model, 2048-d).
 SEARCH_SLOT = "text_nim"
 
 
