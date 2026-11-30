@@ -15,13 +15,13 @@ import { useProcessingQueue } from "./use-processing-queue";
 /** "1 package", "2 packages". Pure. */
 function plural(n: number, word: string): string { return `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`; }
 
-/** Region E, one container Matt created: its packages (name, files, revision) with Move to… and Remove on each package row,
- * Add packages (region C, set to this container), Open in Workspace (`container=<id>`), its files (path, package, size,
- * state), its consolidation (the existing placement control) and its findings. No preview: `/containers/{id}/tree` lists no files for a created container (2026-11-21, live).
- * Inputs: the container ID, `onAddPackages`, `onClose`. Effects: reads `/containers/{id}/membership`, `/listing/containers`
+/** Region E, one cell Matt created: its packages (name, files, revision) with Move to… and Remove on each package row,
+ * Add packages (region C, set to this cell), Open in Workspace (`container=<id>`), its files (path, package, size,
+ * state), its consolidation (the existing placement control) and its findings. No preview: `/containers/{id}/tree` lists no files for a created cell (2026-11-21, live).
+ * Inputs: the cell ID, `onAddPackages`, `onClose`. Effects: reads `/containers/{id}/membership`, `/listing/containers`
  * and `/containers/{id}/view`; Move is `POST /packages/{id}/reassign` and Remove is `POST /containers/{id}/membership`
- * (`remove_package`), both Matt's identity only on the server. No file moves; only which container holds a package.
- * Reshaping a package after the container exists (task searchpkg, 2026-11-21): each file row has Leave out / Include and
+ * (`remove_package`), both Matt's identity only on the server. No file moves; only which cell holds a package.
+ * Reshaping a package after the cell exists (task searchpkg, 2026-11-21): each file row has Leave out / Include and
  * its folder path, sent as `POST /containers/{id}/membership` (`member_decisions`, `set_relative_path`), Matt's identity
  * only. The two hard rules hold: a file and the files that depend on it are left out or kept together (checked here and
  * by the server), and a file keeps its own name.
@@ -86,7 +86,7 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
     } catch (e) { setError(e instanceof Error ? e.message : "Move failed"); }
     finally { setBusy(false); }
   };
-  /** Remove one package from this container (its files stay where they are). */
+  /** Remove one package from this cell (its files stay where they are). */
   const remove = async (pkg: MembershipPackageSummary) => {
     if (!head) return;
     setBusy(true); setError("");
@@ -110,7 +110,7 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
     {error && <p role="alert" className="studio-error">{error}</p>}
     {head && <ProcessingQueueControls controls={processingQueue} />}
     {head && <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Adopted packages"><table className="studio-browser__files src-table">
-      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Where it stands</th><th scope="col">Queue</th>{others.length > 0 && <th scope="col">Move to another container</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Where it stands</th><th scope="col">Queue</th>{others.length > 0 && <th scope="col">Move to another cell</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{head.packages.map((pkg) => <tr key={pkg.package_id}>
         <td className="studio-ellipsis" title={pkg.package_id}>{pkg.label || pkg.package_id}</td>
         <td>{files(pkg).toLocaleString("en-US")}</td>

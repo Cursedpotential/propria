@@ -15,7 +15,7 @@ const invalid = (reason: string): never => { throw new Error("Retained source co
 /** Resolve one exact v1/v2 source contribution without substituting the shared unit's primary value.
  * Inputs: loaded context records and exact source reference. Output: source-specific value,
  * mapping and representation; native IDs remain exactly as supplied, including null.
- * Effects: none; never reads an original or certifies source/container completeness.
+ * Effects: none; never reads an original or certifies source/cell completeness.
  * Pick for source inspection; U09's separate block/phrase resolver still owns indexed opening.
  */
 export function resolveNativeContribution(data: Pick<AiMasterPackage, "manifest" | "units">, ref: MasterSourceRef) {

@@ -19,7 +19,7 @@ export interface PlacementFile {
   source: { key: string; version: string } | null; moved_at: string | null; plan_id: string | null;
   verified?: { exists: boolean; version_matches: boolean; size_matches: boolean };
 }
-/** `GET /packages/{id}/placement-status`: is each file in its container's home, checked against B2 with `verify=head`. */
+/** `GET /packages/{id}/placement-status`: is each file in its cell's home, checked against B2 with `verify=head`. */
 export interface PlacementStatus {
   contract: string; container_id: string | null; home: { bucket: string; prefix: string; folder: string } | null;
   membership_revision?: number;

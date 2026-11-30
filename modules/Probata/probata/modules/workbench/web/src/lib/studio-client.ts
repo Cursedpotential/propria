@@ -1,8 +1,8 @@
-/** Container Studio's Unit API as the Workbench reads and writes it (plan D9, phase C3).
+/** Cell Studio's Unit API as the Workbench reads and writes it (plan D9, phase C3).
  * The Probata Platform API mounts the kit at `/api/studio`, so every kit route `/api/<route>` answers at `/api/studio/api/<route>`,
  * same origin, no token (root AGENTS.md: internal calls trust the tailnet). The routes and shapes are the standalone app's
  * (`modules/Consignatio/ContainerStudio/web/src/api.ts`); only the base path differs. Writes here are detection (scan and the detection workflows):
- * all change Container Studio's working tables only, never a source file.
+ * all change Cell Studio's working tables only, never a source file.
  * `packageTree(..., { archives })` (whole ZIP of a record-range package, for proposal review): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import type { QueryClient } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import type { QueryClient } from "@tanstack/react-query";
 /** Where the Platform API mounts the kit's own `/api` routes. */
 export const STUDIO_API_BASE = "/api/studio/api";
 
-/** One container a person created (`cs_container` with `record_kind` "working"). Detector output is never returned as a container:
+/** One cell a person created (`cs_container` with `record_kind` "working"). Detector output is never returned as a cell:
  * it is a candidate. The fields from `provider` to `source_label` belong to that candidate shape and are absent on a created row. */
 export interface StudioContainer {
   unit_id: string;
@@ -37,7 +37,7 @@ export interface StudioContainer {
 }
 /** The detector's triage value still carried on a candidate row (the triage screen was removed, Sources plan O3). */
 export type StudioSelection = "keep" | "exclude" | "review" | "priority" | "pending";
-/** One package inside a container (`cs_package`). */
+/** One package inside a cell (`cs_package`). */
 export interface StudioPackage {
   unit_id: string;
   container_id: string;
@@ -60,7 +60,7 @@ export interface StudioPackage {
 }
 /** One unresolved finding (`cs_finding`): a missing part, an unmatched member or a structural irregularity, always scoped. */
 export interface StudioFinding { unit_id: string; code: string; container_id?: string; payload: Record<string, unknown> }
-/** One created container in the listing contract `container-studio.listing/v1` (`GET /listing/containers`): its name, when it was
+/** One created cell in the listing contract `container-studio.listing/v1` (`GET /listing/containers`): its name, when it was
  * created, its head revision and the package, file and byte counts of that revision. */
 export interface StudioListedContainer {
   container_id: string;
@@ -70,7 +70,7 @@ export interface StudioListedContainer {
   counts: { packages: number; files: number; bytes: number; loose_files: number };
 }
 /** One candidate package in the paged candidate read (`GET /candidates/candidate_packages`): what a detector suggested, never a
- * package until Matt adopts it. `adopted_into` names his container once he has. Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+ * package until Matt adopts it. `adopted_into` names his cell once he has. Byline: Claude Code · Opus 5.5 · 2026-11-21. */
 export interface StudioCandidateSummary {
   candidate_package_id: string;
   candidate_container_id: string | null;
@@ -89,14 +89,14 @@ export interface StudioCandidateSummary {
 export interface StudioDetectionRun { workflow_id?: string; id?: string; run_id?: string; state: string; error?: unknown; result?: unknown; [key: string]: unknown }
 /** One page of candidate packages, ordered by ID; `next_cursor` is null on the last page. */
 export interface StudioCandidatePage { candidate_packages: StudioCandidateSummary[]; next_cursor: string | null }
-/** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
+/** A cell with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
 export interface StudioContainerView { container: StudioContainer; packages: StudioPackage[]; findings: StudioFinding[]; merged_from?: string | null }
 /** An authorized scan root (`GET /scan-roots`). */
 export interface StudioScanRoot { id: string; name: string; exists: boolean }
 /** One folder or file in a root (`GET /tree`). */
 export interface StudioTreeEntry { name: string; path: string; kind: "dir" | "file"; size: number | null }
 export interface StudioTreeListing { root: string; path: string; entries: StudioTreeEntry[]; truncated: boolean; count: number }
-/** A finding that belongs to no container, returned with a scan. */
+/** A finding that belongs to no cell, returned with a scan. */
 export interface StudioScopeFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
 /** What a scan or a reassembly Matt started suggested (`POST /scans`, `POST /reassemble`): candidates only, never
  * containers (owner, 2026-11-11 22:52). Byline: Claude Code · Opus 5.5 · 2026-11-11. */
@@ -112,7 +112,7 @@ export interface StudioScanRequest { rootId: string; subpath: string; provider: 
 export interface StudioRosterEntry { group_key: string; packages: number; containers: number; representations: string[]; message_records_observed: number; selection: string[] }
 /** What the preview pane can show for a file. */
 export type StudioPreviewKind = "text" | "html" | "image" | "pdf" | "audio" | "video" | "archive" | "other";
-/** One file of a package as it sits in its container; ZIP entries carry `entry` and the path `<archive>/<entry>`. */
+/** One file of a package as it sits in its cell; ZIP entries carry `entry` and the path `<archive>/<entry>`. */
 export interface StudioPackageFile { path: string; member: string; entry: string; kind: StudioPreviewKind; size: number | null; version: string | null;
   /** The member's stored role (e.g. `sms_backup_xml`) and its own B2 address, on whole members only (2026-11-25). */
   role?: string; source_ref?: string }
@@ -137,7 +137,7 @@ export interface StudioQueueSchedule {
 }
 export interface StudioQueueList { defined: boolean; truncated: boolean; packages: StudioQueueEntry[] }
 
-/** A failed Container Studio call with the server's status and its own detail text. */
+/** A failed Cell Studio call with the server's status and its own detail text. */
 export class StudioApiError extends Error {
   readonly status: number;
   constructor(status: number, message: string) { super(message); this.name = "StudioApiError"; this.status = status; }
@@ -158,7 +158,7 @@ export async function studioRequest<T>(path: string, init: { method?: "GET" | "P
   try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
   if (!response.ok) {
     const detail = body && typeof body === "object" && "detail" in body ? (body as { detail: unknown }).detail : null;
-    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Container Studio request failed (${response.status})`);
+    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Cell Studio request failed (${response.status})`);
   }
   return body as T;
 }
@@ -189,14 +189,14 @@ export const studioApi = {
   /** Detect on a folder of the vault mount (`POST /scans`). Writes candidate rows only. */
   scan: (request: StudioScanRequest) =>
     studioRequest<StudioScanResult>("/scans", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider, inspect_zip: request.inspectZip, recursive: request.recursive } }),
-  /** List every container a person created (none until one is created). Detector output is not listed. */
+  /** List every cell a person created (none until one is created). Detector output is not listed. */
   containers: (signal?: AbortSignal) => studioRequest<StudioContainer[]>("/containers", { signal }),
   /** List the created containers with their package and file counts (the listing contract the Go engine reads). */
   containerListing: (signal?: AbortSignal) =>
     studioRequest<{ contract: string; containers: StudioListedContainer[]; next_cursor: string | null }>("/listing/containers?limit=500", { signal }),
-  /** Read a container with its packages and findings; 404 when it was removed. */
+  /** Read a cell with its packages and findings; 404 when it was removed. */
   containerView: (id: string, signal?: AbortSignal) => studioRequest<StudioContainerView>(`/containers/${encodeURIComponent(id)}/view`, { signal }),
-  /** One page of candidate packages (`GET /candidates/candidate_packages`), optionally of one candidate container. Sources reads
+  /** One page of candidate packages (`GET /candidates/candidate_packages`), optionally of one candidate cell. Sources reads
    * candidates only this way, a page at a time and only when they are shown; the whole-table `GET /packages` read was 81 MB live. */
   candidatePackages: (options: { after?: string; limit?: number; candidateContainerId?: string } = {}, signal?: AbortSignal) => {
     const query = new URLSearchParams({ limit: String(options.limit ?? 50) });
@@ -232,7 +232,7 @@ export const studioApi = {
     const response = await fetch(studioPackageRawUrl(id, path, entry), { credentials: "same-origin", signal });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { detail?: unknown } | null;
-      throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Container Studio request failed (${response.status})`);
+      throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Cell Studio request failed (${response.status})`);
     }
     return response.blob();
   },
@@ -243,7 +243,7 @@ export function studioPackageRawUrl(id: string, path: string, entry = ""): strin
   return `${STUDIO_API_BASE}/packages/${encodeURIComponent(id)}/raw?${new URLSearchParams({ path, entry })}`;
 }
 
-/** TanStack Query key root for every Container Studio read; invalidating it refreshes the whole Intake mode. */
+/** TanStack Query key root for every Cell Studio read; invalidating it refreshes the whole Intake mode. */
 export const STUDIO_KEY = ["studio"] as const;
 export const studioKeys = {
   processingQueue: () => [...STUDIO_KEY, "processing-queue"] as const,
@@ -262,16 +262,16 @@ export const studioKeys = {
   packagePreview: (id: string, path: string, entry: string, page: number) => [...STUDIO_KEY, "package-preview", id, path, entry, page] as const,
 };
 
-/** Container Studio working tables whose changes make an open Intake view stale. Occurrences and edges are left out: a scan
- * writes thousands of them, and the container, package and finding rows written with them already carry the change. */
+/** Cell Studio working tables whose changes make an open Intake view stale. Occurrences and edges are left out: a scan
+ * writes thousands of them, and the cell, package and finding rows written with them already carry the change. */
 export const STUDIO_LIVE_TABLES: ReadonlySet<string> = new Set(["cs_container", "cs_package", "cs_finding"]);
 
 /** One change pushed by `/api/live` (plan D10): `{source, table, action, id, record, at}`. */
 export interface StudioLiveEvent { source?: string; table?: string; action?: string; id?: string; record?: Record<string, unknown>; [key: string]: unknown }
 
-/** Mark Container Studio reads stale after a pushed change so open views refetch without a reload.
- * Inputs: the shared query client and one live event. Output: whether the event touched Container Studio. Effects: invalidates the
- * container list, package list and findings; a container or package change also invalidates that container's view. Folder listings
+/** Mark Cell Studio reads stale after a pushed change so open views refetch without a reload.
+ * Inputs: the shared query client and one live event. Output: whether the event touched Cell Studio. Effects: invalidates the
+ * cell list, package list and findings; a cell or package change also invalidates that cell's view. Folder listings
  * are left alone: they are the vault, not the working tables. Choose it as the live channel's Intake handler.
  */
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {

@@ -93,12 +93,12 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
   const previousExpanded = useRef<WorkspaceSection | null | undefined>(undefined);
   const packageId = legacyParams.get("context_unit") || legacyParams.get("unit");
-  /* A container binds the Workspace only when no narrower source (native pin, catalog selection, raw message, package) is pinned. */
+  /* A cell binds the Workspace only when no narrower source (native pin, catalog selection, raw message, package) is pinned. */
   const containerId = native.kind === "none" && !(selection || raw || handle || packageId) ? selectedContainerId(legacyParams) : "";
   const containerView = useStudioContainerView(containerId);
   const selected = native.kind !== "none" || !!(selection || raw || handle || packageId || containerId);
   const sourceName = native.kind === "selected" ? "ChatGPT context" : native.kind === "invalid" ? "Selection unavailable"
-    : containerId ? (containerView.data ? containerLabel(containerView.data.container) : containerView.isError ? "Container unavailable" : "Reading container…")
+    : containerId ? (containerView.data ? containerLabel(containerView.data.container) : containerView.isError ? "Cell unavailable" : "Reading cell…")
     : source ? contextSourceTitle(source, source.source.source_ref.split("/").at(-1))
     : sourceError ? "Source unavailable" : sourcePending ? "Reading source…"
       : raw?.key.split("/").at(-1) || (handle || packageId ? "Selected package" : "No source selected");
@@ -169,13 +169,13 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
       <WaitingOnYou />
       {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
       <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
-        <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
+        <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Cell Workspace" : "Workspace")}</h1>
           <p>{(expanded === "chat" ? undefined : active?.detail) ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
-          <div><span>{containerId ? "Selected container" : "Selected source"}</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
+          <div><span>{containerId ? "Selected cell" : "Selected source"}</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
           {native.kind === "selected" && <div><span>Generation</span><strong className="pw-source-pin" title={native.selection.generationId}>{native.selection.generationId}</strong></div>}
           {(selection || raw) && <div><span>{selection ? "Catalog version" : "Original version"}</span><strong className="pw-source-pin" title={selection?.version_id ?? raw?.provider_version_id ?? undefined}>{selection?.version_id ?? raw?.provider_version_id}</strong></div>}
-          {containerView.data && <div><span>Container ID</span><strong className="pw-source-pin" title={containerView.data.container.unit_id}>{containerView.data.container.unit_id}</strong></div>}
+          {containerView.data && <div><span>Cell ID</span><strong className="pw-source-pin" title={containerView.data.container.unit_id}>{containerView.data.container.unit_id}</strong></div>}
           {containerView.data && <div><span>Indexed</span><strong className="pw-source-pin" title={containerView.data.container.indexed_at || undefined}>{containerView.data.container.indexed_at || "Not recorded"}</strong></div>}
           {source && <div><span>Acquired</span><strong className="pw-source-pin" title={source.source.acquired_at || source.source.raw_acquired_at || undefined}>{source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}</strong></div>}
         </div>
@@ -222,7 +222,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
   const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
   if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
   if (section === "geo") return <GeoModule />;
-  /* Timeline and Claims read Analysis (MVP Phase 6); a selected container's retained-context counts stay below them
+  /* Timeline and Claims read Analysis (MVP Phase 6); a selected cell's retained-context counts stay below them
    * until the duplicate is retired after live acceptance. */
   if (section === "timeline" || section === "claims") return <>
     <AnalysisTimelineModule section={section} containerId={props.containerId || selectedContainerId(props.params)} packageId={selection?.unit_id || props.params.get("context_unit") || props.params.get("unit") || ""} />
@@ -279,7 +279,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Knowledge Processing view">
       {(["proposed", "completed"] as const).map(view => <button type="button" key={view} aria-pressed={knowledgeView === view} onClick={() => onKnowledgeView(view)}>{view === "proposed" ? "Proposed" : "Completed"}</button>)}
     </div>
-    <div hidden={knowledgeView !== "proposed"}>{props.containerId ? <ChunkDecision containerId={props.containerId} expanded /> : <SummaryState title="Select a container">Choose the package's container in Sources.</SummaryState>}</div>
+    <div hidden={knowledgeView !== "proposed"}>{props.containerId ? <ChunkDecision containerId={props.containerId} expanded /> : <SummaryState title="Select a cell">Choose the package's cell in Sources.</SummaryState>}</div>
     <div hidden={knowledgeView !== "completed"}>{handle && !selection ? <WorkspaceChunkReader key={handle} handle={handle} /> : <SummaryState title="Select a package">Choose a package in Sources to read its completed chunks.</SummaryState>}</div>
   </div>;
   return <div className="pw-module-state">

@@ -43,10 +43,10 @@ export function MemberStatusCell({ status, b2Version, currentVersion }: { status
   );
 }
 
-/** Show the manifest status of a container with its recovery.
+/** Show the manifest status of a cell with its recovery.
  * Inputs: the manifest, an optional failure reason and `onRetryWrite`. Output: pending = muted + spinner; written = "Manifest rev n" in a primary outline with the path;
  * credential_missing = the exact spec text in a destructive outline with Retry write; failed = destructive with the reason and Retry write; mismatches expand to a table.
- * Effects: `onRetryWrite` only; mismatches are shown, never auto-fixed. Choose it at the top of a container page.
+ * Effects: `onRetryWrite` only; mismatches are shown, never auto-fixed. Choose it at the top of a cell page.
  */
 export function ManifestStatusBadge({ manifest, reason, onRetryWrite, retrying }: { manifest: IntakeManifest; reason?: string; onRetryWrite?: () => void; retrying?: boolean }) {
   const bad = manifest.status === "credential_missing" || manifest.status === "failed";

@@ -1,7 +1,7 @@
 /** Map the platform catalog onto the Dremio node and entity shapes for the Catalog mode (plan D8, owner 2026-11-04):
  * Space = type folder (messaging/phone-transcripts, ai-chats/<platform>, ...), folder = container, virtual dataset = package.
  * This is the only module that knows both shapes. It does no network I/O and invents nothing: a value the catalog does not
- * carry is shown as not recorded. The C4 accepted-container record lands here when its field names are agreed.
+ * carry is shown as not recorded. The C4 accepted-cell record lands here when its field names are agreed.
  */
 import type { CatalogEntity, DetailColumn, OverviewField } from "@/donors/dremio/adapter";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
@@ -11,8 +11,8 @@ import type { CatalogDeclaredMember, CatalogUnit, CatalogUnitVersion } from "@/l
 export const TWO_LEVEL_TYPES: ReadonlySet<string> = new Set(["exports", "messaging", "telephony", "ai-chats"]);
 /** Space used for packages whose declaration has no Case Vault home yet. */
 export const UNPLACED_SPACE = "Not in the Case Vault yet";
-/** Folder used for packages that name no container. */
-export const NO_CONTAINER = "No container recorded";
+/** Folder used for packages that name no cell. */
+export const NO_CONTAINER = "No cell recorded";
 export const NOT_RECORDED = "Not recorded";
 
 const ARCHIVE = /\.(zip|7z|tar|tgz|gz|bz2|xz|rar|tar\.gz|tar\.bz2|tar\.xz)$/i;
@@ -52,7 +52,7 @@ export function homeKey(unit: CatalogUnit): string {
 }
 
 export interface VaultPlace { space: string; container: string; prefix: string }
-/** Read the type folder and container folder from a Case Vault key (`.../containers/<type>[/<subtype>]/<container>/...`).
+/** Read the type folder and cell folder from a Case Vault key (`.../containers/<type>[/<subtype>]/<container>/...`).
  * Inputs: a key or URI. Output: the place, or null when the key is not under `containers/`. Effects: none. */
 export function vaultPlace(key: string): VaultPlace | null {
   const path = key.replace(/^[a-z0-9]+:\/\/[^/]+\//i, "").replace(/^[a-z0-9]+:[^/]*\//i, "");
@@ -97,9 +97,9 @@ export function packageStatus(unit: CatalogUnit): string {
   return preferredVersion(unit)?.metadata_state === "enriched_from_retained_generation" ? "processed" : "registered";
 }
 
-/** Build the one catalog tree: type-folder SPACEs holding container FOLDERs holding package VIRTUAL_DATASETs.
+/** Build the one catalog tree: type-folder SPACEs holding cell FOLDERs holding package VIRTUAL_DATASETs.
  * Inputs: every listed unit. Output: sorted space nodes with all children loaded. Effects: none.
- * Units without a Case Vault home go under the `Not in the Case Vault yet` space; units naming no container under `No container recorded`. */
+ * Units without a Case Vault home go under the `Not in the Case Vault yet` space; units naming no cell under `No cell recorded`. */
 export function buildCatalogTree(units: CatalogUnit[]): DremioNode[] {
   const spaces = new Map<string, Map<string, { name: string; containerId: string; prefix: string; units: CatalogUnit[] }>>();
   for (const unit of units) {
@@ -124,7 +124,7 @@ export function buildCatalogTree(units: CatalogUnit[]): DremioNode[] {
       return {
         id: `container::${space}::${key}`, name: folder.name, type: "FOLDER" as const, fullPath: [space, folder.name], resources: packages,
         tags: [`${packages.length} package${packages.length === 1 ? "" : "s"}`],
-        meta: { kind: "container", containerId: folder.containerId, containerKey: key, space, prefix: folder.prefix, typeLabel: folder.prefix ? "Folder" : "Container", unitIds: folder.units.map((unit) => unit.unit_id) },
+        meta: { kind: "container", containerId: folder.containerId, containerKey: key, space, prefix: folder.prefix, typeLabel: folder.prefix ? "Folder" : "Cell", unitIds: folder.units.map((unit) => unit.unit_id) },
       } satisfies DremioNode;
     }).sort(byName);
     return {
@@ -175,7 +175,7 @@ export function packageEntity(unit: CatalogUnit, node?: DremioNode): CatalogEnti
   const place = vaultPlace(homeKey(unit));
   const overview: OverviewField[] = [
     { label: "Package (unit)", value: unit.unit_id },
-    { label: "Container", value: containerIdOf(unit) || place?.container || NOT_RECORDED },
+    { label: "Cell", value: containerIdOf(unit) || place?.container || NOT_RECORDED },
     { label: "Type folder", value: place?.space ?? UNPLACED_SPACE, tone: place ? undefined : "warn" },
     { label: "Case Vault home", value: homeKey(unit) || NOT_RECORDED, tone: homeKey(unit) ? undefined : "warn" },
     { label: "Type", value: packageType(unit) },
@@ -197,7 +197,7 @@ export function packageEntity(unit: CatalogUnit, node?: DremioNode): CatalogEnti
       const l = memberLineage(member);
       lines.push(`| ${code(member.native_path)} | ${fileType(member.native_path)} | ${code(l.originalPath)} | ${code(l.originalVersion)} | ${code(l.vaultRef)} | ${code(l.b2Version)} |`);
     }
-  } else if (memberCount(unit)) lines.push("", `${memberCount(unit)} members are recorded by reference in the container; they are not listed inline in the catalog row.`);
+  } else if (memberCount(unit)) lines.push("", `${memberCount(unit)} members are recorded by reference in the cell; they are not listed inline in the catalog row.`);
   const runs = processingLines(unit);
   lines.push("", "### Processing", ...(runs.length ? runs : ["No processing recorded."]));
   return {
@@ -206,19 +206,19 @@ export function packageEntity(unit: CatalogUnit, node?: DremioNode): CatalogEnti
   };
 }
 
-/** Details-panel entity for a container: Overview, Columns (its packages with their type), Wiki (packages and member lineage summary). */
+/** Details-panel entity for a cell: Overview, Columns (its packages with their type), Wiki (packages and member lineage summary). */
 export function containerEntity(node: DremioNode, units: CatalogUnit[]): CatalogEntity {
   const meta = node.meta ?? {};
   const own = units.filter((unit) => (meta.unitIds as string[] | undefined)?.includes(unit.unit_id));
   const total = own.reduce((sum, unit) => sum + memberCount(unit), 0);
   const overview: OverviewField[] = [
-    { label: "Container", value: text(meta.containerId) },
+    { label: "Cell", value: text(meta.containerId) },
     { label: "Type folder", value: String(meta.space) },
     { label: "Case Vault folder", value: text(meta.prefix), tone: meta.prefix ? undefined : "warn" },
     { label: "Packages", value: String(own.length) },
     { label: "Members", value: String(total) },
   ];
-  const lines = [`Container ${code(node.name)}${meta.prefix ? ` at ${code(String(meta.prefix))}` : ""}.`, "", "### Packages",
+  const lines = [`Cell ${code(node.name)}${meta.prefix ? ` at ${code(String(meta.prefix))}` : ""}.`, "", "### Packages",
     ...own.map((unit) => `- ${code(packageName(unit))}: ${packageType(unit)}, ${memberCount(unit)} member${memberCount(unit) === 1 ? "" : "s"}, ${packageStatus(unit).replace(/_/g, " ")}`)];
   return {
     id: node.id, name: node.name, fullPath: node.fullPath, iconName: "entities/blue-folder", tags: node.tags ?? [], overview, wiki: lines.join("\n"),
@@ -232,7 +232,7 @@ export function spaceEntity(node: DremioNode): CatalogEntity {
   const packages = containers.reduce((sum, container) => sum + (container.resources?.length ?? 0), 0);
   return {
     id: node.id, name: node.name, fullPath: node.fullPath, iconName: "entities/space", tags: node.tags ?? [],
-    overview: [{ label: "Type folder", value: node.name }, { label: "Containers", value: String(containers.length) }, { label: "Packages", value: String(packages) }],
+    overview: [{ label: "Type folder", value: node.name }, { label: "Cells", value: String(containers.length) }, { label: "Packages", value: String(packages) }],
     columns: containers.map((container) => ({ name: container.name, type: String(container.meta?.typeLabel ?? "Folder"), detail: `${container.resources?.length ?? 0} packages` })),
     wiki: node.name === UNPLACED_SPACE ? "These packages have no Case Vault home in their declaration yet." : `Type folder ${code(`casevault/containers/${node.name}/`)}.`,
   };

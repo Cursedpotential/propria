@@ -1,4 +1,4 @@
-/** Small shared pieces of the Proposals screen: state pill, field list, read errors and the target-container card.
+/** Small shared pieces of the Proposals screen: state pill, field list, read errors and the target-cell card.
  * Byline: Claude Code · Opus 5.5 · 2026-11-12.
  */
 import type { ReactNode } from "react";
@@ -47,7 +47,7 @@ export function ReadError({ what, error }: { what: string; error: unknown }) {
   );
 }
 
-/** The container a proposal writes into: its name and current head, compared with the revision the proposal expects. */
+/** The cell a proposal writes into: its name and current head, compared with the revision the proposal expects. */
 export function ContainerCard({
   id,
   title,
@@ -69,18 +69,18 @@ export function ContainerCard({
   return (
     <section className="pp-card" aria-label={title}>
       <h3>{title}</h3>
-      {!id && <p className="pp-error">The proposal names no container.</p>}
+      {!id && <p className="pp-error">The proposal names no cell.</p>}
       {container.isPending && id && (
-        <p className="pp-note">Reading container {id}…</p>
+        <p className="pp-note">Reading cell {id}…</p>
       )}
       {container.isError && (
-        <ReadError what={`container ${id}`} error={container.error} />
+        <ReadError what={`cell ${id}`} error={container.error} />
       )}
       {container.data && (
         <Fields
           rows={[
             ["Name", container.data.container.label || "(no name)"],
-            ["Container ID", <code key="id">{id}</code>],
+            ["Cell ID", <code key="id">{id}</code>],
             ["Current revision", head ?? "none yet"],
             ...(expected !== null
               ? [["Proposal expects", expected] as [string, ReactNode]]
@@ -94,7 +94,7 @@ export function ContainerCard({
       )}
       {container.data && expected !== null && head !== expected && (
         <p className="pp-warn" role="status">
-          The container has changed since this was proposed (revision{" "}
+          The cell has changed since this was proposed (revision{" "}
           {head ?? "none"} now, {expected} expected). Approving is expected to be refused
           as a conflict; ask for a fresh proposal.
         </p>

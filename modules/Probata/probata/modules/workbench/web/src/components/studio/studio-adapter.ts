@@ -1,6 +1,6 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
-/** Pure mapping from Container Studio's Unit API onto the Dremio donor node shapes and the Intake mode's text (plan C3).
- * The vault tree, a container's member tree and the container listing all render through the ported Dremio components
+/** Pure mapping from Cell Studio's Unit API onto the Dremio donor node shapes and the Intake mode's text (plan C3).
+ * The vault tree, a cell's member tree and the cell listing all render through the ported Dremio components
  * (`src/donors/dremio`); this file is the adapter that stands where Dremio's catalog normalizer stood. Wording follows the
  * standalone app (`modules/Consignatio/ContainerStudio/web/src/components/ContainerCard.tsx`), its functional spec. No I/O.
  */
@@ -20,7 +20,7 @@ export const PROVIDER_OPTIONS: ReadonlyArray<{ value: string; label: string }> =
   { value: "google_takeout", label: "Google Takeout" },
   { value: "generic", label: "Unclassified" },
 ];
-/** Plain-language text for each container identity rule. */
+/** Plain-language text for each cell identity rule. */
 export const EVIDENCE_RULES: Readonly<Record<string, string>> = {
   provider_named_source_root: "Folder name names the provider export",
   matching_phone_stem: "Files share one +number stem",
@@ -36,7 +36,7 @@ export const EVIDENCE_RULES: Readonly<Record<string, string>> = {
 /** Display name of a provider, falling back to its raw id. */
 export function providerName(provider: string): string { return PROVIDER_NAMES[provider] ?? provider; }
 
-/** True when a container or package match is strong enough to show as confirmed (`probable` or `verified`). */
+/** True when a cell or package match is strong enough to show as confirmed (`probable` or `verified`). */
 export function isStrongMatch(confidence: string): boolean { return confidence === "probable" || confidence === "verified"; }
 
 /** Tree node id for a path inside a scan root; stable so expansion and selection survive a refetch. */
@@ -95,7 +95,7 @@ export function memberTree(paths: readonly string[], idPrefix: string): DremioNo
   return finish(top);
 }
 
-/** The container's identity rule and its strongest evidence, as one line ("Files share one +number stem · `rule` · strength 0.9"). */
+/** The cell's identity rule and its strongest evidence, as one line ("Files share one +number stem · `rule` · strength 0.9"). */
 export function evidenceText(container: Pick<StudioContainer, "payload">): string {
   const payload = container.payload ?? {};
   const basis = String(payload.identity_basis ?? "");
@@ -149,7 +149,7 @@ export function scanSummary(result: StudioScanResult): string {
 }
 
 /** One row of the Containers listing from the listing contract (`GET /listing/containers`): name, package and file counts,
- * created time. Inputs: one listed container. Output: a Dremio listing row whose `meta.containerId` opens it. Pure.
+ * created time. Inputs: one listed cell. Output: a Dremio listing row whose `meta.containerId` opens it. Pure.
  * Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan step 1). */
 export function listedContainerRow(container: StudioListedContainer): DremioNode {
   const name = container.label?.trim() || container.container_id;
@@ -157,11 +157,11 @@ export function listedContainerRow(container: StudioListedContainer): DremioNode
   return {
     id: `studio-container::${container.container_id}`, name, type: "FOLDER", fullPath: ["Containers", name],
     tags: [`${packages.toLocaleString("en-US")} ${packages === 1 ? "package" : "packages"}`, `${files.toLocaleString("en-US")} ${files === 1 ? "file" : "files"}`],
-    meta: { containerId: container.container_id, typeLabel: "Container", status: "", modified: container.created_at ?? "" },
+    meta: { containerId: container.container_id, typeLabel: "Cell", status: "", modified: container.created_at ?? "" },
   };
 }
 
-/** The name a person reads for a container: the name it was created with, then (for older rows) its source label, export key or id. */
+/** The name a person reads for a cell: the name it was created with, then (for older rows) its source label, export key or id. */
 export function containerLabel(container: Pick<StudioContainer, "unit_id" | "label" | "source_label" | "export_key">): string {
   return container.label?.trim() || container.source_label?.trim() || container.export_key?.trim() || container.unit_id;
 }

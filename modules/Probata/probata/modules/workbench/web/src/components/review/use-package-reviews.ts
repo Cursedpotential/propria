@@ -27,8 +27,8 @@ export function packageReviewFileKey(file: PackageReviewFile): string {
   return JSON.stringify([file.packageId, file.fileKey, file.workflowId]);
 }
 
-/** Bind waiting reviews and known process runs to actual selected-container package membership.
- * Input: container ID. Output: membership/pending queries, package-owned files and run results.
+/** Bind waiting reviews and known process runs to actual selected-cell package membership.
+ * Input: cell ID. Output: membership/pending queries, package-owned files and run results.
  * Effects: existing GET routes only, on focus and every15seconds while open; no run is started.
  * Pick for P1/P2/stage views; URL workflow pins preserve known runs after pending becomes empty.
  */

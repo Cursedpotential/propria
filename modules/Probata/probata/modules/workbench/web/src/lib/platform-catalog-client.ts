@@ -18,7 +18,7 @@ export interface CatalogDeclaredMember {
   source?: { source_ref?: string; provider_version_id?: string; occurrence_id?: string; version_id?: string } | null;
   metadata?: Record<string, unknown>;
 }
-/** The unit declaration: boundary, membership, container link and physical home. */
+/** The unit declaration: boundary, membership, cell link and physical home. */
 export interface CatalogDeclaration {
   unit_id?: string; unit_slug?: string; boundary?: string; category?: string; revision?: number; member_revision?: number;
   members?: CatalogDeclaredMember[]; container_id?: string | null; member_count?: number | null; source_root?: string;

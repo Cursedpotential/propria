@@ -81,7 +81,7 @@ export interface ScanResult {
 export interface TreeEntry { name: string; path: string; kind: 'dir' | 'file'; size: number | null }
 export interface TreeListing { root: string; path: string; entries: TreeEntry[]; truncated: boolean; count: number }
 export type PreviewKind = 'text' | 'html' | 'image' | 'pdf' | 'audio' | 'video' | 'archive' | 'other'
-/** One file of a package as it sits in its container; ZIP entries carry ``entry`` and path '<archive>/<entry>'. */
+/** One file of a package as it sits in its cell; ZIP entries carry ``entry`` and path '<archive>/<entry>'. */
 export interface PackageFile { path: string; member: string; entry: string; kind: PreviewKind; size: number | null; version: string | null }
 export interface PackageTree { entries: PackageFile[]; truncated: boolean; unreadable: Array<{ member: string; detail: string }> }
 export interface TextPreview { kind: PreviewKind; text: string; page: number; pages: number; size: number; name?: string }

@@ -187,7 +187,7 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
 }
 
 /** Stage and send package-owned P1 choices inside the existing Metadata card.
- * Inputs: selected container and compact/expanded mode. Output: real pending files, editors and readbacks.
+ * Inputs: selected cell and compact/expanded mode. Output: real pending files, editors and readbacks.
  * Effects: reads on focus/poll; only explicit Send/Retry writes. Pick for E1, never legacy overlays.
  */
 export function MetadataDecision({

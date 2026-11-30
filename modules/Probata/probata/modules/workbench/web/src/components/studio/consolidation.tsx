@@ -1,4 +1,4 @@
-/** Review indexed B2 placement and browse the container's unified SurrealFS/B2 view.
+/** Review indexed B2 placement and browse the cell's unified SurrealFS/B2 view.
  * Uses existing Studio placement routes. No processing or closing prerequisite.
  * Codex · GPT-6 · 2026-11-13.
  */
@@ -17,7 +17,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-/** Remount per container so plan, error and file-browser state start clean instead of being reset in an effect. */
+/** Remount per cell so plan, error and file-browser state start clean instead of being reset in an effect. */
 export function StudioConsolidation({ containerId }: { containerId: string }) {
   return <ConsolidationBody key={containerId} containerId={containerId} />;
 }
@@ -69,13 +69,13 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
     catch (e) { setError(e instanceof Error ? e.message : "Could not start consolidation"); }
     finally { setBusy(false); }
   };
-  return <section className="studio-panel" aria-label="Container vault">
-    <h3>Container vault</h3>
-    <p className="studio-muted">Bring the selected packages into this container’s clean B2 home. Processing and closing are not required.</p>
+  return <section className="studio-panel" aria-label="Cell vault">
+    <h3>Cell vault</h3>
+    <p className="studio-muted">Bring the selected packages into this cell’s clean B2 home. Processing and closing are not required.</p>
     {internalPackages.length > 0 && <div><p>Older discovery added internal records to {internalPackages.length} packages. Keep only their whole source files before consolidation.</p><button type="button" className="pw-button" disabled={busy} onClick={() => void repair()}>Keep whole files only</button></div>}
     {membership.error && <p role="alert">{membership.error.message}</p>}
     <button type="button" className="pw-button" disabled={busy || !membership.isSuccess || internalPackages.length > 0} onClick={() => void review()}>{busy ? "Working…" : "Review consolidation"}</button>
-    <button type="button" className="pw-button" onClick={() => { setShowFiles(true); if (showFiles) void tree.refetch(); }}>Browse container files</button>
+    <button type="button" className="pw-button" onClick={() => { setShowFiles(true); if (showFiles) void tree.refetch(); }}>Browse cell files</button>
     {error && <p role="alert">{error}</p>}
     {progress.error && <p role="alert">{progress.error.message}</p>}
     {current && <div>
@@ -84,10 +84,10 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
       <p role="status">{current.status.state === "published" ? "Destination copies verified. Source copies are retained; cleanup has not run." : `Status: ${current.status.state}`}</p>
       {current.status.error && <p role="alert">{current.status.error}</p>}
       {current.workflow && <p>Workflow: {current.workflow.state}</p>}
-      {(current.status.state === "planned" || ["failed", "not_started", "terminated", "canceled"].includes(current.workflow?.state || "")) && <button type="button" className="pw-button" disabled={busy} onClick={() => void start()}>Copy and verify in container vault</button>}
+      {(current.status.state === "planned" || ["failed", "not_started", "terminated", "canceled"].includes(current.workflow?.state || "")) && <button type="button" className="pw-button" disabled={busy} onClick={() => void start()}>Copy and verify in cell storage</button>}
     </div>}
     {showFiles && <div>
-      {tree.isPending && <p role="status">Reading indexed sources and container files…</p>}
+      {tree.isPending && <p role="status">Reading indexed sources and cell files…</p>}
       {tree.error && <p role="alert">{tree.error.message}</p>}
       <ul>{tree.data?.files.map(f => <li key={f.path}><a href={`${STUDIO_API_BASE}/containers/${containerId}/filesystem/content?path=${encodeURIComponent(f.path)}`}>{f.path.replace(`/containers/${containerId}/`, "")}</a> <small>{f.kind}{typeof f.size !== "number" ? "" : ` · ${f.size.toLocaleString()} bytes`}</small></li>)}</ul>
     </div>}

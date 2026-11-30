@@ -1,6 +1,6 @@
 /** Sources card, second half: search the B2 drive's file names and paths through the existing discovery search.
  * Inputs: the typed text. Output: up to a few matching files or folders with size and path, or the server's own error.
- * Effects: one read, `GET /api/intake/discovery/search` (`searchDiscovery`), only on submit. Reading only; it builds no container.
+ * Effects: one read, `GET /api/intake/discovery/search` (`searchDiscovery`), only on submit. Reading only; it builds no cell.
  * Content (index-based) search is not offered: the discovery route is filename-only until the search function moves to the
  * SurrealDB index, so the box says so instead of pretending.
  * Byline: Claude Code · Sonnet 5.5 · 2026-11-09 (chunk F1).

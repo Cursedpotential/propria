@@ -1,5 +1,7 @@
 # PRP-003 — Data, knowledge & storage architecture
 
+**Product terminology.** A Vault (`Valt`) holds Cells. A Cell (`CELL`) is a logical storage space that holds Packages. A Package (`PAck`) groups selected members. Their target metadata directories are `.valt/`, `.CELL/` and `.PACK/` respectively. Existing `.propria/` paths below describe the current format. Read compatibility and exact object versions must be verified as the storage layout transitions.
+
 **Status:** working specification baseline · 2026-11-27 owner-directed restructuring · [navigation](00_START_HERE.md). Approved owner decisions govern; proposed details remain TARGET/TBD. Final owner review remains open.
 
 ## 1. The governing invariant: atomic structural integrity
@@ -18,23 +20,23 @@ Examples: multipart Takeouts; Messenger thread folders with JSON/media; SMS/MMS 
 | Source occurrence | Particular original or alternate representation at a source account, provider, location and version; distinguish from content identity |
 | Atomic group | Dependent resources that must preserve their relationships and relative structure |
 | Candidate | Proposed source/package boundary, not yet adopted; may be manual or detector-generated |
-| Package | Adopted, typed, registered manageable unit preserving its original structure; associated manifest, metadata, container membership and catalog registration |
-| Container | Persistent logical document store/information workspace spanning packages, associated files, derived works and structured records; not a Docker container, per-container database, bucket or mandatory archive |
+| Package | Adopted, typed, registered manageable unit preserving its original structure; associated manifest, metadata, cell membership and catalog registration |
+| Cell | Persistent logical document store/information workspace spanning packages, associated files, derived works and structured records; not a Docker container, per-cell database, bucket or mandatory archive |
 | Derived work | Output of a recorded transformation; may be a file, document, record, graph relationship or other typed representation |
 | Catalog entry | Discoverable registration of asset, occurrence, placement, relevant metadata and relationships; not a new content identity |
 | Physical locator | Provider-specific account/bucket/Drive ID/path/version or equivalent reference; not the object's logical identity |
 
-**TARGET.** One stable identity per logical entity/object/package/container at its appropriate granularity. A change in provider or path changes a locator record, not identity. Preserve occurrence and version relationships even when identical content can be represented once. Do not invent identities, conflate message/content identity with source occurrence, or build independent registries for each component. Exact current schemas and relationships are TBD-003.
+**TARGET.** One stable identity per logical entity/object/package/cell at its appropriate granularity. A change in provider or path changes a locator record, not identity. Preserve occurrence and version relationships even when identical content can be represented once. Do not invent identities, conflate message/content identity with source occurrence, or build independent registries for each component. Exact current schemas and relationships are TBD-003.
 
-## 3. Package and container representations
+## 3. Package and cell representations
 
-**OWNER / RECOVERED.** Each adopted package has a managed parent directory with a `.propria` metadata folder and manifest, retaining its original file/directory structure. Container membership and catalog registration identify its ownership. The container has a logical identity and larger document store in SurrealDB. SurrealFS provides a filesystem-oriented representation where appropriate; records can also exist directly as database objects rather than artificial JSON files.
+**OWNER / RECOVERED.** Each adopted package has a managed parent directory with a `.propria` metadata folder and manifest, retaining its original file/directory structure. Cell membership and catalog registration identify its ownership. The cell has a logical identity and larger document store in SurrealDB. SurrealFS provides a filesystem-oriented representation where appropriate; records can also exist directly as database objects rather than artificial JSON files.
 
 Illustrative, not an approved new naming scheme:
 
 ```text
-Container_Name/                   # meaningful container label
-  .propria/                      # container metadata and manifest as applicable
+Cell_Name/                   # meaningful cell label
+  .propria/                      # cell metadata and manifest as applicable
   Package_A/                     # managed package directory, not a source rename
     .propria/                    # package metadata, manifest and locator references
     <original directory/file structure, unchanged>
@@ -45,7 +47,7 @@ Container_Name/                   # meaningful container label
 
 The original filenames and relative paths are retained. Exact manifest names/schema, metadata duplication policy, `.propria` rules for preexisting paths, ownership and lifecycle transitions must be recovered from existing contracts. Metadata sidecars and catalog projections are views/registrations of the same identity, not separate competing authorities. Provider-level directory relocation may not be transactional; coordinated workflow must detect and recover partial moves without presenting an incomplete package as complete.
 
-One container workspace encompasses:
+One cell workspace encompasses:
 
 - SurrealDB document/record identity, package relationships, membership and relevant metadata.
 - Registered original objects (Drive or B2 according to policy; current sources scattered).
@@ -53,7 +55,7 @@ One container workspace encompasses:
 - Structured records such as normalized messages, participants, events, assertions, observations, entities, vectors, graph relationships and temporal information.
 - Source/version/generation references, provenance and processing history through their owning systems.
 
-A database-native record need not be serialized into a physical file merely to become visible in a container; conversely, an associated file need not be fully embedded into a database document. The workspace is a logical association across representations. Retain the existing adopted SurrealFS direction; its physical storage bridge is specifically deferred (TBD-001). Do not assume all original or extracted bytes must live in SurrealDB.
+A database-native record need not be serialized into a physical file merely to become visible in a cell; conversely, an associated file need not be fully embedded into a database document. The workspace is a logical association across representations. Retain the existing adopted SurrealFS direction; its physical storage bridge is specifically deferred (TBD-001). Do not assume all original or extracted bytes must live in SurrealDB.
 
 ## 4. Domain-specific authority, not one canonical database
 
@@ -64,7 +66,7 @@ A database-native record need not be serialized into a physical file merely to b
 | Application processing state, operational checkpoints, stage status and receipts | Existing PostgreSQL | OWNER; actual field/table migration crosswalk TASK-15 |
 | Workflow execution history, scheduling and retries | Temporal, existing persistence dependencies retained | OWNER; references to execution IDs, no competing state journal |
 | DuckLake catalog metadata and transaction snapshots; Holdings operational state | Existing PostgreSQL, isolated owner-scoped tables/catalogs | OWNER; production binding to verify |
-| Adopted-source index, metadata, membership references and search projections | SurrealDB `propria/platform`; Container Studio owns membership decisions | OWNER; verify current writers and authoritative membership contracts |
+| Adopted-source index, metadata, membership references and search projections | SurrealDB `propria/platform`; Cell Studio owns membership decisions | OWNER; verify current writers and authoritative membership contracts |
 | Shared identity, aliases, definitions, reference documents and knowledge base | SurrealDB `reference/case`; stable IDs and revision-pinned scoped copies where required | OWNER; TASK-17 and TASK-32 |
 | Context extraction, candidate knowledge and native Brain review/matching | Brain context layer; shared Reference identity; verify exact native store names | OWNER; TASK-22 |
 | Selected human messaging, reviewed knowledge, claims/events, typed graph and intermediate products | SurrealDB `analysis/main` | OWNER; retain Analysis namespace; typed publication and live validation pending |
@@ -87,13 +89,13 @@ A status projection in Platform MUST reference its operational authority, not be
 
 **OWNER — November 27.** Retire Unity and Delta after verified replacement. DuckLake is the transactional external catalog; its internal catalog metadata stays in PostgreSQL, and its table data resides in a dedicated B2 Parquet prefix. DuckDB provides query, reconciliation, validation and ELT. Tantivy provides bulk lexical discovery across external holdings. Embedded SurrealKV provides external structural graph projections and traversal, not a competing catalog. All three functions, DuckLake access, bounded workers and API/MCP run inside the one Holdings container with persistent volumes for index/graph state. Existing PostgreSQL owns DuckLake metadata and appropriate Holdings operational state; Temporal owns workflow execution history. The target is one standalone SurrealDB 4 instance for ingested full-text, semantic/graph search and appropriate platform relational data; do not create a duplicate ingested Tantivy index or treat the standalone Surreal instance as a bulk external catalog. D06/D07/D09/D10 in R10, with E15 owner clarification. Holdings replaced SuperIndex and remains the unified entry point. PostgreSQL protocol compatibility alone does not establish that SurrealDB can serve as a DuckLake metadata backend; keep the supported PostgreSQL backend unless compatibility is proven and separately approved.
 
-**Boundary:** a physical file can be cataloged, externally indexed, classified or migrated without being adopted or ingested. Adoption and processing remain explicit Container Studio/Intake actions. A source move changes locator/occurrence history, not the identity of its bytes or derived content. DuckLake records external observations and references authoritative logical membership; it does not independently create containers or claim membership. Existing Surreal vector projections and unresolved locators are reconciled, not discarded.
+**Boundary:** a physical file can be cataloged, externally indexed, classified or migrated without being adopted or ingested. Adoption and processing remain explicit Cell Studio/Intake actions. A source move changes locator/occurrence history, not the identity of its bytes or derived content. DuckLake records external observations and references authoritative logical membership; it does not independently create cells or claim membership. Existing Surreal vector projections and unresolved locators are reconciled, not discarded.
 
-Required catalog semantics include source occurrence, provider locator, parent/member relationships, structure, package/container association, file and content identity, version, condition, duplicate/supersession and derivation/provenance. Do not reduce the corpus to flat file rows disconnected from their structures.
+Required catalog semantics include source occurrence, provider locator, parent/member relationships, structure, package/cell association, file and content identity, version, condition, duplicate/supersession and derivation/provenance. Do not reduce the corpus to flat file rows disconnected from their structures.
 
 ## 6. Primary-copy policy and deduplication
 
-**RECOVERED.** The primary discovery results should surface one usable copy. Keep duplicates, damaged/scrambled, zero-filled and empty occurrences independently discoverable in specialized searches, without allowing them to dominate normal Container Studio candidates. A readable/previewable file is not automatically corrupt; corrupt, scrambled, zero-filled and empty are not synonyms. Condition claims require evidence. Preserve distinction between identical content, independent source occurrence, alternate representation, partial backup and superseding backup. For overlapping full backups, do not lose unique records, metadata, attachment dependencies or source history; prove member-level coverage. If normalized messages are identical across exports, a shared content record can retain all occurrence/participant/version links without duplicating bytes. Preserve native schemas for original/source-specific representations; normalize only at the intended processing phase.
+**RECOVERED.** The primary discovery results should surface one usable copy. Keep duplicates, damaged/scrambled, zero-filled and empty occurrences independently discoverable in specialized searches, without allowing them to dominate normal Cell Studio candidates. A readable/previewable file is not automatically corrupt; corrupt, scrambled, zero-filled and empty are not synonyms. Condition claims require evidence. Preserve distinction between identical content, independent source occurrence, alternate representation, partial backup and superseding backup. For overlapping full backups, do not lose unique records, metadata, attachment dependencies or source history; prove member-level coverage. If normalized messages are identical across exports, a shared content record can retain all occurrence/participant/version links without duplicating bytes. Preserve native schemas for original/source-specific representations; normalize only at the intended processing phase.
 
 An older owner decision allowed dropping redundant full backups when all content is represented by a superseding backup. This is not blanket permission to delete files now. Current storage consolidation, archive retention and explicit deletion authority apply; verify any contemplated removal separately. Do not classify based solely on quarantine/backup paths. **OWNER, 2026-11-29:** the scrambled copy folder is a corrupted, unusable folder, tracked as such in the catalog.
 
@@ -132,7 +134,7 @@ Source basis: current discussion; R1–R6, E1–E8, E11–E12, E14; [index](00_S
 | Source occurrence | Provider/account/native ID/version or dated observed path with historical provenance | Canonical bytes or independent corroboration merely because there is another copy |
 | External text index | Tantivy projection keyed by content ID, extraction version, segment/source coordinates | Authoritative text, automatic semantic extraction or evidence admission |
 | Ingested knowledge | Selected, processed, typed records and derived work in applicable SurrealDB contracts | Automatically verified fact or evidence |
-| Logical membership | Container Studio decision; SurrealDB persistence target | Physical folder placement alone establishes adoption |
+| Logical membership | Cell Studio decision; SurrealDB persistence target | Physical folder placement alone establishes adoption |
 | Migration receipt | Observed verified transfer/reuse, exact destination ID, member coverage, source/destination integrity, status | Authorization to delete source or change evidence status |
 | DuckLake catalog metadata | SQL-backed internal table/snapshot/transaction metadata in PostgreSQL | A second application-wide relational database authority |
 

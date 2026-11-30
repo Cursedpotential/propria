@@ -195,7 +195,7 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
     (head?.block === "container" && head.mode === "create" && !!nameProblem(edits.container ?? head.label ?? "", "container")) ||
     blocks.some((b) => b.block === "package" && edits.packages[b.proposal_id]?.adopt !== false &&
       !!nameProblem(edits.packages[b.proposal_id]?.label ?? b.label ?? "", "package")) ||
-    // A rename block without a proposed name (the container's, when only packages are renamed) is left as it is.
+    // A rename block without a proposed name (the cell's, when only packages are renamed) is left as it is.
     blocks.some((b) => b.block === "rename" && b.label !== null && b.label !== undefined && !!nameProblem(
       (b.target === "container" ? edits.container : edits.packages[b.proposal_id ?? ""]?.label) ?? b.label,
       b.target === "container" ? "container" : "package")) ||
@@ -307,7 +307,7 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
               <AppLink
                 href={`/workspace?container=${encodeURIComponent(outcome.containerId)}`}
               >
-                Open the container
+                Open the cell
               </AppLink>
             </>
           )}
@@ -323,7 +323,7 @@ function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change
   if (block.kind === "edit_membership")
     return (
       <>
-        <ContainerCard id={block.target} title="In this container" expectedRevision={r.expected_membership_revision} />
+        <ContainerCard id={block.target} title="In this cell" expectedRevision={r.expected_membership_revision} />
         <Changes request={r} />
       </>
     );
@@ -331,8 +331,8 @@ function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change
     return (
       <>
         <AdoptedPackageCard id={block.target} expectedRevision={r.expected_package_revision} />
-        <ContainerCard id={str(r.source_container_id)} title="From this container" expectedRevision={r.expected_source_revision} />
-        <ContainerCard id={str(r.target_container_id)} title="To this container" expectedRevision={r.expected_target_revision} />
+        <ContainerCard id={str(r.source_container_id)} title="From this cell" expectedRevision={r.expected_source_revision} />
+        <ContainerCard id={str(r.target_container_id)} title="To this cell" expectedRevision={r.expected_target_revision} />
         {str(r.reason) && (
           <section className="pp-card">
             <h3>Reason given</h3>

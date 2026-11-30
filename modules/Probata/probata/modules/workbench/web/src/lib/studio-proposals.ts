@@ -1,4 +1,4 @@
-/** Plain-words reading of Container Studio proposals for Matt's review screen (`/proposals`).
+/** Plain-words reading of Cell Studio proposals for Matt's review screen (`/proposals`).
  * Pure functions only: no fetch, no React, so the smoke tests load them directly. The server decides who may
  * approve (Matt only); nothing here grants or infers permission.
  * Byline: Claude Code · Opus 5.5 · 2026-11-12. Blocks (one template for every proposal, names Matt types, unticked
@@ -31,11 +31,11 @@ const STATE_ORDER: Record<StudioProposalState, number> = {
   rejected: 4,
 };
 export const KIND_LABELS: Record<StudioProposalKind, string> = {
-  create_container: "Create container",
+  create_container: "Create cell",
   adopt_packages: "Adopt packages",
   edit_membership: "Edit membership",
   reassign_package: "Move package",
-  blocks: "Container and packages",
+  blocks: "Cell and packages",
   rename: "Rename",
 };
 export const STATE_LABELS: Record<StudioProposalState, string> = {
@@ -76,28 +76,28 @@ export function proposalSummary(proposal: StudioProposal): string {
   switch (proposal.kind) {
     case "create_container": {
       const label = text(request.label) || "(no name)";
-      return `Create a new, empty container named “${label}”${text(request.basis_enumeration_id) ? ", citing a saved folder listing as its basis" : ""}. No files are adopted or moved.`;
+      return `Create a new, empty cell named “${label}”${text(request.basis_enumeration_id) ? ", citing a saved folder listing as its basis" : ""}. No files are adopted or moved.`;
     }
     case "adopt_packages": {
       const extras = changeCounts(request);
-      return `Adopt ${plural(list(request.packages).length, "package")} into container ${proposal.target}${extras ? `, with ${extras}` : ""}. Files stay where they are.`;
+      return `Adopt ${plural(list(request.packages).length, "package")} into cell ${proposal.target}${extras ? `, with ${extras}` : ""}. Files stay where they are.`;
     }
     case "edit_membership":
-      return `Change what container ${proposal.target} holds: ${changeCounts(request) || "no changes listed"}. Excluded files stay where they are.`;
+      return `Change what cell ${proposal.target} holds: ${changeCounts(request) || "no changes listed"}. Excluded files stay where they are.`;
     case "reassign_package":
-      return `Move package ${proposal.target} from container ${text(request.source_container_id)} to container ${text(request.target_container_id)}${text(request.reason) ? ` (“${text(request.reason)}”)` : ""}.`;
+      return `Move package ${proposal.target} from cell ${text(request.source_container_id)} to cell ${text(request.target_container_id)}${text(request.reason) ? ` (“${text(request.reason)}”)` : ""}.`;
     case "blocks": {
       const blocks = list(request.blocks) as Array<Record<string, unknown>>;
       const head = blocks[0] ?? {};
       const packages = blocks.length - 1;
-      const where = head.mode === "create" ? `a new container “${text(head.label) || "(no name)"}”` : `container ${text(head.container_id)}`;
+      const where = head.mode === "create" ? `a new cell “${text(head.label) || "(no name)"}”` : `cell ${text(head.container_id)}`;
       return packages
         ? `Adopt ${plural(packages, "package")} into ${where}. Files stay where they are.`
         : `Create ${where}. No files are adopted or moved.`;
     }
     case "rename": {
       const parts = [
-        text(request.container_label) ? `name container ${proposal.target} “${text(request.container_label)}”` : "",
+        text(request.container_label) ? `name cell ${proposal.target} “${text(request.container_label)}”` : "",
         list(request.packages).length ? `rename ${plural(list(request.packages).length, "package folder")}` : "",
       ].filter(Boolean);
       return `${parts.join(" and ").replace(/^./, (c) => c.toUpperCase()) || "Rename nothing"}. File names stay as they are; no file moves.`;
@@ -130,7 +130,7 @@ export function decisionText(decision: unknown): string {
 export function editText(edit: unknown): string {
   const e = (edit ?? {}) as Record<string, unknown>;
   if (e.operation === "remove_package")
-    return `Remove package ${text(e.package_id)} from the container`;
+    return `Remove package ${text(e.package_id)} from the cell`;
   if (e.operation === "set_relative_path")
     return e.path === null || e.path === undefined
       ? `Clear the folder path of association ${text(e.association_id)}`
@@ -172,7 +172,7 @@ export function messageCount(
  * conflict, which leaves the proposal `failed` and approvable again, not "already decided". */
 export function proposalErrorText(error: unknown): string {
   const e = (error ?? {}) as ProposalErrorLike;
-  const message = text(e.message) || "Container Studio did not say why.";
+  const message = text(e.message) || "Cell Studio did not say why.";
   const details = e.details ?? {};
   if (e.status === 403)
     return "Only Matt can approve or reject proposals. This sign-in is not Matt's, so nothing was changed.";
@@ -187,17 +187,17 @@ export function proposalErrorText(error: unknown): string {
     return `Approval was refused because something changed since it was proposed: ${message}. The proposal is marked failed; you can approve it again or reject it.`;
   if (e.status === 422) return `The proposal's request is invalid: ${message}.`;
   return e.status
-    ? `Container Studio returned ${e.status}: ${message}`
+    ? `Cell Studio returned ${e.status}: ${message}`
     : message;
 }
 
-/** What an approval produced, in words: the created container, the committed revision, the receipt. */
+/** What an approval produced, in words: the created cell, the committed revision, the receipt. */
 export function approvalResultText(
   result: Record<string, unknown> | null | undefined,
 ): string {
   const r = result ?? {};
   const parts = [];
-  if (text(r.container_id)) parts.push(`container ${text(r.container_id)}`);
+  if (text(r.container_id)) parts.push(`cell ${text(r.container_id)}`);
   if (typeof r.membership_revision === "number")
     parts.push(`membership revision ${r.membership_revision}`);
   if (text(r.receipt_id)) parts.push(`receipt ${text(r.receipt_id)}`);
@@ -233,8 +233,8 @@ export function formatWhen(value: string | null | undefined): string {
 /** A failed read in plain words, with the server's own reason (any error carrying a numeric `status`). */
 export function readErrorText(error: unknown): string {
   const e = (error ?? {}) as ProposalErrorLike;
-  if (typeof e.status === "number" && e.status > 0) return `Container Studio returned ${e.status}: ${text(e.message) || "no reason given"}`;
-  return text(e.message) ? `Container Studio could not be reached: ${text(e.message)}` : "Container Studio could not be reached.";
+  if (typeof e.status === "number" && e.status > 0) return `Cell Studio returned ${e.status}: ${text(e.message) || "no reason given"}`;
+  return text(e.message) ? `Cell Studio could not be reached: ${text(e.message)}` : "Cell Studio could not be reached.";
 }
 
 /** What Approve sends for an adoption Matt narrowed: the pinned packages he kept, in proposal order; undefined when he
@@ -480,10 +480,10 @@ export function landingPath(path: string | null | undefined, proposedName: strin
   return path.startsWith(proposedName + "/") ? `${typedName}/${path.slice(proposedName.length + 1)}` : path;
 }
 
-/** The longest container or package/folder name (`name_templates.json` `max_length`, read by `naming.py`). */
+/** The longest cell or package/folder name (`name_templates.json` `max_length`, read by `naming.py`). */
 export const NAME_MAX_LENGTH = 100;
 
-/** Why a typed container or package/folder name would be refused, in words, or null when it is usable. Pure.
+/** Why a typed cell or package/folder name would be refused, in words, or null when it is usable. Pure.
  * The same guard as the server's `naming.name_problem` (Matt 2026-11-16 10:29-10:30: '.' becomes '_'; names never
  * break a file system): only letters, digits, `_` and `-`, at most `NAME_MAX_LENGTH` characters. Surrounding spaces
  * are trimmed (the server strips them too); a name that differs from another only by letter case is refused by the
@@ -514,7 +514,7 @@ export function approveLabel(kept: number, total: number): string {
   return kept < total ? `Approve ${kept} of ${total}` : "Approve";
 }
 
-/** The name of the file a container entry stands for: the last segment of its current container path, else of its
+/** The name of the file a cell entry stands for: the last segment of its current container path, else of its
  * source locator's path (decoded). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
 export function sourceFileName(containerPath: string | null | undefined, sourceLocator: string | null | undefined): string {
   const from = (p: string) => p.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").at(-1) ?? "";
@@ -523,7 +523,7 @@ export function sourceFileName(containerPath: string | null | undefined, sourceL
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-/** Why a typed container path would rename the file, or null when only its folder part changes (an empty path keeps
+/** Why a typed cell path would rename the file, or null when only its folder part changes (an empty path keeps
  * the layout rule). Matt 2026-11-16 11:24: "You don't rename the files. You make the folder you are creating for the
  * package." The server refuses the same (`file_rename_refused`). Pure. */
 export function fileRenameProblem(path: string | undefined, originalName: string): string | null {

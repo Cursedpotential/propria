@@ -1,4 +1,4 @@
-/** Proposals: where Matt reviews what agents asked Container Studio to do, and approves or rejects it.
+/** Proposals: where Matt reviews what agents asked Cell Studio to do, and approves or rejects it.
  * Routes: `/proposals` (the list, waiting first) and `/proposals/<id>` (one proposal, resolved from its target).
  * Inputs: the Studio proposal and read routes under `/api/studio/api` (same origin, Matt's sign-in).
  * Effects: reads only, until Matt taps Approve or Reject and confirms; those call `POST /proposals/{id}/approve|reject`,
@@ -29,7 +29,7 @@ export default function ProposalsPage() {
 }
 
 /** The list or one proposal inside the one app frame (Matt 2026-11-23 03:17 EST, review item 2A): same top bar, rail and
- * chat dock as the Workspace, with the selected container kept. Claude Code · Opus 5.5 · 2026-11-23. */
+ * chat dock as the Workspace, with the selected cell kept. Claude Code · Opus 5.5 · 2026-11-23. */
 function ProposalsScreen() {
   const id = proposalIdFromPath(useCurrentPath());
   return (

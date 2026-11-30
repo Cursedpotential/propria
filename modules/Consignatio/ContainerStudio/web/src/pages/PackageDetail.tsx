@@ -12,7 +12,7 @@ const selectionLabels: Record<PackageUnit['selection'], string> = { keep: 'Kept'
 const selectionTones: Record<PackageUnit['selection'], 'neutral' | 'teal' | 'yellow' | 'blue' | 'red'> = { keep: 'teal', priority: 'blue', review: 'yellow', exclude: 'red', pending: 'neutral' }
 const kindLabel = (kind: string) => { const s = kind.replaceAll('_', ' '); return s.charAt(0).toUpperCase() + s.slice(1) }
 
-/** Package view: the package's files as they sit in its container, with a read-only preview of the selected file. */
+/** Package view: the package's files as they sit in its cell, with a read-only preview of the selected file. */
 export function PackageDetail() {
   const { packageId } = useParams({ from: '/packages/$packageId' })
   const pkg = useQuery({ queryKey: ['package', packageId], queryFn: () => api.package(packageId),

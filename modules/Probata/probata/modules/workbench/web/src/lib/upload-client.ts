@@ -1,6 +1,6 @@
 /** Matt's upload button: the typed client for `/api/studio/api/uploads` (server/studio/uploads.py).
  * Matt, 2026-11-23 10:03: "I also need an upload button.  That will handle large file and directories and zips"; 10:24: no detection,
- * no candidate: he places the upload straight into a container as a package of the type he picks.
+ * no candidate: he places the upload straight into a cell as a package of the type he picks.
  * Flow: createBatch (placement chosen now) -> addFile per file (folder paths kept; a ZIP is one file) -> PUT each part to its presigned
  * B2 URL, keeping the ETag response header -> completeFile -> completeBatch (starts ContainerStudioUploadPlaceWorkflow, which hashes
  * every file from B2 and places the package) -> readBatch for progress. Resume: listParts, then partUrls for the missing parts.
@@ -18,13 +18,13 @@ export type UploadFileState = "uploading" | "complete" | "aborted";
 export interface CreateUploadBatchRequest {
   /** Any unique string per batch; the same key returns the same batch (safe retry). */
   request_key: string;
-  /** An existing container Matt created... */
+  /** An existing cell Matt created... */
   container_id?: string;
   /** ...or the name of a new one (A-Z a-z 0-9 _ - only); its home folder is Name + ID. Exactly one of the two. */
   container_label?: string;
   /** A package type ID from GET /api/studio/api/package-types. */
   package_type: string;
-  /** The package's name, also its folder name inside the container. */
+  /** The package's name, also its folder name inside the cell. */
   package_label: string;
 }
 

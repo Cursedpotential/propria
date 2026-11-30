@@ -6,9 +6,9 @@ import { findingText, findingTitle, missingParts } from "./studio-adapter";
 const MISSING_SHOWN = 300;
 
 /** Unresolved findings and missing parts, one expandable row each (the kit's `FindingList`).
- * Inputs: findings as `{code, payload}`, optional empty text and an optional per-finding trailing node (a container link).
+ * Inputs: findings as `{code, payload}`, optional empty text and an optional per-finding trailing node (a cell link).
  * Output: the list; a row opens to the missing parts or candidates it names, scoped to what was inspected. Effects: none.
- * Choose it wherever Container Studio findings are shown; "unresolved" never means lost.
+ * Choose it wherever Cell Studio findings are shown; "unresolved" never means lost.
  */
 export function StudioFindingList({ findings, emptyText = "No unresolved findings.", renderExtra }: {
   findings: Array<{ code: string; payload: Record<string, unknown>; key?: string }>;

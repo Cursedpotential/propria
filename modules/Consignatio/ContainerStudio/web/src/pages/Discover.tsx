@@ -36,7 +36,7 @@ export function Discover(){
  </section>}
  {mutation.data&&<div className="scan-results">
   {mutation.data.candidate_container_ids.length===0&&<EmptyState title="Nothing was suggested" subtitle="See the findings below for the files that were seen."/>}
-  {mutation.data.candidate_container_ids.length>0&&<section className="surface pad"><h3 className="section-subtitle">Candidates suggested</h3><p>Candidates are suggestions, not containers. Create a container and adopt the candidate packages you want into it.</p><ul className="mono">{mutation.data.candidate_container_ids.map(id=><li key={id}>{id}</li>)}</ul></section>}
+  {mutation.data.candidate_container_ids.length>0&&<section className="surface pad"><h3 className="section-subtitle">Candidates suggested</h3><p>Candidates are suggestions, not cells. Create a cell and adopt the candidate packages you want into it.</p><ul className="mono">{mutation.data.candidate_container_ids.map(id=><li key={id}>{id}</li>)}</ul></section>}
   {mutation.data.scope_findings.length>0&&<section className="surface pad"><h3 className="section-subtitle">Findings outside any candidate</h3><FindingList findings={mutation.data.scope_findings.map(f=>({code:f.code,payload:f}))}/></section>}
  </div>}
  </div>

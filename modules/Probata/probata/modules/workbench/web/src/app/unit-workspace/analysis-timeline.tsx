@@ -157,7 +157,7 @@ function Filters({ section, state, containerId, packageId, onChange }: { section
     {section === "timeline" && <button type="button" aria-pressed={state.kind === "place"} onClick={() => onChange({ kind: state.kind === "place" ? "event" : "place" })}>Place lanes</button>}
     {section === "timeline" && state.kind === "place" && <label>Person key <input value={state.subject} placeholder="katrina_kinzel" onChange={e => onChange({ subject: e.target.value.trim().toLowerCase() })} /></label>}
     {REVIEW_STATES.map(review => <button type="button" key={review} aria-pressed={state.review.includes(review)} onClick={() => onChange({ review: state.review.includes(review) ? state.review.filter(r => r !== review) : [...state.review, review] })}>{REVIEW_LABELS[review]}</button>)}
-    {containerId && <button type="button" aria-pressed={state.container === containerId} onClick={() => onChange({ container: state.container === containerId ? "" : containerId })}>Selected container only</button>}
+    {containerId && <button type="button" aria-pressed={state.container === containerId} onClick={() => onChange({ container: state.container === containerId ? "" : containerId })}>Selected cell only</button>}
     {packageId && <button type="button" aria-pressed={state.package === packageId} onClick={() => onChange({ package: state.package === packageId ? "" : packageId })}>Selected package only</button>}
   </div>;
 }
