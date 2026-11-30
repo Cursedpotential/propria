@@ -121,6 +121,8 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
     and Brain outcome), the per-candidate holds ``[(candidate_id, run_id, reason)]``, the count left held and the mapping
     version. A document-level mismatch refuses S5; a per-candidate gap holds that candidate with its reason.
     """
+    from server.temporal.package_analysis_projection import _prepare as prepare_item, corrections_by_id
+
     store = env.get("PLATFORM_STORE", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_]+/[A-Za-z0-9_]+", store):
         raise invalid("S5 requires the existing PLATFORM_STORE namespace/database binding")
@@ -157,9 +159,34 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
                 or any(meta.get(key) != record[key] for key in ("package_id", "occurrence_id", "version_id", "generation_id"))):
                 raise invalid(f"Brain document {document_id} does not match the pinned AI-chat source")
             document["header"] = {key: header.get(key) for key in ("contentHash", "userId", "circles")}
-        per_document: dict[str, tuple[list[str], list[str]]] = {}
+        # Classify every kept item before the Brain commit: only an item S5 can publish is committed. An unmapped,
+        # unwritable or unresolved keep stays held in the Brain with its reason (contract: such items "remain held").
+        corrections = corrections_by_id(decision)
+        layout = {chunk.chunk_id: chunk for chunk in bh.submitted_layout(plan, revision, pin)}
+        ready: list[tuple[dict, dict]] = []
         for document, candidate in kept:
-            per_document.setdefault(document["document_id"], ([], []))[0].append(candidate["id"])
+            run = next((run for run in headers[document["document_id"]].get("runs", [])
+                        if run.get("runId") == candidate.get("runId")), None)
+            predicate = mapping.predicate_of(candidate, (run or {}).get("packId"))
+            rule = mapping.rule(predicate)
+            reason = None
+            if (not run or not run.get("packId") or run.get("status") == "failed"
+                    or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")):
+                reason = "Candidate pack ID and version do not match its indexer run"
+            elif predicate is None:
+                reason = f"{candidate.get('kind')} candidates have no typed output predicate"
+            elif rule is None:
+                reason = f"Unmapped predicate {predicate}"
+            else:
+                item = {**candidate, "indexer_run": run, "rule": rule}
+                _, reason = prepare_item(document, item, corrections.get(candidate["id"], {}), layout)
+                if reason is None:
+                    ready.append((document, item))
+                    continue
+            holds.append((candidate["id"], candidate.get("runId") or "", reason or "Kept item cannot be published"))
+        per_document: dict[str, tuple[list[str], list[str]]] = {}
+        for document, item in ready:
+            per_document.setdefault(document["document_id"], ([], []))[0].append(item["id"])
         for document, candidate in dropped:
             per_document.setdefault(document["document_id"], ([], []))[1].append(candidate["id"])
         outcomes = commit_reviewed(committer, row["decision_id"], row["decided_by"], per_document)
@@ -167,23 +194,12 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
         brain.client.close()
         committer.client.close()
     publishable = []
-    for document, candidate in kept:
-        header = headers[document["document_id"]]
-        run = next((run for run in header.get("runs", []) if run.get("runId") == candidate.get("runId")), None)
-        outcome = outcomes[document["document_id"]][candidate["id"]]
-        predicate = mapping.predicate_of(candidate, (run or {}).get("packId"))
-        rule = mapping.rule(predicate)
-        if (not run or not run.get("packId") or run.get("status") == "failed"
-                or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")):
-            holds.append((candidate["id"], candidate.get("runId") or "", "Candidate pack ID and version do not match its indexer run"))
-        elif outcome["status"] not in COMMITTED or not outcome["commitRef"]:
-            holds.append((candidate["id"], candidate.get("runId") or "", "The Brain did not commit this kept candidate"))
-        elif predicate is None:
-            holds.append((candidate["id"], candidate.get("runId") or "", f"{candidate.get('kind')} candidates have no typed output predicate"))
-        elif rule is None:
-            holds.append((candidate["id"], candidate.get("runId") or "", f"Unmapped predicate {predicate}"))
+    for document, item in ready:
+        outcome = outcomes[document["document_id"]][item["id"]]
+        if outcome["status"] not in COMMITTED or not outcome["commitRef"]:
+            holds.append((item["id"], item.get("runId") or "", "The Brain did not commit this kept candidate"))
         else:
-            publishable.append((document, {**candidate, "indexer_run": run, "rule": rule, "brain_commit": outcome}))
+            publishable.append((document, {**item, "brain_commit": outcome}))
     return pin, plan, revision, publishable, holds, unticked, mapping.version
 
 

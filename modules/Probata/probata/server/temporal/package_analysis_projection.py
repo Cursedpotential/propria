@@ -645,6 +645,13 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
     }
     with _analysis_store(env) as db:
         existing_run = _checked_query(db, "SELECT VALUE id FROM ONLY $id;", {"id": run_id})
+        if existing_run:
+            # This exact decision already published: its items carry this decision's own time, so the ownership
+            # checks below would refuse them. The run record is the proof; nothing is written again.
+            receipt.update(claims=sum(i["kind"] == "claim" for i in prepared),
+                           events=sum(i["kind"] == "event" for i in prepared),
+                           packets=len({i["chunk"].conversation_id for i in prepared}), **_held(holds))
+            return {**receipt, "replayed": True}
         existing = _checked_query(db, "SELECT id, rev, kept, relevance, provenance_brain FROM $ids;",
                                   {"ids": [item["id"] for item in prepared]})
         old_items = {str(item["id"]): item for item in existing}
@@ -671,8 +678,6 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
             by_candidate[item["candidate"]["id"]] = updated
         receipt.update(claims=sum(i["kind"] == "claim" for i in items), events=sum(i["kind"] == "event" for i in items),
                        packets=len(by_conversation), **_held(holds))
-        if existing_run:
-            return {**receipt, "replayed": True}
         if not items:
             return receipt
         skipped_refs = [ref("brain/documents", cid, run) for cid, run, _ in holds]
