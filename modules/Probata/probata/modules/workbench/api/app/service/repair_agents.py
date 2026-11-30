@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 
 
 def list_participants() -> list[dict[str, Any]]:

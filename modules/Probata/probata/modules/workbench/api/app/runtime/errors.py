@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.repo.mcp_client import McpError
 from app.repo.opencode_client import OpenCodeError
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.service.chat_gateway import ChatGatewayError
 from app.service.copilot import CopilotError
 from app.service.litellm_client import LlmError

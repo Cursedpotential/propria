@@ -44,7 +44,7 @@ present and enforces this boundary. SDK-facing clients remain under `app/repo/`.
 | Layer | Files | Role |
 |---|---|---|
 | `config` | `settings.py` | Runtime credential paths + LanceDB path + Platform URL + MCP server list |
-| `repo` | `object_store_client.py`, `lancedb_client.py`, `staging.py`, `mcp_client.py`, `spine_client.py`, `opencode_client.py` | Object storage + LanceDB + MCP + spine/OpenCode HTTP clients |
+| `repo` | `object_store_client.py`, `lancedb_client.py`, `staging.py`, `mcp_client.py`, `platform_ops.py`, `opencode_client.py` | Object storage + LanceDB + MCP + in-process Platform operations (`platform_ops.py`) + OpenCode HTTP client |
 | `service` | upload/files/promote/runs/inspect/flags/knowledge/tools/repairs/chat/Copilot/classification/sentiment/comparison modules | Business orchestration over repository clients and the LiteLLM HTTP client |
 | `runtime` | matching FastAPI routers under `app/runtime/` | HTTP validation and error translation |
 

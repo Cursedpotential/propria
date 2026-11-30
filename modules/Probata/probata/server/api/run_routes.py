@@ -52,27 +52,97 @@ class RunReviewActionRequest(BaseModel):
     replacement: dict[str, Any] | None = None
 
 
+async def _check_pg() -> dict[str, Any]:
+    """GET /v1/health/deps' pg check — SELECT 1 via run_ledger's engine,
+    time-boxed to `_HEALTH_DEPS_TIMEOUT_S` (a slow/blocked DB should not
+    hang the health endpoint itself)."""
+    try:
+        await asyncio.wait_for(asyncio.to_thread(ping), timeout=_HEALTH_DEPS_TIMEOUT_S)
+        return {"status": "ok"}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)[:300]}
+
+
+async def health_deps() -> dict[str, Any]:
+    """Return the PostgreSQL health check and the check time; the only dependency this API requires."""
+    return {"pg": await _check_pg(), "checked_at": datetime.now(timezone.utc).isoformat()}
+
+
+def create_run_review_action(run_id: str, body: RunReviewActionRequest) -> dict[str, Any]:
+    """Record a human decision without rewriting the underlying outcome."""
+    run = get_run(run_id)
+    if run is None:
+        raise HTTPException(404, f"run {run_id!r} not found")
+    if body.stage_seq is not None and not any(s["seq"] == body.stage_seq for s in run["stages"]):
+        raise HTTPException(422, f"run {run_id!r} has no stage seq={body.stage_seq}")
+    action = record_review_action(
+        run_id,
+        body.action_type,
+        body.reason,
+        actor="owner",
+        stage_seq=body.stage_seq,
+        replacement=body.replacement,
+    )
+    return action
+
+
+def continue_run(run_id: str) -> dict[str, Any]:
+    """Release a supervised-mode gate: 200 {run_id, status:'running'}.
+
+    409 if the run is not currently paused (nothing to release) — includes
+    runs that were never gated (mode='auto') and terminal runs."""
+    run = get_run(run_id)
+    if run is None:
+        raise HTTPException(404, f"run {run_id!r} not found")
+    if run["status"] != "paused":
+        raise HTTPException(409, f"run {run_id!r} is {run['status']!r}, not paused — nothing to continue")
+    # Write BOTH columns now so the response is truthful the instant it
+    # returns; the run's own background poll loop (workflows.py's
+    # `_wrap_step_for_run_control`) will independently notice
+    # gate_state='released' within ~2s and clear it back to None as it
+    # resumes — a harmless, idempotent second write.
+    set_gate(run_id, "released", status="running")
+    record_review_action(run_id, "continue", "Owner released the supervised workflow gate.")
+    return {"run_id": run_id, "status": "running"}
+
+
+def abort_run(run_id: str) -> dict[str, Any]:
+    """Abort a paused or running run: 200 {run_id, status:'failed'}.
+
+    409 on a terminal run (completed/failed already — nothing to abort).
+
+    LIMITATION (by design, matches the C2 task spec): this endpoint only
+    ever sets gate_state='abort' — it never calls finish_run itself. For
+    a PAUSED run, the run's own background gate-poll loop is already
+    awake roughly every 2s and will observe the flag almost immediately.
+    For a RUNNING run, the abort is honored at "the next gate/stage
+    boundary" (server/evidence/workflows.py's
+    `_wrap_step_for_run_control`) — i.e. once the in-flight stage's
+    executor returns, NOT preemptively mid-stage. If that run is in
+    'auto' mode and its currently-executing stage happens to be the
+    workflow's LAST stage, the abort can still race a run that finishes
+    on its own in the meantime (the abort flag would then sit unused on
+    an already-terminal row). The 200 response below reports the
+    *intended* outcome of this call, not a synchronously-verified one —
+    poll GET /v1/runs/{run_id} to observe the actual terminal state."""
+    run = get_run(run_id)
+    if run is None:
+        raise HTTPException(404, f"run {run_id!r} not found")
+    status = run["status"]
+    if status in _TERMINAL_STATUSES:
+        raise HTTPException(409, f"run {run_id!r} is {status!r} (terminal) — cannot abort")
+    set_gate(run_id, "abort")
+    record_review_action(run_id, "abort", "Owner requested abort at the next safe stage boundary.")
+    return {"run_id": run_id, "status": "failed"}
+
+
 def register_run_routes(app: FastAPI) -> None:
     """Register the run-ledger read and review REST surface on the FastAPI app.
 
     The multipart start and retry routes were removed on 2026-10-31 (they always returned 409);
     ingestion is context-first and owned by the Go engine.
     """
-
-    async def _check_pg() -> dict[str, Any]:
-        """GET /v1/health/deps' pg check — SELECT 1 via run_ledger's engine,
-        time-boxed to `_HEALTH_DEPS_TIMEOUT_S` (a slow/blocked DB should not
-        hang the health endpoint itself)."""
-        try:
-            await asyncio.wait_for(asyncio.to_thread(ping), timeout=_HEALTH_DEPS_TIMEOUT_S)
-            return {"status": "ok"}
-        except Exception as exc:
-            return {"status": "error", "error": str(exc)[:300]}
-
-    @app.get("/v1/health/deps")
-    async def health_deps() -> dict[str, Any]:
-        """Return the PostgreSQL health check and the check time; the only dependency this API requires."""
-        return {"pg": await _check_pg(), "checked_at": datetime.now(timezone.utc).isoformat()}
+    app.get("/v1/health/deps")(health_deps)
 
     @app.get("/v1/runs")
     async def get_runs(
@@ -102,70 +172,6 @@ def register_run_routes(app: FastAPI) -> None:
             raise HTTPException(404, f"run {run_id!r} not found")
         return report
 
-    @app.post("/v1/runs/{run_id}/review-actions", status_code=201)
-    async def create_run_review_action(run_id: str, body: RunReviewActionRequest) -> dict[str, Any]:
-        """Record a human decision without rewriting the underlying outcome."""
-        run = get_run(run_id)
-        if run is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-        if body.stage_seq is not None and not any(s["seq"] == body.stage_seq for s in run["stages"]):
-            raise HTTPException(422, f"run {run_id!r} has no stage seq={body.stage_seq}")
-        action = record_review_action(
-            run_id,
-            body.action_type,
-            body.reason,
-            actor="owner",
-            stage_seq=body.stage_seq,
-            replacement=body.replacement,
-        )
-        return action
-
-    @app.post("/v1/runs/{run_id}/continue")
-    async def continue_run(run_id: str) -> dict[str, Any]:
-        """Release a supervised-mode gate: 200 {run_id, status:'running'}.
-
-        409 if the run is not currently paused (nothing to release) — includes
-        runs that were never gated (mode='auto') and terminal runs."""
-        run = get_run(run_id)
-        if run is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-        if run["status"] != "paused":
-            raise HTTPException(409, f"run {run_id!r} is {run['status']!r}, not paused — nothing to continue")
-        # Write BOTH columns now so the response is truthful the instant it
-        # returns; the run's own background poll loop (workflows.py's
-        # `_wrap_step_for_run_control`) will independently notice
-        # gate_state='released' within ~2s and clear it back to None as it
-        # resumes — a harmless, idempotent second write.
-        set_gate(run_id, "released", status="running")
-        record_review_action(run_id, "continue", "Owner released the supervised workflow gate.")
-        return {"run_id": run_id, "status": "running"}
-
-    @app.post("/v1/runs/{run_id}/abort")
-    async def abort_run(run_id: str) -> dict[str, Any]:
-        """Abort a paused or running run: 200 {run_id, status:'failed'}.
-
-        409 on a terminal run (completed/failed already — nothing to abort).
-
-        LIMITATION (by design, matches the C2 task spec): this endpoint only
-        ever sets gate_state='abort' — it never calls finish_run itself. For
-        a PAUSED run, the run's own background gate-poll loop is already
-        awake roughly every 2s and will observe the flag almost immediately.
-        For a RUNNING run, the abort is honored at "the next gate/stage
-        boundary" (server/evidence/workflows.py's
-        `_wrap_step_for_run_control`) — i.e. once the in-flight stage's
-        executor returns, NOT preemptively mid-stage. If that run is in
-        'auto' mode and its currently-executing stage happens to be the
-        workflow's LAST stage, the abort can still race a run that finishes
-        on its own in the meantime (the abort flag would then sit unused on
-        an already-terminal row). The 200 response below reports the
-        *intended* outcome of this call, not a synchronously-verified one —
-        poll GET /v1/runs/{run_id} to observe the actual terminal state."""
-        run = get_run(run_id)
-        if run is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-        status = run["status"]
-        if status in _TERMINAL_STATUSES:
-            raise HTTPException(409, f"run {run_id!r} is {status!r} (terminal) — cannot abort")
-        set_gate(run_id, "abort")
-        record_review_action(run_id, "abort", "Owner requested abort at the next safe stage boundary.")
-        return {"run_id": run_id, "status": "failed"}
+    app.post("/v1/runs/{run_id}/review-actions", status_code=201)(create_run_review_action)
+    app.post("/v1/runs/{run_id}/continue")(continue_run)
+    app.post("/v1/runs/{run_id}/abort")(abort_run)

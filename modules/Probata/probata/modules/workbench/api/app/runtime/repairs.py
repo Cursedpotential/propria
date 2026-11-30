@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.service import repair_agents, repairs
 from app.service.tools import ToolsError
 from app.types.repairs import AutoRepairRequest, RepairAgentRunRequest, RepairCallRequest

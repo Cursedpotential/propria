@@ -18,15 +18,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 
 # The Workbench API package (top-level ``app``) lives in this repository and is imported as a library.
 _WORKBENCH_API_DIR = Path(__file__).resolve().parents[2] / "modules" / "workbench" / "api"
-
-
-def _evidence_search_not_enabled() -> Any:
-    """Answer an evidence search request with a clear 501 until a SurrealDB-backed search exists."""
-    raise HTTPException(501, "evidence search is not enabled: the evidence phase has not started")
 
 
 def create_app() -> FastAPI:
@@ -39,6 +34,8 @@ def create_app() -> FastAPI:
     (Authentik headers on the Traefik door, Tailscale identity on svc:workbench), as before the fold.
     """
 
+    from server.api.knowledge_routes import evidence_search_not_enabled
+
     app = FastAPI(title="Probata Platform API")
 
     @app.get("/health")
@@ -50,7 +47,7 @@ def create_app() -> FastAPI:
     @app.post("/v1/operator/evidence/search")
     async def evidence_search() -> Any:
         """Reject evidence search with 501; the evidence store is empty and search is not built."""
-        return _evidence_search_not_enabled()
+        return evidence_search_not_enabled()
 
     from server.api.case_management_routes import register_case_management_routes
     from server.api.entity_routes import register_entity_routes

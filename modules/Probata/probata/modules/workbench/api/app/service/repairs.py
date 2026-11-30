@@ -83,13 +83,16 @@ def execute_manual(tool_id: str, payload: dict[str, Any], approved: bool) -> dic
         raise ToolsError(f"{tool_id} requires explicit operator approval", 409)
     operation_id = str(uuid4())
     started = datetime.now(UTC)
-    from app.repo.spine_client import SpineError, spine_json
+    from app.repo.platform_ops import SpineError, call
+    from server.api.repair_routes import ApprovedRepairRequest, execute_approved_repair
 
     try:
-        envelope = spine_json(
-            "POST",
-            "/v1/repairs/execute",
-            json={"tool_id": tool_id, "payload": payload, "approved": approved, "operation_id": operation_id},
+        envelope = call(
+            lambda: execute_approved_repair(
+                ApprovedRepairRequest.model_validate(
+                    {"tool_id": tool_id, "payload": payload, "approved": approved, "operation_id": operation_id}
+                )
+            )
         )
     except SpineError as exc:
         raise ToolsError(exc.detail, exc.status_code) from exc

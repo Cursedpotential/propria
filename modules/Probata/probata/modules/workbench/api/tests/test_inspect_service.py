@@ -25,41 +25,34 @@ def test_list_records_adds_fail_closed_projection_defaults():
     assert row["third_party_review"] is None
 
 
-def test_approve_third_party_conversation_forwards_exact_review(monkeypatch):
-    captured = {}
+def test_approve_third_party_conversation_answers_404_without_a_platform_operation():
+    review = {"sender_entity_ids": {"message-1": "entity-1"}, "reason": "manual comparison"}
 
-    def fake_spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, kwargs=kwargs)
-        return {"reprojection": {"status": "replay_pending", "reason": "projector unavailable"}}
-
-    monkeypatch.setattr(inspect, "spine_json", fake_spine_json)
-    review = {
-        "sender_entity_ids": {"message-1": "entity-1"},
-        "participant_entity_ids": {"participant-1": "entity-2"},
-        "reason": "manual comparison",
-    }
-    result = inspect.approve_third_party_conversation("conversation-1", review)
-
-    assert result["reprojection"]["status"] == "replay_pending"
-    assert captured == {
-        "method": "POST",
-        "path": "/v1/third-party-conversations/conversation-1/approve",
-        "kwargs": {"json": review},
-    }
+    with pytest.raises(inspect.SpineError, match="Not Found") as error:
+        inspect.approve_third_party_conversation("conversation-1", review)
+    assert error.value.status_code == 404
 
 
 def test_governed_entities_forward_search_and_create(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        inspect, "spine_json", lambda method, path, **kwargs: calls.append((method, path, kwargs)) or {}
-    )
+
+    def fake_list(**kwargs):
+        calls.append(("list", kwargs))
+        return {"entities": []}
+
+    def fake_create(body):
+        calls.append(("create", body.model_dump(mode="json")))
+        return {"id": "entity-1"}
+
+    monkeypatch.setattr("server.api.entity_routes.list_entities_route", fake_list)
+    monkeypatch.setattr("server.api.entity_routes.create_entity_route", fake_create)
 
     inspect.list_entities(query="Alex", limit=7)
     inspect.create_entity({"display_name": "Alex", "entity_type": "person"})
 
     assert calls == [
-        ("GET", "/v1/entities", {"params": {"limit": 7, "q": "Alex"}}),
-        ("POST", "/v1/entities", {"json": {"display_name": "Alex", "entity_type": "person"}}),
+        ("list", {"q": "Alex", "limit": 7}),
+        ("create", {"display_name": "Alex", "entity_type": "person"}),
     ]
 
 

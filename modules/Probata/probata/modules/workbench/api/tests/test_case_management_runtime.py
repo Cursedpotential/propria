@@ -9,7 +9,7 @@ from __future__ import annotations
 from uuid import UUID
 
 import pytest
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.runtime import case_management as runtime
 from app.service import matter_mode
 from app.types.evidence_detail import CourtReadiness, EvidenceDetail

@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.service import knowledge as knowledge_service
 
 router = APIRouter(prefix="/api", tags=["knowledge"])

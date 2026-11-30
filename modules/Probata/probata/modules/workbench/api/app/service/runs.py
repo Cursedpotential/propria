@@ -3,18 +3,16 @@
 # Byline: Codex · GPT-5 · 2026-08-16 (neutral ingest submission)
 # Byline: Codex · GPT-5 · 2026-08-18 (conversation source-boundary forwarding)
 # Byline: Codex · GPT-5 · 2026-08-29 (runtime-read Platform API bearer file)
-"""Read Platform run receipts and submit review and run-control actions."""
+# Byline amendment: Claude Code · Sonnet · 2026-11-29 (TASK-261: in-process Platform calls)
+"""Read Platform run receipts and submit review and run-control actions, calling the Platform handlers in process."""
 
 from __future__ import annotations
 
-import json
+import asyncio
+from collections.abc import Callable
+from typing import Any
 
-import httpx
-
-from app.config import settings
-from app.repo.platform_api_auth import PlatformAPIAuthError, platform_api_bearer_headers
-
-_HTTP_TIMEOUT_S = 120.0
+from app.repo.platform_ops import SpineError, call
 
 
 class RunsError(Exception):
@@ -26,74 +24,56 @@ class RunsError(Exception):
         super().__init__(detail)
 
 
-def _extract_detail(response: httpx.Response) -> str:
-    """Pull FastAPI's `{"detail": ...}` out of an error body, if present.
-
-    The spine's own validation errors (`HTTPException(422, "unknown workflow
-    ...")`, `HTTPException(404, f"run {run_id!r} not found")`) are exactly
-    this shape — surfacing `detail` directly avoids double-JSON-wrapping the
-    error when this module's own RunsError gets turned into another
-    HTTPException by runtime/runs.py.
-    """
+def _call_runs(operation: Callable[[], Any]) -> Any:
+    """Run one Platform operation in process, mapping its failure to RunsError."""
     try:
-        body = response.json()
-    except ValueError:
-        return response.text[:500]
-    if isinstance(body, dict) and "detail" in body:
-        detail = body["detail"]
-        return detail if isinstance(detail, str) else json.dumps(detail)
-    return response.text[:500]
+        return call(operation)
+    except SpineError as error:
+        raise RunsError(error.detail, error.status_code) from None
 
 
-async def _spine_request(method: str, path: str, **kwargs) -> httpx.Response:
-    """One request against the spine, with uniform error handling.
+def get_run(run_id: str) -> dict:
+    """Read one run with its ordered stages from the Platform ledger; 404 when unknown."""
 
-    A connection failure or non-2xx status becomes a RunsError; the caller
-    is spared from three different try/except shapes per call site.
-    """
-    url = f"{settings.platform_api_url}{path}"
-    try:
-        headers = {**kwargs.pop("headers", {}), **platform_api_bearer_headers()}
-    except PlatformAPIAuthError as error:
-        raise RunsError(str(error), 503) from None
-    try:
-        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT_S) as client:
-            response = await client.request(method, url, headers=headers, **kwargs)
-    except httpx.HTTPError as e:
-        raise RunsError(f"spine unreachable: {e}", 502) from e
+    def read() -> dict:
+        from fastapi import HTTPException
 
-    if response.status_code >= 400:
-        raise RunsError(_extract_detail(response), response.status_code)
-    return response
+        from server.evidence.run_ledger import get_run as read_run
 
+        run = read_run(run_id)
+        if run is None:
+            raise HTTPException(404, f"run {run_id!r} not found")
+        return run
 
-async def get_run(run_id: str) -> dict:
-    """GET /v1/runs/{id} passthrough."""
-    response = await _spine_request("GET", f"/v1/runs/{run_id}")
-    return response.json()
+    return _call_runs(read)
 
 
 async def create_review_action(run_id: str, payload: dict) -> dict:
     """Append an owner review decision to the run report."""
-    response = await _spine_request("POST", f"/v1/runs/{run_id}/review-actions", json=payload)
-    return response.json()
+    from server.api.run_routes import RunReviewActionRequest, create_run_review_action
+
+    return await asyncio.to_thread(
+        _call_runs, lambda: create_run_review_action(run_id, RunReviewActionRequest.model_validate(payload))
+    )
 
 
 async def continue_run(run_id: str) -> dict:
-    """POST /v1/runs/{id}/continue passthrough — releases a gated run.
+    """Release a gated run through the Platform handler.
 
     Returns {run_id, status}. Raises RunsError(409, ...) if the run wasn't
-    paused (the spine's own detail, surfaced verbatim by _extract_detail).
+    paused (the Platform's own detail, surfaced verbatim).
     """
-    response = await _spine_request("POST", f"/v1/runs/{run_id}/continue")
-    return response.json()
+    from server.api.run_routes import continue_run as platform_continue_run
+
+    return await asyncio.to_thread(_call_runs, lambda: platform_continue_run(run_id))
 
 
 async def abort_run(run_id: str) -> dict:
-    """POST /v1/runs/{id}/abort passthrough — stops a running or gated run.
+    """Stop a running or gated run through the Platform handler.
 
     Returns {run_id, status:'failed'}. Raises RunsError(409, ...) if the run
     is already terminal.
     """
-    response = await _spine_request("POST", f"/v1/runs/{run_id}/abort")
-    return response.json()
+    from server.api.run_routes import abort_run as platform_abort_run
+
+    return await asyncio.to_thread(_call_runs, lambda: platform_abort_run(run_id))

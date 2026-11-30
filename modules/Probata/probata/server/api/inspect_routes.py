@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
 from server.api.uploads import safe_upload_name
 from pydantic import BaseModel, ConfigDict, Field
@@ -568,96 +568,98 @@ def _walk_h3_chain(h2_hexes_in_order: list[str], stored_h3_hex: str | None) -> l
     return links
 
 
-def _register_verify_route(app: FastAPI) -> None:
-    @app.post("/v1/verify/{sha256}")
-    async def verify_hash(sha256: str) -> dict[str, Any]:
-        """Two-tier hash verification (addendum 2):
-          1. Locate the artifact by sha256 (custody store, level='H1').
-          2. Re-fetch the blob the SAME access path custody.py wrote it
-             (blob_root() / blob_key) and recompute sha256.
-          3. custody_tier == 'light': stop here (whole-file integrity only —
-             addendum 2's "two-tier custody" decision: knowledge-lane pours
-             get no H2/H3 chain, by design).
-          4. custody_tier == 'full' AND H2/H3 rows exist (this artifact went
-             through reconcile_sbv_import — most chat-transcript/plain
-             custody-only runs never do): walk the H3 chain (see
-             `_walk_h3_chain`'s docstring for the corrected canonicalization).
-             'full' WITHOUT any H2/H3 rows (the common case for a full-tier
-             artifact that was only ever linear-ingested, never SBV-
-             reconciled) has nothing to walk — reported as 'hash-only-ok',
-             not 'broken': there is no chain to be broken.
+def verify_hash(sha256: str) -> dict[str, Any]:
+    """Two-tier hash verification (addendum 2):
+      1. Locate the artifact by sha256 (custody store, level='H1').
+      2. Re-fetch the blob the SAME access path custody.py wrote it
+         (blob_root() / blob_key) and recompute sha256.
+      3. custody_tier == 'light': stop here (whole-file integrity only —
+         addendum 2's "two-tier custody" decision: knowledge-lane pours
+         get no H2/H3 chain, by design).
+      4. custody_tier == 'full' AND H2/H3 rows exist (this artifact went
+         through reconcile_sbv_import — most chat-transcript/plain
+         custody-only runs never do): walk the H3 chain (see
+         `_walk_h3_chain`'s docstring for the corrected canonicalization).
+         'full' WITHOUT any H2/H3 rows (the common case for a full-tier
+         artifact that was only ever linear-ingested, never SBV-
+         reconciled) has nothing to walk — reported as 'hash-only-ok',
+         not 'broken': there is no chain to be broken.
 
-        Response: {sha256_match, computed, recorded, custody_tier,
-        chain: [{seq, ok, expected, actual}] | None,
-        verdict: 'intact' | 'broken' | 'hash-only-ok'}.
-        """
-        try:
-            bytes.fromhex(sha256)
-        except ValueError:
-            raise HTTPException(422, f"sha256 {sha256!r} is not valid hex") from None
+    Response: {sha256_match, computed, recorded, custody_tier,
+    chain: [{seq, ok, expected, actual}] | None,
+    verdict: 'intact' | 'broken' | 'hash-only-ok'}.
+    """
+    try:
+        bytes.fromhex(sha256)
+    except ValueError:
+        raise HTTPException(422, f"sha256 {sha256!r} is not valid hex") from None
 
-        with _get_engine().connect() as conn:
-            h1 = _lookup_h1(conn, sha256)
-            if h1 is None:
-                raise HTTPException(404, f"no custody record for sha256={sha256!r}")
+    with _get_engine().connect() as conn:
+        h1 = _lookup_h1(conn, sha256)
+        if h1 is None:
+            raise HTTPException(404, f"no custody record for sha256={sha256!r}")
 
-            meta = _jsonb(h1["meta"]) or {}
-            custody_tier = meta.get("custody_tier", "full")
-            recorded_hex = sha256.lower()
+        meta = _jsonb(h1["meta"]) or {}
+        custody_tier = meta.get("custody_tier", "full")
+        recorded_hex = sha256.lower()
 
-            blob_key = h1["blob_key"]
-            blob_path = blob_root() / blob_key if blob_key else None
-            computed: str | None = None
-            if blob_path is not None and blob_path.is_file():
-                computed = _sha256_file(blob_path)
-            sha256_match = computed is not None and computed.lower() == recorded_hex
+        blob_key = h1["blob_key"]
+        blob_path = blob_root() / blob_key if blob_key else None
+        computed: str | None = None
+        if blob_path is not None and blob_path.is_file():
+            computed = _sha256_file(blob_path)
+        sha256_match = computed is not None and computed.lower() == recorded_hex
 
-            chain: list[dict[str, Any]] | None = None
-            if custody_tier == "full" and h1["source_id"] is not None:
-                h2_rows = (
+        chain: list[dict[str, Any]] | None = None
+        if custody_tier == "full" and h1["source_id"] is not None:
+            h2_rows = (
+                conn.execute(
+                    text(
+                        "SELECT digest, record_locator FROM evidence.evidence_hash "
+                        "WHERE level = 'H2' AND source_id = :sid "
+                        "ORDER BY (record_locator->>'record_index')::int ASC"
+                    ),
+                    {"sid": h1["source_id"]},
+                )
+                .mappings()
+                .all()
+            )
+            if h2_rows:
+                h3_row = (
                     conn.execute(
                         text(
-                            "SELECT digest, record_locator FROM evidence.evidence_hash "
-                            "WHERE level = 'H2' AND source_id = :sid "
-                            "ORDER BY (record_locator->>'record_index')::int ASC"
+                            "SELECT digest FROM evidence.evidence_hash "
+                            "WHERE level = 'H3' AND source_id = :sid "
+                            "ORDER BY hashed_at DESC LIMIT 1"
                         ),
                         {"sid": h1["source_id"]},
                     )
                     .mappings()
-                    .all()
+                    .first()
                 )
-                if h2_rows:
-                    h3_row = (
-                        conn.execute(
-                            text(
-                                "SELECT digest FROM evidence.evidence_hash "
-                                "WHERE level = 'H3' AND source_id = :sid "
-                                "ORDER BY hashed_at DESC LIMIT 1"
-                            ),
-                            {"sid": h1["source_id"]},
-                        )
-                        .mappings()
-                        .first()
-                    )
-                    stored_h3_hex = h3_row["digest"].hex() if h3_row is not None else None
-                    h2_hexes = [row["digest"].hex() for row in h2_rows]
-                    chain = _walk_h3_chain(h2_hexes, stored_h3_hex)
+                stored_h3_hex = h3_row["digest"].hex() if h3_row is not None else None
+                h2_hexes = [row["digest"].hex() for row in h2_rows]
+                chain = _walk_h3_chain(h2_hexes, stored_h3_hex)
 
-        if not sha256_match:
-            verdict = "broken"
-        elif chain is not None:
-            verdict = "intact" if all(link["ok"] for link in chain) else "broken"
-        else:
-            verdict = "hash-only-ok"
+    if not sha256_match:
+        verdict = "broken"
+    elif chain is not None:
+        verdict = "intact" if all(link["ok"] for link in chain) else "broken"
+    else:
+        verdict = "hash-only-ok"
 
-        return {
-            "sha256_match": sha256_match,
-            "computed": computed,
-            "recorded": recorded_hex,
-            "custody_tier": custody_tier,
-            "chain": chain,
-            "verdict": verdict,
-        }
+    return {
+        "sha256_match": sha256_match,
+        "computed": computed,
+        "recorded": recorded_hex,
+        "custody_tier": custody_tier,
+        "chain": chain,
+        "verdict": verdict,
+    }
+
+
+def _register_verify_route(app: FastAPI) -> None:
+    app.post("/v1/verify/{sha256}")(verify_hash)
 
 
 # =============================================================================
@@ -775,70 +777,72 @@ class RecordMetaPatch(BaseModel):
     attrs_patch: dict[str, Any] | None = None
 
 
-def _register_record_meta_route(app: FastAPI) -> None:
-    @app.patch("/v1/records/{record_id}/meta")
-    async def patch_record_meta(record_id: str, body: RecordMetaPatch) -> dict[str, Any]:
-        """Merges into `attrs` ONLY — never touches `content` or any
-        evidence-provenance field (artifact_id, occurred_at, etc.). Uses
-        Postgres jsonb `||` (shallow merge, right-hand side wins on
-        top-level key collisions) so this is a single atomic UPDATE, not a
-        read-modify-write race.
-        """
-        patch: dict[str, Any] = {}
-        if body.title is not None:
-            patch["title"] = body.title
-        if body.labels is not None:
-            patch["labels"] = body.labels
-        if body.attrs_patch:
-            patch.update(body.attrs_patch)
-        if not patch:
-            raise HTTPException(422, "at least one of title/labels/attrs_patch must be given")
+def patch_record_meta(record_id: str, body: RecordMetaPatch) -> dict[str, Any]:
+    """Merges into `attrs` ONLY — never touches `content` or any
+    evidence-provenance field (artifact_id, occurred_at, etc.). Uses
+    Postgres jsonb `||` (shallow merge, right-hand side wins on
+    top-level key collisions) so this is a single atomic UPDATE, not a
+    read-modify-write race.
+    """
+    patch: dict[str, Any] = {}
+    if body.title is not None:
+        patch["title"] = body.title
+    if body.labels is not None:
+        patch["labels"] = body.labels
+    if body.attrs_patch:
+        patch.update(body.attrs_patch)
+    if not patch:
+        raise HTTPException(422, "at least one of title/labels/attrs_patch must be given")
 
-        with _get_engine().begin() as conn:
-            authority = (
-                conn.execute(
-                    text(
-                        "SELECT nr.id IS NOT NULL AS exists, route.projection_kind "
-                        "FROM working.normalized_record nr LEFT JOIN working.message_projection_route route "
-                        "ON route.normalized_record_id=nr.id WHERE nr.id=:id"
-                    ),
-                    {"id": record_id},
-                )
-                .mappings()
-                .first()
+    with _get_engine().begin() as conn:
+        authority = (
+            conn.execute(
+                text(
+                    "SELECT nr.id IS NOT NULL AS exists, route.projection_kind "
+                    "FROM working.normalized_record nr LEFT JOIN working.message_projection_route route "
+                    "ON route.normalized_record_id=nr.id WHERE nr.id=:id"
+                ),
+                {"id": record_id},
             )
-            if authority is None:
-                raise HTTPException(404, f"record {record_id!r} not found")
-            if authority.get("projection_kind") == "acquired_third_party":
-                raise HTTPException(
-                    409,
-                    "acquired third-party rows are derived and read-only; edit governed acquisition authority",
-                )
-            row = (
-                conn.execute(
-                    text(
-                        "UPDATE working.normalized_record "
-                        "SET attrs = attrs || CAST(:patch AS jsonb) "
-                        "WHERE id = :id "
-                        "RETURNING id, artifact_id, record_type, source, conversation_id, role, "
-                        "         participants, content, occurred_at, knowledge_time, disclosure_tier, "
-                        "         attrs, created_at"
-                    ),
-                    {"id": record_id, "patch": json.dumps(patch)},
-                )
-                .mappings()
-                .first()
-            )
-        if row is None:
-            raise HTTPException(404, f"record {record_id!r} not found")
-        out = _row_to_record(
-            {
-                **dict(row),
-                "seq": None,
-                "source_kind": "first_party" if authority.get("projection_kind") == "first_party" else "unclassified",
-            }
+            .mappings()
+            .first()
         )
-        return out
+        if authority is None:
+            raise HTTPException(404, f"record {record_id!r} not found")
+        if authority.get("projection_kind") == "acquired_third_party":
+            raise HTTPException(
+                409,
+                "acquired third-party rows are derived and read-only; edit governed acquisition authority",
+            )
+        row = (
+            conn.execute(
+                text(
+                    "UPDATE working.normalized_record "
+                    "SET attrs = attrs || CAST(:patch AS jsonb) "
+                    "WHERE id = :id "
+                    "RETURNING id, artifact_id, record_type, source, conversation_id, role, "
+                    "         participants, content, occurred_at, knowledge_time, disclosure_tier, "
+                    "         attrs, created_at"
+                ),
+                {"id": record_id, "patch": json.dumps(patch)},
+            )
+            .mappings()
+            .first()
+        )
+    if row is None:
+        raise HTTPException(404, f"record {record_id!r} not found")
+    out = _row_to_record(
+        {
+            **dict(row),
+            "seq": None,
+            "source_kind": "first_party" if authority.get("projection_kind") == "first_party" else "unclassified",
+        }
+    )
+    return out
+
+
+def _register_record_meta_route(app: FastAPI) -> None:
+    app.patch("/v1/records/{record_id}/meta")(patch_record_meta)
 
 
 # =============================================================================
@@ -911,295 +915,300 @@ def _row_to_flag(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _register_flags_routes(app: FastAPI) -> None:
-    @app.post("/v1/flags", status_code=201)
-    async def create_flag(body: FlagCreate) -> dict[str, Any]:
-        if body.target_kind not in _ALLOWED_TARGET_KINDS:
-            raise HTTPException(
-                422, f"unknown target_kind {body.target_kind!r}; allowed: {sorted(_ALLOWED_TARGET_KINDS)}"
-            )
-        if body.status not in _ALLOWED_FLAG_STATUSES:
-            raise HTTPException(422, f"unknown status {body.status!r}; allowed: {sorted(_ALLOWED_FLAG_STATUSES)}")
-        if _reserved_proffer_notes(body.notes):
-            raise HTTPException(422, "governed Proffer provenance is reserved")
+def create_flag(body: FlagCreate) -> dict[str, Any]:
+    if body.target_kind not in _ALLOWED_TARGET_KINDS:
+        raise HTTPException(
+            422, f"unknown target_kind {body.target_kind!r}; allowed: {sorted(_ALLOWED_TARGET_KINDS)}"
+        )
+    if body.status not in _ALLOWED_FLAG_STATUSES:
+        raise HTTPException(422, f"unknown status {body.status!r}; allowed: {sorted(_ALLOWED_FLAG_STATUSES)}")
+    if _reserved_proffer_notes(body.notes):
+        raise HTTPException(422, "governed Proffer provenance is reserved")
 
-        with _get_engine().begin() as conn:
-            row = (
-                conn.execute(
-                    text(
-                        "INSERT INTO analysis.corroboration_flag "
-                        "(target_kind, target_id, claim, claim_date_start, claim_date_end, "
-                        " evidence_wanted, status, linked_artifacts, notes) "
-                        "VALUES (:target_kind, :target_id, :claim, :claim_date_start, :claim_date_end, "
-                        " :evidence_wanted, :status, CAST(:linked_artifacts AS jsonb), :notes) "
-                        "RETURNING *"
-                    ),
-                    {
-                        "target_kind": body.target_kind,
-                        "target_id": body.target_id,
-                        "claim": body.claim,
-                        "claim_date_start": body.claim_date_start,
-                        "claim_date_end": body.claim_date_end,
-                        "evidence_wanted": body.evidence_wanted,
-                        "status": body.status,
-                        "linked_artifacts": json.dumps(body.linked_artifacts or []),
-                        "notes": body.notes,
-                    },
-                )
-                .mappings()
-                .first()
-            )
-        return _row_to_flag(dict(row))
-
-    @app.post("/v1/flags/proffer-potential-promotion", status_code=201)
-    async def create_proffer_potential_promotion_flag(
-        body: ProfferPotentialPromotionFlagCreate,
-        request: Request,
-    ) -> dict[str, Any]:
-        """Record a governed potential-promotion flag for a verified Proffer preview.
-
-        Inputs: the preview handle, target, attempt and claim.
-        Outputs: the existing or newly persisted corroboration flag.
-        Side effects: checks the preview's matter against PROFFER_MATTER_ID, then persists
-        only when the target belongs to the current preview attempt.
-        Sibling choice: use this content-review route instead of generic feature flags
-        or `/v1/flags` when recording a Proffer promotion candidate.
-        """
-        try:
-            expected_matter_id = configured_matter_id()
-        except ValueError as error:
-            raise HTTPException(503, str(error)) from None
-        metadata = {
-            "contract": _PROFFER_FLAG_CONTRACT,
-            "classification": "potential_promotion",
-            "preview_handle": body.preview_handle,
-            "matter_mode": "LIVE",
-            "scope": body.scope,
-            "target_id": str(body.target_id),
-            "attempt_id": str(body.attempt_id),
-            "actor_subject_uid": body.actor_subject_uid,
-            "actor_username": body.actor_username,
-            "idempotency_key": body.idempotency_key,
-        }
-        notes = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
-        # Rolling-upgrade compatibility changes only the stored mode spelling.
-        # Keep the signed request's accepted key unchanged: raw REAL and canonical
-        # LIVE request hashes are distinct keys, not permission to rewrite history.
-        legacy_notes = json.dumps({**metadata, "matter_mode": "REAL"}, sort_keys=True, separators=(",", ":"))
-        with _get_engine().begin() as conn:
+    with _get_engine().begin() as conn:
+        row = (
             conn.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:preview_handle, 0))"),
+                text(
+                    "INSERT INTO analysis.corroboration_flag "
+                    "(target_kind, target_id, claim, claim_date_start, claim_date_end, "
+                    " evidence_wanted, status, linked_artifacts, notes) "
+                    "VALUES (:target_kind, :target_id, :claim, :claim_date_start, :claim_date_end, "
+                    " :evidence_wanted, :status, CAST(:linked_artifacts AS jsonb), :notes) "
+                    "RETURNING *"
+                ),
+                {
+                    "target_kind": body.target_kind,
+                    "target_id": body.target_id,
+                    "claim": body.claim,
+                    "claim_date_start": body.claim_date_start,
+                    "claim_date_end": body.claim_date_end,
+                    "evidence_wanted": body.evidence_wanted,
+                    "status": body.status,
+                    "linked_artifacts": json.dumps(body.linked_artifacts or []),
+                    "notes": body.notes,
+                },
+            )
+            .mappings()
+            .first()
+        )
+    return _row_to_flag(dict(row))
+
+
+def create_proffer_potential_promotion_flag(
+    body: ProfferPotentialPromotionFlagCreate,
+) -> dict[str, Any]:
+    """Record a governed potential-promotion flag for a verified Proffer preview.
+
+    Inputs: the preview handle, target, attempt and claim.
+    Outputs: the existing or newly persisted corroboration flag.
+    Side effects: checks the preview's matter against PROFFER_MATTER_ID, then persists
+    only when the target belongs to the current preview attempt.
+    Sibling choice: use this content-review route instead of generic feature flags
+    or `/v1/flags` when recording a Proffer promotion candidate.
+    """
+    try:
+        expected_matter_id = configured_matter_id()
+    except ValueError as error:
+        raise HTTPException(503, str(error)) from None
+    metadata = {
+        "contract": _PROFFER_FLAG_CONTRACT,
+        "classification": "potential_promotion",
+        "preview_handle": body.preview_handle,
+        "matter_mode": "LIVE",
+        "scope": body.scope,
+        "target_id": str(body.target_id),
+        "attempt_id": str(body.attempt_id),
+        "actor_subject_uid": body.actor_subject_uid,
+        "actor_username": body.actor_username,
+        "idempotency_key": body.idempotency_key,
+    }
+    notes = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
+    # Rolling-upgrade compatibility changes only the stored mode spelling.
+    # Keep the signed request's accepted key unchanged: raw REAL and canonical
+    # LIVE request hashes are distinct keys, not permission to rewrite history.
+    legacy_notes = json.dumps({**metadata, "matter_mode": "REAL"}, sort_keys=True, separators=(",", ":"))
+    with _get_engine().begin() as conn:
+        conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:preview_handle, 0))"),
+            {"preview_handle": body.preview_handle},
+        )
+        snapshot = (
+            conn.execute(
+                text(
+                    "SELECT snapshot.normalized_generation_id, snapshot.source_version_id, "
+                    "version.matter_id, version.court_case_id, COALESCE((SELECT event.detail "
+                    "FROM context.proffer_preview_event event "
+                    "WHERE event.preview_handle = binding.preview_handle AND event.event_id = 0), '') "
+                    "AS mode_detail "
+                    "FROM context.proffer_preview_binding binding "
+                    "JOIN context.proffer_preview_snapshot snapshot USING (preview_handle) "
+                    "JOIN context.source_version version ON version.id = snapshot.source_version_id "
+                    "WHERE binding.preview_handle = :preview_handle "
+                    "ORDER BY snapshot.snapshot_seq DESC LIMIT 1"
+                ),
                 {"preview_handle": body.preview_handle},
             )
-            snapshot = (
-                conn.execute(
-                    text(
-                        "SELECT snapshot.normalized_generation_id, snapshot.source_version_id, "
-                        "version.matter_id, version.court_case_id, COALESCE((SELECT event.detail "
-                        "FROM context.proffer_preview_event event "
-                        "WHERE event.preview_handle = binding.preview_handle AND event.event_id = 0), '') "
-                        "AS mode_detail "
-                        "FROM context.proffer_preview_binding binding "
-                        "JOIN context.proffer_preview_snapshot snapshot USING (preview_handle) "
-                        "JOIN context.source_version version ON version.id = snapshot.source_version_id "
-                        "WHERE binding.preview_handle = :preview_handle "
-                        "ORDER BY snapshot.snapshot_seq DESC LIMIT 1"
-                    ),
-                    {"preview_handle": body.preview_handle},
-                )
-                .mappings()
-                .first()
-            )
-            if snapshot is None:
-                raise HTTPException(409, "preview attempt is unavailable")
-            if snapshot["matter_id"] is None or str(snapshot["matter_id"]) != str(expected_matter_id):
-                raise HTTPException(409, "preview matter does not match the configured case")
-            normalized_generation_id = str(snapshot["normalized_generation_id"])
-            if normalized_generation_id != str(body.attempt_id):
-                raise HTTPException(409, "flag attempt does not match the current preview attempt")
+            .mappings()
+            .first()
+        )
+        if snapshot is None:
+            raise HTTPException(409, "preview attempt is unavailable")
+        if snapshot["matter_id"] is None or str(snapshot["matter_id"]) != str(expected_matter_id):
+            raise HTTPException(409, "preview matter does not match the configured case")
+        normalized_generation_id = str(snapshot["normalized_generation_id"])
+        if normalized_generation_id != str(body.attempt_id):
+            raise HTTPException(409, "flag attempt does not match the current preview attempt")
 
-            if body.scope == "record":
-                found = conn.execute(
-                    text(
-                        "SELECT EXISTS (SELECT 1 FROM context.normalized_record_identity "
-                        "WHERE id = :target_id AND normalized_generation_id = :attempt_id)"
-                    ),
-                    {"target_id": body.target_id, "attempt_id": body.attempt_id},
-                ).scalar()
-            else:
-                found = conn.execute(
-                    text(
-                        "SELECT EXISTS (SELECT 1 FROM working.content_chunk chunk "
-                        "WHERE chunk.id = :target_id AND chunk.generation_id = ("
-                        "SELECT generation.id FROM working.content_chunk_generation generation "
-                        "WHERE generation.source_version_id = :source_version_id "
-                        "AND generation.normalized_generation_id = :attempt_id "
-                        "AND generation.status = 'sealed' "
-                        "ORDER BY generation.generation_ordinal DESC LIMIT 1))"
-                    ),
-                    {
-                        "target_id": body.target_id,
-                        "source_version_id": snapshot["source_version_id"],
-                        "attempt_id": body.attempt_id,
-                    },
-                ).scalar()
-            if found is not True:
-                raise HTTPException(409, "flag target is not present in the current preview attempt")
-
-            # The same transaction lock is used by preview snapshot writers. Its
-            # serialization makes the lookup and insert one idempotent admission.
-            existing = (
-                conn.execute(
-                    text(
-                        "SELECT * FROM analysis.corroboration_flag "
-                        "WHERE target_kind = 'run' AND target_id = :target_id "
-                        "AND claim = :claim AND (notes = :notes OR notes = :legacy_notes) "
-                        "ORDER BY created_at, flag_id LIMIT 2"
-                    ),
-                    {
-                        "target_id": body.preview_handle,
-                        "claim": body.claim,
-                        "notes": notes,
-                        "legacy_notes": legacy_notes,
-                    },
-                )
-                .mappings()
-                .all()
-            )
-            if len(existing) > 1:
-                raise HTTPException(409, "duplicate governed Proffer flags require review")
-            if existing:
-                return _row_to_flag(dict(existing[0]))
-
-            row = (
-                conn.execute(
-                    text(
-                        "INSERT INTO analysis.corroboration_flag "
-                        "(target_kind, target_id, claim, evidence_wanted, status, "
-                        "linked_artifacts, notes) "
-                        "VALUES ('run', :target_id, :claim, ARRAY[]::text[], 'open', '[]', :notes) RETURNING *"
-                    ),
-                    {
-                        "target_id": body.preview_handle,
-                        "claim": body.claim,
-                        "notes": notes,
-                    },
-                )
-                .mappings()
-                .first()
-            )
-            if row is None:
-                raise HTTPException(503, "potential-promotion flag could not be persisted")
-        return _row_to_flag(dict(row))
-
-    @app.get("/v1/flags/proffer-potential-promotion")
-    async def list_proffer_potential_promotion_flags(
-        preview_handle: str = Query(min_length=1),
-    ) -> dict[str, Any]:
-        with _get_engine().connect() as conn:
-            rows = (
-                conn.execute(
-                    text(
-                        "SELECT * FROM analysis.corroboration_flag "
-                        "WHERE target_kind = 'run' AND target_id = :preview_handle "
-                        "ORDER BY created_at, flag_id"
-                    ),
-                    {"preview_handle": preview_handle},
-                )
-                .mappings()
-                .all()
-            )
-        return {"flags": [_row_to_flag(dict(row)) for row in rows]}
-
-    @app.get("/v1/flags")
-    async def list_flags(
-        status: str | None = Query(None),
-        target_kind: str | None = Query(None),
-        target_id: str | None = Query(None),
-        limit: int = Query(50, ge=1, le=500),
-        offset: int = Query(0, ge=0),
-    ) -> dict[str, Any]:
-        where = []
-        params: dict[str, Any] = {}
-        if status is not None:
-            where.append("status = :status")
-            params["status"] = status
-        if target_kind is not None:
-            where.append("target_kind = :target_kind")
-            params["target_kind"] = target_kind
-        if target_id is not None:
-            where.append("target_id = :target_id")
-            params["target_id"] = target_id
-        where_clause = f"WHERE {' AND '.join(where)}" if where else ""
-
-        with _get_engine().connect() as conn:
-            total = conn.execute(
-                text(f"SELECT count(*) FROM analysis.corroboration_flag {where_clause}"), params
+        if body.scope == "record":
+            found = conn.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM context.normalized_record_identity "
+                    "WHERE id = :target_id AND normalized_generation_id = :attempt_id)"
+                ),
+                {"target_id": body.target_id, "attempt_id": body.attempt_id},
             ).scalar()
-            rows = (
-                conn.execute(
-                    text(
-                        f"SELECT * FROM analysis.corroboration_flag {where_clause} "
-                        "ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
-                    ),
-                    {**params, "limit": limit, "offset": offset},
-                )
-                .mappings()
-                .all()
+        else:
+            found = conn.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM working.content_chunk chunk "
+                    "WHERE chunk.id = :target_id AND chunk.generation_id = ("
+                    "SELECT generation.id FROM working.content_chunk_generation generation "
+                    "WHERE generation.source_version_id = :source_version_id "
+                    "AND generation.normalized_generation_id = :attempt_id "
+                    "AND generation.status = 'sealed' "
+                    "ORDER BY generation.generation_ordinal DESC LIMIT 1))"
+                ),
+                {
+                    "target_id": body.target_id,
+                    "source_version_id": snapshot["source_version_id"],
+                    "attempt_id": body.attempt_id,
+                },
+            ).scalar()
+        if found is not True:
+            raise HTTPException(409, "flag target is not present in the current preview attempt")
+
+        # The same transaction lock is used by preview snapshot writers. Its
+        # serialization makes the lookup and insert one idempotent admission.
+        existing = (
+            conn.execute(
+                text(
+                    "SELECT * FROM analysis.corroboration_flag "
+                    "WHERE target_kind = 'run' AND target_id = :target_id "
+                    "AND claim = :claim AND (notes = :notes OR notes = :legacy_notes) "
+                    "ORDER BY created_at, flag_id LIMIT 2"
+                ),
+                {
+                    "target_id": body.preview_handle,
+                    "claim": body.claim,
+                    "notes": notes,
+                    "legacy_notes": legacy_notes,
+                },
             )
-        return {
-            "total": total or 0,
-            "limit": limit,
-            "offset": offset,
-            "flags": [_row_to_flag(dict(r)) for r in rows],
-        }
+            .mappings()
+            .all()
+        )
+        if len(existing) > 1:
+            raise HTTPException(409, "duplicate governed Proffer flags require review")
+        if existing:
+            return _row_to_flag(dict(existing[0]))
 
-    @app.patch("/v1/flags/{flag_id}")
-    async def patch_flag(flag_id: str, body: FlagPatch) -> dict[str, Any]:
-        if body.status is not None and body.status not in _ALLOWED_FLAG_STATUSES:
-            raise HTTPException(422, f"unknown status {body.status!r}; allowed: {sorted(_ALLOWED_FLAG_STATUSES)}")
-        if body.status is None and body.notes is None and body.linked_artifacts_append is None:
-            raise HTTPException(422, "at least one of status/notes/linked_artifacts_append must be given")
-        if _reserved_proffer_notes(body.notes):
-            raise HTTPException(422, "governed Proffer provenance is reserved")
+        row = (
+            conn.execute(
+                text(
+                    "INSERT INTO analysis.corroboration_flag "
+                    "(target_kind, target_id, claim, evidence_wanted, status, "
+                    "linked_artifacts, notes) "
+                    "VALUES ('run', :target_id, :claim, ARRAY[]::text[], 'open', '[]', :notes) RETURNING *"
+                ),
+                {
+                    "target_id": body.preview_handle,
+                    "claim": body.claim,
+                    "notes": notes,
+                },
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise HTTPException(503, "potential-promotion flag could not be persisted")
+    return _row_to_flag(dict(row))
 
-        sets = ["updated_at = now()"]
-        params: dict[str, Any] = {"id": flag_id}
-        if body.status is not None:
-            sets.append("status = :status")
-            params["status"] = body.status
+
+def list_proffer_potential_promotion_flags(
+    preview_handle: str = Query(min_length=1),
+) -> dict[str, Any]:
+    with _get_engine().connect() as conn:
+        rows = (
+            conn.execute(
+                text(
+                    "SELECT * FROM analysis.corroboration_flag "
+                    "WHERE target_kind = 'run' AND target_id = :preview_handle "
+                    "ORDER BY created_at, flag_id"
+                ),
+                {"preview_handle": preview_handle},
+            )
+            .mappings()
+            .all()
+        )
+    return {"flags": [_row_to_flag(dict(row)) for row in rows]}
+
+
+def list_flags(
+    status: str | None = Query(None),
+    target_kind: str | None = Query(None),
+    target_id: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    where = []
+    params: dict[str, Any] = {}
+    if status is not None:
+        where.append("status = :status")
+        params["status"] = status
+    if target_kind is not None:
+        where.append("target_kind = :target_kind")
+        params["target_kind"] = target_kind
+    if target_id is not None:
+        where.append("target_id = :target_id")
+        params["target_id"] = target_id
+    where_clause = f"WHERE {' AND '.join(where)}" if where else ""
+
+    with _get_engine().connect() as conn:
+        total = conn.execute(
+            text(f"SELECT count(*) FROM analysis.corroboration_flag {where_clause}"), params
+        ).scalar()
+        rows = (
+            conn.execute(
+                text(
+                    f"SELECT * FROM analysis.corroboration_flag {where_clause} "
+                    "ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+                ),
+                {**params, "limit": limit, "offset": offset},
+            )
+            .mappings()
+            .all()
+        )
+    return {
+        "total": total or 0,
+        "limit": limit,
+        "offset": offset,
+        "flags": [_row_to_flag(dict(r)) for r in rows],
+    }
+
+
+def patch_flag(flag_id: str, body: FlagPatch) -> dict[str, Any]:
+    if body.status is not None and body.status not in _ALLOWED_FLAG_STATUSES:
+        raise HTTPException(422, f"unknown status {body.status!r}; allowed: {sorted(_ALLOWED_FLAG_STATUSES)}")
+    if body.status is None and body.notes is None and body.linked_artifacts_append is None:
+        raise HTTPException(422, "at least one of status/notes/linked_artifacts_append must be given")
+    if _reserved_proffer_notes(body.notes):
+        raise HTTPException(422, "governed Proffer provenance is reserved")
+
+    sets = ["updated_at = now()"]
+    params: dict[str, Any] = {"id": flag_id}
+    if body.status is not None:
+        sets.append("status = :status")
+        params["status"] = body.status
+    if body.notes is not None:
+        sets.append("notes = :notes")
+        params["notes"] = body.notes
+    if body.linked_artifacts_append is not None:
+        sets.append("linked_artifacts = linked_artifacts || CAST(:append AS jsonb)")
+        params["append"] = json.dumps(body.linked_artifacts_append)
+
+    with _get_engine().begin() as conn:
         if body.notes is not None:
-            sets.append("notes = :notes")
-            params["notes"] = body.notes
-        if body.linked_artifacts_append is not None:
-            sets.append("linked_artifacts = linked_artifacts || CAST(:append AS jsonb)")
-            params["append"] = json.dumps(body.linked_artifacts_append)
-
-        with _get_engine().begin() as conn:
-            if body.notes is not None:
-                current = (
-                    conn.execute(
-                        text("SELECT notes FROM analysis.corroboration_flag WHERE flag_id = :id FOR UPDATE"),
-                        {"id": flag_id},
-                    )
-                    .mappings()
-                    .first()
-                )
-                if current is None:
-                    raise HTTPException(404, f"flag {flag_id!r} not found")
-                if _reserved_proffer_notes(current["notes"]):
-                    raise HTTPException(409, "governed Proffer provenance is immutable")
-            row = (
+            current = (
                 conn.execute(
-                    text(f"UPDATE analysis.corroboration_flag SET {', '.join(sets)} WHERE flag_id = :id RETURNING *"),
-                    params,
+                    text("SELECT notes FROM analysis.corroboration_flag WHERE flag_id = :id FOR UPDATE"),
+                    {"id": flag_id},
                 )
                 .mappings()
                 .first()
             )
-        if row is None:
-            raise HTTPException(404, f"flag {flag_id!r} not found")
-        return _row_to_flag(dict(row))
+            if current is None:
+                raise HTTPException(404, f"flag {flag_id!r} not found")
+            if _reserved_proffer_notes(current["notes"]):
+                raise HTTPException(409, "governed Proffer provenance is immutable")
+        row = (
+            conn.execute(
+                text(f"UPDATE analysis.corroboration_flag SET {', '.join(sets)} WHERE flag_id = :id RETURNING *"),
+                params,
+            )
+            .mappings()
+            .first()
+        )
+    if row is None:
+        raise HTTPException(404, f"flag {flag_id!r} not found")
+    return _row_to_flag(dict(row))
+
+
+def _register_flags_routes(app: FastAPI) -> None:
+    app.post("/v1/flags", status_code=201)(create_flag)
+    app.post("/v1/flags/proffer-potential-promotion", status_code=201)(create_proffer_potential_promotion_flag)
+    app.get("/v1/flags/proffer-potential-promotion")(list_proffer_potential_promotion_flags)
+    app.get("/v1/flags")(list_flags)
+    app.patch("/v1/flags/{flag_id}")(patch_flag)
 
 
 # =============================================================================

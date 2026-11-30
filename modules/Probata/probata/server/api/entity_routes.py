@@ -110,13 +110,17 @@ def create_entity(body: EntityCreateRequest) -> dict[str, Any]:
     return _entity_dict(row)
 
 
-def register_entity_routes(app: FastAPI) -> None:
-    @app.get("/v1/entities")
-    async def entities(q: str | None = None, limit: int = Query(20, ge=1, le=100)) -> dict[str, Any]:
-        return {"entities": list_entities(query=q, limit=limit)}
+def list_entities_route(q: str | None = None, limit: int = Query(20, ge=1, le=100)) -> dict[str, Any]:
+    """Return operator-visible entities matching an optional name or alias query."""
+    return {"entities": list_entities(query=q, limit=limit)}
 
-    @app.post("/v1/entities", status_code=201)
-    async def add_entity(body: EntityCreateRequest) -> dict[str, Any]:
-        # The AgentOS security boundary authenticates the sole owner before
-        # base-app routes run. No caller-supplied creator/reviewer is accepted.
-        return create_entity(body)
+
+def create_entity_route(body: EntityCreateRequest) -> dict[str, Any]:
+    """Create one operator-declared entity; the AgentOS boundary authenticates the owner."""
+    # No caller-supplied creator/reviewer is accepted.
+    return create_entity(body)
+
+
+def register_entity_routes(app: FastAPI) -> None:
+    app.get("/v1/entities")(list_entities_route)
+    app.post("/v1/entities", status_code=201)(create_entity_route)

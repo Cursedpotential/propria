@@ -10,6 +10,11 @@ from fastapi import FastAPI, HTTPException, Request
 from server.contracts.ingest import IngestLane
 
 
+def evidence_search_not_enabled() -> Any:
+    """Answer an evidence search request with a clear 501 until a SurrealDB-backed search exists."""
+    raise HTTPException(501, "evidence search is not enabled: the evidence phase has not started")
+
+
 def register_knowledge_routes(app: FastAPI) -> None:
     """Register the existing canonical knowledge list and detail reads."""
 

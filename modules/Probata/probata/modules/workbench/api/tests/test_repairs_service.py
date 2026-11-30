@@ -61,20 +61,20 @@ def test_approved_manual_tool_uses_operator_endpoint(monkeypatch):
     )
     calls = []
 
-    def fake_spine(method, path, **kwargs):
-        calls.append((method, path, kwargs))
+    def fake_platform(body):
+        calls.append(body)
         return {
             "inline": True,
-            "operation_id": kwargs["json"]["operation_id"],
+            "operation_id": body.operation_id,
             "audit_chain_head": "abc123",
             "result": {"derived": "/artifacts/repaired.json"},
         }
 
-    monkeypatch.setattr("app.repo.spine_client.spine_json", fake_spine)
+    monkeypatch.setattr("server.api.repair_routes.execute_approved_repair", fake_platform)
     result = repairs.execute_manual("repair.write-derived", {"path": "/evidence/source.json"}, approved=True)
 
-    assert calls[0][0:2] == ("POST", "/v1/repairs/execute")
-    assert calls[0][2]["json"]["approved"] is True
+    assert calls[0].tool_id == "repair.write-derived"
+    assert calls[0].approved is True
     assert result["result"]["_execution_audit"]["chain_head"] == "abc123"
 
 

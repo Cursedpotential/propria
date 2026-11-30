@@ -68,9 +68,6 @@ class Settings(BaseSettings):
     # The adapter discovers only canonical ``bundle-manifest.json`` envelopes
     # and opens their DuckDB databases read-only after complete digest checks.
     proffer_proposal_root: str = ""
-    # Separate runtime-read operator capability. Only the Workbench receives
-    # the mounted file; bounded agent tasks use Temporal-provided walk context.
-    evidence_operator_bearer_secret_file: str = "/run/secrets/evidence-operator-security-key"
 
     # --- MCP tool servers (Tool Explorer) ---
     # ContextForge virtual servers are the one MCP client door. The proposed

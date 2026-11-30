@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import hmac
 import json
 from typing import Any, Literal
 
@@ -328,18 +327,14 @@ def test_flag_service_persists_governed_metadata_without_promoting(monkeypatch) 
 def test_flag_list_is_scoped_to_preview_handle(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    def spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, params=kwargs["params"])
+    def platform_list(**kwargs):
+        captured.update(kwargs)
         return {"flags": []}
 
-    monkeypatch.setattr(proffer_flags.flags_service, "spine_json", spine_json)
+    monkeypatch.setattr("server.api.inspect_routes.list_proffer_potential_promotion_flags", platform_list)
 
     assert proffer_flags.list_potential_promotion_flags(PREVIEW_HANDLE, "LIVE") == []
-    assert captured == {
-        "method": "GET",
-        "path": "/v1/flags/proffer-potential-promotion",
-        "params": {"preview_handle": PREVIEW_HANDLE},
-    }
+    assert captured == {"preview_handle": PREVIEW_HANDLE}
 
 
 def test_ordinary_run_notes_are_not_governed_proffer_flags() -> None:
@@ -347,18 +342,18 @@ def test_ordinary_run_notes_are_not_governed_proffer_flags() -> None:
     assert proffer_flags._normalize({"notes": json.dumps({"contract": "another-contract"})}) is None
 
 
-def test_flag_service_signs_authenticated_actor_and_exact_payload(monkeypatch, tmp_path) -> None:
+def test_flag_service_forwards_authenticated_actor_and_exact_payload(monkeypatch, tmp_path) -> None:
     key = b"test-only-proffer-delegation-key-1234567890"
     key_file = tmp_path / "delegation-key"
     key_file.write_bytes(key)
     monkeypatch.setattr(flags_service, "_PROFFER_DELEGATION_KEY_FILE", key_file)
     captured: dict[str, Any] = {}
 
-    def spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, **kwargs)
+    def platform_create(body):
+        captured["json"] = body.model_dump(mode="json")
         return {"flag_id": "flag-1"}
 
-    monkeypatch.setattr(flags_service, "spine_json", spine_json)
+    monkeypatch.setattr("server.api.inspect_routes.create_proffer_potential_promotion_flag", platform_create)
     payload = {
         "preview_handle": PREVIEW_HANDLE,
         "matter_mode": "LIVE",
@@ -370,10 +365,6 @@ def test_flag_service_signs_authenticated_actor_and_exact_payload(monkeypatch, t
         "claim": "Review later",
     }
     assert flags_service.create_proffer_potential_promotion_flag(payload) == {"flag_id": "flag-1"}
-    issued_at = captured["headers"]["X-Proffer-Flag-Issued-At"]
     request_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     expected_key = hashlib.sha256(request_bytes).hexdigest()
     assert captured["json"] == {**payload, "idempotency_key": expected_key}
-    signed = json.dumps(captured["json"], sort_keys=True, separators=(",", ":")).encode()
-    expected = hmac.new(key, issued_at.encode() + b"." + signed, hashlib.sha256).hexdigest()
-    assert captured["headers"]["X-Proffer-Flag-Signature"] == expected

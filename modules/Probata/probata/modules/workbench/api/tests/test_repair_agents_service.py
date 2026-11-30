@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.service import repair_agents
 
 

@@ -31,7 +31,7 @@ class ApprovedRepairRequest(BaseModel):
 
 
 @router.post("/execute")
-async def execute_approved_repair(body: ApprovedRepairRequest) -> dict[str, Any]:
+def execute_approved_repair(body: ApprovedRepairRequest) -> dict[str, Any]:
     """Execute after an authenticated operator explicitly approves the call."""
     if not body.approved:
         raise HTTPException(status_code=409, detail="Explicit operator approval is required")

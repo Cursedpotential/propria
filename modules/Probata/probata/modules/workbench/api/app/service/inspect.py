@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from app.repo.spine_client import SpineError, spine_json
+from app.repo.platform_ops import SpineError, call
 
 __all__ = [
     "SpineError",
@@ -133,37 +133,37 @@ def list_records(
 
 
 def patch_record_meta(record_id: str, patch: dict) -> dict:
-    """PATCH /v1/records/{id}/meta passthrough -> the updated row.
+    """Patch record curation metadata through the Platform handler -> the updated row.
 
     `patch` should only carry keys the caller explicitly set (the runtime
     layer passes `RecordMetaPatchRequest.model_dump(exclude_unset=True)`) so
     "field omitted" and "field explicitly cleared" stay distinguishable —
     same convention as app/service/files.py::update_metadata.
     """
-    return spine_json("PATCH", f"/v1/records/{record_id}/meta", json=patch)
+    from server.api.inspect_routes import RecordMetaPatch
+    from server.api.inspect_routes import patch_record_meta as platform_patch_record_meta
+
+    return call(lambda: platform_patch_record_meta(str(record_id), RecordMetaPatch.model_validate(patch)))
 
 
 def approve_third_party_conversation(conversation_id: str, review: dict) -> dict:
     """Forward an explicit human review; derived projection rows remain API-read-only."""
 
-    return spine_json(
-        "POST",
-        f"/v1/third-party-conversations/{conversation_id}/approve",
-        json=review,
-    )
+    # The Platform has no third-party conversation approval operation (TASK-261); the HTTP route 404'd.
+    raise SpineError("Not Found", 404)
 
 
 def list_entities(*, query: str | None = None, limit: int = 20) -> dict:
-    params: dict[str, str | int] = {"limit": limit}
-    if query:
-        params["q"] = query
-    return spine_json("GET", "/v1/entities", params=params)
+    from server.api.entity_routes import list_entities_route
+
+    return call(lambda: list_entities_route(q=query or None, limit=limit))
 
 
 def create_entity(payload: dict) -> dict:
     """Create a reviewed canonical entity; upstream derives the owner boundary."""
+    from server.api.entity_routes import EntityCreateRequest, create_entity_route
 
-    return spine_json("POST", "/v1/entities", json=payload)
+    return call(lambda: create_entity_route(EntityCreateRequest.model_validate(payload)))
 
 
 def get_schemas(*, read_schemas: Callable[[], dict] | None = None) -> dict:
@@ -197,11 +197,13 @@ def get_table_detail(
 
 
 def verify_sha256(sha256: str) -> dict:
-    """POST /v1/verify/{sha256} passthrough -> the verdict panel payload.
+    """Verify a hash through the Platform handler -> the verdict panel payload.
 
     `{sha256_match, computed, recorded, custody_tier, chain, verdict}` per
     the C3 contract — verdict is one of 'intact' | 'broken' | 'hash-only-ok'.
     Verification logic (re-fetch blob, recompute, walk the H1/H2/H3 chain)
-    lives entirely spine-side; this is a bare passthrough.
+    lives entirely Platform-side; this calls it in process.
     """
-    return spine_json("POST", f"/v1/verify/{sha256}")
+    from server.api.inspect_routes import verify_hash
+
+    return call(lambda: verify_hash(sha256))

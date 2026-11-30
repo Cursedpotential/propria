@@ -10,12 +10,8 @@ from app.config import Settings
 from app.repo import platform_api_auth
 
 
-def test_platform_calls_carry_no_service_token(monkeypatch, tmp_path) -> None:
-    """Workbench-to-platform calls send no bearer, even when an old secret file is still mounted."""
-    secret = tmp_path / "platform-api-bearer"
-    secret.write_bytes(b"leftover-key")
-    monkeypatch.setattr(platform_api_auth.settings, "platform_api_bearer_secret_file", str(secret))
-
+def test_platform_calls_carry_no_service_token() -> None:
+    """Workbench-to-platform calls send no bearer."""
     assert platform_api_auth.platform_api_bearer_headers() == {}
 
 

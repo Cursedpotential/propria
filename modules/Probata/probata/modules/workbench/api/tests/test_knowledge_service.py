@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.repo import platform_api_auth
 from app.service import knowledge
 
 
@@ -17,27 +16,24 @@ def test_search_non_evidence_lane_fails_closed_without_retired_call(monkeypatch)
     def must_not_call(*args, **kwargs):
         raise AssertionError("retired AgentOS knowledge endpoint must not be called")
 
-    monkeypatch.setattr(knowledge, "spine_json", must_not_call)
+    monkeypatch.setattr(knowledge, "call", must_not_call)
 
     with pytest.raises(knowledge.SpineError, match="framework-neutral projection") as error:
         knowledge.search("custody chain", case_id="matter-2", lane="legal", limit=5)
     assert error.value.status_code == 503
 
 
-def test_search_evidence_uses_native_horizon_route_without_caller_tiers(monkeypatch, tmp_path):
-    captured = {}
-    secret = tmp_path / "evidence-operator-security-key"
-    secret.write_text("owner-search-key\n", encoding="utf-8")
-    monkeypatch.setattr(platform_api_auth.settings, "evidence_operator_bearer_secret_file", str(secret))
+def test_search_evidence_calls_platform_handler_in_process(monkeypatch):
+    calls = []
 
-    def fake_spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, kwargs=kwargs)
+    def fake_handler():
+        calls.append(True)
         return {
             "data": [{"id": "chunk-1", "content": "x", "meta_data": {}}],
             "meta": {"total_count": 1},
         }
 
-    monkeypatch.setattr(knowledge, "spine_json", fake_spine_json)
+    monkeypatch.setattr("server.api.knowledge_routes.evidence_search_not_enabled", fake_handler)
     result = knowledge.search(
         "what happened",
         case_id="matter-2",
@@ -46,29 +42,21 @@ def test_search_evidence_uses_native_horizon_route_without_caller_tiers(monkeypa
         horizon="2025-06-01T12:30:00+00:00",
     )
 
-    assert captured == {
-        "method": "POST",
-        "path": "/v1/operator/evidence/search",
-        "kwargs": {
-            "headers": {"Authorization": "Bearer owner-search-key"},
-            "json": {
-                "query": "what happened",
-                "case_id": "matter-2",
-                "limit": 5,
-                "mode": "hybrid",
-                "horizon": "2025-06-01T12:30:00+00:00",
-            },
-        },
-    }
-    assert "disclosure_tiers" not in captured["kwargs"]["json"]
+    assert calls == [True]
     assert result["data"][0]["meta_data"]["knowledge_lane"] == "evidence"
+
+
+def test_search_evidence_maps_the_platform_501_to_spine_error():
+    with pytest.raises(knowledge.SpineError, match="evidence search is not enabled") as error:
+        knowledge.search("what happened", case_id="matter-2", lane="evidence", limit=5)
+    assert error.value.status_code == 501
 
 
 def test_search_without_lane_fails_closed_instead_of_returning_partial_results(monkeypatch):
     def must_not_call(*args, **kwargs):
         raise AssertionError("no projection should be queried for an unavailable cross-lane request")
 
-    monkeypatch.setattr(knowledge, "spine_json", must_not_call)
+    monkeypatch.setattr(knowledge, "call", must_not_call)
 
     with pytest.raises(knowledge.SpineError, match="cross-lane semantic search") as error:
         knowledge.search("what happened", case_id="primary", limit=3)

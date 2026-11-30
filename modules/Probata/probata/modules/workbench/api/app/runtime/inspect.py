@@ -18,7 +18,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from app.repo.spine_client import SpineError
+from app.repo.platform_ops import SpineError
 from app.service import flags as flags_service
 from app.service import inspect as inspect_service
 from app.types.inspect import (

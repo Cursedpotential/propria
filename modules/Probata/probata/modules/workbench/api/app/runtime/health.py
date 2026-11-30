@@ -4,8 +4,8 @@
 
 GET /api/health/deps (C2.6 requirement 4) — the console header's dependency
 health strip. Merges THIS app's own lancedb/object_store checks (same
-functions /health above already uses) with a proxy of the spine's
-GET /v1/health/deps (pg + Milvus, each with a 3s timeout server-side)."""
+functions /health above already uses) with the spine's
+GET /v1/health/deps handler, called in process (pg + Milvus, each with a 3s timeout server-side)."""
 
 from __future__ import annotations
 
@@ -13,19 +13,13 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-import httpx
 from fastapi import APIRouter
 
-from app.config import settings
 from app.repo import check_connectivity, check_lancedb_connectivity
-from app.repo.platform_api_auth import platform_api_bearer_headers
+from app.repo.platform_ops import acall
 
 router = APIRouter()
 logger = logging.getLogger("workbench")
-
-# Padded above the spine's own 3s-per-check timeout so a slow (not hung)
-# spine still gets a real answer back instead of this proxy racing it.
-_SPINE_DEPS_TIMEOUT_S = 4.0
 
 
 @router.get("/health")
@@ -42,23 +36,21 @@ async def health():
     }
 
 
-def _spine_deps() -> dict[str, Any]:
-    """GET the spine's own /v1/health/deps (pg + milvus). A network failure
-    or non-2xx here reports BOTH as 'error' with the same message — the
+async def _spine_deps() -> dict[str, Any]:
+    """Call the spine's own /v1/health/deps handler (pg + milvus) in process. A failure
+    here reports BOTH as 'error' with the same message — the
     workbench can't tell which spine-side dep is actually down if the
-    spine itself is unreachable."""
+    handler itself fails."""
     try:
-        headers = platform_api_bearer_headers()
-        with httpx.Client(timeout=_SPINE_DEPS_TIMEOUT_S) as client:
-            resp = client.get(f"{settings.platform_api_url}/v1/health/deps", headers=headers)
-        resp.raise_for_status()
-        body = resp.json()
+        from server.api.run_routes import health_deps as platform_health_deps
+
+        body = await acall(platform_health_deps)
         return {
             "pg": body.get("pg") or {"status": "error", "error": "missing 'pg' key in spine response"},
             "milvus": body.get("milvus") or {"status": "error", "error": "missing 'milvus' key in spine response"},
         }
     except Exception as exc:
-        logger.warning("spine /v1/health/deps unreachable", exc_info=True)
+        logger.warning("spine /v1/health/deps failed", exc_info=True)
         err = {"status": "error", "error": str(exc)[:300]}
         return {"pg": err, "milvus": err}
 
@@ -73,7 +65,7 @@ async def health_deps() -> dict[str, Any]:
         object_store_ok = check_connectivity()
     except Exception:
         object_store_ok = False
-    spine = _spine_deps()
+    spine = await _spine_deps()
     return {
         "lancedb": {"status": "ok" if lancedb_ok else "error"},
         "object_store": {"status": "ok" if object_store_ok else "error"},

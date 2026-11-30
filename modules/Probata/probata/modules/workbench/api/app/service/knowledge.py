@@ -18,8 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from app.repo.platform_api_auth import PlatformAPIAuthError, evidence_operator_bearer_headers
-from app.repo.spine_client import SpineError, spine_json
+from app.repo.platform_ops import SpineError, call
 
 __all__ = ["SpineError", "get_content", "list_contents", "search"]
 
@@ -57,24 +56,10 @@ def _search_lane(
             f"semantic search for lane '{lane}' is disabled until its framework-neutral projection is available",
             503,
         )
-    try:
-        headers = evidence_operator_bearer_headers()
-    except PlatformAPIAuthError as error:
-        raise SpineError(str(error), 503) from None
-    body: dict[str, Any] = {
-        "query": query,
-        "case_id": case_id,
-        "limit": limit,
-        "mode": "hybrid",
-    }
-    if horizon is not None:
-        body["horizon"] = horizon
-    response = spine_json(
-        "POST",
-        "/v1/operator/evidence/search",
-        headers=headers,
-        json=body,
-    )
+    from server.api.knowledge_routes import evidence_search_not_enabled
+
+    # The Platform answers every evidence search with 501 until the evidence phase starts.
+    response = call(evidence_search_not_enabled)
     for hit in response.get("data") or []:
         metadata = dict(hit.get("meta_data") or {})
         metadata.setdefault("knowledge_lane", lane)
