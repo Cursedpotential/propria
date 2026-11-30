@@ -731,6 +731,9 @@ async def publish_selected_messages(*, request_key: str, projection_run: str | N
         if projection is None:
             raise RuntimeError("Analysis did not return the selected message projection receipt")
         projection["named_messages"] = await _refresh_names(db, selection)
+        from server.temporal.package_selected_timezone import apply_time_zone
+
+        projection["time_zone"] = await apply_time_zone(db, selection, source["digest"])
         return {"status": "published", "request_key": request_key, "generation_key": selection.generation_key,
                 "sms_occurrences": counts["sms_backup_sms"], "mms_occurrences": counts["sms_backup_mms"],
                 **projection}

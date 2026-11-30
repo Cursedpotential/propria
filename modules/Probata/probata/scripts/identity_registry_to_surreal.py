@@ -544,6 +544,11 @@ FOR $e IN $edges {
     IF array::len($same) = 0 {
         INSERT RELATION INTO identifies {id: $e.id, in: $e.in, out: $e.out, valid_from: $e.valid_from,
             valid_to: $e.valid_to, state: $e.state, basis: $e.basis, source_file: $e.source_file, recorded_at: time::now()};
+    } ELSE {
+        LET $cur = SELECT * FROM ONLY $same[0];
+        IF $cur.valid_to != $e.valid_to OR $cur.state != $e.state OR $cur.basis != $e.basis {
+            UPDATE $same[0] MERGE {valid_to: $e.valid_to, state: $e.state, basis: $e.basis, ref_rev: ($cur.ref_rev ?? 0) + 1};
+        };
     };
 };
 FOR $m IN $candidates { UPSERT $m.id MERGE {a: $m.a, b: $m.b, rule: $m.rule, evidence: $m.evidence}; };
@@ -597,7 +602,7 @@ def _alias_plan(path: str) -> dict[str, list[dict[str, Any]]]:
         start = row["valid_from"] or None
         edges.setdefault((key, pid, start or "open"), {
             "valid_from": start, "valid_to": row["valid_to"] or None,
-            "state": row["state"] if row["state"] in {"confirmed", "from_contacts", "proposed"} else "from_contacts",
+            "state": row["state"] if row["state"] in {"confirmed", "from_contacts", "proposed", "retired"} else "from_contacts",
             "basis": row["notes"] or f"alias-table.csv row {n}", "source_file": row["source"] or None})
     # Merge candidates: two contact persons with the same saved name (suffix removed) and a shared area code, or no
     # number on one side. Never on a single first name; never across area codes (owner 12:04-12:05).
