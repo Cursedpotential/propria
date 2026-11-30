@@ -114,6 +114,9 @@ COPY modules/Probata/probata/registry/embedding.yaml ./registry/embedding.yaml
 # The copy-quality policy (which copies stay out; Matt 2026-11-24 16:05), read by propria_containerkit.quality.
 COPY modules/Probata/probata/registry/copy_quality.yaml ./registry/copy_quality.yaml
 ENV COPY_QUALITY_REGISTRY_FILE=/app/registry/copy_quality.yaml
+# The one pack-predicate mapping S5 publishes by (TASK-22), read from the Brain fork where the packs are defined.
+COPY modules/Probata/probata/modules/forks/inite-brain/propria/pack-mapping.json ./registry/pack-mapping.json
+ENV PACK_MAPPING_FILE=/app/registry/pack-mapping.json
 COPY modules/Probata/probata/scripts/ ./scripts/
 # The one writer of Unity's casevault.index.files and its Delta writer, for the upload workflow's prefix refresh
 # (unity_files_refresh_upload_step reads UNITY_REFRESH_TOOLS_DIR, default this folder). Claude Code · Opus 5.5 ·

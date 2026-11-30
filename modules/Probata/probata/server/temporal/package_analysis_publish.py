@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Mapping
-from datetime import datetime
 from functools import partial
 from typing import Any
 from urllib.parse import quote
@@ -14,11 +13,13 @@ from temporalio.exceptions import ApplicationError
 
 from server.context_chunks import brain_handoff as bh
 from server.context_chunks import package_plan as pp
-from server.review.held_batch import MAX_CANDIDATES, read_held_batch, record_from_decision
+from server.review.held_batch import read_held_batch, record_from_decision
 from server.review.journal import PostgresDecisionJournal
 from server.review.models import CandidateDecision, content_sha256
 from server.temporal import package_chunk_plan_activities as plans
+from server.temporal.package_analysis_mapping import load_mapping
 from server.temporal.package_brain_activities import BrainClient
+from server.temporal.package_brain_commit import COMMITTED, commit_client, commit_reviewed
 
 ACTIVITY_NAME = "package_commit_candidates_activity"
 
@@ -67,14 +68,12 @@ async def _decision(request: dict[str, str], env: Mapping[str, str]) -> tuple[di
     decision = CandidateDecision.model_validate({**payload, "request_key": row["request_key"]})
     if decision.batch_key != record["batch_key"] or decision.revision != row["revision"]:
         raise invalid("P3 payload does not match the applied batch revision")
-    if len(set(decision.ticked + decision.rejected)) > MAX_CANDIDATES:
-        raise invalid("P3 decision exceeds the held-batch review bound")
     return row, decision, record
 
 
-def _selected(batch: dict, decision: CandidateDecision) -> tuple[list[tuple[dict, dict]], int]:
-    """Prove every decided ID belongs to this batch before mapping any item."""
-    if batch["truncated"] or batch["candidates_read"] != batch["candidate_count"]:
+def _selected(batch: dict, decision: CandidateDecision) -> tuple[list[tuple[dict, dict]], list[tuple[dict, dict]], int]:
+    """Prove every decided ID belongs to this batch; return the kept and dropped items and the count left held."""
+    if batch["next_after_document"] is not None or batch["candidates_read"] != batch["candidate_count"]:
         raise invalid("The exact P3 held batch is incomplete")
     candidates: dict[str, tuple[dict, dict]] = {}
     for document in batch["documents"]:
@@ -83,12 +82,13 @@ def _selected(batch: dict, decision: CandidateDecision) -> tuple[list[tuple[dict
             if not isinstance(key, str) or not key or key in candidates:
                 raise invalid("The P3 batch has missing or duplicate candidate IDs")
             candidates[key] = (document, candidate)
-    selected = set(decision.ticked)
-    decided = selected | set(decision.rejected) | set(decision.flags) | set(decision.relevance)
+    selected, dropped = set(decision.ticked), set(decision.rejected)
+    decided = selected | dropped | set(decision.flags) | set(decision.relevance)
     decided.update(correction.candidate for correction in decision.corrections)
     if not decided <= candidates.keys():
         raise invalid("A P3 decision names a candidate outside its exact held batch")
-    return [value for key, value in candidates.items() if key in selected], len(candidates) - len(selected | set(decision.rejected))
+    kept = [value for key, value in candidates.items() if key in selected]
+    return kept, [value for key, value in candidates.items() if key in dropped], len(candidates) - len(selected | dropped)
 
 
 class RetainedReader(plans.PlatformReader):
@@ -115,9 +115,16 @@ class RetainedReader(plans.PlatformReader):
 
 
 def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: CandidateDecision, env: Mapping[str, str]):
+    """Read the decided batch, commit Matt's keeps and drops natively in the Brain, and map each kept item.
+
+    Output: pins, plan, the kept items that carry a native ``commitRef`` and a mapping rule (each with its run, rule
+    and Brain outcome), the per-candidate holds ``[(candidate_id, run_id, reason)]``, the count left held and the mapping
+    version. A document-level mismatch refuses S5; a per-candidate gap holds that candidate with its reason.
+    """
     store = env.get("PLATFORM_STORE", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_]+/[A-Za-z0-9_]+", store):
         raise invalid("S5 requires the existing PLATFORM_STORE namespace/database binding")
+    mapping = load_mapping(env)
     opener = partial(plans.open_store, env=env)
     with opener(store) as db:
         loaded = plans.PlanStore(db).read(record["plan_ref"])
@@ -132,29 +139,52 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
         or any(not isinstance(p, list) or len(p) != 2 or not all(isinstance(v, str) and v for v in p) for p in documents)
         or len({p[0] for p in documents}) != len(documents) or len({p[1] for p in documents}) != len(documents)):
         raise invalid("P3 document membership is invalid or contains duplicate pins")
+    committer = commit_client(env)
     brain = BrainClient.from_env(env, key_env="BRAIN_REVIEW_KEY_FILE")
+    holds: list[tuple[str, str, str]] = []
     try:
         batch = read_held_batch(record, request["workflow_id"], store, opener, brain, decision=row)
-        selected, unticked = _selected(batch, decision)
+        kept, dropped, unticked = _selected(batch, decision)
         headers: dict[str, dict] = {}
-        for document, candidate in selected:
+        for document, _ in kept + dropped:
             document_id = document["document_id"]
-            if document_id not in headers:
-                headers[document_id] = brain.get(f"/v1/documents/{quote(document_id, safe='')}")
-            header = headers[document_id]
-            run = next((run for run in header.get("runs", []) if run.get("runId") == candidate.get("runId")), None)
+            if document_id in headers:
+                continue
+            header = headers[document_id] = brain.get(f"/v1/documents/{quote(document_id, safe='')}")
             meta = header.get("objectMeta") or {}
-            if (header.get("id") != document_id or not run or run.get("packId") in (None, bh.GENERAL_INDEXER_ID)
-                or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")
-                or run.get("status") == "failed" or meta.get("span_basis") != "submitted_text"
+            if (header.get("id") != document_id or meta.get("span_basis") != "submitted_text"
                 or meta.get("record_locator") != document["record_locator"]
                 or any(meta.get(key) != record[key] for key in ("package_id", "occurrence_id", "version_id", "generation_id"))):
-                raise invalid("Selected candidate does not match its AI-chat indexer receipt")
-            document["indexer_run"] = run
+                raise invalid(f"Brain document {document_id} does not match the pinned AI-chat source")
             document["header"] = {key: header.get(key) for key in ("contentHash", "userId", "circles")}
+        per_document: dict[str, tuple[list[str], list[str]]] = {}
+        for document, candidate in kept:
+            per_document.setdefault(document["document_id"], ([], []))[0].append(candidate["id"])
+        for document, candidate in dropped:
+            per_document.setdefault(document["document_id"], ([], []))[1].append(candidate["id"])
+        outcomes = commit_reviewed(committer, row["decision_id"], row["decided_by"], per_document)
     finally:
         brain.client.close()
-    return pin, plan, revision, selected, unticked
+        committer.client.close()
+    publishable = []
+    for document, candidate in kept:
+        header = headers[document["document_id"]]
+        run = next((run for run in header.get("runs", []) if run.get("runId") == candidate.get("runId")), None)
+        outcome = outcomes[document["document_id"]][candidate["id"]]
+        predicate = mapping.predicate_of(candidate, (run or {}).get("packId"))
+        rule = mapping.rule(predicate)
+        if (not run or not run.get("packId") or run.get("status") == "failed"
+                or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")):
+            holds.append((candidate["id"], candidate.get("runId") or "", "Candidate pack ID and version do not match its indexer run"))
+        elif outcome["status"] not in COMMITTED or not outcome["commitRef"]:
+            holds.append((candidate["id"], candidate.get("runId") or "", "The Brain did not commit this kept candidate"))
+        elif predicate is None:
+            holds.append((candidate["id"], candidate.get("runId") or "", f"{candidate.get('kind')} candidates have no typed output predicate"))
+        elif rule is None:
+            holds.append((candidate["id"], candidate.get("runId") or "", f"Unmapped predicate {predicate}"))
+        else:
+            publishable.append((document, {**candidate, "indexer_run": run, "rule": rule, "brain_commit": outcome}))
+    return pin, plan, revision, publishable, holds, unticked, mapping.version
 
 
 def _read_retained(pin: bh.BrainPlanPin, plan: dict, revision: int, ordinals: set[int], env: Mapping[str, str]):
@@ -198,8 +228,9 @@ async def run(argument: dict[str, Any], env: Mapping[str, str]) -> dict[str, Any
 
     request = validate(argument)
     row, decision, record = await _decision(request, env)
-    pin, plan, revision, selected, unticked = _read_inputs(record, request, row, decision, env)
-    return project_and_store(pin, plan, revision, selected, row, decision, record, unticked, env, _read_retained)
+    pin, plan, revision, selected, holds, unticked, mapping_version = _read_inputs(record, request, row, decision, env)
+    return project_and_store(pin, plan, revision, selected, row, decision, record, unticked, env, _read_retained,
+                             holds=holds, mapping_version=mapping_version)
 
 
 async def package_commit_candidates_activity(argument: dict[str, Any]) -> dict[str, Any]:

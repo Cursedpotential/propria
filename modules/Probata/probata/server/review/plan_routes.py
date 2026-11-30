@@ -338,10 +338,19 @@ def register_plan_routes(
         return {**plan, "plan_revision": number, "workflow_id": workflow_id}
 
     @app.get(PREFIX + "/runs/{workflow_id}/held-batch", tags=["review"])
-    async def held_batch(workflow_id: str, request: Request, batch_key: str = Query(max_length=128)) -> dict[str, Any]:
-        """P3: read one held Brain batch of a package run, each candidate tied to its native turn and role.
+    async def held_batch(
+        workflow_id: str,
+        request: Request,
+        batch_key: str = Query(max_length=128),
+        after_document: int = Query(-1, ge=-1),
+        limit: int | None = Query(None, ge=1),
+    ) -> dict[str, Any]:
+        """P3: read one page of a package run's held Brain batch, each candidate tied to its native turn and role.
 
-        Inputs: the package run in the path and ``batch_key`` (from the run's pending P3 review or its progress).
+        Inputs: the package run in the path and ``batch_key`` (from the run's pending P3 review or its progress);
+        ``after_document`` (the previous page's ``next_after_document``, -1 to start) and ``limit`` (candidates per
+        page, default ``held_batch.PAGE_CANDIDATES``). A page holds whole recorded documents; page with
+        ``next_after_document`` until it is null to read every held candidate.
         Any signed-in caller may read; only Matt decides, through ``candidate-decision``. Output: the file and its
         source and plan pins, the S3c counts (left behind, unsent for no source time), the applied P3 decision or the
         run's live state, and per recorded document its chunk and held candidates (span, review overlay, quote with
@@ -351,7 +360,7 @@ def register_plan_routes(
         read from the decision store, so it outlives Temporal's history. 404 when the run or batch is unknown, 409
         when the plan or a document does not match the record, 503 when a store or the Brain is unavailable.
         """
-        from server.review.held_batch import read_held_batch, record_from_decision, record_from_progress
+        from server.review.held_batch import PAGE_CANDIDATES, read_held_batch, record_from_decision, record_from_progress
 
         _require_identity(request)
         _check_workflow_id(workflow_id)
@@ -380,7 +389,8 @@ def register_plan_routes(
             except (ApplicationError, RuntimeError) as exc:  # BrainStageUnconfigured names the missing setting
                 raise HTTPException(503, f"Brain review reader: {exc}") from None
             try:
-                return read_held_batch(record, workflow_id, store, opener, client, decision=row, state=state)
+                return read_held_batch(record, workflow_id, store, opener, client, decision=row, state=state,
+                                       after_document=after_document, candidate_budget=limit or PAGE_CANDIDATES)
             except HTTPException:
                 raise
             except (ApplicationError, RuntimeError, ValueError) as exc:  # Brain refusals, transport, bad answers

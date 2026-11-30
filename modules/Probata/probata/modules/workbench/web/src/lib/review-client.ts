@@ -97,9 +97,11 @@ export interface ChunkDecisionBody {
   corrections: ChunkCorrection[]; relevance: { target: string; value: Relevance }[];
 }
 
+/** One P3 "Modify to keep" correction: Matt's value for one field of one kept candidate. */
+export interface CandidateCorrection { candidate: string; field: string; value: string }
 export interface CandidateDecisionBody {
   request_key: string; batch_key: string; revision: number; ticked: string[]; rejected: string[];
-  relevance?: Record<string, Relevance>;
+  relevance?: Record<string, Relevance>; corrections?: CandidateCorrection[];
 }
 
 export interface HeldCandidate {
@@ -114,7 +116,10 @@ export interface HeldCandidate {
 export interface HeldBatch {
   workflow_id: string; package_id: string; file_key: string; batch_key: string;
   occurrence_id: string; version_id: string; generation_id: string;
-  candidates_read: number; truncated: boolean;
+  candidate_count: number | null; candidates_read: number; generated_count: number; role_unproven_count: number;
+  document_count: number; next_after_document: number | null;
+  /** The fields "Modify to keep" may set and their allowed values (null: free text, or a date for occurred_at). */
+  correction_form: Record<string, string[] | null>;
   documents: { document_id: string; conversation_id: string; candidates: HeldCandidate[] }[];
   decision?: { decision_id: string; revision: number; ticked: string[]; rejected: string[] };
   run?: { pause: ReviewPause | null; revision: number | null };
@@ -299,15 +304,37 @@ export function sendChunkDecision(workflowId: string, body: ChunkDecisionBody): 
   return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/chunk-decision`, "POST", body);
 }
 
-/** Read candidates and their native turn pins for the selected member and run. */
+/** Read every held candidate of the selected member and run, page by page, with their native turn pins.
+ * Inputs: exact batch reference and signal. Output: the whole batch (all pages joined); effects: GETs only.
+ * Each page holds whole Brain documents; every page must carry the same run, file, batch and source pins.
+ */
 export async function readHeldBatch(ref: HeldBatchReference, signal?: AbortSignal): Promise<HeldBatch> {
-  const params = new URLSearchParams({ batch_key: ref.batchKey });
-  const batch = await reviewRequest<HeldBatch>(`/runs/${encodeURIComponent(ref.workflowId)}/held-batch?${params}`, "GET", undefined, signal);
-  if (!batch || batch.workflow_id !== ref.workflowId || batch.package_id !== ref.packageId || batch.file_key !== ref.fileKey
-    || batch.batch_key !== ref.batchKey || !batch.occurrence_id || !batch.version_id || !batch.generation_id || !Array.isArray(batch.documents)) {
-    throw new ReviewError(409, { detail: "The held batch does not match this package file and run." });
+  let whole: HeldBatch | null = null;
+  let after = -1;
+  for (;;) {
+    const params = new URLSearchParams({ batch_key: ref.batchKey, after_document: String(after) });
+    const page = await reviewRequest<HeldBatch>(`/runs/${encodeURIComponent(ref.workflowId)}/held-batch?${params}`, "GET", undefined, signal);
+    if (!page || page.workflow_id !== ref.workflowId || page.package_id !== ref.packageId || page.file_key !== ref.fileKey
+      || page.batch_key !== ref.batchKey || !page.occurrence_id || !page.version_id || !page.generation_id || !Array.isArray(page.documents)
+      || (whole && (page.occurrence_id !== whole.occurrence_id || page.version_id !== whole.version_id || page.generation_id !== whole.generation_id
+        || page.decision?.decision_id !== whole.decision?.decision_id || page.run?.revision !== whole.run?.revision))) {
+      throw new ReviewError(409, { detail: "The held batch does not match this package file and run." });
+    }
+    const prior: HeldBatch | null = whole;
+    const joined: HeldBatch = prior ? {
+      ...prior, documents: [...prior.documents, ...page.documents],
+      candidates_read: prior.candidates_read + page.candidates_read,
+      generated_count: prior.generated_count + page.generated_count,
+      role_unproven_count: prior.role_unproven_count + page.role_unproven_count,
+      next_after_document: page.next_after_document,
+    } : page;
+    whole = joined;
+    if (page.next_after_document === null) return joined;
+    if (!Number.isInteger(page.next_after_document) || page.next_after_document <= after) {
+      throw new ReviewError(502, { detail: "The held batch page cursor did not advance." });
+    }
+    after = page.next_after_document;
   }
-  return batch;
 }
 
 /** Submit the owner's explicit P3 choices for one held batch revision. */

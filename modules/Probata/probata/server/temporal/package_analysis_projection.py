@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import hashlib
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -24,11 +24,17 @@ from server.temporal.package_chunk_plan_activities import PlatformReader
 
 NAMESPACE, DATABASE = "analysis", "main"
 RECIPE = "package-analysis-publish/v1"
-CLAIM_PREDICATES = {"asserts", "reports", "quotes"}
+# The record types S5 has an Analysis writer for, and the table kind each writes (the mapping names the table).
+WRITERS = {"assertion": "claim", "event_candidate": "event"}
+CLAIM_LABELS = {"claim", "ai_context", "needs_testimony"}
 SUPPORTED_CORRECTIONS = {"kind", "span", "said_by", "stance", "hedge", "knowledge_basis", "certainty",
                          "occurred_at", "told_at", "refers_to_time", "event_link"}
 PLATFORMS = {"chatgpt_json_array": "chatgpt", "chatgpt_json_array_legacy": "chatgpt", "claude_ai_export_json": "claude"}
 UNKNOWN_TIME = {"precision": "unknown"}
+# The claim table's own value sets (analysis/main DEFINE FIELD ... TYPE): statement_kind, stance, knowledge_basis.
+STATEMENT_KINDS = {"assertion", "observation", "allegation", "admission", "denial"}
+STANCES = {"affirmed", "denied", "qualified", "uncertain"}
+KNOWLEDGE_BASES = {"firsthand", "reported", "inferred", "unknown"}
 
 
 def text(value: Any) -> str | None:
@@ -61,16 +67,27 @@ def scoped_id(value: Any) -> Any:
     return record_id(table, identifier)
 
 
-def selected_type(candidate: dict, corrections: dict) -> tuple[str | None, str | None]:
-    payload = candidate.get("payload") or {}
-    # The routed domain pack namespaces the predicate as <packId>__<localId>; the local id names the record.
-    predicate = (text(payload.get("predicate")) or text(payload.get("kind")) or "").rpartition("__")[2]
+def selected_type(candidate: dict, corrections: dict) -> tuple[str | None, str | None, str | None]:
+    """The Analysis kind and claim label for one kept item, or (None, None, hold reason).
+
+    The kept item's mapping rule (pack-mapping.json) names its record type and table; Matt's P3 ``kind`` correction
+    can relabel it as an event or a claim (claim, AI context, needs testimony). A record type without an Analysis
+    writer, or a table that does not match the writer, stays held with that reason.
+    """
+    rule = candidate["rule"]
     label = corrections.get("kind")
-    if label == "event" or (label is None and predicate == "event_occurred"):
-        return "event", None
-    if label in {"claim", "ai_context", "needs_testimony"} or (label is None and predicate in CLAIM_PREDICATES):
-        return "claim", label or "claim"
-    return None, None
+    if label == "event":
+        return "event", None, None
+    if label in CLAIM_LABELS:
+        return "claim", label, None
+    if label is not None:
+        return None, None, f"No Analysis writer for the corrected kind {label}"
+    kind = WRITERS.get(rule.record_type)
+    if kind is None:
+        return None, None, f"No Analysis writer yet for record type {rule.record_type} ({rule.table})"
+    if rule.table != f"{NAMESPACE}/{DATABASE}.{kind}":
+        return None, None, f"Mapping table {rule.table} is not the {kind} writer's table"
+    return kind, "claim" if kind == "claim" else None, None
 
 
 def corrections_by_id(decision: CandidateDecision) -> dict[str, dict]:
@@ -157,7 +174,7 @@ def _choice(value: Any, allowed: set[str], field: str, *, required: bool = False
         return value
     if required:
         raise invalid(f"P3 correction has an invalid {field}")
-    return "unknown" if "unknown" in allowed else "uncertain"
+    return "unknown" if "unknown" in allowed else "uncertain" if "uncertain" in allowed else "assertion"
 
 
 def _decision_action(row: dict, target, field: str, value: Any, anchor: dict, *, verdict: str = "correct") -> dict:
@@ -300,10 +317,11 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
     """Build a typed item plus its field-level review rows and pinned revision."""
     document, candidate, chunk = item["document"], item["candidate"], item["chunk"]
     candidate_payload = candidate["payload"]
-    kind, label = selected_type(candidate, corrections)
+    kind, label, _ = selected_type(candidate, corrections)
+    rule = candidate["rule"]
     lo, hi = span_bounds(corrections.get("span", candidate.get("span")))
     parts = span_turns(chunk, lo, hi)
-    if "span" not in corrections and candidate.get("quote") != chunk.submitted_text[lo:hi]:
+    if "span" not in corrections and "quote" in candidate and candidate["quote"] != chunk.submitted_text[lo:hi]:
         raise invalid("The Brain's exact quoted words do not match the pinned Intake source")
     if parts.generated and not (kind == "claim" and label == "ai_context"):
         raise invalid("Generated turn words can only be kept as explicitly labelled AI context")
@@ -371,6 +389,10 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
             "decision_id": row["decision_id"], "decision_actor": row["decided_by"],
             "decided_at": row["decided_at"].isoformat(),
             "decision_digest": row["payload_sha256"], "corrections": corrections,
+            "commit_ref": candidate["brain_commit"]["commitRef"], "commit_status": candidate["brain_commit"]["status"],
+            "extraction_pack": {"id": candidate["indexer_run"]["packId"], "version": candidate["indexer_run"]["packVersion"]},
+            "predicate": rule.predicate, "mapping": {"version": consumed["mapping_version"],
+                                                     "record_type": rule.record_type, "table": rule.table},
             "flags": item["flags"] if item["flags"] is not None else (old or {}).get("provenance_brain", {}).get("flags"),
         },
     }
@@ -381,14 +403,17 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
         content["uncertainties"].append(certainty)
     if kind == "claim":
         content.update(
-            statement_kind="assertion", kind_label=label, quote=quote,
-            proposition=text(proposition.get("proposition")) or text(proposition.get("claim"))
+            statement_kind=_choice(rule.field("statement_kind", proposition), STATEMENT_KINDS, "statement kind")
+                           if rule.record_type == "assertion" else "assertion",
+            kind_label=label, quote=quote,
+            proposition=text(rule.field("proposition", proposition)) or text(proposition.get("proposition"))
+                        or text(proposition.get("claim"))
                         or (text(candidate_payload.get("object")) if not proposition else None) or quote,
-            stance=_choice(corrections.get("stance", proposition.get("stance")), {"affirmed", "denied", "qualified", "uncertain"},
+            stance=_choice(corrections.get("stance", rule.field("stance", proposition)), STANCES,
                            "stance", required="stance" in corrections),
-            hedge=text(corrections.get("hedge", proposition.get("hedge"))),
-            knowledge_basis=_choice(corrections.get("knowledge_basis", proposition.get("knowledge_basis")),
-                                    {"firsthand", "reported", "inferred", "unknown"}, "knowledge basis",
+            hedge=text(corrections.get("hedge", rule.field("hedge", proposition))),
+            knowledge_basis=_choice(corrections.get("knowledge_basis", rule.field("knowledge_basis", proposition)),
+                                    KNOWLEDGE_BASES, "knowledge basis",
                                     required="knowledge_basis" in corrections),
             attribution_note=attribution,
         )
@@ -493,45 +518,76 @@ def _checked_query(db, sql: str, parameters: dict):
     return statements[-1].get("result") if statements else None
 
 
+def _hold_reason(error: ApplicationError) -> str | None:
+    """A per-candidate refusal (AnalysisPublishInvalid) becomes that candidate's hold reason; anything else raises."""
+    return str(error.message) if error.type == "AnalysisPublishInvalid" else None
+
+
+def _held(holds: list[tuple[str, str, str]]) -> dict[str, Any]:
+    """The receipt's count of kept items left held and its count per exact reason."""
+    return {"skipped": len(holds), "held_reasons": dict(Counter(reason for *_, reason in holds))}
+
+
+def _prepare(document: dict, candidate: dict, changes: dict, layout: dict) -> tuple[dict | None, str | None]:
+    """Check one kept item's type, corrections and exact span; the prepared item, or None and its hold reason."""
+    kind, _, reason = selected_type(candidate, changes)
+    if not kind:
+        return None, reason
+    if (changes.keys() - SUPPORTED_CORRECTIONS or candidate.get("payload", {}).get("redacted")
+        or not text(candidate.get("matchKey"))):
+        return None, "A kept claim or event has an unsupported correction or incomplete Brain provenance"
+    if kind == "event" and {"stance", "hedge", "knowledge_basis"} & changes.keys():
+        return None, "Statement corrections require a claim target"
+    if kind == "event" and changes.get("said_by"):
+        return None, "A graph speaker correction requires the attributed claim account"
+    if kind != "claim" and "event_link" in changes:
+        return None, "P3 event linkage must come from a kept claim"
+    chunk = layout[document["chunk_id"]]
+    try:
+        original = span_turns(chunk, *span_bounds(candidate.get("span"))) if candidate.get("source") and candidate["source"].get("turns") else None
+        parts = span_turns(chunk, *span_bounds(changes.get("span", candidate.get("span"))))
+    except ApplicationError as error:
+        if (reason := _hold_reason(error)) is None:
+            raise
+        return None, reason
+    if parts.generated and not (kind == "claim" and changes.get("kind") == "ai_context"):
+        return None, "Generated turn words can only be kept as explicitly labelled AI context"
+    return {"document": document, "candidate": candidate, "identity_span": (original or parts).turns[0],
+            "parts": parts, "corrections": changes, "kind": kind, "chunk": chunk}, None
+
+
 def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected: list, row: dict,
                       decision: CandidateDecision, record: dict, unticked: int, env: Mapping[str, str],
-                      read_retained: Callable):
-    """Publish selected derivatives, immutable decisions, run and conversation packets together."""
+                      read_retained: Callable, *, holds: list[tuple[str, str, str]], mapping_version: str):
+    """Publish kept, committed, mapped derivatives with their decisions, run and conversation packets together.
+
+    ``holds`` arrives with the kept candidates S5 could not map or the Brain did not commit; every kept item this
+    step cannot publish is added with its exact reason. Held items stay out of Analysis and are counted by reason
+    in the receipt and the run's coverage limitations; one held item never blocks the others.
+    """
     corrections = corrections_by_id(decision)
     if decision.conflicts:
         raise invalid("P3 conflict actions require the approved reconciliation path")
+    holds = list(holds)
     layout = {chunk.chunk_id: chunk for chunk in bh.submitted_layout(plan, revision, pin)}
-    prepared, skipped, ordinals = [], [], set()
+    prepared: list[dict] = []
+    ordinals: set[int] = set()
     for document, candidate in selected:
-        changes = corrections.get(candidate["id"], {})
-        kind, _ = selected_type(candidate, changes)
-        if not kind:
-            skipped.append(candidate)
+        item, reason = _prepare(document, candidate, corrections.get(candidate["id"], {}), layout)
+        if item is None:
+            holds.append((candidate["id"], candidate.get("runId") or "", reason or "Kept item cannot be published"))
             continue
-        if (changes.keys() - SUPPORTED_CORRECTIONS or candidate.get("payload", {}).get("redacted")
-            or not text(candidate.get("matchKey"))):
-            raise invalid("A kept claim or event has an unsupported correction or incomplete Brain provenance")
-        if kind == "event" and {"stance", "hedge", "knowledge_basis"} & changes.keys():
-            raise invalid("Statement corrections require a claim target")
-        if kind == "event" and changes.get("said_by"):
-            raise invalid("A graph speaker correction requires the attributed claim account")
-        if kind != "claim" and "event_link" in changes:
-            raise invalid("P3 event linkage must come from a kept claim")
-        chunk = layout[document["chunk_id"]]
-        original = span_turns(chunk, *span_bounds(candidate.get("span"))) if candidate.get("source") and candidate["source"].get("turns") else None
-        parts = span_turns(chunk, *span_bounds(changes.get("span", candidate.get("span"))))
-        ordinals.update(part.ordinal for part in parts.turns)
-        identity_span = (original or parts).turns[0]
-        ordinals.add(identity_span.ordinal)
-        prepared.append({"document": document, "candidate": candidate, "identity_span": identity_span,
-                         "corrections": changes, "kind": kind, "chunk": chunk,
-                         "relevance": decision.relevance.get(candidate["id"]),
-                         "flags": decision.flags[candidate["id"]].model_dump(exclude_none=True) if candidate["id"] in decision.flags else None})
+        ordinals.update(part.ordinal for part in item.pop("parts").turns)
+        ordinals.add(item["identity_span"].ordinal)
+        item["relevance"] = decision.relevance.get(candidate["id"])
+        item["flags"] = decision.flags[candidate["id"]].model_dump(exclude_none=True) if candidate["id"] in decision.flags else None
+        prepared.append(item)
     receipt = {"decision_id": row["decision_id"], "workflow_id": row["workflow_id"], "package_id": pin.package_id,
                "file_key": pin.file_key, "batch_key": record["batch_key"], "claims": 0, "events": 0, "packets": 0,
-               "skipped": len(skipped), "rejected": len(set(decision.rejected)), "unticked": unticked, "replayed": False}
+               "mapping_version": mapping_version,
+               "rejected": len(set(decision.rejected)), "unticked": unticked, "replayed": False}
     if not prepared:
-        return receipt
+        return {**receipt, **_held(holds)}
     # A prior correction can move the span within its chunk. The candidate's original key remains stable.
     for item in prepared:
         ordinals.update(turn.ordinal for turn in item["chunk"].turns)
@@ -558,9 +614,9 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
         native = metadata[chosen.ordinal]
         native_key = [platform, text(native["fields"].get("account_id")) or text(native["locator"].get("account_id")),
                       item["chunk"].conversation_id, text(native["locator"].get("mapping_key")) or chosen.native_id]
-        identity = [native_key, chosen.turn_cp_start, chosen.turn_cp_end,
-                    int(digest(item["candidate"]["matchKey"])[:15], 16)]
-        item["id"] = record_id(item["kind"], identity)
+        typed_identity = [native_key, chosen.turn_cp_start, chosen.turn_cp_end,
+                          int(digest(item["candidate"]["matchKey"])[:15], 16)]
+        item["id"] = record_id(item["kind"], typed_identity)
     if len({str(item["id"]) for item in prepared}) != len(prepared):
         raise invalid("Kept candidates collide on one typed source identity")
     brain_runs = sorted({item["candidate"]["runId"] for item in prepared})
@@ -573,12 +629,6 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
     if as_of is None:
         raise invalid("P2 plan does not record its input snapshot time")
     plan_ref = ref(pin.platform_store, pin.plan_ref, f"{revision}:{pin.plan_digest}")
-    skipped_refs = [ref("brain/documents", c["id"], c["runId"]) for c in skipped]
-    coverage = {"included_source_refs": [plan_ref], "omitted_source_refs": skipped_refs, "failed_source_refs": [],
-                "search_or_selection_method": "Owner P3 keep on pinned Brain batch",
-                "limitations": ["Coverage is limited to the approved plan and selected claim/event derivatives.",
-                                f"Held {unticked}, rejected {receipt['rejected']}, unsupported kept {len(skipped)}.",
-                                f"P2 left behind {record['left_behind_count']}, no source time {record['unsent_no_source_time_count']}."]}
     models = {text(i["candidate"]["payload"].get("model")) for i in prepared}
     model = next(iter(models)) if len(models) == 1 else None
     identity = {"run_id": row["run_id"], "recipe_version": RECIPE, "model_identifier": model,
@@ -591,14 +641,10 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
                    "provenance": {"origin": "ai_proposal", "author": "Brain ai_chat", "run": row["run_id"],
                                   "recipe_version": RECIPE, "model_name": model}},
         "anchor_args": (metadata, turns, records, source, pin, gkey, platform, checksum), "platform_store": pin.platform_store,
+        "mapping_version": mapping_version,
     }
-    receipts = {"claims": sum(i["kind"] == "claim" for i in prepared), "events": sum(i["kind"] == "event" for i in prepared),
-                "packets": len({i["chunk"].conversation_id for i in prepared})}
-    receipt.update(receipts)
     with _analysis_store(env) as db:
         existing_run = _checked_query(db, "SELECT VALUE id FROM ONLY $id;", {"id": run_id})
-        if existing_run:
-            return {**receipt, "replayed": True}
         existing = _checked_query(db, "SELECT id, rev, kept, relevance, provenance_brain FROM $ids;",
                                   {"ids": [item["id"] for item in prepared]})
         old_items = {str(item["id"]): item for item in existing}
@@ -613,10 +659,29 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
                 if prior_decision_time and prior_decision_time >= row["decided_at"]:
                     raise invalid("A newer P3 decision already governs this typed item")
             changes = {**provenance.get("corrections", {}), **item["corrections"]}
-            updated = _materialize(item, changes, old, consumed, row)
+            try:
+                updated = _materialize(item, changes, old, consumed, row)
+            except ApplicationError as error:
+                if (reason := _hold_reason(error)) is None:
+                    raise
+                holds.append((item["candidate"]["id"], item["candidate"].get("runId") or "", reason))
+                continue
             items.append(updated)
             by_conversation[item["chunk"].conversation_id].append(updated)
             by_candidate[item["candidate"]["id"]] = updated
+        receipt.update(claims=sum(i["kind"] == "claim" for i in items), events=sum(i["kind"] == "event" for i in items),
+                       packets=len(by_conversation), **_held(holds))
+        if existing_run:
+            return {**receipt, "replayed": True}
+        if not items:
+            return receipt
+        skipped_refs = [ref("brain/documents", cid, run) for cid, run, _ in holds]
+        coverage = {"included_source_refs": [plan_ref], "omitted_source_refs": skipped_refs, "failed_source_refs": [],
+                    "search_or_selection_method": "Owner P3 keep on pinned Brain batch",
+                    "limitations": ["Coverage is limited to the approved plan and the mapped claim/event derivatives.",
+                                    f"Held {unticked}, rejected {receipt['rejected']}, kept but held {len(holds)}.",
+                                    *(f"Kept but held {count}: {reason}" for reason, count in receipt["held_reasons"].items()),
+                                    f"P2 left behind {record['left_behind_count']}, no source time {record['unsent_no_source_time_count']}."]}
         links = _link_accounts(by_candidate)
         packets = [_packet(conversation, entries, consumed, plan_ref, identity, coverage, gkey, run_key)
                    for conversation, entries in by_conversation.items()]
@@ -627,7 +692,7 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
                                  "included": [pin.plan_ref, *brain_runs], "limitations": coverage["limitations"]},
             "run_content": {"processing_identity": identity, "started_at": datetime_value(row["applied_at"]),
                             "completed_at": recorded_at,
-                            "outcome": "partial" if skipped else "candidate_output", "coverage": coverage,
+                            "outcome": "partial" if holds else "candidate_output", "coverage": coverage,
                             "skipped_inputs": skipped_refs, "raw_output_pointer": "\n".join(brain_runs)},
         }
         _checked_query(db, PUBLISH, parameters)

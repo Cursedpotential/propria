@@ -47,6 +47,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
   const [checking, setChecking] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [page, setPage] = useState(0);
+  const [modifying, setModifying] = useState<string | null>(null);
   const held = useQuery({
     queryKey: batchQueryKey, queryFn: ({ signal }) => readHeldBatch(batchRef, signal), retry: false,
   });
@@ -148,6 +149,18 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
     saveDraft({ ...draft, choices });
   }
 
+  /** Modify to keep: set or clear one corrected field on a kept candidate; effects: tab storage only. */
+  function correct(id: string, field: string, value: string) {
+    if (!editable || preparing.current || sending.current) return;
+    const fields = { ...(draft.corrections?.[id] ?? {}) };
+    if (value) fields[field] = value; else delete fields[field];
+    const corrections = { ...(draft.corrections ?? {}) };
+    if (Object.keys(fields).length) corrections[id] = fields; else delete corrections[id];
+    const choices = { ...draft.choices };
+    delete choices[id]; // a modified item is kept
+    saveDraft({ ...draft, choices, corrections });
+  }
+
   /** Drop every item of one conversation at once, for a conversation that is all junk; pressing again keeps them. */
   function dropConversation(documentId: string) {
     if (!editable || preparing.current || sending.current) return;
@@ -175,7 +188,10 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
       const ids = new Set(fresh.documents.flatMap(document => document.candidates.map(candidate => candidate.id)));
       if (entries.some(([id]) => !ids.has(id))) throw new Error("A selected candidate is absent from the current batch. Review the current candidates.");
       const relevance = Object.fromEntries(ticked.filter(id => draft.relevance[id] !== undefined).map(id => [id, draft.relevance[id]]));
-      const attempt: CandidateDecisionBody = { request_key: newRequestKey(), batch_key: batchKey, revision, ticked, rejected, relevance };
+      const keptIds = new Set(ticked);
+      const corrections = Object.entries(draft.corrections ?? {}).filter(([id]) => keptIds.has(id))
+        .flatMap(([candidate, fields]) => Object.entries(fields).map(([field, value]) => ({ candidate, field, value })));
+      const attempt: CandidateDecisionBody = { request_key: newRequestKey(), batch_key: batchKey, revision, ticked, rejected, relevance, corrections };
       if (active.current) submission.mutate({ attempt, draft });
     } catch (error) { if (active.current) setReviewError(error instanceof Error ? error.message : String(error)); }
     finally { preparing.current = false; if (active.current) setChecking(false); }
@@ -203,7 +219,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
       <pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(previous, null, 2)}</pre>
     </div>)}</details>}
     {!!draft.priorAttempts?.length && <details><summary>Previous refused attempts</summary><pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(draft.priorAttempts, null, 2)}</pre></details>}
-    {batch?.truncated && <p role="status" className={muted}>The server returned the first {batch.candidates_read.toLocaleString()} candidates. Candidates outside this list stay held.</p>}
+    {batch && <p role="status" className={muted}>{batch.candidates_read.toLocaleString()} held candidates read from {batch.documents.length} of {batch.document_count} Brain documents{batch.candidate_count !== null && batch.candidate_count !== batch.candidates_read ? ` · the run recorded ${batch.candidate_count.toLocaleString()}` : ""}.</p>}
     {batch && !candidates.length && <p className={muted}>This batch has no readable candidates.</p>}
     {batch && visible.length > 0 && <ul className="divide-y divide-pw-border-subtle rounded-pw-control border border-pw-border-subtle">
       {visible.map(({ document, candidate }, index) => {
@@ -240,9 +256,23 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
               aria-pressed={choice === "reject"} aria-label={`Drop: ${title}`} onClick={() => choose(candidate.id, "reject")}>{choice === "reject" ? "Dropped · undo" : "Drop"}</Button>
             <Button size="sm" variant={choice === "park" ? "secondary" : "outline"} disabled={!editable || submission.isPending}
               aria-pressed={choice === "park"} aria-label={`Not now: ${title}`} onClick={() => choose(candidate.id, "park")}>{choice === "park" ? "Not now · undo" : "Not now"}</Button>
-            {/* STUB: "Modify to keep" (fix the words or the links: who, which event, when) waits on the backend's typed
-                correction route (HELD-CANDIDATE-CONTRACT.md "P3 owner choices"). Tracked in URGENT-TODO, "AI-chat path". */}
+            <Button size="sm" variant={draft.corrections?.[candidate.id] ? "secondary" : "outline"} disabled={!editable || submission.isPending}
+              aria-expanded={modifying === candidate.id} aria-label={`Modify to keep: ${title}`}
+              onClick={() => setModifying(modifying === candidate.id ? null : candidate.id)}>{draft.corrections?.[candidate.id] ? "Modified · edit" : "Modify to keep"}</Button>
           </div>}
+          {!applied && modifying === candidate.id && <fieldset className="grid gap-2 sm:grid-cols-2" aria-label={`Corrections for ${title}`}>
+            {Object.entries(batch.correction_form ?? {}).map(([field, allowed]) => {
+              const value = draft.corrections?.[candidate.id]?.[field] ?? "";
+              return <label key={field} className="flex flex-col gap-1 text-sm"><span className={muted}>{typeLabel(field)}</span>
+                {allowed ? <select className="rounded-pw-control border border-pw-border-subtle bg-pw-surface p-1" value={value} disabled={!editable}
+                  onChange={event => correct(candidate.id, field, event.target.value)}>
+                  <option value="">As proposed</option>{allowed.map(option => <option key={option} value={option}>{typeLabel(option)}</option>)}</select>
+                  : <input className="rounded-pw-control border border-pw-border-subtle bg-pw-surface p-1" type={field === "occurred_at" ? "date" : "text"}
+                    value={value} disabled={!editable} placeholder="As proposed" onChange={event => correct(candidate.id, field, event.target.value)} />}
+              </label>;
+            })}
+          </fieldset>}
+          {draft.corrections?.[candidate.id] && <p className={muted}>Modified: {Object.entries(draft.corrections[candidate.id]).map(([field, value]) => `${typeLabel(field)} ${value}`).join(" · ")}</p>}
         </li>;
       })}
     </ul>}

@@ -9,6 +9,8 @@ export type CandidateChoice = "keep" | "reject" | "park";
 export interface CandidateBatchDraft {
   workflowId: string; batchKey: string; revision: number | null;
   choices: Record<string, CandidateChoice>; relevance: Record<string, Relevance>;
+  /** Modify to keep: Matt's corrected field values per kept candidate; the Brain proposal itself is never changed. */
+  corrections?: Record<string, Record<string, string>>;
   attempt?: CandidateDecisionBody; decisionId?: string;
   conflictingDecision?: DecisionView; confirmedRefusal?: boolean;
   priorAttempts?: Pick<CandidateBatchDraft, "attempt" | "decisionId" | "conflictingDecision" | "confirmedRefusal">[];
@@ -29,6 +31,10 @@ function choicesValid(value: unknown): value is Record<string, CandidateChoice> 
 function relevanceValid(value: unknown): value is Record<string, Relevance> {
   return objectMap(value) && Object.values(value).every(choice => ["relevant", "irrelevant", "unmarked"].includes(String(choice)));
 }
+/** Validate stored corrections: candidate -> field -> text value; effects: none. */
+function correctionsValid(value: unknown): value is Record<string, Record<string, string>> {
+  return objectMap(value) && Object.values(value).every(fields => objectMap(fields) && Object.values(fields).every(v => typeof v === "string"));
+}
 /** Validate a recoverable request's target and exact persisted payload; effects: none. */
 function attemptValid(value: unknown, batchKey: string): value is CandidateDecisionBody {
   if (!objectMap(value)) return false;
@@ -36,12 +42,15 @@ function attemptValid(value: unknown, batchKey: string): value is CandidateDecis
     && Number.isInteger(value.revision) && Number(value.revision) >= 0
     && Array.isArray(value.ticked) && value.ticked.every(id => typeof id === "string")
     && Array.isArray(value.rejected) && value.rejected.every(id => typeof id === "string")
-    && (value.relevance === undefined || relevanceValid(value.relevance));
+    && (value.relevance === undefined || relevanceValid(value.relevance))
+    && (value.corrections === undefined || (Array.isArray(value.corrections) && value.corrections.every(item => objectMap(item)
+      && typeof item.candidate === "string" && typeof item.field === "string" && typeof item.value === "string")));
 }
 /** Validate one batch without adopting a decision from a different delivery; effects: none. */
 function batchValid(value: CandidateBatchDraft): boolean {
   return !!value && typeof value.workflowId === "string" && typeof value.batchKey === "string"
     && (value.revision === null || (Number.isInteger(value.revision) && value.revision >= 0)) && choicesValid(value.choices) && relevanceValid(value.relevance)
+    && (value.corrections === undefined || correctionsValid(value.corrections))
     && (value.attempt === undefined || attemptValid(value.attempt, value.batchKey))
     && (value.attempt === undefined || value.attempt.revision === value.revision)
     && (value.priorAttempts === undefined || (Array.isArray(value.priorAttempts) && value.priorAttempts.every(prior => !!prior

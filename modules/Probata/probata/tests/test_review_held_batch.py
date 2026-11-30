@@ -60,6 +60,15 @@ class Brain:
         return {"documentId": document_id, "objectMeta": doc["meta"], "total": len(rows), "start": start, "next": None,
                 "candidates": rows[start : start + limit]}
 
+    def get(self, path: str) -> dict[str, Any]:
+        """The document header and, after a decision, its candidate audit view (every held row stays listed)."""
+        document_id = path.split("/")[3].replace("%3A", ":")
+        self.reads.append(path)
+        doc = self.documents[document_id]
+        if path.endswith("/candidates"):
+            return {"documentId": document_id, "candidates": [{**row, "heldAt": "2026-11-28T00:00:00Z"} for row in doc["candidates"]]}
+        return {"id": document_id, "objectMeta": doc["meta"], "runs": []}
+
 
 class Temporal:
     def __init__(self, progress: Any) -> None:
@@ -178,3 +187,26 @@ def test_needs_identity_and_refuses_unknown_batches_and_records_off_the_plan() -
     plan, progress, brain, _ = _fixture(swap_meta=True)
     refused = _client(plan, Temporal(progress), brain, Journal(None)).get(URL, params={"batch_key": BATCH}, headers=MATT)
     assert refused.status_code == 409 and "is not chunk" in refused.text
+
+
+def test_pages_whole_documents_until_every_held_candidate_is_read() -> None:
+    """No cap: a page ends after the document that reaches ``limit``; the cursor reads the rest (TASK-22)."""
+    plan, progress, brain, _ = _fixture()
+    _, _, pin = _make()
+    second = bh.submitted_layout(plan, 2, pin)[1]
+    member = progress["members"][1]
+    member["brain_documents"]["documents"].append([second.chunk_id, "source_document:b"])
+    member["held_candidates"] = 4
+    brain.documents["source_document:b"] = {
+        "meta": {"record_locator": second.record_locator, "chunk_id": second.chunk_id},
+        "candidates": [{"id": "candidate:second", "kind": "entity", "span": {"exact": False}}],
+    }
+    c = _client(plan, Temporal(progress), brain, Journal(None))
+    first = c.get(URL, params={"batch_key": BATCH, "limit": 1}, headers=MATT).json()
+    assert [d["document_id"] for d in first["documents"]] == ["source_document:a"]
+    assert (first["candidates_read"], first["document_count"], first["next_after_document"]) == (3, 2, 0)
+    rest = c.get(URL, params={"batch_key": BATCH, "limit": 1, "after_document": 0}, headers=MATT).json()
+    assert [d["document_id"] for d in rest["documents"]] == ["source_document:b"]
+    assert (rest["candidates_read"], rest["next_after_document"]) == (1, None)
+    whole = c.get(URL, params={"batch_key": BATCH}, headers=MATT).json()
+    assert whole["candidates_read"] == 4 and whole["next_after_document"] is None

@@ -275,6 +275,21 @@ class BrainClient:
             start = page.get("next")
         return out
 
+    def review(self, document_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Commit one owner review of a document's held candidates (``POST /v1/documents/{id}/review``, brain:admin).
+
+        A 429 or 5xx is retryable (the Activity retries; a repeated ``decisionId`` replays); any other refusal is final.
+        """
+        from urllib.parse import quote
+
+        path = f"/v1/documents/{quote(document_id, safe='')}/review"
+        response = self._send("POST", path, json=body)
+        if response.status_code >= 500 or response.status_code == 429:
+            raise RuntimeError(f"Brain answered {response.status_code} for {path}")
+        if response.status_code >= 300:
+            raise _refuse(f"Brain refused {path}: HTTP {response.status_code} {response.text[:300]}", "BrainRefused")
+        return self._json(response, path)
+
     def held_page(self, document_id: str, start: int, limit: int) -> dict[str, Any]:
         """One page of one document's held candidates (span, overlay; quote only with brain:read_pii)."""
         from urllib.parse import quote
