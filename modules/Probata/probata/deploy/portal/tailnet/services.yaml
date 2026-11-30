@@ -1,6 +1,6 @@
 # Byline: Claude Code · Opus 5.5 · 2026-09-26 — tailnet portal, https://homepage.tilapia-skilift.ts.net
 # (tailscale serve: / -> this container on 100.72.169.40:3010, /progress -> the progress board :3020).
-# On the tailnet nothing sits behind Authentik; every link here is a *.tilapia-skilift.ts.net name.
+# On the tailnet nothing sits behind a sign-in proxy; every link here is a *.tilapia-skilift.ts.net name.
 #
 # Rules carried over from the hand-made instance (/data/dashboards/homepage, retired 2026-09-26):
 # - A site monitor is a reachability check run by this container, not proof a feature works.
