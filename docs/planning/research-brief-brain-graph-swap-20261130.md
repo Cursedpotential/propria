@@ -58,8 +58,8 @@ SurrealDB might stay for documents only. Treat that as an open option, not a dec
 
 - **Cognee is bi-temporal, not tri-temporal.** Its "Temporal Knowledge Graphs" article (cognee.ai, about a month old) covers valid time and transaction time. GitHub issue #3700, "Temporal awareness in the Cognee brain" (about five months old), is still to be read: is it open, merged or on the roadmap?
   - **Check:** can the third axis, when a thing was said, be carried as a typed edge property and filtered on?
-- **Helix Foundry addresses context management across datasets.** The owner calls it possibly our largest unaddressed problem.
-  - **Research:** what Foundry does here, how it scopes and joins context across datasets, and whether it fits alongside Cognee or replaces part of it.
+- **Helix Foundry and basic-memory both address context management across datasets** (owner, 03:32). The owner calls this possibly our largest unaddressed problem.
+  - **Research, for each one separately:** what it does here, how it scopes and joins context across datasets, and whether it fits alongside Cognee or replaces part of it.
 
 **Must-check for the lead option:**
 
