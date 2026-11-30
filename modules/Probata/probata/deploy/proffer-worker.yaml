@@ -278,12 +278,19 @@ services:
       # Entity/event extraction: LiteLLM's `default` route (owner primary nemotron-3-ultra on NIM), keyed by the
       # proffer-worker LiteLLM virtual key; without the key only the participant rules run.
       # Byline: Claude Code · Opus 5.5 · 2026-09-26; repointed from NIM kimi-k3 (retired 2026-10-15) on 2026-11-05
-      ENTITY_MODEL_BASE_URL: http://100.72.169.40:4110/v1
+      ENTITY_MODEL_BASE_URL: ${LITELLM_BASE_URL:?set}
       ENTITY_MODEL_ID: default
       ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
       # Settings of the Python platform steps (the former Python platform worker's own environment; each step sees
       # only what profferworker/platform_steps.go binds). Byline: Claude Code · Sonnet 5.5 · 2026-11-29 (Stele TASK-259)
+      # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json).
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:?set}
       LITELLM_API_KEY_FILE: /run/secrets/litellm-api-key
+      # LiteLLM aliases; real model names and fallback order live only in the LiteLLM config.
+      AI_CONTENT_MODEL: ${AI_CONTENT_MODEL:?set}
+      AI_CONTEXT_SEGMENT_MODEL_ID: ${AI_CONTEXT_SEGMENT_MODEL:?set}
+      AI_CONTEXT_SEGMENT_BASE_URL: ${LITELLM_BASE_URL:?set}
+      AI_CONTEXT_SEGMENT_API_KEY_FILE: /run/secrets/litellm-api-key
       NVIDIA_API_KEY_FILE: /run/secrets/nvidia-api-key
       CONTEXT_CHUNKS_EMBED_API_KEY_FILE: /run/secrets/nvidia-api-key
       AI_CONTENT_ROOT: /data/proffer/derive-scratch/ai-content
@@ -291,8 +298,8 @@ services:
       HUMAN_CONTEXT_BUNDLE_ROOT: /data/proffer/derive-scratch/human-context
       AI_CONTEXT_SOURCE_ROOT: /data/proffer/source-objects
       AI_CONTEXT_B2_CREDENTIALS_FILE: /run/secrets/casebible-b2.json
-      AI_CONTEXT_MODEL_BASE_URL: http://100.72.169.40:4110/v1
-      AI_CONTEXT_MODEL_ID: default
+      AI_CONTEXT_MODEL_BASE_URL: ${LITELLM_BASE_URL:?set}
+      AI_CONTEXT_MODEL_ID: ${AI_CONTENT_MODEL:?set}
       AI_CONTEXT_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
       AI_CONTENT_CLOUD_BASE_URL: https://ollama.com/v1
       AI_CONTENT_CLOUD_API_KEY_FILE: /run/secrets/ai-content/ollama-api-key

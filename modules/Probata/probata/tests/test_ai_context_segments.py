@@ -217,3 +217,13 @@ def test_long_conversations_are_windowed_with_marked_boundaries(monkeypatch):
     _, segments, stats = seg.segment_chunks(records, SOURCE, segmenter=call)
     assert sorted(seen) == ["E0", "E2"] and stats["segment_windows"] == 2
     assert [s["window_start"] for s in segments] == [False, True]
+
+
+def test_segment_settings_are_required(monkeypatch):
+    """Fail explicitly when the segmentation alias or endpoint setting is missing; no model literal fallback."""
+    monkeypatch.delenv("AI_CONTEXT_SEGMENT_MODEL_ID")
+    monkeypatch.delenv("AI_CONTEXT_SEGMENT_BASE_URL")
+    with pytest.raises(RuntimeError, match="AI_CONTEXT_SEGMENT_MODEL_ID"):
+        seg.segment_model_id()
+    with pytest.raises(RuntimeError, match="AI_CONTEXT_SEGMENT_BASE_URL"):
+        seg.segment_base_url()

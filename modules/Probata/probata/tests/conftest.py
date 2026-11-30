@@ -20,6 +20,16 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 
+@pytest.fixture(autouse=True)
+def segment_model_settings(monkeypatch):
+    """Give every test the segmentation alias and endpoint settings production reads from Coolify.
+
+    Fixture values only; a test that checks the missing-setting failure deletes them itself.
+    """
+    monkeypatch.setenv("AI_CONTEXT_SEGMENT_MODEL_ID", "segment-fixture")
+    monkeypatch.setenv("AI_CONTEXT_SEGMENT_BASE_URL", "http://litellm.fixture/v1")
+
+
 @pytest.fixture
 def clean_db_env(monkeypatch):
     """Strip every DB_* / PLATFORM_DB_URL var so db.url tests start from defaults."""

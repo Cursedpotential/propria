@@ -3,43 +3,9 @@
   {
    "model_name": "brain-extract",
    "litellm_params": {
-    "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
-    "api_key": "os.environ/OPENROUTER_API_KEY",
-    "order": 1,
-    "max_tokens": 16000,
-    "additional_drop_params": [
-     "max_completion_tokens"
-    ]
-   },
-   "model_info": {
-    "mode": "chat",
-    "display_name": "Brain extraction | OpenRouter free | nvidia/nemotron-3.5-super-vl:free (first, tools+structured outputs, Matt 2026-11-24 08:44)",
-    "catalog_group": "Defaults"
-   }
-  },
-  {
-   "model_name": "brain-extract",
-   "litellm_params": {
-    "model": "openrouter/baidu/ernie-5.5-flash-preview:free",
-    "api_key": "os.environ/OPENROUTER_API_KEY",
-    "order": 2,
-    "max_tokens": 16000,
-    "additional_drop_params": [
-     "max_completion_tokens"
-    ]
-   },
-   "model_info": {
-    "mode": "chat",
-    "display_name": "Brain extraction | OpenRouter free | baidu/ernie-5.5-flash-preview:free (fallback, tools+structured outputs, Matt 2026-11-24 08:44)",
-    "catalog_group": "Defaults"
-   }
-  },
-  {
-   "model_name": "brain-extract",
-   "litellm_params": {
     "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
     "api_key": "os.environ/OPENROUTER_API_KEY",
-    "order": 3,
+    "order": 1,
     "max_tokens": 16000,
     "additional_drop_params": [
      "max_completion_tokens"
@@ -57,7 +23,7 @@
     "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     "api_key": "os.environ/NVIDIA_NIM_API_KEY",
     "use_chat_completions_api": true,
-    "order": 4,
+    "order": 2,
     "max_tokens": 16000,
     "additional_drop_params": [
      "max_completion_tokens"

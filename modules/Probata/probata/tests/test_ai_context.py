@@ -192,10 +192,9 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
 
     context = _module()
     provider = ModuleType("server.analysis.ai_content_provider")
-    provider.PRIMARY_MODELS = ("default", "nvidia/nemotron-3-super-120b-a12b")
-    provider.LITELLM_URL = "http://100.72.169.40:4110/v1"
-    provider.litellm_url = lambda: provider.LITELLM_URL
     provider.MAX_OUTPUT_TOKENS = 6000
+    litellm, alias = "http://litellm.fixture/v1", "ai-content-fixture"
+    monkeypatch.setenv("LITELLM_BASE_URL", litellm)
     monkeypatch.setitem(sys.modules, provider.__name__, provider)
     calls = {}
 
@@ -218,12 +217,12 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=client))
-    monkeypatch.setenv("AI_CONTEXT_MODEL_BASE_URL", provider.LITELLM_URL)
-    monkeypatch.setenv("AI_CONTEXT_MODEL_ID", provider.PRIMARY_MODELS[0])
+    monkeypatch.setenv("AI_CONTEXT_MODEL_BASE_URL", litellm)
+    monkeypatch.setenv("AI_CONTEXT_MODEL_ID", alias)
     monkeypatch.setenv("AI_CONTEXT_MODEL_API_KEY", "unit-test-key")
     assert context._model_reply({"segments": []}, None) == {"candidates": []}
     assert calls["client"]["max_retries"] == 0
-    assert calls["request"]["model"] == provider.PRIMARY_MODELS[0]
+    assert calls["request"]["model"] == alias
     assert calls["request"]["response_format"] == {"type": "json_object"}
     assert calls["request"]["max_tokens"] == 6000 and "n" not in calls["request"]
     assert calls["request"]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}

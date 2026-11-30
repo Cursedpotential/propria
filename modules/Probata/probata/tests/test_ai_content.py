@@ -1337,9 +1337,9 @@ def routed_fixture(scope, monkeypatch, *, chunks=1, first_failure=False):
     params, prep, _ = checkpoint_fixture(scope, monkeypatch, chunks=chunks)
     clock, calls = [1000.0], []
     options = {"max_tokens": 6000, "temperature": 0, "response_format": {"type": "json_object"}}
-    profiles = tuple(
-        provider.Profile("nvidia", model, provider.NIM_URL, "ai-nim-primary", "synthetic", dict(options))
-        for model in (*provider.PRIMARY_MODELS, provider.BACKUP_MODEL)
+    monkeypatch.setenv("LITELLM_BASE_URL", "http://litellm.fixture/v1")
+    profiles = (
+        provider.Profile("litellm", "ai-content-fixture", "http://litellm.fixture/v1", "ai-litellm-default", "synthetic", dict(options)),
     )
 
     def factory(profile):
@@ -1400,18 +1400,16 @@ def routed_fixture(scope, monkeypatch, *, chunks=1, first_failure=False):
 
 
 def test_routed_primaries_keep_exact_winners_and_reuse_all_checkpoints(scope, monkeypatch):
-    """Bind alternating model winners and reuse their grounded fenced replies.
+    """Bind the alias winner of every chunk and reuse their grounded fenced replies.
 
     Inputs: two retained synthetic chunks. Outputs: actual model/ref proof and
     zero retry calls. Effects: fake SDK/files only; choose for routed production seam.
     """
-    from server.analysis import ai_content_provider as provider
-
     params, router, clock, calls = routed_fixture(scope, monkeypatch, chunks=2)
     result = ai.extract_candidates(params, router=router)
     candidates = ai._read(result["bundle_ref"], scope, "candidates")
-    assert [reply["actual_provider"]["model_id"] for reply in candidates["replies"]] == list(provider.PRIMARY_MODELS)
-    assert candidates["model_id"] is None and candidates["model_ids"] == sorted(provider.PRIMARY_MODELS)
+    assert [reply["actual_provider"]["model_id"] for reply in candidates["replies"]] == ["ai-content-fixture"] * 2
+    assert candidates["model_ids"] == ["ai-content-fixture"]
     assert all(reply["reply"].startswith("```json\n") for reply in candidates["replies"])
     assert result["new_model_calls"] == result["model_calls"] == 2
     cached = ai.extract_candidates(params, router=router)
@@ -1433,7 +1431,7 @@ def test_routed_alternate_success_reuses_exact_attempt_and_cannot_reset_budget(s
     clock[0] += error.value.delay
     result = ai.extract_candidates(params, router=router)
     bundle = ai._read(result["bundle_ref"], scope, "candidates")
-    assert bundle["replies"][0]["actual_provider"]["model_id"] == provider.PRIMARY_MODELS[1]
+    assert bundle["replies"][0]["actual_provider"]["model_id"] == "ai-content-fixture"
     assert result["model_calls"] == 2 and result["new_model_calls"] == 1
     again = ai.extract_candidates(params, router=router)
     assert again["new_model_calls"] == 0 and len(calls) == 2
@@ -1694,11 +1692,9 @@ def test_semantic_failure_preserves_windows_alternates_primary_and_reports_rejec
     Outputs: alternate primary, exact accepted subset, rejection/status citations
     and stable cached accounting. Effects: fake SDK and retained fixture files.
     """
-    from server.analysis import ai_content_provider as provider
-
     params, router, calls = semantic_router_fixture(scope, monkeypatch, failed=failed)
     result = ai.extract_candidates(params, router=router)
-    assert [request["model"] for request in calls[:2]] == list(provider.PRIMARY_MODELS)
+    assert [request["model"] for request in calls[:2]] == ["ai-content-fixture"] * 2
     assert result["model_calls"] == 3 and result["chunks"] == 2
     bundle = ai._read(result["bundle_ref"], scope, "candidates")
     first = bundle["replies"][0]

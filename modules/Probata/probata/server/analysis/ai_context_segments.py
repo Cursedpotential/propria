@@ -42,8 +42,6 @@ DOMAINS = (
     "unrelated",
     "other",
 )
-DEFAULT_SEGMENT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-DEFAULT_SEGMENT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 # Embedder (registry/embedding.yaml model) input is cut at 8000 characters by nim_input; chunk plus
 # overlap stays at or below 7500, the same margin MAX_CHUNK_CHARS keeps.
 SENTENCE_CHUNK_CHARS = 6000
@@ -125,20 +123,33 @@ def recipe() -> dict[str, Any]:
 def segment_model_id() -> str:
     """Return the configured segmentation model identifier.
 
-    Inputs: AI_CONTEXT_SEGMENT_MODEL_ID. Outputs: model ID. Effects: none.
-    Choose wherever the model is recorded so receipts name the real model.
+    Inputs: AI_CONTEXT_SEGMENT_MODEL_ID (a LiteLLM alias). Outputs: model ID. Effects: none.
+    Choose wherever the model is recorded so receipts name the real model; raise when it is unset.
     """
-    return os.environ.get("AI_CONTEXT_SEGMENT_MODEL_ID", "").strip() or DEFAULT_SEGMENT_MODEL
+    return _required("AI_CONTEXT_SEGMENT_MODEL_ID")
+
+
+def segment_base_url() -> str:
+    """Return the segmentation endpoint from AI_CONTEXT_SEGMENT_BASE_URL; raise when it is unset."""
+    return _required("AI_CONTEXT_SEGMENT_BASE_URL")
+
+
+def _required(name: str) -> str:
+    """Read one required setting; inputs env name, outputs value, effects env read; raise when it is unset."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is not configured")
+    return value
 
 
 def _segment_key() -> str | None:
     """Read the segmentation provider key from a mounted file, never logging it.
 
-    Inputs: AI_CONTEXT_SEGMENT_API_KEY_FILE or the existing NIM embedding key file.
+    Inputs: AI_CONTEXT_SEGMENT_API_KEY_FILE (the key of the endpoint in AI_CONTEXT_SEGMENT_BASE_URL).
     Outputs: key or None. Effects: one bounded file read. Choose before building
     the default segmenter; absence yields an explicit untagged result.
     """
-    for name in ("AI_CONTEXT_SEGMENT_API_KEY_FILE", "CONTEXT_CHUNKS_EMBED_API_KEY_FILE"):
+    for name in ("AI_CONTEXT_SEGMENT_API_KEY_FILE",):
         value = os.environ.get(name, "").strip()
         if value:
             path = Path(value)
@@ -162,7 +173,7 @@ def default_segmenter() -> Callable[[str], str] | None:
         return None
     from openai import OpenAI
 
-    base = os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip() or DEFAULT_SEGMENT_BASE_URL
+    base = segment_base_url()
     client = OpenAI(base_url=base, api_key=key, timeout=SEGMENT_TIMEOUT_SECONDS, max_retries=0)
     model = segment_model_id()
 

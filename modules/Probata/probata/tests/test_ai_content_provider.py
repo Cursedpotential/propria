@@ -4,6 +4,7 @@ Inputs: synthetic exact scopes and deterministic clocks. Outputs: policy/account
 assertions. Effects: retained proof files only, no inference or source mutation.
 Choose for routing regressions beside the existing content/budget suite.
 Byline: Codex / GPT-6.1-Sol / 2026-10-07.
+Byline: Claude Code / Opus 5.5 / 2026-11-29 (one LiteLLM alias profile; fallbacks live in LiteLLM).
 """
 
 import json
@@ -15,6 +16,10 @@ from uuid import uuid4
 import pytest
 
 from server.analysis import ai_content_provider as p
+
+ALIAS = "ai-content-fixture"
+LITELLM = "http://litellm.fixture/v1"
+SCOPE = "ai-litellm-default"
 
 
 class FakeError(Exception):
@@ -38,14 +43,13 @@ def harness(monkeypatch):
     Inputs: proof-root environment. Outputs: router/clock/call fixtures. Effects:
     retained directories only; choose instead of temporary-directory cleanup.
     """
+    monkeypatch.setenv("LITELLM_BASE_URL", LITELLM)
+    monkeypatch.setenv("AI_CONTENT_MODEL", ALIAS)
     root = Path(os.environ["AI_CONTENT_TEST_ROOT"]) / ("provider-" + uuid4().hex)
     root.mkdir(parents=True)
     clock, calls, reservations, receipts, outcomes = [1000.0], [], [], [], []
     options = {"max_tokens": 6000, "temperature": 0, "response_format": {"type": "json_object"}}
-    profiles = tuple(
-        p.Profile("nvidia", model, p.NIM_URL, "ai-nim-primary", "synthetic-key", dict(options))
-        for model in (*p.PRIMARY_MODELS, p.BACKUP_MODEL)
-    )
+    profiles = (p.Profile("litellm", ALIAS, LITELLM, SCOPE, "synthetic-key", dict(options)),)
 
     def factory(profile):
         """Build fake SDK facade; inputs profile, outputs client, effects none; choose for exact request recording."""
@@ -107,14 +111,14 @@ def complete(h, ordinal=0, *, pin=None, beat=lambda _: None):
     )
 
 
-def test_alternating_primaries_and_spacing_do_not_reserve_early(harness):
-    """Alternate healthy assigned primaries and pace before taking another slot.
+def test_alias_and_spacing_do_not_reserve_early(harness):
+    """Call the one LiteLLM alias and pace before taking another slot.
 
-    Inputs: two ordinals and clock. Outputs: exact models/pre-reservation wait.
-    Effects: retained synthetic state; choose for deterministic balanced routing.
+    Inputs: two ordinals and clock. Outputs: exact alias/pre-reservation wait.
+    Effects: retained synthetic state; choose for deterministic routing.
     """
     h = harness
-    assert complete(h, 0)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[0]
+    assert complete(h, 0)["actual_provider"]["model_id"] == ALIAS
     waits = []
 
     def beat(label):
@@ -123,14 +127,14 @@ def test_alternating_primaries_and_spacing_do_not_reserve_early(harness):
             assert len(h.reservations) == 1
             waits.append(label)
 
-    assert complete(h, 1, beat=beat)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[1]
+    assert complete(h, 1, beat=beat)["actual_provider"]["model_id"] == ALIAS
     assert h.clock[0] == 1005 and waits
     assert len(h.calls) == len(h.reservations) == 2
 
 
 @pytest.mark.parametrize("header,deadline", [("3600", 4600.0), ("Thu, 01 Jan 1970 01:16:40 GMT", 4600.0)])
 def test_account_429_spans_models_and_sources_and_honors_retry_after(harness, header, deadline):
-    """Block every same-credential NIM route across sources until Retry-After.
+    """Block the same-credential route across sources until Retry-After.
 
     Inputs: safe synthetic429 and another source. Outputs: shared deadline and
     zero extra reservations. Effects: retained cooldown; choose over NIM hopping.
@@ -153,14 +157,14 @@ def test_account_429_spans_models_and_sources_and_honors_retry_after(harness, he
         )
     assert error.value.delay == 1 and len(h.calls) == len(h.reservations) == 1
     h.clock[0] = deadline
-    assert complete(h, 1)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[1]
+    assert complete(h, 1)["actual_provider"]["model_id"] == ALIAS
 
 
-def test_model_failure_leaves_other_primary_eligible_and_records_safe_error(harness):
-    """Cool only the failed model and preserve safe failure coordinates.
+def test_model_failure_cools_the_alias_and_records_safe_error(harness):
+    """Cool the failed alias until Retry-After and preserve safe failure coordinates.
 
-    Inputs: simulated503/body with secrets. Outputs: alternate actual winner and
-    redacted receipt. Effects: retained state; choose without assuming outage cause.
+    Inputs: simulated503/body with secrets. Outputs: later winner and redacted
+    receipt. Effects: retained state; choose without assuming outage cause.
     """
     h = harness
     h.outcomes.append(
@@ -172,8 +176,8 @@ def test_model_failure_leaves_other_primary_eligible_and_records_safe_error(harn
     )
     with pytest.raises(p.ProviderDeferred):
         complete(h)
-    h.clock[0] += 5
-    assert complete(h)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[1]
+    h.clock[0] = 1120
+    assert complete(h)["actual_provider"]["model_id"] == ALIAS
     failure = h.receipts[0]["response"]
     assert failure["status"] == 503 and failure["request_id"] == "fixture-request-1"
     assert failure["not_before"] == 1120 and failure["retry_decision"] == "model_cooldown"
@@ -183,7 +187,7 @@ def test_model_failure_leaves_other_primary_eligible_and_records_safe_error(harn
 def test_paid_unknown_outcomes_are_charged_and_per_source_cap_persists(harness):
     """Charge paid unknown outcomes and enforce four calls across router instances.
 
-    Inputs: disabled NIM scopes and fake cloud timeout. Outputs: retained paid
+    Inputs: cooled LiteLLM scope and fake cloud timeout. Outputs: retained paid
     reservations and cap failure. Effects: synthetic state; choose for paid safety.
     """
     h = harness
@@ -199,7 +203,7 @@ def test_paid_unknown_outcomes_are_charged_and_per_source_cap_persists(harness):
     h.router = p.ProviderRouter(
         h.root, (*h.profiles, cloud), clock=lambda: h.clock[0], jitter=lambda: 1, client_factory=h.factory
     )
-    with h.router._locked("ai-nim-primary") as (directory, state):
+    with h.router._locked(SCOPE) as (directory, state):
         state["account_until"] = 100000
         h.router._persist(directory, state)
     h.outcomes.append(TimeoutError("unprinted secret"))
@@ -225,7 +229,7 @@ def test_paid_daily_cap_and_cancellation_never_issue_unreserved_requests(harness
     """Enforce daily paid reservations and cancellation immediately before SDK.
 
     Inputs: near-exhausted day/canceled callback. Outputs: no cloud request, then
-    one conservatively charged canceled NIM claim. Effects: fixtures only.
+    one conservatively charged canceled LiteLLM claim. Effects: fixtures only.
     Choose for token-budget and pre-dispatch boundaries.
     """
     h = harness
@@ -239,7 +243,7 @@ def test_paid_daily_cap_and_cancellation_never_issue_unreserved_requests(harness
         True,
     )
     h.router = p.ProviderRouter(h.root, (*h.profiles, cloud), clock=lambda: h.clock[0], client_factory=h.factory)
-    with h.router._locked("ai-nim-primary") as (directory, state):
+    with h.router._locked(SCOPE) as (directory, state):
         state["account_until"] = 100000
         h.router._persist(directory, state)
     with h.router._locked("ai-ollama-cloud") as (directory, state):
@@ -248,7 +252,7 @@ def test_paid_daily_cap_and_cancellation_never_issue_unreserved_requests(harness
     with pytest.raises(p.ProviderDeferred):
         complete(h)
     assert h.calls == h.reservations == []
-    with h.router._locked("ai-nim-primary") as (directory, state):
+    with h.router._locked(SCOPE) as (directory, state):
         state["account_until"] = 0
         h.router._persist(directory, state)
 
@@ -268,7 +272,7 @@ def test_busy_lock_and_hard_credentials_are_not_blind_retries(harness):
     permanent pause across sources. Effects: fixtures; choose for worker coordination.
     """
     h = harness
-    with h.router._locked("ai-nim-primary"):
+    with h.router._locked(SCOPE):
         with pytest.raises(p.ProviderDeferred):
             complete(h)
     assert h.reservations == []
@@ -294,36 +298,32 @@ def test_cloud_endpoint_and_banned_model_are_refused(harness):
             p.ProviderRouter(h.root, (*h.profiles, cloud))
 
 
-def test_default_profiles_pin_parent_verified_request_options(harness, monkeypatch):
-    """Pin the reviewed model options independently of fake transport profiles.
+def test_default_profiles_read_the_alias_and_require_it(harness, monkeypatch):
+    """Build the one LiteLLM alias profile from settings and refuse a missing alias.
 
-    Inputs: synthetic mounted keys. Outputs: exact LiteLLM default/Nemotron option assertions.
-    Effects: retained fixture key only; choose without treating fake calls as live
-    model capability proof or adding any production credential to logs.
+    Inputs: synthetic mounted key and alias/URL settings. Outputs: exact profile and
+    option assertions. Effects: retained fixture key only; no model names in code.
     """
     key = harness.root / "synthetic-key.txt"
     key.write_text("synthetic-test-only")
-    monkeypatch.setenv("ENTITY_MODEL_API_KEY_FILE", str(key))
     monkeypatch.setenv("LITELLM_API_KEY_FILE", str(key))
-    monkeypatch.delenv("LITELLM_BASE_URL", raising=False)
     monkeypatch.delenv("AI_CONTENT_CLOUD_MODEL", raising=False)
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.delenv("OPENROUTER_API_KEY_FILE", raising=False)
     profiles = p.default_profiles()
-    assert tuple(profile.model_id for profile in profiles) == (*p.PRIMARY_MODELS, p.BACKUP_MODEL)
-    assert (profiles[0].provider, profiles[0].base_url) == ("litellm", p.LITELLM_DEFAULT_URL)
-    assert "n" not in profiles[0].options
-    assert all(
-        profile.options["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
-        for profile in profiles
-    )
-    assert all(profile.options["max_tokens"] == 6000 for profile in profiles)
+    assert [(x.provider, x.model_id, x.base_url) for x in profiles] == [("litellm", ALIAS, LITELLM)]
+    assert profiles[0].options == {"temperature": 0, "response_format": {"type": "json_object"}, "max_tokens": 6000}
+    monkeypatch.delenv("AI_CONTENT_MODEL")
+    with pytest.raises(p.ProviderUnavailable, match="AI_CONTENT_MODEL"):
+        p.default_profiles()
+    monkeypatch.setenv("AI_CONTENT_MODEL", ALIAS)
+    monkeypatch.delenv("LITELLM_BASE_URL")
+    with pytest.raises(p.ProviderUnavailable, match="LITELLM_BASE_URL"):
+        p.default_profiles()
 
 
-def test_bad_model_profile_pauses_only_that_model_and_wrapper_defers(harness, monkeypatch):
-    """Preserve configured alternatives and Temporal next-retry metadata.
+def test_bad_model_profile_pauses_the_alias_and_wrapper_defers(harness, monkeypatch):
+    """Pause a hard-failed alias and keep Temporal next-retry metadata.
 
-    Inputs: fake404 and wrapper fixture. Outputs: model pause, alternate success,
+    Inputs: fake404 and wrapper fixture. Outputs: model pause with no alternative,
     retryable typed ApplicationError. Effects: retained fixtures only; choose for
     hard-profile failures without global credential disablement.
     """
@@ -333,11 +333,12 @@ def test_bad_model_profile_pauses_only_that_model_and_wrapper_defers(harness, mo
 
     h = harness
     h.outcomes.append(FakeError(404, body={"error": {"code": "model_not_found"}}))
-    with pytest.raises(p.ProviderDeferred) as error:
+    with pytest.raises(p.ProviderUnavailable):
         complete(h)
-    assert error.value.delay >= 60
-    h.clock[0] += error.value.delay
-    assert complete(h)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[1]
+    h.clock[0] += 10000
+    with pytest.raises(p.ProviderUnavailable):
+        complete(h)
+    assert len(h.calls) == 1
 
     def deferred(*args, **kwargs):
         """Raise safe scheduled cooldown; inputs wrapper args, outputs typed error, effects none; choose for classification proof."""
@@ -348,45 +349,6 @@ def test_bad_model_profile_pauses_only_that_model_and_wrapper_defers(harness, mo
         activities._run("extract_candidates", activities.AIContentParams())
     assert wrapped.value.type == "AIContentProviderDeferred" and not wrapped.value.non_retryable
     assert wrapped.value.next_retry_delay.total_seconds() == 3600
-
-
-def test_free_route_pins_zero_price_and_uses_independent_credential_scope(harness):
-    """Validate the approved free profile before using its independently cooled scope.
-
-    Inputs: fake unavailable NIM and exact free profile. Outputs: free winner,
-    forced zero pricing and no paid reservation. Effects: retained fake SDK state;
-    choose without treating this synthetic test as live catalog/task validation.
-    """
-    h = harness
-    free = p.Profile(
-        "openrouter_free",
-        p.OPENROUTER_FREE_MODEL,
-        p.OPENROUTER_URL,
-        "ai-openrouter-free",
-        "synthetic-free",
-        p.OPENROUTER_FREE_OPTIONS,
-        validation_ref="document:synthetic-live-validation",
-    )
-    h.router = p.ProviderRouter(h.root, (*h.profiles, free), clock=lambda: h.clock[0], client_factory=h.factory)
-    with h.router._locked("ai-nim-primary") as (directory, state):
-        state["account_until"] = 100000
-        h.router._persist(directory, state)
-    result = complete(h)
-    assert result["actual_provider"] == free.identity() and result["paid_reserved_tokens"] == 0
-    assert h.calls[0][1]["extra_body"]["provider"] == {
-        "max_price": {"prompt": 0, "completion": 0},
-        "allow_fallbacks": False,
-        "require_parameters": True,
-    }
-    from dataclasses import replace
-
-    for bad in (
-        replace(free, model_id="unvalidated:free"),
-        replace(free, options={**p.OPENROUTER_FREE_OPTIONS, "extra_body": {}}),
-        replace(free, validation_ref=None),
-    ):
-        with pytest.raises(p.ProviderUnavailable):
-            p.ProviderRouter(h.root, (*h.profiles, bad))
 
 
 @pytest.mark.parametrize("count", [0, 2])
@@ -405,28 +367,24 @@ def test_ambiguous_completion_is_retained_and_unusable_on_first_read(harness, co
         p.decode_reply(result["raw_reply"], result["finish_reason"])
 
 
-def test_invalid_optional_configuration_is_retained_without_stopping_nim(harness, monkeypatch):
-    """Continue healthy primaries while retaining disabled optional repair reasons.
+def test_invalid_optional_configuration_is_retained_without_stopping_the_alias(harness, monkeypatch):
+    """Continue the alias while retaining the disabled optional cloud repair reason.
 
-    Inputs: invalid optional key/reference/URL and valid synthetic NIM key.
-    Outputs: explicit disabled plan entries, no optional calls, safe NVIDIA request
-    ID. Effects: retained fake files/calls only; choose for independent branch failure.
+    Inputs: invalid optional cloud URL and valid synthetic LiteLLM key. Outputs:
+    explicit disabled plan entry, no optional calls, safe NVIDIA request ID.
+    Effects: retained fake files/calls only; choose for independent branch failure.
     """
     h = harness
-    key = h.root / "nim-fixture-key"
-    key.write_text("synthetic-nim")
-    monkeypatch.setenv("ENTITY_MODEL_API_KEY_FILE", str(key))
+    key = h.root / "litellm-fixture-key"
+    key.write_text("synthetic-litellm")
     monkeypatch.setenv("LITELLM_API_KEY_FILE", str(key))
-    monkeypatch.setenv("OPENROUTER_API_KEY_FILE", str(h.root / "missing-key"))
-    monkeypatch.setenv("AI_CONTENT_OPENROUTER_PROOF_REF", "not-a-governed-ref")
     monkeypatch.setenv("AI_CONTENT_CLOUD_MODEL", "glm-5.3")
     monkeypatch.setenv("AI_CONTENT_CLOUD_BASE_URL", "http://localhost:11434/v1")
     profiles = p.default_profiles()
-    assert len(profiles) == 5 and all(profile.disabled_reason for profile in profiles[3:])
-    assert all(not profile.api_key for profile in profiles[3:])
+    assert len(profiles) == 2 and profiles[1].disabled_reason and not profiles[1].api_key
     h.router = p.ProviderRouter(h.root, profiles, clock=lambda: h.clock[0], client_factory=h.factory)
-    assert complete(h)["actual_provider"]["model_id"] == p.PRIMARY_MODELS[0]
-    assert all(profile["disabled_reason"] for profile in h.router.identity()["profiles"][3:])
+    assert complete(h)["actual_provider"]["model_id"] == ALIAS
+    assert h.router.identity()["profiles"][1]["disabled_reason"]
     error = FakeError(503, headers={"nvcf-reqid": "nvcf-correlation-123"})
     error.request_id = None
     assert p.safe_failure(error, h.clock[0])["request_id"] == "nvcf-correlation-123"

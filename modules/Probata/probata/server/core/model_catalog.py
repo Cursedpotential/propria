@@ -180,12 +180,6 @@ NVIDIA_NIM_EMBED_MODELS: list[str] = [
     "snowflake/arctic-embed-l",
 ]
 
-# NIM's rerank models (NVIDIA_RERANK_ID / NVIDIA_RERANK_URL in settings.py's
-# docstring) don't show up in this /v1/models listing at all — reranking is
-# served from a distinct NIM endpoint, not the OpenAI-compatible
-# chat/embeddings base_url. 0 matches here is expected, not a bug.
-NVIDIA_NIM_RERANK_MODELS: list[str] = []
-
 # ids in NVIDIA_NIM_CHAT_MODELS that the "embed" substring heuristic missed —
 # these are embedders/encoders, not general chat models, despite landing in
 # the chat bucket above.

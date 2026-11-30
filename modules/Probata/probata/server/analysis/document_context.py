@@ -205,16 +205,13 @@ def _generation(params, *, create=False, allow_unretained=False):
         return directory, {**expected, "chunker_id": _chunker_id()}
     if ref or not create:
         raise ContextInvalid("document generation is not retained; use the original retention receipt")
-    from server.analysis.ai_context_segments import (
-        DEFAULT_SEGMENT_BASE_URL,
-        segment_model_id,
-    )
+    from server.analysis.ai_context_segments import segment_base_url, segment_model_id
 
     manifest = {
         **expected,
         "chunker_id": _chunker_id(),
         "scan_model_id": segment_model_id(),
-        "scan_endpoint": os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip() or DEFAULT_SEGMENT_BASE_URL,
+        "scan_endpoint": segment_base_url(),
     }
     if params.get("chunker_id") and params["chunker_id"] != manifest["chunker_id"]:
         raise ContextInvalid("requested document chunker differs from the installed recipe")
@@ -566,11 +563,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
     Missing/failed labels remain unavailable metadata; complete context text stays
     readable and may proceed to split/chunk without an admission gate.
     """
-    from server.analysis.ai_context_segments import (
-        DEFAULT_SEGMENT_BASE_URL,
-        default_segmenter,
-        segment_model_id,
-    )
+    from server.analysis.ai_context_segments import default_segmenter, segment_base_url, segment_model_id
     from server.analysis import document_context_segments as segments
     from server.analysis.document_context_journal import ProviderOutcomeUnknown
 
@@ -592,7 +585,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
         status = "unavailable"
         if tagger:
             model = getattr(tagger, "model_id", None) or segment_model_id()
-            endpoint = os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip() or DEFAULT_SEGMENT_BASE_URL
+            endpoint = segment_base_url()
             request = {
                 "model": model,
                 "provider_endpoint": generation["scan_endpoint"],
