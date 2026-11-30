@@ -85,11 +85,6 @@
     "url": "https://temporal.tilapia-skilift.ts.net/"
   },
   {
-    "name": "n8n",
-    "lane": "Infrastructure",
-    "url": "https://n8n.tilapia-skilift.ts.net/"
-  },
-  {
     "name": "ContextForge",
     "lane": "Infrastructure",
     "url": "https://contextforge.tilapia-skilift.ts.net/admin"

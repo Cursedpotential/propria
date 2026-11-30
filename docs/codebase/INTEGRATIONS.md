@@ -14,7 +14,6 @@
 | Tailscale / tsnet | Network | Tailnet-only listeners; Go `tsnet` front and listener | auth key file path, tailnet peer allowlist | high | `engine/tsnetlisten/listen.go`, `engine/cmd/tsnet-front`, `engine/servicepeer` |
 | Authentik + Traefik | Identity / ingress | Human sign-in for Workbench, Advocatio, tool-runner | Authentik JWT / forwarded identity headers | high | `Legal-desktop/api/legal_workspace/api/auth.py`, `workbench/api/main.py` (Authentication block), `tool-runner/compose.yaml` |
 | ContextForge (MCP gateway) | MCP federation | Evidence platform route for Advocatio; virtual server of 105 tools | machine bearer tokens | high | `Legal-desktop/compose.yaml` (`EVIDENCE_PLATFORM_BASE_URL`), `tool-runner/OPERATIONS.md` |
-| n8n | Workflow automation | Peripheral image/notification workflows; webhook paths `proffer/*` | n8n secrets | low | `Probata/probata/deploy/docker/n8n/`, `engine/AGENTS.md` |
 | Coolify | Deploy platform | Builds/deploys from this repo (auto-deploy off per owner notes) | Coolify API | med | `Probata/probata/deploy/WATCH-PATHS.md`, `docs/monorepo-coolify-cutover-2026-09-26.json` |
 | Docstore / ctl | Hosted doc service | Documentation index; helper in tool-runner | [TODO] | med | `modules/tool-runner/docstore_helper.py` (auth model [TODO]), `.github/workflows/docstore-helper-checks.yml` |
 | CourtListener | HTTP API | Case-law lookup in Advocatio sources | [TODO] auth not read | low | `Legal-desktop/api/legal_workspace/services/sources.py` |

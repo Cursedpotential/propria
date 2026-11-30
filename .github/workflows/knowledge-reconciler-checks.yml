@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "modules/Probata/probata/workers/knowledge-reconciler/**"
-      - "modules/Probata/probata/deploy/docker/n8n/workflows/knowledge-reconciler/**"
       - "modules/Probata/probata/server/api/knowledge_reconcile_routes.py"
       - "modules/Probata/probata/tests/test_knowledge_reconcile_routes.py"
       - "modules/Probata/probata/modules/workbench/api/app/runtime/knowledge_review.py"
@@ -27,8 +26,6 @@ jobs:
           python-version: "3.13"
       - name: Node - Cloudflare ingress tests
         run: node modules/Probata/probata/workers/knowledge-reconciler/src/index.test.mjs
-      - name: Node - whole n8n workflow tests
-        run: node modules/Probata/probata/deploy/docker/n8n/workflows/knowledge-reconciler/test-workflow.mjs
       - name: Python syntax check
         run: |
           python -m compileall -q modules/Probata/probata/server/api/knowledge_reconcile_routes.py

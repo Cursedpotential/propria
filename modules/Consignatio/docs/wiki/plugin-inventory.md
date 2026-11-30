@@ -53,7 +53,6 @@ Scanned only `modules/Consignatio/casebible/tools` and `modules/Consignatio/Inta
 | [[Code/wiki/plugins/mental-health\|mental-health]] | 1.1.1 | 4 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/michigan-construction-project\|michigan-construction-project]] | 0.2.0 | 1 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/migration-passes\|migration-passes]] | 0.5.0 | 13 | 10 | 0 | 0 |
-| [[Code/wiki/plugins/n8n\|n8n]] | 1.1.0 | 4 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/ops\|ops]] | 1.1.1 | 20 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/platform-engineering-skills\|platform-engineering-skills]] | 0.1.0 | 8 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/propria-docstore\|propria-docstore]] | 0.9.1 | 25 | 0 | 0 | 0 |

@@ -253,11 +253,6 @@
         description: Workflow runs, history and queues
         icon: mdi-timeline-clock-outline
         siteMonitor: http://100.91.190.107:8233
-    - n8n:
-        href: https://n8n.tilapia-skilift.ts.net/
-        description: Automation workflows and run history
-        icon: mdi-sitemap-outline
-        siteMonitor: http://100.91.190.107:5678/healthz
     - ContextForge:
         href: https://contextforge.tilapia-skilift.ts.net/admin
         description: MCP tools and gateway administration

@@ -4,7 +4,7 @@
 #
 # Access rule (owner 2026-09-23): off the tailnet every human surface is behind the one Authentik
 # login, and this portal lists user surfaces only. Infrastructure and admin consoles (Coolify,
-# Temporal, n8n, ContextForge, the portal editor) are tailnet-only and have no
+# Temporal, ContextForge, the portal editor) are tailnet-only and have no
 # tile here. Public service hrefs use Traefik's *.int.mitechconsult.com routes; the Devbox tile
 # explicitly requires Tailscale. Database UIs without a public route and FileFlows are
 # listed only on the tailnet portal.
