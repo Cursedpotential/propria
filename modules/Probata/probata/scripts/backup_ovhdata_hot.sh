@@ -19,8 +19,8 @@
 #   Postgres  -> pg_dumpall            (transactionally consistent)
 #   SurrealDB -> surreal export        (consistent snapshot)
 #
-# Neo4j and Milvus are file-backed with no online export on the community
-# edition, so they are COLD-copied in phase 1b via the Coolify stop/start API —
+# Milvus is file-backed with no online export on the community
+# edition, so it is COLD-copied in phase 1b via the Coolify stop/start API —
 # NEVER `docker stop` directly, because Coolify reconciles desired state
 # server-side and a hand-stopped container becomes an orphan.
 #

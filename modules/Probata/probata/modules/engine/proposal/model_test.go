@@ -41,7 +41,7 @@ func testManifest() Manifest {
 			{Stage: "extract", ToolID: "duckdb.xlsx", ToolVersion: "1", ConfigDigest: digest, InputDigest: digest, OutputDigest: strings.Repeat("e", 64)},
 		},
 		Destinations: []DestinationPlan{
-			{Destination: DestinationNeo4jGraph, Selected: true, OperationCount: 19, SnapshotDigest: strings.Repeat("f", 64)},
+			{Destination: DestinationPostgresMessage, Selected: true, OperationCount: 19, SnapshotDigest: strings.Repeat("f", 64)},
 			{Destination: DestinationContextIndex, Selected: true, OperationCount: 17, SnapshotDigest: digest},
 		},
 	}

@@ -11,8 +11,8 @@
 #
 # Bundles every given absolute path into ONE archive, storing paths relative
 # to `/` so `tar -C / -xzf` on the target host recreates the exact absolute
-# path (uid/gid preserved numerically, which is what matters — the neo4j
-# 7474:7474 and milvus 999:999 owners don't need to resolve to names).
+# path (uid/gid preserved numerically, which is what matters — the milvus
+# 999:999 owners don't need to resolve to names).
 set -euo pipefail
 
 STAGE="${1:?usage: coldcopy_volume.sh <stage_dir> <archive_basename> <abs_path> [abs_path ...]}"

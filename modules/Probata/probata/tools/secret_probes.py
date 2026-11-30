@@ -207,18 +207,6 @@ def p_surreal(g, k):
                           "surreal-ns": "probata", "surreal-db": "docs"}, "POST", b"RETURN 1;"))
 
 
-def p_neo4j(g, k):
-    url = next((g[n] for n in g if re.search(r"NEO4J.*(URL|URI|HOST)", n, re.I)), None)
-    user = next((g[n] for n in g if re.search(r"NEO4J.*USER", n, re.I)), "neo4j")
-    if not url:
-        return "untestable"
-    endpoint = re.sub(r"^(bolt|neo4j)(\+s)?://", "http://", url).rstrip("/")
-    basic = base64.b64encode(f"{user}:{g[k]}".encode()).decode()
-    return verdict(*http(endpoint + "/db/neo4j/tx/commit",
-                         {"Authorization": "Basic " + basic, "Content-Type": "application/json"},
-                         "POST", json.dumps({"statements": [{"statement": "RETURN 1"}]}).encode()))
-
-
 PROBES = [
     (re.compile(r"NVIDIA|NIM_", re.I), p_nvidia),
     (re.compile(r"OPENROUTER", re.I), p_openrouter),
@@ -244,7 +232,6 @@ PROBES = [
     (re.compile(r"TAILSCALE.*(CLIENT_?SECRET|API_?KEY)", re.I), p_tailscale),
     (re.compile(r"R2.*(SECRET|ACCESS_?KEY)", re.I), p_r2),
     (re.compile(r"SURREAL.*PASS", re.I), p_surreal),
-    (re.compile(r"NEO4J.*(PASS|AUTH)", re.I), p_neo4j),
 ]
 
 FAMILIES = len(PROBES)

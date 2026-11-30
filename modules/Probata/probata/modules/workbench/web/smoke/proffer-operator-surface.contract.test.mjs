@@ -99,8 +99,7 @@ test("entities come from the extraction panel; relationships and graph stay trut
   assert.doesNotMatch(surface, /demoEntit|sampleNode|mockRelationship|fakeGraph/i);
 });
 
-test("Neo4j is primary and SurrealDB is explicitly later and manual", () => {
-  assert.match(surface, /Neo4j is the primary approved graph destination/);
+test("SurrealDB is explicitly later and manual", () => {
   assert.match(surface, /SurrealDB projection is separate/);
   assert.match(surface, /later, manual projection/);
   assert.match(surface, /is not run or implied by this Context review/);

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PHASE 1b — cold-copy the ovh-data volumes that have no consistent online
-# export: data-neo4j, data-vector (milvus+attu), nocodb. One Coolify app at a
+# export: data-vector (milvus+attu), nocodb. One Coolify app at a
 # time, so the data tier is never fully down — stop -> verify stopped -> tar
 # -> start -> verify healthy -> pull the tarball back to local staging.
 #
@@ -15,7 +15,7 @@
 #
 # Usage:
 #   ./scripts/phase1b_coldcopy.sh [app-name ...]
-#   (defaults to all three; pass one or more names to redo just those)
+#   (defaults to both; pass one or more names to redo just those)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./migration_lib.sh
@@ -29,23 +29,20 @@ STAGE_REMOTE="/data/backup-ovhdata-20260801/coldcopy"
 STAGE_LOCAL="${STAGE_LOCAL:?set STAGE_LOCAL to a local staging directory}"
 
 declare -A APP_UUID=(
-  [data-neo4j]=jfvnf0i45mmccxonv1p570au
   [data-vector]=ujg3ko312xoh6xvkag8q2ina
   [nocodb]=a9z6r2b0p6ky2kpxhnc1xzh2
 )
 declare -A APP_PATHS=(
-  [data-neo4j]="/data/probata/volumes/neo4j_data"
   [data-vector]="/data/probata/volumes/milvus /data/probata/volumes/attu"
   [nocodb]="/data/probata/volumes/nocodb"
 )
 declare -A APP_HEALTHCHECK=(
-  [data-neo4j]="http://100.119.96.29:7474"
   [data-vector]="http://100.119.96.29:9091/healthz"
   [nocodb]="http://100.119.96.29:8570/api/v1/health"
 )
 
 APPS=("$@")
-[ "${#APPS[@]}" -eq 0 ] && APPS=(data-neo4j data-vector nocodb)
+[ "${#APPS[@]}" -eq 0 ] && APPS=(data-vector nocodb)
 
 mkdir -p "$STAGE_LOCAL"
 

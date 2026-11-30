@@ -3,7 +3,7 @@ Shared pytest fixtures and path setup for the first-party test suite.
 
 These tests are deliberately *unit*-level: they exercise pure logic (URL
 building, record normalization, parser auto-detection, custody hashing) with
-no live Postgres / Neo4j / R2 dependency. Integration tests that need real
+no live Postgres / R2 dependency. Integration tests that need real
 services should live under a separate marker (see pyproject ``[tool.pytest]``).
 """
 

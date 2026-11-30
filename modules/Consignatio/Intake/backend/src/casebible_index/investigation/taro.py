@@ -5,7 +5,7 @@ Adapted design: j-d0g/taro commit 5dbe31de0419aae2692bc4a447fde9b7b45a607c
 
 This deliberately does not fabricate entities, graph edges, temporal claims,
 knowledge assertions, or evidence. Graph candidate edges belong to the
-existing server.analysis.retained_graph graph projection, not to this reader.
+graph projection (retired with Neo4j, 2026-11-29), not to this reader.
 """
 from __future__ import annotations
 

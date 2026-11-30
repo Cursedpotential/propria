@@ -5,13 +5,14 @@ Placement decision (BOARD 2026-07-01, ADR ~0035), REVISED per ADR-0036
 
 ADR-0043 is authoritative: the Semantica WORKER accepts immutable normalized
 batches and emits candidates only. It receives no store credentials. The
-historical graph/vector helpers below describe later platform-owned projectors;
-they are not passed to ``server.analysis.semantica_worker``.
+helpers below describe later approved projection; they are not passed to
+``server.analysis.semantica_worker``.
 
   * Vector projection → none here. The former vector store is dead (owner
     2026-11-24; see docs/DEAD-PIVOTED.md); vectors live in SurrealDB.
-  * Graph projection → OUR Neo4j `evidence` database only after candidate
-    approval. Graphiti owns `memory`. The extraction worker writes neither.
+  * Graph projection → none here. Neo4j and Graphiti are dead (owner
+    2026-11-09; see docs/DEAD-PIVOTED.md); the graph store config was removed
+    2026-11-29.
   * Seed-first    → before Semantica extracts, we SEED it from Postgres: the
     behavioral ontology (reference.behavior_category / detection_pattern) and any
     resolved registry.entity rows. Semantica extends the seeded ontology rather
@@ -31,39 +32,12 @@ secrets. Worker deployment and all projection activation remain approval-gated.
 > credential-free and candidate-only; graph/vector configs are projector-only.
 > Byline: Claude Code · Opus 5.5 · 2026-11-25 — the vector projector config and its key name removed (that store
 > is dead, owner 2026-11-24).
+> Byline: Claude Code · Sonnet 5.5 · 2026-11-29 — Neo4j graph projector config removed (Neo4j dead, TASK-260).
 """
 
 from __future__ import annotations
 
-from os import getenv
 from typing import Any
-
-# Named default-host constant (2026-08-09, S2 build-and-test-green task 3): tests assert against this constant
-# instead of hardcoding the IP a second time.
-_DEFAULT_NEO4J_HOST = "100.91.190.107"  # ovh-files (data-neo4j-files)
-
-
-def graph_store_config() -> dict[str, Any]:
-    """Approval-gated downstream graph-projector config, never worker config.
-
-    A platform-owned projector is the eventual writer, permission-isolated from
-    Graphiti's ``memory`` database. Semantica emits pending PostgreSQL candidates
-    only and never receives this credential or writes either graph directly.
-    """
-    return {
-        "backend": "neo4j",  # DozerDB = Neo4j Community + multi-DB/RBAC plugin
-        # Tailnet bolt to the data-tier Neo4j (compose exposes 7687).
-        # Default corrected 2026-08-06: ~~100.119.96.29 (ovh-data)~~ ->
-        # 100.91.190.107 (ovh-files). Verified live from inside agentos-api the
-        # same day: ovh-data:7687 UNREACHABLE, ovh-files:7687 OPEN. `data-neo4j`
-        # on ovh-data is exited:unhealthy; the healthy one runs on ovh-files.
-        "uri": getenv("NEO4J_URI", f"bolt://{_DEFAULT_NEO4J_HOST}:7687"),
-        "database": getenv("PLATFORM_NEO4J_PROJECTOR_DATABASE", "evidence"),
-        "user": getenv("PLATFORM_NEO4J_PROJECTOR_USER", "platform_projector"),
-        "password_env": "PLATFORM_NEO4J_PROJECTOR_PASSWORD",
-        "role": "writer",  # held platform projector role; agents read, never write
-        "isolation": "adr-0036/0043 (memory=graphiti; evidence=approved platform projection)",
-    }
 
 
 def seed_config() -> dict[str, Any]:
@@ -94,7 +68,7 @@ def worker_wiring() -> dict[str, Any]:
             "working.candidate_event",
         ],
         "store_credentials": [],
-        "forbidden_writes": ["evidence.*", "neo4j", "surrealdb", "graphiti"],
+        "forbidden_writes": ["evidence.*", "surrealdb"],
         "fabricated_adjacency": False,
         "deploy": "APPROVALS-gated; fixture/in-process adapter only",
     }
@@ -103,9 +77,8 @@ def worker_wiring() -> dict[str, Any]:
 def projection_wiring() -> dict[str, Any]:
     """Later approved projectors; not imported or passed to the worker."""
     return {
-        "adr": "0036 (graph isolation) + 0043 (approval first)",
+        "adr": "0043 (approval first)",
         "mode": "approved_candidate_projection",
-        "graph_store": graph_store_config(),
         "seed": seed_config(),
         "deploy": "APPROVALS-gated; worker cannot load this config",
     }
@@ -119,11 +92,6 @@ def full_wiring() -> dict[str, Any]:
 def secrets_referenced() -> list[str]:
     """The worker contract references no secret or credential."""
     return []
-
-
-def projection_secrets_referenced() -> list[str]:
-    """Credential env names reserved for separately approved projectors."""
-    return ["PLATFORM_NEO4J_PROJECTOR_PASSWORD"]
 
 
 if __name__ == "__main__":  # pragma: no cover

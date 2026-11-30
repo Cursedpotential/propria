@@ -66,7 +66,6 @@ class ProfferProposalResourceCatalog(BaseModel):
     matter_mode: MatterMode = LIVE
     matter_id: UUID
     court_case_id: UUID
-    approval_destination: Literal["neo4j"] = "neo4j"
     later_manual_projection: Literal["surrealdb"] = "surrealdb"
     items: Annotated[list[ProfferProposalResource], Field(max_length=100)]
     # Runs on this page whose durable DEV/LIVE mode could not be proven: left out of every mode's

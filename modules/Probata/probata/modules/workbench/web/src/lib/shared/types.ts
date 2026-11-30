@@ -1203,7 +1203,6 @@ export interface ProfferProposalResourceCatalog {
   matter_mode: MatterMode;
   matter_id: string;
   court_case_id: string;
-  approval_destination: "neo4j";
   later_manual_projection: "surrealdb";
   items: ProfferProposalResource[];
   /** Runs on this page whose Test/Live mode could not be proven: listed under neither mode.
