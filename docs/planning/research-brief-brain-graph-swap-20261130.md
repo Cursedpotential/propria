@@ -54,6 +54,13 @@ SurrealDB might stay for documents only. Treat that as an open option, not a dec
 - **Both handle the ELT,** so they could take in everything with no chunking step.
   - This would replace the earlier Chonkie neural-chunking ruling. That is not decided until the research confirms it.
 
+**Owner findings, 03:32:**
+
+- **Cognee is bi-temporal, not tri-temporal.** Its "Temporal Knowledge Graphs" article (cognee.ai, about a month old) covers valid time and transaction time. GitHub issue #3700, "Temporal awareness in the Cognee brain" (about five months old), is still to be read: is it open, merged or on the roadmap?
+  - **Check:** can the third axis, when a thing was said, be carried as a typed edge property and filtered on?
+- **Helix Foundry addresses context management across datasets.** The owner calls it possibly our largest unaddressed problem.
+  - **Research:** what Foundry does here, how it scopes and joins context across datasets, and whether it fits alongside Cognee or replaces part of it.
+
 **Must-check for the lead option:**
 
 - **Time.** Does it keep three time axes (event, said, recorded), or only one?
