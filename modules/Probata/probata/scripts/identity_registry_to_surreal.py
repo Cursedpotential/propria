@@ -15,6 +15,9 @@ Nearest siblings: ``server/temporal/package_selected_messages.py`` ``open_analys
 origin variable plus mounted credential files) and ``scripts/2026-10-01-seed-registry-identity.sh`` (the registry
 seed: dry run unless asked, every row accounted for). Nothing earlier loads reference/case.
 
+Alias table: edit alias-table.csv, then run ``--alias-csv alias-table.csv --apply``; rows are added or changed, never
+duplicated, and the resolved names on message and call are refreshed (Stele TASK-21, 2026-11-30).
+
 Configuration (no defaults; a missing value stops the run):
   PLATFORM_DATABASE_URL_FILE            file holding the registry PostgreSQL URL (the platform convention)
   IDENTITY_REFERENCE_SURREAL_{URL,NAMESPACE,DATABASE,AUTH_LEVEL,USER_FILE,PASSWORD_FILE}
@@ -36,6 +39,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
+
+from server.temporal.surreal_cbor import compact_datetimes
 
 # Registry alias status -> identifies.state. A candidate stays a proposal; nothing is promoted on import.
 STATE_FROM_STATUS = {"confirmed": "confirmed", "candidate": "proposed", "retired": "retired"}
@@ -128,24 +133,9 @@ class Target:
                    _env(f"{prefix}_DATABASE"), level, _file(f"{prefix}_USER_FILE"), _file(f"{prefix}_PASSWORD_FILE"))
 
 
-def _compact_datetimes(value: Any) -> Any:
-    """Send datetimes as CBOR tag 12 [seconds, nanos]; SurrealDB 4 refuses the SDK's tag 0 text form."""
-    from surrealdb.cbor import CBORTag  # type: ignore[import-not-found]
-
-    if isinstance(value, datetime):
-        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-        seconds = int(moment.timestamp() // 1)
-        return CBORTag(12, [seconds, moment.microsecond * 1000])
-    if isinstance(value, dict):
-        return {k: _compact_datetimes(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_compact_datetimes(v) for v in value]
-    return value
-
-
 async def _query(db: Any, sql: str, variables: dict[str, Any] | None = None) -> list[Any]:
     """Run statements and fail on any statement error (a rolled-back transaction reports its cause per statement)."""
-    response = await db.query_raw(sql, _compact_datetimes(variables or {}))
+    response = await db.query_raw(sql, compact_datetimes(variables or {}))
     if not isinstance(response, dict) or response.get("error") or not isinstance(response.get("result"), list):
         raise RuntimeError(f"SurrealDB returned an invalid response: {str(response)[:300]}")
     errors = [str(s.get("result"))[:300] for s in response["result"] if s.get("status") != "OK"]
@@ -529,11 +519,167 @@ def report(source: dict[str, Any], plan: dict[str, Any], refusals: list[str], ta
     }
 
 
+# ---------------------------------------------------------------- alias-table.csv (the one editable alias source)
+# Owner 2026-11-30 12:10: alias-table.csv is the single editable source; reloading it adds and changes rows, never
+# duplicates them. Every named contact is a person (12:16); the number stays the identifier and the saved name is its
+# label (12:15); names on the normalized message/call rows are refreshed after each reload (12:17). Schema: DDL 10.
+
+_ALIAS_LOAD = """
+FOR $p IN $persons {
+    LET $old = SELECT ref_rev FROM ONLY $p.id;
+    IF $old = NONE { CREATE $p.id CONTENT {name: $p.name, canonical_name: $p.name, contact_sources: $p.sources}; }
+    ELSE IF $p.contact { UPDATE $p.id MERGE {name: $p.name, canonical_name: $p.name, contact_sources: $p.sources,
+        ref_rev: $old.ref_rev + 1}; }
+    ELSE { UPDATE $p.id MERGE {contact_sources: $p.sources, ref_rev: $old.ref_rev + 1}; };
+};
+FOR $i IN $identifiers {
+    LET $old = SELECT * FROM ONLY $i.id;
+    IF $old = NONE { CREATE $i.id CONTENT $i.data; }
+    ELSE { UPDATE $i.id MERGE $i.data + {
+        labels_seen: array::union($old.labels_seen ?? [], $i.data.labels_seen),
+        raw_values: array::union($old.raw_values ?? [], $i.data.raw_values), ref_rev: $old.ref_rev + 1}; };
+};
+FOR $e IN $edges {
+    LET $same = SELECT VALUE id FROM identifies WHERE in = $e.in AND out = $e.out AND valid_from = $e.valid_from;
+    IF array::len($same) = 0 {
+        INSERT RELATION INTO identifies {id: $e.id, in: $e.in, out: $e.out, valid_from: $e.valid_from,
+            valid_to: $e.valid_to, state: $e.state, basis: $e.basis, source_file: $e.source_file, recorded_at: time::now()};
+    };
+};
+FOR $m IN $candidates { UPSERT $m.id MERGE {a: $m.a, b: $m.b, rule: $m.rule, evidence: $m.evidence}; };
+"""
+
+
+def _alias_norm(kind: str, value: str) -> str:
+    """Python twin of fn::alias_norm (DDL 10): numbers by the SBV party rule, addresses lowercased, names collapsed."""
+    from alias_table_from_contacts import party
+
+    if kind in {"phone", "short_code"}:
+        return party(value)
+    if kind in {"email", "handle", "screen_name"}:
+        return value.strip().lower()
+    return " ".join(value.lower().split())
+
+
+def _alias_plan(path: str) -> dict[str, list[dict[str, Any]]]:
+    """Map alias-table.csv rows to persons, identifiers, identifies edges and merge candidates (no writes)."""
+    import csv
+
+    rows = list(csv.DictReader(open(path, encoding="utf-8-sig")))
+    parties = {"Matthew S. Salem", "Katrina Kinzel"}
+    persons: dict[tuple, dict[str, Any]] = {}
+    identifiers: dict[tuple, dict[str, Any]] = {}
+    edges: dict[tuple, dict[str, Any]] = {}
+    for n, row in enumerate(rows, start=2):
+        kind = row["kind"].strip()
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", kind) or not row["raw_value"].strip():
+            raise SystemExit(f"alias-table.csv row {n}: kind and raw_value are required (kind lowercase)")
+        key = (kind, _alias_norm(kind, row["raw_value"]))
+        sources = [x.strip() for x in row["source"].split("|") if x.strip()]
+        ident = identifiers.setdefault(key, {"kind": kind, "normalized_value": key[1], "labels_seen": [],
+                                             "raw_values": [], "created_by": "alias_table"})
+        if row["label"] and row["label"] not in ident["labels_seen"]:
+            ident["labels_seen"].append(row["label"])
+        if row["raw_value"] not in ident["raw_values"]:
+            ident["raw_values"].append(row["raw_value"])
+        for field, value in (("label", ident.get("label") or row["label"]), ("organization", row["organization"]),
+                             ("class", row["class"]), ("source_file", row["source"]), ("platform", row["platform"]),
+                             ("account_scope", row["account_scope"])):
+            if value:
+                ident[field] = value
+        ident["source_row"] = str(n)
+        person = row["person"].strip()
+        if not person or row["class"] == "system":
+            continue
+        pid = ("party", person) if person in parties else ("contact", " ".join(person.lower().split()))
+        entry = persons.setdefault(pid, {"name": person, "sources": [], "contact": pid[0] == "contact"})
+        entry["sources"] = sorted(set(entry["sources"]) | set(sources))
+        start = row["valid_from"] or None
+        edges.setdefault((key, pid, start or "open"), {
+            "valid_from": start, "valid_to": row["valid_to"] or None,
+            "state": row["state"] if row["state"] in {"confirmed", "from_contacts", "proposed"} else "from_contacts",
+            "basis": row["notes"] or f"alias-table.csv row {n}", "source_file": row["source"] or None})
+    # Merge candidates: two contact persons with the same saved name (suffix removed) and a shared area code, or no
+    # number on one side. Never on a single first name; never across area codes (owner 12:04-12:05).
+    areas: dict[tuple, set[str]] = defaultdict(set)
+    for key, pid, _start in edges:
+        if key[0] == "phone" and key[1].startswith("+1") and len(key[1]) == 12:
+            areas[pid].add(key[1][2:5])
+    by_base: dict[str, list[tuple]] = defaultdict(list)
+    for pid, entry in persons.items():
+        if entry["contact"]:
+            by_base[re.sub(r" \(.*\)$", "", pid[1])].append(pid)
+    candidates = []
+    for base, pids in by_base.items():
+        if len(pids) < 2 or len(base.split()) < 2:
+            continue
+        ordered = sorted(pids)
+        for i, a in enumerate(ordered):
+            for b in ordered[i + 1:]:
+                if not areas[a] or not areas[b] or areas[a] & areas[b]:
+                    candidates.append({"rule": "same_name_same_area", "a": a, "b": b, "evidence":
+                                       f"saved name {base!r}; area codes {sorted(areas[a])} / {sorted(areas[b])}"})
+    return {"persons": [{"pid": k, **v} for k, v in persons.items()],
+            "identifiers": [{"key": k, "data": v} for k, v in identifiers.items()],
+            "edges": [{"key": k, **v} for k, v in edges.items()], "candidates": candidates}
+
+
+async def run_alias_csv(path: str, apply: bool) -> dict[str, Any]:
+    """Load alias-table.csv into reference/case and analysis/main, then refresh resolved names on message and call."""
+    from surrealdb import RecordID  # type: ignore[import-not-found]
+
+    plan = _alias_plan(path)
+    report: dict[str, Any] = {"mode": "apply" if apply else "dry_run (nothing written)",
+                              "plan": {k: len(v) for k, v in plan.items()}, "targets": {}}
+    for label, prefix in (("reference", "IDENTITY_REFERENCE_SURREAL"), ("analysis", "IDENTITY_ANALYSIS_SURREAL")):
+        target = Target.from_env(label, prefix)
+        async with _Session(target) as db:
+            found = (await _query(db, "SELECT id, name FROM person WHERE name INSIDE "
+                                      "['Matthew S. Salem', 'Katrina Kinzel'];"))[0]
+            party_ids = {row["name"]: row["id"] for row in found}
+            if len(party_ids) != 2:
+                raise SystemExit(f"{label}: the registry people are not loaded; run the registry load first")
+
+            def person_id(pid: tuple, ids: dict = party_ids) -> Any:
+                return ids[pid[1]] if pid[0] == "party" else RecordID("person", ["contact", pid[1]])
+
+            def when(value: str | None) -> datetime | None:
+                return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+
+            variables = {
+                "persons": [{"id": person_id(p["pid"]), "name": p["name"], "sources": p["sources"],
+                             "contact": p["contact"]} for p in plan["persons"]],
+                "identifiers": [{"id": RecordID("identifier", list(i["key"])), "data": i["data"]}
+                                for i in plan["identifiers"]],
+                "edges": [{"id": RecordID("identifies", [RecordID("identifier", list(e["key"][0])),
+                                                          person_id(e["key"][1]), e["key"][2]]),
+                           "in": RecordID("identifier", list(e["key"][0])), "out": person_id(e["key"][1]),
+                           "valid_from": when(e["valid_from"]), "valid_to": when(e["valid_to"]),
+                           "state": e["state"], "basis": e["basis"], "source_file": e["source_file"]}
+                          for e in plan["edges"]],
+                "candidates": [{"id": RecordID("merge_candidate", [m["rule"], m["a"][1], m["b"][1]]),
+                                "a": person_id(m["a"]), "b": person_id(m["b"]), "rule": m["rule"],
+                                "evidence": m["evidence"]} for m in plan["candidates"]] if label == "analysis" else [],
+            }
+            if apply:
+                await _query(db, "BEGIN TRANSACTION;" + _ALIAS_LOAD + "COMMIT TRANSACTION;", variables)
+                if label == "analysis":
+                    await _query(db, "RETURN fn::refresh_names(array::union((SELECT VALUE id FROM message), "
+                                     "(SELECT VALUE id FROM call)));")
+            counts = await _query(db, "RETURN [count(SELECT id FROM person), count(SELECT id FROM identifier), "
+                                      "count(SELECT id FROM identifies)];")
+            report["targets"][label] = {"person_identifier_identifies": counts[0]}
+    report["merge_candidates"] = [m["evidence"] for m in plan["candidates"]]
+    report["refusals"] = []
+    return report
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--apply", action="store_true", help="write; without it the run only reads and reports")
+    parser.add_argument("--alias-csv", help="load alias-table.csv (the editable alias source) instead of the registry")
     args = parser.parse_args()
-    result = asyncio.run(run(args.apply))
+    result = asyncio.run(run_alias_csv(args.alias_csv, args.apply) if args.alias_csv else run(args.apply))
     json.dump(result, sys.stdout, indent=2, ensure_ascii=False, default=str)
     sys.stdout.write("\n")
     return 1 if result["refusals"] else 0

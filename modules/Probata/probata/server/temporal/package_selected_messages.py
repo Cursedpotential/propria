@@ -88,9 +88,11 @@ async def open_analysis() -> AsyncIterator[Any]:
 
 async def analysis_query(db: Any, sql: str, variables: dict[str, Any] | None = None) -> list[Any]:
     """Check every Analysis statement, including errors returned by a rolled-back transaction."""
-    response = await db.query_raw(sql, variables or {})
+    from server.temporal.surreal_cbor import compact_datetimes
+
+    response = await db.query_raw(sql, compact_datetimes(variables or {}))
     if not isinstance(response, dict) or response.get("error") or not isinstance(response.get("result"), list):
-        raise RuntimeError("Analysis returned an invalid query result")
+        raise RuntimeError(f"Analysis returned an invalid query result: {str(response)[:300]}")
     results = response["result"]
     errors = "\n".join(str(statement.get("result", "")) for statement in results if statement.get("status") != "OK")
     if errors:

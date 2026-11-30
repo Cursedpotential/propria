@@ -505,7 +505,9 @@ COMMIT TRANSACTION;
 
 
 def _checked_query(db, sql: str, parameters: dict):
-    result = db.query_raw(sql, parameters)
+    from server.temporal.surreal_cbor import compact_datetimes
+
+    result = db.query_raw(sql, compact_datetimes(parameters))
     if not isinstance(result, dict) or result.get("error") or not isinstance(result.get("result"), list):
         raise RuntimeError("Analysis publication did not return valid transaction results")
     statements = result["result"]
