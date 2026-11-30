@@ -61,7 +61,7 @@ Original build guide, handoffs, archives and donors preserved under `resources/b
 - **API:** Python 3.12, FastAPI, Pydantic v2, uv only
 - **Data:** SQLite in bind mount (`/var/lib/legal-workspace/workspace` → `/data/workspace/legal.sqlite`) through `WorkspaceStore`. Postgres not wired
 - **Object bytes:** verify current configured provider; use approved B2/Drive responsibilities, not historical R2 defaults.
-- **Models:** existing shared LiteLLM/configured gateway; Portkey is not the target. Verify actual adapter before refactoring.
+- **Models:** existing shared LiteLLM gateway. Verify actual adapter before refactoring.
 - **Agents:** preserve useful neutral interfaces; Agno is retired. Verify current adapters; do not resurrect it.
 
 ## Layout

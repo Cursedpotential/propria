@@ -56,7 +56,6 @@ Scanned only `modules/Consignatio/casebible/tools` and `modules/Consignatio/Inta
 | [[Code/wiki/plugins/n8n\|n8n]] | 1.1.0 | 4 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/ops\|ops]] | 1.1.1 | 20 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/platform-engineering-skills\|platform-engineering-skills]] | 0.1.0 | 8 | 0 | 0 | 0 |
-| [[Code/wiki/plugins/portkey\|portkey]] | 1.1.0 | 4 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/propria-docstore\|propria-docstore]] | 0.9.1 | 25 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/propria-toolbox\|propria-toolbox]] | 0.1.0 | 1 | 0 | 0 | 0 |
 | [[Code/wiki/plugins/scout\|scout]] | 2.0.1 | 1 | 0 | 0 | 1 |

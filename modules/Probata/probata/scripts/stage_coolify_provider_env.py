@@ -1,7 +1,7 @@
 """scripts/stage_coolify_provider_env.py — stage (and, only with --apply,
 actually push) the direct-provider env vars onto the exec-tier Coolify app.
 
-Bypasses Portkey per the 2026-08-01 "run direct" task: Ollama Cloud + NVIDIA
+Per the 2026-08-01 "run direct" task: Ollama Cloud + NVIDIA
 NIM + Anthropic (via the ANTHROPIC_AUTH_TOKEN fallback added to
 server/core/settings.py, since this platform has no standard
 ANTHROPIC_API_KEY — only a Claude Code subscription OAuth token).

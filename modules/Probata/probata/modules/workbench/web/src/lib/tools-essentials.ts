@@ -5,8 +5,7 @@
  * tool name); everything that doesn't match stays in its normal per-server
  * group.
  *
- * ContextForge authors the `platform-tools` registry and Portkey publishes
- * that exact surface downstream. A regex keeps curation independent of any
+ * ContextForge authors the `platform-tools` registry. A regex keeps curation independent of any
  * federation prefix while AgentOS operations are intentionally absent.
  */
 

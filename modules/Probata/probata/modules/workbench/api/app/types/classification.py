@@ -23,7 +23,6 @@ class ProviderName(str, Enum):
     OPENAI = "openai"
     GOOGLE = "google"
     GROQ = "groq"
-    PORTKEY = "portkey"
 
 
 class SentimentLabel(str, Enum):

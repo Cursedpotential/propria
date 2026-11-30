@@ -11,7 +11,7 @@ import { comparisonApi, ComparisonResponse, ProviderConfig } from '@/lib/classif
 
 const DEFAULT_CATEGORIES = ['platform', 'legal', 'personal_history', 'context'];
 const DEFAULT_PROVIDERS: ProviderConfig[] = [
-  { provider: 'portkey', temperature: 0, max_tokens: 1024 },
+  { provider: 'nvidia', temperature: 0, max_tokens: 1024 },
 ];
 
 export default function ClassificationTestPage() {

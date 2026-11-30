@@ -19,6 +19,6 @@
 | Conventions and structure | [CONVENTIONS.md](CONVENTIONS.md), [REPO_STRUCTURE.md](REPO_STRUCTURE.md) — later shared rules prevail |
 | Decisions and current tasks | [Current architecture decisions](../../../../docs/decisions/README.md), [Stele TASK-11](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-11) |
 
-PostgreSQL owns operational processing state and receipts; Temporal owns workflow history. SurrealDB owns the adopted-source index and scoped Reference/Brain/Analysis data. Detailed Evidence design is deferred. Do not adopt old Portkey, Neo4j, Unity or other superseded platform topology from dated documents. Actual deployment and exact schema bindings require source/live verification.
+PostgreSQL owns operational processing state and receipts; Temporal owns workflow history. SurrealDB owns the adopted-source index and scoped Reference/Brain/Analysis data. Detailed Evidence design is deferred. Do not adopt old Neo4j, Unity or other superseded platform topology from dated documents. Actual deployment and exact schema bindings require source/live verification.
 
 For audit only: [module archive](archive/) and [root archive index](../../../../docs/archive/index.md). Historical PROJECT_CANON, handoffs, plans and dated receipts remain traceable; none silently overrides newer owner decisions.

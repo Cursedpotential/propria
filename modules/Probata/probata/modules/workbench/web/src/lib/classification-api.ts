@@ -4,7 +4,7 @@
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
-export type ProviderName = 'ollama' | 'nvidia' | 'openrouter' | 'anthropic' | 'openai' | 'google' | 'groq' | 'portkey';
+export type ProviderName = 'ollama' | 'nvidia' | 'openrouter' | 'anthropic' | 'openai' | 'google' | 'groq';
 
 export interface ProviderInfo {
   provider: ProviderName;

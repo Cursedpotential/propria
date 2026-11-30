@@ -1,6 +1,6 @@
 """scripts/verify_direct_providers.py — live verification + full model
 enumeration for the DIRECT provider chain (Ollama Cloud, NVIDIA NIM,
-Anthropic), bypassing Portkey (ADR-0042 retirement in progress).
+Anthropic).
 
 Born out of the 2026-08-01 "wire providers direct" task: OpenRouter was
 present-but-dead (402, out of credits) and nearly got wired anyway — the

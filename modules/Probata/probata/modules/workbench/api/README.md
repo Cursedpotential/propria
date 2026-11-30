@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Sonnet (agent) · 2026-07-19 (drift-fix 2026-08-14 Claude Code · glm-5.2:cloud: Milvus retired per ADR-0040; note data-vector DOWN since 2026-08-10)_
 > _Current-product repair: Codex · GPT-5 · 2026-08-15._
-> _Neutral streaming chat: Codex · GPT-5 · 2026-08-16; LiteLLM route replaces Portkey and Agno: Claude Code · Opus 5.5 · 2026-10-31._
+> _Neutral streaming chat: Codex · GPT-5 · 2026-08-16; LiteLLM route replaces Agno: Claude Code · Opus 5.5 · 2026-10-31._
 > _Runtime R2 and current inbound-auth contract: Codex · GPT-5.6-Sol · 2026-08-30._
 > _Graphiti routes removed, Sources line corrected: Claude Code · Opus 5.5 · 2026-09-27 (DF-24, DD-02)._
 <!-- Updated by: Codex (migration-passes/doc-patching) | Date: 2026-08-15 | Rev: 1 | Platform: Codex / win32 | Changes: Correct deploy path, layering, vector-store, and Knowledge status | Context: Align operator documentation with current source without claiming uncommitted work is deployed -->

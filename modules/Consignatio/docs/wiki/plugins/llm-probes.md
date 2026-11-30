@@ -43,7 +43,7 @@ Source: [SKILL.md:1](<E:/AI_Workspace/plugins/plugins/llm-probes/skills/llm-prob
 
 ### `lp-nim-chat-probe`
 
-(llm-probes) Live-test every NVIDIA NIM chat/text model (integrate.api.nvidia.com) for plain chat, tool calling, and vision (image input), recording latency + prompt/completion token usage per call. Lists /models, skips embedders, runs the checks concurrently, and saves every run to runs/ with a diff vs the previous run. Any single check can be run alone via --tests chat|tools|vision. A streaming recheck re-tests ambiguous timeouts so slow reasoning models are not misreported as dead. Use when asked 'which NIM chat models work', 'which NIM models support tool calling / function calling', 'which NIM models are vision-capable / take images', 'how fast is MODEL on NIM', 'is MODEL retired', or before picking a chat model for an agent, Portkey route, or n8n workflow.
+(llm-probes) Live-test every NVIDIA NIM chat/text model (integrate.api.nvidia.com) for plain chat, tool calling, and vision (image input), recording latency + prompt/completion token usage per call. Lists /models, skips embedders, runs the checks concurrently, and saves every run to runs/ with a diff vs the previous run. Any single check can be run alone via --tests chat|tools|vision. A streaming recheck re-tests ambiguous timeouts so slow reasoning models are not misreported as dead. Use when asked 'which NIM chat models work', 'which NIM models support tool calling / function calling', 'which NIM models are vision-capable / take images', 'how fast is MODEL on NIM', 'is MODEL retired', or before picking a chat model for an agent or LiteLLM route.
 
 Source: [SKILL.md:1](<E:/AI_Workspace/plugins/plugins/llm-probes/skills/nim-chat-probe/SKILL.md:1>) · SHA-256 `3da48c41d7c0f9abd09fd95fb4e720bd967fc9d3dc5d176b56b5ece104484c1f`
 
@@ -55,7 +55,7 @@ Source: [SKILL.md:1](<E:/AI_Workspace/plugins/plugins/llm-probes/skills/nim-embe
 
 ### `lp-openrouter-free-probe`
 
-(llm-probes) Live-test every OpenRouter FREE model (':free' ids / zero-priced) for plain chat, tool calling, and vision (image input), recording latency, prompt/completion token usage, and OpenRouter's own capability claims (input_modalities, supported_parameters, context) next to the live result. Saves every run to runs/ with a diff vs the previous run; any single check can run alone via --tests chat|tools|vision. Use when asked 'which OpenRouter free models work', 'free models with tool calling / vision', 'is MODEL:free still up / rate-limited', or before routing a Portkey fallback chain, n8n workflow, or agent to a zero-cost model.
+(llm-probes) Live-test every OpenRouter FREE model (':free' ids / zero-priced) for plain chat, tool calling, and vision (image input), recording latency, prompt/completion token usage, and OpenRouter's own capability claims (input_modalities, supported_parameters, context) next to the live result. Saves every run to runs/ with a diff vs the previous run; any single check can run alone via --tests chat|tools|vision. Use when asked 'which OpenRouter free models work', 'free models with tool calling / vision', 'is MODEL:free still up / rate-limited', or before routing a LiteLLM fallback chain or agent to a zero-cost model.
 
 Source: [SKILL.md:1](<E:/AI_Workspace/plugins/plugins/llm-probes/skills/openrouter-free-probe/SKILL.md:1>) · SHA-256 `27277cd4d5a20e6bb601b81a6caba0d8a8af0f1474e76d0f5dbe8d00a3d44f7e`
 

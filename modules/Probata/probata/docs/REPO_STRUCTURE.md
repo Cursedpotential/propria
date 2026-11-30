@@ -78,7 +78,7 @@ analytics/      ~~standalone Evidence.dev reporting projects, one subdir each~~
                 platform-owned Evidence project has been re-established yet. Do not read the
                 absence of analytics/ as the tool having been dropped.
 deploy/         ONE compose file per Coolify application (S10, 2026-08-10, D-043): exec, gateway,
-                contextforge, platform-tools, sandbox, desktop, portkey, data-pg,
+                contextforge, platform-tools, sandbox, desktop, data-pg,
                 data-neo4j, data-graphiti, data-graphiti-case, data-vector,
                 librechat, librechat-mongo, nocodb, workbench (.yaml each) — plus host-prep +
                 security-fix history. Old root paths compose.<name>.yaml are dead on main;

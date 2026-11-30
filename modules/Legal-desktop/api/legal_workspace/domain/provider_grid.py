@@ -3,7 +3,7 @@
 > _Byline: Grok · grok-4.6 · 2026-08-18_
 Not a privilege legal conclusion. Not PACER. Local Ollama is not a
 trust posture — the owner has no local inference. `ollama-cloud` is
-the Cloud API via Portkey.
+the Cloud API via LiteLLM.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class ProviderGrid(BaseModel):
 PROVIDER_ROWS: tuple[ProviderRow, ...] = (
     ProviderRow(
         id="ollama-cloud",
-        display_name="Ollama Cloud (via Portkey)",
+        display_name="Ollama Cloud (via LiteLLM)",
         train=False,
         retain="transient",
         confidential_eligible=True,
@@ -75,7 +75,7 @@ PROVIDER_ROWS: tuple[ProviderRow, ...] = (
     ),
     ProviderRow(
         id="openrouter-zdr",
-        display_name="OpenRouter ZDR + data_collection=deny (via Portkey)",
+        display_name="OpenRouter ZDR + data_collection=deny (via LiteLLM)",
         train=False,
         retain="no_if_honoured",
         confidential_eligible=True,

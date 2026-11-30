@@ -19,7 +19,6 @@ const PROVIDER_LABELS: Record<ProviderName, string> = {
   openai: 'OpenAI',
   google: 'Google',
   groq: 'Groq',
-  portkey: 'Portkey Gateway',
 };
 
 interface ModelSelectorProps {
@@ -115,7 +114,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
     const candidate = catalog.find((info) => info.available && !selected.has(info.provider))
       ?? catalog.find((info) => info.available)
       ?? catalog[0];
-    const provider = candidate?.provider ?? 'portkey';
+    const provider = candidate?.provider ?? 'nvidia';
     onChange([
       ...providers,
       {
@@ -138,7 +137,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
         <div>
           <h3 className="font-semibold text-pw-text-primary">Model providers</h3>
           <p className="mt-1 text-xs text-pw-text-muted">
-            Portkey calls are traced. Direct providers are diagnostic bypasses.
+            Every provider is called through LiteLLM.
           </p>
         </div>
         <div className="flex gap-3 text-sm font-medium">
@@ -178,9 +177,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
         {providers.map((providerConfig, index) => {
           const info = byProvider.get(providerConfig.provider);
           const modelListId = `model-options-${index}`;
-          const routeLabel = providerConfig.provider === 'portkey'
-            ? 'Gateway-traced'
-            : 'Direct diagnostic bypass';
+          const routeLabel = 'Through LiteLLM';
 
           return (
             <div key={index} className="space-y-3 rounded-pw-inset border border-pw-border-subtle p-4">
@@ -214,7 +211,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
               </div>
 
               <div className="text-xs">
-                <span className={providerConfig.provider === 'portkey' ? 'text-pw-positive' : 'text-pw-attention'}>
+                <span className="text-pw-positive">
                   {routeLabel}
                 </span>
                 <span className="text-pw-text-muted">

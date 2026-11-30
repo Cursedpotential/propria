@@ -5,7 +5,6 @@ The browser's Vercel AI SDK posts to /v1/chat; this adapter forwards the convers
 object crosses this boundary.
 
 Byline: Codex · GPT-5 · 2026-08-16
-Byline: Claude Code · Opus 5.5 · 2026-10-31 (Portkey replaced by the LiteLLM proxy)
 """
 
 from __future__ import annotations

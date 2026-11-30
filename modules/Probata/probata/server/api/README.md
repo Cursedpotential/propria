@@ -24,7 +24,7 @@ server/api/
 
 - The production host imports no Agno modules. Bounded atomic-agent adapters run only
   from explicit Temporal activities; they are never mounted here.
-- Temporal owns durable execution, ContextForge owns MCP publication, and Portkey owns
+- Temporal owns durable execution, ContextForge owns MCP publication, and LiteLLM owns
   model routing.
 - All ordinary routes use the runtime-mounted Platform API bearer. Purpose-specific
   signed-walk and operator evidence routes enforce their exact local credentials.

@@ -1,6 +1,6 @@
 ---
 name: openrouter-free-probe
-description: Live-test every OpenRouter FREE model (":free" ids / zero-priced) for plain chat, tool calling, and vision (image input), recording latency, prompt/completion token usage, and OpenRouter's own capability claims (input_modalities, supported_parameters, context) next to the live result. Saves every run to runs/ with a diff vs the previous run; any single check can run alone via --tests chat|tools|vision. Use when asked "which OpenRouter free models work", "free models with tool calling / vision", "is <model>:free still up / rate-limited", or before routing a Portkey fallback chain, n8n workflow, or agent to a zero-cost model.
+description: Live-test every OpenRouter FREE model (":free" ids / zero-priced) for plain chat, tool calling, and vision (image input), recording latency, prompt/completion token usage, and OpenRouter's own capability claims (input_modalities, supported_parameters, context) next to the live result. Saves every run to runs/ with a diff vs the previous run; any single check can run alone via --tests chat|tools|vision. Use when asked "which OpenRouter free models work", "free models with tool calling / vision", "is <model>:free still up / rate-limited", or before routing a LiteLLM fallback chain or agent to a zero-cost model.
 ---
 
 # openrouter-free-probe

@@ -38,7 +38,7 @@ flowchart LR
     APP --> RETRIEVE["HorizonRetrievalPort"]
     ORCH --> A1["Agno adapter · current"]
     ORCH -. candidate .-> A2["AG2 adapter · spike only"]
-    MODEL --> P1["Portkey adapter"]
+    MODEL --> P1["LiteLLM adapter"]
     MODEL --> P2["OpenCode adapter"]
     MEMORY --> G1["Postgres + Graphiti adapter"]
     RETRIEVE --> S1["Postgres / SurrealDB / Neo4j adapters"]

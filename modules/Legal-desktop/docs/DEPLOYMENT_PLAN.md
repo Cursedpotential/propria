@@ -11,7 +11,7 @@
 Deploy Legal Workspace as **new Coolify applications on OVH-1** (the Agno
 box), on the existing `agno` docker network + a local `legal` network.
 Reuse the live PostgreSQL 18 cluster via an isolated role and schemas.
-Reuse Portkey (`model-gateway`) and R2. Do **not** stand up a second
+Reuse LiteLLM (`litellm-model-gateway`) and R2. Do **not** stand up a second
 evidence database.
 
 This desktop has **no Docker CLI**. Compose is yaml-validated only.
@@ -27,7 +27,7 @@ browser
             → legal-postgres schemas on existing PG18
             → R2 prefix legal/
             → evidence-platform (Agno API)
-            → model-gateway (Portkey)
+            → litellm-model-gateway (LiteLLM)
             → legal-renderer (Phase 1, LibreOffice sidecar)
             → legal-agents (Phase 3)
 ```
@@ -43,7 +43,7 @@ Tailscale service names (never IPs):
 | `legal-renderer` | ~~later~~ **live 2026-09-21** (Gotenberg 8.37.0 in `compose.yaml`, no published port; Claude Code · Fable 5.1) |
 | `legal-agents` | later |
 | `evidence-platform` | Agno |
-| `model-gateway` | Portkey |
+| `litellm-model-gateway` | LiteLLM |
 
 Public DNS (when exposed): `legal.mitechconsult.com` → OVH-1 public IP,
 DNS-only, Let's Encrypt HTTP-01. Until then, tailnet only.
@@ -82,7 +82,7 @@ Bind-mount host dirs, never named volumes.
 
 - Same-origin browser → `legal-workspace` only.
 - Browser never receives DB, R2, or provider credentials.
-- Confidential Mode: Presidio (or regex first pass) then Portkey
+- Confidential Mode: Presidio (or regex first pass) then LiteLLM
   route to a verified-tier model. If none configured → hard-block.
 - PACER stays off. CourtListener optional token in Coolify env.
 

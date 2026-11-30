@@ -95,11 +95,6 @@
     "url": "https://contextforge.tilapia-skilift.ts.net/admin"
   },
   {
-    "name": "Portkey",
-    "lane": "Infrastructure",
-    "url": "https://portkey.tilapia-skilift.ts.net/"
-  },
-  {
     "name": "LLM probe playground",
     "lane": "Developer tools",
     "url": "http://100.91.190.107:8031/playground"

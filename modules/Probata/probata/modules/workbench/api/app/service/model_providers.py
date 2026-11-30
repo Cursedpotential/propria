@@ -40,7 +40,6 @@ _PINNED_MODELS: dict[ProviderName, str] = {
     ProviderName.OPENAI: "gpt-4o",
     ProviderName.GOOGLE: "gemini-2.0-flash",
     ProviderName.GROQ: "llama-3.3-70b-versatile",
-    ProviderName.PORTKEY: "gpt-4o",
 }
 
 

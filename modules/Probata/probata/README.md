@@ -1,7 +1,7 @@
 # Indicia Probata
 
 > _Byline: Claude Code · Sonnet 5 · 2026-08-09 (docs/registers true-up — plan-link fix;
-> drift-fix 2026-08-12 Claude Code · Kimi K3: stack line LiteLLM→Portkey per ADR-0040/0042; deploy section marked pre-4-box)_
+> drift-fix 2026-08-12 Claude Code · Kimi K3: deploy section marked pre-4-box)_
 > _Current-entry-point repair: Codex · GPT-5 · 2026-08-15._
 > _Byline: Claude Code · Fable 5.1 · 2026-09-05 — renamed to **Indicia Probata** / `probata` under the **propria** umbrella (D-137, D-138); see `docs/NAMING.md`._
 > _Byline: Claude Code · Opus 5.5 · 2026-09-25 — infrastructure line: glm-5.1 banned, NVIDIA NIM `moonshotai/kimi-k3` primary._
@@ -137,10 +137,10 @@ These are product roles; the current implemented feature list is linked above.
 | Knowledge | One canonical ingest plane, including locally built Knowledge browsing | Ingest everything once; apply horizon limits only when agents retrieve/replay |
 | Semantics | Semantica wiring is configuration-only | Semantica VIP service; its findings may remain governed candidates |
 | Memory | Existing Graphiti reads/writes are incomplete | PostgreSQL belief-event authority with per-run Graphiti projection |
-| Models/workspace | Portkey plus existing OpenCode Copilot integration | Request-scoped provider routes plus persistent OpenCode control and isolated jobs |
+| Models/workspace | LiteLLM plus existing OpenCode Copilot integration | Request-scoped provider routes plus persistent OpenCode control and isolated jobs |
 
 The older infrastructure description retained here includes PostgreSQL 18 (pg_duckdb + pgvector + PostGIS, dual
-evidence/analysis schema) · Neo4j + Graphiti (bitemporal temporal graph) · Portkey model
+evidence/analysis schema) · Neo4j + Graphiti (bitemporal temporal graph) · LiteLLM model
 gateway (~~Ollama Cloud primary, NVIDIA embed/rerank/backup~~ **corrected 2026-09-25: NVIDIA
 NIM `moonshotai/kimi-k3` primary, NVIDIA also embed/rerank; glm-5.1 banned by the owner, Ollama
 Cloud a non-default option**; LiteLLM RETIRED 2026-07-29, ADR-0042) · SurrealDB vectors (owner 2026-11-24; the former vector store is dead) · OpenCode · Cloudflare R2 (blob storage)

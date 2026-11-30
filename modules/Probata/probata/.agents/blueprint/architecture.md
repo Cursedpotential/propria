@@ -15,7 +15,7 @@ flowchart TB
     ORCH --> AGNO["Agno adapter\ncurrent"]
     ORCH -. candidate .-> AG2["AG2 Network adapter"]
     API --> ROUTER["ProviderRegistry"]
-    ROUTER --> PK["Portkey gateway"]
+    ROUTER --> PK["LiteLLM gateway"]
     ROUTER --> OC["OpenCode provider/workspace"]
     PG --> PROJ["CDC / outbox projectors"]
     PROJ --> SV[("SurrealDB vectors")]
@@ -76,7 +76,7 @@ flowchart LR
     WEB --> WAPI["Workbench API"]
     WAPI --> PAPI["Platform / AgentOS API"]
     PAPI --> Data["PostgreSQL, R2, SurrealDB, Neo4j"]
-    PAPI --> Models["Portkey and model providers"]
+    PAPI --> Models["LiteLLM and model providers"]
     WAPI --> OpenCode["Persistent OpenCode service"]
     OpenCode --> Jobs["Ephemeral sandboxed code jobs"]
 ```

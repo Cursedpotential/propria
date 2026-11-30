@@ -1,6 +1,6 @@
 ---
 name: nim-chat-probe
-description: Live-test every NVIDIA NIM chat/text model (integrate.api.nvidia.com) for plain chat, tool calling, and vision (image input), recording latency + prompt/completion token usage per call. Lists /models, skips embedders, runs the checks concurrently, and saves every run to runs/ with a diff vs the previous run. Any single check can be run alone via --tests chat|tools|vision. Use when asked "which NIM chat models work", "which NIM models support tool calling / function calling", "which NIM models are vision-capable / take images", "how fast is <model> on NIM", "is <model> retired", or before picking a chat model for an agent, Portkey route, or n8n workflow.
+description: Live-test every NVIDIA NIM chat/text model (integrate.api.nvidia.com) for plain chat, tool calling, and vision (image input), recording latency + prompt/completion token usage per call. Lists /models, skips embedders, runs the checks concurrently, and saves every run to runs/ with a diff vs the previous run. Any single check can be run alone via --tests chat|tools|vision. Use when asked "which NIM chat models work", "which NIM models support tool calling / function calling", "which NIM models are vision-capable / take images", "how fast is <model> on NIM", "is <model> retired", or before picking a chat model for an agent or LiteLLM route.
 ---
 
 # nim-chat-probe

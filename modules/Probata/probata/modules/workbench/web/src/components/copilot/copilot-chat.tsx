@@ -1,5 +1,4 @@
 // Byline: Claude Code · Sonnet (agent) · 2026-07-21
-// Byline: Codex · GPT-5 · 2026-08-16 (Vercel AI SDK + neutral Portkey stream)
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -123,10 +122,10 @@ export function CopilotChat() {
             <Input
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              placeholder="Portkey config default"
+              placeholder="LiteLLM default route"
             />
             <p className="text-[10px] text-pw-text-muted">
-              Portkey owns fallback, tracing, and audit. Leave blank to use the saved gateway config.
+              Leave blank to use the LiteLLM default route.
             </p>
           </div>
 

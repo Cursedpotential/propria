@@ -1,6 +1,5 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-19 (MCP door migration + Graphiti pane wiring 2026-07-23)
 # Byline: Claude Code · Opus 5.5 · 2026-09-27 (DF-24: Graphiti settings removed; Graphiti is retired, D-070)
-# Byline: Codex · GPT-5 · 2026-08-16 (Portkey-routed neutral chat settings)
 # Byline: Codex · GPT-5 · 2026-08-18 (owner-only evidence-search capability)
 # Byline: Codex · GPT-5 · 2026-08-29 (runtime-read Platform API bearer file)
 # Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: machine-client JWT settings)
@@ -70,9 +69,8 @@ class Settings(BaseSettings):
     proffer_proposal_root: str = ""
 
     # --- MCP tool servers (Tool Explorer) ---
-    # ContextForge virtual servers are the one MCP client door. The proposed
-    # Portkey MCP publication was never built in this self-hosted installation;
-    # Portkey serves LLM traffic. Default empty exposes no tools. Each
+    # ContextForge virtual servers are the one MCP client door. Default empty
+    # exposes no tools. Each
     # entry may carry its own literal "token" (bearer), or a "token_env" —
     # the NAME of an env var holding the bearer, resolved at read time via
     # mcp_servers_parsed (never baked into the JSON literal itself, so the
