@@ -3,7 +3,7 @@
 # Coolify application on ovh-app, built from Git main (base_directory /modules/Probata/probata, this file).
 # One tailnet port: 4180 on ${BIND_IP}:9078. Traefik's file provider (ovh-app
 # /data/coolify/proxy/dynamic/propria-public-portal.yaml, tracked in modules/Consignatio/docs/receipts/portal/)
-# dials http://100.72.169.40:9078/ as the `oauth2-forwardauth` middleware, and routes
+# dials http://ovh-app.tilapia-skilift.ts.net:9078/ as the `oauth2-forwardauth` middleware, and routes
 # homepage.int.mitechconsult.com/oauth2/* (sign-in callback, sign-out) here.
 #
 # Flow: no session -> 302 to Logto (skip_provider_button) -> callback on homepage.int -> cookie on
@@ -14,10 +14,12 @@
 #
 # Register a Traditional Web application in Logto with PKCE S256 and the exact redirect URI below.
 # Keep Logto registration closed and provision the authorized portal accounts before switching the portal.
-# Credentials come from the application's Coolify environment:
-#   BIND_IP                      100.72.169.40
-#   OAUTH2_PROXY_CLIENT_ID       the Logto Traditional Web application ID
-#   OAUTH2_PROXY_CLIENT_SECRET   the corresponding Logto application secret
+# Values come from the application's Coolify environment; the first three reference Coolify project
+# shared variables (2026-11-30, TASK-293), never raw values:
+#   LOGTO_ISSUER_URL             {{project.LOGTO_ISSUER_URL}}
+#   OAUTH2_PROXY_CLIENT_ID       {{project.OAUTH2_PROXY_CLIENT_ID}}  (Logto app "Propria Portal")
+#   OAUTH2_PROXY_CLIENT_SECRET   {{project.OAUTH2_PROXY_CLIENT_SECRET}}
+#   BIND_IP                      100.72.169.40 (a bind address must be an IP)
 #   OAUTH2_PROXY_COOKIE_SECRET   32 random bytes, base64url
 #
 # Byline: Claude Code · Opus 5.5 · 2026-11-11
@@ -29,7 +31,7 @@ services:
     environment:
       OAUTH2_PROXY_PROVIDER: oidc
       OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Logto
-      OAUTH2_PROXY_OIDC_ISSUER_URL: https://login.mitechconsult.com/oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${LOGTO_ISSUER_URL:?Set LOGTO_ISSUER_URL (Coolify project shared variable)}
       OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:?Set the Logto portal application ID}
       OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET:?Set the Logto portal application secret}
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
