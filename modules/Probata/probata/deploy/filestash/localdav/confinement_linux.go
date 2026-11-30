@@ -122,7 +122,7 @@ func restrictLocalAccess(root uintptr, desktop bool) error {
 		for _, path := range []string{
 			"/usr/local/bin/python3.12", "/usr/local/lib/libpython3.12.so.1.0", "/usr/local/lib/python3.12", "/usr/lib",
 			"/etc/ld.so.cache", "/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf",
-			"/app/desktop_smb_put.py", "/run/secrets/provider-readonly/desktop-smb.json",
+			"/app/desktop_smb_put.py", os.Getenv("HOLDINGS_DESKTOP_SMB_PROFILE"),
 		} {
 			handle, err := os.Open(path)
 			if err != nil {

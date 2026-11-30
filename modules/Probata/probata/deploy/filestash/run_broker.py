@@ -36,6 +36,7 @@ def main():
             "HOLDINGS_LOCAL_DAV_OWNER_NAME_SHA256": sha256(owner["username"].encode()).hexdigest(),
             "HOLDINGS_LOCAL_DAV_OWNER_PASSWORD_SHA256": sha256(owner["password"].encode()).hexdigest(),
             "HOLDINGS_LOCAL_DAV_DESKTOP_STAGE_SHA256": fingerprints["desktop_stage"],
+            "HOLDINGS_DESKTOP_SMB_PROFILE": str(secrets_dir / "desktop-smb.json"),
         }
         for name, label, _, _ in LOCAL_MOUNTS:
             local_env[f"HOLDINGS_LOCAL_DAV_{name.upper()}_SHA256"] = fingerprints[name]

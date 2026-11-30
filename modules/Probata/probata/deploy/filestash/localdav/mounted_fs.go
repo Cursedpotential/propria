@@ -466,6 +466,7 @@ func (f mountedFS) runDesktopSMB(ctx context.Context, source *os.File, args ...s
 	cmd.ExtraFiles = []*os.File{stage}
 	cmd.Env = []string{
 		"PYTHONDONTWRITEBYTECODE=1",
+		"HOLDINGS_DESKTOP_SMB_PROFILE=" + os.Getenv("HOLDINGS_DESKTOP_SMB_PROFILE"),
 		"HOLDINGS_DESKTOP_VERIFIED_SOURCE=" + f.mount.smbSource,
 		"HOLDINGS_DESKTOP_VERIFIED_USER=" + f.mount.smbUser,
 		"HOLDINGS_DESKTOP_VERIFIED_DOMAIN=" + f.mount.smbDomain,

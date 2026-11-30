@@ -33,7 +33,7 @@ from smbprotocol.session import Session
 from smbprotocol.tree import TreeConnect
 
 
-PROFILE_FILE = "/run/secrets/provider-readonly/desktop-smb.json"
+PROFILE_FILE = os.environ["HOLDINGS_DESKTOP_SMB_PROFILE"]
 REPARSE_POINT = 0x400
 DIRECTORY = 0x10
 NORMAL = 0x80
