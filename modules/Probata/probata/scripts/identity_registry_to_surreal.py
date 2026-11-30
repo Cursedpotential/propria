@@ -128,9 +128,24 @@ class Target:
                    _env(f"{prefix}_DATABASE"), level, _file(f"{prefix}_USER_FILE"), _file(f"{prefix}_PASSWORD_FILE"))
 
 
+def _compact_datetimes(value: Any) -> Any:
+    """Send datetimes as CBOR tag 12 [seconds, nanos]; SurrealDB 4 refuses the SDK's tag 0 text form."""
+    from surrealdb.cbor import CBORTag  # type: ignore[import-not-found]
+
+    if isinstance(value, datetime):
+        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        seconds = int(moment.timestamp() // 1)
+        return CBORTag(12, [seconds, moment.microsecond * 1000])
+    if isinstance(value, dict):
+        return {k: _compact_datetimes(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_compact_datetimes(v) for v in value]
+    return value
+
+
 async def _query(db: Any, sql: str, variables: dict[str, Any] | None = None) -> list[Any]:
     """Run statements and fail on any statement error (a rolled-back transaction reports its cause per statement)."""
-    response = await db.query_raw(sql, variables or {})
+    response = await db.query_raw(sql, _compact_datetimes(variables or {}))
     if not isinstance(response, dict) or response.get("error") or not isinstance(response.get("result"), list):
         raise RuntimeError(f"SurrealDB returned an invalid response: {str(response)[:300]}")
     errors = [str(s.get("result"))[:300] for s in response["result"] if s.get("status") != "OK"]

@@ -80,6 +80,10 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.package_sbv_selection",
         "package_store_sbv_selection_activity",
     ),
+    "package_sbv_device_record_activity": (
+        "server.temporal.package_sbv_device",
+        "package_sbv_device_record_activity",
+    ),
     "package_selected_messages_activity": (
         "server.temporal.package_selected_messages",
         "package_selected_messages_activity",

@@ -16,6 +16,9 @@ const (
 	SelectedMessengerActivityName     = "package_selected_messenger_activity"
 )
 
+// DeviceRecordActivityName writes the P1-approved device and holder_of before a selection is stored (TASK-21).
+const DeviceRecordActivityName = "package_sbv_device_record_activity"
+
 // AnalysisPublishRequest points to an applied P3 decision in the review journal.
 // The worker resolves the selected candidates and source pins from that decision.
 type AnalysisPublishRequest struct {
@@ -45,6 +48,10 @@ func SelectedMessagesWorkflow(ctx workflow.Context, selections []map[string]any)
 			}
 			receipts = append(receipts, receipt)
 			continue
+		}
+		var device map[string]any
+		if err := workflow.ExecuteActivity(ctx, DeviceRecordActivityName, selection).Get(ctx, &device); err != nil {
+			return receipts, err
 		}
 		if err := workflow.ExecuteActivity(ctx, StoreMessageSelectionActivityName, selection).Get(ctx, &receipt); err != nil {
 			return receipts, err

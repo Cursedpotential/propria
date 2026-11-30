@@ -110,6 +110,11 @@ def authorize_decision(request: Request, workflow_id: str, env: dict[str, str]) 
         raise HTTPException(403, "Review decisions need a signed-in identity")
     if _owner_check()(subject, principal):
         return subject, principal, False
+    # A named agent or service identity submits real decisions on Matt's authority (owner 2026-11-30 11:39 EST,
+    # "Loosen the fucking guard."). The acting principal is stored with the decision (decided_principal) and shown
+    # as ``acted_by``, so it is clear an agent submitted it for him.
+    if principal and principal in _csv(env.get("REVIEW_AGENT_PRINCIPALS")):
+        return subject, principal, False
     tester = test_client_principal(env)
     if tester and principal == tester and subject.startswith("keycloak-sa:"):
         if workflow_id in _csv(env.get("REVIEW_TEST_WORKFLOW_IDS")):
@@ -139,6 +144,7 @@ def decision_view(row: dict[str, Any], *, created: bool | None = None, error: st
         "target_key": row["target_key"],
         "revision": row["revision"],
         "decided_by": row["decided_by"],
+        "acted_by": row.get("decided_principal"),
         "is_test": bool(row["is_test"]),
         "delivery_state": state,
         "attempts": row["attempts"],
@@ -171,6 +177,7 @@ def lookup_view(row: dict[str, Any]) -> dict[str, Any]:
         "revision": row["revision"],
         "actor_subject": row["decided_by"],
         "actor_kind": "test_client" if row["is_test"] else "owner",
+        "acted_by": row.get("decided_principal"),
         "stored_at": stored_at.isoformat() if isinstance(stored_at, datetime) else stored_at,
         "delivery_state": row["delivery_state"],
         "payload": update_payload(row),

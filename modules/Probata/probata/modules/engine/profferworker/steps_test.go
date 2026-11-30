@@ -51,7 +51,7 @@ func TestStoreStepsNeedTheSchemaSetup(t *testing.T) {
 	// platform store this setup prepares (S5, a675f306d; Claude Code · Opus 5.5 · 2026-11-23).
 	storeless := map[string]bool{packageprocess.RecoverContextProductsActivityName: true, packageprocess.SchemaSetupStepName: true,
 		packageprocess.CommitCandidatesActivityName: true, packageprocess.StoreMessageSelectionActivityName: true,
-		packageprocess.SelectedMessagesActivityName: true}
+		packageprocess.SelectedMessagesActivityName: true, packageprocess.DeviceRecordActivityName: true}
 	found := false
 	for _, step := range packageprocess.PythonSteps {
 		if step.Name == packageprocess.SchemaSetupStepName {
