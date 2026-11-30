@@ -23,7 +23,13 @@ def compact_datetimes(value: Any) -> Any:
     if moment is not None:
         moment = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
         whole = moment.replace(microsecond=0)
-        return CBORTag(12, [int(whole.timestamp()), moment.microsecond * 1000])
+        # PreciseDatetime keeps the nanoseconds a datetime cannot; record IDs built from a stored time need them.
+        nanos = moment.microsecond * 1000 + int(getattr(moment, "nanosecond", 0) or 0)
+        return CBORTag(12, [int(whole.timestamp()), nanos])
+    if type(value).__name__ == "RecordID" and hasattr(value, "table_name") and hasattr(value, "id"):
+        from surrealdb import RecordID  # type: ignore[import-not-found]
+
+        return RecordID(value.table_name, compact_datetimes(value.id))
     if isinstance(value, dict):
         return {key: compact_datetimes(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):

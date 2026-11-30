@@ -529,15 +529,15 @@ FOR $p IN $persons {
     LET $old = SELECT ref_rev FROM ONLY $p.id;
     IF $old = NONE { CREATE $p.id CONTENT {name: $p.name, canonical_name: $p.name, contact_sources: $p.sources}; }
     ELSE IF $p.contact { UPDATE $p.id MERGE {name: $p.name, canonical_name: $p.name, contact_sources: $p.sources,
-        ref_rev: $old.ref_rev + 1}; }
-    ELSE { UPDATE $p.id MERGE {contact_sources: $p.sources, ref_rev: $old.ref_rev + 1}; };
+        ref_rev: ($old.ref_rev ?? 0) + 1}; }
+    ELSE { UPDATE $p.id MERGE {contact_sources: $p.sources, ref_rev: ($old.ref_rev ?? 0) + 1}; };
 };
 FOR $i IN $identifiers {
     LET $old = SELECT * FROM ONLY $i.id;
     IF $old = NONE { CREATE $i.id CONTENT $i.data; }
     ELSE { UPDATE $i.id MERGE $i.data + {
         labels_seen: array::union($old.labels_seen ?? [], $i.data.labels_seen),
-        raw_values: array::union($old.raw_values ?? [], $i.data.raw_values), ref_rev: $old.ref_rev + 1}; };
+        raw_values: array::union($old.raw_values ?? [], $i.data.raw_values), ref_rev: ($old.ref_rev ?? 0) + 1}; };
 };
 FOR $e IN $edges {
     LET $same = SELECT VALUE id FROM identifies WHERE in = $e.in AND out = $e.out AND valid_from = $e.valid_from;
@@ -577,7 +577,7 @@ def _alias_plan(path: str) -> dict[str, list[dict[str, Any]]]:
         key = (kind, _alias_norm(kind, row["raw_value"]))
         sources = [x.strip() for x in row["source"].split("|") if x.strip()]
         ident = identifiers.setdefault(key, {"kind": kind, "normalized_value": key[1], "labels_seen": [],
-                                             "raw_values": [], "created_by": "alias_table"})
+                                             "raw_values": [], "created_by": "contacts_file"})
         if row["label"] and row["label"] not in ident["labels_seen"]:
             ident["labels_seen"].append(row["label"])
         if row["raw_value"] not in ident["raw_values"]:
