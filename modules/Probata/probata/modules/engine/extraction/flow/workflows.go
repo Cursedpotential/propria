@@ -213,12 +213,7 @@ func ExtractionCommitWorkflow(ctx workflow.Context, request CommitRequest) (Prog
 		progress.set("projection", StepSkipped, "no new timeline members to project", nil)
 		return progress, nil
 	}
-	queue := request.ProjectionTaskQueue
-	if queue == "" {
-		queue = DefaultProjectionTaskQueue
-	}
 	projectionCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue:              queue,
 		ScheduleToStartTimeout: 2 * time.Minute,
 		StartToCloseTimeout:    10 * time.Minute,
 		RetryPolicy:            &temporal.RetryPolicy{InitialInterval: 10 * time.Second, MaximumAttempts: 2},

@@ -241,7 +241,7 @@ func TestValidateAndCommitAreFailClosed(t *testing.T) {
 		map[string]any{"preview_handle": extractionHandle, "matter_mode": "REAL", "digest": report.Digest}, "commit-3"))
 	require.Equal(t, http.StatusAccepted, started.Code, started.Body.String())
 	require.Len(t, workflows.commits, 1)
-	require.Equal(t, flow.DefaultProjectionTaskQueue, workflows.commits[0].ProjectionTaskQueue)
+	require.Equal(t, flow.DefaultCollectionSlug, workflows.commits[0].CollectionSlug)
 }
 
 func TestStatusIsScopedToTheRunsOwnWorkflows(t *testing.T) {

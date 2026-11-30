@@ -19,7 +19,6 @@ COPY modules/Probata/probata/modules/engine/ ./
 # Byline: Codex · GPT-6.1-sol · 2026-10-08.
 COPY modules/Probata/probata/deploy/proffer-worker.yaml /src/modules/Probata/probata/deploy/proffer-worker.yaml
 COPY modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile /src/modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile
-COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /src/modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf
 COPY modules/Probata/probata/server/__init__.py /src/modules/Probata/probata/server/__init__.py
 # The Python step table, which profferworker's TestPythonStepTablesMatch checks against the Go step tables (pymove).
 COPY modules/Probata/probata/server/pystep.py /src/modules/Probata/probata/server/pystep.py
@@ -51,10 +50,10 @@ RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --moun
     -o /out/context-graph ./cmd/context-graph
 
 # Platform worker (owner 2026-11-05 23:22 EST: one worker container for the platform's Temporal workers;
-# the Superindex worker stays its own container). This stage carries the Go proffer-worker (task queue
-# proffer-desktop-v1) and the Python platform worker (server.temporal.worker, task queue evidence-pipeline),
-# run as two processes by supervisord, which restarts each one on its own (deploy/docker/proffer-worker/
-# supervisord.conf). The Python layers are the former deploy/docker/temporal-worker/Dockerfile.
+# the Superindex worker stays its own container). This stage carries the one engine, the Go proffer-worker (task queue
+# proffer-desktop-v1), and the Python it runs as memory-capped child processes (`python -m server.pystep`,
+# engine/steprunner). There is no Python Temporal worker (owner 2026-11-16 09:32; Stele TASK-259, 2026-11-29): the
+# Go worker is PID 1 and compose runs it under an init process that reaps its children.
 # Byline: Codex · GPT-6.1 · 2026-10-04 (library validation runtime); Claude Code · Opus 5.5 · 2026-11-05 (platform worker)
 FROM python:3.12-slim-bookworm
 
@@ -72,17 +71,17 @@ RUN apt-get update \
        /data/proffer/inventory-manifests \
        /data/proffer/derive-scratch
 
-# --- Python platform worker (was deploy/docker/temporal-worker/Dockerfile) ---
+# --- Python the Go worker runs as step children ---
 WORKDIR /app
 COPY modules/Probata/probata/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir temporalio supervisor==4.3.0 "setuptools<81"
+    && pip install --no-cache-dir temporalio "setuptools<81"
 COPY modules/Probata/probata/requirements-html-tools.txt ./
 RUN pip install --no-cache-dir -r requirements-html-tools.txt
 COPY modules/Probata/probata/requirements-extractors.txt ./
 RUN pip install --no-cache-dir -r requirements-extractors.txt
 # Chonkie's Neural chunker on distilbert, CPU torch, the pinned model baked in and loaded offline.
-COPY modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt ./requirements-chunking.txt
+COPY modules/Probata/probata/deploy/docker/proffer-worker/requirements-chunking.txt ./requirements-chunking.txt
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-chunking.txt
 ENV HF_HOME=/opt/hf-cache
 RUN python -c "from huggingface_hub import snapshot_download; snapshot_download('mirth/chonky_distilbert_base_uncased_1', revision='01d8aae08726368a1b1645de2a7086610f2e86a5')" \
@@ -121,8 +120,6 @@ COPY modules/Probata/probata/scripts/ ./scripts/
 # 2026-11-23 (task upload).
 COPY modules/Consignatio/casebible/tools/unity_files_refresh_b2.py modules/Consignatio/casebible/tools/delta_stream_write.py modules/Consignatio/casebible/tools/copy_quality.py modules/Consignatio/casebible/tools/unity_index_port.py /opt/casebible-tools/
 COPY modules/Probata/probata/sql/ ./sql/
-# Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
-RUN PYTHONPATH=/app python -c "import server.temporal.worker"
 # Fail the build if any Python step the Go worker runs cannot be imported or carries the wrong Activity name, or if
 # prlimit (which caps each step child's memory) is missing (pymove, 2026-11-16).
 RUN PYTHONPATH=/app python -m server.pystep --check && prlimit --version
@@ -143,13 +140,10 @@ COPY --from=builder /out/proffer-worker /usr/local/bin/proffer-worker
 COPY --from=builder /out/derive-sms /usr/local/bin/derive-sms
 COPY --from=builder /out/toolkit-currency-review /usr/local/bin/toolkit-currency-review
 COPY --from=builder /out/context-graph /usr/local/bin/context-graph
-COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /etc/platform-worker/supervisord.conf
 # The format registry the Go worker reads at start (E1 §2g; FORMAT_REGISTRY_FILE). The tracked file is the one
 # source; this is the image's copy of it. Byline: Claude Code · Opus 5.5 · 2026-11-16.
 COPY modules/Probata/probata/registry/formats.yaml /opt/propria/registry/formats.yaml
 COPY modules/Probata/probata/registry/schemas/ /opt/propria/registry/schemas/
-# Fail the build if supervisord cannot parse the two-process config (both programs, per-child autorestart).
-RUN TEMPORAL_HOST_PORT=x ANALYSIS_GRAPH_MATTER_ID=x python -c "from supervisor.options import ServerOptions; o = ServerOptions(); o.configfile = '/etc/platform-worker/supervisord.conf'; o.process_config(do_usage=False); names = sorted(p.name for g in o.process_group_configs for p in g.process_configs); assert names == ['platform-python', 'proffer-go'], names; print('supervisord config ok', names)"
 
 USER 10001:10001
 ENV SOURCE_OBJECT_DIR=/data/proffer/source-objects \
@@ -167,4 +161,4 @@ RUN PYTHONPATH=/opt/library-validation/project /opt/library-validation/venv/bin/
     /opt/library-validation/project/modules/engine/extraction/libraryvalidation/extractor_bridge.py --check-runtime
 
 WORKDIR /
-ENTRYPOINT ["supervisord", "-n", "-c", "/etc/platform-worker/supervisord.conf"]
+ENTRYPOINT ["/usr/local/bin/proffer-worker"]

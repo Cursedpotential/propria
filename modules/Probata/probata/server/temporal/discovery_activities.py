@@ -138,7 +138,7 @@ async def score_discovery_batch_activity(params: dict[str, Any]) -> dict[str, An
 
     Inputs: reference-only Go request. Outputs: result reference and counts/model
     revision. Effects: async admission plus one dedicated CPU thread/file output;
-    choose optional discovery on evidence-pipeline so waiting jobs and cancelled
+    choose optional discovery as its own step so waiting jobs and cancelled
     waiters leave custody, parsing and storage execution capacity available.
     """
     gate = _ASYNC_CPU_SLOT

@@ -13,9 +13,8 @@
 # data-pg-files, so event-history writes stay on the local `agno` bridge —
 # no tailnet hairpin). Per separate-everything-separable: `temporal-server`
 # and `temporal-ui` are declared here as two services in one compose file
-# (mirrors data-vector.yaml's milvus+attu pairing); `temporal-worker` is its
-# OWN Coolify app with its own Dockerfile (docker/temporal-worker/Dockerfile)
-# and is NOT declared in this file.
+# (mirrors data-vector.yaml's milvus+attu pairing); the Python
+# `temporal-worker` it once mentioned was removed (Stele TASK-259, 2026-11-29).
 #
 # Tailnet-only: no Traefik route, no public surface. Ports bind to the
 # ovh-files tailnet IP directly (this app is pinned to that one host, unlike

@@ -502,24 +502,18 @@ def test_other_source_types_still_need_a_p1_decision() -> None:
     assert "metadata_decision_id" in str(refused.value)
 
 
-def test_registration_on_the_worker_and_the_go_contract() -> None:
-    """worker_activities() registers the Activity under the name Go calls, and Go's request decodes into it."""
+def test_the_step_table_names_the_activity_and_the_go_contract() -> None:
+    """server.pystep runs the Activity under the name Go calls, and Go's request decodes into it."""
     import dataclasses
 
-    import temporalio.activity
-    import temporalio.converter
+    from server import pystep
 
-    from server.temporal.worker import worker_activities
-
-    names = [temporalio.activity._Definition.must_from_callable(fn).name for fn in worker_activities()]
-    assert names.count("package_chunk_plan_activity") == 1
-    assert "intermediate_chunk_conversation_activity" not in names
+    assert pystep.resolve("package_chunk_plan_activity") is cpa.package_chunk_plan_activity
     # The Go ChunkPlanRequest JSON (omitempty fields left out, plus a field Go may add later) decodes cleanly.
     go_request = {f.name: "x" for f in dataclasses.fields(cpa.ChunkPlanParams)}
     del go_request["rechunk_decision_id"], go_request["previous_plan_ref"]
     go_request["future_field"] = "ignored"
-    converter = temporalio.converter.default().payload_converter
-    (decoded,) = converter.from_payloads(converter.to_payloads([go_request]), [cpa.ChunkPlanParams])
+    decoded = pystep.coerce(cpa.package_chunk_plan_activity, go_request)
     assert decoded.rechunk_decision_id == "" and decoded.metadata_decision_id == "x"
 
 

@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-func TestWorkflowSchedulesOnlyExternalReferencesOnPythonQueue(t *testing.T) {
+func TestWorkflowSchedulesOnlyExternalReferencesOnItsOwnQueue(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	assemble := func(context.Context, Request) (discovery.ScoreRequest, error) { return discovery.ScoreRequest{}, nil }
@@ -34,8 +34,8 @@ func TestWorkflowSchedulesOnlyExternalReferencesOnPythonQueue(t *testing.T) {
 		raw, _ := json.Marshal(in)
 		return in == batch && !strings.Contains(string(raw), "records") && !strings.Contains(string(raw), "text")
 	})).Return(func(ctx context.Context, in discovery.ScoreRequest) (discovery.ScoreReceipt, error) {
-		if activity.GetInfo(ctx).TaskQueue != PythonQueue {
-			t.Fatal("Python queue differs")
+		if activity.GetInfo(ctx).TaskQueue == "evidence-pipeline" {
+			t.Fatal("scoring was scheduled on the retired Python queue")
 		}
 		return receipt, nil
 	}).Once()

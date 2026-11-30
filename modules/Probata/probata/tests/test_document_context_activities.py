@@ -110,22 +110,18 @@ def test_v2_wrapper_forwards_original_generation_without_orchestration(monkeypat
     assert not {"text", "body", "vectors", "chunks", "records"}.intersection(called[0])
 
 
-def test_worker_registers_document_tuple_without_replacing_other_families():
-    """Check the managed worker's actual registry composition; input source AST, output membership, no polling."""
-    import ast
-    from pathlib import Path
+def test_the_go_worker_runs_every_document_stage_and_the_other_families_as_steps():
+    """Check the step table's actual membership; input server.pystep.STEPS, output membership, no child started."""
+    from temporalio import activity
 
-    source = Path(__file__).parents[1] / "server" / "temporal" / "worker.py"
-    tree = ast.parse(source.read_text(encoding="utf-8"))
-    calls = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Worker"
-    ]
-    assert len(calls) == 1
-    registered = next(keyword.value for keyword in calls[0].keywords if keyword.arg == "activities")
-    names = [
-        node.value.id for node in registered.elts if isinstance(node, ast.Starred) and isinstance(node.value, ast.Name)
-    ]
-    assert names.count("DOCUMENT_CONTEXT_ACTIVITIES") == 1
-    assert {"AI_CONTENT_ACTIVITIES", "AI_CONTEXT_ACTIVITIES", "PORTABLE_AI_ACTIVITIES"}.issubset(names)
+    from server import pystep
+    from server.temporal import ai_content_activities, portable_ai_activities
+
+    for group in (
+        activities.DOCUMENT_CONTEXT_ACTIVITIES,
+        ai_content_activities.AI_CONTENT_ACTIVITIES,
+        ai_content_activities.AI_CONTEXT_ACTIVITIES,
+        portable_ai_activities.PORTABLE_AI_ACTIVITIES,
+    ):
+        for item in group:
+            assert activity._Definition.must_from_callable(item).name in pystep.STEPS

@@ -2,8 +2,8 @@
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
-The Go ``extraction_request_workflow`` (modules/engine/extraction/flow/conversation_workflows.go) schedules these on
-this worker's task queue (``evidence-pipeline``), one call per window of up to 200 messages of one normalized
+The Go ``extraction_request_workflow`` (modules/engine/extraction/flow/conversation_workflows.go) schedules these as steps of
+the Go worker (``server/pystep.py``), one call per window of up to 200 messages of one normalized
 generation, then hands the reply to a Go Activity that validates it against the default extractor's schema, grounds it
 in the same messages and stages it under a compare-only ``working.extraction_run`` tagged with the extractor.
 

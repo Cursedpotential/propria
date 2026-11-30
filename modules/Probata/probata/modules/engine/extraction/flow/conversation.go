@@ -44,10 +44,6 @@ const (
 	LangExtractExtractActivity     = "extract_entities_events_langextract_activity"
 	AutoExtractionWorkflowIDPrefix = "auto-extraction:"
 
-	// PythonTaskQueue is where the external extractor Activities are registered
-	// (server/temporal/worker.py).
-	PythonTaskQueue = DefaultProjectionTaskQueue
-
 	// ExternalPageMessages is the window an external extractor reads per Activity call.
 	ExternalPageMessages = 200
 	// MaxExternalMessages bounds one external extractor run over one generation.
@@ -81,9 +77,8 @@ type ExtractorSpec struct {
 	RunExtractors []string `json:"run_extractors"`
 	// Version is the extractor version recorded on the run row.
 	Version string `json:"version"`
-	// Activity and TaskQueue are set for external extractors.
-	Activity  string `json:"-"`
-	TaskQueue string `json:"-"`
+	// Activity is set for external extractors: a Python step of this worker (profferworker/platform_steps.go).
+	Activity string `json:"-"`
 	// RetainedActivity is nonempty only when a portable AI adapter exists.
 	// It does not imply the legacy normalized-message workflow schedules it.
 	RetainedActivity string `json:"retained_activity,omitempty"`
@@ -111,7 +106,7 @@ var Registry = []ExtractorSpec{
 		Description:  "The vendored Semantica pattern extractors (names, organizations, places, dated events). No model call; fast and literal.",
 		Kind:         KindExternal,
 		RunExtractor: "semantica", Version: "1", RunExtractors: []string{"semantica"},
-		Activity: SemanticaExtractActivity, TaskQueue: PythonTaskQueue, CompareOnly: true,
+		Activity: SemanticaExtractActivity, CompareOnly: true,
 		RetainedActivity: RetainedSemanticaActivity,
 	},
 	{
@@ -119,7 +114,7 @@ var Registry = []ExtractorSpec{
 		Description:  "Google LangExtract over kimi-k3 on NVIDIA NIM: few-shot entity and event extraction with source grounding.",
 		Kind:         KindExternal,
 		RunExtractor: "langextract", Version: "1", RunExtractors: []string{"langextract"},
-		Activity: LangExtractExtractActivity, TaskQueue: PythonTaskQueue, CompareOnly: true,
+		Activity: LangExtractExtractActivity, CompareOnly: true,
 	},
 }
 

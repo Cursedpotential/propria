@@ -306,12 +306,10 @@ def test_langextract_activity_fails_non_retryably_on_a_glm_model(tmp_path, monke
     assert error.value.non_retryable
 
 
-def test_the_activities_are_registered_on_the_evidence_pipeline_worker():
-    source = open("server/temporal/worker.py", encoding="utf-8").read()
-    assert (
-        "extract_entities_events_semantica_activity," in source
-        and "extract_entities_events_langextract_activity," in source
-    )
+def test_the_activities_are_steps_of_the_go_worker():
+    from server import pystep
+
+    assert activities.SEMANTICA_ACTIVITY in pystep.STEPS and activities.LANGEXTRACT_ACTIVITY in pystep.STEPS
 
 
 def test_the_python_activity_names_match_the_go_registry():

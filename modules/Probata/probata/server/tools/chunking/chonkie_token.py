@@ -32,7 +32,7 @@ def chunk_chonkie_token(payload: dict[str, Any]) -> dict[str, Any]:
     Side effects: none; returns {spans: [[first, last], ...], stats} as inclusive message indexes, and writes nothing.
     Cuts at a fixed size and ignores sentence and line edges, so a message can be split mid-line before the message-boundary snap.
     Pick it as the plain baseline; it is the cheapest and the least meaningful split.
-    The default for chat threads is the Neural distilbert chunker, which only the temporal-worker can run (it needs a
+    The default for chat threads is the Neural distilbert chunker, which only the proffer-worker image can run (it needs a
     transformer model); this model-free tool is the selectable alternative.
     """
     return run_chunker(payload, "token_1000")

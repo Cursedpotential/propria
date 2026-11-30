@@ -25,7 +25,7 @@ func TestRegisterConversationExtractionInstallsFourWorkflowsAndEveryActivityOnce
 	if strings.Join(recorder.names, ",") != strings.Join(want, ",") {
 		t.Fatalf("activities = %v", recorder.names)
 	}
-	// The external extractors are Python Activities on the evidence-pipeline queue.
+	// The external extractors are Python steps of this worker (platform_steps.go).
 	for _, name := range recorder.names {
 		if name == flow.SemanticaExtractActivity || name == flow.LangExtractExtractActivity {
 			t.Fatalf("%s belongs to the Python worker's queue, not the proffer worker", name)

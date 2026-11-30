@@ -717,8 +717,9 @@ def test_temporal_names_shared_go_fields_and_permanent_errors(scope, monkeypatch
     with pytest.raises(ApplicationError) as error:
         activities.ai_prepare_content_activity(params)
     assert error.value.type == "AIContentInvalid" and error.value.non_retryable
-    worker = Path(__file__).parents[1] / "server/temporal/worker.py"
-    assert "*AI_CONTENT_ACTIVITIES" in worker.read_text(encoding="utf-8")
+    from server import pystep
+
+    assert all(name in pystep.STEPS for name in expected)
 
 
 def test_temporal_prepare_entrypoint_decodes_native_wire_and_legacy_defaults(scope, monkeypatch):

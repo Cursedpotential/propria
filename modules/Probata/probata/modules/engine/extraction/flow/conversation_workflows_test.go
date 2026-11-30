@@ -222,8 +222,8 @@ func TestRequestWorkflowRunsEveryChosenExtractorOnEveryRun(t *testing.T) {
 	if log.count(ProposeRulesActivity) != 2 || log.count(SemanticaExtractActivity) != 2 || log.count(StageExternalPageActivity) != 2 {
 		t.Fatalf("activity starts = %v", log.starts)
 	}
-	if log.queues[SemanticaExtractActivity] != PythonTaskQueue {
-		t.Fatalf("semantica ran on %q, want %q", log.queues[SemanticaExtractActivity], PythonTaskQueue)
+	if log.queues[SemanticaExtractActivity] == "evidence-pipeline" {
+		t.Fatalf("semantica was scheduled on the retired Python queue %q", log.queues[SemanticaExtractActivity])
 	}
 }
 
@@ -451,8 +451,8 @@ func TestExtractorRegistryNormalizesASelection(t *testing.T) {
 		if !found {
 			t.Errorf("%s: RunExtractors %v must include the extractor new runs are written with (%s)", spec.ID, spec.RunExtractors, spec.RunExtractor)
 		}
-		if spec.Kind == KindExternal && (spec.Activity == "" || spec.TaskQueue == "" || !spec.CompareOnly) {
-			t.Errorf("%s is external without an Activity, a queue or compare-only", spec.ID)
+		if spec.Kind == KindExternal && (spec.Activity == "" || !spec.CompareOnly) {
+			t.Errorf("%s is external without an Activity or compare-only", spec.ID)
 		}
 	}
 	if defaults != 1 {

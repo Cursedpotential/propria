@@ -1,6 +1,6 @@
 # Byline: Claude Code · Sonnet · 2026-10-02
-# The HTML text-extraction libraries the temporal-worker runs as Activities
-# (server/tools/extractors/html_text/, server/temporal/html_tool_activities.py).
+# The HTML text-extraction libraries of the registry tools
+# (server/tools/extractors/html_text/).
 # Every pin is exact so an Activity result is always tied to one library version.
 # beautifulsoup4 and lxml are already pinned in requirements.txt.
 #

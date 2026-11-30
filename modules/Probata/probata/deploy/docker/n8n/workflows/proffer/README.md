@@ -253,9 +253,8 @@ either) — Decide/Preview go through the Temporal server as a real
 Signal/Query against the workflow's own durable history, not any in-process
 state shared between them.
 
-The existing Python worker continues polling `evidence-pipeline` unchanged.
-The Go Proffer worker rejects that queue name at startup: disjoint partial workers
-must not compete for Activity tasks on one queue.
+There is no Python Temporal worker and no `evidence-pipeline` queue any more: the Go worker
+runs the Python as step children (Stele TASK-259, 2026-11-29).
 
 Shared starter/worker environment:
 
@@ -263,7 +262,7 @@ Shared starter/worker environment:
 |---|---|
 | `TEMPORAL_HOST_PORT` | Temporal frontend address |
 | `TEMPORAL_NAMESPACE` | Temporal namespace |
-| `TEMPORAL_TASK_QUEUE` | dedicated Proffer task queue shared by the complete worker and starter; never `evidence-pipeline` |
+| `TEMPORAL_TASK_QUEUE` | dedicated Proffer task queue shared by the complete worker and starter |
 | `N8N_PROFFER_BASE_URL` | n8n webhook base (worker only) |
 | `N8N_PROFFER_AUTH_HEADER` / `N8N_PROFFER_AUTH_VALUE` | header the worker sends on every call to the n8n webhooks — must match the `headerAuth` credential on the select/execute Webhook nodes (worker only) |
 | `N8N_FLOW_BINDINGS_FILE` | optional absolute, read-only mounted JSON registry for extra flows invoked through `run_n8n_flow_activity`; an explicitly configured missing or invalid file stops worker startup |

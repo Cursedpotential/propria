@@ -2,8 +2,10 @@
 
 This image is the sole Temporal worker for `proffer.ProfferWorkflow`. It
 registers the workflow and all 23 canonical Activity names on one dedicated
-task queue. It must never use the existing `evidence-pipeline` queue and does
-not replace or modify the existing Python Temporal worker.
+task queue. It also runs the Python steps of the platform (package processing,
+context, document and portable AI, extractors, timeline projection) as
+memory-capped child processes; there is no Python Temporal worker and no
+`evidence-pipeline` queue (Stele TASK-259, 2026-11-29).
 
 The two parser stages call authenticated n8n mini-workflows. Every other stage
 uses the PostgreSQL, immutable-object, observation, hashing, raw-generation,

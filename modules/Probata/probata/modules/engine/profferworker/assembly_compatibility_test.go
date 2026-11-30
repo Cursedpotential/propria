@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/activities"
 	"github.com/Cursedpotential/probata/engine/agent"
+	"github.com/Cursedpotential/probata/engine/contextgraphflow"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/humancontext"
@@ -110,11 +111,6 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		}
 		seen[key] = true
 	}
-	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity"} {
-		if seen["activity:"+name] {
-			t.Fatalf("Python activity registered on Go queue: %s", name)
-		}
-	}
 	var expected []assemblyRegistration
 	data, err := os.ReadFile("testdata/assembly_registry_names.json")
 	if err != nil {
@@ -192,6 +188,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	for _, step := range allSteps() {
 		expected = append(expected, assemblyRegistration{Kind: "activity", Name: step.Name})
 	}
+	// The two Activities that send their Temporal identity to the step behind them (platform_steps.go, Stele TASK-259).
+	expected = append(expected, assemblyRegistration{Kind: "activity", Name: humancontext.ChunkActivity},
+		assemblyRegistration{Kind: "activity", Name: contextgraphflow.PrepareActivityName})
 	// The repair tools as Activities (task steps, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, tool := range repairsteps.Tools {
 		expected = append(expected, assemblyRegistration{Kind: "activity", Name: tool.ID})

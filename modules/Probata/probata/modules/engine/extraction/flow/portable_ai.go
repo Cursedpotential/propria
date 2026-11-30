@@ -169,7 +169,7 @@ func PortableAIContextWorkflow(ctx workflow.Context, in PortableAIInput) (Progre
 				continue
 			}
 			progress.line(selection.SelectionID, stage, StepRunning, "", nil)
-			options := workflow.ActivityOptions{TaskQueue: PythonTaskQueue, ActivityID: id, StartToCloseTimeout: 10 * time.Minute, ScheduleToCloseTimeout: 35 * time.Minute, HeartbeatTimeout: time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 3}}
+			options := workflow.ActivityOptions{ActivityID: id, StartToCloseTimeout: 10 * time.Minute, ScheduleToCloseTimeout: 35 * time.Minute, HeartbeatTimeout: time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 3}}
 			var out PortableAIReceipt
 			err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, options), name, req).Get(ctx, &out)
 			if temporal.IsCanceledError(err) {

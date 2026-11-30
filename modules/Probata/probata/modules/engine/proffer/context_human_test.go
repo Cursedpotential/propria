@@ -60,9 +60,6 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 					if req.ContractVersion != humancontext.Contract || req.WorkflowID == "" || req.Source != want || req.ManifestRef != previous {
 						t.Error("human stage lost actual registration, attribution or predecessor pin")
 					}
-					if spec.stage == "chunked" && activity.GetInfo(_ctx).TaskQueue != ContextChunksTaskQueue {
-						t.Error("native chunk planner did not use the existing Python queue")
-					}
 					previous = "file:///synthetic/" + spec.stage + ".json"
 					result := humancontext.Result{ContractVersion: humancontext.Contract, Stage: spec.stage, Status: "complete", ManifestRef: previous, ReceiptRef: spec.stage + "-receipt", Records: 3}
 					if spec.stage != "framed" {

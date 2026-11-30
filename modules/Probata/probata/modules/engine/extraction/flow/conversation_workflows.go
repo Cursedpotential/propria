@@ -288,7 +288,6 @@ func firstNonEmpty(values ...string) string {
 
 func externalActivityOptions(ctx workflow.Context, spec ExtractorSpec) workflow.Context {
 	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue:              spec.TaskQueue,
 		ScheduleToStartTimeout: 10 * time.Minute,
 		StartToCloseTimeout:    45 * time.Minute,
 		HeartbeatTimeout:       10 * time.Minute,
@@ -297,7 +296,7 @@ func externalActivityOptions(ctx workflow.Context, spec ExtractorSpec) workflow.
 }
 
 // ExternalExtractionWorkflow runs one external extractor over one run, a window of messages at a time.
-// Each window is one external Activity call (Python, evidence-pipeline queue) followed by one Go Activity
+// Each window is one external Activity call (a Python step of this worker) followed by one Go Activity
 // that validates the reply against the default extractor's schema, grounds it in the window's own
 // messages and stages it under a compare-only working.extraction_run tagged with the extractor.
 func ExternalExtractionWorkflow(ctx workflow.Context, in ExternalRunInput) (result Progress, resultErr error) {

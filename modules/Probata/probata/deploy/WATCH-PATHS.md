@@ -19,7 +19,6 @@ Coolify matches watch paths against **repository-root paths**, so every pattern 
 modules/Probata/probata/modules/engine/**
 modules/Probata/probata/modules/forks/sbv/**
 modules/Probata/probata/deploy/docker/proffer-worker/**
-modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt
 modules/Probata/probata/deploy/proffer-worker.yaml
 modules/Probata/probata/server/**
 modules/Probata/probata/scripts/**

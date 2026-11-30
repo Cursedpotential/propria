@@ -27,7 +27,7 @@ extractors/                extract_text, docling_extract (capability extract.tex
                             selectolax; per-file-type default = the `primary` rank in _ranks.py)
 chunking/                  chonkie_{token,fast,sentence,recursive} (capability chunk.message_spans: one tool
                             per model-free Chonkie chunker; the neural ones need a transformer model, so
-                            only the temporal-worker runs them)
+                            only the Go worker runs them as steps)
 repair/                    tools.py (repair.*) + json_repair_text.py (repair.json-repair, capability repair.json)
 visualizers/               geo_map (capability viz.geo_map) + vendored Leaflet assets
 converters/                pandoc_convert (convert.pandoc, capability convert.document: any format pandoc reads to any it

@@ -32,7 +32,7 @@ def chunk_chonkie_fast(payload: dict[str, Any]) -> dict[str, Any]:
     Side effects: none; returns {spans: [[first, last], ...], stats} as inclusive message indexes, and writes nothing.
     Very fast and lands on message boundaries because the delimiter is the newline.
     Pick it for very large threads when speed matters more than semantic splits.
-    The default for chat threads is the Neural distilbert chunker, which only the temporal-worker can run (it needs a
+    The default for chat threads is the Neural distilbert chunker, which only the proffer-worker image can run (it needs a
     transformer model); this model-free tool is the selectable alternative.
     """
     return run_chunker(payload, "fast_1000")

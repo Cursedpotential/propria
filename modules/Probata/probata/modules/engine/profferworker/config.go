@@ -18,8 +18,6 @@ import (
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 )
 
-const legacyEvidenceTaskQueue = "evidence-pipeline"
-
 // defaultDeriveScratchDir matches the volume the deployed worker already
 // mounts; DERIVE_SCRATCH_DIR overrides it.
 const defaultDeriveScratchDir = "/data/proffer/derive-scratch"
@@ -215,9 +213,6 @@ func LoadConfig() (Config, error) {
 	}
 	if cfg.N8NFlowBindingsFile != "" && !absoluteRuntimePath(cfg.N8NFlowBindingsFile) {
 		problems = append(problems, "N8N_FLOW_BINDINGS_FILE must be an absolute path when configured")
-	}
-	if cfg.TemporalTaskQueue == legacyEvidenceTaskQueue {
-		problems = append(problems, "TEMPORAL_TASK_QUEUE must be dedicated to universal import and cannot be evidence-pipeline")
 	}
 	if timeout, err := optionalDuration("SELECT_PARSER_HTTP_TIMEOUT", cfg.SelectHTTPTimeout); err != nil {
 		problems = append(problems, err.Error())

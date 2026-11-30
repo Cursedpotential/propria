@@ -10,8 +10,7 @@ Coolify application contract:
 - Dockerfile: `/docker/proffer-starter/Dockerfile`
 - Tailnet-only port: `100.91.190.107:8091`
 - Health: `GET /healthz`
-- Task queue: the same dedicated queue as the all-23 Go worker; never
-  `evidence-pipeline`
+- Task queue: the same dedicated queue as the all-23 Go worker
 - Persistent storage: none
 - External network: `coolify`
 - Watch paths: `engine/**`, `docker/proffer-starter/**`, and

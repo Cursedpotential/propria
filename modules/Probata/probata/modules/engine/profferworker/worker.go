@@ -473,9 +473,6 @@ func Run(ctx context.Context, cfg Config) error {
 	if stringsTrim(cfg.TemporalTaskQueue) == "" {
 		return errors.New("proffer worker: TEMPORAL_TASK_QUEUE is required")
 	}
-	if cfg.TemporalTaskQueue == legacyEvidenceTaskQueue {
-		return errors.New("proffer worker: refusing legacy evidence-pipeline task queue")
-	}
 	if err := validateSharedPaths(cfg); err != nil {
 		return err
 	}

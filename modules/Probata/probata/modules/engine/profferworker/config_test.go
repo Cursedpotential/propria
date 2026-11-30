@@ -120,15 +120,6 @@ func TestLoadConfigBootsWithoutTheToolGatewayTokenOrN8N(t *testing.T) {
 	}
 }
 
-func TestLoadConfigRejectsLegacyEvidenceQueue(t *testing.T) {
-	setWorkerEnvironment(t)
-	t.Setenv("TEMPORAL_TASK_QUEUE", legacyEvidenceTaskQueue)
-	_, err := LoadConfig()
-	if err == nil || !strings.Contains(err.Error(), legacyEvidenceTaskQueue) {
-		t.Fatalf("LoadConfig() error = %v, want legacy queue rejection", err)
-	}
-}
-
 func TestLoadConfigNeverEchoesSecrets(t *testing.T) {
 	setWorkerEnvironment(t)
 	t.Setenv("TEMPORAL_HOST_PORT", "")

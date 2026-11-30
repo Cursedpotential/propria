@@ -252,7 +252,7 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	dockerfile := string(raw)
-	for _, required := range []string{"FROM golang:1.26-bookworm AS builder", "FROM python:3.12-slim-bookworm", "/usr/bin/python3 -m venv --copies", "--only-binary=:all: --no-deps", "USER 10001:10001", "--check-runtime", "-m 0700 /data/proffer/library-validation", "ENTRYPOINT [\"supervisord\", \"-n\", \"-c\", \"/etc/platform-worker/supervisord.conf\"]"} {
+	for _, required := range []string{"FROM golang:1.26-bookworm AS builder", "FROM python:3.12-slim-bookworm", "/usr/bin/python3 -m venv --copies", "--only-binary=:all: --no-deps", "USER 10001:10001", "--check-runtime", "-m 0700 /data/proffer/library-validation", "ENTRYPOINT [\"/usr/local/bin/proffer-worker\"]"} {
 		if !strings.Contains(dockerfile, required) {
 			t.Fatalf("missing existing-worker runtime step %s", required)
 		}
@@ -262,14 +262,10 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 			t.Fatalf("runtime path not baked: %s", key)
 		}
 	}
-	// The platform worker (2026-11-05, Claude Code · Opus 5.5): supervisord runs this Go worker and the Python
-	// platform worker in the one image; the Go program must still be the built proffer-worker binary.
-	supervisor, err := os.ReadFile("../../../deploy/docker/proffer-worker/supervisord.conf")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(supervisor), "[program:proffer-go]\ncommand=/usr/local/bin/proffer-worker\n") || !strings.Contains(string(supervisor), "[program:platform-python]") {
-		t.Fatal("platform worker supervisor no longer runs the Go worker and the Python worker")
+	// One engine (owner 2026-11-16; Stele TASK-259): the image has no Python Temporal worker and no supervisord; the Go
+	// worker is the entrypoint and runs the Python as step children.
+	if strings.Contains(dockerfile, "supervisor") || strings.Contains(dockerfile, "server.temporal.worker") {
+		t.Fatal("the image still carries a Python Temporal worker or its supervisor")
 	}
 	if strings.Count(dockerfile, "\nFROM ") != 2 || strings.Contains(dockerfile, "PROFFER_WORKER_IMAGE") {
 		t.Fatal("independent worker image introduced")

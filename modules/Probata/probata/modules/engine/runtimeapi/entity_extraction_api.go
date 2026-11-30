@@ -688,7 +688,7 @@ func (h *EntityExtractionHTTPHandler) commit(w http.ResponseWriter, r *http.Requ
 	request := flow.CommitRequest{
 		CommitID: flow.DeterministicID("commit", run.PreviewHandle, report.Digest, key),
 		Run:      run, Actor: actor, Digest: report.Digest, RequestedAt: h.clock().UTC(),
-		CollectionSlug: flow.DefaultCollectionSlug, ProjectionTaskQueue: flow.DefaultProjectionTaskQueue,
+		CollectionSlug: flow.DefaultCollectionSlug,
 	}
 	started, err := h.workflows.StartCommit(r.Context(), request)
 	if err != nil {

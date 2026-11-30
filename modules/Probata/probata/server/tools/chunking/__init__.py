@@ -9,6 +9,6 @@ and the pipeline cut a thread identically.
 Registered here: the model-free Chonkie chunkers (token, fast, sentence, recursive), because the tool-runtime image can
 run them (chonkie + chonkie-core, no model). NOT registered: ``neural_distilbert`` (the pipeline default) and
 ``neural_modernbert``. They load a transformer model (torch, transformers and the model weights), which the tool-runtime
-image deliberately does not carry (tests/test_tool_runtime_deploy.py forbids it); they run in the temporal-worker as the
+image deliberately does not carry (tests/test_tool_runtime_deploy.py forbids it); they run in the proffer-worker as the
 chunk Activities. Registering them here would list tools the runtime cannot run.
 """

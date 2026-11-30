@@ -68,8 +68,8 @@ func validateBatchResult(b BatchRef, r BatchResult, workflowID, runID string) er
 // ContextGraphWorkflow prepares, projects and independently verifies complete retained AI graphs.
 // Input is the exact existing AI binding/predecessor refs, managed scope and explicit
 // expected counts; output is reference-only manifest/checkpoints/counts. Effects
-// schedule Python preparation on evidence-pipeline and atomic Go project/readback
-// Activities on this workflow's existing task queue. Pick downstream of existing
+// schedule the Python preparation step (a capped child of this worker, profferworker/platform_steps.go) and atomic
+// Go project/readback Activities on this workflow's existing task queue. Pick downstream of existing
 // extraction; this standalone orchestrator never alters Proffer ingestion or runs a model.
 func ContextGraphWorkflow(ctx workflow.Context, request Request) (Result, error) {
 	if e := validateRequest(request); e != nil {
@@ -80,7 +80,7 @@ func ContextGraphWorkflow(ctx workflow.Context, request Request) (Result, error)
 		return Result{}, errors.New("existing Go worker task queue required")
 	}
 	retries := &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumInterval: 30 * time.Second, MaximumAttempts: 4}
-	prepareCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: PythonTaskQueue, StartToCloseTimeout: 20 * time.Minute, ScheduleToCloseTimeout: 90 * time.Minute, HeartbeatTimeout: time.Minute, RetryPolicy: retries})
+	prepareCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 20 * time.Minute, ScheduleToCloseTimeout: 90 * time.Minute, HeartbeatTimeout: time.Minute, RetryPolicy: retries})
 	var prepared PreparationResult
 	if e := workflow.ExecuteActivity(prepareCtx, PrepareActivityName, request).Get(ctx, &prepared); e != nil {
 		return Result{}, e

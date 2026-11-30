@@ -5,7 +5,8 @@ Database URL
 Credential resolution order (D-122, 2026-09-01 — Coolify env carries no secret
 values; rotation must never require a rebuild or redeploy):
 
-1. ``PLATFORM_DB_URL`` — explicit connection string (tests / local only).
+1. ``PLATFORM_DB_URL`` — explicit connection string (tests / local only), else the file ``PLATFORM_DB_URL_FILE``
+   names (the mounted platform secret the Go worker hands to its Python steps under this step-only name, so no other service changes its login; CR/LF stripped, scheme set for psycopg 3).
 2. **Infisical dynamic credentials** — when ``INFISICAL_HOST``,
    ``INFISICAL_CLIENT_ID``, ``INFISICAL_CLIENT_SECRET`` and
    ``INFISICAL_PROJECT_SLUG`` are set, a short-lived PostgreSQL role is leased
@@ -85,6 +86,15 @@ def build_db_url() -> str:
     platform_url = getenv("PLATFORM_DB_URL")
     if platform_url:
         return platform_url
+    secret_file = getenv("PLATFORM_DB_URL_FILE", "").strip()
+    if secret_file:
+        with open(secret_file, encoding="utf-8") as handle:
+            url = handle.read().replace("\r", "").replace("\n", "").strip()
+        for scheme in ("postgresql://", "postgres://"):
+            if url.startswith(scheme):
+                url = "postgresql+psycopg://" + url[len(scheme) :]
+                break
+        return url
 
     driver = getenv("DB_DRIVER", "postgresql+psycopg")
     host = getenv("DB_HOST", "localhost")

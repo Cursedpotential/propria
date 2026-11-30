@@ -3,14 +3,13 @@ package contextgraphflow
 
 import "github.com/Cursedpotential/probata/engine/surrealsink"
 
-// Names bind the standalone graph workflow to the existing Go and Python workers.
+// Names bind the standalone graph workflow to its Activities, all served by the one Go worker.
 const (
 	WorkflowName         = "context_graph_workflow"
 	PrepareActivityName  = "ai_prepare_context_graph_activity"
 	ProjectActivityName  = "project_context_graph_activity"
 	VerifyActivityName   = "verify_context_graph_activity"
 	TraverseActivityName = "traverse_context_graph_activity"
-	PythonTaskQueue      = "evidence-pipeline"
 )
 
 // Request carries exact existing AI admission pins and retained predecessor references.

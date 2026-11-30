@@ -23,11 +23,13 @@ import (
 )
 
 // allSteps is the one table of child-process steps this worker registers as Activities of their own, looked up by
-// name: package processing, container placement and workspace preparation, all Python.
+// name: package processing, container placement, workspace preparation and the former Python platform worker's
+// Activities (platform_steps.go), all Python.
 // A Node tool or a binary is one more entry with its Command
 // (steprunner.Step). They share one runner, so one memory budget covers them all.
 func allSteps() []steprunner.Step {
 	steps := append(append([]steprunner.Step{}, packageprocess.PythonSteps...), superindex.ContainerPlacementPythonSteps...)
+	steps = append(steps, platformSteps()...)
 	return append(steps, steprunner.Step{
 		Name: superindex.WorkspaceActivityName, MemoryMB: 512, MaxParallel: 2,
 		Env: []steprunner.EnvBinding{
@@ -76,7 +78,7 @@ func registerRepairTools(registrar steprunner.Registrar, gateway *toolgateway.Ga
 // internalSteps are the steps a Go Activity of this worker calls through the shared runner (Runner.Run); the Go
 // Activity keeps its own name, validation and error classes, so these are never registered under their own names.
 func internalSteps() []steprunner.Step {
-	return append([]steprunner.Step{}, studioproposal.Steps...)
+	return append(append([]steprunner.Step{}, studioproposal.Steps...), platformInternalSteps()...)
 }
 
 // studioProposalActivities wires the Container Studio approval Activities to the shared runner (S4 option B: no
@@ -133,6 +135,7 @@ func registerSteps(registrar steprunner.Registrar) {
 		names = append(names, s.Name)
 	}
 	steprunner.Register(registrar, runner, names, reason)
+	registerIdentitySteps(registrar)
 }
 
 // setupRetryDelays is how long prepareStepSetups waits between failed attempts (the last one repeats).

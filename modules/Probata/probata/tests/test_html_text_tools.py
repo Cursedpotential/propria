@@ -1,9 +1,9 @@
 # Byline: Claude Code · Sonnet · 2026-10-02
-"""The html_text registry tools and their Temporal Activities.
+"""The html_text registry tools.
 
 Registry/declaration checks need no HTML library. The extraction checks run the
 real library on a small HTML file and skip when that library is not installed
-in this interpreter (the temporal-worker image installs all of them; the pins are
+in this interpreter (the proffer-worker image installs all of them; the pins are
 in requirements-html-tools.txt).
 """
 
@@ -14,7 +14,6 @@ import re
 
 import pytest
 
-from server.temporal import html_tool_activities as activities
 from server.tools.extractors.html_text._common import HTML_FORMATS
 from server.tools.registry import load_builtin_tools, registry
 
@@ -33,12 +32,13 @@ LIBRARY_OF = {
     "lxml": "lxml",
     "selectolax": "selectolax",
 }
+HTML_TOOL_IDS = tuple(LIBRARY_OF)
 
 
 def test_every_html_tool_is_registered_with_formats_and_a_primary_somewhere():
     load_builtin_tools()
     tools = {t.id: t for t in registry.all() if t.capability == "extract.html_text"}
-    assert set(tools) == {f"html.{name}" for name in activities.HTML_TOOL_IDS}
+    assert set(tools) == {f"html.{name}" for name in HTML_TOOL_IDS}
     primaries = {fmt: [] for fmt in HTML_FORMATS}
     for tool in tools.values():
         assert tool.formats == HTML_FORMATS
@@ -55,13 +55,7 @@ def test_every_html_tool_is_registered_with_formats_and_a_primary_somewhere():
         assert len(ids) == 1, f"{fmt} must have exactly one primary tool, has {ids}"
 
 
-def test_one_activity_per_tool_with_its_own_name():
-    names = [a.__temporal_activity_definition.name for a in activities.HTML_TOOL_ACTIVITIES]
-    assert names == [f"extract_html_{tool}_activity" for tool in activities.HTML_TOOL_IDS]
-    assert len(set(names)) == len(names) == 7
-
-
-@pytest.mark.parametrize("tool", activities.HTML_TOOL_IDS)
+@pytest.mark.parametrize("tool", HTML_TOOL_IDS)
 def test_tool_extracts_text_keeps_emoji_and_drops_script_style(tool, tmp_path):
     if importlib.util.find_spec(LIBRARY_OF[tool]) is None:
         pytest.skip(f"{LIBRARY_OF[tool]} not installed in this interpreter")

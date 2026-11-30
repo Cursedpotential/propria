@@ -16,7 +16,6 @@ const (
 	ScoreActivity    = "score_discovery_batch_activity"
 	PersistActivity  = "persist_discovery_result_activity"
 	FailActivity     = "fail_discovery_run_activity"
-	PythonQueue      = "evidence-pipeline"
 )
 
 // Request carries only scope and durable revision IDs for one finite initial/rescore execution.
@@ -40,7 +39,7 @@ func Workflow(ctx workflow.Context, in Request) (discovery.Completion, error) {
 	if e := workflow.ExecuteActivity(goctx, AssembleActivity, in).Get(ctx, &batch); e != nil {
 		return fail("assembly", e)
 	}
-	pyctx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: PythonQueue, StartToCloseTimeout: 5 * time.Minute, ScheduleToCloseTimeout: 20 * time.Minute, RetryPolicy: retry, WaitForCancellation: true})
+	pyctx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Minute, ScheduleToCloseTimeout: 20 * time.Minute, RetryPolicy: retry, WaitForCancellation: true})
 	var result discovery.ScoreReceipt
 	if e := workflow.ExecuteActivity(pyctx, ScoreActivity, batch).Get(ctx, &result); e != nil {
 		return fail("scoring", e)

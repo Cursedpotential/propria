@@ -32,7 +32,7 @@ def chunk_chonkie_recursive(payload: dict[str, Any]) -> dict[str, Any]:
     Side effects: none; returns {spans: [[first, last], ...], stats} as inclusive message indexes, and writes nothing.
     Prefers paragraph and line breaks over mid-line cuts.
     Pick it when threads contain multi-line messages.
-    The default for chat threads is the Neural distilbert chunker, which only the temporal-worker can run (it needs a
+    The default for chat threads is the Neural distilbert chunker, which only the proffer-worker image can run (it needs a
     transformer model); this model-free tool is the selectable alternative.
     """
     return run_chunker(payload, "recursive_1000")

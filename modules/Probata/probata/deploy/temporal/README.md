@@ -19,12 +19,8 @@ and P3 (observability).
 - **`temporal-ui`** (`compose.temporal.yaml`) — `temporalio/ui:2.31`. Web UI
   for browsing workflow history, tailnet-only, published on `8233` (not
   `8080` — `coolify-proxy` owns host port 8080 on every node).
-- **`temporal-worker`** (`../../docker/temporal-worker/Dockerfile`) — the
-  Python worker process. Carries the full `server/` dependency stack (agno,
-  sqlalchemy, chonkie, temporalio) because Activities call
-  the existing pipeline code (custody, store, knowledge ingest) directly.
-  Joins task queue `evidence-pipeline`. This is its **own** Coolify app, per
-  separate-everything-separable — it is not declared in `compose.temporal.yaml`.
+- **`temporal-worker`** — removed (Stele TASK-259, 2026-11-29). The Python Temporal worker on
+  `evidence-pipeline` is gone; the Go `proffer-worker` runs the Python as step children.
 
 ## Coolify deployment — three apps
 
@@ -38,18 +34,7 @@ and P3 (observability).
 2. **`temporal-ui`** — same compose file, service `temporal-ui`. No secrets
    of its own; it only talks to `temporal-server:7233` over the shared
    `probata` docker network.
-3. **`temporal-worker`** — Coolify "Dockerfile" app, build context repo
-   root, dockerfile `docker/temporal-worker/Dockerfile`. Watch paths:
-   `docker/temporal-worker/**`, `server/**`, `scripts/**`, `sql/**`,
-   `requirements.txt`.
-   - Env: everything `agentos-api` already gets in `deploy/exec.yaml`
-     (`DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASS`/`DB_DATABASE`,
-     `PORTKEY_BASE_URL`/`PORTKEY_PROVIDER`/`PORTKEY_API_KEY`/etc. — see
-     `deploy/exec.yaml` and `deploy/workbench.yaml` for the exact names in
-     use), **plus**:
-     - `TEMPORAL_ADDRESS` — defaults to `temporal-server:7233` (resolves
-       over the shared `probata` network; only override if the worker ever
-       runs off-box).
+3. **`temporal-worker`** — removed (Stele TASK-259, 2026-11-29); see above.
 
 Host prep before first deploy of any of the three apps:
 

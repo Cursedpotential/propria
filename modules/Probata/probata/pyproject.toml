@@ -106,7 +106,7 @@ document-ai = ["docling>=2.119,<3"]
 # also pinned in base because the production ingest path executes it.
 chunking = ["chonkie[semantic,code,table]==1.7.0"]
 # Chonkie's NeuralChunker for E1's AI-chat chunking (owner 2026-11-15 16:50; package_chunk_plan_activity). The pins
-# are deploy/docker/temporal-worker/requirements-chunking.txt's, the lockfile of record for this stack, which the
+# are deploy/docker/proffer-worker/requirements-chunking.txt's, the lockfile of record for this stack, which the
 # platform worker image installs with PyTorch's CPU index (torch 2.14.1+cpu there). Change both together.
 # Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6)
 neural = [
@@ -139,7 +139,7 @@ claude-code = ["claude-agent-sdk"]
 # dispatches to it yet; see docs/plans/TEMPORAL-INTEGRATION-PLAN-2026-08-23.md
 # and D-067). Deliberately NOT a base dependency and deliberately absent from
 # requirements.txt: the production image is unchanged until the P1 seam flips.
-# The temporal-worker Coolify app installs this extra on top of the same
+# The proffer-worker image installs this extra on top of the same
 # server/ dependency stack.
 temporal = ["temporalio>=1.7,<2"]
 # The knowledge-step framework bake (server/temporal/knowledge_harness/BAKE.md):
@@ -251,7 +251,7 @@ norecursedirs = ["docs", ".venv*", "server/tools", "server/vendored", "modules/e
 asyncio_mode = "auto"
 addopts = "-m 'not integration' -p server.observability.pytest_reporter"
 markers = [
-  "integration: tests that require live services (Postgres/Neo4j/R2); not run by default",
+  "integration: tests that require live services (Postgres/R2); not run by default",
   "local_samples: privacy-safe tests against an owner-supplied local corpus",
 ]
 

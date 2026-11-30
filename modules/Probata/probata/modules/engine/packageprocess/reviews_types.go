@@ -56,7 +56,7 @@ const (
 	// ReviewReminderActivityName (Go) records the 24-hour reminder of what is still waiting.
 	ReviewReminderActivityName = "package_review_reminder_activity"
 	// ChunkPlanActivityName (a Python step on the Go worker) segments and neurally chunks one verified generation (S3a/S3b).
-	// Served by server/temporal/package_chunk_plan_activities.py, registered in PY/worker.py (E1 S6, 2026-11-16). It
+	// Served by server/temporal/package_chunk_plan_activities.py, run by the Go worker as a step (E1 S6, 2026-11-16). It
 	// answers ChunkPlan plus applied_corrections and refused_corrections, which this struct does not read yet.
 	ChunkPlanActivityName = "package_chunk_plan_activity"
 	// BrainDocumentsActivityName, HeldCandidatesActivityName and CommitCandidatesActivityName are S3c, S4 and S5.

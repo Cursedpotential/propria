@@ -1,10 +1,12 @@
-"""Prepare real source-cited AI graph batches as one independent Temporal Activity.
+"""Prepare real source-cited AI graph batches as one Python step of the Go worker.
 
 Inputs are existing source/generation/case pins and retained predecessor references;
 outputs contain only batch/manifest references, hashes, counts and actual Temporal
 identity. Effects are read-only source queries and private derived graph files.
 Pick for the Go graph projection workflow; no Python workflow is introduced.
-Byline: Codex · GPT-6 · 2026-10-07.
+The Go Activity ``ai_prepare_context_graph_activity`` (profferworker/platform_steps.go) runs this as a capped
+child (server/pystep.py) and sends its real workflow and run identity in the request's ``temporal`` object.
+Byline: Codex · GPT-6 · 2026-10-07; Claude Code · Sonnet 5.5 · 2026-11-29 (the Python Temporal worker was deleted).
 """
 
 from __future__ import annotations
@@ -12,12 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from temporalio import activity
 from temporalio.exceptions import ApplicationError, CancelledError
 
 from server.temporal.ai_content_activities import _heartbeats
@@ -49,8 +50,7 @@ class GraphPrepareParams:
     expected_conversations: int = 0
 
 
-@activity.defn(name="ai_prepare_context_graph_activity")
-def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, Any]:
+def ai_prepare_context_graph_step(request: dict[str, Any]) -> dict[str, Any]:
     """Prepare every real retained AI turn and complete work for downstream graph projection.
 
     Inputs are source/generation/verification pins and full predecessor references.
@@ -61,6 +61,14 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
     """
     from server.analysis import ai_content, ai_context_graph
 
+    request = dict(request)
+    identity = request.pop("temporal", None)
+    if not isinstance(identity, dict) or not identity.get("workflow_id") or not identity.get("workflow_run_id"):
+        raise ApplicationError(
+            "the Go Activity must send the workflow and run identity", type="ContextGraphInvalid", non_retryable=True
+        )
+    names = {f.name for f in fields(GraphPrepareParams)}
+    params = GraphPrepareParams(**{key: value for key, value in request.items() if key in names})
     try:
         bindings = {
             "matter_id": "ANALYSIS_GRAPH_MATTER_ID",
@@ -111,7 +119,6 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
                 }
                 for item in manifest["batches"]
             ]
-            info = activity.info()
             if params.source_pins:
                 first = Path(unquote(urlsplit(batches[0]["bundle_ref"]).path))
                 if (
@@ -130,8 +137,8 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
                 **ai_content.pins(asdict(params)),
                 **receipt,
                 "batch_refs": batches,
-                "temporal_workflow_id": info.workflow_id,
-                "temporal_run_id": info.workflow_run_id,
+                "temporal_workflow_id": identity["workflow_id"],
+                "temporal_run_id": identity["workflow_run_id"],
             }
             if len(json.dumps(result).encode()) > 256 * 1024:
                 raise ai_content.ContentInvalid("graph reference-only Activity receipt exceeds bound")
@@ -144,5 +151,3 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
     except Exception:  # noqa: BLE001 -- keep source bodies, driver details and credentials out of history
         raise ApplicationError("context graph preparation failed", type="ContextGraphUnavailable") from None
 
-
-AI_CONTEXT_GRAPH_ACTIVITIES = [ai_prepare_context_graph_activity]

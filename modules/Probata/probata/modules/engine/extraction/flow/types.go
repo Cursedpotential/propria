@@ -40,9 +40,6 @@ const (
 
 	StatusQuery = "status"
 
-	// DefaultProjectionTaskQueue is where the Python worker registers
-	// build_timeline_generation_activity (server/temporal/worker.py).
-	DefaultProjectionTaskQueue = "evidence-pipeline"
 	// DefaultCollectionSlug is the single-case timeline collection
 	// (D-072) that server/timeline/generation.py builds by default.
 	DefaultCollectionSlug = "primary"
@@ -189,14 +186,13 @@ func (p *Progress) set(step string, status, detail string, counts map[string]int
 // CommitRequest starts ExtractionCommitWorkflow and is every commit step's
 // input. Digest binds the commit to the validated proposal set.
 type CommitRequest struct {
-	CommitID            string         `json:"commit_id"`
-	WorkflowID          string         `json:"workflow_id"`
-	Run                 RunRef         `json:"run"`
-	Actor               entities.Actor `json:"actor"`
-	Digest              string         `json:"digest"`
-	RequestedAt         time.Time      `json:"requested_at"`
-	CollectionSlug      string         `json:"collection_slug"`
-	ProjectionTaskQueue string         `json:"projection_task_queue"`
+	CommitID       string         `json:"commit_id"`
+	WorkflowID     string         `json:"workflow_id"`
+	Run            RunRef         `json:"run"`
+	Actor          entities.Actor `json:"actor"`
+	Digest         string         `json:"digest"`
+	RequestedAt    time.Time      `json:"requested_at"`
+	CollectionSlug string         `json:"collection_slug"`
 }
 
 // ReceiptID is the working.extraction_run row that records the commit.

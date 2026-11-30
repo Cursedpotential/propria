@@ -1,21 +1,18 @@
 # Platform worker (Coolify app `proffer-worker`, d24bb9eoo47qtw9eq1xc6u64) — the one container for the
 # platform's Temporal workers (owner 2026-11-05 23:22 EST; the Superindex worker stays its own container).
 #
-# supervisord (deploy/docker/proffer-worker/supervisord.conf) runs two processes and restarts each on its own:
-#   proffer-go       the Go engine worker on ${TEMPORAL_TASK_QUEUE} (proffer-desktop-v1), a dedicated proffer
-#                    queue; the Go worker refuses evidence-pipeline at startup. It is the one engine (owner
-#                    2026-11-16 09:32): the Python steps of package processing and container placement run inside its
-#                    Activities as memory-capped child processes (`python -m server.pystep`, engine/steprunner).
-#   platform-python  the Python platform worker (server.temporal.worker) on evidence-pipeline: the Python
-#                    Activities the Go workflows schedule there (context chunks, timeline projection, discovery,
-#                    context graph, AI content/context, entity/event extractors). It replaces the
-#                    former temporal-worker app and the stopped temporal-workers-consolidated service.
+# The Go engine worker runs directly as the container's one process (PID 1 under compose `init`), on ${TEMPORAL_TASK_QUEUE}
+# (proffer-desktop-v1). It is the one engine (owner 2026-11-16 09:32): the Python steps of package processing, container
+# placement and the former Python platform worker's Activities (context, document and portable AI, entity/event
+# extractors, timeline projection, discovery scoring) run inside its Activities as memory-capped child processes
+# (`python -m server.pystep`, engine/steprunner, profferworker/platform_steps.go). There is no Python Temporal worker and
+# no `evidence-pipeline` queue (Stele TASK-259, 2026-11-29).
 #
 # Coolify watch paths (module prefix):
 #   modules/Probata/probata/modules/engine/**
 #   modules/Probata/probata/modules/forks/sbv/**
 #   modules/Probata/probata/deploy/docker/proffer-worker/**
-#   modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt
+#   modules/Probata/probata/deploy/docker/proffer-worker/requirements-chunking.txt  (already under deploy/docker/proffer-worker/**)
 #   modules/Probata/probata/deploy/proffer-worker.yaml
 #   modules/Probata/probata/server/**
 #   modules/Probata/probata/scripts/**
@@ -58,20 +55,13 @@ services:
       dockerfile: modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile
     image: ${PROFFER_WORKER_IMAGE:-platform-proffer-worker:latest}
     restart: unless-stopped
-    # Platform worker (owner 2026-11-05 23:22 EST): this one container runs the Go worker (proffer-desktop-v1) and
-    # the Python platform worker (evidence-pipeline) under supervisord, each restarted on its own. The Go worker's task queue
-    # is TEMPORAL_TASK_QUEUE below (Coolify sets proffer-desktop-v1); the Python worker's queue and its own settings
-    # are in deploy/docker/proffer-worker/supervisord.conf, so the Go worker's environment stays free of them. Byline: Claude Code · Opus 5.5 · 2026-11-05
+    # One engine (owner 2026-11-16): the Go worker is the only process; its Python steps are short-lived children.
+    # `init` reaps those children's own subprocesses (supervisord used to). Byline: Claude Code · Sonnet 5.5 · 2026-11-29
+    init: true
     mem_limit: 6g
     # The SMS parser spools individual records and decoded parts in memory, outside the persistent volume.
     shm_size: 1g
     stop_grace_period: 5m
-    healthcheck:
-      test: ["CMD", "supervisorctl", "-c", "/etc/platform-worker/supervisord.conf", "status"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 90s
     # CORRECTED 2026-09-20 (owner: "not sure why they were different to begin
     # with, fix it"): back on bridge + the shared `probata` network like every
     # other app. Host networking (2026-08-30) was a workaround for Docker's
@@ -291,6 +281,21 @@ services:
       ENTITY_MODEL_BASE_URL: http://100.72.169.40:4110/v1
       ENTITY_MODEL_ID: default
       ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
+      # Settings of the Python platform steps (the former Python platform worker's own environment; each step sees
+      # only what profferworker/platform_steps.go binds). Byline: Claude Code · Sonnet 5.5 · 2026-11-29 (Stele TASK-259)
+      LITELLM_API_KEY_FILE: /run/secrets/litellm-api-key
+      NVIDIA_API_KEY_FILE: /run/secrets/nvidia-api-key
+      CONTEXT_CHUNKS_EMBED_API_KEY_FILE: /run/secrets/nvidia-api-key
+      AI_CONTENT_ROOT: /data/proffer/derive-scratch/ai-content
+      AI_CONTENT_SOURCE_ROOT: /data/proffer/source-objects
+      HUMAN_CONTEXT_BUNDLE_ROOT: /data/proffer/derive-scratch/human-context
+      AI_CONTEXT_SOURCE_ROOT: /data/proffer/source-objects
+      AI_CONTEXT_B2_CREDENTIALS_FILE: /run/secrets/casebible-b2.json
+      AI_CONTEXT_MODEL_BASE_URL: http://100.72.169.40:4110/v1
+      AI_CONTEXT_MODEL_ID: default
+      AI_CONTEXT_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
+      AI_CONTENT_CLOUD_BASE_URL: https://ollama.com/v1
+      AI_CONTENT_CLOUD_API_KEY_FILE: /run/secrets/ai-content/ollama-api-key
       # Send to Surreal (owner 2026-10-02): conversations are upserted into surreal-analysis (SurrealDB 4.0.1 on ovh-files, reached by the Docker alias surreal-case,
       # tailnet only) in their own conv_* tables, never the toolkit's. Without the two credential files the worker still
       # boots and the send reports "not configured". The login is a database-level user on the case database

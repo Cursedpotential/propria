@@ -4,7 +4,7 @@ Byline: Claude Code · Opus 5.5 · 2026-09-25
 
 ``build_timeline_generation_activity`` is the last step of the Go
 ``extraction_commit_workflow`` (modules/engine/extraction/flow/workflows.go),
-scheduled on this worker's task queue (``evidence-pipeline``) after committed
+run by the Go worker as a step (``server/pystep.py``) after committed
 events became ``timeline.timeline_member`` rows. It REUSES
 ``server.timeline.generation.build_generation`` — the D02 builder — and adds
 nothing of its own: no second timeline store, no second projection.
@@ -13,7 +13,7 @@ One unit, one job: it builds (or idempotently returns) one sealed projection
 generation for a collection. The Timesketch-fork importer consumes it through
 ``PostgresTimelineProjectionSource``; this Activity never writes OpenSearch.
 
-Import rule (as in n8n_activities.py): temporalio + stdlib at module level;
+Import rule: temporalio + stdlib at module level;
 ``server.timeline`` (whose db module reads the database URL at import) is
 imported inside the body so importing this module stays side-effect free.
 """

@@ -32,6 +32,7 @@ import inspect
 import json
 import os
 import sys
+import types
 import typing
 from typing import Any
 
@@ -86,6 +87,61 @@ STEPS: dict[str, tuple[str, str]] = {
     # The platform store's schema setup, run once per schema version by the Go runner before the store steps above
     # (packageprocess.SchemaSetupStep; task steps, Claude Code · Opus 5.5 · 2026-11-16).
     "platform_schema_setup_activity": ("server.temporal.platform_schema", "platform_schema_setup_activity"),
+    # The Python Temporal worker's Activities that Go workflows used to schedule on the evidence-pipeline queue, now
+    # steps of the Go worker (profferworker/platform_steps.go; task simplify item 2, Claude Code · Sonnet 5.5 ·
+    # 2026-11-29). Each keeps its Activity name; the two ``_step`` names are called by a Go Activity of the same
+    # worker that sends the real Temporal identity in the request's ``temporal`` object.
+    **{
+        name: ("server.temporal.ai_content_activities", name)
+        for name in (
+            "ai_prepare_content_activity",
+            "ai_extract_work_products_activity",
+            "ai_extract_candidates_activity",
+            "ai_embed_content_activity",
+            "ai_context_decode_activity",
+            "ai_context_prepare_activity",
+            "ai_context_extract_work_products_activity",
+            "ai_context_extract_candidates_activity",
+            "ai_context_embed_activity",
+        )
+    },
+    **{
+        name: ("server.temporal.document_context_activities", name)
+        for name in (
+            "document_context_retain_activity",
+            "document_context_decode_activity",
+            "document_context_scan_tag_activity",
+            "document_context_split_activity",
+            "document_context_chunk_activity",
+            "document_context_embed_activity",
+        )
+    },
+    **{
+        name: ("server.temporal.portable_ai_activities", name)
+        for name in ("portable_ai_scan_tag_activity", "portable_ai_split_activity", "portable_ai_chunk_activity")
+    },
+    "extract_entities_events_semantica_activity": (
+        "server.temporal.entity_event_activities",
+        "extract_entities_events_semantica_activity",
+    ),
+    "extract_entities_events_langextract_activity": (
+        "server.temporal.entity_event_activities",
+        "extract_entities_events_langextract_activity",
+    ),
+    "extract_retained_semantica_activity": (
+        "server.temporal.entity_event_activities",
+        "extract_retained_semantica_activity",
+    ),
+    "build_timeline_generation_activity": (
+        "server.temporal.timeline_activities",
+        "build_timeline_generation_activity",
+    ),
+    "score_discovery_batch_activity": ("server.temporal.discovery_activities", "score_discovery_batch_activity"),
+    "chunk_context_human_source_step": ("server.temporal.native_human_chunks", "chunk_context_human_source_step"),
+    "ai_prepare_context_graph_step": (
+        "server.temporal.ai_context_graph_activities",
+        "ai_prepare_context_graph_step",
+    ),
     # Container Studio approvals (S4 option B): the Go Activities execute_container_studio_proposal and
     # remind_container_studio_proposal run these through the runner (studioproposal.Steps; task steps, 2026-11-16).
     "container_studio_proposal_execute_step": ("server.studio.steps", "container_studio_proposal_execute_step"),
@@ -173,6 +229,16 @@ LAZY_IMPORTS = (
     # The Brain steps' HTTP client and the chunk plan reader they reuse (task brainwire).
     "httpx",
     "server.temporal.package_chunk_plan_activities",
+    # The platform steps' stage modules (task simplify item 2).
+    "server.analysis.ai_content",
+    "server.analysis.ai_context",
+    "server.analysis.document_context",
+    "server.analysis.ai_context_graph",
+    "server.analysis.retained_extraction",
+    "server.context_chunks.native_human",
+    "server.timeline.generation",
+    "server.tools.extractors.entity_events.semantica_extractor",
+    "server.tools.extractors.entity_events.langextract_extractor",
     # The Container Studio approval steps (task steps, 2026-11-16).
     "propria_containerkit.api",
     "propria_containerkit.membership_api",
@@ -219,8 +285,35 @@ def resolve(name: str):
     return fn
 
 
+def build(hint: Any, value: Any) -> Any:
+    """Build ``value`` (decoded JSON) as the type ``hint`` names: dataclasses recursively, lists and optionals through
+    their members, everything else as it came. Output: the built value. Effects: none.
+
+    The Temporal Python converter built nested dataclasses from the type hints; a child step reads plain JSON, so the
+    same construction happens here. Unknown keys of a dataclass are ignored, as the converter did.
+    """
+    if isinstance(hint, type) and dataclasses.is_dataclass(hint):
+        if not isinstance(value, dict):
+            return value
+        try:
+            hints = typing.get_type_hints(hint)
+        except Exception:  # an unresolvable annotation means "keep the value as decoded"
+            hints = {}
+        return hint(**{f.name: build(hints.get(f.name), value[f.name]) for f in dataclasses.fields(hint) if f.name in value})
+    origin = typing.get_origin(hint)
+    args = typing.get_args(hint)
+    if origin in (list, set, frozenset) and args and isinstance(value, list):
+        return [build(args[0], item) for item in value]
+    if origin in (typing.Union, types.UnionType) and value is not None:
+        members = [a for a in args if a is not type(None)]
+        if len(members) == 1:
+            return build(members[0], value)
+    return value
+
+
 def coerce(fn, request: dict) -> Any:
-    """Shape the JSON request as the function's first parameter expects: a dataclass is built from its fields.
+    """Shape the JSON request as the function's first parameter expects: a dataclass is built from its fields,
+    nested dataclasses included (see ``build``).
 
     Inputs: the function and the decoded request object. Output: the argument. Effects: none. Unknown keys are
     ignored for a dataclass, as the Temporal Python converter did.
@@ -232,10 +325,7 @@ def coerce(fn, request: dict) -> Any:
         hint = typing.get_type_hints(fn).get(params[0].name)
     except Exception:  # an unresolvable annotation means "pass the dict", as for a plain ``dict`` hint
         hint = None
-    if isinstance(hint, type) and dataclasses.is_dataclass(hint):
-        names = {f.name for f in dataclasses.fields(hint)}
-        return hint(**{k: v for k, v in request.items() if k in names})
-    return request
+    return build(hint, request)
 
 
 def to_jsonable(value: Any) -> Any:

@@ -151,7 +151,7 @@ func retainedRequestWorkflow(ctx workflow.Context, in RequestInput) (Progress, e
 				continue
 			}
 			request := RetainedPageRequest{RequestID: DeterministicID("retained_extraction", in.RequestID, selection.SelectionID, spec.ID), OperatingMode: in.OperatingMode, Source: selection.Source, UnitIDs: selection.UnitIDs, Extractor: spec.ID}
-			options := workflow.ActivityOptions{TaskQueue: spec.TaskQueue, ActivityID: request.RequestID,
+			options := workflow.ActivityOptions{ActivityID: request.RequestID,
 				StartToCloseTimeout: 10 * time.Minute, ScheduleToCloseTimeout: 35 * time.Minute,
 				RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 3}}
 			future := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, options), spec.RetainedActivity, request)

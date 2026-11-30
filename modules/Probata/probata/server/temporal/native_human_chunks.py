@@ -9,12 +9,9 @@ from __future__ import annotations
 
 import json
 import os
-import contextvars
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
-
-from temporalio import activity
+from types import SimpleNamespace
 
 ACTIVITY_NAME = "chunk_context_human_source_activity"
 
@@ -139,44 +136,41 @@ def persist_chunk_receipt(engine, request, result, info, *, completed_at=None):
     return result
 
 
-@activity.defn(name=ACTIVITY_NAME)
-def chunk_context_human_source_activity(request: dict) -> dict:
+def chunk_context_human_source_step(request: dict) -> dict:
     """Plan bounded Neural native chunks then persist their actual reference-only stage receipt.
 
-    Inputs: registered extraction refs. Outputs: durable chunked result. Effects: derivative and metadata writes.
-    Original source, normalized tables, search schemas and vectors remain untouched in this Activity.
+    Inputs: registered extraction refs plus a ``temporal`` object (workflow_id, workflow_run_id, activity_id, attempt,
+    started_time as RFC 3339) that the Go Activity ``chunk_context_human_source_activity`` takes from its own Activity
+    info; the child process has no Temporal context of its own. Outputs: durable chunked result.
+    Effects: derivative and metadata writes. Original source, normalized tables, search schemas and vectors remain
+    untouched in this step.
     """
     from server.context_chunks.native_human import plan_native_chunks
     from server.timeline.db import get_engine
 
+    request = dict(request)
+    identity = request.pop("temporal", None)
+    info = _info(identity)
     root = os.environ.get("HUMAN_CONTEXT_BUNDLE_ROOT", "").strip()
     if not root or not Path(root).is_absolute():
         raise ValueError("HUMAN_CONTEXT_BUNDLE_ROOT must be configured")
-    info = activity.info()
     engine = get_engine()
     prior = _read_prior(engine, request)
     if prior is not None:
         return prior
-    stopped = threading.Event()
-    native_context = contextvars.copy_context()
-
-    def heartbeat_loop():
-        """Heartbeat during model loading/inference with the SDK Activity context retained."""
-        while not stopped.wait(15):
-            activity.heartbeat("native Neural chunk planning")
-
-    thread = threading.Thread(target=lambda: native_context.run(heartbeat_loop), daemon=True)
-    thread.start()
-
-    def beat(detail):
-        """Check native cancellation between bounded spool/window operations and heartbeat refs only."""
-        if activity.is_cancelled():
-            raise RuntimeError("native chunk planning cancelled")
-        activity.heartbeat(detail)
-
-    try:
-        result = plan_native_chunks(Path(root), request, beat=beat)
-    finally:
-        stopped.set()
-        thread.join()
+    result = plan_native_chunks(Path(root), request, beat=lambda detail: None)
     return persist_chunk_receipt(engine, request, result, info)
+
+
+def _info(identity):
+    """Build the Activity-info shape persist_chunk_receipt reads from the Go Activity's identity object."""
+    if not isinstance(identity, dict):
+        raise ValueError("native Temporal activity coordinates unavailable or different")
+    started = datetime.fromisoformat(str(identity["started_time"]).replace("Z", "+00:00"))
+    return SimpleNamespace(
+        workflow_id=str(identity["workflow_id"]),
+        workflow_run_id=str(identity["workflow_run_id"]),
+        activity_id=str(identity["activity_id"]),
+        attempt=int(identity["attempt"]),
+        started_time=started,
+    )

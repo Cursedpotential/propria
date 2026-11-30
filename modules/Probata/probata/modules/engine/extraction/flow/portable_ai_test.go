@@ -65,8 +65,8 @@ func TestPortableStagesUseSeparateActivitiesAndPreserveActualPartialCoverage(t *
 		t.Fatalf("unexpected dispatch %+v", log)
 	}
 	for _, stage := range []string{"scan_tag", "split", "chunk"} {
-		if log.queues["portable_ai_"+stage+"_activity"] != PythonTaskQueue {
-			t.Fatal("wrong queue")
+		if log.queues["portable_ai_"+stage+"_activity"] == "evidence-pipeline" {
+			t.Fatal("scheduled on the retired Python queue")
 		}
 	}
 	if result.PortableResults[0].Coverage.FullBodyScan {

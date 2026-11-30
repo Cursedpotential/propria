@@ -60,7 +60,7 @@ func TestRetainedWorkflowUsesRegisteredActivityWithoutNormalizedStaging(t *testi
 	if err := env.GetWorkflowResult(&progress); err != nil || progress.Outcome != OutcomeCompleted || len(progress.RetainedResults) != 1 {
 		t.Fatalf("progress=%+v err=%v", progress, err)
 	}
-	if log.count(RetainedSemanticaActivity) != 1 || len(log.starts) != 1 || log.queues[RetainedSemanticaActivity] != PythonTaskQueue {
+	if log.count(RetainedSemanticaActivity) != 1 || len(log.starts) != 1 || log.queues[RetainedSemanticaActivity] == "evidence-pipeline" {
 		t.Fatalf("dispatch=%+v", log)
 	}
 	if progress.Steps[0].Ref != fixture.ReceiptRef || progress.RetainedResults[0].ResultSHA256 != fixture.ResultSHA256 {
