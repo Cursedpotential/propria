@@ -39,14 +39,28 @@ Filestash's one `Holdings` WebDAV connection points at that port.
   mounted at `/run/secrets/provider`. It holds the provider credential files
   named in the config, `filestash-dav-users.json` and `desktop-smb.json`.
 
+## Names and entry points
+
+- `svc:holdings` (`https://holdings.tilapia-skilift.ts.net`, tag `tag:docker`) is the
+  one WebDAV tree, advertised from ovh-files. Filestash's `Holdings` preset uses it.
+- `svc:filestash` (`https://filestash.tilapia-skilift.ts.net`) serves `/sse` and
+  `/messages` straight to Filestash's native MCP on `127.0.0.1:8334`; every other
+  path redirects to the canonical site.
+- Internal: `https://filestash.int.mitechconsult.com`, tailnet only (Filestash keeps its
+  own Logto login); outside access is only through MCP.
+
 ## Tool servers
 
-- **Read (default):** the private ContextForge `Holdings` virtual server —
-  catalog search, metadata, copies, history, duplicates, migration preview,
-  browse, ranged read and job status. It has no write tools.
-- **Read-write (deliberate switch):** Filestash's native MCP at
-  `filestash.int.mitechconsult.com`, using the owner's Filestash session over
-  the same tree. It adds save, rename/move and delete.
+Both are private ContextForge virtual servers. The read-write tools come from the
+`holdings-filestash` gateway, which is Filestash's native MCP reached at
+`svc:filestash` with a static bearer
+(`/data/probata/secrets/filestash-auth/mcp-gateway-bearer` on ovh-app).
+
+- **`holdings-read` (default):** catalog search, metadata, copies, history,
+  duplicates, migration preview, browse, ranged read and job status, plus
+  Filestash `ls`, `cat`, `pwd` and `cd`. It has no write tools.
+- **`holdings-write` (deliberate switch):** everything in `holdings-read`, plus
+  Filestash `save`, `mkdir`, `touch`, `mv` and `rm`.
 
 When the owner explicitly asks for a deletion, confirm what will be deleted,
 then delete it.
