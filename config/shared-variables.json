@@ -1,0 +1,37 @@
+{
+  "project": "nbg0ocqqrf91xag492yjqf5i",
+  "environment": "production",
+  "variables": [
+    {
+      "name": "AI_CONTENT_MODEL",
+      "scope": "project",
+      "value": "ai-content",
+      "description": "LiteLLM alias for AI content and context extraction; its fallback order lives in LiteLLM config"
+    },
+    {
+      "name": "AI_CONTEXT_SEGMENT_MODEL",
+      "scope": "project",
+      "value": "nemotron-fast",
+      "description": "LiteLLM alias for AI conversation and document segmentation"
+    },
+    {
+      "name": "LITELLM_BASE_URL",
+      "scope": "project",
+      "value": "http://100.72.169.40:4110/v1",
+      "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
+    },
+    {
+      "name": "SOURCE_BUCKET",
+      "scope": "project",
+      "value": "salem-data",
+      "description": "B2 bucket that holds the source corpus and case vault"
+    },
+    {
+      "name": "TEMPORAL_TASK_QUEUE",
+      "scope": "project",
+      "value": "proffer-desktop-v1",
+      "description": "The one Temporal task queue the Go Proffer worker polls"
+    }
+  ],
+  "secrets": []
+}

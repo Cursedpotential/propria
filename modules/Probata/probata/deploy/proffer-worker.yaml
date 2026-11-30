@@ -107,7 +107,7 @@ services:
       # provisioned on the host; set SOURCE_PLACEMENT_DATABASE_URL_FILE=/run/secrets/source-placement-database-url
       # in Coolify then. Unset leaves placement disabled instead of stopping the whole service at startup.
       SOURCE_PLACEMENT_DATABASE_URL_FILE: ${SOURCE_PLACEMENT_DATABASE_URL_FILE:-}
-      SOURCE_PLACEMENT_BUCKET: salem-data
+      SOURCE_PLACEMENT_BUCKET: ${SOURCE_BUCKET:?set}
       SOURCE_PLACEMENT_PREFIX: SourceCorpus/
       SOURCE_PLACEMENT_MAX_BYTES: "268435456"
       SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
@@ -208,10 +208,12 @@ services:
       CS_DB_INSECURE_REMOTE_OK: "true"
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       CS_OWNER_SUBJECTS: ${CS_OWNER_SUBJECTS:-}
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1/*","casevault":"/srv/openlist/b2/salem-data/archive/casevault/*","openlist":"/srv/openlist/*"}'
-      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/salem-data/archive/casevault"}'
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1/*","casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault/*","openlist":"/srv/openlist/*"}'
+      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
       CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/"}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
+      # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json). The bucket is SOURCE_BUCKET.
+      CS_SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
@@ -222,7 +224,7 @@ services:
       TOOLKIT_LIBRARY_SYNC_BACKEND_URL: ${TOOLKIT_LIBRARY_SYNC_BACKEND_URL:-}
       TOOLKIT_LIBRARY_SYNC_TOKEN_FILE: /run/secrets/toolkit-library-sync-token
       TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
-      TOOLKIT_LIBRARY_SYNC_B2_BUCKET: salem-data
+      TOOLKIT_LIBRARY_SYNC_B2_BUCKET: ${SOURCE_BUCKET:?set}
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
       TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: archive/casevault/KnowledgeBase/legal/
       # Saved-proposal validation uses separate validator credentials and baked parser paths.
@@ -243,7 +245,7 @@ services:
       TOOLKIT_CURRENCY_DB_PASSWORD_FILE: /run/secrets/currency-review-password
       TOOLKIT_CURRENCY_REVIEW_APPROVAL_KEY_FILE: /run/secrets/currency-approval-key
       TOOLKIT_VALIDATION_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
-      TOOLKIT_VALIDATION_B2_BUCKET: salem-data
+      TOOLKIT_VALIDATION_B2_BUCKET: ${SOURCE_BUCKET:?set}
       TOOLKIT_VALIDATION_B2_PREFIX: archive/casevault/DerivedKnowledge/family-court/library-validation
       # Where a derivation's output goes. UNSET (today) means it is published
       # beside the original exactly as before. Set it to a JSON list of
@@ -266,7 +268,7 @@ services:
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Owner, 2026-10-04: R2 is retired for platform use; residual migration data is historical only.
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/archive/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
       # (role metabase_ro, default_transaction_read_only=on) and HEADs candidates in B2.
       INTAKE_DISCOVERY_PG_HOST: fgz1n7useplhk0t91uk7k1aw
@@ -274,7 +276,7 @@ services:
       INTAKE_DISCOVERY_PG_DATABASE: casebible
       INTAKE_DISCOVERY_PG_USER: metabase_ro
       INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
-      INTAKE_DISCOVERY_OBJECT_STORE: b2://salem-data
+      INTAKE_DISCOVERY_OBJECT_STORE: b2://${SOURCE_BUCKET:?set}
       # Entity/event extraction: LiteLLM's `default` route (owner primary nemotron-3-ultra on NIM), keyed by the
       # proffer-worker LiteLLM virtual key; without the key only the participant rules run.
       # Byline: Claude Code · Opus 5.5 · 2026-09-26; repointed from NIM kimi-k3 (retired 2026-10-15) on 2026-11-05

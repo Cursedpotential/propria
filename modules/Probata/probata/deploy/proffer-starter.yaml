@@ -40,7 +40,7 @@ services:
       # values, identical in every Proffer/Workbench service. The first root is the default.
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Byline: Codex, 2026-10-04. Owner retired R2; B2 Case Bible is the active source home.
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/archive/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): the starter validates repair plans (destination_resolves), so it
       # needs the same object stores and derived roots as the worker - identical values in both.
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}'. Byline: Claude Code · Opus 5.5 · 2026-09-26
@@ -61,7 +61,7 @@ services:
       # provisioned on the host; set SOURCE_PLACEMENT_DATABASE_URL_FILE=/run/secrets/source-placement-database-url
       # in Coolify then. Unset leaves placement disabled instead of stopping the whole service at startup.
       SOURCE_PLACEMENT_DATABASE_URL_FILE: ${SOURCE_PLACEMENT_DATABASE_URL_FILE:-}
-      SOURCE_PLACEMENT_BUCKET: salem-data
+      SOURCE_PLACEMENT_BUCKET: ${SOURCE_BUCKET:?set}
       SOURCE_PLACEMENT_PREFIX: SourceCorpus/
       SOURCE_PLACEMENT_MAX_BYTES: "268435456"
       SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
@@ -111,7 +111,7 @@ services:
       TOOLKIT_LIBRARY_SYNC_BACKEND_URL: ${TOOLKIT_LIBRARY_SYNC_BACKEND_URL:-}
       TOOLKIT_LIBRARY_SYNC_TOKEN_FILE: /run/secrets/toolkit-library-sync-token
       TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
-      TOOLKIT_LIBRARY_SYNC_B2_BUCKET: salem-data
+      TOOLKIT_LIBRARY_SYNC_B2_BUCKET: ${SOURCE_BUCKET:?set}
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
       TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: archive/casevault/KnowledgeBase/legal/
       TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS: ${TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS:-172.25.0.0/16}

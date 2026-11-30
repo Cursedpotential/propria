@@ -170,9 +170,8 @@ services:
       DB_DATABASE: ${DB_DATABASE:-platform}
       # The configured matter. A write that needs it and finds it unset fails with a clear error.
       PROFFER_MATTER_ID: ${PROFFER_MATTER_ID:-}
-      # Model calls go through the LiteLLM proxy (OpenAI-compatible); the tailnet door is the default
-      # (the live container had both empty on 2026-11-10, so model features were unconfigured).
-      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-http://100.72.169.40:4110/v1}
+      # Model calls go through the LiteLLM proxy (OpenAI-compatible); LITELLM_BASE_URL is a Coolify shared variable.
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:?set}
       LITELLM_API_KEY_FILE: ${LITELLM_API_KEY_FILE:-/run/secrets/search-litellm-key}
       # Find-6: the one search function (app/service/search_core.py) behind /api/intake/discovery/search.
       # Vectors live in SurrealDB propria.index on surreal-analysis (SurrealDB 4.0.1, ovh-files, port 8471 since the 2026-11-13 cutover); the file list is the Unity
@@ -297,14 +296,16 @@ services:
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
       # "salem-data" is the whole bucket through the same OpenList mount, with key prefix "" below, so every search hit
       # can be previewed and packaged (Matt 2026-11-21 01:23; task searchpkg, Claude Code · Opus 5.5).
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1/*","casevault":"/srv/openlist/b2/salem-data/archive/casevault/*","openlist":"/srv/openlist/*","salem-data":"/srv/openlist/b2/salem-data"}'
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1/*","casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault/*","openlist":"/srv/openlist/*","salem-data":"/srv/openlist/b2/${SOURCE_BUCKET:?set}"}'
       # Saved rows found under the retired mounts keep their file:///mnt/b2-* URIs; they open through these aliases.
-      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/salem-data/archive/casevault"}'
+      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
       # The root's CURRENT B2 key prefix, fixed here: the Coolify env still held consignatio/vault/v1/ on 2026-11-16,
       # a prefix that no longer exists. Saved b2:// rows under the retired prefix open through
       # CS_RETIRED_KEY_PREFIXES_JSON (ContainerStudio locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5, C5).
       CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/","salem-data":""}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
+      # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json). The bucket is SOURCE_BUCKET.
+      CS_SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
       # Unity Catalog on ovh-files. Fixed here, not taken from the Coolify env, which still held the
       # retired trial address (100.84.202.29:18880) on 2026-11-09; no trial hosts (owner, 2026-11-09).
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
