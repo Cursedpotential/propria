@@ -47,8 +47,19 @@ SCRAMBLED_FOLDER = "archive/_quarantine/scrambled-"
 INTEGRITY = "s3://salem-data/propria/unity/integrity"
 
 
-def _fetch(src, dest):
-    """Copy one B2 object to a local path with the host rclone remote; False when it does not exist."""
+def _fetch(src, dest, s3=None):
+    """Copy one B2 object to scratch, using the caller's S3 client when supplied."""
+    if s3 is not None:
+        from botocore.exceptions import ClientError
+
+        bucket, key = src.removeprefix("b2:").split("/", 1)
+        try:
+            s3.download_file(bucket, key, dest)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                return False
+            raise
+        return True
     r = subprocess.run(["rclone", "copyto", src, dest], capture_output=True, text=True)
     return r.returncode == 0 and os.path.exists(dest)
 
@@ -68,15 +79,15 @@ def zero_hashes(sizes):
         yield size, md5.copy().hexdigest(), sha1.copy().hexdigest()
 
 
-def load_inputs(con, work, src, prev, opts, log=print, dry=False):
+def load_inputs(con, work, src, prev, opts, log=print, dry=False, *, s3=None):
     """Load the quality inputs into DuckDB tables q_scr, q_folder, q_zero, q_verified.
 
     *src* is the table about to be written (needs provider, key, size, sha1, md5); *prev* the previous files table
     (file_id, sha1, and copy_quality when it has it). The zero-hash reference is extended for sizes in *src* it lacks
-    and, unless *dry*, saved back to REF_ZERO for the next run.
+    and, unless *dry*, saved back to REF_ZERO for the next run. Workers pass their configured S3 client.
     """
     csv = os.path.join(work, "scrambled.csv")
-    if not _fetch(SCRAMBLED_CSV, csv):
+    if not _fetch(SCRAMBLED_CSV, csv, s3):
         raise SystemExit(f"cannot read the scrambled survey {SCRAMBLED_CSV}")
     con.execute(f"""CREATE OR REPLACE TABLE q_scr AS
       SELECT lower(sha1) sha1, CAST(size AS BIGINT) size, min(left(category, 1)) cat,
@@ -89,9 +100,9 @@ def load_inputs(con, work, src, prev, opts, log=print, dry=False):
 
     zfile = os.path.join(work, "zero_hash.parquet")
     basis = "ref"
-    if not _fetch(REF_ZERO, zfile):
+    if not _fetch(REF_ZERO, zfile, s3):
         basis = "si archive"
-        if not _fetch(SI_ZERO, zfile):
+        if not _fetch(SI_ZERO, zfile, s3):
             raise SystemExit("cannot read the zero-hash reference")
     con.execute(f"CREATE OR REPLACE TABLE q_zero AS SELECT CAST(size AS BIGINT) size, lower(md5) md5, lower(sha1) sha1 "
                 f"FROM '{zfile}'")
@@ -107,7 +118,11 @@ def load_inputs(con, work, src, prev, opts, log=print, dry=False):
         con.unregister("zx")
         if not dry:
             con.execute(f"COPY (SELECT * FROM q_zero ORDER BY size) TO '{zfile}' (FORMAT parquet)")
-            subprocess.run(["rclone", "copyto", zfile, REF_ZERO], check=True)
+            if s3 is None:
+                subprocess.run(["rclone", "copyto", zfile, REF_ZERO], check=True)
+            else:
+                bucket, key = REF_ZERO.removeprefix("b2:").split("/", 1)
+                s3.upload_file(zfile, bucket, key)
             log(f"zero-hash reference saved to {REF_ZERO}")
     os.remove(zfile)
 

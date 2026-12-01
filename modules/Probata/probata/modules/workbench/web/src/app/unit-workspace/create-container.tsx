@@ -1,7 +1,7 @@
 /** Sources card, place to create a cell: a name field and a Create button.
  * Inputs: the typed name. Output: a new empty cell in the list above, or the server's own reason it could not be created.
  * Effects: one write on submit, `POST /api/studio/api/containers` (`membershipApi.create`): the cell row and its first revision,
- * a check of the one Unity containers volume, and the container's `.propria/` folder in B2. It adopts no files and moves nothing; a
+ * a check of the one Unity containers volume, and the Cell's `.CELL/` metadata in B2. It adopts no files and moves nothing; a
  * failed step undoes the row and names the step. Packages (made from files picked in the data above) are a later step.
  * Byline: Claude Code · Sonnet · 2026-11-09 (chunk C1).
  * The Proposals link under the form (agents propose containers; Matt approves them on /proposals): Claude Code · Opus 5.5 · 2026-11-12.

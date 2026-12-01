@@ -11,6 +11,9 @@ build/
 !examples/*.env.example
 *.parquet
 **/.propria/
+**/.valt/
+**/.CELL/
+**/.PACK/
 # Local workspace is private and separate from source exports.
 .container-studio/
 *.surrealkv

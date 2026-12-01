@@ -48,9 +48,11 @@ def test_package_schema_and_repeatable_sidecars(phone_files,tmp_path):
     root=Path(__file__).parents[1]
     r=discover(LocalStorage(phone_files),provider='phone',keep=['+19062044529'])
     out=tmp_path/'sidecars';write_sidecars(r,out,source_root=phone_files)
-    loc=out/r.containers[0].id/'.propria'
+    loc=out/r.containers[0].id/'.CELL'
     c=json.loads((loc/'manifest.json').read_text())
-    p=json.loads((next((loc/'packages').iterdir())/'manifest.json').read_text())
+    p=json.loads((next((loc/'packages').iterdir())/'.PACK'/'manifest.json').read_text())
+    vault=json.loads((out/'.valt'/'manifest.json').read_text())
+    assert (out/vault['cells'][0]['manifest']).resolve() == (loc/'manifest.json').resolve()
     cs=json.loads((root/'schemas/container-manifest.schema.json').read_text())
     ps=json.loads((root/'schemas/package-manifest.schema.json').read_text())
     schema.Draft202012Validator(cs).validate(c)

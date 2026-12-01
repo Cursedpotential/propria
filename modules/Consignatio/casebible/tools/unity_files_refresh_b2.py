@@ -187,7 +187,7 @@ def insert(con, name, rows, schema):
     con.unregister("part")
 
 
-def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB, log=print):
+def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB, log=print, quality_s3=None):
     """Replace the table's B2 rows under *prefix* ("" = the whole bucket) with *objects*, keeping every other row.
 
     Inputs: *objects*, an iterable of LIVE rows (key, object_version_id, size, sha1, media_type, modtime), every key
@@ -210,13 +210,13 @@ def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB
         },
     )
     try:
-        return _refresh(con, objects, opts, prefix, dry, table, log, work_db)
+        return _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3)
     finally:
         con.close()
         cleanup(work_db)
 
 
-def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
+def _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3):
     old = DeltaTable(table, storage_options=opts)
     version_read = old.version()
     for batch in (
@@ -327,7 +327,7 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
     con.execute(f"CREATE TABLE unstamped AS SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE NOT ({in_scope})",
                 {"prefix": prefix})
     copy_quality.load_inputs(con, os.path.dirname(work_db), "unstamped", "old", opts,
-                             log=lambda m: log(m, flush=True), dry=dry)
+                             log=lambda m: log(m, flush=True), dry=dry, s3=quality_s3)
     copy_quality.stamp(con, "unstamped", "stamped", log=lambda m: log(m, flush=True))
     con.execute("DROP TABLE unstamped")
     if dry:
@@ -341,10 +341,11 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
     # Written in key order: each file and row group then holds one narrow key range, so the per-file and per-row-group
     # min/max statistics let a reader that looks up a key skip everything else (Container Studio's source lookup read
     # all 3.2 million rows of the unordered table and ran out of memory, 2026-11-25).
-    result = con.execute(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
-    # DuckDB 1.x calls the streaming reader fetch_record_batch; 2.x (the worker image) calls it to_arrow_reader.
-    stream = getattr(result, "fetch_record_batch", None) or result.to_arrow_reader
-    reader = stream(100_000)
+    # Stream the sorted relation directly. The DB-API result reader copies the rows.
+    relation = con.sql(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
+    stream = getattr(relation, "to_arrow_reader", None) or relation.fetch_record_batch
+    # Worker steps run under an address-space cap. Smaller Arrow batches bound buffer allocations.
+    reader = stream(10_000 if quality_s3 is not None else 100_000)
 
     # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
     delta_stream_write.overwrite(table, reader, SCHEMA, opts)

@@ -1,6 +1,6 @@
 # PRP-003 — Data, knowledge & storage architecture
 
-**Product terminology.** A Vault (`Valt`) holds Cells. A Cell (`CELL`) is a logical storage space that holds Packages. A Package (`PAck`) groups selected members. Their target metadata directories are `.valt/`, `.CELL/` and `.PACK/` respectively. Existing `.propria/` paths below describe the current format. Read compatibility and exact object versions must be verified as the storage layout transitions.
+**Product terminology.** A Vault (`Valt`) holds Cells. A Cell (`CELL`) is a logical storage space that holds Packages. A Package (`PAck`) groups selected members. Their metadata directories are `.valt/`, `.CELL/` and `.PACK/` respectively. Existing `.propria/` paths are legacy read locations. Their object keys and versions are preserved.
 
 **Status:** working specification baseline · 2026-11-27 owner-directed restructuring · [navigation](00_START_HERE.md). Approved owner decisions govern; proposed details remain TARGET/TBD. Final owner review remains open.
 
@@ -30,22 +30,21 @@ Examples: multipart Takeouts; Messenger thread folders with JSON/media; SMS/MMS 
 
 ## 3. Package and cell representations
 
-**OWNER / RECOVERED.** Each adopted package has a managed parent directory with a `.propria` metadata folder and manifest, retaining its original file/directory structure. Cell membership and catalog registration identify its ownership. The cell has a logical identity and larger document store in SurrealDB. SurrealFS provides a filesystem-oriented representation where appropriate; records can also exist directly as database objects rather than artificial JSON files.
+**OWNER / RECOVERED.** Each adopted package has a managed parent directory with a `.PACK/` metadata folder and manifest, retaining its original file/directory structure. Cell membership and catalog registration identify its ownership. The cell has a logical identity and larger document store in SurrealDB. SurrealFS provides a filesystem-oriented representation where appropriate; records can also exist directly as database objects rather than artificial JSON files.
 
 Illustrative, not an approved new naming scheme:
 
 ```text
-Cell_Name/                   # meaningful cell label
-  .propria/                      # cell metadata and manifest as applicable
-  Package_A/                     # managed package directory, not a source rename
-    .propria/                    # package metadata, manifest and locator references
-    <original directory/file structure, unchanged>
-  Package_B/
-    .propria/
-    <original directory/file structure, unchanged>
+Vault_Name/
+  .valt/                         # Vault-level metadata, including the portable sidecar export index
+  Cell_Name/
+    .CELL/                       # Cell manifest and inventory
+    Package_A/
+      .PACK/                     # Package metadata and manifest
+      <original directory/file structure, unchanged>
 ```
 
-The original filenames and relative paths are retained. Exact manifest names/schema, metadata duplication policy, `.propria` rules for preexisting paths, ownership and lifecycle transitions must be recovered from existing contracts. Metadata sidecars and catalog projections are views/registrations of the same identity, not separate competing authorities. Provider-level directory relocation may not be transactional; coordinated workflow must detect and recover partial moves without presenting an incomplete package as complete.
+The original filenames and relative paths are retained. Exact manifest names/schema, metadata duplication policy, legacy `.propria/` compatibility, ownership and lifecycle transitions must be recovered from existing contracts. Metadata sidecars and catalog projections are views/registrations of the same identity, not separate competing authorities. Provider-level directory relocation may not be transactional; coordinated workflow must detect and recover partial moves without presenting an incomplete package as complete.
 
 One cell workspace encompasses:
 

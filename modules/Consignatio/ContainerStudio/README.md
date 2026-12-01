@@ -146,7 +146,7 @@ Use `container-studio COMMAND --help` to see exact parameters. All scanning comm
 ```text
 external-output/
   ctr_<deterministic_id>/
-    .propria/
+    .CELL/
       container.yaml
       manifest.json
       inventory.parquet       # with optional PyArrow

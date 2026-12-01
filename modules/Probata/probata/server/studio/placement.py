@@ -682,7 +682,7 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
     @router.get("/containers/{container_id}/placement-relayout-plan")
     async def relayout_plan(container_id: str):
         """Read-only: every object that would move to give this container the package-folder layout (Matt 2026-11-23:
-        ``<home>/<package name>/`` with ``.propria/`` beside the original). Output (``PlacementStore.relayout_plan``):
+        ``<home>/<package name>/`` with ``.PACK/`` beside the original). Output (``PlacementStore.relayout_plan``):
         ``{container_id, home, membership_revision, count, bytes, objects: [{package_id, package_folder, source,
         destination, size, placed}], refused}``. Nothing is planned or moved; Matt signs the list off separately."""
         return await invoke(asyncio.to_thread(service.store().relayout_plan, container_id))

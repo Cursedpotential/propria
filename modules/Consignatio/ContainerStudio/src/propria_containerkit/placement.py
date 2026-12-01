@@ -59,14 +59,14 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
     alone). Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
 
     Layout (Matt 2026-11-23 17:03-17:06): a packaged file lands at ``<home>/<package folder>/<original file or
-    directory, original name>``; the package's ``.propria/`` sits in that folder (``home.build_home``). Each member
+    directory, original name>``; the package's ``.PACK/`` sits in that folder (``home.build_home``). Each member
     records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
     """
     if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
             or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
         raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
     relative_path(directory)
-    if not directory or ".propria" in unquote(directory).split("/"):
+    if not directory:
         raise MembershipError("invalid_directory", "Choose a container directory below Containers", 422)
     if bundle.get("contract") != "container-studio.membership/v1":
         raise MembershipError("invalid_membership", "Placement requires a committed membership revision", 422)
@@ -101,7 +101,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         if not key or (not indexed and not key.startswith(SOURCE_PREFIXES)):
             raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
         path = relative_path(association.get("container_relative_path"))
-        if not path or ".propria" in unquote(path).split("/"):
+        if not path:
             raise MembershipError("layout_required", "Set a safe relative path for every included object", 422)
         pid = association.get("package_id")
         folder = None
@@ -110,6 +110,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
                 raise MembershipError("package_not_found", f"Package {pid} is not in this membership revision", 409)
             folder = package_folder_of(definitions[pid])
             path = in_package_folder(path, folder)
+            relative_path(path)
         if unquote(path).rsplit("/", 1)[-1] != unquote(key).rsplit("/", 1)[-1]:
             # Files are never renamed (Matt 2026-11-16 11:24): a placement copies a file under its own name; only
             # the package folder above it is named. Task studio, Claude Code · Opus 5.5 · 2026-11-16.
@@ -290,7 +291,7 @@ class PlacementStore:
     def relayout_plan(self, container_id: str) -> dict:
         """What would move to give an existing container the package-folder layout (read-only; Matt signs it off).
 
-        Matt 2026-11-23 17:03-17:06: each package sits in ``<home>/<package name>/`` with ``.propria/`` beside the
+        Matt 2026-11-23 17:03-17:06: each package sits in ``<home>/<package name>/`` with ``.PACK/`` beside the
         original file or directory. Containers placed before that hold packaged files at the top of the home (or not
         moved at all). Input: a created container. Output: ``{container_id, home, membership_revision, count, bytes,
         objects: [{package_id, package_folder, source, destination, size, placed}], refused: [{package_id, reason}]}``,
@@ -313,7 +314,9 @@ class PlacementStore:
         refused, folders = [], {}
         for item in bundle["packages"]:
             try:
-                folders[item["package_id"]] = package_folder_of(item.get("definition") or {})
+                folder = package_folder_of(item.get("definition") or {})
+                relative_path(folder)
+                folders[item["package_id"]] = folder
             except MembershipError as exc:
                 refused.append({"package_id": item["package_id"], "reason": str(exc)})
         objects, seen = [], set()
@@ -322,7 +325,11 @@ class PlacementStore:
             path = association.get("container_relative_path")
             if not pid or pid not in folders or not path:
                 continue
-            destination = home + in_package_folder(path, folders[pid])
+            try:
+                destination = home + relative_path(in_package_folder(path, folders[pid]))
+            except MembershipError as exc:
+                refused.append({"package_id": pid, "reason": str(exc)})
+                continue
             member = placed.get(association["association_id"])
             current = member["destination"] if member else b2_key(association["source"])
             size = member["size"] if member else association["source"].get("size")

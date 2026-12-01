@@ -25,6 +25,7 @@ from functools import wraps
 from urllib.parse import unquote
 
 from . import documents as docs
+from .metadata_paths import is_metadata_path
 from .workspace import digest_id, utcnow
 
 CONTRACT = "container-studio.membership/v1"
@@ -62,7 +63,7 @@ def relative_path(value: str | None) -> str | None:
     decoded = unquote(value)
     if (not decoded or "\\" in decoded or ":" in decoded or
             any(part in ("", ".", "..") for part in decoded.split("/")) or
-            any(ord(char) < 32 for char in decoded) or decoded.split("/")[0] == ".propria"):
+            any(ord(char) < 32 for char in decoded) or is_metadata_path(decoded)):
         raise MembershipError("invalid_relative_path", "Use a safe container-relative path", 422)
     return value
 

@@ -36,7 +36,7 @@ def test_sidecars_external_and_no_source_writes(snapchat_files,tmp_path):
     output=tmp_path/'manifests';w=write_sidecars(report,output,source_root=snapchat_files)
     assert w[0]['packages']>0
     c=report.containers[0]
-    sidecar=output/c.id/'.propria'
+    sidecar=output/c.id/'.CELL'
     data=json.loads((sidecar/'manifest.json').read_text())
     assert 'unassigned_in_packages' in data
     assert (sidecar/'container.yaml').exists()
@@ -141,7 +141,7 @@ def test_pending_package_not_written_as_registered(snapchat_files,tmp_path):
     w=write_sidecars(r,tmp_path/'external',source_root=snapchat_files)
     assert w[0]['packages']==0
     c=r.containers[0]
-    side=tmp_path/'external'/c.id/'.propria'
+    side=tmp_path/'external'/c.id/'.CELL'
     manifest=json.loads((side/'manifest.json').read_text())
     assert manifest['package_ids']==[]
     assert manifest['discovered_package_candidates']==len(r.packages)

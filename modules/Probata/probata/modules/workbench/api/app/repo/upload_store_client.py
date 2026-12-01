@@ -4,7 +4,7 @@
 Matt, 2026-11-23 10:03: "I also need an upload button.  That will handle large file and directories and zips"; landing
 ``salem-data/uploads/<date>/<batch>/`` (his pick). The browser PUTs each part to a presigned URL; every other call is
 made here, server side, with the B2 credentials the Platform API already mounts (``OBJECT_STORES_JSON`` scheme ``b2``,
-the same document ``object_store_client`` and the ``.propria/`` home writer use). Split out of
+the same document ``object_store_client`` and the Cell metadata writer use). Split out of
 ``object_store_client.py`` (300-line cap) and built on its ``get_store_client`` and ``validate_source_key``.
 
 Every key is checked before a request is signed or sent: bucket ``salem-data`` only, under ``uploads/`` only, the key

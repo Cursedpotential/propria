@@ -1,4 +1,4 @@
-"""Write a container's home metadata, ``.propria/``, beside its future managed volume in B2.
+"""Write a Cell's home metadata, ``.CELL/``, beside its future managed volume in B2.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09_
 
@@ -25,6 +25,7 @@ from typing import Any, Protocol
 import yaml
 
 from .listing import CONTRACT, ContainerListing, home_for, home_of
+from .metadata_paths import CELL_METADATA, PACKAGE_METADATA, is_metadata_path, package_metadata_prefix
 from .workspace import digest_id, utcnow
 
 SCHEMA = "propria.container-home/v1"
@@ -79,18 +80,19 @@ def _package_folder(package: dict) -> str | None:
     from .placement import package_folder_of
 
     try:
-        return package_folder_of({"folder": package.get("folder"), "group_key": package.get("label"),
-                                  "kind": package.get("kind"), "identity": package.get("identity") or {}})
+        folder = package_folder_of({"folder": package.get("folder"), "group_key": package.get("label"),
+                                    "kind": package.get("kind"), "identity": package.get("identity") or {}})
+        return None if is_metadata_path(folder) else folder
     except MembershipError:
         return None
 
 
 def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict[str, tuple[bytes, str]]:
-    """Build every ``.propria/`` object for one committed revision, keyed by path under the container home.
+    """Build every Cell and Package metadata object for one committed revision, keyed by path under the container home.
 
     Inputs: the listing head (``ContainerListing.all_files``), every included file, and the container's Unity
     volume (``UnityVolumes.register`` output; None when no registry is configured). Output: ``{relative
-    key: (bytes, content type)}`` with ``.propria/manifest.json`` last, so a reader that finds the manifest
+    key: (bytes, content type)}`` with ``.CELL/manifest.json`` last, so a reader that finds the manifest
     finds the rest. No I/O.
     """
     cid = head["container_id"]
@@ -108,8 +110,8 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
                                           "note": "No Unity address is configured in this host."}),
                  "written_at": utcnow()}
     objects: dict[str, tuple[bytes, str]] = {
-        ".propria/container.yaml": (_yaml(container), "application/yaml"),
-        ".propria/inventory.parquet": (inventory_parquet(files), "application/vnd.apache.parquet"),
+        f"{CELL_METADATA}/container.yaml": (_yaml(container), "application/yaml"),
+        f"{CELL_METADATA}/inventory.parquet": (inventory_parquet(files), "application/vnd.apache.parquet"),
     }
     by_package: dict[str | None, list[dict]] = {}
     for item in files:
@@ -118,30 +120,33 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
         pid = package["package_id"]
         members = by_package.get(pid, [])
         definition = {"schema": SCHEMA, "container_id": cid, **revision, **package}
-        # Each package's metadata and manifest sit in its own folder, beside the package (Matt 2026-11-23 17:03:
-        # "It gets a folder within that folder which is the proprio folder that holds all the metadata and the
-        # manifests"). A package with no usable folder name keeps the container-level location until it is renamed.
-        prefix = f"{folder}/.propria/" if (folder := _package_folder(package)) else f".propria/packages/{pid}/"
+        prefix = package_metadata_prefix(pid, _package_folder(package))
         objects[prefix + "package.yaml"] = (_yaml(definition), "application/yaml")
         objects[prefix + "manifest.json"] = (_json(definition | {"files": members}), "application/json")
     manifest = {"schema": SCHEMA, "contract": CONTRACT, **container, "packages": head["packages"], "files": files}
-    objects[".propria/manifest.json"] = (_json(manifest), "application/json")
+    objects[f"{CELL_METADATA}/manifest.json"] = (_json(manifest), "application/json")
     return objects
 
 
 def list_home(writer, container_id: str, folder: str | None = None) -> dict:
-    """List the objects under the container's ``.propria/`` in B2 (key, size, version), read-only.
+    """List Cell metadata and legacy ``.propria/`` objects in B2 without changing either.
 
     Output: ``{state: listed|not_configured|error, prefix, objects, error}``. Never raises; a writer without a
     ``list`` method reports ``not_configured``.
     """
     home = home_of(container_id, folder)
-    out = {"state": "not_configured", "prefix": home["propria_prefix"], "objects": [], "error": None}
+    out = {"state": "not_configured", "prefix": home["metadata_prefix"], "objects": [], "error": None}
     if writer is None or not hasattr(writer, "list"):
         out["error"] = "No B2 reader configured in this host"
         return out
     try:
-        out["objects"] = writer.list(home["bucket"], home["propria_prefix"])
+        current = writer.list(home["bucket"], home["metadata_prefix"])
+        legacy = writer.list(home["bucket"], home["propria_prefix"])
+        if not any(item["key"] == home["manifest_key"] for item in current) and legacy:
+            out["prefix"] = home["propria_prefix"]
+            out["objects"] = legacy
+        else:
+            out["objects"] = current + legacy
         out["state"] = "listed"
     except Exception as exc:  # shown in the read route instead of failing it
         out.update(state="error", error=f"{type(exc).__name__}: {exc}")
@@ -149,12 +154,12 @@ def list_home(writer, container_id: str, folder: str | None = None) -> dict:
 
 
 def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: dict | None = None) -> dict:
-    """Write ``.propria/`` for the container's head revision and record the outcome in cs_meta.
+    """Write new metadata for the Cell's head revision and record the outcome in cs_meta.
 
     Inputs: connected workspace, container ID, the host's writer (None when no store is configured), and the
     container's Unity volume record (written into ``container.yaml``).
     Output: ``{state: written|write_failed|not_configured, membership_revision, keys, error}``. Side effects:
-    B2 puts under the container home; deletes the files of packages the new revision no longer has; one
+    B2 puts under the container home; hides superseded new-format package sidecars; one
     cs_meta record. Never raises for a storage failure: the caller returns the state so it is visible and
     can be retried with POST /api/containers/{id}/home.
     """
@@ -164,9 +169,9 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
     record_id = digest_id("home-write", container_id)
     result = {"state": "not_configured", "membership_revision": head["membership_revision"],
               "membership_revision_id": head["membership_revision_id"], "bucket": home["bucket"],
-              "prefix": home["prefix"], "keys": [], "at": utcnow(), "error": None}
+              "prefix": home["prefix"], "keys": [], "written_keys": [], "at": utcnow(), "error": None}
     if writer is None:
-        result["error"] = "No B2 writer configured in this host; .propria/ was not written"
+        result["error"] = "No B2 writer configured in this host; .CELL/ was not written"
     else:
         previous = (workspace._read("cs_meta", record_id) or {}).get("result") or {}
         try:
@@ -174,12 +179,11 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
             for relative, (body, content_type) in objects.items():
                 writer.put(home["bucket"], home["prefix"] + relative, body, content_type)
                 result["keys"].append(home["prefix"] + relative)
-            # Package metadata this host wrote before and no longer writes (a package released or renamed, or moved
-            # from .propria/packages/<id>/ to <package folder>/.propria/, 2026-11-23); never a placement receipt.
+                result["written_keys"].append(home["prefix"] + relative)
+            # Clean up superseded new-format package sidecars. Legacy keys and receipts remain readable.
             stale = [key for key in previous.get("keys", []) if key not in result["keys"]
-                     and key.startswith(home["prefix"]) and "/.propria/placements/" not in "/" + key
-                     and (key.startswith(home["propria_prefix"] + "packages/")
-                          or key.endswith(("/.propria/package.yaml", "/.propria/manifest.json")))]
+                     and key.startswith(home["prefix"])
+                     and key.endswith((f"/{PACKAGE_METADATA}/package.yaml", f"/{PACKAGE_METADATA}/manifest.json"))]
             for key in stale:
                 writer.delete(home["bucket"], key)
             result["removed"] = stale

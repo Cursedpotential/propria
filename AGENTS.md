@@ -4,7 +4,7 @@ One Git repository, modules under `modules/`. Read the selected module's own `AG
 
 ## ⛔ THE GOAL: THE INTERMEDIATE WORK PRODUCTS
 
-Containers, packages, detectors, parsers, the engine and the tables are plumbing. They exist to produce the **intermediate work products** in Matt's original handoff. Those are the centre of this project. Judge every task by one question: does it move a typed record, tied to its source words, toward them?
+Cells, packages, detectors, parsers, the engine and the tables are plumbing. They exist to produce the **intermediate work products** in Matt's original handoff. Those are the centre of this project. Judge every task by one question: does it move a typed record, tied to its source words, toward them?
 
 - **Typed objects from every conversation** (messages and AI chats): assertion, event candidate, observation, recollection, thought, question, evidence lead.
 - **Six intermediate artifacts:** Conversation Analysis Packet, Event Reconciliation Record, Evidence Assessment Card, Issue Analysis Card, Investigation Gap Ticket, Change Impact Record.

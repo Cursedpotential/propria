@@ -101,7 +101,7 @@ def container_studio_upload_place_step(request: dict[str, Any]) -> dict[str, Any
     Inputs: ``{batch_id}``. Output: ``{status, body}`` with references only: ``batch_id``, ``container_id``,
     ``package_id``, ``membership_revision``, ``membership_revision_id``, ``receipt_id``, ``files`` and, when the
     placement failed, ``error``. A failed placement is an outcome (its status in the answer), not an error; the batch
-    is then ``failed``. Effects: Container Studio's create/adopt code, its ``.propria/`` home and SurrealFS view.
+    is then ``failed``. Effects: Container Studio's create/adopt code, its ``.CELL/`` home and SurrealFS view.
     """
     batch_id = _batch(request, {"batch_id"})
     with _runner() as runner:
@@ -209,11 +209,15 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
             or not prefix.endswith(batch_id + "/"):
         raise _error("only a sealed batch's own landing prefix uploads/<date>/<batch_id>/ is indexed", ERROR_FAILED,
                      True)
-    refresher = _refresher()
-    creds = _b2_document()
     import boto3
+    import pyarrow as pa
     from botocore.config import Config
 
+    # This step already runs DuckDB single-threaded inside a bounded child process.
+    pa.set_cpu_count(1)
+    pa.set_io_thread_count(1)
+    refresher = _refresher()
+    creds = _b2_document()
     client = boto3.client("s3", endpoint_url=creds["endpoint_url"], region_name=creds["region"],
                           aws_access_key_id=creds["access_key_id"], aws_secret_access_key=creds["secret_access_key"],
                           config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
@@ -226,7 +230,7 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
     work_db = os.path.join(scratch, "unity_files_refresh.duckdb")
     try:
         summary = refresher.refresh(s3_listing(client, refresher.BUCKET, prefix), opts, prefix=prefix,
-                                    work_db=work_db, log=lambda *args, **kwargs: None)
+                                    work_db=work_db, log=lambda *args, **kwargs: None, quality_s3=client)
     except SystemExit as stop:  # the script's own refusals (another writer, a lost commit): retried, nothing hidden
         raise _error(f"Unity index refresh refused: {stop}", ERROR_FAILED, False) from None
     with _membership_store() as store:

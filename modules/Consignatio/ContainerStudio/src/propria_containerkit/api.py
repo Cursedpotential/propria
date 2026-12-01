@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field, field_validator
 from .engine import discover
 from .storage import LocalStorage
 from .manifest import package_manifest
+from .metadata_paths import CELL_METADATA, package_metadata_prefix
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient, search_client
 from .mount_listing import SEARCH_CAP, VaultListing
@@ -1573,17 +1574,17 @@ def create_app(
             output, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
         ) as archive:
             archive.writestr(
-                ".propria/manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+                f"{CELL_METADATA}/manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
             )
             archive.writestr(
-                ".propria/container.yaml",
+                f"{CELL_METADATA}/container.yaml",
                 yaml.safe_dump(manifest["container"], sort_keys=False, allow_unicode=True),
             )
             for package_id in package_ids:
                 if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", package_id):
                     raise HTTPException(400, detail="Unsafe package ID")
                 data = available().package_manifest(package_id)
-                folder = f".propria/packages/{package_id}/"
+                folder = package_metadata_prefix(package_id)
                 archive.writestr(
                     folder + "manifest.json", json.dumps(data, ensure_ascii=False, indent=2) + "\n"
                 )
@@ -1592,7 +1593,7 @@ def create_app(
                     yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
                 )
             archive.writestr(
-                ".propria/inventory.jsonl",
+                f"{CELL_METADATA}/inventory.jsonl",
                 "".join(
                     json.dumps(x, ensure_ascii=False) + "\n" for x in manifest["source_occurrences"]
                 ),
