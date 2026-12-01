@@ -21,6 +21,15 @@
 | **oauth2-proxy / OAuth on `int.`** | DEAD | 2026-11-30 | tailnet-only@file | Owner model: `int.` names are tailnet-only with no OAuth. Coolify app `oauth2-proxy` (`aarflwqxkcgvkixy9lfzwsr9`) and the `oauth2-forwardauth` middlewares removed. Logto stays for `mcp.` and `login.` only. Still to remove in Coolify (delete was blocked): project shared variables `LOGTO_ISSUER_URL`, `OAUTH2_PROXY_CLIENT_ID`, `OAUTH2_PROXY_CLIENT_SECRET`. |
 | **Infisical** | DEAD | 2026-11-29 | Coolify shared variables and secrets | Owner: "infiscal never set uo right agents never used tem might as well be dead". |
 | **n8n** | DEAD | 2026-11-29 | — | Owner: "N8N is essentially dead." |
+| **LibreChat** | DEAD | 2026-11-30 | — | Owner 20:33: "DELETE AND CLEAN ALL". Coolify apps `librechat` and `librechat-mongo` deleted; `librechat.int` and `librechat` Traefik routers and DNS records removed. |
+| **llm-probe / llm-probe-ui** | DEAD | 2026-11-30 | — | Owner 20:33. Coolify apps `llm-probe` and `llm-probe-ui` deleted; `llmprobe.int`, `llm-probe`, `llm-probe-ui` routes and DNS removed. |
+| **Infisical (app)** | REMOVED | 2026-11-30 | — | Coolify app `infisical` deleted; `infisical.int` and `infisical` DNS records removed (routes already gone 2026-11-30). |
+| **Keycloak (app)** | REMOVED | 2026-11-30 | Logto | Coolify app `keycloak` deleted (owner 20:33). No Traefik or DNS entries remained. |
+| **Weaviate (app)** | REMOVED | 2026-11-30 | SurrealDB (vectors) | Coolify app `data-weaviate-native-v1` deleted (owner 20:33); `weaviate` and `weaviate-ui` DNS records removed. |
+| **crewai-semantica trial** | DEAD | 2026-11-30 | — | Owner 20:33. Coolify service `crewai-semantica-trial` deleted. |
+| **Unity Catalog message trials** | DEAD | 2026-11-30 | — | Owner 20:33. Coolify services `unity-casevault-message-trial`, `unity-catalog-message-trial`, `unity-real-message-trial` deleted. |
+| **attu, databasement, edit (portal editor), fileflows, metabase routes** | REMOVED | 2026-11-30 | — | Owner 20:33. Traefik routers/services and DNS records (`.int` and short names, plus `portal-edit`) deleted. |
+| **Shared variables `LOGTO_ISSUER_URL`, `OAUTH2_PROXY_CLIENT_ID`, `OAUTH2_PROXY_CLIENT_SECRET`** | REMOVED | 2026-11-30 | — | Deleted from the Coolify Propria project (ids 36-38) with `DELETE /projects/{uuid}/envs/{id}`. |
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
 | **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
 | **D-159 step 3 (custody-first)** | SUPERSEDED | 2026-10-08 | Context-first | Hash-first ELT guidance and approval-before-context instructions superseded. |

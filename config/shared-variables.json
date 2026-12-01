@@ -45,18 +45,6 @@
       "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
     },
     {
-      "name": "LOGTO_ISSUER_URL",
-      "scope": "project",
-      "value": "https://login.mitechconsult.com/oidc",
-      "description": "Logto OIDC issuer; every OIDC client points here"
-    },
-    {
-      "name": "OAUTH2_PROXY_CLIENT_ID",
-      "scope": "project",
-      "value": "is8oufncmjkcby7r3en0j",
-      "description": "Logto app 'Propria Portal' (traditional web) used by oauth2-proxy forward auth"
-    },
-    {
       "name": "OVH_APP_TAILNET_HOST",
       "scope": "project",
       "value": "ovh-app.tilapia-skilift.ts.net",
@@ -139,11 +127,6 @@
       "name": "NVIDIA_API_KEY",
       "scope": "project",
       "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
-    },
-    {
-      "name": "OAUTH2_PROXY_CLIENT_SECRET",
-      "scope": "project",
-      "description": "Logto 'Propria Portal' app secret for oauth2-proxy; value only in Coolify"
     }
   ]
 }

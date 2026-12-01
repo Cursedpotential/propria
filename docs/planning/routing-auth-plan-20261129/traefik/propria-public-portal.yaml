@@ -26,20 +26,6 @@
 
 http:
   routers:
-    # Portal editor (code-server) -- public route, forward-auth-gated same as
-    # every other *.int.mitechconsult.com host. Added 2026-09-15 (Claude
-    # Code · Sonnet 5) for the browser-based portal editor with live
-    # preview. Websocket upgrades (code-server's editor protocol) need no
-    # special Traefik config -- HTTP routers proxy the Upgrade/Connection
-    # headers through natively.
-    portal-editor-public:
-      rule: "Host(`edit.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: portal-editor-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
     workbench-public-fixed:
       rule: "Host(`workbench.int.mitechconsult.com`)"
       entryPoints: ["https"]
@@ -57,23 +43,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-    metabase-public:
-      rule: "Host(`metabase.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: metabase-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
-    attu-public:
-      rule: "Host(`attu.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: attu-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
-
     filestash-public:
       rule: "Host(`filestash.int.mitechconsult.com`)"
       entryPoints: ["https"]
@@ -86,19 +55,6 @@ http:
       rule: "Host(`files.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: openlist-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
-    # FileFlows (Coolify app `fileflows`, ovh-files:9076) -- public route, forward-auth-gated like
-    # every other *.int host. Added 2026-09-27 (Claude Code), owner decision 02:46 EDT: fileflows
-    # and family-court-console get public routes behind the forward-auth login. Its own docker-compose label
-    # router stays disabled (traefik.enable=false in deploy/fileflows.yaml) -- this file governs,
-    # same pattern as openlist/opencode-server.
-    fileflows-public:
-      rule: "Host(`fileflows.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: fileflows-svc
       middlewares: ["tailnet-only@file"]
       tls:
         certResolver: letsencrypt-dns
@@ -137,14 +93,6 @@ http:
         certResolver: letsencrypt-dns
 
 
-    llmprobe-public:
-      rule: "Host(`llmprobe.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: llmprobe-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
     opencode-public:
       rule: "Host(`opencode.int.mitechconsult.com`)"
       entryPoints: ["https"]
@@ -153,14 +101,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-
-    databasement-public:
-      rule: "Host(`databasement.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: databasement-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
 
     # Devbox Kasm desktop (Coolify app `devbox`, ovh-files:6901) -- public route, forward-auth-gated
     # like every other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:35 "all yes"
@@ -175,23 +115,7 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-    # LibreChat (Coolify app `librechat`, ovh-files:3080) -- public route, forward-auth-gated like every
-    # other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:17/23:35/23:43 ("I want
-    # that LibreChat open and functional"). LibreChat keeps its own login behind the forward-auth login. Chat replies
-    # stream as SSE; no buffering middleware sits on this router.
-    librechat-public:
-      rule: "Host(`librechat.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: librechat-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
-
   services:
-    portal-editor-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:9077"
     # The Workbench's tailnet-bound door (Probata deploy/workbench.yaml). Docker masquerades
     # this hop to 10.201.8.1, the declared gateway of workbench-publish, which is the
     # Workbench's exact trusted proxy (TRAEFIK_PROXY_CIDR=10.201.8.1/32). 2026-09-27.
@@ -203,14 +127,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-app.tilapia-skilift.ts.net:3011"
-    metabase-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:9074"
-    attu-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-files.tilapia-skilift.ts.net:3001"
     filestash-svc:
       loadBalancer:
         servers:
@@ -219,10 +135,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-files.tilapia-skilift.ts.net:5244"
-    fileflows-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-files.tilapia-skilift.ts.net:9076"
     family-court-console-svc:
       loadBalancer:
         servers:
@@ -235,27 +147,15 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-app.tilapia-skilift.ts.net:4444"
-    llmprobe-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-files.tilapia-skilift.ts.net:8031"
     opencode-svc:
       loadBalancer:
         servers:
           - url: "http://ovh-files.tilapia-skilift.ts.net:4096"
-    databasement-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:3022"
     devbox-kasm-svc:
       loadBalancer:
         serversTransport: kasm-selfsigned
         servers:
           - url: "https://ovh-files.tilapia-skilift.ts.net:6901"
-    librechat-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-files.tilapia-skilift.ts.net:3080"
 
   serversTransports:
     # Kasm (KasmVNC) presents a self-signed certificate on 6901; verification is skipped for that
