@@ -66,48 +66,25 @@ class ProcessingInput:
         except (ObjectStoreError, httpx.HTTPError):
             raise HTTPException(503, "Studio placement storage is unavailable") from None
 
-    async def require_home(self, package_id: str, *, wait: bool = True) -> dict:
-        """Make sure an adopted package is in its home, moving it there first when it is not.
-
-        Matt 2026-11-23 17:03: approving a package IS the move, and processing runs from
-        ``<container home>/<package name>/``. A package adopted before that code existed (or whose move never ran) is
-        moved now, by the same plan-and-start his approval runs (``PlacementService.move_approved``), under his stored
-        approval (``documents.APPROVER``: an adoption is only ever committed with it) and a key naming the package and
-        the container's current revision, so every caller converges on one plan. With ``wait`` the call returns once
-        that move has finished; without it, right after the move started (``moving: True``). Output: the placement
-        status (``package_status`` ``placed``), or with ``moving`` the started plan. A move that fails answers 409 with
-        the move's own error. A package nobody adopted answers 404: there is nothing approved to move.
-        Byline: Claude Code · Opus 5.5 · 2026-11-24.
-        """
+    async def require_home(self, package_id: str) -> dict:
+        """Return the committed placement or explain why the package cannot be processed yet."""
         service = getattr(self.studio.app.state, "placement_service", None)
         if service is None:
-            raise HTTPException(503, "Container placement is unavailable, so the package's home cannot be checked")
-        from propria_containerkit.documents import APPROVER
+            raise HTTPException(503, "Cell placement is unavailable, so the package's home cannot be checked")
+
         from propria_containerkit.membership import MembershipError
-        from temporalio.client import WorkflowFailureError
 
         try:
             status = await service.placement_status(package_id=package_id, limit=1)
-            if status.get("package_status") == "placed":
-                return status
-            if status.get("package_status") == "not_adopted":
-                raise HTTPException(404, "This package was never added to a container, so there is nothing to move "
-                                         "or process")
-            cid, revision = status["container_id"], status["membership_revision"]
-            move = await service.move_approved(cid, revision, [package_id], APPROVER,
-                                               f"{package_id}:move:{cid}:revision:{revision}")
         except MembershipError as exc:
-            raise HTTPException(exc.status, f"The package could not be moved into its container: {exc}") from None
-        if not wait:
-            return status | {"moving": True, "placement": move}
-        try:
-            await (await service.client()).get_workflow_handle(move["workflow_id"]).result()
-        except WorkflowFailureError as exc:
-            cause = getattr(exc, "cause", None) or exc
-            raise HTTPException(409, f"Moving the package into its container failed: {getattr(cause, 'message', None) or cause}") from None
-        return await service.placement_status(package_id=package_id, limit=1)
+            raise HTTPException(exc.status, str(exc)) from None
+        if status["package_status"] == "not_adopted":
+            raise HTTPException(404, "Package is not adopted into a current Cell")
+        if status["package_status"] != "placed":
+            raise HTTPException(409, "Finish placing this Package in its Cell before processing it.")
+        return status
 
-    async def read(self, package_id: str, *, wait: bool = True) -> dict:
+    async def read(self, package_id: str) -> dict:
         """Read and HEAD-verify exact current locations without rewriting saved source identity.
 
         Inputs: an existing adopted package ID. Output: the current committed
@@ -115,8 +92,7 @@ class ProcessingInput:
         metadata reads only. Pick before package processing or source registration;
         no legacy candidate rows, new adoption, byte copy, hashing or custody gate.
         Refuses (409) a package with any member that has no exact B2 version through
-        its placement record or the Unity index, naming each member and its reason
-        (``original_sources``; the reason adoption recorded when it could not pin it).
+        its verified placement record.
         Claude Code · Opus 5.5 · 2026-11-16 (task studio).
         """
         studio = self.studio
@@ -129,18 +105,17 @@ class ProcessingInput:
         filesystem = getattr(studio.app.state, "container_filesystem", None)
         if filesystem is None:
             raise HTTPException(503, "Container source-location resolver is unavailable")
-        home = await self.require_home(package_id, wait=wait)
-        if home.get("moving"):
-            # Started, not finished: the run's resolve step reads this again with ``wait`` (Matt 2026-11-23 17:03).
-            return {"contract": "container-studio.processing-input/v1", "container_id": cid, "package_id": package_id,
-                    "moving": True, "placement": home["placement"], "members": []}
-        # A member with no exact B2 version anywhere (placement record or Unity row) is refused by original_sources
-        # with each member's reason, including the reason adoption recorded (``unpinned_reason``). A member adopted
-        # before pinning existed but located through its placement record is processed (task studio, 2026-11-16).
+        home = await self.require_home(package_id)
+        if home["container_id"] != cid:
+            raise HTTPException(409, "The Package changed Cells while preparing to process it. Try again.")
         selected = await filesystem.original_sources(cid, package_id)
+        if selected["membership_revision"] != home["membership_revision"]:
+            raise HTTPException(409, "The Cell membership changed while preparing to process it. Try again.")
         members = []
         async with filesystem.placement.object_store() as objects:
             for original in selected["sources"]:
+                if not original["consolidated"]:
+                    raise HTTPException(409, "A Package file has no verified placement in this Cell.")
                 association, location = original["association"], original["location"]
                 pin = await objects.head_optional(location["key"], location["version"])
                 if pin is None or pin["size"] != location["size"] or pin["version"] != location["version"]:
@@ -214,8 +189,7 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
 
         Inputs: package ID. Output: saved membership/source identity plus exact
         B2 read locators, sizes and versions from the package's home. Effects:
-        reads; an adopted package not yet in its home is moved there first and
-        this answers once the move finished. Never changes membership or starts processing.
+        read-only. Returns 409 if placement is incomplete. Never moves files or starts processing.
         """
         return await reader.read(package_id)
 
