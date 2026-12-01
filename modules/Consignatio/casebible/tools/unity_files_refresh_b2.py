@@ -344,7 +344,8 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3):
     # Stream the sorted relation directly. The DB-API result reader copies the rows.
     relation = con.sql(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
     stream = getattr(relation, "to_arrow_reader", None) or relation.fetch_record_batch
-    reader = stream(100_000)
+    # Worker steps run under an address-space cap. Smaller Arrow batches bound buffer allocations.
+    reader = stream(10_000 if quality_s3 is not None else 100_000)
 
     # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
     delta_stream_write.overwrite(table, reader, SCHEMA, opts)
