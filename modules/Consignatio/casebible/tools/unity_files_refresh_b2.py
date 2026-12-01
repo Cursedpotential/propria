@@ -341,9 +341,9 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3):
     # Written in key order: each file and row group then holds one narrow key range, so the per-file and per-row-group
     # min/max statistics let a reader that looks up a key skip everything else (Container Studio's source lookup read
     # all 3.2 million rows of the unordered table and ran out of memory, 2026-11-25).
-    result = con.execute(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
-    # DuckDB 1.x calls the streaming reader fetch_record_batch; 2.x (the worker image) calls it to_arrow_reader.
-    stream = getattr(result, "fetch_record_batch", None) or result.to_arrow_reader
+    # Stream the sorted relation directly. The DB-API result reader copies the rows.
+    relation = con.sql(f"SELECT {cols} FROM stamped ORDER BY \"key\"")
+    stream = getattr(relation, "to_arrow_reader", None) or relation.fetch_record_batch
     reader = stream(100_000)
 
     # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
