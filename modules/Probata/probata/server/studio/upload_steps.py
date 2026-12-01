@@ -209,11 +209,15 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
             or not prefix.endswith(batch_id + "/"):
         raise _error("only a sealed batch's own landing prefix uploads/<date>/<batch_id>/ is indexed", ERROR_FAILED,
                      True)
-    refresher = _refresher()
-    creds = _b2_document()
     import boto3
+    import pyarrow as pa
     from botocore.config import Config
 
+    # This step already runs DuckDB single-threaded inside a bounded child process.
+    pa.set_cpu_count(1)
+    pa.set_io_thread_count(1)
+    refresher = _refresher()
+    creds = _b2_document()
     client = boto3.client("s3", endpoint_url=creds["endpoint_url"], region_name=creds["region"],
                           aws_access_key_id=creds["access_key_id"], aws_secret_access_key=creds["secret_access_key"],
                           config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
