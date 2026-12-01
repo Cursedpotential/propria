@@ -29,6 +29,7 @@
 | **crewai-semantica trial** | DEAD | 2026-11-30 | — | Owner 20:33. Coolify service `crewai-semantica-trial` deleted. |
 | **Unity Catalog message trials** | DEAD | 2026-11-30 | — | Owner 20:33. Coolify services `unity-casevault-message-trial`, `unity-catalog-message-trial`, `unity-real-message-trial` deleted. |
 | **attu, databasement, edit (portal editor), fileflows, metabase routes** | REMOVED | 2026-11-30 | — | Owner 20:33. Traefik routers/services and DNS records (`.int` and short names, plus `portal-edit`) deleted. |
+| **DNS records for dead systems** | REMOVED | 2026-11-30 | — | Owner 20:33 "DELETE AND CLEAN ALL". Cloudflare records deleted: `agentos` (30b1ac0f3fb685931564be560331ee19), `chat` (e6a528865c402a807d5c981114e2e08b), `n8n` (1b722fbdc1ea5c3026453b57822b0a44), `neo4j.int` (8054364582ab03f59f1dec46a6877685), `neo4j` (5689454d511ab5bd6a7aedeea9ebb1a4), `portkey.int` (0c79648b68ebb2bcdcd713567339517f), `portkey` (6c3e9c295969e289d6bf0a675785ae25). No router or Coolify app used them. |
 | **Shared variables `LOGTO_ISSUER_URL`, `OAUTH2_PROXY_CLIENT_ID`, `OAUTH2_PROXY_CLIENT_SECRET`** | REMOVED | 2026-11-30 | — | Deleted from the Coolify Propria project (ids 36-38) with `DELETE /projects/{uuid}/envs/{id}`. |
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
 | **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
