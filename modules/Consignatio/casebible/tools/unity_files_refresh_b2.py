@@ -210,13 +210,13 @@ def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB
         },
     )
     try:
-        return _refresh(con, objects, opts, prefix, dry, table, log, work_db)
+        return _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3)
     finally:
         con.close()
         cleanup(work_db)
 
 
-def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
+def _refresh(con, objects, opts, prefix, dry, table, log, work_db, quality_s3):
     old = DeltaTable(table, storage_options=opts)
     version_read = old.version()
     for batch in (
