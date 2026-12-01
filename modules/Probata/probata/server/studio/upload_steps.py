@@ -226,7 +226,7 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
     work_db = os.path.join(scratch, "unity_files_refresh.duckdb")
     try:
         summary = refresher.refresh(s3_listing(client, refresher.BUCKET, prefix), opts, prefix=prefix,
-                                    work_db=work_db, log=lambda *args, **kwargs: None)
+                                    work_db=work_db, log=lambda *args, **kwargs: None, quality_s3=client)
     except SystemExit as stop:  # the script's own refusals (another writer, a lost commit): retried, nothing hidden
         raise _error(f"Unity index refresh refused: {stop}", ERROR_FAILED, False) from None
     with _membership_store() as store:

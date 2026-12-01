@@ -187,7 +187,7 @@ def insert(con, name, rows, schema):
     con.unregister("part")
 
 
-def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB, log=print):
+def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB, log=print, quality_s3=None):
     """Replace the table's B2 rows under *prefix* ("" = the whole bucket) with *objects*, keeping every other row.
 
     Inputs: *objects*, an iterable of LIVE rows (key, object_version_id, size, sha1, media_type, modtime), every key
@@ -327,7 +327,7 @@ def _refresh(con, objects, opts, prefix, dry, table, log, work_db):
     con.execute(f"CREATE TABLE unstamped AS SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE NOT ({in_scope})",
                 {"prefix": prefix})
     copy_quality.load_inputs(con, os.path.dirname(work_db), "unstamped", "old", opts,
-                             log=lambda m: log(m, flush=True), dry=dry)
+                             log=lambda m: log(m, flush=True), dry=dry, s3=quality_s3)
     copy_quality.stamp(con, "unstamped", "stamped", log=lambda m: log(m, flush=True))
     con.execute("DROP TABLE unstamped")
     if dry:
