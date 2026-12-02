@@ -2,7 +2,21 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-01_
 
-`deploy/contextforge.yaml` builds this overlay on upstream v1.1.0, pinned by digest. The Coolify application `exec-contextforge` owns deployment and persistence. No credentials belong in this folder.
+`deploy/contextforge.yaml` builds this overlay on upstream v1.1.2 (upgraded from v1.1.0 on 2026-12-02, TASK-300), pinned by digest. The Coolify application `exec-contextforge` owns deployment and persistence. No credentials belong in this folder.
+
+## Two screens, both tailnet only
+
+- **Admin UI** (built into the gateway): https://contextforge.int.mitechconsult.com/admin
+- **Web UI** (IBM's separate `web_ui` app, with its own `web_ui_redis` session store, in the same compose file):
+  https://contextforge-ui.int.mitechconsult.com. It talks to the gateway at `http://contextforge:4444` and is set by the
+  `WEB_UI_*` variables. Traefik routes the name in the file provider (`propria-public-portal.yaml`, `tailnet-only@file`).
+
+## Catalog
+
+The catalog shows IBM's own list (135 servers in v1.1.2) plus ours from `mcp-catalog.yml` (16).
+`merge_catalog.py` joins them while the image builds. When one of ours has the same id or name as one of IBM's,
+both stay and ours gets `-propria` added to its id and ` (Propria)` added to its name (owner, 2026-12-02).
+Today that applies to `cloudflare-docs`, `hugging-face`, `context-awesome` and `remote-mcp`. Keep only our own entries in `mcp-catalog.yml`.
 
 ## OAuth resource identity
 

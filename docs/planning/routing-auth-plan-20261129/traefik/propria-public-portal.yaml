@@ -92,6 +92,15 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
+    # IBM's separate ContextForge Web UI (web_ui in deploy/contextforge.yaml), TASK-300 2026-12-02.
+    contextforge-ui-public:
+      rule: "Host(`contextforge-ui.int.mitechconsult.com`)"
+      entryPoints: ["https"]
+      service: contextforge-ui-svc
+      middlewares: ["tailnet-only@file"]
+      tls:
+        certResolver: letsencrypt-dns
+
 
     opencode-public:
       rule: "Host(`opencode.int.mitechconsult.com`)"
@@ -147,6 +156,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-app.tilapia-skilift.ts.net:4444"
+    contextforge-ui-svc:
+      loadBalancer:
+        servers:
+          - url: "http://ovh-app.tilapia-skilift.ts.net:3001"
     opencode-svc:
       loadBalancer:
         servers:

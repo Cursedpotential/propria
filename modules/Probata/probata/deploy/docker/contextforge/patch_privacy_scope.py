@@ -72,6 +72,20 @@ def patch_gateway(source: str) -> str:
         '            visibility=gateway.visibility,  # operator-controlled new-child scope\n',
         "new tool scope")
     for kind in ("resource", "prompt"):
+        # v1.1.2 already passes team_id and owner_email from the gateway; there only visibility changes.
+        inherited = (
+            f'                        visibility=getattr({kind}, "visibility", None) or gateway.visibility,\n'
+            '                        team_id=gateway.team_id,\n'
+            '                        owner_email=gateway.owner_email,\n'
+        )
+        if inherited in source:
+            # Not replace_once: the patched resource and prompt blocks are identical text.
+            if source.count(inherited) != 1:
+                raise SystemExit(f"expected one new {kind} scope anchor, found {source.count(inherited)}")
+            source = source.replace(inherited, inherited.replace(
+                f'getattr({kind}, "visibility", None) or gateway.visibility,',
+                'gateway.visibility,  # operator-controlled new-child scope'))
+            continue
         old = (
             '                        created_by="system",\n'
             '                        created_via=created_via,\n'

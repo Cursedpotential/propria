@@ -32,7 +32,7 @@
 
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.0-plugins-20261127-storage
+    image: local/propria-contextforge:1.1.0-plugins-20261202-catalog
     build:
       context: ./deploy/docker/contextforge
       dockerfile: Dockerfile
@@ -70,7 +70,7 @@ services:
       ENABLE_METRICS: "true"
       # Swagger (/docs) and ReDoc (/redoc) behind Basic auth instead of a bare 401 (owner, 2026-11-04).
       DOCS_ALLOW_BASIC_AUTH: "true"
-      # The declared upstream list, baked into the image from deploy/docker/contextforge/mcp-catalog.yml.
+      # IBM's built-in catalog plus ours (deploy/docker/contextforge/mcp-catalog.yml), merged at image build.
       MCPGATEWAY_CATALOG_ENABLED: "true"
       MCPGATEWAY_CATALOG_FILE: "/app/mcp-catalog.yml"
       # Plugin framework on (owner option A, 2026-11-01; Claude Code · Opus 5.5). SecretsDetection,
@@ -669,6 +669,43 @@ services:
       - traefik.http.middlewares.mcp-glide-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
       - traefik.http.middlewares.mcp-glide-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/4c217785d57f48da9b12014eec7d91e7/mcp
 
+  # IBM's separate Web UI (upstream docker-compose.yml v1.1.0, `web_ui` + `web_ui_redis`, `--profile ui`), owner 2026-12-02.
+  # Tailnet only: the host port binds to BIND_IP and Traefik routes https://contextforge-ui.int.mitechconsult.com to it
+  # (file provider, docs/planning/routing-auth-plan-20261129/traefik/propria-public-portal.yaml). The Admin UI at /admin stays.
+  web_ui_redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - /data/probata/volumes/contextforge-web-ui-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - probata
+
+  web_ui:
+    image: ${WEB_UI_IMAGE:-ghcr.io/contextforge-org/contextforge-web-ui:0.2.4@sha256:60587b6dd81be22c8d7ce76b1595b8b67c209674f67b9fedf387d8aa1d6ada6f}
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${WEB_UI_PORT:-3001}:${WEB_UI_PORT:-3001}"
+    environment:
+      PORT: ${WEB_UI_PORT:-3001}
+      HOST: ${WEB_UI_HOST:-0.0.0.0}
+      CONTEXTFORGE_URL: ${WEB_UI_CONTEXTFORGE_URL:-http://contextforge:4444}
+      COOKIE_SECURE: ${WEB_UI_COOKIE_SECURE:-true}
+      REDIS_URL: ${WEB_UI_REDIS_URL:-redis://web_ui_redis:6379/0}
+    depends_on:
+      contextforge:
+        condition: service_healthy
+      web_ui_redis:
+        condition: service_healthy
+    networks:
+      - probata
+
 networks:
   probata:
     external: true   # shared cross-app network on OVH-1, mirrors OVH-3's `probata` net (data-vector precedent)
@@ -680,4 +717,5 @@ networks:
 # Byline: Claude Code · Sonnet · 2026-10-03 (rate limit sized from measured load: MEDIUM 6000/min; ignored BURST setting removed; comment corrected to the v1.0.4 behaviour)
 # Byline: Claude Code · Opus 5.5 · 2026-11-01 (v1.1.0 startup settings: password minimum, default-user password, SSRF list)
 # Byline: Claude Code · Fable 5.1 · 2026-11-04 (per-server HTTPS hosts via Traefik labels; production settings; metrics; docs Basic auth; catalog file; result-shaping plugins)
+# Byline: Claude Code · Opus 5.5 · 2026-12-02 (catalog = IBM's list plus ours; IBM web_ui + web_ui_redis on the tailnet; TASK-300)
 # Byline: Claude Code · Opus 5.5 · 2026-11-13 (META_MAX_DEPTH 8 / META_MAX_BYTES 64 KiB for Codex _meta; PROPRIA_MAX_PAYLOAD_SIZE explicit; body-limit patch, image r4)
