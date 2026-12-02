@@ -10,6 +10,6 @@ DEFINE FIELD OVERWRITE participants_raw.* ON thread TYPE string PERMISSIONS FULL
 DEFINE FIELD OVERWRITE platform ON thread TYPE string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE raw_run ON thread TYPE none | record<run> COMMENT 'The raw copy run this thread was last built from' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE selected ON thread TYPE bool DEFAULT false COMMENT 'Written together with selection; true when the latest decision is select' PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE selection ON thread TYPE record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE selection ON thread TYPE none | record<review_decision> COMMENT 'The review decision that selected the thread, when there is one; never required' PERMISSIONS FULL;
 DEFINE INDEX OVERWRITE thread_counterparts ON thread FIELDS counterparts.*;
 DEFINE INDEX OVERWRITE thread_selected ON thread FIELDS selected;
