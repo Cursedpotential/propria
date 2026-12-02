@@ -163,7 +163,7 @@ export function decisionInResponse(body: unknown): DecisionView | null {
  * Pick for review reads or explicit owner decisions; never starts a workflow or sends automatically.
  */
 async function reviewRequest<T>(path: string, method: "GET" | "POST", body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/review${path}`, {
+  const response = await fetch(`/v1/review${path}`, {
     method, credentials: "same-origin", signal,
     headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -284,7 +284,7 @@ export async function readChunkPlan(file: { packageId: string; fileKey: string; 
 
 /** One turn's share of a chunk: half-open Unicode code-point offsets in the turn text and in the chunk text. */
 export interface ChunkTextPiece { ordinal: number; position: number; turn_start: number; turn_end: number; chunk_start: number; chunk_end: number }
-/** A page of one conversation's real text (GET /api/review/runs/{workflow}/chunk-plan/text, server/review/plan_routes.py). */
+/** A page of one conversation's real text (GET /v1/review/runs/{workflow}/chunk-plan/text, server/review/plan_routes.py). */
 export interface ChunkPlanText {
   workflow_id: string; plan_ref: string; plan_revision: number; file_key: string; generation_id: string; conversation_id: string;
   offset_unit: "unicode_code_point"; turn_count: number; chunk_count: number; after_chunk: number; next_after_chunk: number | null;
