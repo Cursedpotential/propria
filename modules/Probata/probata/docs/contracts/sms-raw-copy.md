@@ -24,6 +24,8 @@ nothing added to the rows. Table = run:
 | `<run_id>_import_attachment_references` | SBV `import_attachment_references` rows | reference index |
 | `run` | one row per run | `run_id` |
 
+> Superseded 2026-12-02 15:06-15:12 (Matt): attachments go through SurrealDB's B2-backed cell bucket, not a worker B2 client. See [ADR cells are Surreal buckets](../../../../../docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md). The paragraph below is the pre-ruling wording until the build changes.
+
 Attachment files live in B2 beside the source file, at `<package folder>/attachments/<run_id>/<index>_<name>`. The copy puts
 each one there with the worker's B2 client, and the attachment row's `stored_path` holds that key. Surreal never holds the
 bytes. There are no public or presigned links and no Surreal bucket (Matt 2026-12-02 13:09: "Simplest fucking route." / "Move the fucking file."); the platform API streams the file from B2.
