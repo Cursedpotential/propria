@@ -268,6 +268,15 @@ services:
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Owner, 2026-10-04: R2 is retired for platform use; residual migration data is historical only.
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
+      # SMS raw copy activity (Stele TASK-21; Claude Code · Sonnet 5.5 · 2026-12-02): copies chosen SMS threads into new tables
+      # of analysis/raw on surreal-analysis. The B2 store is the b2 entry of OBJECT_STORES_JSON above. In Coolify the first
+      # four are the project shared variables of the same names ({{project.SURREAL_ANALYSIS_URL}}, _USER, _PASSWORD, SOURCE_BUCKET).
+      SMSRAW_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
+      SMSRAW_SURREAL_USER: ${SURREAL_ANALYSIS_USER:?set}
+      SMSRAW_SURREAL_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
+      SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
+      SMSRAW_SOURCE_PREFIX: vault/propria-containers/
+      SMSRAW_OWN_LINES: "+18103535467"
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
       # (role metabase_ro, default_transaction_read_only=on) and HEADs candidates in B2.
