@@ -38,3 +38,20 @@ Changed by Matt:
 
 ## Supersedes
 Narrows [2026-12-02-sms-raw-copy-run-tables.md](2026-12-02-sms-raw-copy-run-tables.md) only where the device/sender requirement and shared message table are concerned (Q11, Q12). Does not rewrite it.
+
+## Q10 answered (verified live 16:42)
+
+Matt said "go" at 16:40 to test this. Result: SurrealKit does not prune runtime-created tables or buckets, so Q10 no longer blocks the SurrealKit rollout (Q14 B).
+
+- `sync` prunes only objects SurrealKit itself manages. It tracks them in its `__entity` table and prunes them only when their schema file is deleted.
+- Objects created outside SurrealKit survive `sync`. That covers the per-run raw tables and the per-cell buckets.
+- `sync --no-prune` stops all pruning. `--dry-run` previews what would be pruned.
+- `--allow-shared-prune` and `--allow-empty-prune` are explicit overrides.
+- Source: SurrealKit README (https://github.com/surrealdb/surrealkit/blob/main/README.md), which says "automatically removes SurrealKit-managed objects that were deleted from database/schema" and "a module only ever prunes its own database objects".
+
+Live test:
+- SurrealKit 1.0.0-rc.2 against SurrealDB 4.0.1, in throwaway namespace `zz_kittest` (since removed).
+- A hand-made table `run_test` and bucket `zz_b` survived `sync`.
+- A managed table whose file was deleted was pruned by default, and kept with `--no-prune`.
+- Functions were not tested.
+- The workstation's `~/.cargo` copy is 0.7.0, which is old; rollout should use 1.0.x.
