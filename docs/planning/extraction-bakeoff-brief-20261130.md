@@ -68,3 +68,22 @@ Use: a 'decide' stage (route and gate) sits beside extract, picked by shared var
 - **'Needs more context' label (owner, 04:13):** the decide model may answer that a stretch needs more context. Those stretches widen (more surrounding messages, or background) and go to a reasoning model, then to the owner. They are never forced into a label.
 - **Muse Ember** (owner, 04:27; Google AI summary, unverified): takes text, images, video, audio and PDF; 1M-token context; strong on data extraction and sequential tool calls; about 220 tokens/s; Artificial Analysis Intelligence Index 36; weak on deep knowledge recall. Owner: 'matches Haiku and it's almost free right now.' Candidate for the extract model slot (behind LangExtract) and for long-stretch context. Add to LiteLLM.
   - Muse Ember price (owner, 04:27): $0.10 in / $0.50 out per 1M tokens.
+
+## DuckDB extensions by stage (Matt 2026-12-02)
+
+Matt, 2026-12-02 16:50 EST, verbatim: "then add to each one of these styages takes". Meaning: put each DuckDB extension into the Stele task for its pipeline stage, so it is deployed when that stage is built, not before. The stage map is from his SVG review the same day.
+
+| Stage | Extensions | Job |
+|---|---|---|
+| Convert and preview | pdf, panduck, zipfs, magic (also webbed, markdown, charset, read_lines) | read XML/PDF/DOCX/ZIP in place, detect real format, reopen exact source lines |
+| AI chats in | agent_data | read Claude, Codex, Cursor logs as rows |
+| Decide | decide, jev (also dc, decision_tune) | bounded labels with confidence; cheap classification escalating to a reasoning model only when needed |
+| Extract | ai | typed extraction through LiteLLM, in SQL |
+| Validate | json_schema | check typed objects against the contract |
+| People and aliases | rapidfuzz, splink_udfs | rank alias matches; Matt makes the final call |
+| Chronology | behavioral, cpt | event sequences and time windows for Event Reconciliation Records |
+| Checks | duck_diff, dq (also dryrun) | compare reruns/snapshots, keep scans bounded |
+
+Already decided, not part of this list: `webbed` is installed. The B2 reader (httpfs vs duckdb_opendalfs) is being timed separately for the SMS thread list.
+
+Stele homes (recorded 2026-12-02): Convert and preview, TASK-20; AI chats in and Extract, TASK-22; Decide, TASK-37; Validate and Chronology, TASK-23; People and aliases, TASK-17; Checks, its own task.
