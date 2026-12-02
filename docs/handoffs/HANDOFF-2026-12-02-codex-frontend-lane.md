@@ -41,6 +41,26 @@ STATUS: PARTIAL. The backend contract is still being built on the Claude side.
 
 ## Planned endpoints (start building against these)
 
+> **Update, 2026-12-02 (TASK-299 part C, Claude Code · Opus 5.5):** the one contract is
+> `modules/Probata/probata/docs/contracts/platform-api.md`, and the platform API serves it at `/openapi.json`.
+>
+> **Served now:**
+> - `GET /v1/activity` and `GET /v1/activity/{workflow_id}`
+> - `/v1/sms/*`. Reads are lookups, and the copy runs on the worker; the starter is deleted. The attachment content route streams
+>   the file from B2. `link` in an attachment row is the file's B2 key, and `/sources` no longer returns `message_count`.
+> - `/v1/review/*`: Matt's P1/P2/P3 decisions, clear, pending and the rest.
+>
+> **Repoint from `/api/review/*` to `/v1/review/*`.** It takes the same bodies and gives the same answers; `/api/review` is now a
+> hidden alias that goes away.
+>
+> **Decision POSTs pass Workbench identity.** The browser keeps sending its session as today. Errors on `/v1` are
+> `{error, detail}`.
+>
+> MCP generation is deferred (Matt 12:16).
+>
+> The rest of the starter-backed `/api/*` routes (proffer previews, repairs, context, case identity, uploads) answer 503
+> until they are folded into `/v1`.
+
 **These are planned, not built.** The final contract will land in the platform OpenAPI. Paths and field names may shift slightly, but the operations and shapes will not. Build behind one small client module so a rename touches one file.
 
 **Rules for every endpoint:**

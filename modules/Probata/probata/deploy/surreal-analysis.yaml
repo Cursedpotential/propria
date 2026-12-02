@@ -43,14 +43,6 @@ services:
       # Block cache 4 GiB (default is half of host memory minus 1 GiB, about 11 GiB here, which with the 14 GB
       # propria/index import ran the host out of memory on 2026-11-13). Claude Code · Opus 5.5 · 2026-11-13.
       SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY: "4294967296"
-      # SMS raw copy (Stele TASK-21; Claude Code · Sonnet 5.5 · 2026-12-02): analysis/raw keeps each run's attachments in B2
-      # through a per-run SurrealDB bucket (DEFINE BUCKET ... BACKEND "s3://salem-data/<package>/attachments/<run>?..."). The
-      # S3 backend reads these two standard names. In Coolify they are the project shared variables {{project.B2_KEY_ID}}
-      # and {{project.B2_APPLICATION_KEY}} (the scoped salem-data key); never in this file.
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set in Coolify env as {{project.B2_KEY_ID}}}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set in Coolify env as {{project.B2_APPLICATION_KEY}}}
-      # Attachments travel inside the SQL body, whose default limit is 1 MiB; 128 MiB.
-      SURREAL_HTTP_MAX_SQL_BODY_SIZE: "134217728"
       # What one call to array::windows / array::range / array::concat / string::join ... may allocate, as a power of
       # two: 24 = 16 MiB (SurrealDB's default is 20 = 1 MiB, its ceiling 28). Owner 2026-11-10 18:56: "16 then", and
       # still code safely: reads stay set-based; only one-off builds lean on it. (Claude Code · Fable 5.2)

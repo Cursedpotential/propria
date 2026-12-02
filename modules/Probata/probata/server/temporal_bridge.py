@@ -88,18 +88,19 @@ def _rpc(exc: Exception, what: str) -> BridgeError:
 
 
 async def start(name: str, argument: Any, workflow_id: str, *, env: dict[str, str] | None = None,
-                join_existing: bool = True, retry_failed_only: bool = True) -> Any:
+                join_existing: bool = True, retry_failed_only: bool = True, args: tuple[Any, ...] = ()) -> Any:
     """Start workflow ``name`` on the worker's queue under ``workflow_id``; return its handle.
 
     ``join_existing`` joins a run already open under that ID instead of failing; ``retry_failed_only`` allows reusing an
-    ID only after a failed run (otherwise any closed run). Effects: one workflow start.
+    ID only after a failed run (otherwise any closed run). ``args`` are further workflow arguments after ``argument``.
+    Effects: one workflow start.
     """
     from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 
     client = await connect(env)
     try:
         return await client.start_workflow(
-            name, argument, id=workflow_id, task_queue=queue(env),
+            name, args=[argument, *args], id=workflow_id, task_queue=queue(env),
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING if join_existing else WorkflowIDConflictPolicy.FAIL,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY if retry_failed_only
             else WorkflowIDReusePolicy.ALLOW_DUPLICATE,
@@ -111,7 +112,7 @@ async def start(name: str, argument: Any, workflow_id: str, *, env: dict[str, st
 
 
 async def execute(name: str, argument: Any, workflow_id: str, *, timeout: float,
-                  env: dict[str, str] | None = None) -> Any:
+                  env: dict[str, str] | None = None, args: tuple[Any, ...] = ()) -> Any:
     """Start (or join) workflow ``name`` and wait up to ``timeout`` seconds for its result.
 
     A workflow that fails raises BridgeError(failed) with its cause; one still running after ``timeout`` raises
@@ -119,7 +120,7 @@ async def execute(name: str, argument: Any, workflow_id: str, *, timeout: float,
     """
     from temporalio.client import WorkflowFailureError
 
-    handle = await start(name, argument, workflow_id, env=env, retry_failed_only=False)
+    handle = await start(name, argument, workflow_id, env=env, retry_failed_only=False, args=args)
     try:
         return await asyncio.wait_for(handle.result(), timeout=timeout)
     except asyncio.TimeoutError:

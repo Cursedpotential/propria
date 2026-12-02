@@ -1,34 +1,38 @@
 """SMS raw copy operations on the platform API: list backups and threads, copy chosen threads to a new run, read a run back.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21).
-Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C, slice 2): the starter hop is gone. Each operation starts a
-workflow on the worker with the platform API's Temporal client (server/temporal_bridge.py); the engine package
-``modules/engine/smsraw`` (flow.go) owns the workflow names and the work. The contract is unchanged:
-modules/Probata/probata/docs/contracts/sms-raw-copy.md.
+Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C): reads are plain lookups here (B2 for backups and
+attachment files, SurrealDB ``analysis/raw`` for runs and rows). Only the Go work is a workflow on the worker: parsing a
+backup's threads with SBV (``sms_raw_scan_workflow``) and the copy (``sms_raw_start_workflow``, which starts the copy under the
+run id). Names and fixed bounds come from ``modules/engine/smsraw/names.json``, the one definition the worker embeds.
+Contract: modules/Probata/probata/docs/contracts/sms-raw-copy.md. Errors come back as ``{"error", "detail"}``.
 
-SBV copies the chosen threads into new tables of SurrealDB ``analysis/raw`` named after the run, and attachments live in B2
-beside the source file. Nothing here waits on a device, holder, P1 or review. Errors come back as ``{"error", "detail"}``.
+Settings (Coolify shared variables): SURREAL_ANALYSIS_URL, SURREAL_ANALYSIS_USER, SURREAL_ANALYSIS_PASSWORD; SOURCE_BUCKET,
+SMSRAW_SOURCE_PREFIX, B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID, B2_APPLICATION_KEY; SMSRAW_COPY_SECONDS.
 """
 
 from __future__ import annotations
 
+import base64
 import json
+import os
+import re
 import uuid
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import RedirectResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from server.temporal_bridge import BridgeError, execute
 
-# The workflow names defined in modules/engine/smsraw/flow.go.
-QUERY_WORKFLOW = "sms_raw_query_workflow"
-START_WORKFLOW = "sms_raw_start_workflow"
-NOT_FOUND_TYPE = "SMSRawNotFound"
-# How long the API waits for one read. Listing a backup's threads parses the file the first time (minutes).
-READ_SECONDS = 1800.0
-START_SECONDS = 180.0
+NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
+RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
+BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
 
 
 class RunRequest(BaseModel):
@@ -39,29 +43,72 @@ class RunRequest(BaseModel):
     thread_keys: list[str] = Field(min_length=1)
 
 
-def _answer(value: Any) -> Any:
-    """A workflow answer is the JSON the engine wrote; temporalio may hand it back as bytes, text or decoded."""
-    if isinstance(value, (bytes, bytearray)):
-        value = value.decode()
-    if isinstance(value, str):
-        return json.loads(value)
+def _setting(name: str) -> str:
+    value = (os.environ.get(name) or "").strip()
+    if not value:
+        raise HTTPException(503, f"{name} is not set on the platform API")
     return value
 
 
-async def _run(workflow: str, argument: dict[str, Any], *, timeout: float) -> Any:
-    """Run one SMS workflow to its answer; map its failure to the HTTP status."""
+def _run_id(run_id: str) -> str:
+    if not RUN_ID.match(run_id):
+        raise HTTPException(404, f"no run {run_id}")
+    return run_id
+
+
+async def _sql(query: str) -> list[Any]:
+    """Run SurrealQL on analysis/raw over HTTP; the result of every statement."""
+    url = urlparse(_setting("SURREAL_ANALYSIS_URL").replace("wss://", "https://").replace("ws://", "http://"))
     try:
-        return _answer(await execute(workflow, argument, f"sms-raw-{uuid.uuid4().hex}", timeout=timeout))
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                f"{url.scheme}://{url.netloc}/sql", content=query,
+                auth=(_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD")),
+                headers={"Accept": "application/json", "Surreal-NS": "analysis", "Surreal-DB": "raw"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"SurrealDB analysis/raw unreachable: {exc}") from None
+    try:
+        statements = response.json()
+    except ValueError:
+        raise HTTPException(502, f"SurrealDB {response.status_code}: {response.text[:200]}") from None
+    out = []
+    for statement in statements:
+        if statement.get("status") != "OK":
+            raise HTTPException(502, f"SurrealDB: {str(statement.get('result'))[:300]}")
+        out.append(statement.get("result"))
+    return out
+
+
+def _b2() -> Any:
+    import boto3
+
+    return boto3.client("s3", endpoint_url=_setting("B2_S3_ENDPOINT"), region_name=_setting("B2_REGION"),
+                        aws_access_key_id=_setting("B2_KEY_ID"), aws_secret_access_key=_setting("B2_APPLICATION_KEY"))
+
+
+def _sources() -> list[dict[str, Any]]:
+    bucket, prefix = _setting("SOURCE_BUCKET"), _setting("SMSRAW_SOURCE_PREFIX")
+    items = []
+    for page in _b2().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj["Key"]
+            if BACKUP_NAME.search(key):
+                items.append({"source_id": base64.urlsafe_b64encode(key.encode()).decode().rstrip("="),
+                              "file_name": key.rsplit("/", 1)[-1], "b2_address": f"b2:{bucket}/{key}", "size": obj["Size"]})
+    return sorted(items, key=lambda item: item["b2_address"])
+
+
+async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> Any:
+    """Run one SMS workflow to its answer; an unknown source answers 404."""
+    try:
+        answer = await execute(name, argument, f"sms-raw-{uuid.uuid4().hex}", timeout=timeout, args=extra)
     except BridgeError as exc:
-        if exc.error_type == NOT_FOUND_TYPE:
+        if exc.error_type == NAMES["not_found_type"]:
             raise HTTPException(404, exc.message) from None
-        if exc.error_type == "SMSRawBadRequest":
-            raise HTTPException(400, exc.message) from None
         raise HTTPException(exc.http_status, exc.message) from None
-
-
-async def _read(op: str, **fields: Any) -> Any:
-    return await _run(QUERY_WORKFLOW, {"op": op, **{k: v for k, v in fields.items() if v is not None}}, timeout=READ_SECONDS)
+    if isinstance(answer, (bytes, bytearray)):
+        answer = answer.decode()
+    return json.loads(answer) if isinstance(answer, str) else answer
 
 
 def register_sms_routes(app: FastAPI) -> None:
@@ -69,42 +116,65 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups in B2")
     async def list_sources() -> Any:
-        """Backups: source_id, file_name, b2_address, size, message_count (null until the file's threads were listed once)."""
-        return await _read("sources")
+        """Backups: source_id, file_name, b2_address, size."""
+        return {"items": await run_in_threadpool(_sources)}
 
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
-        """Threads: thread_key, participants, names, sms, mms, first_date, last_date (unix seconds). The first call for a backup parses the file once."""
-        return await _read("threads", source_id=source_id)
+        """Threads: thread_key, participants, names, sms, mms, first_date, last_date (unix seconds). SBV parses the file on each call."""
+        return {"items": await _workflow(NAMES["scan_workflow"], source_id, timeout=float(NAMES["scan_seconds"]))}
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
         """Returns {run_id, status, counts, tables}. The copy runs on as workflow <run_id>; GET the run for status and final counts."""
-        return await _run(START_WORKFLOW, body.model_dump(), timeout=START_SECONDS)
+        return await _workflow(NAMES["start_workflow"], body.model_dump(), int(_setting("SMSRAW_COPY_SECONDS")),
+                               timeout=float(NAMES["prepare_seconds"]))
 
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
     async def list_runs(source_id: str | None = Query(default=None)) -> Any:
         """Runs, newest first: run_id, status, source, selected_threads, row_counts, created_at."""
-        return await _read("runs", source_id=source_id)
+        where = ""
+        if source_id:
+            key = base64.urlsafe_b64decode(source_id + "=" * (-len(source_id) % 4)).decode(errors="replace")
+            where = f" WHERE source_b2_address = {json.dumps('b2:' + _setting('SOURCE_BUCKET') + '/' + key)}"
+        return {"items": (await _sql(f"SELECT * OMIT id FROM run{where} ORDER BY created_at DESC;"))[0]}
 
     @app.get("/v1/sms/runs/{run_id}", tags=["sms"], summary="One run")
     async def get_run(run_id: str) -> Any:
-        """The run row: status (running, completed, failed), error, source, selected_threads, threads, row_counts, tables, attachment_backend."""
-        return await _read("run", run_id=run_id)
+        """The run row: status (running, completed, failed), error, source, selected_threads, threads, row_counts, tables."""
+        rows = (await _sql(f"SELECT * OMIT id FROM run WHERE run_id = {json.dumps(_run_id(run_id))};"))[0]
+        if not rows:
+            raise HTTPException(404, f"no run {run_id}")
+        return rows[0]
 
     @app.get("/v1/sms/runs/{run_id}/messages", tags=["sms"], summary="The run's raw rows")
     async def run_messages(run_id: str, cursor: int = Query(default=0, ge=0), limit: int = Query(default=200, ge=1, le=1000)) -> Any:
         """SBV's own message fields as stored, in index order; idx is the row's index. next_cursor is null on the last page."""
-        return await _read("messages", run_id=run_id, cursor=cursor, limit=limit)
+        rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {_run_id(run_id)} "
+                           f"WHERE record::id(id) > {cursor} ORDER BY idx LIMIT {limit};"))[0]
+        return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
+
+    async def _attachments(run_id: str) -> list[dict[str, Any]]:
+        run = _run_id(run_id)
+        return (await _sql(
+            f"SELECT record::id(id) AS index, original_name AS file_name, mime_type, byte_count, stored_path AS link, "
+            f"(SELECT VALUE record::id(id) FROM {run}_import_records WHERE seq = $parent.record_seq LIMIT 1)[0] AS message_index "
+            f"FROM {run}_import_attachments ORDER BY index;"))[0]
 
     @app.get("/v1/sms/runs/{run_id}/attachments", tags=["sms"], summary="The run's attachments")
     async def run_attachments(run_id: str) -> Any:
-        """Attachment rows: index, message_index, file_name, mime_type, byte_count, link (the content URL)."""
-        return await _read("attachments", run_id=run_id)
+        """Attachment rows: index, message_index, file_name, mime_type, byte_count, link (the file's B2 key)."""
+        return {"items": await _attachments(run_id)}
 
-    @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file",
-             response_class=RedirectResponse, status_code=307)
-    async def attachment_content(run_id: str, index: int) -> RedirectResponse:
-        """A 307 to a time-limited B2 link that serves the file with its MIME type; img, video and downloads follow it."""
-        answer = await _read("attachment_link", run_id=run_id, index=index)
-        return RedirectResponse(answer["url"], status_code=307)
+    @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file")
+    async def attachment_content(run_id: str, index: int) -> StreamingResponse:
+        """The file from B2, streamed with its MIME type."""
+        row = next((a for a in await _attachments(run_id) if a["index"] == index), None)
+        if row is None or not row.get("link"):
+            raise HTTPException(404, f"no attachment {index} in {run_id}")
+        try:
+            obj = await run_in_threadpool(_b2().get_object, Bucket=_setting("SOURCE_BUCKET"), Key=row["link"])
+        except Exception as exc:  # botocore raises several types
+            raise HTTPException(502, f"B2 could not read {row['link']}: {exc}") from None
+        return StreamingResponse(obj["Body"].iter_chunks(), media_type=row.get("mime_type") or "application/octet-stream",
+                                 headers={"Content-Disposition": f'inline; filename="{row.get("file_name") or index}"'})

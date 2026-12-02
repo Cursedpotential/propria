@@ -336,6 +336,18 @@ services:
       # worker polls (TASK-262); PROPRIA_WORKSPACE_WORKFLOW_QUEUE is read from it, not set separately.
       # The Workbench /workspaces routes call Intake's workspace code in this process.
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:?set}
+      # SMS raw copy reads (TASK-299 part C): runs and rows from SurrealDB analysis/raw, backups and attachment files from B2.
+      # All are Coolify project shared variables.
+      SURREAL_ANALYSIS_URL: ${SURREAL_ANALYSIS_URL:?set}
+      SURREAL_ANALYSIS_USER: ${SURREAL_ANALYSIS_USER:?set}
+      SURREAL_ANALYSIS_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
+      SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
+      SMSRAW_SOURCE_PREFIX: ${SMSRAW_SOURCE_PREFIX:?set}
+      SMSRAW_COPY_SECONDS: ${SMSRAW_COPY_SECONDS:?set}
+      B2_S3_ENDPOINT: ${B2_S3_ENDPOINT:?set}
+      B2_REGION: ${B2_REGION:?set}
+      B2_KEY_ID: ${B2_KEY_ID:?set}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${TEMPORAL_TASK_QUEUE:?set}

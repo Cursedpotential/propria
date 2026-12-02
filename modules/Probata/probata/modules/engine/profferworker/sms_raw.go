@@ -1,15 +1,12 @@
-// Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C, slice 2; moved here from the deleted starter).
+// Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C; moved here from the deleted starter).
 
 package profferworker
 
 import (
 	"errors"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
@@ -17,9 +14,9 @@ import (
 	"github.com/Cursedpotential/probata/engine/smsraw"
 )
 
-// smsRawService builds the SMS raw copy service from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
-// Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET, SMSRAW_SOURCE_PREFIX,
-// SMSRAW_OWN_LINES (comma separated), SMSRAW_LINK_SECONDS and the b2 entry of OBJECT_STORES_JSON. Effects: none until called.
+// smsRawService builds the SMS scan and copy from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
+// Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET, SMSRAW_OWN_LINES (comma separated)
+// and the b2 entry of OBJECT_STORES_JSON (the worker's B2 client, which reads the backup and puts the attachments).
 func smsRawService() (*smsraw.Service, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
 	if url == "" {
@@ -51,16 +48,11 @@ func smsRawService() (*smsraw.Service, error) {
 			own = append(own, line)
 		}
 	}
-	// A missing or bad SMSRAW_LINK_SECONDS leaves LinkTTL zero: reads and copies work, attachment links answer with the error.
-	seconds, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("SMSRAW_LINK_SECONDS")))
-	return smsraw.New(smsraw.Config{
-		Bucket: os.Getenv("SMSRAW_BUCKET"), SourcePrefix: os.Getenv("SMSRAW_SOURCE_PREFIX"), Own: own,
-		Region: cfg.Region, Endpoint: cfg.Endpoint, Surreal: rawcopy.Target{URL: url, User: user, Pass: pass},
-		LinkTTL: time.Duration(seconds) * time.Second,
-	}, client, s3.NewPresignClient(client))
+	return smsraw.New(smsraw.Config{Bucket: os.Getenv("SMSRAW_BUCKET"), Own: own,
+		Surreal: rawcopy.Target{URL: url, User: user, Pass: pass}}, client)
 }
 
-// registerSMSRaw installs the SMS raw copy workflows when the service is configured; otherwise the lane is skipped loudly.
+// registerSMSRaw installs the SMS workflows when the service is configured; otherwise the lane is skipped loudly.
 func registerSMSRaw(registrar smsraw.Registrar) {
 	svc, err := smsRawService()
 	if err != nil {
