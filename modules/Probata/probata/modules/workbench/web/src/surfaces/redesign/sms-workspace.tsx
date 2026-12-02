@@ -162,6 +162,8 @@ function SmsRunPanel({ view, live }: { view: SmsRunView; live?: SmsLiveRead }) {
         <p className={`mt-2 ${secondary}`}>
           {countLabel(counts.messages, "message", unknownCount)} · {countLabel(counts.attachments, "attachment", unknownCount)}
         </p>
+        {live && <a href={`/activity?operation=${encodeURIComponent(run.run_id)}`}
+          className={`mt-2 inline-block text-sm text-pw-accent underline ${focus}`}>Open activity</a>}
         <Details value={run} />
       </header>
       {run.status === "failed" && <Failure title="Send to Surreal failed"

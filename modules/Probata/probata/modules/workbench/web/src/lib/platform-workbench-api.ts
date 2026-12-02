@@ -38,6 +38,22 @@ export const platformWorkbenchApi = {
 } as const;
 
 export type PlatformError = { error: string; detail: string };
+export type PlatformActivity = {
+  workflow_id: string;
+  run_id: string;
+  workflow_type: string;
+  status: string | null;
+  started_at: string | null;
+  closed_at: string | null;
+  pending_activities?: { activity_type: string; attempt: number; last_failure: string | null }[];
+  error?: string | null;
+  result?: unknown;
+};
+
+export function readPlatformActivity(operationId: string, signal: AbortSignal) {
+  const path = platformWorkbenchApi.activity.path.replace("{workflow_id}", segment(operationId));
+  return apiFetch<PlatformActivity>(path, { signal });
+}
 export type CellCreateRequest = { name: string; description?: string; request_key: string };
 export type CellCreated = {
   cell_id: string;

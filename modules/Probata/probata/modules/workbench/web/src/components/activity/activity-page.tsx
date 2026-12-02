@@ -5,6 +5,7 @@ import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { ActivityOperationsLedger } from "./activity-operations-ledger";
 import { BatchActivityPanel } from "./batch-activity-panel";
 import { KnowledgeReviewInbox } from "./knowledge-review-inbox";
+import { PlatformActivityDetail } from "./platform-activity-detail";
 
 // Byline: Codex · GPT-6 · 2026-10-06
 /** Present durable single-source operations and folder batches on one Activity page.
@@ -18,6 +19,7 @@ export function ActivityPage() {
   const searchParams = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const batchId = searchParams.get("batch") ?? "";
+  const operationId = searchParams.get("operation");
 
   function closeBatch() {
     const next = new URLSearchParams(searchParams);
@@ -25,6 +27,8 @@ export function ActivityPage() {
     const query = next.toString();
     void navigate.replace(`/activity${query ? `?${query}` : ""}`);
   }
+
+  if (operationId) return <PlatformActivityDetail operationId={operationId} />;
 
   return (
     <main className="space-y-6 pb-10">
