@@ -5,3 +5,6 @@
 # SURREALDB_HOST, SURREALDB_NAMESPACE=analysis, SURREALDB_NAME=main, SURREALDB_USER, SURREALDB_PASSWORD.
 # Not in these files: database users (their definitions carry password hashes), the per-cell buckets and the
 # per-run raw tables, which the platform creates at run time and SurrealKit leaves alone.
+#
+# Baseline has NOT been run on live yet. The first `rollout baseline` must use the schema folder as it was at commit
+# a6fb098d4 (the exact mirror of live); the edits after it are changes still to be planned and applied.

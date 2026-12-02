@@ -1,4 +1,4 @@
-DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message per side; id = [device, match_key]; written by the normalization step from raw + identity + holder; rebuildable' PERMISSIONS NONE;
+DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message; id = [kind, content_hash] from the raw row, so the same record in two backups is one message. The device is not part of the id (Matt 2026-12-02, Q12). Written by normalize from raw; rebuildable' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE attachments ON message TYPE array<record<source_file>> DEFAULT [] PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE attachments.* ON message TYPE record<source_file> PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE body ON message TYPE none | string PERMISSIONS FULL;
@@ -6,7 +6,7 @@ DEFINE FIELD OVERWRITE box ON message TYPE 'received' | 'sent' | 'draft' | 'outb
 DEFINE FIELD OVERWRITE copies ON message TYPE int DEFAULT 1 PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE counterpart ON message TYPE none | record<identifier> COMMENT 'one-to-one only; groups via thread.counterparts' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE counterpart_label ON message TYPE none | string COMMENT 'NEW: name when identifies knows it, else the number' PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE device ON message TYPE record<device> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE device ON message TYPE none | record<device> COMMENT 'Set when normalize knows the device; never required' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE direction ON message TYPE 'sent' | 'received' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE discovered_at ON message TYPE none | datetime PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE holder ON message TYPE none | record<person> PERMISSIONS FULL;
@@ -16,6 +16,8 @@ DEFINE FIELD OVERWRITE occurred_at ON message TYPE none | datetime COMMENT 'from
 DEFINE FIELD OVERWRITE occurred_native ON message TYPE none | string COMMENT '`date` verbatim' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE platform ON message TYPE string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE projection_run ON message TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE raw ON message TYPE none | record COMMENT 'The raw row this message was built from, run_<id>:<index>' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE raw_run ON message TYPE none | record<run> COMMENT 'The raw copy run of that row' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE recipient_name ON message TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE recipient_person ON message TYPE array<record<person>> DEFAULT [] PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE recipient_person.* ON message TYPE record<person> PERMISSIONS FULL;
@@ -38,6 +40,7 @@ DEFINE INDEX OVERWRITE message_discovered ON message FIELDS discovered_at;
 DEFINE INDEX OVERWRITE message_dup ON message FIELDS occurred_at, sender, recipients, body;
 DEFINE INDEX OVERWRITE message_holder_time ON message FIELDS holder, occurred_at;
 DEFINE INDEX OVERWRITE message_kind ON message FIELDS kind, occurred_at;
+DEFINE INDEX OVERWRITE message_raw_run ON message FIELDS raw_run;
 DEFINE INDEX OVERWRITE message_recipient_person ON message FIELDS recipient_person.*;
 DEFINE INDEX OVERWRITE message_recipients ON message FIELDS recipients.*;
 DEFINE INDEX OVERWRITE message_sender_person ON message FIELDS sender_person, occurred_at;
