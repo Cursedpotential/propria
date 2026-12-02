@@ -22,6 +22,9 @@ export const platformWorkbenchApi = {
   smsAttachments: operation("published", "GET", "/v1/sms/runs/{run_id}/attachments"),
   smsAttachmentContent: operation("published", "GET", "/v1/sms/runs/{run_id}/attachments/{index}/content"),
   smsHolder: operation("missing", "PUT", "/v1/sms/runs/{run_id}/holder"),
+  sourceRoots: operation("planned", "GET", "/v1/sources/roots"),
+  sourceTree: operation("planned", "GET", "/v1/sources/tree"),
+  sourceOccurrence: operation("planned", "GET", "/v1/sources/occurrences/{occurrence_id}"),
   cells: operation("planned", "GET", "/v1/cells"),
   cell: operation("planned", "GET", "/v1/cells/{cell_id}"),
   cellCreate: operation("planned", "POST", "/v1/cells"),
@@ -67,6 +70,7 @@ export type CellCreated = {
 };
 export type CellPackageRequest = {
   name: string;
+  description?: string | null;
   request_key: string;
   expected_membership_revision: string;
   members: { occurrence_id: string; shown_version_id: string }[];
@@ -84,6 +88,117 @@ export type CellPackageReceipt = {
 };
 export type CursorQuery = { cursor?: string; limit?: number };
 export type CursorPage<T> = { items: T[]; next_cursor?: string | number | null };
+
+export type SourceRoot = { root_id: string; provider: string; label: string };
+export type SourceEntry = {
+  source_id?: string;
+  occurrence_id?: string;
+  version_id?: string;
+  location: string;
+  path: string;
+  name: string;
+  type: string;
+  size?: number;
+  is_folder: boolean;
+  device?: string | null;
+};
+export type SourceDetail = SourceEntry & {
+  versions: { version_id: string; observed_at: string; size: number }[];
+  copies: SourceEntry[];
+};
+export type MemberPin = { source_id: string; occurrence_id: string; version_id: string };
+export type CellDetails = CellCreated & {
+  vault: string;
+  index_revision: string;
+  packages: {
+    package_id: string;
+    name: string;
+    description?: string | null;
+    members: string[];
+    receipt: string | null;
+    metadata_paths: string[];
+  }[];
+};
+export type CellIndex = {
+  cell_id: string;
+  index_revision: string;
+  packages: { package_id: string; members: (MemberPin & { relative_path: string })[] }[];
+};
+export type PlacedPackage = {
+  package_id: string;
+  cell_id: string;
+  name: string;
+  description?: string | null;
+  members: MemberPin[];
+  receipt: CellPackageReceipt | null;
+  metadata_paths: string[];
+  placement_status: "pending" | "placed" | "failed";
+  metadata_status: "pending" | "written" | "failed";
+};
+export type CellPackageReadback = {
+  cell: CellDetails;
+  index: CellIndex;
+  package: PlacedPackage;
+};
+
+function withCursor(path: string, query: CursorQuery, parameters = new URLSearchParams()) {
+  if (query.cursor !== undefined) parameters.set("cursor", query.cursor);
+  if (query.limit !== undefined) parameters.set("limit", String(query.limit));
+  return parameters.size ? `${path}?${parameters}` : path;
+}
+
+const cellPath = (path: string, cellId: string) => path.replace("{cell_id}", segment(cellId));
+
+export const sourceReads = {
+  roots: (signal: AbortSignal) => apiFetch<CursorPage<SourceRoot>>(platformWorkbenchApi.sourceRoots.path, { signal }),
+  tree: (rootId: string, path: string, query: CursorQuery, signal: AbortSignal) => apiFetch<CursorPage<SourceEntry>>(
+    withCursor(platformWorkbenchApi.sourceTree.path, query, new URLSearchParams({ root_id: rootId, path })), { signal },
+  ),
+  occurrence: (occurrenceId: string, signal: AbortSignal) => apiFetch<SourceDetail>(
+    platformWorkbenchApi.sourceOccurrence.path.replace("{occurrence_id}", segment(occurrenceId)), { signal },
+  ),
+};
+
+export const cellOperations = {
+  list: (query: CursorQuery, signal: AbortSignal) => apiFetch<CursorPage<CellDetails>>(
+    withCursor(platformWorkbenchApi.cells.path, query), { signal },
+  ),
+  read: (cellId: string, signal: AbortSignal) => apiFetch<CellDetails>(
+    cellPath(platformWorkbenchApi.cell.path, cellId), { signal },
+  ),
+  index: (cellId: string, signal: AbortSignal) => apiFetch<CellIndex>(
+    cellPath(platformWorkbenchApi.cellIndex.path, cellId), { signal },
+  ),
+  readPackage: (packageId: string, signal: AbortSignal) => apiFetch<PlacedPackage>(
+    platformWorkbenchApi.package.path.replace("{package_id}", segment(packageId)), { signal },
+  ),
+  create: (request: CellCreateRequest) => apiFetch<CellCreated>(platformWorkbenchApi.cellCreate.path, {
+    method: platformWorkbenchApi.cellCreate.method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  }),
+  apply: (cellId: string, request: CellPackageRequest) => apiFetch<CellPackageStarted>(
+    cellPath(platformWorkbenchApi.cellPackageApply.path, cellId),
+    {
+      method: platformWorkbenchApi.cellPackageApply.method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    },
+  ),
+};
+
+export async function readCellPackagePlacement(
+  cellId: string,
+  packageId: string,
+  signal: AbortSignal,
+): Promise<CellPackageReadback> {
+  const [cell, index, placed] = await Promise.all([
+    cellOperations.read(cellId, signal),
+    cellOperations.index(cellId, signal),
+    cellOperations.readPackage(packageId, signal),
+  ]);
+  return { cell, index, package: placed };
+}
 
 export type SmsSource = {
   source_id: string;
