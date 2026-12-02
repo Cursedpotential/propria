@@ -5,8 +5,6 @@ Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C).
 
 from __future__ import annotations
 
-import io
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -17,21 +15,10 @@ from server.temporal_bridge import BridgeError
 
 RUN = "run_0123456789ab"
 ATTACHMENT = {"index": 3, "file_name": "x – 1.jpg", "mime_type": "image/jpeg", "byte_count": 3, "message_index": 7,
-              "link": "vault/c/ctr_1/pkg/attachments/run_0123456789ab/3_x.jpg"}
+              "link": "ctr_1:/pkg/attachments/run_0123456789ab/3_x.jpg"}
 
 
-class _B2:
-    def __init__(self) -> None:
-        self.keys: list[str] = []
-
-    def get_object(self, Bucket: str, Key: str):  # noqa: N803 - boto3's names
-        self.keys.append(f"{Bucket}/{Key}")
-        body = io.BytesIO(b"img")
-        body.iter_chunks = lambda: iter([b"img"])  # type: ignore[attr-defined]
-        return {"Body": body}
-
-
-def _client(monkeypatch, calls: list, b2: _B2 | None = None) -> TestClient:
+def _client(monkeypatch, calls: list) -> TestClient:
     async def sql(query: str):
         calls.append(("sql", query))
         if "FROM run WHERE" in query:
@@ -52,7 +39,6 @@ def _client(monkeypatch, calls: list, b2: _B2 | None = None) -> TestClient:
     monkeypatch.setenv("SOURCE_BUCKET", "bucket")
     monkeypatch.setattr(sms_routes, "_sql", sql)
     monkeypatch.setattr(sms_routes, "execute", execute)
-    monkeypatch.setattr(sms_routes, "_b2", lambda: b2 or _B2())
     app = FastAPI()
     register_error_shape(app)
     register_sms_routes(app)
@@ -69,9 +55,10 @@ def test_messages_are_a_lookup_with_a_cursor(monkeypatch):
 def test_start_passes_the_copy_bound(monkeypatch):
     calls: list = []
     client = _client(monkeypatch, calls)
-    started = client.post("/v1/sms/runs", json={"source_id": "s1", "thread_keys": ["t1"]})
+    body = {"source_id": "s1", "thread_keys": ["t1"], "cell_id": "ctr_1"}
+    started = client.post("/v1/sms/runs", json=body)
     assert started.status_code == 202 and started.json()["run_id"] == RUN
-    assert calls == [("sms_raw_start_workflow", {"source_id": "s1", "thread_keys": ["t1"]}, (7200,))]
+    assert calls == [("sms_raw_start_workflow", body, (7200,))]
 
 
 def test_unknown_run_and_unknown_source_are_404(monkeypatch):
@@ -81,10 +68,8 @@ def test_unknown_run_and_unknown_source_are_404(monkeypatch):
     assert client.get("/v1/sms/sources/unknown/threads").status_code == 404
 
 
-def test_attachment_content_streams_the_b2_key_from_the_row(monkeypatch):
-    b2 = _B2()
-    response = _client(monkeypatch, [], b2).get(f"/v1/sms/runs/{RUN}/attachments/3/content")
-    assert response.status_code == 200 and response.content == b"img"
-    assert response.headers["content-type"] == "image/jpeg"
-    assert response.headers["content-disposition"] == "inline; filename*=UTF-8''x%20%E2%80%93%201.jpg"
-    assert b2.keys == ["bucket/" + ATTACHMENT["link"]]
+def test_attachments_expose_native_bucket_links(monkeypatch):
+    calls: list = []
+    response = _client(monkeypatch, calls).get(f"/v1/sms/runs/{RUN}/attachments")
+    assert response.status_code == 200 and response.json() == {"items": [ATTACHMENT]}
+    assert "bucket_file AS link" in calls[0][1]

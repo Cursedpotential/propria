@@ -24,7 +24,7 @@ The screens come from the new design only. Today's `/api/*` screens and routes a
 - **Codex's redesign previews**: `surfaces/redesign/{sources,sms,p3-review}-workspace.tsx`, recorded in commits f65fd6d1a and 58a6fe2a2 (Create Cell), c4b3b1dae (Apply) and b58af97ef (holder prompt).
 - **Codex's draft client** `web/src/lib/platform-workbench-api.ts`. This spec keeps its type names and shapes wherever they exist, so Codex changes the fewest lines.
 
-Storage sits underneath, in `docs/planning/surreal-storage-design-20261202.md`: Cells are B2-backed Surreal buckets, raw is `analysis/raw`, and normalized data is `analysis/main`. This spec does not redesign storage.
+Cell buckets, new raw runs and normalized data use `analysis/main`. Slice 1 keeps Cell records in the existing Studio workspace. [Storage decisions](../decisions/2026-12-02-one-analysis-database.md)
 
 ## Rules for every endpoint
 
@@ -121,7 +121,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 |---|---|---|---|---|
 | GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |
-| POST | `/v1/sms/runs` | A | L | `{source_id, thread_keys[]}` → 202 `{run_id, status:"running", counts, tables[]}`. `run_id` is also the `operation_id`. |
+| POST | `/v1/sms/runs` | A | L | `{source_id, thread_keys[], cell_id}` → 202 `{run_id, status:"running", counts, tables[]}`. The Cell bucket receives the attachments. `run_id` is also the `operation_id`. |
 | GET | `/v1/sms/runs` | R | L | `?source_id=` → `{items:[SmsRun]}` |
 | GET | `/v1/sms/runs/{run_id}` | R | L | → `SmsRun` |
 | GET | `/v1/sms/runs/{run_id}/messages` | R | L | `?cursor=&limit=` → `{items:[{idx, ...SBV fields}], next_cursor}` |
@@ -131,7 +131,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 
 - The full contract is `modules/Probata/probata/docs/contracts/sms-raw-copy.md`.
 - **Deploy note:** Fix on main first: rebuild the SMS thread list (repair with lxml-recover, then DuckDB read) so sms_routes.py no longer calls the removed scan_workflow; then deploy.
-- **Storage:** `analysis/raw` run tables, and a `run_holder` row for the holder.
+- **Storage:** `analysis/main` run tables. The holder is a separate planned write joined by run ID.
 
 ### 6. Normalization: people, identifiers, threads, messages
 

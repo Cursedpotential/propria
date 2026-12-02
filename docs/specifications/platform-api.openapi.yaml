@@ -869,7 +869,7 @@ paths:
       operationId: startSmsRun
       tags:
       - sms
-      summary: Copy selected threads to analysis/raw (run_id = operation_id)
+      summary: Copy selected threads to the analysis database (run_id = operation_id)
       x-status: live
       x-kind: action
       requestBody:
@@ -2911,14 +2911,19 @@ components:
       type: object
       properties:
         source_id: *id001
+        cell_id:
+          type: string
+          description: ID of the Cell whose bucket receives this run's attachments
         thread_keys:
           type: array
           items: *id001
       required:
       - source_id
       - thread_keys
+      - cell_id
       example:
         source_id: sms-20251102230302
+        cell_id: ctr_0a1b2c3d4e5f60718293a4b5c6d7e8f9
         thread_keys:
         - '+18103533592'
     SmsRunStarted:
