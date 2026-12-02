@@ -43,12 +43,14 @@ Matt, 2026-12-02 EST, on SMS cells and packages:
 - 16:16: "ADD DATE TO PACKAAGE ... JUST REMEMEBVED THERE WILL BE MORE" / "YES BOOST TOO"
 - 16:17: "REMOVE THE CARRIER" / "YEP" (confirming the layout below).
 - 16:17: "AND KATRINAS WOULD BE KATRINA_SMS_DATE"
+- 16:18: "SURE BUT THERES A  MUCH SMALLER ABOUT OF STUFF WE CABN PRIOLLY PUT ALL HER SHIT IN ONE CELL"
+- 16:18: "SO JJUST KATRINA_DATA"
 
 Settled layout:
 - Cell `matt_sms` holds all of Matt's SMS XML exports, one package per export, named `matt_sms_<YYYYMMDD>` from the export's file-name date. No carrier in the name.
   - `matt_sms_20251021`: sms-20251021220238.xml (802 MB).
   - `matt_sms_20251102`: sms-20251102230302.xml (987 MB; contains Katrina's thread +18103533592).
   - Both exports are from Matt's phone (+18103535467).
-- A new, separate cell holds Katrina's own material. Its name has not been given. Her SMS exports are packages named `katrina_sms_<YYYYMMDD>`, the same pattern as Matt's.
+- A new, separate cell `katrina_data` holds all of Katrina's material, not SMS only (Matt 16:18). Her SMS exports are packages named `katrina_sms_<YYYYMMDD>` inside it, the same pattern as Matt's.
 - The existing cell labelled `matt_sms_boost` is misnamed: that label was meant as a package name. Its half-done package is to be pulled out and started fresh. Not yet executed; this section records the decision only.
 - Correction: an earlier statement in this session called sms-20251102230302.xml "Katrina's backup". It is Matt's backup containing Katrina's thread.
