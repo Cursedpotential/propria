@@ -20,7 +20,7 @@ func TestConversationKeyFollows07B0(t *testing.T) {
 		{"short code stays digits", "12345", nil, nil, "12345"},
 		{"email lowercased", " Test@Example.Invalid ", nil, nil, "test@example.invalid"},
 		{"alphanumeric sender kept lowercased", "ACME", nil, nil, "acme"},
-		{"group sorted and distinct", "+15550000002~+15550000001~5550000002", nil, nil, "+15550000001~+15550000002"},
+		{"group sorted and distinct", "+15550000002~+15550000001~5550000002", nil, nil, "+15550000001,+15550000002"},
 		{"own line removed", "+15550000001~+15550000009", nil, []string{"+15550000009"}, "+15550000001"},
 		{"only own lines is self", "+15550000009", nil, []string{"+15550000009"}, "self"},
 		{"rcs chat is its own key", "Group-1@RCS.Google.com", nil, nil, "group-1@rcs.google.com"},

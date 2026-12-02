@@ -1,12 +1,9 @@
 {
-  "scan_workflow": "sms_raw_scan_workflow",
   "start_workflow": "sms_raw_start_workflow",
   "copy_workflow": "sms_raw_copy_workflow",
-  "scan_activity": "sms_raw_scan",
   "prepare_activity": "sms_raw_prepare",
   "copy_activity": "sms_raw_copy",
   "not_found_type": "SMSRawNotFound",
-  "scan_seconds": 3600,
   "prepare_seconds": 120,
   "heartbeat_seconds": 120
 }

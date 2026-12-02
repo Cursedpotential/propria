@@ -13,23 +13,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 )
-
-// TestScanFlowNotFoundKeepsItsType: an unknown backup fails with the not-found type the platform API turns into 404.
-func TestScanFlowNotFoundKeepsItsType(t *testing.T) {
-	var suite testsuite.WorkflowTestSuite
-	env := suite.NewTestWorkflowEnvironment()
-	env.RegisterActivityWithOptions(func(context.Context, string) ([]Thread, error) { return nil, wrap(ErrNotFound) },
-		activity.RegisterOptions{Name: Names.ScanActivity})
-	env.ExecuteWorkflow(ScanFlow, "bad")
-	var appErr *temporal.ApplicationError
-	if err := env.GetWorkflowError(); !errors.As(err, &appErr) || appErr.Type() != Names.NotFoundType {
-		t.Fatalf("error = %v, want type %s", err, Names.NotFoundType)
-	}
-}
 
 // TestStartFlowAnswersThePreparedRun: the start prepares, starts the copy workflow and answers the run.
 func TestStartFlowAnswersThePreparedRun(t *testing.T) {

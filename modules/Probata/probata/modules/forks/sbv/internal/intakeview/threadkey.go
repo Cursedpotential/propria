@@ -22,7 +22,7 @@ func Party(address string) string { return smsaddress.Party(address) }
 
 // JoinParties is 07 B0 fn::sbr_join_parties: drop empty, "null" and
 // insert-address-token values, normalize, drop the phone's own lines, then sort the
-// distinct parties and join them with "~". No party left gives "self".
+// distinct parties and join them with ",". No party left gives "self".
 func JoinParties(list []string, own []string) string { return smsaddress.JoinParties(list, own) }
 
 // ConversationKey is 07 B0 fn::sbr_conversation_key over SyncTech's own fields: the

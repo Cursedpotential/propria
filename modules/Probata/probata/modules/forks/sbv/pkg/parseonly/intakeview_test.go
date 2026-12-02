@@ -73,7 +73,17 @@ func (f *fakeIntake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		after, _ := strconv.ParseInt(q.Get("after_ordinal"), 10, 64)
 		page := []map[string]any{}
 		var next any
+		wanted := map[string]bool{}
+		for _, o := range q["ordinal"] {
+			wanted[o] = true
+		}
 		for _, rec := range f.records {
+			if len(wanted) > 0 {
+				if wanted[strconv.FormatInt(rec["ordinal"].(int64), 10)] {
+					page = append(page, rec)
+				}
+				continue
+			}
 			if rec["ordinal"].(int64) <= after {
 				continue
 			}
@@ -87,7 +97,7 @@ func (f *fakeIntake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"selection":  map[string]string{"unit_id": testPins.UnitID, "occurrence_id": testPins.OccurrenceID, "version_id": testPins.VersionID, "generation_id": testPins.GenerationID},
 			"source":     map[string]any{"matter_id": testMatter, "unit_id": testPins.UnitID, "occurrence_id": testPins.OccurrenceID, "version_id": testPins.VersionID, "source_kind": "human_messaging", "provider_version_id": "b2-version-test"},
 			"generation": map[string]any{"generation_id": testPins.GenerationID, "parser_id": "sbv_streaming:test", "parser_version": "1.5.0"},
-			"items":      page, "next_after_ordinal": next,
+			"items":      page, "next_after_ordinal": next, "record_view": q.Get("view"),
 		})
 	case strings.HasPrefix(r.URL.Path, "/context/attachments/"):
 		sum := sha256.Sum256([]byte(r.Header.Get("X-Propria-Subject")))
@@ -151,7 +161,11 @@ func storedFixture(t *testing.T) *fakeIntake {
 			if err != nil {
 				return err
 			}
+			str := func(key string) string { v, _ := record.Metadata[key].(string); return v }
+			_, isMMS := record.Metadata["Parts"]
 			f.records = append(f.records, map[string]any{"native_id": record.SourcePos, "ordinal": ordinal, "kind": record.Kind,
+				"source_pos": record.SourcePos, "participants": record.Participants, "address": str("Address"), "contact_name": str("ContactName"),
+				"subject": str("Subject"), "box": str("Type"), "mms": isMMS, "addrs": record.Metadata["Addrs"], "attachments": native["Attachments"],
 				"content": record.Content, "occurred_at": record.OccurredAt,
 				"locator": map[string]any{"kind": "sbv_source_position", "source_pos": record.SourcePos},
 				"native":  map[string]any{"sbv_record": native, "sbv_wire_json": string(wire)}})

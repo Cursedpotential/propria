@@ -32,7 +32,7 @@ func Party(address string) string {
 	return d
 }
 
-// JoinParties drops missing and own addresses, then sorts and joins distinct parties.
+// JoinParties drops missing and own addresses, then sorts and joins distinct parties with ",", so a group key reads as its numbers.
 func JoinParties(list []string, own []string) string {
 	ownSet := make(map[string]bool, len(own))
 	for _, line := range own {
@@ -55,7 +55,7 @@ func JoinParties(list []string, own []string) string {
 		return "self"
 	}
 	sort.Strings(parties)
-	return strings.Join(parties, "~")
+	return strings.Join(parties, ",")
 }
 
 // ConversationKey uses the export's address or its MMS addrs, and preserves RCS chat addresses.
@@ -65,7 +65,7 @@ func ConversationKey(address string, addrs []string, own []string) string {
 		return strings.ToLower(a)
 	}
 	if a != "" && a != "null" && a != "insert-address-token" {
-		return JoinParties(strings.Split(a, "~"), own)
+		return JoinParties(strings.FieldsFunc(a, func(r rune) bool { return r == '~' || r == ',' }), own)
 	}
 	return JoinParties(addrs, own)
 }
