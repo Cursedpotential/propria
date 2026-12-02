@@ -19,8 +19,7 @@ ENV MCP_RUNTIME_CONFIG=/srv/mcp/servers.json \
     MCP_RUNTIME_PORT=80 \
     TSNET_LISTENER_ENABLED=true \
     TSNET_STATE_DIR=/srv/mcp/tsnet \
-    TSNET_AUTHKEY_FILE=/run/tsnet-authkey \
+    TSNET_AUTHKEY_FILE=/run/secrets/tsnet-authkey \
     TSNET_TAGS=tag:docker \
     HOME=/srv/mcp/home
-# The auth key arrives as the Coolify variable TS_AUTHKEY; tsnetlisten reads a file.
-ENTRYPOINT ["/bin/sh", "-c", "printf %s \"$TS_AUTHKEY\" > \"$TSNET_AUTHKEY_FILE\" && unset TS_AUTHKEY && mkdir -p \"$HOME\" && exec mcp-runtime"]
+ENTRYPOINT ["/bin/sh", "-c", "mkdir -p \"$HOME\" && exec mcp-runtime"]

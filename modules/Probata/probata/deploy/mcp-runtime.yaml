@@ -8,10 +8,10 @@ services:
       context: .   # resolved from base_directory (the Probata module root)
       dockerfile: deploy/docker/mcp-runtime/Dockerfile
     restart: unless-stopped
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY}
     volumes:
       - mcp-runtime-data:/srv/mcp
+      # The tag:docker auth key already on ovh-app, shared with the other tsnet services.
+      - /data/probata/secrets/proffer-starter/ts-authkey:/run/secrets/tsnet-authkey:ro
       - type: bind
         source: ./servers.json
         target: /srv/mcp/servers.json

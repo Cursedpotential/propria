@@ -21,5 +21,7 @@ Stele TASK-301. Image: `deploy/docker/mcp-runtime/Dockerfile` (Go + Node + uv, b
 
 ## Variables
 
-`TS_AUTHKEY` (Coolify secret; a `tag:docker` auth key, used only on first
-registration — state is kept in `/srv/mcp/tsnet`). Everything else has an image default.
+None to set. The `tag:docker` auth key is the host file
+`/data/probata/secrets/proffer-starter/ts-authkey` on ovh-app, mounted read-only at
+`/run/secrets/tsnet-authkey` (`TSNET_AUTHKEY_FILE`). It is used only on first
+registration; tsnet state is kept in `/srv/mcp/tsnet`.
