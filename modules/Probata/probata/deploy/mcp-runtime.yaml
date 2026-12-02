@@ -1,0 +1,24 @@
+# mcp-runtime — Coolify app (Stele TASK-301). Build context: the Probata module root.
+# No published ports: the only listener is the tsnet node `mcp-runtime`.
+# /srv/mcp is persistent (tsnet state, npm/uv caches, local server folders);
+# servers.json is a Coolify file mount: edit it in Persistent Storage, then restart.
+services:
+  mcp-runtime:
+    build:
+      context: ../
+      dockerfile: deploy/docker/mcp-runtime/Dockerfile
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+    volumes:
+      - mcp-runtime-data:/srv/mcp
+      - type: bind
+        source: ./servers.json
+        target: /srv/mcp/servers.json
+        content: |
+          {"servers": [
+            {"name": "everything", "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything"]},
+            {"name": "everything-http", "transport": "http", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything", "streamableHttp"], "port": 3001, "path": "/mcp"}
+          ]}
+volumes:
+  mcp-runtime-data:
