@@ -23,6 +23,7 @@ Owner, 2026-11-29 18:21 EST: project-wide, for the duration of the project.
 4. **No temporary deployments.** No candidate, trial or parallel stacks.
 5. **No extra guardrails in the application code** unless they are absolutely necessary. (This is about what we build. The hooks and rules that govern agent sessions are separate; owner 2026-12-02.)
 6. **No extra complications.** Keep it as simple as possible.
+7. **Check everything against everything before acting.** Owner, 2026-12-02 12:10: "EVERYTHING GETS CHECKED AGAINST EVERYTHING BEFORE, THATS HOW FUCKING SYSTEMS WORK". Applies to every agent.
 
 ## Progressive discovery
 
