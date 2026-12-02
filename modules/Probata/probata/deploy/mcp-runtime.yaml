@@ -13,7 +13,7 @@ services:
       # The tag:docker auth key: a Coolify file storage. Its real content is set in
       # Coolify (Persistent Storage), never in git; the copy is ~/.secrets/tsnet-authkey.
       - type: bind
-        source: ./tsnet-authkey
+        source: ./tsnet-authkey.key
         target: /run/secrets/tsnet-authkey
         read_only: true
         content: set-in-coolify
