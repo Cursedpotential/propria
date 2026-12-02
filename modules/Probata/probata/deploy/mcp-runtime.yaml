@@ -5,7 +5,7 @@
 services:
   mcp-runtime:
     build:
-      context: ../
+      context: .   # resolved from base_directory (the Probata module root)
       dockerfile: deploy/docker/mcp-runtime/Dockerfile
     restart: unless-stopped
     environment:
