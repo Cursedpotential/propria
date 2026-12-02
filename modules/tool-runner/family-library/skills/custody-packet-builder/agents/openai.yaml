@@ -1,4 +1,0 @@
-interface:
-  display_name: "Custody Packet Builder"
-  short_description: "Build a guarded custody filing packet"
-  default_prompt: "Use $custody-packet-builder to identify what is needed for a guarded Genesee custody filing packet."

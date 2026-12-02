@@ -1,4 +1,0 @@
-interface:
-  display_name: "Verify Michigan Legal Sources"
-  short_description: "Audit Michigan legal claims and citations"
-  default_prompt: "Use $verify-michigan-legal-sources to validate these Michigan legal claims against current primary sources."

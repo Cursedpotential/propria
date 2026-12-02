@@ -61,6 +61,20 @@ services:
     mem_limit: 6g
     # The SMS parser spools individual records and decoded parts in memory, outside the persistent volume.
     shm_size: 1g
+    # B2 credentials come from the Coolify shared variables, not from a host file (owner 2026-12-02: "EVERY SECRET AND URL AND
+    # ANYTHING LINKED TO A COOLIFY VAR"; Claude Code · Sonnet 5.5). The entrypoint writes the credential file the Go and
+    # Python clients read (endpoint_url, region, access_key_id, secret_access_key) to a private tmpfs, then runs the worker.
+    # In Coolify B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID and B2_APPLICATION_KEY are {{project.X}} references. $$ keeps Compose
+    # from expanding the shell variables.
+    tmpfs:
+      - /run/b2:uid=10001,gid=10001,mode=0700,size=1m
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        umask 077
+        printf '{"endpoint_url":"%s","region":"%s","access_key_id":"%s","secret_access_key":"%s"}' "$$B2_S3_ENDPOINT" "$$B2_REGION" "$$B2_KEY_ID" "$$B2_APPLICATION_KEY" > /run/b2/casebible-b2.json
+        exec /usr/local/bin/proffer-worker
     stop_grace_period: 5m
     # CORRECTED 2026-09-20 (owner: "not sure why they were different to begin
     # with, fix it"): back on bridge + the shared `probata` network like every
@@ -223,7 +237,7 @@ services:
       # Byline: Codex, GPT-6, 2026-10-05. Optional shared-library B2 sync reuses this worker and validator runtime.
       TOOLKIT_LIBRARY_SYNC_BACKEND_URL: ${TOOLKIT_LIBRARY_SYNC_BACKEND_URL:-}
       TOOLKIT_LIBRARY_SYNC_TOKEN_FILE: /run/secrets/toolkit-library-sync-token
-      TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
+      TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/b2/casebible-b2.json
       TOOLKIT_LIBRARY_SYNC_B2_BUCKET: ${SOURCE_BUCKET:?set}
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
       TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: archive/casevault/KnowledgeBase/legal/
@@ -244,7 +258,7 @@ services:
       TOOLKIT_CURRENCY_DB_USER_FILE: /run/secrets/currency-review-user
       TOOLKIT_CURRENCY_DB_PASSWORD_FILE: /run/secrets/currency-review-password
       TOOLKIT_CURRENCY_REVIEW_APPROVAL_KEY_FILE: /run/secrets/currency-approval-key
-      TOOLKIT_VALIDATION_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
+      TOOLKIT_VALIDATION_B2_CONFIG_FILE: /run/b2/casebible-b2.json
       TOOLKIT_VALIDATION_B2_BUCKET: ${SOURCE_BUCKET:?set}
       TOOLKIT_VALIDATION_B2_PREFIX: archive/casevault/DerivedKnowledge/family-court/library-validation
       # Where a derivation's output goes. UNSET (today) means it is published
@@ -267,7 +281,11 @@ services:
       # values, identical in every Proffer/Workbench service. The first root is the default.
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Owner, 2026-10-04: R2 is retired for platform use; residual migration data is historical only.
-      OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
+      OBJECT_STORES_JSON: '{"b2":"/run/b2/casebible-b2.json"}'
+      B2_S3_ENDPOINT: ${B2_S3_ENDPOINT:?set}
+      B2_REGION: ${B2_REGION:?set}
+      B2_KEY_ID: ${B2_KEY_ID:?set}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:?set}
       # SMS raw copy activity (Stele TASK-21; Claude Code · Sonnet 5.5 · 2026-12-02): copies chosen SMS threads into new tables
       # of analysis/raw on surreal-analysis. The B2 store is the b2 entry of OBJECT_STORES_JSON above. In Coolify the first
       # four are the project shared variables of the same names ({{project.SURREAL_ANALYSIS_URL}}, _USER, _PASSWORD, SOURCE_BUCKET).
@@ -308,7 +326,7 @@ services:
       AI_CONTENT_SOURCE_ROOT: /data/proffer/source-objects
       HUMAN_CONTEXT_BUNDLE_ROOT: /data/proffer/derive-scratch/human-context
       AI_CONTEXT_SOURCE_ROOT: /data/proffer/source-objects
-      AI_CONTEXT_B2_CREDENTIALS_FILE: /run/secrets/casebible-b2.json
+      AI_CONTEXT_B2_CREDENTIALS_FILE: /run/b2/casebible-b2.json
       AI_CONTEXT_MODEL_BASE_URL: ${LITELLM_BASE_URL:?set}
       AI_CONTEXT_MODEL_ID: ${AI_CONTENT_MODEL:?set}
       AI_CONTEXT_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
@@ -394,7 +412,6 @@ services:
       - /data/probata/secrets/family-court/currency-review-user:/run/secrets/currency-review-user:ro
       - /data/probata/secrets/family-court/currency-review-password:/run/secrets/currency-review-password:ro
       - /data/probata/secrets/family-court/currency-approval-key:/run/secrets/currency-approval-key:ro
-      - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
       - /data/probata/secrets/family-court/casebible-recovery-database-url:/run/secrets/casebible-recovery-database-url:ro
       - /data/probata/secrets/casebible-toolkit-working-database-url:/run/secrets/casebible-toolkit-working-database-url:ro
       - /data/probata/secrets/n8n/proffer-auth:/run/secrets/n8n-proffer-auth:ro
