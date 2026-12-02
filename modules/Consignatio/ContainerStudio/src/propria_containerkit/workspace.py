@@ -207,8 +207,8 @@ class WorkspaceConfig:
 
     mode: str = "embedded"
     url: str = ""
-    namespace: str = "container_studio"
-    database: str = "workspace"
+    namespace: str = "analysis"
+    database: str = "main"
     username: str | None = None
     password: str | None = field(default=None, repr=False)
     insecure_remote_ok: bool = False
@@ -278,8 +278,8 @@ class WorkspaceConfig:
             raise ValueError("Hosted mode requires CS_DB_URL. No implicit server fallback")
         return cls(
             mode=mode, url=url,
-            namespace=env.get("CS_DB_NAMESPACE") or values.get("namespace", "container_studio"),
-            database=env.get("CS_DB_DATABASE") or values.get("database", "workspace"),
+            namespace=env.get("CS_DB_NAMESPACE") or values.get("namespace", "analysis"),
+            database=env.get("CS_DB_DATABASE") or values.get("database", "main"),
             username=env.get("CS_DB_USERNAME") or None,
             password=env.get("CS_DB_PASSWORD") or None,
             insecure_remote_ok=(env.get("CS_DB_INSECURE_REMOTE_OK", "").lower() == "true"),

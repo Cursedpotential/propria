@@ -156,8 +156,8 @@ services:
       ANALYSIS_GRAPH_ACCESS_POLICY_ID: ${ANALYSIS_GRAPH_ACCESS_POLICY_ID:?set}
       ANALYSIS_GRAPH_CREATED_BY_SERVICE: ${ANALYSIS_GRAPH_CREATED_BY_SERVICE:?set}
       ANALYSIS_SURREAL_URL: http://surreal-case:8000
-      ANALYSIS_SURREAL_NAMESPACE: propria
-      ANALYSIS_SURREAL_DATABASE: platform
+      ANALYSIS_SURREAL_NAMESPACE: analysis
+      ANALYSIS_SURREAL_DATABASE: main
       ANALYSIS_SURREAL_AUTH_LEVEL: database
       ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
@@ -170,7 +170,7 @@ services:
       # reused, not a new credential. FORMAT_REGISTRY_FILE is baked into the image. Unset values leave legacy runs
       # working; every E1 run then fails at its first Activity naming the missing setting.
       # Byline: Claude Code · Opus 5.5 · 2026-11-16.
-      PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
+      PLATFORM_STORE: ${PLATFORM_STORE:-analysis/main}
       PLATFORM_API_URL: ${PLATFORM_API_URL:?set}
       PACKAGE_BRAIN_STAGES: ${PACKAGE_BRAIN_STAGES:-off}
       # The processing queue starts runs as the agent's own subject (engine/agent/config.go SubjectEnv); unset, every
@@ -214,8 +214,8 @@ services:
       # when set (it is unset on platform-api too; S2 open item 2). Byline: Claude Code · Opus 5.5 · 2026-11-16.
       CS_DB_MODE: hosted
       CS_DB_URL: ${SURREAL_WORKSPACE_URL:?set}
-      CS_DB_NAMESPACE: ${CS_DB_NAMESPACE:-container_studio}
-      CS_DB_DATABASE: ${CS_DB_DATABASE:-workspace}
+      CS_DB_NAMESPACE: ${CS_DB_NAMESPACE:-analysis}
+      CS_DB_DATABASE: ${CS_DB_DATABASE:-main}
       CS_DB_USERNAME: ${CS_DB_USERNAME:-container_studio}
       CS_DB_AUTH_LEVEL: database
       CS_DB_ENGINE_SERIES: "4"
@@ -344,8 +344,8 @@ services:
       #   chmod 0400        /data/probata/secrets/surreal-case/user /data/probata/secrets/surreal-case/password
       # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
       SURREAL_CASE_URL: ${SURREAL_CASE_URL:?set}
-      SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-propria}
-      SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-platform}
+      SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-analysis}
+      SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-main}
       SURREAL_CASE_AUTH_LEVEL: database
       SURREAL_CASE_USER_FILE: /run/secrets/surreal-case-user
       SURREAL_CASE_PASSWORD_FILE: /run/secrets/surreal-case-password

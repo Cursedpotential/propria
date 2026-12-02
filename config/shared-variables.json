@@ -59,13 +59,13 @@
     {
       "name": "CS_DB_DATABASE",
       "scope": "project",
-      "value": "workspace",
+      "value": "main",
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "CS_DB_NAMESPACE",
       "scope": "project",
-      "value": "container_studio",
+      "value": "analysis",
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
