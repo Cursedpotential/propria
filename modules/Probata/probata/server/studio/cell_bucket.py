@@ -47,8 +47,7 @@ class CellBucket:
 
     def define(self):
         backend = json.dumps("global://" + self.prefix.rstrip("/"))
-        self.query(f"DEFINE BUCKET IF NOT EXISTS {self.cell_id} BACKEND {backend} "
-                   "PERMISSIONS $action NOT IN ['presign_get', 'presign_put'];")
+        self.query(f"DEFINE BUCKET IF NOT EXISTS {self.cell_id} BACKEND {backend};")
 
     def file(self, key: str) -> str:
         if not key.startswith(self.prefix):
