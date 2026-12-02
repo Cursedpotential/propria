@@ -217,7 +217,7 @@ export type SmsThread = {
   first_date: number;
   last_date: number;
 };
-export type SmsRunRequest = { source_id: string; thread_keys: string[] };
+export type SmsRunRequest = { source_id: string; thread_keys: string[]; cell_id: string };
 export type SmsHolderRequest = { backup_holder: string; device_owner?: string };
 export type SmsCounts = { messages?: number; attachments?: number };
 export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
@@ -268,8 +268,8 @@ export const smsReads = {
   ),
 };
 
-export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>): SmsRunRequest {
-  return { source_id: sourceId, thread_keys: Array.from(threadKeys) };
+export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>, cellId: string): SmsRunRequest {
+  return { source_id: sourceId, thread_keys: Array.from(threadKeys), cell_id: cellId };
 }
 
 export function smsHolderRequest(runId: string, holder: string) {

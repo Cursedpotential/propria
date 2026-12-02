@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
-  smsAttachmentPath, smsDate, smsHolderRequest, smsMessageDisplay, smsParticipants, smsRunCounts, smsRunRequest,
+  smsAttachmentPath, smsDate, smsHolderRequest, smsMessageDisplay, smsParticipants, smsRunCounts,
   type CursorPage, type PlatformError, type SmsAttachment, type SmsRun, type SmsRunView, type SmsSource, type SmsThread,
 } from "@/lib/platform-workbench-api";
 import { countLabel, displayDate } from "./preview-format";
@@ -37,7 +37,6 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   const previewRuns = data?.runs[sourceId] ?? [];
   const runs = live?.runs ?? previewRuns.map(({ run }) => run);
   const selectedRun = live?.view ?? previewRuns.find(({ run }) => run.run_id === runId);
-  const request = source && picked.size > 0 ? smsRunRequest(sourceId, picked) : undefined;
 
   function chooseSource(value: string) {
     setSourceId(value);
@@ -129,7 +128,11 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
             })}
           </ul>
           {threadPage?.next_cursor && <p className={`border-t p-4 ${secondary}`}>More threads are available when connected.</p>}
-          {request && <div className="border-t px-4 pb-3"><Details label="Selection details" value={request} /></div>}
+          {source && picked.size > 0 && (
+            <div className="border-t px-4 pb-3">
+              <Details label="Selection details" value={{ source_id: sourceId, thread_keys: Array.from(picked) }} />
+            </div>
+          )}
         </section>
       </div>
       {selectedRun && <SmsRunPanel key={selectedRun.run.run_id} view={selectedRun} live={live} />}
