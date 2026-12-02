@@ -26,6 +26,7 @@ func main() {
 	threads := flag.String("threads", "", "comma-separated conversation keys to copy")
 	own := flag.String("own", "", "comma-separated own lines of the phone, normalized")
 	runID := flag.String("run", "", "run id (default: generated)")
+	attach := flag.String("attachments", "", "bucket backend URL for attachments, e.g. s3://salem-data/<package>/attachments/<run_id>?region=..&endpoint=..; %RUN% is replaced by the run id")
 	flag.Parse()
 	if *file == "" || *threads == "" {
 		fmt.Fprintln(os.Stderr, "-file and -threads are required")
@@ -63,6 +64,7 @@ func main() {
 	}, internal.SurrealRunOptions{
 		RunID: id, Filename: filepath.Base(*file), B2Address: *b2, FileSize: st.Size(), SourceHead: string(head),
 		Threads: split(*threads), Own: split(*own),
+		AttachmentBackend: strings.ReplaceAll(*attach, "%RUN%", id),
 	})
 	out, _ := json.MarshalIndent(sum, "", "  ")
 	fmt.Println(string(out))

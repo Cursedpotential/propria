@@ -18,6 +18,7 @@ package internal
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -56,6 +58,10 @@ type SurrealRunOptions struct {
 	Threads    []string               // selected conversation keys
 	Own        []string               // the phone's own normalized lines, used only to compute the key
 	Extra      map[string]interface{} // more run-row fields
+	// AttachmentBackend is the SurrealDB bucket backend URL for this run's attachments, for example
+	// s3://salem-data/<package folder>/attachments/<run_id>?region=…&endpoint=…. SurrealDB writes and tracks the files itself
+	// (DEFINE BUCKET <run_id> BACKEND …); attachment rows hold the file pointer f"<run_id>:/<index>_<name>". Empty = no attachment files.
+	AttachmentBackend string
 }
 
 // SurrealRunSummary is what the run row holds, returned to the caller.
@@ -173,6 +179,7 @@ type surrealSink struct {
 	attIdx  int
 	refIdx  int
 	tstats  map[string]*threadStats
+	bucket  bool // the run bucket is defined
 	artDir  string
 }
 
@@ -314,12 +321,13 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			}
 		}
 		s.attIdx++
-		if err := s.w.add(s.table("import_attachments"), map[string]interface{}{
-			"id": s.id(s.attIdx), "record_seq": s.enc, "record_hash": h2, "original_name": a.OriginalName,
-			"mime_type": a.MIME, "decoded_hash": a.DecodedHash, "byte_count": a.ByteCount, "stored_path": stored,
+		row := map[string]interface{}{
+			"record_seq": s.enc, "record_hash": h2, "original_name": a.OriginalName,
+			"mime_type": a.MIME, "decoded_hash": a.DecodedHash, "byte_count": a.ByteCount,
 			"conversion_status": a.ConversionStatus, "derived_path": derived, "derived_hash": a.DerivedHash,
 			"derived_mime_type": a.DerivedMIME, "derived_byte_count": a.DerivedByteCount, "conversion_error": a.ConversionError,
-		}); err != nil {
+		}
+		if err := s.putAttachment(s.attIdx, a, stored, row); err != nil {
 			return err
 		}
 	}
@@ -334,6 +342,40 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			return err
 		}
 	}
+	return nil
+}
+
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// putAttachment has SurrealDB write the attachment into the run's bucket (B2, in the source's package folder) and inserts the
+// attachment row with stored_path as the Surreal file pointer. Surreal never holds the bytes itself.
+func (s *surrealSink) putAttachment(idx int, a AttachmentArtifact, stored string, row map[string]interface{}) error {
+	if !s.bucket {
+		row["stored_path"] = stored
+		row["id"] = idx
+		return s.w.add(s.table("import_attachments"), row)
+	}
+	data, err := os.ReadFile(a.StoredPath)
+	if err != nil {
+		return fmt.Errorf("read attachment %q: %w", a.OriginalName, err)
+	}
+	name := unsafeName.ReplaceAllString(filepath.Base(a.OriginalName), "_")
+	if name == "" || name == "_" {
+		name = "attachment"
+	}
+	key := fmt.Sprintf("%d_%s", idx, name)
+	ptr := fmt.Sprintf(`f"%s:/%s"`, s.runID, key)
+	row["id"] = idx
+	obj, err := json.Marshal(row)
+	if err != nil {
+		return err
+	}
+	q := fmt.Sprintf(`%s.put(encoding::base64::decode("%s")); INSERT INTO %s %s,"stored_path":%s};`,
+		ptr, base64.StdEncoding.EncodeToString(data), s.table("import_attachments"), string(obj[:len(obj)-1]), ptr)
+	if err := s.w.exec(q); err != nil {
+		return fmt.Errorf("put attachment %q: %w", a.OriginalName, err)
+	}
+	s.w.counts[s.table("import_attachments")]++
 	return nil
 }
 
@@ -367,6 +409,12 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	}
 	sink := &surrealSink{w: w, runID: opts.RunID, format: imp.Format(), artDir: artDir, threads: threads, own: opts.Own, tstats: map[string]*threadStats{}}
 
+	if opts.AttachmentBackend != "" {
+		if err := w.exec(fmt.Sprintf(`DEFINE BUCKET %s BACKEND "%s";`, opts.RunID, opts.AttachmentBackend)); err != nil {
+			return nil, fmt.Errorf("define attachment bucket: %w", err)
+		}
+		sink.bucket = true
+	}
 	started := time.Now().UTC()
 	runErr := imp.Run(sink, br)
 	if runErr == nil {
@@ -382,7 +430,7 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 		"parse_started_at": started.Format(time.RFC3339Nano), "parse_finished_at": finished.Format(time.RFC3339Nano),
 		"selected_threads": opts.Threads, "own_lines_used_for_key": opts.Own,
 		"row_counts": w.counts, "claimed_count": sink.claimed, "encountered_count": sink.enc,
-		"selected_count": sink.idx, "source_head": opts.SourceHead,
+		"selected_count": sink.idx, "source_head": opts.SourceHead, "attachment_backend": opts.AttachmentBackend,
 	}
 	threadCounts := map[string]interface{}{}
 	for key, ts := range sink.tstats {
