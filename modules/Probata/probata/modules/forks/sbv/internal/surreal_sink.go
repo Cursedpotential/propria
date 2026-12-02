@@ -4,9 +4,8 @@ package internal
 //
 // Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21; owner orders 09:37-09:57 EST).
 //
-// SBV's storage seam is the ImportSink interface (importer.go): an importer only ever hands records, rejections
-// and claims to a sink. engineSink writes them to SQLite; surrealSink writes the records of the SELECTED threads,
-// with SBV's own table names, column names and values, to the SurrealDB analysis database (analysis/main; the target names it). The only thing added
+// The importer hands records, rejections and claims to ImportSink. surrealSink stages the selected
+// threads in SQLite. Once extraction finishes, the publisher copies SBV's own row shapes to SurrealDB. The only thing added
 // to a raw row is its identifier, the record id (the row index), index being the row's position in the run.
 // Everything else about the run (source file, B2 address, selected threads, counts, backup metadata) goes in the
 // one `run` row. No dedup, no device, no holder, no conversation_key: normalization adds those later.
@@ -18,7 +17,7 @@ package internal
 
 import (
 	"bufio"
-	"encoding/base64"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -82,7 +81,6 @@ type surrealWriter struct {
 	client  *http.Client
 	pending map[string][]json.RawMessage
 	bytes   map[string]int
-	counts  map[string]int
 }
 
 func (w *surrealWriter) exec(query string) error {
@@ -115,17 +113,8 @@ func (w *surrealWriter) exec(query string) error {
 	return nil
 }
 
-func (w *surrealWriter) add(table string, row map[string]interface{}) error {
-	b, err := json.Marshal(row)
-	if err != nil {
-		return err
-	}
-	return w.addRaw(table, b)
-}
-
 // addRaw queues one row already rendered as a SurrealQL object.
 func (w *surrealWriter) addRaw(table string, b []byte) error {
-	w.counts[table]++
 	if w.bytes[table]+len(b) > surrealBatchBytes {
 		if err := w.flush(table); err != nil {
 			return err
@@ -173,7 +162,8 @@ type threadStats struct {
 }
 
 type surrealSink struct {
-	w       *surrealWriter
+	stage   *sql.Tx
+	counts  map[string]int
 	runID   string
 	format  string
 	claimed *int
@@ -279,7 +269,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if len(m.Addresses) > 0 {
 		addresses = strings.Join(m.Addresses, ",")
 	}
-	if err := s.w.add(s.table("messages"), map[string]interface{}{
+	if err := s.add(s.table("messages"), map[string]interface{}{
 		"id": id, "record_type": recordType, "address": m.Address, "body": m.Body, "type": m.Type,
 		"date": m.Date.Unix(), "read": boolInt(m.Read), "thread_id": m.ThreadID, "subject": m.Subject,
 		"media_type": m.MediaType, "protocol": m.Protocol, "status": m.Status, "service_center": m.ServiceCenter,
@@ -306,7 +296,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if rawSize == 0 {
 		rawSize = int64(len(rec.Raw))
 	}
-	if err := s.w.add(s.table("import_records"), map[string]interface{}{
+	if err := s.add(s.table("import_records"), map[string]interface{}{
 		"id": id, "seq": s.enc, "kind": kind, "format": s.format, "status": "accepted", "source_pos": rec.SourcePos,
 		"record_hash": h2, "record_hash_canon": canon, "occurred_at": occurredAt,
 		"participants": native(rec.Participants, len(rec.Participants) == 0), "sender": rec.Sender,
@@ -334,13 +324,13 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			"derived_mime_type": a.DerivedMIME, "derived_byte_count": a.DerivedByteCount, "conversion_error": a.ConversionError,
 		}
 		row["stored_path"] = stored
-		if err := s.putAttachment(s.attIdx, a, row); err != nil {
+		if err := s.stageAttachment(s.attIdx, a, row); err != nil {
 			return err
 		}
 	}
 	for _, ref := range rec.AttachmentReferences {
 		s.refIdx++
-		if err := s.w.add(s.table("import_attachment_references"), map[string]interface{}{
+		if err := s.add(s.table("import_attachment_references"), map[string]interface{}{
 			"id": s.id(s.refIdx), "record_seq": s.enc, "record_hash": h2, "kind": ref.Kind,
 			"uri_original": ref.URIOriginal, "uri": ref.URI, "display_text": ref.DisplayText,
 			"resolution_status": ref.ResolutionStatus, "safe_relative": boolInt(ref.SafeRelative),
@@ -354,16 +344,15 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-// putAttachment has SurrealDB put the attachment file into the cell's bucket (a plain `.put` over the same HTTP SQL call) and
-// inserts the attachment row with bucket_file, the file pointer, beside SBV's own fields.
-func (s *surrealSink) putAttachment(idx int, a AttachmentArtifact, row map[string]interface{}) error {
+// stageAttachment keeps the file and its native pointer together until publication.
+func (s *surrealSink) stageAttachment(idx int, a AttachmentArtifact, row map[string]interface{}) error {
 	row["id"] = idx
+	if s.bucket == "" {
+		return s.add(s.table("import_attachments"), row)
+	}
 	b, err := json.Marshal(row)
 	if err != nil {
 		return err
-	}
-	if s.bucket == "" {
-		return s.w.addRaw(s.table("import_attachments"), b)
 	}
 	name := unsafeName.ReplaceAllString(filepath.Base(a.OriginalName), "_")
 	if name == "" || name == "_" {
@@ -373,15 +362,9 @@ func (s *surrealSink) putAttachment(idx int, a AttachmentArtifact, row map[strin
 	if strings.ContainsAny(s.bucket+key, `"\`) {
 		return fmt.Errorf("attachment key %q cannot be written as a file pointer", key)
 	}
-	data, err := os.ReadFile(a.StoredPath)
-	if err != nil {
-		return fmt.Errorf("read attachment %q: %w", a.OriginalName, err)
-	}
 	ptr := fmt.Sprintf(`f"%s:/%s"`, s.bucket, key)
-	if err := s.w.exec(ptr + `.put(encoding::base64::decode("` + base64.StdEncoding.EncodeToString(data) + `"));`); err != nil {
-		return fmt.Errorf("put attachment %q: %w", a.OriginalName, err)
-	}
-	return s.w.addRaw(s.table("import_attachments"), append(b[:len(b)-1], []byte(`,"bucket_file":`+ptr+`}`)...))
+	return s.stageRow(s.table("import_attachments"), append(b[:len(b)-1], []byte(`,"bucket_file":`+ptr+`}`)...),
+		a.StoredPath, key)
 }
 
 // Rejections belong to no thread, so a thread copy leaves them out; they only advance the encounter count.
@@ -406,13 +389,32 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 		}
 	}
 	w := &surrealWriter{t: t, client: &http.Client{Timeout: 5 * time.Minute},
-		pending: map[string][]json.RawMessage{}, bytes: map[string]int{}, counts: map[string]int{}}
-	artDir := filepath.Join(os.TempDir(), "sbv-raw-"+opts.RunID)
+		pending: map[string][]json.RawMessage{}, bytes: map[string]int{}}
+	artDir, err := os.MkdirTemp("", "sbv-raw-"+opts.RunID+"-")
+	if err != nil {
+		return nil, err
+	}
+	// Keep a complete stage if publication fails. Remove incomplete extraction
+	// and remove the complete stage only after publication and its receipt succeed.
+	keepStage := false
+	defer func() {
+		if !keepStage {
+			_ = os.RemoveAll(artDir)
+		}
+	}()
+	stagePath := filepath.Join(artDir, "selected.sqlite")
+	db, tx, err := stageRaw(stagePath)
+	if err != nil {
+		return nil, fmt.Errorf("open selected SQLite stage: %w", err)
+	}
+	defer db.Close()
+	defer tx.Rollback()
 	threads := map[string]bool{}
 	for _, k := range opts.Threads {
 		threads[k] = true
 	}
-	sink := &surrealSink{w: w, runID: opts.RunID, format: imp.Format(), artDir: artDir, threads: threads, own: opts.Own, tstats: map[string]*threadStats{}}
+	sink := &surrealSink{stage: tx, counts: map[string]int{}, runID: opts.RunID, format: imp.Format(),
+		artDir: artDir, threads: threads, own: opts.Own, tstats: map[string]*threadStats{}}
 
 	sink.bucket, sink.dir = opts.AttachmentBucket, opts.AttachmentDir
 	started := time.Now().UTC()
@@ -425,18 +427,35 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	}
 	runErr := imp.Run(sink, br)
 	if runErr == nil {
-		runErr = w.flushAll()
+		runErr = sealRaw(br, tx)
+	}
+	if runErr == nil {
+		keepStage = true
+		runErr = db.Close()
 	}
 	finished := time.Now().UTC()
+	if runErr == nil {
+		runErr = w.publishRaw(stagePath, opts.AttachmentBucket, sink.counts)
+		if runErr != nil {
+			runErr = fmt.Errorf("publish committed SQLite stage: %w", runErr)
+		}
+	}
+	if runErr == nil {
+		if err := os.RemoveAll(artDir); err != nil {
+			runErr = fmt.Errorf("remove verified copy's SQLite stage: %w", err)
+		} else {
+			keepStage = false
+		}
+	}
 
 	sum := &SurrealRunSummary{RunID: opts.RunID, Format: imp.Format(), Claimed: sink.claimed, Encountered: sink.enc,
-		Selected: sink.idx, RowCounts: w.counts, Started: started, Finished: finished}
+		Selected: sink.idx, RowCounts: sink.counts, Started: started, Finished: finished}
 	run := map[string]interface{}{
 		"id": opts.RunID, "run_id": opts.RunID, "format": imp.Format(), "source_file_name": opts.Filename,
 		"source_b2_address": opts.B2Address, "source_file_size": opts.FileSize,
 		"parse_started_at": started.Format(time.RFC3339Nano), "parse_finished_at": finished.Format(time.RFC3339Nano),
 		"selected_threads": opts.Threads, "own_lines_used_for_key": opts.Own,
-		"row_counts": w.counts, "claimed_count": sink.claimed, "encountered_count": sink.enc,
+		"row_counts": sink.counts, "claimed_count": sink.claimed, "encountered_count": sink.enc,
 		"selected_count": sink.idx, "source_head": opts.SourceHead,
 	}
 	threadCounts := map[string]interface{}{}
@@ -457,6 +476,8 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	if runErr != nil {
 		run["status"] = "failed"
 		run["error"] = runErr.Error()
+		run["staged_row_counts"] = run["row_counts"]
+		delete(run, "row_counts")
 		sum.Error = runErr.Error()
 	}
 	q := "LET $r = " + string(mustJSON(run)) + "; UPSERT type::record('run', $r.id) MERGE object::extend($r, {" +
@@ -464,7 +485,6 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	if err := w.exec(q); err != nil && runErr == nil {
 		runErr = fmt.Errorf("write run row: %w", err)
 	}
-	_ = os.RemoveAll(artDir)
 	return sum, runErr
 }
 

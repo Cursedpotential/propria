@@ -7,7 +7,7 @@ One API for the Workbench, agents and MCP (TASK-299 part C, 2026-12-02). Backend
 - Thread listing resolves the selected original through the current Studio Package placement and reads its saved B2 version. The first read streams the full XML through lxml recovery and uploads it through the native Cell bucket at `<package>/repaired/<original filename>`. No source or repaired XML is staged on disk.
 - The retained XML carries its source-version identity. The API holds Studio's existing execution lock for the exact B2 destination while it checks for an existing repair and streams a new one. It reuses a verified repair of that version and returns 409 if the repair path contains an object with another identity. Repaired copies never appear as selectable originals.
 - DuckDB ELT reads the exact B2 version of the retained repair. Webbed `read_xml` reads its in-memory thread projection. The API groups the results with the same key used by the SBV copy.
-- `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV parses the selected threads. `GET /v1/activity/{run_id}` shows the copy's live state.
+- `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV reads the exact original B2 version and stages the selected threads in a private temporary SQLite database. The database is committed and closed before publication starts. The worker then reopens it for copying, verifies destination counts and attachment sizes, and removes the stage after successful publication. `GET /v1/activity/{run_id}` shows the copy's live state.
 
 Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are JSON `{"error", "detail"}` with the HTTP status.
 
@@ -26,11 +26,10 @@ nothing added to the rows. Nothing requires a device or sender; raw goes in as S
 
 Attachment files go into the **cell's Surreal bucket** (the bucket is named by the cell id `ctr_...`, backed by B2; ADR
 [cells are Surreal buckets](../../../../../docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md)). The copy puts each one with
-`f"<ctr_id>:/<package folder>/attachments/<run_id>/<index>_<name>".put(<bytes>)` over the same HTTP SQL call as the rows, and the
-attachment row's `bucket_file` holds that pointer. `<package folder>` is the folder name the source file sits in. The worker has no B2 write
-path for attachments. The platform API reads a file back through the pointer (`file::get`, `file::head`). There are no public or
-presigned links. The bytes travel in the SQL body, so surreal-analysis needs `SURREAL_HTTP_MAX_SQL_BODY_SIZE` large enough for the biggest
-attachment as base64.
+the native bucket HTTP endpoint at `/<package folder>/attachments/<run_id>/<index>_<name>`. The attachment row's `bucket_file`
+holds the corresponding `f"<ctr_id>:/<key>"` pointer. `<package folder>` is the folder name the original source file sits in.
+The platform API reads the attachment through that pointer. The temporary SQLite stage retains the attachment jobs and their files
+until publication succeeds. If publication fails, the run reports failure and the complete stage can be inspected on the worker.
 Tables are retained and never overwritten.
 
 Rulings (Matt 2026-12-02, 09:37-10:15 and 13:42-13:43):
@@ -48,7 +47,7 @@ Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+1810
 | GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
 | POST | `/v1/sms/runs` | `{source_id, thread_keys[], cell_id}` (`cell_id` = the cell, `ctr_...`, whose bucket receives the attachments) | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
-| GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. |
+| GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_b2_version_id, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. A failed staged run reports `staged_row_counts` separately from destination rows. |
 | GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=0&limit=200` (limit 1 to 1000) | `{items:[{idx, ...SBV messages fields}], next_cursor}`; `next_cursor` is null on the last page. |
 | GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the row's `bucket_file` pointer. To open a file, use the content route below. |
 | GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, read from the cell bucket through the row's `bucket_file` pointer, with its MIME type. |

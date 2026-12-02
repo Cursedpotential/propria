@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,12 +118,35 @@ func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error
 
 func lit(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-func (s *Service) open(ctx context.Context, key string) (io.ReadCloser, error) {
-	o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key)})
+func (s *Service) open(ctx context.Context, key, version string, size int64) (io.ReadCloser, error) {
+	if version == "" || version == "null" || size <= 0 {
+		return nil, errors.New("SMS copy requires a pinned B2 source version and size")
+	}
+	o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), VersionId: aws.String(version),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", key, err)
 	}
-	return o.Body, nil
+	if aws.ToString(o.VersionId) != version || aws.ToInt64(o.ContentLength) != size {
+		o.Body.Close()
+		return nil, fmt.Errorf("open %s: B2 response did not match the pinned version and size", key)
+	}
+	return &sizedSource{ReadCloser: o.Body, size: size}, nil
+}
+
+type sizedSource struct {
+	io.ReadCloser
+	size, read int64
+}
+
+func (r *sizedSource) Read(p []byte) (int, error) {
+	n, err := r.ReadCloser.Read(p)
+	r.read += int64(n)
+	if r.read > r.size || (err == io.EOF && r.read != r.size) {
+		return n, fmt.Errorf("SMS source returned %d bytes, expected %d: %w", r.read, r.size, io.ErrUnexpectedEOF)
+	}
+	return n, err
 }
 
 // Started is what POST /runs returns. The copy runs on as its own workflow; read the run for progress and final counts.
@@ -135,9 +159,10 @@ type Started struct {
 
 // Prepared is a run ready to copy: what POST /runs answers, plus the source key and the copy options (which carry the cell).
 type Prepared struct {
-	Started Started         `json:"started"`
-	Key     string          `json:"key"`
-	Options rawcopy.Options `json:"options"`
+	Started   Started         `json:"started"`
+	Key       string          `json:"key"`
+	VersionID string          `json:"version_id"`
+	Options   rawcopy.Options `json:"options"`
 }
 
 // Prepare checks the source, mints the run id and builds the copy options. Nothing is written. Nothing gates it.
@@ -161,13 +186,16 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", key, err)
 	}
-	if head.ContentRange != nil {
-		if i := strings.LastIndex(*head.ContentRange, "/"); i >= 0 {
-			fmt.Sscan((*head.ContentRange)[i+1:], &opts.FileSize)
-		}
-	}
 	head.Body.Close()
-	return &Prepared{Key: key, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	version := aws.ToString(head.VersionId)
+	total, ranged := strings.CutPrefix(aws.ToString(head.ContentRange), "bytes 0-0/")
+	size, sizeErr := strconv.ParseInt(total, 10, 64)
+	if version == "" || version == "null" || !ranged || sizeErr != nil || size <= 0 {
+		return nil, fmt.Errorf("prepare %s: B2 did not return an exact source version and size", key)
+	}
+	opts.FileSize = size
+	opts.Extra["source_b2_version_id"] = version
+	return &Prepared{Key: key, VersionID: version, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{run, run + "_import_records", run + "_import_attachments", run + "_import_attachment_references"}}}, nil
 }
 
@@ -175,7 +203,7 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 // <package folder>/attachments/<run_id>/<index>_<name>, and its row's bucket_file is that file's pointer. A failure is also
 // written to the run row.
 func (s *Service) Copy(ctx context.Context, p Prepared) error {
-	body, err := s.open(ctx, p.Key)
+	body, err := s.open(ctx, p.Key, p.VersionID, p.Options.FileSize)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
