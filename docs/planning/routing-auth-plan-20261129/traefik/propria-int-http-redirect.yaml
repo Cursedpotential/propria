@@ -12,3 +12,8 @@ http:
       entryPoints: ["http"]
       middlewares: ["tailnet-only@file", "int-redirect-https"]
       service: noop@internal
+    propria-mcp-http-redirect:
+      rule: 'Host(`mcp.mitechconsult.com`)'
+      entryPoints: ["http"]
+      middlewares: ["int-redirect-https"]
+      service: noop@internal
