@@ -25,3 +25,12 @@ Context: the Cell route plan posted to Codex on Stele TASK-20 (reply 8f8c7667) d
 
 ## Effect
 The "no Surreal bucket" and "worker's B2 client" statements in the SMS raw-copy contract no longer hold. The bucket names and exact DDL are the design in `docs/planning/surreal-storage-design-20261202.md` and Stele TASK-20 / TASK-72; this ADR does not set them.
+
+## Live 2026-12-02 15:49 (built and verified, Stele TASK-299)
+Matt, 2026-12-02 EST: 15:40 "surreal-analysis - YES GOI" (go: restart surreal-analysis with the global B2 bucket). 15:47 "THE B2 KEY AS A VAR?" 15:48 "WHY WOULD THEY BWE REMPVED??? OTHERR P[ARTS OF THE FUCKING APP USAES IT".
+
+- Commit 08f116241: `deploy/surreal-analysis.yaml` sets `SURREAL_GLOBAL_BUCKET` = `s3+${B2_S3_ENDPOINT}/${SOURCE_BUCKET}?region=${B2_REGION}` (composed from existing project shared variables, no new variable), `SURREAL_GLOBAL_BUCKET_ENFORCED=true`, and `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The Coolify app (`nosb3vihzf4rmqlkpasidifo`) env rows are links: `{{project.B2_KEY_ID}}`, `{{project.B2_APPLICATION_KEY}}`, `{{project.B2_S3_ENDPOINT}}`, `{{project.SOURCE_BUCKET}}`, `{{project.B2_REGION}}`.
+- Why the AWS rows were missing: commit 09dab86db (13:21, after Matt's 13:09 "just move the file" ruling) removed surreal-analysis's AWS_* links when attachments moved to the worker B2 client. The project shared variables `B2_KEY_ID` / `B2_APPLICATION_KEY` were never removed. Matt's 15:06 ruling reversed that move.
+- Deployed: container `surreal-analysis-nosb3vihzf4rmqlkpasidifo-20261202T204831`, healthy.
+- Live proof on `analysis/raw`: a throwaway bucket with BACKEND `global://vault/propria-containers/matt_sms_boost__ctr_56ebca1a` listed the Boost cell's `.CELL/` files, and `file::head` returned `.CELL/container.yaml` (1315 bytes) from B2. A `file:/data/zz` bucket was refused ("Bucket is unavailable"), so no bucket can use local disk. Both test buckets were removed.
+- Applied, flagged for Matt's veto: `SURREAL_GLOBAL_BUCKET_ENFORCED=true` is the design's recommendation (its Q2). Matt did not answer Q2 separately; it is applied under his 15:10 words "AS LONG AS ITS B2 BACKED AND NOT ALL LOCAL DISK".
