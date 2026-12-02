@@ -19,10 +19,12 @@ type Cell = {
   id: string;
   name: string;
   vault: string;
-  packages: { id: string; name: string; members: string[]; receipt?: string }[];
+  packages: { id: string; name: string; members: string[]; receipt?: string; metadataPaths?: string[] }[];
   indexRevision: string;
 };
 export type SourcesData = { files: SourceFile[]; candidates: Candidate[]; cells: Cell[] };
+type PackageDraft = { cellId: string; name: string; members: readonly SourceFile[] };
+type PackagePlacement = { cell: Cell; packageId: string };
 
 type SourceNode = { path: string; name: string; file?: SourceFile; children: SourceNode[] };
 
@@ -102,9 +104,10 @@ function SourceBranch({ node, current, picked, onOpen, onPick }: {
 
 const selectClass = `mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`;
 
-export function SourcesWorkspace({ data, onCreateCell }: {
+export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   data?: SourcesData;
   onCreateCell?: (name: string) => Promise<Cell>;
+  onApplyPackage?: (draft: PackageDraft) => Promise<PackagePlacement>;
 }) {
   const [location, setLocation] = useState("");
   const [type, setType] = useState("");
@@ -118,6 +121,9 @@ export function SourcesWorkspace({ data, onCreateCell }: {
   const [createdCells, setCreatedCells] = useState<Cell[]>([]);
   const [creatingCell, setCreatingCell] = useState(false);
   const [cellError, setCellError] = useState<string>();
+  const [applyingPackage, setApplyingPackage] = useState(false);
+  const [applyError, setApplyError] = useState<string>();
+  const [placement, setPlacement] = useState<PackagePlacement>();
   const [openedPackage, setOpenedPackage] = useState("");
   const applyNote = useId();
   const files = data?.files ?? [];
@@ -138,7 +144,7 @@ export function SourcesWorkspace({ data, onCreateCell }: {
   );
   const listedCells = data?.cells ?? [];
   const cells = [...listedCells, ...createdCells.filter((created) => !listedCells.some((item) => item.id === created.id))];
-  const cell = cells.find((item) => item.id === destination);
+  const cell = placement?.cell.id === destination ? placement.cell : cells.find((item) => item.id === destination);
   const selectedPackage = cell?.packages.find((item) => item.id === openedPackage);
 
   async function createCell() {
@@ -156,6 +162,22 @@ export function SourcesWorkspace({ data, onCreateCell }: {
       setCellError(error instanceof Error ? error.message : "Cell creation failed. Try again.");
     } finally {
       setCreatingCell(false);
+    }
+  }
+
+  async function applyPackage() {
+    const name = packageName.trim();
+    if (!onApplyPackage || !cell || !name || !members.length || applyingPackage) return;
+    setApplyingPackage(true);
+    setApplyError(undefined);
+    try {
+      const result = await onApplyPackage({ cellId: cell.id, name, members });
+      setPlacement(result);
+      setOpenedPackage(result.packageId);
+    } catch (error) {
+      setApplyError(error instanceof Error ? error.message : "Package placement failed. Try again.");
+    } finally {
+      setApplyingPackage(false);
     }
   }
 
@@ -263,7 +285,7 @@ export function SourcesWorkspace({ data, onCreateCell }: {
             <h2 className="font-semibold">Cell and placement</h2>
             <div className="my-3 grid gap-2 sm:grid-cols-2">
               <label className={secondary}>Destination Cell
-                <select className={selectClass} value={destination} disabled={!data || creatingCell} onChange={(event) => {
+                <select className={selectClass} value={destination} disabled={!data || creatingCell || applyingPackage} onChange={(event) => {
                   setDestination(event.target.value);
                   setOpenedPackage("");
                 }}>
@@ -290,9 +312,13 @@ export function SourcesWorkspace({ data, onCreateCell }: {
               <p role="status" className={`mb-3 ${secondary}`}>{cell.name} was added and selected.</p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" disabled aria-describedby={applyNote}>Apply</Button>
+              <Button type="button" onClick={() => void applyPackage()} aria-describedby={applyNote}
+                disabled={!onApplyPackage || !cell || !packageName.trim() || !members.length || applyingPackage}>
+                {applyingPackage ? "Applying…" : "Apply"}
+              </Button>
               <p id={applyNote} className={secondary}>Creates the Package, writes <code>.PACK/</code>, and places it in the selected Cell when connected.</p>
             </div>
+            {applyError && <Failure title="Could not place the Package" error={{ error: "package_placement_failed", detail: applyError }} />}
             {cell && (
               <div className="mt-4 border-t pt-3">
                 <h3 className="font-medium">Cell contents</h3>
@@ -321,6 +347,14 @@ export function SourcesWorkspace({ data, onCreateCell }: {
                   {selectedPackage.members.map((path) => <li className="break-all" key={path}>{path}</li>)}
                 </ul>
                 <p className={`break-all ${secondary}`}>Placement receipt · {selectedPackage.receipt ?? "Unavailable"}</p>
+                {!!selectedPackage.metadataPaths?.length && (
+                  <>
+                    <h4 className="mt-3 text-sm font-medium">Package metadata</h4>
+                    <ul className={`mt-1 ${secondary}`}>
+                      {selectedPackage.metadataPaths.map((path) => <li className="break-words" key={path}>{path}</li>)}
+                    </ul>
+                  </>
+                )}
                 <Button type="button" variant="outline" className="mt-3" disabled>Process</Button>
               </div>
             )}

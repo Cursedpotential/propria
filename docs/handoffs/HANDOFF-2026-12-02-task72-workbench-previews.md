@@ -17,3 +17,9 @@ Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c
 3. Continue through [TASK-72](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-72) when live wiring is authorized. [Original lane handoff](HANDOFF-2026-12-02-codex-frontend-lane.md).
 
 Engram conversation `conv_qQkHRpLPqiMUUpyoPV0-8` holds the exact owner request.
+
+## Live Cell and Package acceptance
+
+Matt authorized the live Create Cell → Apply journey. The served Platform OpenAPI lists Cell and Package reads, plus internal proposal execution and placement activities. The owner-facing `/v1` Create Cell and Apply writes are absent. [TASK-20 coordination](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-20) requests the write and receipt contract.
+
+The Workbench screen prepares the named Package and exact selected source versions for Apply, then displays the returned Package, receipt and metadata paths. Connect the frontend once the owning lane publishes the operations. Verify a new Cell appears selected without losing the draft, then check the Package and its `.PACK/` objects from the committed destination. No live Cell or Package was created during the schema check.
