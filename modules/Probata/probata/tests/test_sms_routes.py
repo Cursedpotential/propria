@@ -16,7 +16,7 @@ from server.api.sms_routes import NAMES, register_sms_routes
 from server.temporal_bridge import BridgeError
 
 RUN = "run_0123456789ab"
-ATTACHMENT = {"index": 3, "file_name": "x.jpg", "mime_type": "image/jpeg", "byte_count": 3, "message_index": 7,
+ATTACHMENT = {"index": 3, "file_name": "x – 1.jpg", "mime_type": "image/jpeg", "byte_count": 3, "message_index": 7,
               "link": "vault/c/ctr_1/pkg/attachments/run_0123456789ab/3_x.jpg"}
 
 
@@ -88,4 +88,5 @@ def test_attachment_content_streams_the_b2_key_from_the_row(monkeypatch):
     response = _client(monkeypatch, [], b2).get(f"/v1/sms/runs/{RUN}/attachments/3/content")
     assert response.status_code == 200 and response.content == b"img"
     assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["content-disposition"] == "inline; filename*=UTF-8''x%20%E2%80%93%201.jpg"
     assert b2.keys == ["bucket/" + ATTACHMENT["link"]]

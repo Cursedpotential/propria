@@ -20,7 +20,7 @@ import re
 import uuid
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
@@ -177,4 +177,4 @@ def register_sms_routes(app: FastAPI) -> None:
         except Exception as exc:  # botocore raises several types
             raise HTTPException(502, f"B2 could not read {row['link']}: {exc}") from None
         return StreamingResponse(obj["Body"].iter_chunks(), media_type=row.get("mime_type") or "application/octet-stream",
-                                 headers={"Content-Disposition": f'inline; filename="{row.get("file_name") or index}"'})
+                                 headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(str(row.get('file_name') or index))}"})
