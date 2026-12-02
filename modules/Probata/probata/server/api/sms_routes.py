@@ -14,8 +14,8 @@ import os
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -50,15 +50,7 @@ async def _call(method: str, path: str, *, json_body: Any = None, params: dict[s
 
 
 def register_sms_routes(app: FastAPI) -> None:
-    """Mount /v1/sms/* and the {error, detail} error shape for them."""
-
-    @app.exception_handler(HTTPException)
-    async def _http_error(request: Request, error: HTTPException):  # noqa: ANN202
-        if not request.url.path.startswith("/v1/sms"):
-            from fastapi.exception_handlers import http_exception_handler
-
-            return await http_exception_handler(request, error)
-        return JSONResponse({"error": "sms_raw_error", "detail": str(error.detail)}, status_code=error.status_code)
+    """Mount /v1/sms/*; errors take the /v1 {error, detail} shape (server/api/errors.py)."""
 
     @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups in B2")
     async def list_sources() -> Any:

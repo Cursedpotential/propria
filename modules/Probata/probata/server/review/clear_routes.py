@@ -71,19 +71,14 @@ async def start_and_wait(env: dict[str, str], name: str, body: dict[str, Any], w
     the ID when it is still running after the wait, 503 when Temporal is not configured or unreachable, 502 when the
     workflow failed. Effects: one workflow start.
     """
-    from temporalio.client import Client, WorkflowFailureError
-    from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+    from temporalio.client import WorkflowFailureError
 
-    address, queue = (env.get("TEMPORAL_ADDRESS") or "").strip(), (env.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE") or "").strip()
-    if not address or not queue:
-        raise HTTPException(503, "Set TEMPORAL_ADDRESS and PROPRIA_WORKSPACE_WORKFLOW_QUEUE so the clear reaches the engine")
+    from server.temporal_bridge import BridgeError, start
+
     try:
-        client = await Client.connect(address, namespace=env.get("TEMPORAL_NAMESPACE", "default"))
-        handle = await client.start_workflow(name, body, id=workflow_id, task_queue=queue,
-                                             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
-                                             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE)
-    except Exception as exc:  # connection and RPC errors come in several types
-        raise HTTPException(503, f"The engine could not start {name}: {exc}") from None
+        handle = await start(name, body, workflow_id, env=env, retry_failed_only=False)
+    except BridgeError as exc:
+        raise HTTPException(503, f"The engine could not start {name}: {exc.message}") from None
     try:
         wait = float(env.get("RUN_CLEAR_WAIT_SECONDS") or 600)
     except ValueError:

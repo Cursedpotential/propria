@@ -68,15 +68,12 @@ class DetectionWorkflowService:
         if not self.env.get("TEMPORAL_ADDRESS") or not self.env.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE"):
             raise HTTPException(503, "Set TEMPORAL_ADDRESS and PROPRIA_WORKSPACE_WORKFLOW_QUEUE on the Platform API "
                                      "so Container Studio detections run as Temporal workflows")
+        from server.temporal_bridge import BridgeError, connect
+
         try:
-            from temporalio.client import Client
-        except ImportError:
-            raise HTTPException(503, "The temporalio package is not installed in this image") from None
-        try:
-            return await Client.connect(self.env["TEMPORAL_ADDRESS"],
-                                        namespace=self.env.get("TEMPORAL_NAMESPACE", "default"))
-        except Exception as exc:  # noqa: BLE001 - any connect failure is reported as 503, never hidden
-            raise HTTPException(503, f"Temporal cannot be reached: {type(exc).__name__}: {exc}") from None
+            return await connect(self.env)
+        except BridgeError as exc:  # any connect failure is reported as 503, never hidden
+            raise HTTPException(503, f"Temporal cannot be reached: {exc.message}") from None
 
     async def _start(self, workflow: str, payload: dict[str, Any], workflow_id: str) -> dict[str, Any]:
         """Start the workflow, or join the run already going under the same ID (``USE_EXISTING``)."""

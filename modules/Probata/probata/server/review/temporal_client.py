@@ -123,15 +123,12 @@ class TemporalReviewClient:
         """Return the given client or connect with TEMPORAL_ADDRESS; SendError(unavailable) names what to fix."""
         if self._client is not None:
             return self._client
-        from temporalio.client import Client
+        from server.temporal_bridge import BridgeError, connect
 
-        address = (self.env.get("TEMPORAL_ADDRESS") or "").strip()
-        if not address:
-            raise SendError("unavailable", "Set TEMPORAL_ADDRESS so review decisions can reach the package run")
         try:
-            return await Client.connect(address, namespace=self.env.get("TEMPORAL_NAMESPACE", "default"))
-        except Exception as exc:  # connection errors come in several types (RuntimeError, RPCError)
-            raise SendError("unavailable", f"Temporal at {address} is unreachable: {exc}") from None
+            return await connect(self.env)
+        except BridgeError as exc:
+            raise SendError(exc.kind, exc.message) from None
 
     async def send_decision(
         self, workflow_id: str, update_name: str, payload: dict[str, Any], update_id: str

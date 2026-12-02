@@ -89,17 +89,12 @@ class ProposalWorkflowService:
         if not self.env.get("TEMPORAL_ADDRESS") or not self.env.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE"):
             raise self._error("workflow_not_configured", "Set TEMPORAL_ADDRESS and PROPRIA_WORKSPACE_WORKFLOW_QUEUE "
                               "on the Platform API so approvals run as a Temporal workflow", 503)
+        from server.temporal_bridge import BridgeError, connect
+
         try:
-            from temporalio.client import Client
-        except ImportError:
-            raise self._error("workflow_unavailable", "The temporalio package is not installed in this image",
-                              503) from None
-        try:
-            return await Client.connect(self.env["TEMPORAL_ADDRESS"],
-                                        namespace=self.env.get("TEMPORAL_NAMESPACE", "default"))
-        except Exception as exc:  # noqa: BLE001 - any connect failure is reported to Matt as 503, never hidden
-            raise self._error("workflow_unavailable", f"Temporal cannot be reached: {type(exc).__name__}: {exc}",
-                              503) from None
+            return await connect(self.env)
+        except BridgeError as exc:  # any connect failure is reported to Matt as 503, never hidden
+            raise self._error("workflow_unavailable", f"Temporal cannot be reached: {exc.message}", 503) from None
 
     async def _start(self, client, proposal_id: str) -> dict:
         """Start the workflow, or find the one already running (``USE_EXISTING``). No execution timeout: it waits."""

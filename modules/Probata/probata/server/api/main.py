@@ -66,8 +66,12 @@ def create_app() -> FastAPI:
     register_inspect_routes(app)
     register_knowledge_routes(app)
     register_entity_routes(app)
+    from server.api.activity_routes import register_activity_routes
+    from server.api.errors import register_error_shape
     from server.api.sms_routes import register_sms_routes
 
+    register_error_shape(app)
+    register_activity_routes(app)
     register_sms_routes(app)
     register_case_management_routes(app)
     register_knowledge_reconcile_routes(app)
