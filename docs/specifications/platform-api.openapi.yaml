@@ -433,6 +433,44 @@ paths:
           $ref: '#/components/responses/E404'
         '502':
           $ref: '#/components/responses/E502'
+    patch:
+      operationId: setCellDescription
+      tags:
+      - cells
+      summary: Set or change a Cell description
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DescriptionPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cell'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
   /v1/cells/{cell_id}/index:
     get:
       operationId: getCellIndex
@@ -522,6 +560,44 @@ paths:
                 $ref: '#/components/schemas/Package'
         '404':
           $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+    patch:
+      operationId: setPackageDescription
+      tags:
+      - cells
+      summary: Set or change a Package description
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DescriptionPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
         '502':
           $ref: '#/components/responses/E502'
   /v1/packages/{package_id}/tree:
@@ -2555,8 +2631,8 @@ components:
       - name
       - request_key
       example:
-        name: matt_sms_boost
-        description: Matt's Boost SMS backups
+        name: sms
+        description: Matt's SMS backups
         request_key: rk_7d1c
     CellCreated:
       type: object
@@ -2580,12 +2656,12 @@ components:
           description: The authenticated owner
         created_at: *id001
       example:
-        cell_id: ctr_56ebca1a0b3c4d5e6f708192a3b4c5d6
-        name: matt_sms_boost
-        description: Matt's Boost SMS backups
-        home_folder: matt_sms_boost__ctr_56ebca1a
-        b2_prefix: vault/propria-containers/matt_sms_boost__ctr_56ebca1a
-        bucket: ctr_56ebca1a0b3c4d5e6f708192a3b4c5d6
+        cell_id: ctr_0a1b2c3d4e5f60718293a4b5c6d7e8f9
+        name: sms
+        description: Matt's SMS backups
+        home_folder: sms__ctr_0a1b2c3d4e5f
+        b2_prefix: vault/propria-containers/sms__ctr_0a1b2c3d4e5f
+        bucket: ctr_0a1b2c3d4e5f60718293a4b5c6d7e8f9
         approved_by: matt
         created_at: '2026-12-02T20:30:00Z'
     PackageSummary:
@@ -2593,6 +2669,11 @@ components:
       properties:
         package_id: *id001
         name: *id001
+        description:
+          type:
+          - string
+          - 'null'
+          description: Optional; how it gets filled is designed later
         members:
           type: array
           items: *id001
@@ -2646,6 +2727,11 @@ components:
       type: object
       properties:
         name: *id001
+        description:
+          type:
+          - string
+          - 'null'
+          description: Optional; how it gets filled is designed later
         request_key:
           type: string
           description: Retry with the same key resumes the same Apply; never a second adoption
@@ -2662,7 +2748,8 @@ components:
       - expected_membership_revision
       - members
       example:
-        name: sms-20251102
+        name: sms_20251102
+        description: Boost backup taken 2025-11-02
         request_key: rk_91aa
         expected_membership_revision: '3'
         members:
@@ -2705,6 +2792,11 @@ components:
         package_id: *id001
         cell_id: *id001
         name: *id001
+        description:
+          type:
+          - string
+          - 'null'
+          description: Optional; how it gets filled is designed later
         members:
           type: array
           items:
@@ -3306,6 +3398,18 @@ components:
         court_case_id: *id001
       required:
       - matter_id
+    DescriptionPatch:
+      type: object
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+          description: null clears it
+      required:
+      - description
+      example:
+        description: Katrina's phone data
     Health:
       type: object
       properties:

@@ -1,6 +1,6 @@
 # Platform API spec: the contract the front end builds against
 
-> _Byline: Claude Code · Opus 5.5 · 2026-12-02. Design only: no code, deploy or data change. Not committed. Stele TASK-299 (P0)._
+> _Byline: Claude Code · Opus 5.5 · 2026-12-02. Design only: no code, deploy or data change. Stele TASK-299 (P0)._
 
 Machine-readable twin: [`platform-api.openapi.yaml`](platform-api.openapi.yaml) (OpenAPI 3.1). Codex generates the typed client and mock server from it. Where it and this page differ, the YAML wins. Once a route is served, the live `GET /openapi.json` on the platform API wins over both.
 
@@ -84,12 +84,16 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 | GET | `/v1/cells` | R | P | → `{items:[Cell]}` |
 | GET | `/v1/cells/{cell_id}` | R | P | → `Cell` with `packages[]` and `index_revision` |
 | POST | `/v1/cells` | D | P | `{name, description?, request_key}` → 201 `{cell_id, name, description, home_folder, b2_prefix, bucket, approved_by, created_at}` |
-| POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
+| POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, description?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
 | GET | `/v1/cells/{cell_id}/index` | R | P | → `{cell_id, index_revision, packages:[{package_id, members:[{...MemberPin, relative_path}]}]}` (the committed index) |
-| GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, members[], receipt?, metadata_paths[], placement_status, metadata_status}` |
+| GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}` |
+| PATCH | `/v1/cells/{cell_id}` | D | P | `{description}` → `Cell`. Sets or changes the Cell description; `null` clears it. |
+| PATCH | `/v1/packages/{package_id}` | D | P | `{description}` → `Package`. Sets or changes the Package description; `null` clears it. |
 
 Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
-- **Folder** ("ITS NECVER BEEN THE ID   VERY SPECIFDICALKLY NPT THE FUCKING ID"). A Cell's B2 folder is never the cell id. It is the stored `home_folder`, `<Label>__<ctr_id[:12]>` (for example `matt_sms_boost__ctr_56ebca1a`). The route reads it from the cell head through `where_it_is()` and never recomputes it. `b2_prefix` is `vault/propria-containers/<home_folder>`, and the bucket backend is `global://vault/propria-containers/<home_folder>`.
+- **Folder** ("ITS NECVER BEEN THE ID   VERY SPECIFDICALKLY NPT THE FUCKING ID"). A Cell's B2 folder is never the cell id. It is the stored `home_folder`, `<Label>__<ctr_id[:12]>` (for example `sms__ctr_<id12>` for Matt's `sms` cell, `katrina_data__ctr_<id12>` for Katrina's). The route reads it from the cell head through `where_it_is()` and never recomputes it. `b2_prefix` is `vault/propria-containers/<home_folder>`, and the bucket backend is `global://vault/propria-containers/<home_folder>`.
+- **Descriptions** (Matt 16:22, "AND PACKAGE FOR THAT MATTER AT LEAST BUILD THE FIELD AND API AND WE WILL DESIGN HOW TO FILL IT Later"). Cells and Packages both carry an optional `description`: on Create Cell, per package on Apply, on every Cell and Package read, and settable later through the two PATCH routes. **How descriptions get filled is to be designed later.**
+- **Names.** Matt's cell is `sms`, with packages `sms_<YYYYMMDD>`. Katrina's cell is `katrina_data`, with packages `katrina_sms_<YYYYMMDD>`.
 - **Create** ("ADD DESCRIPTION"). `description` is stored as a new field on the cell head. `name` becomes the cell `label`: only `A-Za-z0-9_-` is allowed (422 otherwise), and it must be unique ignoring case (409 if taken). `approved_by` comes from the authenticated owner, never from the body. Retrying with the same `request_key` returns the same Cell.
 - **Apply members** ("I GUESS THE PLAN"). The body names saved occurrence ids, not client version pins. For each member the route reads the stored `source_version_id` and checks it equals `shown_version_id`, the version the screen showed. On any mismatch it refuses with 409.
 - **Apply run** ("THE SEEM OK"). Apply also takes `request_key` and `expected_membership_revision`; if the Cell's membership revision has moved on, it refuses with 409. One Apply runs adopt, then place. If placement fails, the adoption is kept, and a retry with the same `request_key` resumes placement idempotently instead of adopting twice. Routes say "cell"; ids stay `ctr_...`.
@@ -125,6 +129,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | PUT | `/v1/sms/runs/{run_id}/holder` | D | P | `{backup_holder, device_owner?}` → `SmsRun` with `backup_holder` set |
 
 - The full contract is `modules/Probata/probata/docs/contracts/sms-raw-copy.md`.
+- **Deploy note:** Fix on main first: rebuild the SMS thread list (repair with lxml-recover, then DuckDB read) so sms_routes.py no longer calls the removed scan_workflow; then deploy.
 - **Storage:** `analysis/raw` run tables, and a `run_holder` row for the holder.
 
 ### 6. Normalization: people, identifiers, threads, messages
@@ -231,6 +236,7 @@ Each slice is done when its routes are served on `/openapi.json`, `x-status` fli
 - **New route names.** These names are mine: `/v1/sources/*`, `/v1/candidates`, `/v1/packages/preview`, `/v1/files/{cell_id}/content`, `/v1/people`, `/v1/threads`, `/v1/analysis/objects`, `/v1/artifacts`, `/v1/work-products`, `/v1/exports`, `/v1/me`.
 - **`POST /v1/extraction/runs` also accepts `{package_id}`.** This lets AI chats go through the same route.
 - **Apply member field names** `shown_version_id` and receipt `bucket_file`, and 422 for a label with other characters.
+- **The request schema name `DescriptionPatch`, and `null` clearing a description.**
 - **A `result` field on `/v1/activity/{id}`.** It carries a finished operation's receipt.
 - **Kind assignments.** Attaching an identifier is a decision. Process is a decision and an action. Export is an action. Email and the Advocatio transfer are decisions.
 - **`redact` on exports.** It defaults to false. Stored data is never redacted, following the bake-off brief.
