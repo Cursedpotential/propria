@@ -10,6 +10,14 @@
 - **Web UI** (IBM's separate `web_ui` app, with its own `web_ui_redis` session store, in the same compose file):
   https://contextforge-ui.int.mitechconsult.com. It talks to the gateway at `http://contextforge:4444` and is set by the
   `WEB_UI_*` variables. Traefik routes the name in the file provider (`propria-public-portal.yaml`, `tailnet-only@file`).
+  The DNS record for this name does not exist yet (2026-12-02), so the name does not resolve. Until it does, the
+  Web UI answers only when the name is pointed at 100.72.169.40 by hand.
+
+## Upgrade note: v1.1.0 to v1.1.2 (2026-12-02)
+
+v1.1.2 serves a server's OAuth settings only after an administrator approves them (`POST /servers/{id}/oauth/approve`).
+After the upgrade, every Logto-protected virtual server answered 503 until its existing settings were approved.
+The 13 servers were approved with their unchanged settings (issuer `https://login.mitechconsult.com/oidc`).
 
 ## Catalog
 
