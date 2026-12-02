@@ -214,11 +214,6 @@
         description: Milvus vector database browser
         icon: mdi-vector-square
         siteMonitor: http://100.91.190.107:3001
-    - Metabase:
-        href: https://metabase.int.mitechconsult.com/
-        description: Catalog questions and dashboards
-        icon: mdi-chart-box-outline
-        siteMonitor: http://100.72.169.40:9074/api/health
 
 - Operations:
     - LiteLLM:

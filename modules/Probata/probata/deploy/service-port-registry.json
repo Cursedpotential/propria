@@ -89,17 +89,6 @@
         }
       ]
     },
-    "metabase": {
-      "code": "74",
-      "endpoints": [
-        {
-          "family": "portal",
-          "canonical_backend_port": 9074,
-          "service": "svc:metabase",
-          "client_endpoint": "https://metabase.tilapia-skilift.ts.net"
-        }
-      ]
-    },
     "fileflows": {
       "code": "76",
       "endpoints": [

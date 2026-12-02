@@ -142,7 +142,7 @@
 #services .services-group { --grp: #82bdc0; }                                   /* Live board: information */
 .services-group:has(li.service[data-name="Probata Workbench"]) { --grp: #8591f0; }   /* Workspaces: action */
 .services-group:has(li.service[data-name="OpenList"]) { --grp: #6cc392; }            /* File management: positive */
-.services-group:has(li.service[data-name="Metabase"]) { --grp: #82bdc0; }            /* Storage and databases: information */
+.services-group:has(li.service[data-name="Neo4j Browser"]) { --grp: #82bdc0; }            /* Storage and databases: information */
 .services-group:has(li.service[data-name="Project progress"]) { --grp: #e6b55d; }    /* Operations: caution */
 .services-group:has(li.service[data-name="OpenCode"]) { --grp: #b1b8bd; }            /* Development: muted ink */
 
