@@ -25,3 +25,27 @@ Work since then created separate databases (`analysis/raw`, `propria/platform`, 
 
 ## Why (verified live 2026-12-02)
 Record links, RELATE, functions and buckets work only inside one database (a bucket defined in `analysis/raw` fails from `analysis/main`). Only an in-query `USE` + `LET` can carry values across.
+
+## Executed 2026-12-02 17:02–17:25 (Session 120eb2de-9ecf-4486-a705-706f60ad394d)
+
+Matt 17:02, verbatim: "what do you mean point??? i thought you were gonna copy it over??? why do yiou kleep askling shit overt and over??? one data base was the goal right>?>>?" and "IVE SAGREED EVERY FUCKING MASSAGE TO THE SAME FUCKING QUESTIOBN WUYY!?"
+
+- **Copied into `analysis/main`** (commit c2e973b81; row counts matched source to target):
+  - `container_studio/workspace`: all 17 tables, the `fn::sfs_*` functions, the `fts_simple` analyzer and the `container_studio` user.
+  - `propria/platform`: the 24 in-use tables with their analyzer and users.
+  - `reference/case` (to be called `knowledge_base`, Matt 16:55): `person`, `identifier` and `identifies` were already in `analysis/main` from an earlier copy and were not overwritten. `reference_revision` was copied.
+- **Sources not removed.** Live services write to the old databases until the next deploy, so the copied tables must be emptied and re-copied right before that deploy (`docs/handoffs/CODEX-backend-slice-1.md`).
+- **Config now points at `analysis/main`:** `CS_DB_NAMESPACE`/`CS_DB_DATABASE`, `SURREAL_CASE_NAMESPACE`/`SURREAL_CASE_DATABASE` (747dbc2f0; `fct/case` never existed live), `SURREAL_ANALYSIS_NS`/`SURREAL_ANALYSIS_DB` (new), and the `PLATFORM_STORE` default (65f090baa). None of this is deployed yet.
+- **SMS copy** writes its rows to `analysis/main` and its attachments to the cell bucket with a Surreal `put` (c2ce673da, 012d4fa3b; tested live with 2 messages, then cleaned up). `surreal-analysis` carries `SURREAL_HTTP_MAX_SQL_BODY_SIZE=134217728` again.
+- **Start fresh** (7c9c47aeb):
+  - `analysis/raw` has no tables or buckets left.
+  - 147 old attachment files (202 MB) are hidden in B2.
+  - `sms_backup_*` is removed from `analysis/main`.
+  - `overleaf_probe_*` is removed from `propria/platform`.
+- **Cell `sms`** (Matt 17:23: "JUST MAKE SHIT FUCJKING WORK@!!"):
+  - `SMS-M_SALEM` (`ctr_d9feba22c8f10210714f39ab3ffd2dd3`) was renamed `sms` with Container Studio's `rename()`, now revision 4. It keeps both placed backups.
+  - Its bucket is defined in `analysis/main` over `global://vault/propria-containers/ctr_d9feba22c8f10210714f39ab3ffd2dd3`. `file::head` returned 802,558,289 and 987,064,739 bytes.
+  - The empty cell made at 16:21 (`ctr_aef561c8…`) was discarded.
+  - `matt_sms_boost` and `chatgpt` were left alone (Matt 17:22: "lewave it").
+  - Open: the package names are still `boost_sms` and `20251102230302`, and the B2 folder is still named by the id.
+- **B2 reader:** httpfs, path style, about 110 MB/s on the 802 MB backup, beat duckdb_opendalfs and a plain download. `webbed` `read_xml` read the raw Boost backup without repair and counted 9,263, the same as SBV.
