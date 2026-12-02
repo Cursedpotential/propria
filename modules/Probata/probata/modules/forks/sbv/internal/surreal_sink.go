@@ -59,7 +59,7 @@ type SurrealRunOptions struct {
 	Own        []string               // the phone's own normalized lines, used only to compute the key
 	Extra      map[string]interface{} // more run-row fields
 	// AttachmentBackend is the SurrealDB bucket backend URL for this run's attachments, for example
-	// s3://salem-data/<package folder>/attachments/<run_id>?region=…&endpoint=…. SurrealDB writes and tracks the files itself
+	// s3://<S3 endpoint host>/<bucket>?region=…&prefix=<package folder>%2Fattachments%2F<run_id>. SurrealDB writes and tracks the files itself
 	// (DEFINE BUCKET <run_id> BACKEND …); attachment rows hold the file pointer f"<run_id>:/<index>_<name>". Empty = no attachment files.
 	AttachmentBackend string
 }

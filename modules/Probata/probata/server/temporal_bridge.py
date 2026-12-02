@@ -28,10 +28,12 @@ _lock = asyncio.Lock()
 class BridgeError(Exception):
     """A Temporal call that did not succeed; ``kind`` is one of HTTP_STATUS's keys."""
 
-    def __init__(self, kind: str, message: str) -> None:
+    def __init__(self, kind: str, message: str, error_type: str | None = None) -> None:
         super().__init__(message)
         self.kind = kind
         self.message = message
+        # For ``failed``: the innermost ApplicationError type the worker raised (for example SMSRawNotFound).
+        self.error_type = error_type
 
     @property
     def http_status(self) -> int:
@@ -124,14 +126,31 @@ async def execute(name: str, argument: Any, workflow_id: str, *, timeout: float,
         raise BridgeError("unavailable", f"{name} {workflow_id} did not finish within {timeout:g}s (is the worker polling "
                                          f"{queue(env)}?)") from None
     except WorkflowFailureError as exc:
-        raise BridgeError("failed", _cause(exc)) from None
+        raise BridgeError("failed", _cause(exc), _cause_type(exc)) from None
+
+
+def _innermost(exc: BaseException) -> BaseException:
+    while getattr(exc, "cause", None) is not None:
+        exc = exc.cause  # type: ignore[assignment]
+    return exc
 
 
 def _cause(exc: BaseException) -> str:
     """The innermost failure message of a workflow or Activity failure."""
-    while getattr(exc, "cause", None) is not None:
-        exc = exc.cause  # type: ignore[assignment]
-    return str(getattr(exc, "message", None) or exc)
+    inner = _innermost(exc)
+    return str(getattr(inner, "message", None) or inner)
+
+
+def _cause_type(exc: BaseException) -> str | None:
+    """The innermost ApplicationError type, when there is one."""
+    from temporalio.exceptions import ApplicationError
+
+    found = None
+    while exc is not None:
+        if isinstance(exc, ApplicationError) and exc.type:
+            found = exc.type
+        exc = getattr(exc, "cause", None)  # type: ignore[assignment]
+    return found
 
 
 async def query(workflow_id: str, name: str, *args: Any, env: dict[str, str] | None = None, timeout: float = 30.0) -> Any:

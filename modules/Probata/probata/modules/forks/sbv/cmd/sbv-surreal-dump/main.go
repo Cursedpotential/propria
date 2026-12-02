@@ -26,7 +26,7 @@ func main() {
 	threads := flag.String("threads", "", "comma-separated conversation keys to copy")
 	own := flag.String("own", "", "comma-separated own lines of the phone, normalized")
 	runID := flag.String("run", "", "run id (default: generated)")
-	attach := flag.String("attachments", "", "bucket backend URL for attachments, e.g. s3://salem-data/<package>/attachments/<run_id>?region=..&endpoint=..; %RUN% is replaced by the run id")
+	attach := flag.String("attachments", "", "bucket backend URL for attachments, e.g. s3://s3.us-west-004.backblazeb2.com/salem-data?region=us-west-004&prefix=<package>%2Fattachments%2F%RUN%; %RUN% is replaced by the run id")
 	flag.Parse()
 	if *file == "" || *threads == "" {
 		fmt.Fprintln(os.Stderr, "-file and -threads are required")

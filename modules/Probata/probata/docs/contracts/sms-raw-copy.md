@@ -2,8 +2,11 @@
 
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21). Also published live in the platform API's OpenAPI (`/openapi.json`, tag `sms`).
 
-One API for the Workbench, agents and MCP. Backend: platform API `server/api/sms_routes.py` proxies the engine
-(`modules/engine/smsraw`, routes `/reference-import/sms/*` on the Proffer starter), which runs SBV.
+One API for the Workbench, agents and MCP. Backend: platform API `server/api/sms_routes.py` starts the engine's workflows on the
+worker with its Temporal client (`server/temporal_bridge.py`); `modules/engine/smsraw/flow.go` defines them and runs SBV
+(TASK-299 part C, 2026-12-02: the Proffer starter is deleted). Reads run `sms_raw_query_workflow`; `POST /runs` runs
+`sms_raw_start_workflow`, which starts the copy as `sms_raw_copy_workflow` with the run id as its workflow id, so
+`GET /v1/activity/{run_id}` shows the copy's live state.
 
 Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are JSON `{"error", "detail"}` with the HTTP status.
 
@@ -35,13 +38,13 @@ Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+1810
 | GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_file_size, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], attachment_backend, source_head, parse_started_at, parse_finished_at, created_at`. |
 | GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=0&limit=200` (limit 1 to 1000) | `{items:[{idx, ...SBV messages fields}], next_cursor}`; `next_cursor` is null on the last page. |
 | GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the content URL below. |
-| GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file stream with its MIME type. |
+| GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | 307 to a time-limited B2 link (`SMSRAW_LINK_SECONDS`) that serves the file with its MIME type and file name. `<img>`, `<video>` and downloads follow it. |
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
 
 ## Errors
 
-404 unknown source, run or attachment. 422 invalid body. 502 the engine, B2 or SurrealDB failed (detail says which). 503 the platform
-API has no `PROFFER_STARTER_URL`. A run that fails after starting is not an HTTP error: its run row has `status: "failed"` and `error`.
+404 unknown source, run or attachment. 422 invalid body. 502 the engine, B2 or SurrealDB failed (detail says which). 503 Temporal
+is not configured or unreachable, or the worker did not answer in time. A run that fails after starting is not an HTTP error: its run row has `status: "failed"` and `error`.
 
 ## Differences from the planned table in the Codex handoff
 

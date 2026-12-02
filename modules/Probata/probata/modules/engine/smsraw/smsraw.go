@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 )
@@ -47,24 +48,26 @@ type Config struct {
 	Region       string   // B2 S3 region, for the attachment bucket backend
 	Endpoint     string   // B2 S3 endpoint
 	Surreal      rawcopy.Target
+	LinkTTL      time.Duration // how long an attachment link stays valid (SMSRAW_LINK_SECONDS)
 }
 
 // Service serves the raw copy operations.
 type Service struct {
-	cfg  Config
-	s3   S3
-	http *http.Client
+	cfg     Config
+	s3      S3
+	presign Presigner
+	http    *http.Client
 }
 
-// New builds the service.
-func New(cfg Config, store S3) (*Service, error) {
+// New builds the service. presign may be nil; then AttachmentLink reports that links are not configured.
+func New(cfg Config, store S3, presign Presigner) (*Service, error) {
 	if store == nil || cfg.Bucket == "" || cfg.SourcePrefix == "" || cfg.Surreal.URL == "" || cfg.Region == "" || cfg.Endpoint == "" {
 		return nil, errors.New("smsraw: bucket, source prefix, region, endpoint, surreal target and object store are required")
 	}
 	cfg.Surreal.Namespace, cfg.Surreal.Database = "analysis", "raw"
 	// The shared SURREAL_ANALYSIS_URL may be the websocket form; the copy talks HTTP to the same port.
 	cfg.Surreal.URL = strings.NewReplacer("wss://", "https://", "ws://", "http://").Replace(strings.TrimSpace(cfg.Surreal.URL))
-	return &Service{cfg: cfg, s3: store, http: &http.Client{Timeout: 5 * time.Minute}}, nil
+	return &Service{cfg: cfg, s3: store, presign: presign, http: &http.Client{Timeout: 5 * time.Minute}}, nil
 }
 
 // Source is one backup file.
@@ -211,7 +214,7 @@ func (s *Service) open(ctx context.Context, key string) (io.ReadCloser, error) {
 	return o.Body, nil
 }
 
-// Started is what POST /runs returns. The copy runs in the background; read the run for progress and final counts.
+// Started is what POST /runs returns. The copy runs on as its own workflow; read the run for progress and final counts.
 type Started struct {
 	RunID  string         `json:"run_id"`
 	Status string         `json:"status"`
@@ -219,8 +222,15 @@ type Started struct {
 	Tables []string       `json:"tables"`
 }
 
-// StartRun starts copying the chosen threads of one source into new tables named after the run. Nothing gates it.
-func (s *Service) StartRun(ctx context.Context, id string, threadKeys []string) (*Started, error) {
+// Prepared is a run ready to copy: what POST /runs answers, plus the source key and the copy options.
+type Prepared struct {
+	Started Started         `json:"started"`
+	Key     string          `json:"key"`
+	Options rawcopy.Options `json:"options"`
+}
+
+// Prepare checks the source, mints the run id and builds the copy options. Nothing is written. Nothing gates it.
+func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string) (*Prepared, error) {
 	key, err := keyOf(id)
 	if err != nil {
 		return nil, err
@@ -233,7 +243,7 @@ func (s *Service) StartRun(ctx context.Context, id string, threadKeys []string) 
 	run := "run_" + hex.EncodeToString(buf)
 	opts := rawcopy.Options{
 		RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
-		AttachmentBackend: fmt.Sprintf("s3://%s/%s/attachments/%s?region=%s&endpoint=%s", s.cfg.Bucket, path.Dir(key), run, s.cfg.Region, s.cfg.Endpoint),
+		AttachmentBackend: s.attachmentBackend(path.Dir(key), run),
 	}
 	head, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), Range: aws.String("bytes=0-0")})
 	if err != nil {
@@ -245,21 +255,31 @@ func (s *Service) StartRun(ctx context.Context, id string, threadKeys []string) 
 		}
 	}
 	head.Body.Close()
-	go func() {
-		bg, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
-		defer cancel()
-		body, err := s.open(bg, key)
-		if err != nil {
-			s.fail(bg, run, err)
-			return
-		}
-		defer body.Close()
-		if _, err := rawcopy.Run(body, s.cfg.Surreal, opts); err != nil {
-			s.fail(bg, run, err)
-		}
-	}()
-	return &Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
-		Tables: []string{run, run + "_import_records", run + "_import_attachments", run + "_import_attachment_references"}}, nil
+	return &Prepared{Key: key, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+		Tables: []string{run, run + "_import_records", run + "_import_attachments", run + "_import_attachment_references"}}}, nil
+}
+
+// Copy streams the source file through SBV into the run's tables. A failure is also written to the run row.
+func (s *Service) Copy(ctx context.Context, p Prepared) error {
+	body, err := s.open(ctx, p.Key)
+	if err != nil {
+		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
+		return err
+	}
+	defer body.Close()
+	if _, err := rawcopy.Run(body, s.cfg.Surreal, p.Options); err != nil {
+		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
+		return err
+	}
+	return nil
+}
+
+// attachmentBackend is the SurrealDB bucket backend for one run's attachments: B2 over its S3 endpoint, the key prefix being
+// the source file's own package folder (<package>/attachments/<run_id>). The B2 key itself comes from the server's AWS_* env.
+func (s *Service) attachmentBackend(packageDir, run string) string {
+	host := strings.TrimPrefix(strings.TrimPrefix(s.cfg.Endpoint, "https://"), "http://")
+	return fmt.Sprintf("s3://%s/%s?region=%s&prefix=%s", strings.TrimRight(host, "/"), s.cfg.Bucket, s.cfg.Region,
+		url.QueryEscape(packageDir+"/attachments/"+run))
 }
 
 // fail records a run that could not even start; a run that started records its own failure.
@@ -369,15 +389,24 @@ func (s *Service) Attachments(ctx context.Context, run string) ([]Attachment, er
 	return out, nil
 }
 
-// AttachmentContent streams one attachment from B2, where the run's Surreal bucket keeps it.
-func (s *Service) AttachmentContent(ctx context.Context, run string, index int) (io.ReadCloser, string, string, error) {
+// Presigner signs a time-limited GET for one object (the engine's B2 client, through s3.NewPresignClient).
+type Presigner interface {
+	PresignGetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.PresignOptions)) (*v4.PresignedHTTPRequest, error)
+}
+
+// AttachmentLink is a time-limited URL for one attachment's file in B2, where the run's Surreal bucket keeps it.
+// The URL serves the file with the attachment's MIME type and file name.
+func (s *Service) AttachmentLink(ctx context.Context, run string, index int) (string, error) {
+	if s.presign == nil || s.cfg.LinkTTL <= 0 {
+		return "", errors.New("smsraw: attachment links need a presigner and SMSRAW_LINK_SECONDS")
+	}
 	all, err := s.Attachments(ctx, run)
 	if err != nil {
-		return nil, "", "", err
+		return "", err
 	}
 	runRow, err := s.Run(ctx, run)
 	if err != nil {
-		return nil, "", "", err
+		return "", err
 	}
 	var meta struct {
 		Backend string `json:"attachment_backend"`
@@ -385,19 +414,21 @@ func (s *Service) AttachmentContent(ctx context.Context, run string, index int) 
 	_ = json.Unmarshal(runRow, &meta)
 	u, err := url.Parse(meta.Backend)
 	if err != nil || meta.Backend == "" {
-		return nil, "", "", ErrNotFound
+		return "", ErrNotFound
 	}
 	for _, a := range all {
 		if a.Index != index {
 			continue
 		}
-		// The pointer prints as f"<run>:/<key>"; the object lives at <backend path>/<key>.
+		// The pointer prints as f"<run>:/<key>"; the object lives at <backend bucket>/<backend prefix>/<key>.
 		key := strings.Trim(a.pointer[strings.Index(a.pointer, ":/")+2:], `"'`)
-		o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(u.Host), Key: aws.String(strings.TrimPrefix(u.Path, "/") + "/" + key)})
+		in := &s3.GetObjectInput{Bucket: aws.String(strings.TrimPrefix(u.Path, "/")), Key: aws.String(u.Query().Get("prefix") + "/" + key),
+			ResponseContentType: aws.String(a.MIME), ResponseContentDisposition: aws.String(fmt.Sprintf("inline; filename=%q", a.FileName))}
+		req, err := s.presign.PresignGetObject(ctx, in, s3.WithPresignExpires(s.cfg.LinkTTL))
 		if err != nil {
-			return nil, "", "", fmt.Errorf("open attachment: %w", err)
+			return "", fmt.Errorf("sign attachment link: %w", err)
 		}
-		return o.Body, a.MIME, a.FileName, nil
+		return req.URL, nil
 	}
-	return nil, "", "", ErrNotFound
+	return "", ErrNotFound
 }

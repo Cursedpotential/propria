@@ -612,6 +612,8 @@ func Run(ctx context.Context, cfg Config) error {
 	registerHoldingsCopy(temporalWorker, pool, cfg.DeriveScratchDir, registrations.ToolkitPreservation.Stores)
 	RegisterExtraction(temporalWorker, registrations.Extraction)
 	RegisterConversationExtraction(temporalWorker, registrations.Conversation)
+	// SMS raw copy (Stele TASK-299 part C): the platform API starts these workflows directly.
+	registerSMSRaw(temporalWorker)
 	// Byline: Codex · GPT-6 · 2026-10-11. Independently enabled downstream analysis.
 	registerOptionalDiscovery(temporalWorker, pool)
 	RegisterApprovedGraph(temporalWorker, approvedGraph)

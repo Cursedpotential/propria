@@ -295,6 +295,8 @@ services:
       SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
       SMSRAW_SOURCE_PREFIX: vault/propria-containers/
       SMSRAW_OWN_LINES: "+18103535467"
+      # How long a signed attachment link stays valid (shared variable SMSRAW_LINK_SECONDS; TASK-299 part C).
+      SMSRAW_LINK_SECONDS: ${SMSRAW_LINK_SECONDS:?set}
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
       # (role metabase_ro, default_transaction_read_only=on) and HEADs candidates in B2.
