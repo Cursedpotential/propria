@@ -273,6 +273,12 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "SMSRAW_LINK_SECONDS",
+      "scope": "project",
+      "value": "3600",
+      "description": "Lifetime in seconds of signed B2 links for SMS raw-copy attachments"
+    },
+    {
       "name": "SOURCE_BUCKET",
       "scope": "project",
       "value": "salem-data",
@@ -532,6 +538,11 @@
       "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "LITELLM_MASTER_KEY",
+      "scope": "project",
+      "description": "LiteLLM gateway master key, read from the litellm-model-gateway container env 2026-12-02 (TASK-299)"
+    },
+    {
       "name": "MEMSEARCH_GEMINI_API_KEY",
       "scope": "project",
       "description": "Gemini key (the only Google key that validates)"
@@ -550,11 +561,6 @@
       "name": "NVIDIA_API_KEY",
       "scope": "project",
       "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
-    },
-    {
-      "name": "NVIDIA_NIM_API_KEY",
-      "scope": "project",
-      "description": "Canonical value used by: memsearch-mcp, propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "OLLAMA_API_KEY",
@@ -637,14 +643,14 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
-      "name": "SURREAL_ANALYSIS_APP_PASSWORD",
-      "scope": "project",
-      "description": "Canonical value used by: surreal-analysis. Moved from literal app env on 2026-12-02 (TASK-299)."
-    },
-    {
       "name": "SURREAL_ANALYSIS_PASSWORD",
       "scope": "project",
       "description": "surreal-analysis login password"
+    },
+    {
+      "name": "SURREAL_ANALYSIS_ROOT_PASSWORD",
+      "scope": "project",
+      "description": "Root login password of the surreal-analysis app (its own SURREAL_PASS)"
     },
     {
       "name": "SURREAL_ANALYSIS_USER",
@@ -665,6 +671,11 @@
       "name": "TEMPORAL_DB_PASSWORD",
       "scope": "project",
       "description": "Canonical value used by: temporal-stack. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "VOYAGE_API_KEY",
+      "scope": "project",
+      "description": "Voyage AI key used by memsearch (validated 2026-12-02)"
     }
   ]
 }
