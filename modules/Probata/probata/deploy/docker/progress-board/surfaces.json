@@ -99,11 +99,5 @@
     "lane": "Developer tools",
     "url": "http://100.91.190.107:4096/",
     "status": "Sign-in required"
-  },
-  {
-    "name": "LibreChat",
-    "lane": "Developer tools",
-    "url": null,
-    "status": "Stopped; preview unavailable"
   }
 ]
