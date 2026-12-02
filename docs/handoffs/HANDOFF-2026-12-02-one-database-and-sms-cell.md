@@ -35,7 +35,7 @@ Continues `HANDOFF-2026-12-02-cells-buckets-and-api-contract.md`.
   Codex started at about 17:34. Its uncommitted files in the tree are `deploy/duckdb-elt/*` and `server/tools/repair/sms_backup.py`. Leave them.
 - **Nothing is deployed since the config changes.** The worker and API still run the old builds against the old databases.
 - **Re-copy before deploy:** the 17:10 copy goes stale as live services write. Empty the target tables and re-copy right before the deploy.
-- **Package names** are still `boost_sms` and `20251102230302`. They should be `sms_20251021` and `sms_20251102`, and the rename must go through the route that moves the files.
+- **Package rename verified after this handoff.** Studio approved both renames, completed `placement_862aff1bdf46a0ee81281514fc4225a1`, and persisted the destination versions at Cell revision 5. Native B2 readback showed each original and both `.PACK/` files under `sms_20251021` and `sms_20251102`. [Slice 1](CODEX-backend-slice-1.md#live-run-after-a-verified-deploy)
 - **The `sms` cell's B2 folder** is still named by its id. That is the known bug.
 - **`katrina_data` cell:** not created.
 - **Schema drift:** DDL 03 still puts the device in message and thread ids, against Matt's Q12 answer.

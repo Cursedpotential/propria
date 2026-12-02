@@ -2,8 +2,8 @@
 
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21).
 Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C): backups come from B2. Runs, rows and attachment
-files come from the configured analysis database. The DuckDB ELT service recovers the B2 backup with lxml,
-then reads its thread fields with Webbed. The API applies SBV's thread key (server/api/sms_threads.py). The copy uses
+files come from the configured analysis database. The platform streams a pinned backup through lxml recovery into its
+Cell bucket. DuckDB ELT reads the retained repair with Webbed. The API applies SBV's thread key. The copy uses
 ``sms_raw_start_workflow`` under the run id to parse only chosen threads. Names and bounds come from the worker's
 ``modules/engine/smsraw/names.json``.
 Contract: modules/Probata/probata/docs/contracts/sms-raw-copy.md. Errors come back as ``{"error", "detail"}``.
@@ -21,7 +21,8 @@ import json
 import os
 import re
 import uuid
-from pathlib import Path
+from contextlib import closing
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlparse
 
@@ -34,6 +35,7 @@ from starlette.concurrency import run_in_threadpool
 
 from server.api.sms_threads import thread_rows
 from server.temporal_bridge import BridgeError, execute
+from server.tools.repair.sms_backup import RepairCollision, RepairFailure, ensure_repaired_backup
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
@@ -105,10 +107,15 @@ def _sources() -> list[dict[str, Any]]:
     for page in _b2().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
         for obj in page.get("Contents", []):
             key = obj["Key"]
-            if BACKUP_NAME.search(key):
+            if _is_original_backup(key):
                 items.append({"source_id": base64.urlsafe_b64encode(key.encode()).decode().rstrip("="),
                               "file_name": key.rsplit("/", 1)[-1], "b2_address": f"b2:{bucket}/{key}", "size": obj["Size"]})
     return sorted(items, key=lambda item: item["b2_address"])
+
+
+def _is_original_backup(key: str) -> bool:
+    parts = key.split("/")
+    return bool(BACKUP_NAME.search(key)) and all(part not in {"", ".", "..", "repaired"} for part in parts)
 
 
 def _source_key(source_id: str) -> str:
@@ -117,29 +124,94 @@ def _source_key(source_id: str) -> str:
         key = base64.b64decode(source_id + "=" * (-len(source_id) % 4), altchars=b"-_", validate=True).decode()
     except ValueError:
         raise HTTPException(404, f"no source {source_id}") from None
-    if not BACKUP_NAME.search(key) or not key.startswith(_setting("SMSRAW_SOURCE_PREFIX")):
+    if not _is_original_backup(key) or not key.startswith(_setting("SMSRAW_SOURCE_PREFIX")):
         raise HTTPException(404, f"no source {source_id}")
     return key
 
 
-async def _threads(source_id: str) -> list[dict[str, Any]]:
-    """Group the recovered DuckDB thread rows by the SBV key used to copy threads."""
+async def _placed_source(app: FastAPI, bucket: str, key: str) -> tuple[str, str, str, int]:
+    """Resolve the exact key through the current committed Studio placement."""
+    from propria_containerkit.listing import HOME_ROOT
+
+    studio = getattr(app.state, "container_studio", None)
+    placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
+    if placement is None:
+        raise HTTPException(503, "Studio placement is unavailable")
+    placement.store()
+    base = f"{HOME_ROOT}/"
+    if not key.startswith(base):
+        raise HTTPException(409, "The SMS source has no Cell placement")
+    home, _, relative = key.removeprefix(base).partition("/")
+    if "/" not in relative:
+        raise HTTPException(409, "The SMS source has no Package placement")
+    roots = await run_in_threadpool(
+        placement.workspace._query,
+        "SELECT VALUE unit_id FROM cs_container WHERE record_kind = 'working' "
+        "AND (payload.home_folder = $home OR ((payload.home_folder ?? '') = '' AND unit_id = $home));",
+        {"home": home},
+    )
+    if len(roots) != 1:
+        raise HTTPException(409, "The SMS source does not resolve to a unique stored Cell home")
+    cell_id = roots[0]
+    after = ""
+    while True:
+        status = await placement.placement_status(container_id=cell_id, after=after)
+        if status["home"]["prefix"] != f"{base}{home}/":
+            raise HTTPException(409, "The SMS source is outside the current Cell home")
+        for member in status["files"]:
+            location = member["location"]
+            if (member["placed"] and member["package_id"] and location["bucket"] == bucket
+                    and location["key"] == key and location["version"]):
+                return cell_id, status["home"]["prefix"], location["version"], location["size"]
+        after = status.get("next_cursor")
+        if not after:
+            raise HTTPException(409, "The SMS source has no current pinned Package placement")
+
+
+def _bucket_url(cell_id: str, key: str) -> str:
+    namespace = quote(_setting("SURREAL_ANALYSIS_NS"), safe="")
+    database = quote(_setting("SURREAL_ANALYSIS_DB"), safe="")
+    return f"{_analysis_url()}/ns/{namespace}/db/{database}/bucket/{quote(cell_id, safe='')}/{quote(key, safe='/')}"
+
+
+async def _threads(app: FastAPI, source_id: str) -> list[dict[str, Any]]:
+    """Publish the pinned backup's durable repair, then group its DuckDB thread rows."""
     key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
+    cell_id, home_prefix, original_version, original_size = await _placed_source(app, bucket, key)
+    if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
+        raise HTTPException(409, "The SMS source has an invalid Cell bucket")
+    database = (await _sql("INFO FOR DB;"))[0]
+    definition = database.get("buckets", {}).get(cell_id, "")
+    backend = f"global://{home_prefix.rstrip('/')}"
+    if not re.search(rf"""\bBACKEND\s+(['"]){re.escape(backend)}\1(?:\s|$)""", definition):
+        raise HTTPException(409, "The native Cell bucket does not match the stored Studio home")
+    original = PurePosixPath(key)
+    repaired_key = str(original.parent / "repaired" / original.name)
+    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
     try:
-        head = await run_in_threadpool(_b2().head_object, Bucket=bucket, Key=key)
+        with closing(_b2()) as b2:
+            version, size = await run_in_threadpool(
+                ensure_repaired_backup, b2, bucket=bucket, original_key=key, original_version=original_version,
+                original_size=original_size, repaired_key=repaired_key, auth=auth,
+                upload_url=_bucket_url(cell_id, repaired_key.removeprefix(home_prefix)),
+            )
+    except RepairCollision as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except RepairFailure as exc:
+        raise HTTPException(502, str(exc)) from exc
     except ClientError as exc:
         if exc.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
-            raise HTTPException(404, f"no source {source_id}") from None
-        raise HTTPException(502, "B2 could not read the SMS backup") from exc
-    except BotoCoreError as exc:
-        raise HTTPException(502, "B2 could not read the SMS backup") from exc
+            raise HTTPException(409, "A pinned SMS backup version is unavailable in B2") from exc
+        raise HTTPException(502, "B2 could not repair the SMS backup") from exc
+    except (BotoCoreError, httpx.HTTPError, OSError) as exc:
+        raise HTTPException(502, "The SMS repair stream did not complete") from exc
     try:
         token = Path(_setting("PROPRIA_DUCKDB_ELT_TOKEN_FILE")).read_text().strip()
     except OSError as exc:
         raise HTTPException(503, "duckdb-elt token file is unavailable") from exc
     headers = {"Authorization": f"Bearer {token}", "X-Propria-Template": "sms_xml_threads",
-               "X-Propria-Source-Mode": "locator", "X-Propria-Source-Locator": f"b2://{bucket}/{key}",
-               "X-Propria-Source-Size": str(head["ContentLength"])}
+               "X-Propria-Source-Mode": "locator", "X-Propria-Source-Locator": f"b2://{bucket}/{repaired_key}",
+               "X-Propria-Source-Version": version, "X-Propria-Source-Size": str(size)}
     groups, complete = [], None
     try:
         async with httpx.AsyncClient(timeout=None) as client:
@@ -160,6 +232,8 @@ async def _threads(source_id: str) -> list[dict[str, Any]]:
         raise HTTPException(502, "duckdb-elt returned an invalid SMS thread result") from exc
     if not complete or not complete.get("complete"):
         raise HTTPException(502, f"duckdb-elt did not finish the thread list: {complete}")
+    if complete.get("source_version") != version:
+        raise HTTPException(502, "DuckDB did not confirm the repaired B2 version")
     own = {line.strip() for line in _setting("SMSRAW_OWN_LINES").split(",") if line.strip()}
     return thread_rows(groups, own)
 
@@ -188,7 +262,7 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
         """List SMS and MMS threads from a recovered B2 backup, largest first."""
-        return {"items": await _threads(source_id)}
+        return {"items": await _threads(app, source_id)}
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
@@ -244,11 +318,7 @@ def register_sms_routes(app: FastAPI) -> None:
         if not rows:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
         row = rows[0]
-        namespace = quote(_setting("SURREAL_ANALYSIS_NS"), safe="")
-        database = quote(_setting("SURREAL_ANALYSIS_DB"), safe="")
-        bucket = quote(row["bucket"], safe="")
-        key = quote(row["key"].lstrip("/"), safe="/")
-        url = f"{_analysis_url()}/ns/{namespace}/db/{database}/bucket/{bucket}/{key}"
+        url = _bucket_url(row["bucket"], row["key"].lstrip("/"))
         auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
         client = httpx.AsyncClient(auth=auth, timeout=None)
         try:

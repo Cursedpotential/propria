@@ -4,7 +4,9 @@ Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21). Also published 
 
 One API for the Workbench, agents and MCP (TASK-299 part C, 2026-12-02). Backend: platform API `server/api/sms_routes.py`.
 - Backups come from B2. Runs, rows and attachment files come from SurrealDB `analysis/main` (the one analysis database; its namespace and database are the shared variables `SURREAL_ANALYSIS_NS` and `SURREAL_ANALYSIS_DB`). Each attachment file is in the cell's bucket.
-- Thread listing streams the B2 original through lxml recovery on the dedicated DuckDB ELT service. DuckDB Webbed `read_xml` reads a temporary projection of the source header and thread fields. The API groups the results with the same key used by the SBV copy.
+- Thread listing resolves the selected original through the current Studio Package placement and reads its saved B2 version. The first read streams the full XML through lxml recovery and uploads it through the native Cell bucket at `<package>/repaired/<original filename>`. No source or repaired XML is staged on disk.
+- The retained XML carries its source-version identity. The API reuses a verified repair of that version and returns 409 if the same repair path contains an object with another identity. Repaired copies never appear as selectable originals.
+- DuckDB ELT reads the exact B2 version of the retained repair. Webbed `read_xml` reads its in-memory thread projection. The API groups the results with the same key used by the SBV copy.
 - `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV parses the selected threads. `GET /v1/activity/{run_id}` shows the copy's live state.
 
 Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are JSON `{"error", "detail"}` with the HTTP status.

@@ -83,16 +83,16 @@ The server code that still hardcodes `propria/platform` (design §8 list) moves 
 
 ## Live run, after a verified deploy
 
-**State as of 17:25 (Claude).** The cell `sms` is `ctr_d9feba22c8f10210714f39ab3ffd2dd3`: the old `SMS-M_SALEM`, renamed with Container Studio's `rename()`, now at revision 4. Both backups are already adopted and placed in it, so no Apply is needed for them:
-- package `boost_sms` holds `boost_sms/sms-20251021220238.xml` (802 MB)
-- package `20251102230302` holds `20251102230302/sms-20251102230302.xml` (987 MB)
+**Verified Studio revision 5.** The cell `sms` is `ctr_d9feba22c8f10210714f39ab3ffd2dd3`. Studio approved proposal `prop_49c7703da27af42a1352531d5051f2ff` and completed placement `placement_862aff1bdf46a0ee81281514fc4225a1`. Both Package documents record their B2 destination version IDs. The bucket returned both originals, both `.PACK/package.yaml` files and both `.PACK/manifest.json` files:
+- `sms_20251021/sms-20251021220238.xml` (802,558,289 bytes)
+- `sms_20251102/sms-20251102230302.xml` (987,064,739 bytes)
 
 **Its bucket is defined in `analysis/main`:** `DEFINE BUCKET ctr_d9feba22c8f10210714f39ab3ffd2dd3 BACKEND "global://vault/propria-containers/ctr_d9feba22c8f10210714f39ab3ffd2dd3"`. `file::head` reads both XML files through it.
 
 **The empty cell made today (`ctr_aef561c8…`) is gone.** Don't use that id.
 
 - **a. Leave `matt_sms_boost` and `chatgpt` alone** (Matt 17:22).
-- **b. Rename the packages** to `sms_20251021` (currently `boost_sms`) and `sms_20251102` (currently `20251102230302`). Go through the route that also moves the placed files, which is the kit's approved rename plus `move_approved`. A rename that changes the records without moving the files breaks the cell.
+- **b. Package rename and move completed** through Studio's approved rename and `move_approved`.
 - **c. Still open: the cell's B2 folder is named by its id,** which is the known bug. Moving it to `sms__<id12>` and redefining the bucket is its own step.
 - **d. Thread list and Katrina:** read threads from the two backups in cell `sms`, then run thread `+18103533592` from `sms-20251102230302.xml` with `cell_id` = `ctr_d9feba22c8f10210714f39ab3ffd2dd3`. Verify the rows in `analysis/main` and the attachments in the cell bucket.
 - **e. Still build the Cell routes** (Create, Apply, PATCH, DELETE) to the spec. The front end needs them, and `katrina_data` gets created through `POST /v1/cells`.
