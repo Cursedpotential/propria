@@ -82,6 +82,22 @@ Part C is doing this now. Check its TASK-299 comment for where it stopped. webbe
 - **Saying credentials couldn't be set.** Agents built the secret files and `scripts/coolify_shared_vars.py`. Check what exists first.
 - **Committing without a pathspec.** Commit `bfbb9a6a2` swept in another agent's staged deletions. They were approved, so it was kept.
 
+## Update at 14:53: Part C final
+
+**State.** Part C reverted the regex thread list, which was never deployed, in `05ec1db05`. Main matches what is deployed. The live thread list is still the SBV scan workflow, about 97 s for Boost.
+
+**Order for the thread list:**
+1. Run each backup once through `lxml-recover` (`server/tools/repair/engines.py:52`, `chunkers.iter_xml`).
+2. Store the repaired XML beside the original in the package folder, and record it on the source.
+3. Read the repaired XML with DuckDB webbed `read_xml`. Measure httpfs first. Matt pointed at `duckdb_opendalfs` as an alternative B2 reader; test it too. httpfs pulled only 60 MB in 8 minutes, while boto3 downloads the whole 800 MB in 11 s.
+4. Apply SBV's key rule. The Python port is in `a0996c30f` (`server/api/sms_threads.py`), matched SBV on both backups, and can be restored from there.
+5. Delete `sms_raw_scan_workflow`.
+
+**Other open items:**
+- `SMSRAW_OWN_LINES` exists as a shared variable, but no app references it. The worker yaml still holds the literal.
+- The group-MMS thread key from SBV runs the numbers together and is unreadable.
+- Delete the devbox directory `/home/kasm-user/work/task299-api` (3 GB).
+
 ## Next step
 
 Read Part C's last TASK-299 comment. Finish the thread list through the repair tool and webbed. Then ask Matt for the slice-4 choice (A, B or C), and for his thread selection for the full SMS run.
