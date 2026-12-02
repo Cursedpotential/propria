@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
@@ -105,6 +106,7 @@ func run() error {
 	tsCfg := tsnetlisten.FromEnv(service)
 	tsCfg.TailscaleService = "-" // one plain tagged node; each server is a path on it
 	tsCfg.Port, _ = strconv.Atoi(os.Getenv(PortEnv))
+	tsCfg.Logf = log.Printf // tsnet registration problems show in the Coolify logs
 	listener, node, err := tsnetlisten.ListenWith(ctx, tsCfg)
 	if err != nil {
 		return err
