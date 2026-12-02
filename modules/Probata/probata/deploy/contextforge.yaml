@@ -697,6 +697,8 @@ services:
       HOST: ${WEB_UI_HOST:-0.0.0.0}
       CONTEXTFORGE_URL: ${WEB_UI_CONTEXTFORGE_URL:-http://contextforge:4444}
       COOKIE_SECURE: ${WEB_UI_COOKIE_SECURE:-true}
+      # With COOKIE_SECURE=true the image refuses to start without the public origin (origin check behind Traefik).
+      PUBLIC_ORIGIN: ${WEB_UI_PUBLIC_ORIGIN:-https://contextforge-ui.int.mitechconsult.com}
       REDIS_URL: ${WEB_UI_REDIS_URL:-redis://web_ui_redis:6379/0}
     depends_on:
       contextforge:
