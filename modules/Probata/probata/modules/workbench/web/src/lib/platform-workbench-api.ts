@@ -51,6 +51,7 @@ export type SmsThread = {
   last_date: number;
 };
 export type SmsRunRequest = { source_id: string; thread_keys: string[] };
+export type SmsHolderRequest = { backup_holder: string };
 export type SmsCounts = { messages?: number; attachments?: number };
 export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
 export type SmsRun = {
@@ -62,6 +63,7 @@ export type SmsRun = {
   created_at: string;
   status: "running" | "completed" | "failed";
   error?: string;
+  backup_holder?: string;
   row_counts?: Record<string, number>;
   tables?: string[];
 };
@@ -82,6 +84,12 @@ export type SmsRunView = {
 
 export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>): SmsRunRequest {
   return { source_id: sourceId, thread_keys: Array.from(threadKeys) };
+}
+
+export function smsHolderRequest(runId: string, holder: string) {
+  const operation = platformWorkbenchApi.smsHolder;
+  const body: SmsHolderRequest = { backup_holder: holder.trim() };
+  return { method: operation.method, path: operation.path.replace("{run_id}", segment(runId)), body };
 }
 
 export function smsParticipants(thread: SmsThread) {

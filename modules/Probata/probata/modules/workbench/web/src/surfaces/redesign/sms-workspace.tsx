@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
-  smsAttachmentPath, smsDate, smsMessageDisplay, smsParticipants, smsRunCounts, smsRunRequest,
-  type CursorPage, type PlatformError, type SmsAttachment, type SmsRunView, type SmsSource, type SmsThread,
+  smsAttachmentPath, smsDate, smsHolderRequest, smsMessageDisplay, smsParticipants, smsRunCounts, smsRunRequest,
+  type CursorPage, type PlatformError, type SmsAttachment, type SmsRun, type SmsRunView, type SmsSource, type SmsThread,
 } from "@/lib/platform-workbench-api";
 import { countLabel, displayDate } from "./preview-format";
 import { Details, Failure, PreviewPage, focus, pane, row, secondary } from "./preview-ui";
@@ -115,7 +116,7 @@ export function SmsWorkspace({ data }: { data?: SmsWorkspaceData }) {
           {request && <div className="border-t px-4 pb-3"><Details label="Selection details" value={request} /></div>}
         </section>
       </div>
-      {selectedRun && <SmsRunPanel view={selectedRun} />}
+      {selectedRun && <SmsRunPanel key={selectedRun.run.run_id} view={selectedRun} />}
     </PreviewPage>
   );
 }
@@ -149,6 +150,7 @@ function SmsRunPanel({ view }: { view: SmsRunView }) {
       </header>
       {run.status === "failed" && <Failure title="Send to Surreal failed"
         error={{ error: run.status, detail: run.error || "The run ended before the copy completed." }} />}
+      <SmsHolderField run={run} />
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <section aria-label="Messages in source order">
           <h3 className="border-b pb-2 font-semibold">Messages in source order</h3>
@@ -176,6 +178,25 @@ function SmsRunPanel({ view }: { view: SmsRunView }) {
           {attachments.next_cursor && <Button type="button" variant="outline" disabled>Load more attachments</Button>}
         </section>
       </div>
+    </section>
+  );
+}
+
+function SmsHolderField({ run }: { run: SmsRun }) {
+  const fieldId = useId();
+  const [holder, setHolder] = useState(run.backup_holder ?? "");
+  const request = holder.trim() ? smsHolderRequest(run.run_id, holder) : undefined;
+  return (
+    <section className="border-y py-3" aria-labelledby={fieldId + "-label"}>
+      <label id={fieldId + "-label"} htmlFor={fieldId} className="font-semibold">Who held the device?</label>
+      <p id={fieldId + "-hint"} className={`mt-1 ${secondary}`}>Enter the person’s name as you know it.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Input id={fieldId} className="w-full sm:max-w-xs" aria-describedby={fieldId + "-hint"}
+          value={holder} onChange={(event) => setHolder(event.target.value)} />
+        <Button type="button" disabled aria-describedby={fieldId + "-offline"}>Save holder</Button>
+      </div>
+      <p id={fieldId + "-offline"} className={`mt-2 ${secondary}`}>Saving is disconnected in this preview.</p>
+      {request && <Details label="Request details" value={request} />}
     </section>
   );
 }
