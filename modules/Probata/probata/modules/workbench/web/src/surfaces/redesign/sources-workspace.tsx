@@ -3,6 +3,7 @@ import { ChevronRight, File, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import type { CellCreateRequest, CellPackageRequest } from "@/lib/platform-workbench-api";
 import { countLabel } from "./preview-format";
 import { Details, Failure, PreviewPage, focus, pane, secondary } from "./preview-ui";
 
@@ -10,6 +11,7 @@ type SourceFile = {
   location: string;
   path: string;
   type: string;
+  sourceId: string;
   occurrence: string;
   version: string;
   text?: string;
@@ -23,7 +25,7 @@ type Cell = {
   indexRevision: string;
 };
 export type SourcesData = { files: SourceFile[]; candidates: Candidate[]; cells: Cell[] };
-type PackageDraft = { cellId: string; name: string; members: readonly SourceFile[] };
+type PackageDraft = { cellId: string; request: CellPackageRequest };
 type PackagePlacement = { cell: Cell; packageId: string };
 
 type SourceNode = { path: string; name: string; file?: SourceFile; children: SourceNode[] };
@@ -106,7 +108,7 @@ const selectClass = `mt-1 w-full rounded-pw-control border border-pw-border-cont
 
 export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   data?: SourcesData;
-  onCreateCell?: (name: string) => Promise<Cell>;
+  onCreateCell?: (request: CellCreateRequest) => Promise<Cell>;
   onApplyPackage?: (draft: PackageDraft) => Promise<PackagePlacement>;
 }) {
   const [location, setLocation] = useState("");
@@ -153,7 +155,7 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
     setCreatingCell(true);
     setCellError(undefined);
     try {
-      const created = await onCreateCell(name);
+      const created = await onCreateCell({ name });
       setCreatedCells((previous) => [...previous.filter((item) => item.id !== created.id), created]);
       setDestination(created.id);
       setOpenedPackage("");
@@ -171,7 +173,17 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
     setApplyingPackage(true);
     setApplyError(undefined);
     try {
-      const result = await onApplyPackage({ cellId: cell.id, name, members });
+      const result = await onApplyPackage({
+        cellId: cell.id,
+        request: {
+          name,
+          members: members.map((file) => ({
+            source_id: file.sourceId,
+            occurrence_id: file.occurrence,
+            version_id: file.version,
+          })),
+        },
+      });
       setPlacement(result);
       setOpenedPackage(result.packageId);
     } catch (error) {

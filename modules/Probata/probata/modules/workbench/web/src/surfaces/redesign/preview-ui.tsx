@@ -6,21 +6,23 @@ export const secondary = "text-sm text-pw-text-secondary";
 export const focus = "focus-visible:rounded-pw-control focus-visible:outline-2 focus-visible:outline-pw-accent";
 export const row = "flex min-w-0 items-start gap-3 px-4 py-3";
 
-export function PreviewPage({ title, example, children }: {
+export function PreviewPage({ title, example, connected = false, children }: {
   title: string;
   example: boolean;
+  connected?: boolean;
   children: ReactNode;
 }) {
+  const Container = connected ? "section" : "main";
   return (
-    <main className="mx-auto grid max-w-[90rem] gap-5 px-4 py-6 sm:px-8 sm:py-8">
+    <Container aria-label={connected ? title : undefined} className="mx-auto grid max-w-[90rem] gap-5 px-4 py-6 sm:px-8 sm:py-8">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-sm text-pw-attention">
+        {!connected && <p className="text-sm text-pw-attention">
           {example ? "Disconnected preview · illustrative data only" : "Platform API disconnected"}
-        </p>
+        </p>}
       </header>
       {children}
-    </main>
+    </Container>
   );
 }
 

@@ -1,6 +1,7 @@
 // Draft Workbench mapping for the December 2 Platform OpenAPI handoff.
-// SMS shapes follow the committed sms-raw-copy contract. Workbench's served
-// OpenAPI still omits these paths. The review read and decision schemas are draft.
+// SMS paths are published in Platform OpenAPI. The new review schemas are draft.
+import { apiFetch } from "./api-client";
+
 const segment = (value: string | number) => encodeURIComponent(value);
 
 function operation<Status extends "published" | "planned" | "missing">(
@@ -12,15 +13,20 @@ function operation<Status extends "published" | "planned" | "missing">(
 }
 
 export const platformWorkbenchApi = {
-  smsSources: operation("planned", "GET", "/v1/sms/sources"),
-  smsThreads: operation("planned", "GET", "/v1/sms/sources/{source_id}/threads"),
-  smsStart: operation("planned", "POST", "/v1/sms/runs"),
-  smsRuns: operation("planned", "GET", "/v1/sms/runs"),
-  smsRun: operation("planned", "GET", "/v1/sms/runs/{run_id}"),
-  smsMessages: operation("planned", "GET", "/v1/sms/runs/{run_id}/messages"),
-  smsAttachments: operation("planned", "GET", "/v1/sms/runs/{run_id}/attachments"),
-  smsAttachmentContent: operation("planned", "GET", "/v1/sms/runs/{run_id}/attachments/{index}/content"),
+  smsSources: operation("published", "GET", "/v1/sms/sources"),
+  smsThreads: operation("published", "GET", "/v1/sms/sources/{source_id}/threads"),
+  smsStart: operation("published", "POST", "/v1/sms/runs"),
+  smsRuns: operation("published", "GET", "/v1/sms/runs"),
+  smsRun: operation("published", "GET", "/v1/sms/runs/{run_id}"),
+  smsMessages: operation("published", "GET", "/v1/sms/runs/{run_id}/messages"),
+  smsAttachments: operation("published", "GET", "/v1/sms/runs/{run_id}/attachments"),
+  smsAttachmentContent: operation("published", "GET", "/v1/sms/runs/{run_id}/attachments/{index}/content"),
   smsHolder: operation("missing", "PUT", "/v1/sms/runs/{run_id}/holder"),
+  cells: operation("planned", "GET", "/v1/cells"),
+  cell: operation("planned", "GET", "/v1/cells/{cell_id}"),
+  cellCreate: operation("planned", "POST", "/v1/cells"),
+  cellPackageApply: operation("planned", "POST", "/v1/cells/{cell_id}/packages"),
+  activity: operation("published", "GET", "/v1/activity/{workflow_id}"),
   extractionStart: operation("planned", "POST", "/v1/extraction/runs"),
   extractionRun: operation("planned", "GET", "/v1/extraction/runs/{id}"),
   reviewQueue: operation("planned", "GET", "/v1/review/queue"),
@@ -30,15 +36,29 @@ export const platformWorkbenchApi = {
 } as const;
 
 export type PlatformError = { error: string; detail: string };
+export type CellCreateRequest = { name: string; description?: string };
+export type CellCreated = { cell_id: string; name: string; b2_prefix: string; bucket: string; created_at: string };
+export type CellPackageRequest = {
+  name: string;
+  members: { source_id: string; occurrence_id: string; version_id: string }[];
+};
+export type CellPackageStarted = { operation_id: string; package_id: string };
+export type CellPackageReceipt = {
+  package_id: string;
+  cell_id: string;
+  pack_path: string;
+  members: { source_id: string; version_id: string; b2_key: string }[];
+  placed_at: string;
+};
 export type CursorQuery = { cursor?: string; limit?: number };
-export type CursorPage<T> = { items: T[]; next_cursor?: string | null };
+export type CursorPage<T> = { items: T[]; next_cursor?: string | number | null };
 
 export type SmsSource = {
   source_id: string;
   file_name: string;
   b2_address: string;
   size: number;
-  message_count: number | null;
+  message_count?: number | null;
   backup_date?: string | null;
 };
 export type SmsThread = {
@@ -70,7 +90,7 @@ export type SmsRun = {
 export type SmsMessage = Record<string, unknown> & { idx: number };
 export type SmsAttachment = {
   index: number;
-  message_index: number;
+  message_index?: number | null;
   file_name: string;
   mime_type: string;
   byte_count: number;
@@ -80,6 +100,25 @@ export type SmsRunView = {
   run: SmsRun;
   messages: CursorPage<SmsMessage>;
   attachments: CursorPage<SmsAttachment>;
+};
+
+const smsRunPath = (path: string, runId: string) => path.replace("{run_id}", segment(runId));
+
+export const smsReads = {
+  sources: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsSources.path, { signal }),
+  threads: (sourceId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsThread>>(
+    platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), { signal },
+  ),
+  runs: (sourceId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsRun>>(
+    `${platformWorkbenchApi.smsRuns.path}?source_id=${segment(sourceId)}`, { signal },
+  ),
+  run: (runId: string, signal: AbortSignal) => apiFetch<SmsRun>(smsRunPath(platformWorkbenchApi.smsRun.path, runId), { signal }),
+  messages: (runId: string, cursor: string | number, signal: AbortSignal) => apiFetch<CursorPage<SmsMessage>>(
+    `${smsRunPath(platformWorkbenchApi.smsMessages.path, runId)}?cursor=${segment(cursor)}`, { signal },
+  ),
+  attachments: (runId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsAttachment>>(
+    smsRunPath(platformWorkbenchApi.smsAttachments.path, runId), { signal },
+  ),
 };
 
 export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>): SmsRunRequest {
@@ -97,8 +136,7 @@ export function smsParticipants(thread: SmsThread) {
 }
 
 export function smsAttachmentPath(runId: string, index: number) {
-  return platformWorkbenchApi.smsAttachmentContent.path
-    .replace("{run_id}", segment(runId))
+  return smsRunPath(platformWorkbenchApi.smsAttachmentContent.path, runId)
     .replace("{index}", segment(index));
 }
 

@@ -3,10 +3,10 @@ import { SourcesWorkspace, type SourcesData } from "./sources-workspace";
 
 const data: SourcesData = {
   files: [
-    { location: "External", path: "/Archive/Library/Notes.txt", type: "Text", occurrence: "example-notes", version: "1", text: "Meet at the library entrance at three." },
-    { location: "External", path: "/Archive/Library/Attachments/Entrance.png", type: "Image", occurrence: "example-entrance", version: "2" },
-    { location: "External", path: "/Archive/Index.txt", type: "Text", occurrence: "example-index", version: "1", text: "Archive contains the library meeting notes and attachments." },
-    { location: "Adopted", path: "/Library/Meeting.txt", type: "Text", occurrence: "example-meeting", version: "1", text: "Library meeting" },
+    { location: "External", path: "/Archive/Library/Notes.txt", type: "Text", sourceId: "example-source-notes", occurrence: "example-notes", version: "1", text: "Meet at the library entrance at three." },
+    { location: "External", path: "/Archive/Library/Attachments/Entrance.png", type: "Image", sourceId: "example-source-entrance", occurrence: "example-entrance", version: "2" },
+    { location: "External", path: "/Archive/Index.txt", type: "Text", sourceId: "example-source-index", occurrence: "example-index", version: "1", text: "Archive contains the library meeting notes and attachments." },
+    { location: "Adopted", path: "/Library/Meeting.txt", type: "Text", sourceId: "example-source-meeting", occurrence: "example-meeting", version: "1", text: "Library meeting" },
   ],
   candidates: [{ name: "Library meeting records", location: "External", boundary: "/External/Archive/Library", missing: [] }],
   cells: [{
