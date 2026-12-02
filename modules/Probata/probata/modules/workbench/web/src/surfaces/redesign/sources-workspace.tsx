@@ -1,0 +1,289 @@
+import { useId, useState } from "react";
+import { ChevronRight, File, Folder } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Details, PreviewPage, focus, pane, secondary } from "./preview-ui";
+
+type SourceFile = {
+  location: string;
+  path: string;
+  type: string;
+  occurrence: string;
+  version: string;
+  text?: string;
+};
+type Candidate = { name: string; location: string; boundary: string; missing: string[] };
+type Cell = {
+  id: string;
+  name: string;
+  vault: string;
+  packages: { id: string; name: string; members: string[]; receipt?: string }[];
+  indexRevision: string;
+};
+export type SourcesData = { files: SourceFile[]; candidates: Candidate[]; cells: Cell[] };
+
+type SourceNode = { path: string; name: string; file?: SourceFile; children: SourceNode[] };
+
+// SurrealFS browser FileTree/Viewer interaction: synthesize folders from paths and
+// keep expansion, opening the in-place preview, and selection independently operable.
+function fileTree(files: SourceFile[]) {
+  const roots: SourceNode[] = [];
+  for (const file of files) {
+    const parts = [file.location, ...file.path.split("/").filter(Boolean)];
+    let siblings = roots;
+    let path = "";
+    parts.forEach((name, index) => {
+      path += "/" + name;
+      let node = siblings.find((item) => item.name === name);
+      if (!node) {
+        node = { path, name, children: [] };
+        siblings.push(node);
+      }
+      if (index === parts.length - 1) node.file = file;
+      siblings = node.children;
+    });
+  }
+
+  function sort(nodes: SourceNode[]) {
+    nodes.sort((a, b) => Number(Boolean(a.file)) - Number(Boolean(b.file)) || a.name.localeCompare(b.name));
+    nodes.forEach((node) => sort(node.children));
+  }
+
+  sort(roots);
+  return roots;
+}
+
+function inside(path: string, folder: string) {
+  return path === folder || path.startsWith(folder + "/");
+}
+
+const sourceKey = (file: SourceFile) => "/" + file.location + file.path;
+
+function SourceBranch({ node, current, picked, onOpen, onPick }: {
+  node: SourceNode;
+  current?: string;
+  picked: Set<string>;
+  onOpen: (node: SourceNode) => void;
+  onPick: (path: string, checked: boolean) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const childrenId = useId();
+  const isFolder = !node.file;
+  const Icon = isFolder ? Folder : File;
+  return (
+    <li>
+      <div className={`flex min-w-0 items-center gap-2 rounded-pw-control ${current === node.path ? "bg-pw-surface-selected" : ""}`}>
+        {isFolder ? (
+          <Button type="button" variant="ghost" size="icon-xs" aria-expanded={expanded} aria-controls={childrenId}
+            aria-label={(expanded ? "Collapse " : "Expand ") + node.name} onClick={() => setExpanded(!expanded)}>
+            <ChevronRight className={expanded ? "rotate-90" : undefined} />
+          </Button>
+        ) : <span className="w-6 shrink-0" />}
+        <Checkbox checked={picked.has(node.path)} aria-label={"Pick " + node.name}
+          onCheckedChange={(checked) => onPick(node.path, checked === true)} />
+        <button type="button" className={`flex min-w-0 grow items-center gap-2 px-1 py-2 text-left text-sm ${focus}`}
+          aria-current={current === node.path ? "true" : undefined} onClick={() => onOpen(node)}>
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-pw-text-secondary" />
+          <span className="break-all">{node.name}</span>
+        </button>
+      </div>
+      {isFolder && (
+        <ul id={childrenId} hidden={!expanded} className="ml-2 border-l pl-1 sm:ml-4">
+          {node.children.map((child) => (
+            <SourceBranch key={child.path} node={child} current={current} picked={picked} onOpen={onOpen} onPick={onPick} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+const selectClass = `mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`;
+
+export function SourcesWorkspace({ data, layout = "reconstruction" }: {
+  data?: SourcesData;
+  layout?: "reconstruction" | "placement";
+}) {
+  const [location, setLocation] = useState("");
+  const [type, setType] = useState("");
+  const [current, setCurrent] = useState<SourceNode>();
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [candidate, setCandidate] = useState<Candidate>();
+  const [boundary, setBoundary] = useState("");
+  const [destination, setDestination] = useState("");
+  const [newCell, setNewCell] = useState("");
+  const [openedPackage, setOpenedPackage] = useState("");
+  const applyNote = useId();
+  const files = data?.files ?? [];
+  const tree = fileTree(files.filter((file) => (!location || file.location === location) && (!type || file.type === type)));
+  const original = candidate ? files.filter((file) => inside(sourceKey(file), candidate.boundary)) : [];
+  const members = files.filter((file) => (boundary && inside(sourceKey(file), boundary)) ||
+    Array.from(picked).some((path) => inside(sourceKey(file), path)));
+  const added = members.filter((file) => !original.includes(file));
+  const removed = original.filter((file) => !members.includes(file));
+  const parentBoundary = boundary.slice(0, boundary.lastIndexOf("/"));
+  const folderPaths = new Set(
+    files
+      .filter((file) => candidate && file.location === candidate.location && inside(sourceKey(file), boundary))
+      .flatMap((file) => {
+        const nextSegment = sourceKey(file).slice(boundary.length + 1).split("/");
+        return nextSegment.length > 1 ? [boundary + "/" + nextSegment[0]] : [];
+      })
+  );
+  const cell = data?.cells.find((item) => item.id === destination);
+  const selectedPackage = cell?.packages.find((item) => item.id === openedPackage);
+
+  function pick(path: string, checked: boolean) {
+    setPicked((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+  }
+
+  const memberList = (group: SourceFile[]) => (
+    <ul className="space-y-1 text-sm">
+      {group.map((file) => <li className="break-all" key={file.occurrence}>{sourceKey(file).slice(1)}</li>)}
+    </ul>
+  );
+
+  return (
+    <PreviewPage title="Sources" example={Boolean(data)}>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
+        <section className={`${pane} p-4`} aria-label="Source picker">
+          <h2 className="font-semibold">Browse files and folders</h2>
+          <div className="my-3 grid grid-cols-2 gap-2">
+            <label className={secondary}>Type
+              <select className={selectClass} value={type} onChange={(event) => setType(event.target.value)} disabled={!data}>
+                <option value="">All types</option>
+                {Array.from(new Set(files.map((file) => file.type))).sort().map((value) => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className={secondary}>Location
+              <select className={selectClass} value={location} onChange={(event) => setLocation(event.target.value)} disabled={!data}>
+                <option value="">All locations</option>
+                {Array.from(new Set(files.map((file) => file.location))).sort().map((value) => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+          </div>
+          <p role="status" className={`mb-2 ${secondary}`}>{picked.size} manual picks</p>
+          {!!picked.size && <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setPicked(new Set())}>Clear manual picks</Button>}
+          <ul className="space-y-1">
+            {tree.map((node) => <SourceBranch key={node.path} node={node} current={current?.path} picked={picked} onOpen={setCurrent} onPick={pick} />)}
+          </ul>
+          {!tree.length && <p className={secondary}>{data ? "No files match these filters." : "Source locations unavailable."}</p>}
+          <h3 className="mb-2 mt-4 border-t pt-3 text-sm font-semibold">Candidate Packages</h3>
+          <ul className="space-y-1">
+            {data?.candidates.map((item) => (
+              <li key={item.boundary}>
+                <Button type="button" variant="outline" size="sm" aria-pressed={item === candidate}
+                  onClick={() => {
+                    setCandidate(item === candidate ? undefined : item);
+                    setBoundary(item === candidate ? "" : item.boundary);
+                  }}>{item.name}</Button>
+              </li>
+            ))}
+          </ul>
+          {!data?.candidates.length && <p className={secondary}>No candidates available.</p>}
+        </section>
+
+        <div className={`grid min-w-0 items-start gap-4 ${layout === "placement" ? "xl:grid-cols-2" : ""}`}>
+          <section className={`${pane} p-4`} aria-label="Source preview">
+            <h2 className="font-semibold">Source preview</h2>
+            {!current && <p className={`mt-2 ${secondary}`}>Open a file or folder to inspect it.</p>}
+            {current && <p className="mt-2 break-all font-medium">{current.name}</p>}
+            {current?.file && (
+              <>
+                <p className={`mt-1 ${secondary}`}>{current.file.type} · Version {current.file.version}</p>
+                {current.file.text ? <pre className="mt-3 whitespace-pre-wrap break-words rounded-pw-inset bg-pw-surface-raised p-3 text-sm">{current.file.text}</pre>
+                  : <p className={`mt-3 ${secondary}`}>Preview bytes unavailable.</p>}
+                <Details value={{ path: current.file.path, occurrence: current.file.occurrence, version: current.file.version }} />
+              </>
+            )}
+            {current && !current.file && <div className="mt-2">{memberList(files.filter((file) => inside(sourceKey(file), current.path)))}</div>}
+          </section>
+
+          <section className={`${pane} p-4`} aria-label="Package membership">
+            <h2 className="font-semibold">Package membership</h2>
+            {candidate && (
+              <>
+                <p className="mt-2 break-all text-sm">{candidate.name} · {boundary.slice(1)}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" disabled={!parentBoundary.includes("/")}
+                    onClick={() => setBoundary(parentBoundary)}>Use parent folder</Button>
+                  {[...folderPaths].sort().map((path) => (
+                    <Button key={path} type="button" variant="outline" size="sm" onClick={() => setBoundary(path)}>
+                      Use {path.split("/").at(-1)}
+                    </Button>
+                  ))}
+                </div>
+                {candidate.missing.length > 0 && <p className="mt-2 break-words text-sm text-pw-attention">Missing from candidate: {candidate.missing.join(", ")}</p>}
+                <div className="mt-3 grid gap-3 border-y py-3 sm:grid-cols-2" aria-label="Membership changes">
+                  <div><h3 className="text-sm font-medium text-pw-positive">Added ({added.length})</h3>{memberList(added)}</div>
+                  <div><h3 className="text-sm font-medium text-pw-attention">Removed ({removed.length})</h3>{memberList(removed)}</div>
+                </div>
+              </>
+            )}
+            <h3 className="mb-1 mt-3 text-sm font-medium">{members.length} files in proposed Package</h3>
+            {memberList(members)}
+          </section>
+
+          <section className={`${pane} p-4 ${layout === "placement" ? "xl:col-span-2" : ""}`} aria-label="Cell and placement">
+            <h2 className="font-semibold">Cell and placement</h2>
+            <div className="my-3 grid gap-2 sm:grid-cols-2">
+              <label className={secondary}>Destination Cell
+                <select className={selectClass} value={destination} disabled={!data} onChange={(event) => {
+                  setDestination(event.target.value);
+                  setOpenedPackage("");
+                }}>
+                  <option value="">Choose a Cell</option>
+                  <option value="new">New Cell</option>
+                  {data?.cells.map((item) => <option key={item.id} value={item.id}>{item.vault} / {item.name}</option>)}
+                </select>
+              </label>
+              {destination === "new" && <label className={secondary}>New Cell name
+                <Input className="mt-1" value={newCell} onChange={(event) => setNewCell(event.target.value)} />
+              </label>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" disabled aria-describedby={applyNote}>Apply</Button>
+              <p id={applyNote} className={secondary}>Places the Package and updates <code>.PACK/</code> when connected.</p>
+            </div>
+            {cell && (
+              <div className="mt-4 border-t pt-3">
+                <h3 className="font-medium">Cell contents</h3>
+                <ul className="my-2 flex flex-wrap gap-2">
+                  {cell.packages.map((item) => <li key={item.id}>
+                    <Button type="button" variant="outline" size="sm" aria-pressed={item.id === openedPackage}
+                      onClick={() => setOpenedPackage(item.id)}>{item.name}</Button>
+                  </li>)}
+                </ul>
+                <details className={secondary}>
+                  <summary className={`w-fit cursor-pointer ${focus}`}>Cell index · {cell.indexRevision}</summary>
+                  <ul className="mt-1 space-y-1">
+                    {cell.packages.flatMap((item) => item.members.map((path) => (
+                      <li className="break-all" key={item.id + path}>{item.name} / {path}</li>
+                    )))}
+                  </ul>
+                  <Details value={cell} />
+                </details>
+              </div>
+            )}
+            {selectedPackage && (
+              <div className="mt-4 border-t pt-3">
+                <h3 className="font-medium">Package contents</h3>
+                <ul className="my-2 text-sm">
+                  {selectedPackage.members.map((path) => <li className="break-all" key={path}>{path}</li>)}
+                </ul>
+                <p className={`break-all ${secondary}`}>Placement receipt · {selectedPackage.receipt ?? "Unavailable"}</p>
+                <Button type="button" variant="outline" className="mt-3" disabled>Process</Button>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </PreviewPage>
+  );
+}
