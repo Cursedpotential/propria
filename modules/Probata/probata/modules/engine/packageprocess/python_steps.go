@@ -138,9 +138,6 @@ var PythonSteps = []steprunner.Step{
 	{Name: BrainDocumentsActivityName, MemoryMB: 1024, MaxParallel: 1, Setup: SchemaSetupStepName, Env: brainStepEnv},
 	{Name: HeldCandidatesActivityName, MemoryMB: 512, MaxParallel: 2, Setup: SchemaSetupStepName, Env: brainStepEnv},
 	{Name: CommitCandidatesActivityName, MemoryMB: 1024, MaxParallel: 1, Env: analysisPublishEnv},
-	{Name: DeviceRecordActivityName, MemoryMB: 512, MaxParallel: 2, Env: analysisPublishEnv},
-	{Name: StoreMessageSelectionActivityName, MemoryMB: 512, MaxParallel: 2, Env: analysisPublishEnv},
-	{Name: SelectedMessagesActivityName, MemoryMB: 1024, MaxParallel: 1, Env: analysisPublishEnv},
 	// The run clear (clear.go; task runclear, 2026-11-21): SELECTs and one DELETE transaction in the platform store,
 	// one PostgreSQL DELETE of the receipt. Its Setup makes sure the tables it deletes from are defined (a DELETE on an
 	// undefined table fails the transaction). Cap not measured (no rows are loaded: counts and IDs only), the short

@@ -10,14 +10,9 @@ import (
 const AnalysisPublishWorkflowName = "package_analysis_publish_workflow"
 
 const (
-	SelectedMessagesWorkflowName      = "package_selected_messages_workflow"
-	StoreMessageSelectionActivityName = "package_store_sbv_selection_activity"
-	SelectedMessagesActivityName      = "package_selected_messages_activity"
-	SelectedMessengerActivityName     = "package_selected_messenger_activity"
+	SelectedMessagesWorkflowName  = "package_selected_messages_workflow"
+	SelectedMessengerActivityName = "package_selected_messenger_activity"
 )
-
-// DeviceRecordActivityName writes the P1-approved device and holder_of before a selection is stored (TASK-21).
-const DeviceRecordActivityName = "package_sbv_device_record_activity"
 
 // AnalysisPublishRequest points to an applied P3 decision in the review journal.
 // The worker resolves the selected candidates and source pins from that decision.
@@ -35,35 +30,19 @@ func AnalysisPublishWorkflow(ctx workflow.Context, in AnalysisPublishRequest) (m
 	return receipt, err
 }
 
-// SelectedMessagesWorkflow records this batch of owner decisions, then reads only
-// selected conversations from their pinned generations on the same package worker.
+// SelectedMessagesWorkflow runs the Messenger selection of this batch. The SMS selection (device record, store selection,
+// selected-messages activities) was removed 2026-12-02: SMS threads are copied with POST /v1/sms/runs instead.
 func SelectedMessagesWorkflow(ctx workflow.Context, selections []map[string]any) ([]map[string]any, error) {
 	ctx = analysisActivityContext(ctx)
 	receipts := make([]map[string]any, 0, len(selections))
 	for _, selection := range selections {
+		messenger, ok := selection["messenger"]
+		if !ok {
+			return receipts, temporal.NewNonRetryableApplicationError("SMS selection moved to POST /v1/sms/runs", "sms_selection_removed", nil)
+		}
 		var receipt map[string]any
-		if messenger, ok := selection["messenger"]; ok {
-			if err := workflow.ExecuteActivity(ctx, SelectedMessengerActivityName, messenger).Get(ctx, &receipt); err != nil {
-				return receipts, err
-			}
-			receipts = append(receipts, receipt)
-			continue
-		}
-		var device map[string]any
-		if err := workflow.ExecuteActivity(ctx, DeviceRecordActivityName, selection).Get(ctx, &device); err != nil {
+		if err := workflow.ExecuteActivity(ctx, SelectedMessengerActivityName, messenger).Get(ctx, &receipt); err != nil {
 			return receipts, err
-		}
-		if err := workflow.ExecuteActivity(ctx, StoreMessageSelectionActivityName, selection).Get(ctx, &receipt); err != nil {
-			return receipts, err
-		}
-		if receipt["verdict"] == "select" {
-			request := map[string]any{
-				"request_key":    receipt["request_key"],
-				"projection_run": workflow.GetInfo(ctx).WorkflowExecution.ID,
-			}
-			if err := workflow.ExecuteActivity(ctx, SelectedMessagesActivityName, request).Get(ctx, &receipt); err != nil {
-				return receipts, err
-			}
 		}
 		receipts = append(receipts, receipt)
 	}

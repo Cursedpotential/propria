@@ -76,18 +76,6 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.package_analysis_publish",
         "package_commit_candidates_activity",
     ),
-    "package_store_sbv_selection_activity": (
-        "server.temporal.package_sbv_selection",
-        "package_store_sbv_selection_activity",
-    ),
-    "package_sbv_device_record_activity": (
-        "server.temporal.package_sbv_device",
-        "package_sbv_device_record_activity",
-    ),
-    "package_selected_messages_activity": (
-        "server.temporal.package_selected_messages",
-        "package_selected_messages_activity",
-    ),
     # The platform store's schema setup, run once per schema version by the Go runner before the store steps above
     # (packageprocess.SchemaSetupStep; task steps, Claude Code · Opus 5.5 · 2026-11-16).
     "platform_schema_setup_activity": ("server.temporal.platform_schema", "platform_schema_setup_activity"),

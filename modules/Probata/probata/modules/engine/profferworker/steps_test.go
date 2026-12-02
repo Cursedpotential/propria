@@ -47,11 +47,10 @@ func TestPythonStepTablesMatch(t *testing.T) {
 // step, and that the setup step is in the table with its ready variable (task steps, Claude Code · Opus 5.5 ·
 // 2026-11-16; Matt 11:15 "Stop." to per-call schema DDL).
 func TestStoreStepsNeedTheSchemaSetup(t *testing.T) {
-	// The three Analysis publication steps write analysis/main through their own login (analysisPublishEnv), not the
+	// The Analysis publication step write analysis/main through their own login (analysisPublishEnv), not the
 	// platform store this setup prepares (S5, a675f306d; Claude Code · Opus 5.5 · 2026-11-23).
 	storeless := map[string]bool{packageprocess.RecoverContextProductsActivityName: true, packageprocess.SchemaSetupStepName: true,
-		packageprocess.CommitCandidatesActivityName: true, packageprocess.StoreMessageSelectionActivityName: true,
-		packageprocess.SelectedMessagesActivityName: true, packageprocess.DeviceRecordActivityName: true}
+		packageprocess.CommitCandidatesActivityName: true}
 	found := false
 	for _, step := range packageprocess.PythonSteps {
 		if step.Name == packageprocess.SchemaSetupStepName {
