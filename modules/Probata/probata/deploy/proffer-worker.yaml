@@ -293,7 +293,7 @@ services:
       SMSRAW_SURREAL_USER: ${SURREAL_ANALYSIS_USER:?set}
       SMSRAW_SURREAL_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
       SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
-      SMSRAW_OWN_LINES: ${SMSRAW_OWN_LINES:?set}
+      SMSRAW_OWN_LINES: "+18103535467"
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
       # (role metabase_ro, default_transaction_read_only=on) and HEADs candidates in B2.

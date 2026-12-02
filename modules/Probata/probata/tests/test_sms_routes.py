@@ -66,19 +66,13 @@ def test_messages_are_a_lookup_with_a_cursor(monkeypatch):
     assert calls[0][0] == "sql" and f"FROM {RUN} WHERE record::id(id) > 5" in calls[0][1]
 
 
-def test_threads_are_the_duckdb_lookup_and_start_passes_the_copy_bound(monkeypatch):
+def test_threads_run_the_scan_workflow_and_start_passes_the_copy_bound(monkeypatch):
     calls: list = []
     client = _client(monkeypatch, calls)
-
-    async def threads(source_id):
-        calls.append(("threads", source_id))
-        return [{"thread_key": "t1"}]
-
-    monkeypatch.setattr(sms_routes, "_threads", threads)
     assert client.get("/v1/sms/sources/s1/threads").json() == {"items": [{"thread_key": "t1"}]}
     started = client.post("/v1/sms/runs", json={"source_id": "s1", "thread_keys": ["t1"]})
     assert started.status_code == 202 and started.json()["run_id"] == RUN
-    assert calls[0] == ("threads", "s1")
+    assert calls[0][0] == "sms_raw_scan_workflow"
     assert calls[1] == ("sms_raw_start_workflow", {"source_id": "s1", "thread_keys": ["t1"]}, (7200,))
 
 
@@ -86,7 +80,7 @@ def test_unknown_run_and_unknown_source_are_404(monkeypatch):
     client = _client(monkeypatch, [])
     assert client.get("/v1/sms/runs/run_ffffffffffff").json() == {"error": "not_found", "detail": "no run run_ffffffffffff"}
     assert client.get("/v1/sms/runs/not-a-run").status_code == 404
-    assert client.get("/v1/sms/sources/not-a-backup/threads").status_code == 404
+    assert client.get("/v1/sms/sources/unknown/threads").status_code == 404
 
 
 def test_attachment_content_streams_the_b2_key_from_the_row(monkeypatch):

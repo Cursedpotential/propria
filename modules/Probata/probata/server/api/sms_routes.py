@@ -2,14 +2,13 @@
 
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21).
 Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C): reads are plain lookups here (B2 for backups and
-attachment files, SurrealDB ``analysis/raw`` for runs and rows). The thread list is DuckDB reading the backup in place on B2
-(duckdb-elt template ``sms_xml_threads``) with SBV's thread key applied here (server/api/sms_threads.py). Only the copy is a
-workflow on the worker (``sms_raw_start_workflow``, which starts the copy under the run id; SBV parses only the chosen threads). Names and fixed bounds come from ``modules/engine/smsraw/names.json``, the one definition the worker embeds.
+attachment files, SurrealDB ``analysis/raw`` for runs and rows). Only the Go work is a workflow on the worker: parsing a
+backup's threads with SBV (``sms_raw_scan_workflow``) and the copy (``sms_raw_start_workflow``, which starts the copy under the
+run id). Names and fixed bounds come from ``modules/engine/smsraw/names.json``, the one definition the worker embeds.
 Contract: modules/Probata/probata/docs/contracts/sms-raw-copy.md. Errors come back as ``{"error", "detail"}``.
 
 Settings (Coolify shared variables): SURREAL_ANALYSIS_URL, SURREAL_ANALYSIS_USER, SURREAL_ANALYSIS_PASSWORD; SOURCE_BUCKET,
-SMSRAW_SOURCE_PREFIX, SMSRAW_OWN_LINES, B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID, B2_APPLICATION_KEY; SMSRAW_COPY_SECONDS;
-PROPRIA_DUCKDB_ELT_URL and PROPRIA_DUCKDB_ELT_TOKEN_FILE (duckdb-elt).
+SMSRAW_SOURCE_PREFIX, B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID, B2_APPLICATION_KEY; SMSRAW_COPY_SECONDS.
 """
 
 from __future__ import annotations
@@ -29,7 +28,6 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from server.api.sms_threads import thread_rows
 from server.temporal_bridge import BridgeError, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
@@ -100,50 +98,6 @@ def _sources() -> list[dict[str, Any]]:
     return sorted(items, key=lambda item: item["b2_address"])
 
 
-def _source_key(source_id: str) -> str:
-    """The B2 key behind a source_id (base64url of the key); anything that is not an SMS backup is not found."""
-    try:
-        key = base64.urlsafe_b64decode(source_id + "=" * (-len(source_id) % 4)).decode()
-    except ValueError:
-        raise HTTPException(404, f"no source {source_id}") from None
-    if not BACKUP_NAME.search(key) or ".." in key:
-        raise HTTPException(404, f"no source {source_id}")
-    return key
-
-
-async def _threads(source_id: str) -> list[dict[str, Any]]:
-    """Run duckdb-elt's sms_xml_threads template on the backup in place and group its rows by SBV's thread key."""
-    key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
-    try:
-        head = await run_in_threadpool(_b2().head_object, Bucket=bucket, Key=key)
-    except Exception as exc:  # botocore raises several types
-        raise HTTPException(404, f"no source {source_id}: {exc}") from None
-    token = Path(_setting("PROPRIA_DUCKDB_ELT_TOKEN_FILE")).read_text().strip()
-    headers = {"Authorization": f"Bearer {token}", "X-Propria-Template": "sms_xml_threads",
-               "X-Propria-Source-Mode": "locator", "X-Propria-Source-Locator": f"b2://{bucket}/{key}",
-               "X-Propria-Source-Size": str(head["ContentLength"])}
-    groups, complete = [], None
-    try:
-        async with httpx.AsyncClient(timeout=None) as client:
-            async with client.stream("POST", _setting("PROPRIA_DUCKDB_ELT_URL").rstrip("/") + "/extract", headers=headers) as response:
-                if response.status_code >= 400:
-                    raise HTTPException(502, f"duckdb-elt {response.status_code}: {(await response.aread())[:300]!r}")
-                async for line in response.aiter_lines():
-                    if not line:
-                        continue
-                    row = json.loads(line)
-                    if "record" in row:
-                        groups.append((json.loads(row["record"]["stored_bytes"]), json.loads(row["record"]["native_fields"])))
-                    else:
-                        complete = row
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, f"duckdb-elt unreachable: {exc}") from None
-    if not complete or not complete.get("complete"):
-        raise HTTPException(502, f"duckdb-elt did not finish the thread list: {complete}")
-    own = {line.strip() for line in _setting("SMSRAW_OWN_LINES").split(",") if line.strip()}
-    return thread_rows(groups, own)
-
-
 async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> Any:
     """Run one SMS workflow to its answer; an unknown source answers 404."""
     try:
@@ -167,9 +121,8 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
-        """Threads: thread_key, participants, names, sms, mms, first_date, last_date (unix seconds), largest first. DuckDB reads
-        the backup in place on B2 on each call; thread_key is SBV's key, so it is what POST /v1/sms/runs selects."""
-        return {"items": await _threads(source_id)}
+        """Threads: thread_key, participants, names, sms, mms, first_date, last_date (unix seconds). SBV parses the file on each call."""
+        return {"items": await _workflow(NAMES["scan_workflow"], source_id, timeout=float(NAMES["scan_seconds"]))}
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
