@@ -44,24 +44,9 @@ modules/workbench/web/node_modules/
 docs/
 tests/
 
-# Brain is built inside the existing tool runtime. Include only its build inputs.
+# Only the forks the Go images build from are kept (sbv, below).
 !modules/forks/
 modules/forks/*
-!modules/forks/inite-brain/
-modules/forks/inite-brain/*
-!modules/forks/inite-brain/package.json
-!modules/forks/inite-brain/pnpm-lock.yaml
-!modules/forks/inite-brain/tsconfig.json
-!modules/forks/inite-brain/nest-cli.json
-!modules/forks/inite-brain/src/
-!modules/forks/inite-brain/src/**
-!modules/forks/inite-brain/packs/
-!modules/forks/inite-brain/packs/**
-# The Brain image (deploy/docker/brain/Dockerfile) ships the generated OpenAPI document; only that file from docs/.
-# Byline: Claude Code · Opus 5.5 · 2026-11-11
-!modules/forks/inite-brain/docs/
-modules/forks/inite-brain/docs/*
-!modules/forks/inite-brain/docs/openapi.json
 # The engine's go.mod replaces github.com/lowcarbdev/sbv with ../forks/sbv; the Go images copy it (engine vendor/ dropped 2026-11-12).
 # Byline: Claude Code · Opus 5.5 · 2026-11-12
 !modules/forks/sbv/

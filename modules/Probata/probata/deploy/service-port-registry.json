@@ -145,28 +145,6 @@
           "note": "Unity Catalog OSS 0.7.0, Coolify compose app unity-catalog on ovh-files (deploy/unity-catalog.yaml), container port 8080, tailnet-bound 100.91.190.107:8078. No Tailscale Service (svc:) is registered. Claude Code · Fable 5.2 · 2026-11-09."
         }
       ]
-    },
-    "brain": {
-      "code": "96",
-      "endpoints": [
-        {
-          "family": "http",
-          "canonical_backend_port": 8096,
-          "client_endpoint": "http://100.91.190.107:8096",
-          "note": "INITE Brain backend, Coolify compose app brain on ovh-files (deploy/brain.yaml), container port 8091, tailnet-bound 100.91.190.107:8096. REST /v1/*, /health, /ready, MCP POST /mcp. No Tailscale Service (svc:) is registered. Owner 2026-11-11 13:11. Claude Code · Opus 5.5 · 2026-11-11."
-        }
-      ]
-    },
-    "mcp-tools": {
-      "code": "81",
-      "endpoints": [
-        {
-          "family": "http",
-          "canonical_backend_port": 8081,
-          "client_endpoint": "http://100.91.190.107:8081",
-          "note": "Propria MCP tools container, Coolify compose file deploy/mcp-tools.yaml on ovh-files, container port 8000, tailnet-bound 100.91.190.107:8081. Not deployed: deploy/docker/mcp-tools/Dockerfile does not exist yet. Moved off 8080 (coolify-proxy) on Matt's word 2026-11-22 19:08. No Tailscale Service (svc:) is registered. Claude Code · Opus 5.5 · 2026-11-22."
-        }
-      ]
     }
   }
 }

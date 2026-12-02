@@ -261,7 +261,7 @@ services:
       PLATFORM_API_URL: http://127.0.0.1:8000
       # P3 held-batch read (GET /api/review/runs/{id}/held-batch; task brainwire, 2026-11-22): the Brain origin and a
       # key file with brain:read and brain:read_pii (mount it under /run/secrets before setting the path). Empty = 503.
-      BRAIN_BASE_URL: ${BRAIN_BASE_URL:?set}
+      # BRAIN_BASE_URL removed 2026-12-02 (owner: the Brain app is deleted); the P3 Brain reader route is removed in task 299 part C.
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
       ANALYSIS_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
       ANALYSIS_SURREAL_NAMESPACE: analysis

@@ -208,11 +208,3 @@ mcpServers:
     requiresOAuth: false
     timeout: 120000
     serverInstructions: true
-  tools:
-    type: streamable-http
-    url: "https://contextforge.tilapia-skilift.ts.net/servers/85016c5244f6440eb665e2e9c9338eb1/mcp"
-    headers:
-      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
-    requiresOAuth: false
-    timeout: 120000
-    serverInstructions: true

@@ -180,7 +180,7 @@ services:
       # S3c/S4 Brain steps (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the Brain origin, the package run's own
       # key file (brain:read and brain:write; mount it under /run/secrets before setting the path) and the ingest pace.
       # Empty key file = the steps refuse naming it; nothing is sent.
-      BRAIN_BASE_URL: ${BRAIN_BASE_URL:?set}
+      # BRAIN_BASE_URL removed 2026-12-02 (owner: the Brain app is deleted). The Brain stages in the worker code are removed in task 299 part C.
       PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-/run/secrets/brain-agent-key}
       PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       # S5 (Analysis): configure the mounted review key and the scoped analysis/main writer login.

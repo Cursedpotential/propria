@@ -7,6 +7,7 @@
 # https://<service>.tilapia-skilift.ts.net. It works on tailnet devices only, where the ts.net name resolves.
 # 2026-11-30 (owner, TASK-293/298): the A records point at the ovh-app tailnet IP and every router carries tailnet-only@file (no OAuth).
 # Dead hosts removed 2026-11-30 (TASK-293): infisical, n8n, neo4j, portkey, weaviate, weaviate-ui (DNS records left).
+# Task-299 2026-12-02 (owner 12:11-12:13 ROUTES GONE): tool-gateway and workbench shortname routers removed (apps deleted from Coolify).
 # Dead-clean 2026-11-30 (owner order 20:33): attu, fileflows, librechat, llm-probe, llm-probe-ui, metabase, portal-edit shortnames removed.
 # One https router per host, so each name has its own certificate (no combined SAN certificate).
 # Byline: Claude Code · Opus 5.5 · 2026-11-30
@@ -175,22 +176,8 @@ http:
       service: noop@internal
       tls:
         certResolver: letsencrypt
-    tailnet-shortname-tool-gateway:
-      rule: "Host(`tool-gateway.mitechconsult.com`)"
-      entryPoints: ["https"]
-      middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
-      service: noop@internal
-      tls:
-        certResolver: letsencrypt
-    tailnet-shortname-workbench:
-      rule: "Host(`workbench.mitechconsult.com`)"
-      entryPoints: ["https"]
-      middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
-      service: noop@internal
-      tls:
-        certResolver: letsencrypt
     tailnet-shortnames-http:
-      rule: "Host(`cloudbeaver.mitechconsult.com`) || Host(`contextforge.mitechconsult.com`) || Host(`coolify.mitechconsult.com`) || Host(`coolify-mcp.mitechconsult.com`) || Host(`dbgate.mitechconsult.com`) || Host(`desk.mitechconsult.com`) || Host(`devbox.mitechconsult.com`) || Host(`docstore-api.mitechconsult.com`) || Host(`files.mitechconsult.com`) || Host(`filestash.mitechconsult.com`) || Host(`legal.mitechconsult.com`) || Host(`legal-api.mitechconsult.com`) || Host(`opencode.mitechconsult.com`) || Host(`pgadmin.mitechconsult.com`) || Host(`platform-api.mitechconsult.com`) || Host(`platform-tools.mitechconsult.com`) || Host(`spacedrive-gate.mitechconsult.com`) || Host(`surreal.mitechconsult.com`) || Host(`surreal-docs.mitechconsult.com`) || Host(`surreal-intake.mitechconsult.com`) || Host(`surrealist.mitechconsult.com`) || Host(`temporal.mitechconsult.com`) || Host(`tool-gateway.mitechconsult.com`) || Host(`workbench.mitechconsult.com`)"
+      rule: "Host(`cloudbeaver.mitechconsult.com`) || Host(`contextforge.mitechconsult.com`) || Host(`coolify.mitechconsult.com`) || Host(`coolify-mcp.mitechconsult.com`) || Host(`dbgate.mitechconsult.com`) || Host(`desk.mitechconsult.com`) || Host(`devbox.mitechconsult.com`) || Host(`docstore-api.mitechconsult.com`) || Host(`files.mitechconsult.com`) || Host(`filestash.mitechconsult.com`) || Host(`legal.mitechconsult.com`) || Host(`legal-api.mitechconsult.com`) || Host(`opencode.mitechconsult.com`) || Host(`pgadmin.mitechconsult.com`) || Host(`platform-api.mitechconsult.com`) || Host(`platform-tools.mitechconsult.com`) || Host(`spacedrive-gate.mitechconsult.com`) || Host(`surreal.mitechconsult.com`) || Host(`surreal-docs.mitechconsult.com`) || Host(`surreal-intake.mitechconsult.com`) || Host(`surrealist.mitechconsult.com`) || Host(`temporal.mitechconsult.com`)"
       entryPoints: ["http"]
       middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
       service: noop@internal

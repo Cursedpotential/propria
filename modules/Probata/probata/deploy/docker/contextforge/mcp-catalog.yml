@@ -61,16 +61,6 @@ catalog_servers:
     description: "Coolify operations: read, create, envs, deploy and lifecycle for applications, databases and services (coolify-mcp on ovh-app)."
     requires_api_key: false
     tags: ["propria", "coolify", "infrastructure"]
-  - id: tool-gateway
-    name: "atomic-tools"
-    category: "Propria"
-    url: "https://tool-gateway.tilapia-skilift.ts.net/mcp"
-    transport: "STREAMABLEHTTP"
-    auth_type: "Open"
-    provider: "Propria"
-    description: "Probata atomic tools through the tool gateway: 58 parsers, extractors, repair and engine probes behind one browse-then-run tool."
-    requires_api_key: false
-    tags: ["propria", "tools", "processing"]
   - id: advocatio
     name: "advocatio"
     category: "Propria"
@@ -111,16 +101,6 @@ catalog_servers:
     description: "SurrealDB's own MCP tools for the surreal-case instance (ns probata_memory db memory; ns fct db case via USE); custom auth headers at registration."
     requires_api_key: true
     tags: ["propria", "surrealdb", "case", "memory"]
-  - id: propria-runner
-    name: "propria-runner"
-    category: "Propria"
-    url: "https://mcp.mitechconsult.com/runner/mcp"
-    transport: "STREAMABLEHTTP"
-    auth_type: "Open"
-    provider: "Propria"
-    description: "One public tool, open-runner: the link to the human tool-runner page."
-    requires_api_key: false
-    tags: ["propria", "runner"]
 
   # Developer documentation (public, open)
   - id: context7

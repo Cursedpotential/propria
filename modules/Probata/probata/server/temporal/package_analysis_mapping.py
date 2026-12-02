@@ -1,7 +1,7 @@
 """The one versioned pack-predicate mapping S5 publishes by (TASK-22).
 
-Byline: Claude Code · Opus 5.5 · 2026-11-29. The mapping is the Brain fork's
-``modules/forks/inite-brain/propria/pack-mapping.json``; the worker image copies it and names it in
+Byline: Claude Code · Opus 5.5 · 2026-11-29 (moved out of the deleted Brain fork 2026-12-02). The mapping is
+``registry/pack-mapping.json``; the worker image copies it and names it in
 ``PACK_MAPPING_FILE``. Nothing here restates a predicate, record type or table: every rule is read from that file.
 
 A candidate's predicate is namespaced by the domain pack that defines it (``ai_personal_history__asserts``). The run

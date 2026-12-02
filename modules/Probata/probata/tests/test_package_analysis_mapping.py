@@ -18,7 +18,7 @@ from server.temporal.package_analysis_mapping import MAPPING_ENV, load_mapping
 from server.temporal.package_analysis_projection import selected_type
 from server.temporal.package_brain_commit import COMMIT_KEY_ENV, commit_client, commit_reviewed
 
-MAPPING = Path(__file__).resolve().parents[1] / "modules/forks/inite-brain/propria/pack-mapping.json"
+MAPPING = Path(__file__).resolve().parents[1] / "registry/pack-mapping.json"
 
 
 def _mapping():
