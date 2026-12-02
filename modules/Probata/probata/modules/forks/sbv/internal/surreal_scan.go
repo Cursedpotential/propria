@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 
 	"github.com/lowcarbdev/sbv/pkg/smsaddress"
@@ -31,6 +32,7 @@ type ScanResult struct {
 }
 
 type scanSink struct {
+	root    string // scratch for the importer's MMS spools; removed when the scan ends
 	own     []string
 	claimed *int
 	threads map[string]*ThreadSummary
@@ -39,7 +41,7 @@ type scanSink struct {
 }
 
 func (s *scanSink) ImportID() int64                                          { return 0 }
-func (s *scanSink) ArtifactDir() (string, error)                             { return "", fmt.Errorf("scan keeps no attachments") }
+func (s *scanSink) ArtifactDir() (string, error)                             { return s.root, nil }
 func (s *scanSink) DiscardAttachmentPayloads() bool                          { return true }
 func (s *scanSink) Reject(string, string, []byte, bool) error                { return nil }
 func (s *scanSink) RejectHashed(string, string, string, string, int64) error { return nil }
@@ -90,7 +92,13 @@ func ScanThreads(r io.Reader, filename string, own []string) (*ScanResult, error
 	if imp == nil {
 		return nil, fmt.Errorf("unable to detect import format for %q", filename)
 	}
-	s := &scanSink{own: own, threads: map[string]*ThreadSummary{}, parts: map[string]map[string]bool{}, names: map[string]map[string]bool{}}
+	// Large MMS records stream through spool files even when payloads are discarded, so the scan needs scratch space.
+	root, err := os.MkdirTemp("", "sbv-scan-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(root)
+	s := &scanSink{root: root, own: own, threads: map[string]*ThreadSummary{}, parts: map[string]map[string]bool{}, names: map[string]map[string]bool{}}
 	if err := imp.Run(s, br); err != nil {
 		return nil, err
 	}

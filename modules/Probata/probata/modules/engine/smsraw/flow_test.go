@@ -81,4 +81,3 @@ func (f *fakeS3) PutObject(_ context.Context, in *s3.PutObjectInput, _ ...func(*
 	f.put = append(f.put, *in.Bucket+"/"+*in.Key)
 	return &s3.PutObjectOutput{}, nil
 }
-
