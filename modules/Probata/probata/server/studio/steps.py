@@ -87,7 +87,7 @@ def _runner(environ: dict[str, str] | None = None):
         from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
 
         from server.studio.home import home_writer
-        from server.studio.source_index import unity_source_resolver
+        from server.studio.source_location import selected_source_resolver
 
         config = WorkspaceConfig.load(env)
         roots = configured_roots(env)
@@ -111,7 +111,7 @@ def _runner(environ: dict[str, str] | None = None):
             roots,
             home_writer(),
             volume_from_environment(env),
-            source_resolver=unity_source_resolver(env),
+            source_resolver=selected_source_resolver(env),
         )
         # Approval starts the move (Matt 2026-11-23 17:03): after the approved command commits, the kit plans the move
         # and reserves its destinations here; the Go approval workflow then starts ContainerPlacementWorkflow as its

@@ -337,28 +337,27 @@ class PlacementService:
                 pin = await objects.head_optional(row["key"], row["object_version_id"])
                 current = await objects.head_optional(row["key"])
                 if not pin or not current or pin["size"] != row["size"] or current["version"] != row["object_version_id"]:
-                    raise HTTPException(409, "Source index is stale for a selected object; refresh and review")
+                    raise HTTPException(409, "A selected file changed in B2 after it was checked; review the selection")
         volume = await self.volume()
         return await asyncio.to_thread(store.plan, container_id, request, volume, actor=actor,
                                        resolved_sources=resolved)
 
     async def resolve_sources(self, bundle: dict, *, each: bool = False) -> dict:
-        """Read Unity locations for the bundle's observations without changing their saved identities.
+        """The B2 object each selected source names, without changing their saved identities (``source_location``).
 
-        ``each`` (task studio, Claude Code · Opus 5.5 · 2026-11-16): one result per source, ``{"error": reason}``
-        for a source Unity cannot pin, instead of stopping at the first (``UnitySourceIndex.resolve_each``).
+        No search (Matt 2026-12-02: "When I say this is a package, all the searching stops"): the saved path gives the
+        key and one B2 HEAD gives version and size. ``each``: one result per source, ``{"error": reason}`` for a source
+        that cannot be pinned; otherwise the first error stops planning with a 409 naming it.
         """
-        from server.studio.source_index import UnitySourceIndex
+        from server.studio.source_location import resolve_selected
 
-        sources = []
-        for item in bundle["included_associations"]:
-            source = dict(item["source"])
-            occurrence = await asyncio.to_thread(self.workspace._read, "cs_occurrence", source["observation_id"])
-            payload = (occurrence or {}).get("payload") or {}
-            source["catalog_path"] = (occurrence or {}).get("path") or payload.get("path") or ""
-            sources.append(source)
-        index = UnitySourceIndex(self.env)
-        return await asyncio.to_thread(index.resolve_each if each else index.resolve, sources)
+        sources = [dict(item["source"]) for item in bundle["included_associations"]]
+        found = await asyncio.to_thread(resolve_selected, sources, self.env)
+        if not each:
+            for row in found.values():
+                if "error" in row:
+                    raise HTTPException(409, row["error"])
+        return found
 
     async def reserve(self, plan_id: str, digest: str, actor: str) -> dict:
         """Check the destination volume and reserve the plan's exact destinations (``PlacementStore.reserve``).

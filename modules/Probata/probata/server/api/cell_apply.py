@@ -250,7 +250,7 @@ def register_cell_apply(app: FastAPI) -> None:
         _, location = _location(head)
         service = ApplyPlacement(ws, dict(os.environ))
         try:
-            bucket = CellBucket(ws.config, cell_id, location["prefix"])
+            bucket = CellBucket(cell_id, location["prefix"])
             context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject)
             pid = context["package_id"]
             plan_request = _placement_request(ws, context)
@@ -316,7 +316,7 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     pins = {m["observation_id"]: m for m in marker["context"]["members"]}
     members = []
     try:
-        bucket = CellBucket(ws.config, cell_id, plan["home"])
+        bucket = CellBucket(cell_id, plan["home"])
         for name in ("package.yaml", "manifest.json"):
             if not bucket.head(pack_path + name):
                 raise HTTPException(502, "The committed package metadata is missing from the Cell bucket")

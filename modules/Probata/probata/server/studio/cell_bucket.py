@@ -11,19 +11,24 @@ import httpx
 
 
 class CellBucketError(RuntimeError):
-    """The workspace's bucket could not be defined or accessed."""
+    """The Cell bucket on the analysis server could not be defined or accessed."""
 
 
 class CellBucket:
-    def __init__(self, config, cell_id: str, prefix: str):
+    def __init__(self, cell_id: str, prefix: str):
         if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
             raise CellBucketError("Invalid Cell bucket identifier")
         self.cell_id = cell_id
         self.prefix = prefix.rstrip("/") + "/"
-        parts = urlsplit(config.url)
+        try:
+            parts = urlsplit(os.environ["SURREAL_ANALYSIS_URL"])
+            namespace = os.environ["SURREAL_ANALYSIS_NS"]
+            database = os.environ["SURREAL_ANALYSIS_DB"]
+        except KeyError as exc:
+            raise CellBucketError(f"Missing Platform API analysis database setting {exc.args[0]}") from exc
         scheme = {"ws": "http", "wss": "https"}.get(parts.scheme, parts.scheme)
         self.url = urlunsplit((scheme, parts.netloc, "/sql", "", ""))
-        self.headers = {"Accept": "application/json", "Surreal-NS": config.namespace, "Surreal-DB": config.database}
+        self.headers = {"Accept": "application/json", "Surreal-NS": namespace, "Surreal-DB": database}
 
     def query(self, statement: str):
         user = os.environ.get("SURREAL_ANALYSIS_USER")

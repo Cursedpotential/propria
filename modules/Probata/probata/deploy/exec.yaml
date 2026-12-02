@@ -264,8 +264,8 @@ services:
       # BRAIN_BASE_URL removed 2026-12-02 (owner: the Brain app is deleted); the P3 Brain reader route is removed in task 299 part C.
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
       ANALYSIS_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
-      ANALYSIS_SURREAL_NAMESPACE: analysis
-      ANALYSIS_SURREAL_DATABASE: main
+      ANALYSIS_SURREAL_NAMESPACE: ${SURREAL_ANALYSIS_NS:?set}
+      ANALYSIS_SURREAL_DATABASE: ${SURREAL_ANALYSIS_DB:?set}
       ANALYSIS_SURREAL_USER: ${ANALYSIS_SURREAL_USER:-s5_analysis_reader}
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/s5-analysis-reader-password
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:?set}
@@ -339,6 +339,8 @@ services:
       # SMS raw copy reads (TASK-299 part C): runs and rows from SurrealDB analysis/raw, backups and attachment files from B2.
       # All are Coolify project shared variables.
       SURREAL_ANALYSIS_URL: ${SURREAL_ANALYSIS_URL:?set}
+      SURREAL_ANALYSIS_NS: ${SURREAL_ANALYSIS_NS:?set}
+      SURREAL_ANALYSIS_DB: ${SURREAL_ANALYSIS_DB:?set}
       SURREAL_ANALYSIS_USER: ${SURREAL_ANALYSIS_USER:?set}
       SURREAL_ANALYSIS_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
       SOURCE_BUCKET: ${SOURCE_BUCKET:?set}

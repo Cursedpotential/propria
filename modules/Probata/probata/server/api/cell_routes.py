@@ -188,7 +188,7 @@ def register_cell_routes(app: FastAPI) -> None:
         head = _head(ws, created["container_id"])
         _, location = _location(head)
         try:
-            bucket = CellBucket(ws.config, head["unit_id"], location["prefix"])
+            bucket = CellBucket(head["unit_id"], location["prefix"])
             bucket.define()
         except CellBucketError as exc:
             if not created["idempotent"]:

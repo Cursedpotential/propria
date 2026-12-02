@@ -239,7 +239,7 @@ LAZY_IMPORTS = (
     "server.studio.home",
     "server.studio.live",
     "server.studio.approvals",
-    "server.studio.source_index",
+    "server.studio.source_location",
     # The upload steps (task upload, 2026-11-23).
     "server.studio.upload_steps",
     "propria_containerkit.uploads",

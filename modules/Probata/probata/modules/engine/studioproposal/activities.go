@@ -69,11 +69,10 @@ var stepEnv = []steprunner.EnvBinding{
 
 // Steps is the two approval steps with their default caps (MiB of RLIMIT_DATA, steprunner): one database connection
 // and the kit's create/adopt code; override with STEP_CONTAINER_STUDIO_PROPOSAL_EXECUTE_STEP_MEMORY_MB and friends.
-// The execute step starts the approved move, whose source lookup (server/studio/source_index.py) scans the Unity file
-// index casevault.index.files through deltalake: measured 2026-11-25 on ovh-files against Delta v7 (3,204,376 rows,
-// 7 files), one lookup aborted under a 1024 MiB data cap (MemoryError in deltalake's pyo3 reads, as the
-// matt_sms_boost approval did on the worker) and finished under 2048 MiB at 1.47 GB peak RSS. One at a time, like
-// the rescan, so two never take the worker's whole budget.
+// The execute step starts the approved move. Its cap was measured 2026-11-25 when the move's source lookup still scanned
+// the Unity file index (aborted under 1024 MiB, finished under 2048 MiB at 1.47 GB peak RSS); since 2026-12-02 the
+// lookup reads the selected file's path and makes one B2 HEAD (server/studio/source_location.py), so the cap is
+// generous; it is left as measured until re-measured. One at a time, so two never take the worker's whole budget.
 var Steps = []steprunner.Step{
 	{Name: ExecuteStep, MemoryMB: 2048, MaxParallel: 1, Env: stepEnv},
 	{Name: RemindStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
