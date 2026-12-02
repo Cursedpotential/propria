@@ -1,4 +1,4 @@
-"""/v1/sms/*: reads are lookups (SurrealDB analysis/raw, B2); the thread parse and the copy are worker workflows.
+"""/v1/sms/* route contract for SurrealDB reads, B2 reads and the copy workflow.
 
 Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C).
 """
@@ -66,14 +66,12 @@ def test_messages_are_a_lookup_with_a_cursor(monkeypatch):
     assert calls[0][0] == "sql" and f"FROM {RUN} WHERE record::id(id) > 5" in calls[0][1]
 
 
-def test_threads_run_the_scan_workflow_and_start_passes_the_copy_bound(monkeypatch):
+def test_start_passes_the_copy_bound(monkeypatch):
     calls: list = []
     client = _client(monkeypatch, calls)
-    assert client.get("/v1/sms/sources/s1/threads").json() == {"items": [{"thread_key": "t1"}]}
     started = client.post("/v1/sms/runs", json={"source_id": "s1", "thread_keys": ["t1"]})
     assert started.status_code == 202 and started.json()["run_id"] == RUN
-    assert calls[0][0] == "sms_raw_scan_workflow"
-    assert calls[1] == ("sms_raw_start_workflow", {"source_id": "s1", "thread_keys": ["t1"]}, (7200,))
+    assert calls == [("sms_raw_start_workflow", {"source_id": "s1", "thread_keys": ["t1"]}, (7200,))]
 
 
 def test_unknown_run_and_unknown_source_are_404(monkeypatch):

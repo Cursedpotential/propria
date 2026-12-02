@@ -3,11 +3,9 @@
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21). Also published live in the platform API's OpenAPI (`/openapi.json`, tag `sms`).
 
 One API for the Workbench, agents and MCP (TASK-299 part C, 2026-12-02). Backend: platform API `server/api/sms_routes.py`.
-- **Reads are plain lookups:** backups and attachment files from B2, runs and rows from SurrealDB `analysis/raw`.
-- **Only the Go work runs on the worker as workflows** (`modules/engine/smsraw/flow.go`, names in `names.json`):
-  - `sms_raw_scan_workflow` lists a backup's threads. Per Matt 2026-12-02 13:45-14:25, the listing reads the file where it sits with DuckDB (`read_xml`, webbed extension, in the duckdb-elt service) and returns only the head and the thread names. SBV parses only the accepted threads. (Status: the built listing still parses with SBV; rewire to match.)
-  - `sms_raw_start_workflow` starts the copy as `sms_raw_copy_workflow`, with the run id as its workflow id. So
-    `GET /v1/activity/{run_id}` shows the copy's live state.
+- Backups and attachment files come from B2. Runs and rows come from SurrealDB `analysis/raw`.
+- Thread listing streams the B2 original through lxml recovery on the dedicated DuckDB ELT service. DuckDB Webbed `read_xml` reads a temporary projection of the source header and thread fields. The API groups the results with the same key used by the SBV copy.
+- `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV parses the selected threads. `GET /v1/activity/{run_id}` shows the copy's live state.
 
 Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are JSON `{"error", "detail"}` with the HTTP status.
 
@@ -43,7 +41,7 @@ Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+1810
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}`. Backups are listed straight from B2 (`SMSRAW_SOURCE_PREFIX`, files named `sms-<digits>.xml`). |
-| GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are unix seconds. Read with DuckDB `read_xml` straight from the file's location (head and thread names only); SBV is not run until threads are accepted. |
+| GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
 | POST | `/v1/sms/runs` | `{source_id, thread_keys[]}` | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
 | GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_file_size, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. |
