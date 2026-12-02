@@ -15,13 +15,14 @@ Date: 2026-12-02. Status: accepted (Matt, 2026-12-02 15:06-15:12). Supersedes th
 - 15:07: "ARE YOU PROPERLY USING SURREAL AS THE DOCUMENT STORE???" / "SO A CELL SHOULD BE A BUCKET HUH??" / "YES" (to: Container Studio defines the bucket at the moment a cell is created, so each cell gets one bucket automatically).
 - 15:10: "AS LONG AS ITS B2 BACKED AND NOT ALL LOCAL DISK"
 
-## Cell route rulings (15:41-15:43)
+## Cell route rulings (15:41-16:22)
 Context: the Cell route plan posted to Codex on Stele TASK-20 (reply 8f8c7667) did not match the Container Studio contracts in 7 places. Matt, 2026-12-02 EST:
 
 1. 15:41: "ITS NECVER BEEN THE ID   VERY SPECIFDICALKLY NPT THE FUCKING ID". Meaning: a cell's B2 folder is never the cell id. It is the stored home folder `<Label>__<ctr_id[:12]>`, read back via `where_it_is()`, never recomputed. The cell's Surreal bucket backend is `global://vault/propria-containers/<home_folder>`. The TASK-20 plan's `<cell_id>` prefix is wrong. Legacy id-named folders are the bug already listed in URGENT-TODO ("Container folders in B2 are named by ID").
 2. 15:43: "ADD DESCRIPTION". Create Cell keeps `description`; it becomes a field on the cell head.
 3. 15:43: "3 I GUESS THE PLAN??? IDK". Apply names saved occurrence ids; the route checks each stored source version equals what the screen showed and refuses on mismatch. No client-authored version pins.
 4-7. 15:43: "THE SEEM OK". Apply adds `request_key` and `expected_membership_revision`. The receipt adds `membership_revision`, `plan_digest`, `receipt_id` and a per-member bucket file pointer. One Apply runs adopt then place (a placement failure keeps the adoption; retry on the same `request_key`). Routes say "cell"; ids stay `ctr_...`.
+8. 16:22: "DONT FOR GET CELL DESCRIPTIONS" / "AND PACKAGE FOR THAT MATTER AT LEAST BUILD THE FIELD AND API AND WE WILL DESIGN HOW TO FILL IT Later". Cells and packages each get a `description` field, plus API support to set and read it. How the field gets filled is to be designed later.
 
 ## Effect
 The "no Surreal bucket" and "worker's B2 client" statements in the SMS raw-copy contract no longer hold. The bucket names and exact DDL are the design in `docs/planning/surreal-storage-design-20261202.md` and Stele TASK-20 / TASK-72; this ADR does not set them.
