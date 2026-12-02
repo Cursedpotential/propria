@@ -52,6 +52,9 @@ services:
       # The S3 backend reads these standard names: {{project.B2_KEY_ID}} / {{project.B2_APPLICATION_KEY}} (scoped salem-data key).
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set in Coolify env as {{project.B2_KEY_ID}}}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set in Coolify env as {{project.B2_APPLICATION_KEY}}}
+      # SMS raw copy puts each attachment into its cell bucket with `file.put(base64)` inside the HTTP SQL body, whose default limit
+      # is 1 MiB (an 800 KB-plus PDF fails with 413 "length limit exceeded"); 128 MiB. Claude Code · Sonnet 5.5 · 2026-12-02 (TASK-299/21).
+      SURREAL_HTTP_MAX_SQL_BODY_SIZE: "134217728"
       # What one call to array::windows / array::range / array::concat / string::join ... may allocate, as a power of
       # two: 24 = 16 MiB (SurrealDB's default is 20 = 1 MiB, its ceiling 28). Owner 2026-11-10 18:56: "16 then", and
       # still code safely: reads stay set-based; only one-off builds lean on it. (Claude Code · Fable 5.2)
