@@ -309,6 +309,18 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "SURREAL_ANALYSIS_DB",
+      "scope": "project",
+      "value": "main",
+      "description": "surreal-analysis database that holds everything ingested (analysis/main)"
+    },
+    {
+      "name": "SURREAL_ANALYSIS_NS",
+      "scope": "project",
+      "value": "analysis",
+      "description": "surreal-analysis namespace of the one analysis database"
+    },
+    {
       "name": "SURREAL_ANALYSIS_URL",
       "scope": "project",
       "value": "ws://100.91.190.107:8479/rpc",

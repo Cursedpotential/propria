@@ -1,4 +1,4 @@
-// Package rawcopy exposes SBV's raw copy to SurrealDB (analysis/raw).
+// Package rawcopy exposes SBV's raw copy to SurrealDB (the analysis database, analysis/main).
 // Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21).
 package rawcopy
 

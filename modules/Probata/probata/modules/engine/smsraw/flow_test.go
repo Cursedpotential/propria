@@ -5,9 +5,6 @@ package smsraw
 import (
 	"context"
 	"errors"
-	"io"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -26,7 +23,7 @@ func TestStartFlowAnswersThePreparedRun(t *testing.T) {
 		activity.RegisterOptions{Name: Names.PrepareActivity})
 	env.RegisterActivityWithOptions(func(context.Context, Prepared) error { return nil }, activity.RegisterOptions{Name: Names.CopyActivity})
 	env.RegisterWorkflowWithOptions(CopyFlow, workflow.RegisterOptions{Name: Names.CopyWorkflow})
-	env.ExecuteWorkflow(StartFlow, StartRequest{SourceID: "s", ThreadKeys: []string{"t"}}, 60)
+	env.ExecuteWorkflow(StartFlow, StartRequest{SourceID: "s", ThreadKeys: []string{"t"}, CellID: "ctr_0a"}, 60)
 	var out Started
 	if err := env.GetWorkflowResult(&out); err != nil || out.RunID != "run_0123456789ab" {
 		t.Fatalf("started = %+v, %v", out, err)
@@ -35,35 +32,14 @@ func TestStartFlowAnswersThePreparedRun(t *testing.T) {
 
 // TestNewKeepsOnlyTheSurrealHost: the shared websocket URL (ws://host:port/rpc) becomes the HTTP root.
 func TestNewKeepsOnlyTheSurrealHost(t *testing.T) {
-	svc, err := New(Config{Bucket: "b", Surreal: rawcopy.Target{URL: "ws://100.0.0.1:8479/rpc", User: "u", Pass: "p"}}, &fakeS3{})
+	svc, err := New(Config{Bucket: "b", Surreal: rawcopy.Target{URL: "ws://100.0.0.1:8479/rpc", Namespace: "n", Database: "d", User: "u", Pass: "p"}}, &fakeS3{})
 	if err != nil || svc.cfg.Surreal.URL != "http://100.0.0.1:8479" {
 		t.Fatalf("url = %q, %v", svc.cfg.Surreal.URL, err)
 	}
 }
 
-// TestAttachmentStorePutsIntoThePackageFolder: an attachment goes to <package folder>/attachments/<run_id>/<name> in the
-// bucket, and the answer (the row's stored_path) is that key.
-func TestAttachmentStorePutsIntoThePackageFolder(t *testing.T) {
-	store := &fakeS3{}
-	svc, _ := New(Config{Bucket: "b", Surreal: rawcopy.Target{URL: "http://h:1", User: "u", Pass: "p"}}, store)
-	local := filepath.Join(t.TempDir(), "x.jpg")
-	if err := os.WriteFile(local, []byte("img"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	key, err := svc.attachmentStore(context.Background(), "vault/c/ctr_1/pkg/attachments/run_0123456789ab/")(local, "3_x.jpg")
-	if err != nil || key != "vault/c/ctr_1/pkg/attachments/run_0123456789ab/3_x.jpg" || len(store.put) != 1 || store.put[0] != "b/"+key {
-		t.Fatalf("key = %q, put = %v, %v", key, store.put, err)
-	}
-}
-
-type fakeS3 struct{ put []string }
+type fakeS3 struct{}
 
 func (f *fakeS3) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
 	return nil, errors.New("not used")
-}
-
-func (f *fakeS3) PutObject(_ context.Context, in *s3.PutObjectInput, _ ...func(*s3.Options)) (*s3.PutObjectOutput, error) {
-	_, _ = io.Copy(io.Discard, in.Body)
-	f.put = append(f.put, *in.Bucket+"/"+*in.Key)
-	return &s3.PutObjectOutput{}, nil
 }

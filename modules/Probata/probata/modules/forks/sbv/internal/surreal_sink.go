@@ -6,7 +6,7 @@ package internal
 //
 // SBV's storage seam is the ImportSink interface (importer.go): an importer only ever hands records, rejections
 // and claims to a sink. engineSink writes them to SQLite; surrealSink writes the records of the SELECTED threads,
-// with SBV's own table names, column names and values, to SurrealDB database analysis/raw. The only thing added
+// with SBV's own table names, column names and values, to the SurrealDB analysis database (analysis/main; the target names it). The only thing added
 // to a raw row is its identifier, the record id (the row index), index being the row's position in the run.
 // Everything else about the run (source file, B2 address, selected threads, counts, backup metadata) goes in the
 // one `run` row. No dedup, no device, no holder, no conversation_key: normalization adds those later.
@@ -18,6 +18,7 @@ package internal
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -57,9 +58,10 @@ type SurrealRunOptions struct {
 	Threads    []string               // selected conversation keys
 	Own        []string               // the phone's own normalized lines, used only to compute the key
 	Extra      map[string]interface{} // more run-row fields
-	// StoreAttachment puts one extracted attachment file (local path) away under name (<index>_<name>) and returns where it went;
-	// the attachment row's stored_path is that answer. Nil = rows keep SBV's local stored path. Set by the caller, never serialized.
-	StoreAttachment func(local, name string) (string, error) `json:"-"`
+	// AttachmentBucket is the Surreal bucket (the cell's) each extracted attachment file is put into, at
+	// <AttachmentDir><index>_<name>; the attachment row's bucket_file is the pointer f"<bucket>:/<key>". Empty = no file is put.
+	AttachmentBucket string
+	AttachmentDir    string
 }
 
 // SurrealRunSummary is what the run row holds, returned to the caller.
@@ -118,6 +120,11 @@ func (w *surrealWriter) add(table string, row map[string]interface{}) error {
 	if err != nil {
 		return err
 	}
+	return w.addRaw(table, b)
+}
+
+// addRaw queues one row already rendered as a SurrealQL object.
+func (w *surrealWriter) addRaw(table string, b []byte) error {
 	w.counts[table]++
 	if w.bytes[table]+len(b) > surrealBatchBytes {
 		if err := w.flush(table); err != nil {
@@ -177,7 +184,8 @@ type surrealSink struct {
 	attIdx  int
 	refIdx  int
 	tstats  map[string]*threadStats
-	store   func(local, name string) (string, error)
+	bucket  string // the cell bucket attachment files are put into
+	dir     string // key prefix inside the bucket
 	artDir  string
 }
 
@@ -287,12 +295,12 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if rec.OccurredAt != nil {
 		occurredAt = rec.OccurredAt.Unix()
 	}
-	jsonText := func(v interface{}, empty bool) interface{} {
+	// participants, recipients and metadata go in as arrays and objects, not JSON text (Matt Q9).
+	native := func(v interface{}, empty bool) interface{} {
 		if empty {
 			return nil
 		}
-		b, _ := json.Marshal(v)
-		return string(b)
+		return v
 	}
 	rawSize := rec.RawSize
 	if rawSize == 0 {
@@ -301,9 +309,9 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if err := s.w.add(s.table("import_records"), map[string]interface{}{
 		"id": id, "seq": s.enc, "kind": kind, "format": s.format, "status": "accepted", "source_pos": rec.SourcePos,
 		"record_hash": h2, "record_hash_canon": canon, "occurred_at": occurredAt,
-		"participants": jsonText(rec.Participants, len(rec.Participants) == 0), "sender": rec.Sender,
-		"recipients": jsonText(rec.Recipients, len(rec.Recipients) == 0), "content": rec.Content,
-		"metadata": jsonText(rec.Metadata, len(rec.Metadata) == 0), "legacy_row_id": s.idx, "raw_size": rawSize,
+		"participants": native(rec.Participants, len(rec.Participants) == 0), "sender": rec.Sender,
+		"recipients": native(rec.Recipients, len(rec.Recipients) == 0), "content": rec.Content,
+		"metadata": native(rec.Metadata, len(rec.Metadata) == 0), "legacy_row_id": s.idx, "raw_size": rawSize,
 	}); err != nil {
 		return err
 	}
@@ -325,7 +333,8 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			"conversion_status": a.ConversionStatus, "derived_path": derived, "derived_hash": a.DerivedHash,
 			"derived_mime_type": a.DerivedMIME, "derived_byte_count": a.DerivedByteCount, "conversion_error": a.ConversionError,
 		}
-		if err := s.putAttachment(s.attIdx, a, stored, row); err != nil {
+		row["stored_path"] = stored
+		if err := s.putAttachment(s.attIdx, a, row); err != nil {
 			return err
 		}
 	}
@@ -345,24 +354,34 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-// putAttachment stores the attachment file through the run's StoreAttachment (B2, in the source's package folder) and inserts
-// the attachment row with stored_path as where the file went.
-func (s *surrealSink) putAttachment(idx int, a AttachmentArtifact, stored string, row map[string]interface{}) error {
+// putAttachment has SurrealDB put the attachment file into the cell's bucket (a plain `.put` over the same HTTP SQL call) and
+// inserts the attachment row with bucket_file, the file pointer, beside SBV's own fields.
+func (s *surrealSink) putAttachment(idx int, a AttachmentArtifact, row map[string]interface{}) error {
 	row["id"] = idx
-	if s.store == nil {
-		row["stored_path"] = stored
-		return s.w.add(s.table("import_attachments"), row)
+	b, err := json.Marshal(row)
+	if err != nil {
+		return err
+	}
+	if s.bucket == "" {
+		return s.w.addRaw(s.table("import_attachments"), b)
 	}
 	name := unsafeName.ReplaceAllString(filepath.Base(a.OriginalName), "_")
 	if name == "" || name == "_" {
 		name = "attachment"
 	}
-	where, err := s.store(a.StoredPath, fmt.Sprintf("%d_%s", idx, name))
-	if err != nil {
-		return fmt.Errorf("store attachment %q: %w", a.OriginalName, err)
+	key := fmt.Sprintf("%s%d_%s", s.dir, idx, name)
+	if strings.ContainsAny(s.bucket+key, `"\`) {
+		return fmt.Errorf("attachment key %q cannot be written as a file pointer", key)
 	}
-	row["stored_path"] = where
-	return s.w.add(s.table("import_attachments"), row)
+	data, err := os.ReadFile(a.StoredPath)
+	if err != nil {
+		return fmt.Errorf("read attachment %q: %w", a.OriginalName, err)
+	}
+	ptr := fmt.Sprintf(`f"%s:/%s"`, s.bucket, key)
+	if err := s.w.exec(ptr + `.put(encoding::base64::decode("` + base64.StdEncoding.EncodeToString(data) + `"));`); err != nil {
+		return fmt.Errorf("put attachment %q: %w", a.OriginalName, err)
+	}
+	return s.w.addRaw(s.table("import_attachments"), append(b[:len(b)-1], []byte(`,"bucket_file":`+ptr+`}`)...))
 }
 
 // Rejections belong to no thread, so a thread copy leaves them out; they only advance the encounter count.
@@ -395,7 +414,7 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	}
 	sink := &surrealSink{w: w, runID: opts.RunID, format: imp.Format(), artDir: artDir, threads: threads, own: opts.Own, tstats: map[string]*threadStats{}}
 
-	sink.store = opts.StoreAttachment
+	sink.bucket, sink.dir = opts.AttachmentBucket, opts.AttachmentDir
 	started := time.Now().UTC()
 	// The run row exists before the first record, so a reader can see a run in progress.
 	first := mustJSON(map[string]interface{}{"id": opts.RunID, "run_id": opts.RunID, "status": "running",

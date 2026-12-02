@@ -3,7 +3,7 @@
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21). Also published live in the platform API's OpenAPI (`/openapi.json`, tag `sms`).
 
 One API for the Workbench, agents and MCP (TASK-299 part C, 2026-12-02). Backend: platform API `server/api/sms_routes.py`.
-- Backups and attachment files come from B2. Runs and rows come from SurrealDB `analysis/raw`.
+- Backups come from B2. Runs, rows and attachment files come from SurrealDB `analysis/main` (the one analysis database; its namespace and database are the shared variables `SURREAL_ANALYSIS_NS` and `SURREAL_ANALYSIS_DB`). Each attachment file is in the cell's bucket.
 - Thread listing streams the B2 original through lxml recovery on the dedicated DuckDB ELT service. DuckDB Webbed `read_xml` reads a temporary projection of the source header and thread fields. The API groups the results with the same key used by the SBV copy.
 - `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV parses the selected threads. `GET /v1/activity/{run_id}` shows the copy's live state.
 
@@ -11,22 +11,24 @@ Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are 
 
 ## What a run is
 
-A run copies the chosen threads of one backup into **new tables in SurrealDB `analysis/raw`**, in SBV's own table shapes, with
-nothing added to the rows. Table = run:
+A run copies the chosen threads of one backup into **new tables in SurrealDB `analysis/main`**, in SBV's own table shapes, with
+nothing added to the rows. Nothing requires a device or sender; raw goes in as SBV reads it. `metadata`, `participants` and `recipients` of `<run_id>_import_records` are objects and arrays, not JSON text. Table = run:
 
 | Table | Holds | Row id |
 |---|---|---|
 | `<run_id>` | SBV `messages` rows (SMS, MMS) | the row index 1, 2, 3, ... |
 | `<run_id>_import_records` | SBV `import_records` rows; `seq` is the element order in the file | the same index as the message row |
-| `<run_id>_import_attachments` | SBV `import_attachments` rows; `record_seq` joins to `import_records.seq`; `stored_path` is the file's B2 key | attachment index |
+| `<run_id>_import_attachments` | SBV `import_attachments` rows; `record_seq` joins to `import_records.seq`; `bucket_file` is the file pointer `f"<ctr_id>:/<key>"` into the cell's bucket | attachment index |
 | `<run_id>_import_attachment_references` | SBV `import_attachment_references` rows | reference index |
 | `run` | one row per run | `run_id` |
 
-> Superseded 2026-12-02 15:06-15:12 (Matt): attachments go through SurrealDB's B2-backed cell bucket, not a worker B2 client. See [ADR cells are Surreal buckets](../../../../../docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md). The paragraph below is the pre-ruling wording until the build changes.
-
-Attachment files live in B2 beside the source file, at `<package folder>/attachments/<run_id>/<index>_<name>`. The copy puts
-each one there with the worker's B2 client, and the attachment row's `stored_path` holds that key. Surreal never holds the
-bytes. There are no public or presigned links and no Surreal bucket (Matt 2026-12-02 13:09: "Simplest fucking route." / "Move the fucking file."); the platform API streams the file from B2.
+Attachment files go into the **cell's Surreal bucket** (the bucket is named by the cell id `ctr_...`, backed by B2; ADR
+[cells are Surreal buckets](../../../../../docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md)). The copy puts each one with
+`f"<ctr_id>:/<package folder>/attachments/<run_id>/<index>_<name>".put(<bytes>)` over the same HTTP SQL call as the rows, and the
+attachment row's `bucket_file` holds that pointer. `<package folder>` is the folder name the source file sits in. The worker has no B2 write
+path for attachments. The platform API reads a file back through the pointer (`file::get`, `file::head`). There are no public or
+presigned links. The bytes travel in the SQL body, so surreal-analysis needs `SURREAL_HTTP_MAX_SQL_BODY_SIZE` large enough for the biggest
+attachment as base64.
 Tables are retained and never overwritten.
 
 Rulings (Matt 2026-12-02, 09:37-10:15 and 13:42-13:43):
@@ -42,12 +44,12 @@ Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+1810
 |---|---|---|---|
 | GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}`. Backups are listed straight from B2 (`SMSRAW_SOURCE_PREFIX`, files named `sms-<digits>.xml`). |
 | GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
-| POST | `/v1/sms/runs` | `{source_id, thread_keys[]}` | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
+| POST | `/v1/sms/runs` | `{source_id, thread_keys[], cell_id}` (`cell_id` = the cell, `ctr_...`, whose bucket receives the attachments) | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
-| GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_file_size, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. |
+| GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. |
 | GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=0&limit=200` (limit 1 to 1000) | `{items:[{idx, ...SBV messages fields}], next_cursor}`; `next_cursor` is null on the last page. |
-| GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the file's B2 key. To open a file, use the content route below. |
-| GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, streamed from B2 by the platform API over the tailnet, with its MIME type. |
+| GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the row's `bucket_file` pointer. To open a file, use the content route below. |
+| GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, read from the cell bucket through the row's `bucket_file` pointer, with its MIME type. |
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
 
 ## Errors

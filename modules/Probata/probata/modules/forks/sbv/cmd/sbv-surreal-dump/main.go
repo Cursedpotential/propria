@@ -1,9 +1,9 @@
-// sbv-surreal-dump copies the selected threads of one source file into SurrealDB analysis/raw (SBV's own table
+// sbv-surreal-dump copies the selected threads of one source file into the SurrealDB analysis database (SBV's own table
 // shapes, record id <run_id>.<index>) and writes one run row. Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (TASK-21).
 //
 //	sbv-surreal-dump -file F -b2 ADDR -threads +1810...,... -own +1810... [-run ID]
 //
-// Surreal target and credentials come from SURREAL_URL, SURREAL_USER, SURREAL_PASS (http://host:port).
+// Surreal target and credentials come from SURREAL_URL (http://host:port), SURREAL_NS, SURREAL_DB, SURREAL_USER, SURREAL_PASS.
 package main
 
 import (
@@ -58,7 +58,7 @@ func main() {
 		return out
 	}
 	sum, err := internal.RunImportToSurreal(f, internal.SurrealTarget{
-		URL: os.Getenv("SURREAL_URL"), Namespace: "analysis", Database: "raw",
+		URL: os.Getenv("SURREAL_URL"), Namespace: os.Getenv("SURREAL_NS"), Database: os.Getenv("SURREAL_DB"),
 		User: os.Getenv("SURREAL_USER"), Pass: os.Getenv("SURREAL_PASS"),
 	}, internal.SurrealRunOptions{
 		RunID: id, Filename: filepath.Base(*file), B2Address: *b2, FileSize: st.Size(), SourceHead: string(head),

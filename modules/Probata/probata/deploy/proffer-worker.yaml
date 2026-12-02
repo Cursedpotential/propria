@@ -287,9 +287,12 @@ services:
       B2_KEY_ID: ${B2_KEY_ID:?set}
       B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:?set}
       # SMS raw copy activity (Stele TASK-21; Claude Code · Sonnet 5.5 · 2026-12-02): copies chosen SMS threads into new tables
-      # of analysis/raw on surreal-analysis. The B2 store is the b2 entry of OBJECT_STORES_JSON above. In Coolify the first
-      # four are the project shared variables of the same names ({{project.SURREAL_ANALYSIS_URL}}, _USER, _PASSWORD, SOURCE_BUCKET).
+      # of the analysis database on surreal-analysis (analysis/main) and puts each attachment into the cell's Surreal bucket. The B2
+      # store is the b2 entry of OBJECT_STORES_JSON above and only reads the backup. In Coolify these are the project shared variables
+      # of the same names ({{project.SURREAL_ANALYSIS_URL}}, _NS, _DB, _USER, _PASSWORD, SOURCE_BUCKET).
       SMSRAW_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
+      SMSRAW_SURREAL_NS: ${SURREAL_ANALYSIS_NS:?set}
+      SMSRAW_SURREAL_DB: ${SURREAL_ANALYSIS_DB:?set}
       SMSRAW_SURREAL_USER: ${SURREAL_ANALYSIS_USER:?set}
       SMSRAW_SURREAL_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
       SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}

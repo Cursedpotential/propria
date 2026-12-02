@@ -47,6 +47,7 @@ var Names = func() NameSet {
 type StartRequest struct {
 	SourceID   string   `json:"source_id"`
 	ThreadKeys []string `json:"thread_keys"`
+	CellID     string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
 }
 
 // Activities are the Temporal Activities over one Service.
@@ -61,7 +62,7 @@ func wrap(err error) error {
 
 // Prepare mints the run and its copy options.
 func (a Activities) Prepare(ctx context.Context, r StartRequest) (*Prepared, error) {
-	p, err := a.Svc.Prepare(ctx, r.SourceID, r.ThreadKeys)
+	p, err := a.Svc.Prepare(ctx, r.SourceID, r.ThreadKeys, r.CellID)
 	return p, wrap(err)
 }
 
