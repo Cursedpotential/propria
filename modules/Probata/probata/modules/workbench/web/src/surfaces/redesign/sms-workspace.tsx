@@ -5,7 +5,8 @@ import {
   smsAttachmentPath, smsDate, smsMessageDisplay, smsParticipants, smsRunCounts, smsRunRequest,
   type CursorPage, type PlatformError, type SmsAttachment, type SmsRunView, type SmsSource, type SmsThread,
 } from "@/lib/platform-workbench-api";
-import { Details, Failure, PreviewPage, displayDate, focus, pane, row, secondary } from "./preview-ui";
+import { countLabel, displayDate } from "./preview-format";
+import { Details, Failure, PreviewPage, focus, pane, row, secondary } from "./preview-ui";
 
 export type SmsWorkspaceData = {
   sources: CursorPage<SmsSource>;
@@ -58,7 +59,7 @@ export function SmsWorkspace({ data }: { data?: SmsWorkspaceData }) {
           {data?.sources.next_cursor && <p className={`mt-3 ${secondary}`}>More backups are available when connected.</p>}
           {source && (
             <>
-              <p className="mt-3 text-sm">{source.message_count?.toLocaleString() ?? "Unknown number of"} messages</p>
+              <p className="mt-3 text-sm">{countLabel(source.message_count ?? undefined, "message", "Unknown number of")}</p>
               <p className={secondary}>Backup date {displayDate(source.backup_date)}</p>
               <Details value={source} />
             </>
@@ -111,7 +112,7 @@ export function SmsWorkspace({ data }: { data?: SmsWorkspaceData }) {
             })}
           </ul>
           {threadPage?.next_cursor && <p className={`border-t p-4 ${secondary}`}>More threads are available when connected.</p>}
-          {request && <div className="border-t px-4 pb-3"><Details value={request} /></div>}
+          {request && <div className="border-t px-4 pb-3"><Details label="Selection details" value={request} /></div>}
         </section>
       </div>
       {selectedRun && <SmsRunPanel view={selectedRun} />}
@@ -142,7 +143,7 @@ function SmsRunPanel({ view }: { view: SmsRunView }) {
         <h2 className="text-lg font-semibold">Run preview</h2>
         <p className="break-all font-mono text-sm">{run.run_id}</p>
         <p className={`mt-2 ${secondary}`}>
-          {counts.messages?.toLocaleString() ?? unknownCount} messages · {counts.attachments?.toLocaleString() ?? unknownCount} attachments
+          {countLabel(counts.messages, "message", unknownCount)} · {countLabel(counts.attachments, "attachment", unknownCount)}
         </p>
         <Details value={run} />
       </header>

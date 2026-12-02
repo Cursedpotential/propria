@@ -34,22 +34,18 @@ export function Failure({ title, error }: { title: string; error: PlatformError 
   );
 }
 
-export function Details({ value, children }: { value?: unknown; children?: ReactNode }) {
+export function Details({ value, children, label = "Details" }: {
+  value?: unknown;
+  children?: ReactNode;
+  label?: string;
+}) {
   return (
     <details className="mt-2 text-sm text-pw-text-secondary">
-      <summary className={`w-fit cursor-pointer ${focus}`}>Details</summary>
+      <summary className={`w-fit cursor-pointer ${focus}`}>{label}</summary>
       {children}
       {value !== undefined && (
         <pre className="mt-2 whitespace-pre-wrap break-all text-xs">{JSON.stringify(value, null, 2)}</pre>
       )}
     </details>
   );
-}
-
-const dateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
-
-export function displayDate(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === "" || value === 0 || value === "0") return "Unknown";
-  const date = new Date(typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : dateTime.format(date);
 }

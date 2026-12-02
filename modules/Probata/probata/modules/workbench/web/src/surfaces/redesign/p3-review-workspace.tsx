@@ -6,7 +6,8 @@ import {
   reviewDecisionRequest,
   type CursorPage, type PlatformError, type ReviewCandidate, type ReviewCandidateSummary,
 } from "@/lib/platform-workbench-api";
-import { Details, Failure, PreviewPage, displayDate, focus, pane, secondary } from "./preview-ui";
+import { displayDate } from "./preview-format";
+import { Details, Failure, PreviewPage, focus, pane, secondary } from "./preview-ui";
 
 export type P3ReviewData = {
   queue: CursorPage<ReviewCandidateSummary>;
@@ -79,7 +80,7 @@ function ReviewCandidatePanel({ candidate }: { candidate: ReviewCandidate }) {
             <Button type="button" variant="outline" onClick={() => setDraft(null)}>Discard draft</Button>
             <Button type="button" disabled aria-describedby={id + "-offline"}>Submit edit</Button>
           </div>
-          {edited && <Details value={edited} />}
+          {edited && <Details label="Draft details" value={edited} />}
         </div>
         <Details value={{ id: candidate.id, status: candidate.status, extraction_run_id: candidate.extraction_run_id, payload: candidate.payload }} />
       </section>

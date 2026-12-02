@@ -3,6 +3,7 @@ import { ChevronRight, File, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { countLabel } from "./preview-format";
 import { Details, PreviewPage, focus, pane, secondary } from "./preview-ui";
 
 type SourceFile = {
@@ -145,7 +146,7 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
 
   const memberList = (group: SourceFile[]) => (
     <ul className="space-y-1 text-sm">
-      {group.map((file) => <li className="break-all" key={file.occurrence}>{sourceKey(file).slice(1)}</li>)}
+      {group.map((file) => <li className="break-words" key={file.occurrence}>{sourceKey(file).slice(1)}</li>)}
     </ul>
   );
 
@@ -168,7 +169,7 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
               </select>
             </label>
           </div>
-          <p role="status" className={`mb-2 ${secondary}`}>{picked.size} manual picks</p>
+          <p role="status" className={`mb-2 ${secondary}`}>{countLabel(picked.size, "manual pick")}</p>
           {!!picked.size && <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setPicked(new Set())}>Clear manual picks</Button>}
           <ul className="space-y-1">
             {tree.map((node) => <SourceBranch key={node.path} node={node} current={current?.path} picked={picked} onOpen={setCurrent} onPick={pick} />)}
@@ -178,7 +179,7 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
           <ul className="space-y-1">
             {data?.candidates.map((item) => (
               <li key={item.boundary}>
-                <Button type="button" variant="outline" size="sm" aria-pressed={item === candidate}
+                <Button type="button" variant={item === candidate ? "secondary" : "outline"} size="sm" aria-pressed={item === candidate}
                   onClick={() => {
                     setCandidate(item === candidate ? undefined : item);
                     setBoundary(item === candidate ? "" : item.boundary);
@@ -209,7 +210,8 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
             <h2 className="font-semibold">Package membership</h2>
             {candidate && (
               <>
-                <p className="mt-2 break-all text-sm">{candidate.name} · {boundary.slice(1)}</p>
+                <p className="mt-2 text-sm font-medium">{candidate.name}</p>
+                <p className={`break-words ${secondary}`}>{boundary.slice(1)}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" disabled={!parentBoundary.includes("/")}
                     onClick={() => setBoundary(parentBoundary)}>Use parent folder</Button>
@@ -226,7 +228,7 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
                 </div>
               </>
             )}
-            <h3 className="mb-1 mt-3 text-sm font-medium">{members.length} files in proposed Package</h3>
+            <h3 className="mb-1 mt-3 text-sm font-medium">{countLabel(members.length, "file")} in proposed Package</h3>
             {memberList(members)}
           </section>
 
