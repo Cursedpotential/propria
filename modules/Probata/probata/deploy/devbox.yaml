@@ -81,6 +81,11 @@ services:
       OPENLIST_URL: ${OPENLIST_URL:-http://openlist:5244}      # service DNS on the probata network
       OPENLIST_USER: ${OPENLIST_USER:-admin}
       OPENLIST_PASS: ${OPENLIST_PASS:-}                        # set in Coolify env; empty = no mount
+      # B2 for the SMS thread-list timing and repair tests run on the devbox (Stele TASK-299). In Coolify these are {{project.X}} references.
+      B2_S3_ENDPOINT: ${B2_S3_ENDPOINT:-}
+      B2_REGION: ${B2_REGION:-}
+      B2_KEY_ID: ${B2_KEY_ID:-}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:-}
       KASM_SVC_AUDIO: "0"
       KASM_SVC_UPLOADS: "1"
       KASM_SVC_DOWNLOADS: "1"
