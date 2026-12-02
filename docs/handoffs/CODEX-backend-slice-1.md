@@ -71,6 +71,14 @@ These belong to the Apply path. Build on them. Run `git diff` before you touch t
 
 **The B2 reader is httpfs** (path style, about 110 MB/s). In a test, `webbed` `read_xml` read the raw Boost backup with no repair and counted 9,263, which matches SBV. Check whether `sms-20251102230302.xml` reads the same way, and repair only if it fails.
 
+**Re-copy, right before you deploy.** Cells and platform data were copied into `analysis/main` at 17:10 (commit c2e973b81), and the config now points there (`CS_DB_*`, `SURREAL_CASE_*`, `PLATFORM_STORE` = analysis/main). The live services kept writing to the old databases until the deploy, so before deploying:
+- Stop the worker.
+- Empty each target table in `analysis/main`, then re-copy it from `container_studio/workspace` (all 17 tables) and from `propria/platform` (context_record, intermediate_*, agent_chat_session, package_chunk_plan, schema_*, context_*). An `INSERT` fails on an existing id, which is why each table is emptied first.
+- Check that the row counts match.
+- Use the same `surreal export --only --tables … --records true --database-definition false | surreal import` method.
+
+The server code that still hardcodes `propria/platform` (design §8 list) moves to the shared variables in this slice too.
+
 **Then deploy** the platform API and the worker from main, and verify both live.
 
 ## Live run, after a verified deploy
