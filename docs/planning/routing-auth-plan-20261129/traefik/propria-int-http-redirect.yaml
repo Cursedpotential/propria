@@ -1,0 +1,14 @@
+# int. names: plain http redirects (permanent) to https. Owner typed http:// and got 404 (2026-12-02).
+# Byline: Claude Sonnet 5.5, 2026-12-02. One router on the http entrypoint for any *.int.mitechconsult.com host.
+http:
+  middlewares:
+    int-redirect-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  routers:
+    propria-int-http-redirect:
+      rule: 'HostRegexp(`^[^.]+\.int\.mitechconsult\.com$`)'
+      entryPoints: ["http"]
+      middlewares: ["tailnet-only@file", "int-redirect-https"]
+      service: noop@internal
