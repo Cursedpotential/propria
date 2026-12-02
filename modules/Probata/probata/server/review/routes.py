@@ -258,6 +258,76 @@ def analysis_publication_retry(decision_id: str) -> dict[str, str]:
     return {"method": "POST", "path": f"{PREFIX}/decisions/{decision_id}/send"}
 
 
+
+async def _sms_device_holder(proposal: dict[str, Any]) -> dict[str, Any] | None:
+    """Suggest a holder only when every retained device-side line identifies the same confirmed person."""
+    from app.repo.analysis_store import open_store, plain, store_settings
+    from app.types.analysis_timeline import TimelineError
+
+    sms = proposal.get("sms") or {}
+    raw_lines = sms.get("own_lines")
+    if raw_lines is None:  # Older proposals can carry only the single-line field.
+        raw_lines = [sms["own_line"]] if sms.get("own_line") else []
+    if not isinstance(raw_lines, list) or not raw_lines or any(
+        not isinstance(line, str) or not line.strip() for line in raw_lines
+    ):
+        return None
+    lines = list(dict.fromkeys(line.strip() for line in raw_lines))
+    raw_date = next((field.get("value") for field in proposal.get("fields", [])
+                     if field.get("field") == "file_created_at"), None)
+    backup_at = ""
+    if isinstance(raw_date, str):
+        try:
+            moment = datetime.fromisoformat(raw_date)
+        except ValueError:
+            pass
+        else:
+            if moment.tzinfo is not None:
+                backup_at = moment.isoformat()
+    try:
+        target = store_settings()
+        if (target.namespace, target.database) != ("analysis", "main"):
+            raise HTTPException(503, "The identity projection must be read from analysis/main")
+        async with open_store() as registry:
+            result = plain(await registry.query(
+                """
+                RETURN $lines.map(|$line| {
+                    LET $identifier = fn::sbr_identifier($line);
+                    RETURN SELECT out AS person_id, out.name AS name FROM identifies
+                    WHERE in = $identifier AND record::tb(out) = 'person' AND state = 'confirmed'
+                        AND (source_status = NONE OR source_status = 'confirmed')
+                        AND (valid_from = NONE OR ($backup_at != '' AND valid_from <= type::datetime($backup_at)))
+                        AND (valid_to = NONE OR ($backup_at != '' AND valid_to >= type::datetime($backup_at)));
+                });
+                """,
+                {"lines": lines, "backup_at": backup_at},
+            ))
+    except TimelineError as exc:
+        log.warning("Device holder registry lookup unavailable (%s)", exc.status)
+        raise HTTPException(503, "The device holder registry lookup is unavailable") from None
+
+    # The Analysis SDK wraps the single RETURN statement in an outer list.
+    if not isinstance(result, list) or len(result) != 1 or not isinstance(result[0], list):
+        raise HTTPException(502, "Invalid response from the device holder registry")
+    groups = result[0]
+    if len(groups) != len(lines) or any(not isinstance(group, list) for group in groups):
+        raise HTTPException(502, "Invalid response from the device holder registry")
+    holder: dict[str, str] | None = None
+    for group in groups:
+        people = {}
+        for row in group:
+            if not isinstance(row, dict) or not isinstance(row.get("person_id"), str):
+                raise HTTPException(502, "Invalid person in the device holder registry")
+            people[row["person_id"]] = row.get("name")
+        if len(people) != 1:
+            return None
+        person_id, name = next(iter(people.items()))
+        if not isinstance(name, str) or not name.strip() or (holder and holder["person_id"] != person_id):
+            return None
+        holder = {"person_id": person_id, "name": name.strip()}
+    return {**holder, "matched_lines": len(lines)} if holder else None
+
+
 def register_review_routes(
     app: FastAPI,
     *,
@@ -454,6 +524,32 @@ def register_review_routes(
         if stored is None:
             raise HTTPException(404, f"No stored review decision {decision_id}")
         return lookup_view(stored)
+
+    @app.get(PREFIX + "/runs/{workflow_id}/files/{file_key}/device-holder", tags=["review"])
+    async def device_holder(
+        workflow_id: str, file_key: str, request: Request, revision: int = Query(ge=0),
+    ) -> dict[str, Any]:
+        """Read a registry suggestion for the owner's exact pending SMS metadata review."""
+        _check_workflow_id(workflow_id)
+        subject = str(getattr(request.state, "subject_uid", "") or "")
+        principal = str(getattr(request.state, "principal", "") or "")
+        if not subject or not _owner_check()(subject, principal):
+            raise HTTPException(403, "The device holder suggestion needs the owner session")
+        try:
+            run = await temporal().pending(workflow_id)
+        except SendError as exc:
+            raise HTTPException(SEND_STATUS.get(exc.kind, 503), exc.message) from None
+        pending = run.pending or {}
+        if pending.get("workflow_id") != workflow_id:
+            raise HTTPException(409, "The file is no longer waiting on this metadata review")
+        for review in pending.get("reviews") or []:
+            if (review.get("file_key"), review.get("pause"), review.get("revision")) != (file_key, "P1", revision):
+                continue
+            proposal = review.get("proposal") or {}
+            if proposal.get("file_key") != file_key or proposal.get("revision") != revision:
+                break
+            return {"suggestion": await _sms_device_holder(proposal)}
+        raise HTTPException(409, "The file is no longer waiting on this metadata review")
 
     @app.get(PREFIX + "/pending", tags=["review"])
     async def pending(

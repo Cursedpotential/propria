@@ -8,7 +8,7 @@ import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { newRequestKey, packageProcessParam } from "@/lib/intake-client";
 import {
-  METADATA_FIELDS, ReviewError, decisionInResponse, readPendingReviews, readReviewDecision,
+  METADATA_FIELDS, ReviewError, decisionInResponse, readDeviceHolderSuggestion, readPendingReviews, readReviewDecision,
   retryStoredDecision, sendMetadataDecision, type DecisionView, type JsonValue, type MetadataCorrection,
   type MetadataDecisionBody, type MetadataField, type ProposedField, type Relevance, type SMSMetadata,
 } from "@/lib/review-client";
@@ -19,7 +19,7 @@ import { deciderName, formatReviewWait, plainStage, readableTime } from "./revie
 import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
-interface CorrectionDraft { text: string; rawId: string }
+interface CorrectionDraft { text: string; rawId: string; note?: string }
 interface MetadataDraft {
   file: PackageReviewFile; revision: number; approved: MetadataField[];
   corrections: Record<string, CorrectionDraft>; relevance: Relevance;
@@ -163,7 +163,7 @@ function decisionBody(draft: MetadataDraft, requestKey: string): MetadataDecisio
     if (name === "source_type" && !["messaging", "ai_chat", "document", "media", "other"].includes(String(value))) throw new Error("Choose a source type.");
     if (name === "source_party" && !["first", "second", "third", "unresolved"].includes(String(value))) throw new Error("Choose a source party.");
     if (name === "source_party" && value === "unresolved" && !edit.rawId.trim()) throw new Error("An unresolved source party requires its raw identifier.");
-    corrections.push({ field: name as MetadataField, value, ...(target ? { target } : {}), ...(name === "source_party" && value === "unresolved" ? { raw_id: edit.rawId } : {}) });
+    corrections.push({ field: name as MetadataField, value, ...(target ? { target } : {}), ...(name === "source_party" && value === "unresolved" ? { raw_id: edit.rawId } : {}), ...(edit.note ? { note: edit.note } : {}) });
   }
   if (proposal.sms) {
     for (const name of provenanceFields) {
@@ -335,11 +335,20 @@ export function MetadataDecision({
   const problem = review.membership.error ?? review.pending.error;
   const incomplete = review.pending.data?.truncated || review.unresolvedRuns.length > 0;
   const current = file?.review;
+  const holderQuery = useQuery({
+    queryKey: ["review", "device-holder", file?.workflowId, file?.fileKey, current?.revision],
+    queryFn: ({ signal }) => readDeviceHolderSuggestion(file!.workflowId, file!.fileKey, current!.revision, signal),
+    enabled: expanded && !!file && current?.pause === "P1" && !!current?.proposal?.sms &&
+      current.proposal.fields.some(field => field.field === "device_holder" && field.value === null),
+    retry: false,
+  });
   const stale = !!draft && (!current || current.pause !== "P1" || current.revision !== draft.revision || draft.file.workflowId !== file.workflowId);
   const applied = draft?.decision?.delivery_state === "applied" && draft.decision.revision === draft.revision;
   const finalRejection = draft?.decision?.delivery_state === "rejected";
   const restoring = !!receiptId && (resumed.isPending || resumed.isError);
   const editingLocked = proposalRefreshing || send.isPending || !!draft?.attempt || !!draft?.decision || restoring || stale || !current?.proposal;
+  const holder = stale ? null : holderQuery.data?.suggestion;
+  const holderDraft = draft?.corrections[correctionKey("device_holder")];
   const ids = file ? [...(file.member?.decisions ?? []), ...(draft?.decision ? [draft.decision.decision_id] : []), ...(draft?.conflictingDecision ? [draft.conflictingDecision.decision_id] : []), ...(receiptId ? [receiptId] : [])] : [];
   let validation = "";
   if (draft && !draft.attempt && !draft.decision && !stale) try { decisionBody(draft, "validate-only"); } catch (error) { validation = error instanceof Error ? error.message : String(error); }
@@ -376,7 +385,18 @@ export function MetadataDecision({
               {summaryFields.map(field => <div key={field.field}>
                 <dt className="font-medium">{proposal.sms && field.field === "file_created_at" ? "Backup created" : fieldLabel(field.field)}</dt>
                 <dd className="space-y-2 break-words">
-                  <p>{displayMetadataValue(field.value)}</p>
+                  {field.field === "device_holder" && holder ? <>
+                    <p>{holderDraft?.note && holderDraft.text === holder.name ? "Confirmed holder" : "Suggested holder"} <strong>{holder.name}</strong></p>
+                    <p className="text-pw-text-muted">Matched {holder.matched_lines} device-side {holder.matched_lines === 1 ? "number" : "numbers"} in the registry.</p>
+                    {!holderDraft && <Button type="button" variant="outline" size="sm" disabled={editingLocked}
+                      onClick={() => changeDraft(file, value => ({
+                        ...value, corrections: { ...value.corrections, [correctionKey("device_holder")]: {
+                          text: holder.name, rawId: "", note: `Confirmed registry match (${holder.person_id}) from ${holder.matched_lines} device-side numbers.`,
+                        } }, approved: value.approved.filter(name => name !== "device_holder"), error: undefined,
+                      }))}>Confirm holder</Button>}
+                  </> : <p>{displayMetadataValue(field.value)}</p>}
+                  {field.field === "device_holder" && holderQuery.isFetching && <p role="status">Checking the registry…</p>}
+                  {field.field === "device_holder" && holderQuery.isError && <p role="status">Registry lookup unavailable. You can enter the holder.</p>}
                   {proposal.sms && provenanceFields.includes(field.field) && <>
                     {canApprove(field) && <ReviewSelection
                       label={`Confirm ${fieldLabel(field.field).toLowerCase()}`}
