@@ -215,6 +215,17 @@ func run() error {
 	if routes, err = mountConversationExtractionRoutes(routes, conversationRoutes); err != nil {
 		return err
 	}
+	// SMS raw copy: list backups and threads, copy chosen threads to new analysis/raw tables, read a run.
+	// Byline: Claude Code · Sonnet 5.5 · 2026-12-02
+	smsRoutes, err := smsRawHandler()
+	if err != nil {
+		return err
+	}
+	if smsRoutes != nil {
+		if routes, err = mountSMSRawRoutes(routes, smsRoutes); err != nil {
+			return err
+		}
+	}
 	// Source-pinned atomic tool actions share this Temporal client and queue.
 	// Inputs: existing service token and actor-bound action routes. Output: mounted API.
 	// Effects: route registration only; choose for operator-started tool actions.

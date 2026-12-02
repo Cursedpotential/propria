@@ -416,6 +416,13 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 		sink.bucket = true
 	}
 	started := time.Now().UTC()
+	// The run row exists before the first record, so a reader can see a run in progress.
+	first := mustJSON(map[string]interface{}{"id": opts.RunID, "run_id": opts.RunID, "status": "running",
+		"source_file_name": opts.Filename, "source_b2_address": opts.B2Address, "source_file_size": opts.FileSize,
+		"selected_threads": opts.Threads, "format": imp.Format()})
+	if err := w.exec("LET $r = " + string(first) + "; UPSERT type::record('run', $r.id) MERGE object::extend($r, {created_at: time::now()});"); err != nil {
+		return nil, fmt.Errorf("write run row: %w", err)
+	}
 	runErr := imp.Run(sink, br)
 	if runErr == nil {
 		runErr = w.flushAll()
@@ -446,11 +453,13 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 	for k, v := range opts.Extra {
 		run[k] = v
 	}
+	run["status"] = "completed"
 	if runErr != nil {
+		run["status"] = "failed"
 		run["error"] = runErr.Error()
 		sum.Error = runErr.Error()
 	}
-	q := "LET $r = " + string(mustJSON(run)) + "; UPSERT type::record('run', $r.id) CONTENT object::extend($r, {" +
+	q := "LET $r = " + string(mustJSON(run)) + "; UPSERT type::record('run', $r.id) MERGE object::extend($r, {" +
 		"parse_started_at: <datetime>$r.parse_started_at, parse_finished_at: <datetime>$r.parse_finished_at});"
 	if err := w.exec(q); err != nil && runErr == nil {
 		runErr = fmt.Errorf("write run row: %w", err)
