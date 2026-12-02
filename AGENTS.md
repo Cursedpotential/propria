@@ -21,7 +21,7 @@ Owner, 2026-11-29 18:21 EST: project-wide, for the duration of the project.
 2. **Commit and keep everything updated.** Commit and push each finished piece. Update the Stele task, the handoff and Engram as the work moves.
 3. **Follow the assignments; close tasks in order.** Finish each task from start to completion before taking the next. No half-done work.
 4. **No temporary deployments.** No candidate, trial or parallel stacks.
-5. **No extra guardrails** unless they are absolutely necessary.
+5. **No extra guardrails in the application code** unless they are absolutely necessary. (This is about what we build. The hooks and rules that govern agent sessions are separate; owner 2026-12-02.)
 6. **No extra complications.** Keep it as simple as possible.
 
 ## Progressive discovery
