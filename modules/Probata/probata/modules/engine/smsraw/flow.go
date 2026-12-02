@@ -1,9 +1,8 @@
 // Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-299 part C).
 //
-// The Go-only SMS work as Temporal workflows on the worker; the platform API starts them with its Temporal client. Every read is
-// a plain lookup in the API. The names and fixed bounds are in names.json, the one definition the API reads too.
+// The SMS copy as Temporal workflows on the worker; the platform API starts it with its Temporal client. Every read, including
+// the thread list (DuckDB), is a plain lookup in the API. The names and fixed bounds are in names.json, the one definition the API reads too.
 //
-//	sms_raw_scan_workflow   parse a backup's threads with SBV -> [{thread_key, participants, names, sms, mms, first_date, last_date}]
 //	sms_raw_start_workflow  prepare the run, start sms_raw_copy_workflow under the run id, answer {run_id, status, counts, tables}
 //	sms_raw_copy_workflow   the copy itself; its workflow id is the run id
 package smsraw
@@ -26,14 +25,11 @@ var namesJSON []byte
 
 // NameSet is names.json: the workflow and Activity names, the not-found error type and the fixed bounds in seconds.
 type NameSet struct {
-	ScanWorkflow     string `json:"scan_workflow"`
 	StartWorkflow    string `json:"start_workflow"`
 	CopyWorkflow     string `json:"copy_workflow"`
-	ScanActivity     string `json:"scan_activity"`
 	PrepareActivity  string `json:"prepare_activity"`
 	CopyActivity     string `json:"copy_activity"`
 	NotFoundType     string `json:"not_found_type"`
-	ScanSeconds      int    `json:"scan_seconds"`
 	PrepareSeconds   int    `json:"prepare_seconds"`
 	HeartbeatSeconds int    `json:"heartbeat_seconds"`
 }
@@ -61,12 +57,6 @@ func wrap(err error) error {
 		return temporal.NewNonRetryableApplicationError(err.Error(), Names.NotFoundType, err)
 	}
 	return err
-}
-
-// Scan parses one backup's threads.
-func (a Activities) Scan(ctx context.Context, sourceID string) ([]Thread, error) {
-	t, err := a.Svc.Scan(ctx, sourceID)
-	return t, wrap(err)
 }
 
 // Prepare mints the run and its copy options.
@@ -97,14 +87,6 @@ func (a Activities) Copy(ctx context.Context, p Prepared) error {
 var once = &temporal.RetryPolicy{MaximumAttempts: 1}
 
 func seconds(n int) time.Duration { return time.Duration(n) * time.Second }
-
-// ScanFlow parses one backup's threads.
-func ScanFlow(ctx workflow.Context, sourceID string) ([]Thread, error) {
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: seconds(Names.ScanSeconds), RetryPolicy: once})
-	var out []Thread
-	err := workflow.ExecuteActivity(ctx, Names.ScanActivity, sourceID).Get(ctx, &out)
-	return out, err
-}
 
 // StartFlow prepares the run and starts its copy as its own workflow (id = run id) that outlives this one. copySeconds is the
 // copy's bound, the shared variable SMSRAW_COPY_SECONDS passed in by the API.
@@ -138,12 +120,10 @@ type Registrar interface {
 	RegisterActivityWithOptions(interface{}, activity.RegisterOptions)
 }
 
-// Register installs the three workflows and three Activities under their names.
+// Register installs the two workflows and two Activities under their names.
 func Register(r Registrar, a Activities) {
-	r.RegisterWorkflowWithOptions(ScanFlow, workflow.RegisterOptions{Name: Names.ScanWorkflow})
 	r.RegisterWorkflowWithOptions(StartFlow, workflow.RegisterOptions{Name: Names.StartWorkflow})
 	r.RegisterWorkflowWithOptions(CopyFlow, workflow.RegisterOptions{Name: Names.CopyWorkflow})
-	r.RegisterActivityWithOptions(a.Scan, activity.RegisterOptions{Name: Names.ScanActivity})
 	r.RegisterActivityWithOptions(a.Prepare, activity.RegisterOptions{Name: Names.PrepareActivity})
 	r.RegisterActivityWithOptions(a.Copy, activity.RegisterOptions{Name: Names.CopyActivity})
 }

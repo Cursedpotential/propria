@@ -18,13 +18,13 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// TestScanFlowNotFoundKeepsItsType: an unknown backup fails with the not-found type the platform API turns into 404.
-func TestScanFlowNotFoundKeepsItsType(t *testing.T) {
+// TestPrepareNotFoundKeepsItsType: an unknown backup fails the start with the not-found type the API turns into 404.
+func TestPrepareNotFoundKeepsItsType(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	env.RegisterActivityWithOptions(func(context.Context, string) ([]Thread, error) { return nil, wrap(ErrNotFound) },
-		activity.RegisterOptions{Name: Names.ScanActivity})
-	env.ExecuteWorkflow(ScanFlow, "bad")
+	env.RegisterActivityWithOptions(func(context.Context, StartRequest) (*Prepared, error) { return nil, wrap(ErrNotFound) },
+		activity.RegisterOptions{Name: Names.PrepareActivity})
+	env.ExecuteWorkflow(StartFlow, StartRequest{SourceID: "bad", ThreadKeys: []string{"t"}}, 60)
 	var appErr *temporal.ApplicationError
 	if err := env.GetWorkflowError(); !errors.As(err, &appErr) || appErr.Type() != Names.NotFoundType {
 		t.Fatalf("error = %v, want type %s", err, Names.NotFoundType)

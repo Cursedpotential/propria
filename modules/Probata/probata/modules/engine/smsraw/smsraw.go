@@ -1,5 +1,4 @@
-// Package smsraw is the Go-only part of the SMS raw copy: parse an SMS Backup & Restore file's threads once (SBV), and copy the
-// chosen threads into new per-run tables in SurrealDB analysis/raw (SBV's own table shapes), putting each attachment file into
+// Package smsraw is the Go-only part of the SMS raw copy: copy the chosen threads of an SMS Backup & Restore file (SBV selects them) into new per-run tables in SurrealDB analysis/raw (SBV's own table shapes), putting each attachment file into
 // B2 beside the source. Every read (sources, runs, rows, attachments) is a plain lookup in the platform API
 // (server/api/sms_routes.py), not here.
 //
@@ -49,7 +48,7 @@ type Config struct {
 	Surreal rawcopy.Target
 }
 
-// Service runs the scan and the copy.
+// Service runs the copy.
 type Service struct {
 	cfg  Config
 	s3   S3
@@ -115,39 +114,6 @@ func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error
 }
 
 func lit(v any) string { b, _ := json.Marshal(v); return string(b) }
-
-// Thread is one conversation of a source.
-type Thread struct {
-	ThreadKey    string   `json:"thread_key"`
-	Participants []string `json:"participants"`
-	Names        []string `json:"names"`
-	SMS          int      `json:"sms"`
-	MMS          int      `json:"mms"`
-	FirstDate    int64    `json:"first_date"`
-	LastDate     int64    `json:"last_date"`
-}
-
-// Scan parses a source's threads with SBV. It is run each time the thread list is read (no cache until one proves needed).
-func (s *Service) Scan(ctx context.Context, id string) ([]Thread, error) {
-	key, err := keyOf(id)
-	if err != nil {
-		return nil, err
-	}
-	body, err := s.open(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	defer body.Close()
-	res, err := rawcopy.ScanThreads(body, path.Base(key), s.cfg.Own)
-	if err != nil {
-		return nil, err
-	}
-	threads := make([]Thread, 0, len(res.Threads))
-	for _, t := range res.Threads {
-		threads = append(threads, Thread(t))
-	}
-	return threads, nil
-}
 
 func (s *Service) open(ctx context.Context, key string) (io.ReadCloser, error) {
 	o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key)})
