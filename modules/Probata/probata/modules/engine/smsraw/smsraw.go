@@ -65,8 +65,13 @@ func New(cfg Config, store S3, presign Presigner) (*Service, error) {
 		return nil, errors.New("smsraw: bucket, source prefix, region, endpoint, surreal target and object store are required")
 	}
 	cfg.Surreal.Namespace, cfg.Surreal.Database = "analysis", "raw"
-	// The shared SURREAL_ANALYSIS_URL may be the websocket form; the copy talks HTTP to the same port.
-	cfg.Surreal.URL = strings.NewReplacer("wss://", "https://", "ws://", "http://").Replace(strings.TrimSpace(cfg.Surreal.URL))
+	// The shared SURREAL_ANALYSIS_URL is the websocket form (ws://host:port/rpc); the copy talks HTTP to the same
+	// host and port, whose SQL endpoint is at the root (/sql), so only the scheme and host are kept.
+	u, err := url.Parse(strings.NewReplacer("wss://", "https://", "ws://", "http://").Replace(strings.TrimSpace(cfg.Surreal.URL)))
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("smsraw: surreal url %q is not a URL", cfg.Surreal.URL)
+	}
+	cfg.Surreal.URL = u.Scheme + "://" + u.Host
 	return &Service{cfg: cfg, s3: store, presign: presign, http: &http.Client{Timeout: 5 * time.Minute}}, nil
 }
 

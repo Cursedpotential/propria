@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -56,4 +58,25 @@ func TestStartFlowAnswersThePreparedRun(t *testing.T) {
 	if err := env.GetWorkflowResult(&out); err != nil || out.RunID != "run_0123456789ab" {
 		t.Fatalf("started = %+v, %v", out, err)
 	}
+}
+
+// TestNewKeepsOnlyTheSurrealHost checks that the shared websocket URL (ws://host:port/rpc) becomes the HTTP root.
+func TestNewKeepsOnlyTheSurrealHost(t *testing.T) {
+	svc, err := New(Config{Bucket: "b", SourcePrefix: "p/", Region: "r", Endpoint: "https://e",
+		Surreal: rawcopyTarget("ws://100.0.0.1:8479/rpc")}, fakeS3{}, nil)
+	if err != nil || svc.cfg.Surreal.URL != "http://100.0.0.1:8479" {
+		t.Fatalf("url = %q, %v", svc.cfg.Surreal.URL, err)
+	}
+}
+
+func rawcopyTarget(u string) rawcopy.Target { return rawcopy.Target{URL: u, User: "u", Pass: "p"} }
+
+type fakeS3 struct{}
+
+func (fakeS3) ListObjectsV2(context.Context, *s3.ListObjectsV2Input, ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+	return &s3.ListObjectsV2Output{}, nil
+}
+
+func (fakeS3) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	return nil, errors.New("not used")
 }
