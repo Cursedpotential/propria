@@ -59,7 +59,7 @@ LEDGER_DDL = (
     "DEFINE INDEX IF NOT EXISTS schema_migrations_part ON schema_migrations "
     "FIELDS part, applied_at;",
 )
-# The catalog of every table's definition, one table in propria/platform (Matt 16:48 approved
+# The catalog of every table's definition, one table in the Platform Store (Matt 16:48 approved
 # the name), generated from plain INFO FOR DB / INFO FOR TABLE text after each setup and never
 # written by hand: schema_catalog:['<ns>', '<db>', '<table>', '<definition_digest>']. A changed
 # definition is a new row; an unchanged one only moves last_seen_at.
@@ -82,9 +82,6 @@ CATALOG_DDL = (
     "DEFINE INDEX IF NOT EXISTS schema_catalog_table ON schema_catalog "
     "FIELDS namespace, database, table_name, last_seen_at;",
 )
-# The store that holds schema_catalog (it catalogs propria/platform and, once it exists,
-# propria/staging).
-CATALOG_STORE = ("propria", "platform")
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # The part name of the Intake DDL in the marker and the record IDs.
 INTAKE_SCHEMA_PART = "intake"
@@ -417,12 +414,15 @@ async def ensure_schemas(store, binding) -> None:
             binding.namespace,
             binding.database,
         )
+    from ..platform_connection import configured_platform_store
+
     here = (binding.namespace, binding.database)
+    is_catalog = "/".join(here) == configured_platform_store()
     parts = {INTAKE_SCHEMA_PART: await schema_statements()}
-    if here == CATALOG_STORE:
+    if is_catalog:
         parts[SCHEMA_CATALOG_PART] = [*CATALOG_DDL]
     applied = await _migrate(store, parts, "ensure_schemas")
-    if here == CATALOG_STORE and any(info["applied"] for info in applied.values()):
+    if is_catalog and any(info["applied"] for info in applied.values()):
         await write_catalog(store, await catalog_rows(store, *here), "ensure_schemas")
     _SCHEMA_READY.add(key)
 
@@ -442,11 +442,11 @@ async def setup_schemas(
     ``PlatformConnection`` for another store on the same server (``dataclasses.replace(
     platform_connection(), database="staging")`` for propria/staging), default the platform
     store; ``intake`` False to leave Intake's own tables out of that store;
-    ``catalog_connection`` the login for propria/platform when ``connection``'s login is scoped to
-    its own database (default: ``connection`` re-pointed at propria/platform). Output: ``{"ready":
+    ``catalog_connection`` the login for the configured Platform Store when ``connection``'s login is scoped to
+    its own database (default: ``connection`` re-pointed at the configured Platform Store). Output: ``{"ready":
     <marker>, "store": "<ns>/<db>", "parts": {part: {"digest", "applied"}}, "catalog": {"tables",
     "new"}}``; the Go worker passes ``ready`` to child steps as SCHEMA_READY_ENV. Effects: one
-    connection to the store (a second to propria/platform when the store is another one, for the
+    connection to the store (a second to the Platform Store when the store is another one, for the
     catalog); per part (the ledger's own first) its DDL and its ``schema_migrations:[part,
     digest]`` row only when that version is not recorded (``applied`` True), nothing otherwise;
     then ``schema_catalog`` rows for every table of the store from INFO. Pick it at worker start
@@ -454,25 +454,31 @@ async def setup_schemas(
     in-process path of the Platform API app. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task
     surrealfix: ledger renamed and typed, catalog, second store).
     """
+    from ..platform_connection import configured_platform_store, platform_connection
+
+    if catalog_connection is not None:
+        catalog_identity = (catalog_connection.namespace, catalog_connection.database)
+    else:
+        namespace, database = configured_platform_store().split("/", 1)
+        catalog_identity = (namespace, database)
     parts = {
         **({INTAKE_SCHEMA_PART: await schema_statements()} if intake else {}),
         **(extra_parts or {}),
     }
     async with _connect(subject, connection) as (store, _fs, binding):
-        if (binding.namespace, binding.database) == CATALOG_STORE:
+        is_catalog = (binding.namespace, binding.database) == catalog_identity
+        if is_catalog:
             # The catalog table is defined before the tables are read, so it catalogs itself too.
             parts[SCHEMA_CATALOG_PART] = [*CATALOG_DDL]
         applied = await _migrate(store, parts, subject)
         read = await catalog_rows(store, binding.namespace, binding.database)
-        if (binding.namespace, binding.database) == CATALOG_STORE:
+        if is_catalog:
             catalog = await write_catalog(store, read, subject)
         else:
-            from ..platform_connection import platform_connection
-
             home = catalog_connection or dataclasses.replace(
                 connection or platform_connection(),
-                namespace=CATALOG_STORE[0],
-                database=CATALOG_STORE[1],
+                namespace=catalog_identity[0],
+                database=catalog_identity[1],
             )
             async with _connect(subject, home) as (catalog_store, _cfs, _cbinding):
                 catalog = await write_catalog(catalog_store, read, subject)

@@ -1,14 +1,10 @@
-"""Resolve the existing canonical platform connection without adopting legacy database names.
-
-Working context and derived records belong in propria.platform. Container Studio,
-Brain, discovery, Docstore and evidence keep their existing independent scopes.
-Existing transport/credential mounts may be reused; old intake.context coordinates
-never redirect a new platform write.
-"""
+"""Resolve the configured Platform Store and its existing connection credentials."""
 
 from __future__ import annotations
 
 import os
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -21,9 +17,9 @@ class PlatformConnection:
     endpoint: str
     username: str
     password: str = field(repr=False)
-    auth_level: str = "database"
-    namespace: str = "propria"
-    database: str = "platform"
+    auth_level: str
+    namespace: str
+    database: str
 
     def signin(self) -> dict:
         """Build the provider login at its actual scope; no namespace/database is created."""
@@ -35,14 +31,23 @@ class PlatformConnection:
         return result
 
 
+def configured_platform_store(env: Mapping[str, str] | None = None) -> str:
+    """Return the shared namespace/database setting used by the API and worker."""
+    store = (os.environ if env is None else env).get("PLATFORM_STORE", "").strip()
+    if re.fullmatch(r"[A-Za-z0-9_]+/[A-Za-z0-9_]+", store) is None:
+        raise RuntimeError("Set PLATFORM_STORE to the configured namespace/database")
+    return store
+
+
 def platform_connection() -> PlatformConnection:
     """Resolve explicit platform settings, then existing search or workspace credential mounts.
 
-    Inputs: server-owned environment only. Output: propria.platform connection.
+    Inputs: server-owned environment only. Output: the configured Platform Store connection.
     Effects: bounded mounted-secret read. Credentials still need permission in the
     canonical database; a legacy account is never treated as permission to create it.
     """
     env = os.environ
+    namespace, database = configured_platform_store(env).split("/", 1)
     if env.get("PROPRIA_PLATFORM_SURREAL_URL"):
         endpoint, user, password, auth = (
             "PROPRIA_PLATFORM_SURREAL_URL",
@@ -79,7 +84,7 @@ def platform_connection() -> PlatformConnection:
         or parsed.fragment
     ):
         raise RuntimeError(
-            f"Set {endpoint} to the existing hosted SurrealDB endpoint for propria.platform"
+            f"Set {endpoint} to the existing hosted SurrealDB endpoint for PLATFORM_STORE"
         )
     username = env.get(user, "").strip()
     if user_file := env.get(user + "_FILE"):
@@ -104,9 +109,9 @@ def platform_connection() -> PlatformConnection:
     level = env.get(auth, default_auth).strip()
     if not username or not value or level not in {"root", "namespace", "database"}:
         raise RuntimeError(
-            f"Configure {user}, {password}_FILE and {auth} with access to existing propria.platform"
+            f"Configure {user}, {password}_FILE and {auth} with access to PLATFORM_STORE"
         )
     scheme = {"http": "ws", "https": "wss"}.get(parsed.scheme, parsed.scheme)
     return PlatformConnection(
-        urlunsplit((scheme, parsed.netloc, "/rpc", "", "")), username, value, level
+        urlunsplit((scheme, parsed.netloc, "/rpc", "", "")), username, value, level, namespace, database
     )

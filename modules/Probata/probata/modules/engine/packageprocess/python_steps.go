@@ -34,10 +34,9 @@ const (
 	StepDuckDBTokenFileEnv = "PACKAGE_STEP_DUCKDB_ELT_TOKEN_FILE"
 )
 
-// platformStoreEnv is the login every step that opens SurrealDB gets: the propria/platform login
-// (PROPRIA_PLATFORM_SURREAL_*). Intake's platform_connection() reads these first and always pins propria/platform; no
-// step is given PROPRIA_WORKSPACE_* or SEARCH_SURREAL_*, so no step can fall back to another login.
+// platformStoreEnv gives each Platform Store step its configured namespace/database and existing login.
 var platformStoreEnv = []steprunner.EnvBinding{
+	{Child: "PLATFORM_STORE"},
 	{Child: "PROPRIA_PLATFORM_SURREAL_URL"},
 	{Child: "PROPRIA_PLATFORM_SURREAL_USER_FILE"},
 	{Child: "PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE"},
@@ -79,7 +78,6 @@ var brainStepEnv = append([]steprunner.EnvBinding{
 // is separate from the older ANALYSIS_SURREAL_* platform-store login.
 var analysisPublishEnv = append([]steprunner.EnvBinding{
 	{Child: "PLATFORM_DATABASE_URL_FILE"},
-	{Child: "PLATFORM_STORE"},
 	{Child: ReviewAPIURLEnv},
 	{Child: BrainBaseURLEnv},
 	{Child: "BRAIN_REVIEW_KEY_FILE"},

@@ -212,10 +212,17 @@ def register_plan_routes(
     and Intake's context store.
     """
 
+    def platform_store() -> str:
+        from casebible_index.platform_connection import configured_platform_store
+
+        try:
+            return configured_platform_store(env())
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
     async def pinned_plan(file_key: str, plan_ref: str, revision: int | None) -> tuple[dict[str, Any], int]:
         """The stored plan, refused (409) unless it is this file's plan at the expected revision."""
-        store = env().get("PLATFORM_STORE", "propria/platform").strip() or "propria/platform"
-        plan, number = await run_in_threadpool(read_plan, store, plan_ref, opener)
+        plan, number = await run_in_threadpool(read_plan, platform_store(), plan_ref, opener)
         if plan.get("file_key") != file_key:
             raise HTTPException(409, f"plan {plan_ref} is for another file than {file_key}")
         if revision is not None and revision != number:
@@ -381,7 +388,7 @@ def register_plan_routes(
                 raise HTTPException(SEND_STATUS.get(exc.kind, 503), detail) from None
             record, state = record_from_progress(progress, batch_key)
             row = None
-        store = env().get("PLATFORM_STORE", "propria/platform").strip() or "propria/platform"
+        store = platform_store()
 
         def read() -> dict[str, Any]:
             try:

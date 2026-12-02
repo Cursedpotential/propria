@@ -76,7 +76,7 @@ def client(plans: dict[str, dict[str, Any]], rows: dict[str, dict[str, Any]] | N
         async def get(self, decision_id: str) -> dict[str, Any] | None:
             return (rows or {}).get(decision_id)
 
-    register_plan_routes(app, journal=lambda: Journal(), opener=opener, env=lambda: {})  # type: ignore[arg-type]
+    register_plan_routes(app, journal=lambda: Journal(), opener=opener, env=lambda: {"PLATFORM_STORE": "propria/platform"})  # type: ignore[arg-type]
     return TestClient(app)
 
 

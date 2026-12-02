@@ -12,16 +12,16 @@ class PlatformConfig:
     url: str
     username: str
     password: str = field(repr=False)
-    namespace: str = "propria"
-    database: str = "platform"
+    namespace: str
+    database: str
     auth_level: str = "database"
 
 
 class PlatformWorkspace:
     """Borrow native sessions without invoking Container Studio's schema bootstrap.
 
-    Membership remains in its owning Studio workspace. This adapter only admits
-    the three intermediate tables in the existing propria.platform database.
+    This adapter admits only the three intermediate tables in the configured
+    Platform Store.
     It shares Studio's hosted session pool and transport, not its table registry.
     """
 
@@ -29,8 +29,6 @@ class PlatformWorkspace:
         from propria_containerkit.sessions import ReentrantReadWriteLock, SessionManager
         from surrealdb import RecordID
 
-        if (config.namespace, config.database) != ("propria", "platform"):
-            raise ValueError("Intermediate storage must target the existing propria.platform database")
         self.config = config
         self._lock = ReentrantReadWriteLock()
         self._manager = SessionManager.for_datastore(
@@ -46,7 +44,7 @@ class PlatformWorkspace:
     def from_environment(cls) -> PlatformWorkspace:
         """Resolve explicit platform credentials at point of use, without a legacy fallback.
 
-        Inputs: PROPRIA_PLATFORM_SURREAL_URL/USER/PASSWORD_FILE. Output: lazy
+        Inputs: PLATFORM_STORE and existing platform credentials. Output: lazy
         pooled binding. Effects: reads the existing server credential file only.
         Pick for platform records; Studio and Intake credentials keep their scopes.
         """
@@ -58,6 +56,8 @@ class PlatformWorkspace:
                 url=connection.endpoint,
                 username=connection.username,
                 password=connection.password,
+                namespace=connection.namespace,
+                database=connection.database,
                 auth_level=connection.auth_level,
             )
         )

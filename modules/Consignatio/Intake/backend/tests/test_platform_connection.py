@@ -13,7 +13,8 @@ def settings(values):
     keys = [
         key
         for key in os.environ
-        if key.startswith(("PROPRIA_PLATFORM_SURREAL_", "SEARCH_SURREAL_", "PROPRIA_WORKSPACE_"))
+        if key == "PLATFORM_STORE"
+        or key.startswith(("PROPRIA_PLATFORM_SURREAL_", "SEARCH_SURREAL_", "PROPRIA_WORKSPACE_"))
     ]
     old = {key: os.environ.pop(key) for key in keys}
     os.environ.update(values)
@@ -30,6 +31,7 @@ def test_legacy_workspace_coordinates_cannot_redirect_new_context_into_intake(tm
     password.write_text("synthetic-mounted-credential")
     with settings(
         {
+            "PLATFORM_STORE": "analysis/main",
             "PROPRIA_WORKSPACE_ENDPOINT": "ws://existing-surreal:8000/rpc",
             "PROPRIA_WORKSPACE_USERNAME": "processing",
             "PROPRIA_WORKSPACE_PASSWORD_FILE": str(password),
@@ -39,13 +41,13 @@ def test_legacy_workspace_coordinates_cannot_redirect_new_context_into_intake(tm
     ):
         connection = platform_connection()
     assert (connection.namespace, connection.database, connection.auth_level) == (
-        "propria",
-        "platform",
+        "analysis",
+        "main",
         "database",
     )
     assert (
-        connection.signin()["namespace"] == "propria"
-        and connection.signin()["database"] == "platform"
+        connection.signin()["namespace"] == "analysis"
+        and connection.signin()["database"] == "main"
     )
 
 
@@ -55,6 +57,7 @@ def test_explicit_platform_mounts_take_priority_and_keep_database_auth_scope(tmp
     password.write_text("synthetic-mounted-credential\n")
     with settings(
         {
+            "PLATFORM_STORE": "analysis/main",
             "PROPRIA_PLATFORM_SURREAL_URL": "http://existing-surreal:8000",
             "PROPRIA_PLATFORM_SURREAL_USER_FILE": str(user),
             "PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE": str(password),
@@ -66,8 +69,8 @@ def test_explicit_platform_mounts_take_priority_and_keep_database_auth_scope(tmp
     assert connection.endpoint == "ws://existing-surreal:8000/rpc"
     assert connection.username == "existing_projection_account"
     assert connection.signin() == {
-        "namespace": "propria",
-        "database": "platform",
+        "namespace": "analysis",
+        "database": "main",
         "username": "existing_projection_account",
         "password": "synthetic-mounted-credential",
     }
@@ -75,7 +78,7 @@ def test_explicit_platform_mounts_take_priority_and_keep_database_auth_scope(tmp
 
 
 def test_root_login_does_not_accidentally_send_database_scope():
-    connection = PlatformConnection("ws://existing:8000/rpc", "existing_admin", "synthetic", "root")
+    connection = PlatformConnection("ws://existing:8000/rpc", "existing_admin", "synthetic", "root", "analysis", "main")
     assert connection.signin() == {"username": "existing_admin", "password": "synthetic"}
 
 
@@ -88,5 +91,5 @@ def test_root_login_does_not_accidentally_send_database_scope():
     ],
 )
 def test_invalid_or_credential_bearing_endpoint_fails_before_network_io(endpoint):
-    with settings({"PROPRIA_PLATFORM_SURREAL_URL": endpoint}), pytest.raises(RuntimeError):
+    with settings({"PLATFORM_STORE": "analysis/main", "PROPRIA_PLATFORM_SURREAL_URL": endpoint}), pytest.raises(RuntimeError):
         platform_connection()

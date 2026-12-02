@@ -91,6 +91,7 @@ async def embedded(monkeypatch):
                 yield store, None, binding
 
         monkeypatch.setattr(sa, "_connect", connect)
+        monkeypatch.setenv("PLATFORM_STORE", f"{binding.namespace}/{binding.database}")
         monkeypatch.delenv(sa.SCHEMA_READY_ENV, raising=False)
         sa._SCHEMA_READY.clear()
         yield SimpleNamespace(

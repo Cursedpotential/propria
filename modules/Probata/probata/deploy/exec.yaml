@@ -187,7 +187,7 @@ services:
       # P2 chunk-plan read route (server/review/plan_routes.py, 2ab3408f6): reads package_chunk_plan in PLATFORM_STORE
       # through the same surreal-analysis login the search uses (no new credential). Read-only use.
       # Byline: Claude Code · Opus 5.5 · 2026-11-16.
-      PLATFORM_STORE: ${PLATFORM_STORE:-analysis/main}   # the one analysis database (ADR 2026-12-02-one-analysis-database)
+      PLATFORM_STORE: ${PLATFORM_STORE:?set}
       PROPRIA_PLATFORM_SURREAL_URL: ${SURREAL_CASE_URL:?set}
       PROPRIA_PLATFORM_SURREAL_USER: propria_admin
       PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE: /run/secrets/search-surreal-pass

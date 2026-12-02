@@ -63,6 +63,12 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "PLATFORM_STORE",
+      "scope": "project",
+      "value": "analysis/main",
+      "description": "Shared SurrealDB namespace and database for the Platform API and its worker."
+    },
+    {
       "name": "CS_DB_NAMESPACE",
       "scope": "project",
       "value": "analysis",

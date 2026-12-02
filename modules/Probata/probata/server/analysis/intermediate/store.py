@@ -1,6 +1,6 @@
 """Immutable intermediate revisions using the existing hosted platform database.
 
-Native records live in propria.platform. A captured input is a versioned replay
+Native records live in the configured Platform Store. A captured input is a versioned replay
 snapshot, not a replacement source/person/task registry. The source adapter must
 resolve originals before calling publish; browser bodies cannot register them.
 """
@@ -57,8 +57,6 @@ class IntermediateStore:
         Inputs: the existing hosted workspace. Output: none. Effects: idempotent
         table/index definitions. No source reads, content writes or startup hook.
         """
-        if (self.ws.config.namespace, self.ws.config.database) != ("propria", "platform"):
-            raise ValueError("Intermediate records require the existing propria.platform workspace")
         with self._write_lock():
             for table in ("intermediate_revision", "intermediate_publication", "intermediate_review"):
                 self.ws._query(f"DEFINE TABLE IF NOT EXISTS {table} SCHEMALESS;")

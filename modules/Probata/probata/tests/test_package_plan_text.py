@@ -210,7 +210,7 @@ def client(plan: dict[str, Any], records: FixtureRecords) -> TestClient:
     async def context(_request: Request) -> AsyncIterator[FixtureRecords]:
         yield records
 
-    register_plan_routes(app, opener=opener, env=lambda: {}, records=context)  # type: ignore[arg-type]
+    register_plan_routes(app, opener=opener, env=lambda: {"PLATFORM_STORE": "propria/platform"}, records=context)  # type: ignore[arg-type]
     return TestClient(app)
 
 

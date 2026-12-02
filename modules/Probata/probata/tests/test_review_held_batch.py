@@ -139,7 +139,7 @@ def _client(plan: dict[str, Any], temporal: Temporal, brain: Brain, journal: Jou
     def opener(_store: str) -> Iterator[Store]:
         yield Store(plan, 2)
 
-    register_plan_routes(app, journal=lambda: journal, opener=opener, env=dict,  # type: ignore[arg-type]
+    register_plan_routes(app, journal=lambda: journal, opener=opener, env=lambda: {"PLATFORM_STORE": "propria/platform"},  # type: ignore[arg-type]
                          temporal=lambda: temporal, brain=lambda: brain)
     return TestClient(app)
 
