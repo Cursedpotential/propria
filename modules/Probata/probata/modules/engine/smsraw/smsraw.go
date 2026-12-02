@@ -62,6 +62,8 @@ func New(cfg Config, store S3) (*Service, error) {
 		return nil, errors.New("smsraw: bucket, source prefix, region, endpoint, surreal target and object store are required")
 	}
 	cfg.Surreal.Namespace, cfg.Surreal.Database = "analysis", "raw"
+	// The shared SURREAL_ANALYSIS_URL may be the websocket form; the copy talks HTTP to the same port.
+	cfg.Surreal.URL = strings.NewReplacer("wss://", "https://", "ws://", "http://").Replace(strings.TrimSpace(cfg.Surreal.URL))
 	return &Service{cfg: cfg, s3: store, http: &http.Client{Timeout: 5 * time.Minute}}, nil
 }
 

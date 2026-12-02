@@ -48,6 +48,15 @@ services:
       DERIVED_ROOTS_JSON: ''
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
+      # SMS raw copy (/reference-import/sms/*, Stele TASK-21; Claude Code · Sonnet 5.5 · 2026-12-02): copies chosen SMS threads
+      # into new tables of analysis/raw on surreal-analysis. In Coolify, SURREAL_ANALYSIS_URL, SURREAL_ANALYSIS_USER and
+      # SURREAL_ANALYSIS_PASSWORD are the project shared variables of the same names; SOURCE_BUCKET is shared too.
+      SMSRAW_SURREAL_URL: ${SURREAL_ANALYSIS_URL:?set}
+      SMSRAW_SURREAL_USER: ${SURREAL_ANALYSIS_USER:?set}
+      SMSRAW_SURREAL_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
+      SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
+      SMSRAW_SOURCE_PREFIX: vault/propria-containers/
+      SMSRAW_OWN_LINES: "+18103535467"
       ANALYSIS_SURREAL_URL: ${SURREAL_CASE_URL:?set}
       ANALYSIS_SURREAL_NAMESPACE: propria
       ANALYSIS_SURREAL_DATABASE: platform
