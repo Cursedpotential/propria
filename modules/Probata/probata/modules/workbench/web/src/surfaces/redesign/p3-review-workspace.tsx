@@ -4,7 +4,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { typeLabel } from "@/lib/labels";
 import {
   reviewDecisionRequest,
-  type CursorPage, type PlatformError, type ReviewCandidate, type ReviewCandidateSummary,
+  type CursorPage, type PlatformError, type ReviewCandidate, type ReviewCandidateSummary, type ReviewDecisionReceipt, type ReviewDecisionRequest,
 } from "@/lib/platform-workbench-api";
 import { displayDate } from "./preview-format";
 import { Details, Failure, PreviewPage, focus, pane, secondary } from "./preview-ui";
@@ -15,7 +15,9 @@ export type P3ReviewData = {
   error?: PlatformError;
 };
 
-export function P3ReviewWorkspace({ data }: { data?: P3ReviewData }) {
+type SubmitDecision = (candidateId: string, request: ReviewDecisionRequest) => Promise<ReviewDecisionReceipt>;
+
+export function P3ReviewWorkspace({ data, onDecision }: { data?: P3ReviewData; onDecision?: SubmitDecision }) {
   const [selectedId, setSelectedId] = useState("");
   const heading = useId();
   const candidate = data?.candidates[selectedId];
@@ -44,20 +46,42 @@ export function P3ReviewWorkspace({ data }: { data?: P3ReviewData }) {
           {data?.queue.next_cursor && <p className={`border-t p-4 ${secondary}`}>More candidates are available when connected.</p>}
         </section>
         {candidate
-          ? <ReviewCandidatePanel key={candidate.id} candidate={candidate} />
+          ? <ReviewCandidatePanel key={candidate.id} candidate={candidate} onDecision={onDecision} />
           : <p className={`${pane} p-4 ${secondary}`}>{selectedId ? "Source context is unavailable for this candidate." : "Choose a candidate to compare it with its source."}</p>}
       </div>
     </PreviewPage>
   );
 }
 
-function ReviewCandidatePanel({ candidate }: { candidate: ReviewCandidate }) {
+function ReviewCandidatePanel({ candidate, onDecision }: { candidate: ReviewCandidate; onDecision?: SubmitDecision }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<ReviewDecisionReceipt>();
+  const [error, setError] = useState<string>();
   const id = useId();
   const source = candidate.source;
   const edited = draft?.trim() && draft !== candidate.statement
     ? reviewDecisionRequest("edit", { ...candidate.payload, statement: draft })
     : undefined;
+  const canDecide = Boolean(onDecision && !submitting && !receipt);
+
+  async function submit(request: ReviewDecisionRequest) {
+    if (!onDecision || !canDecide) return;
+    setSubmitting(true);
+    setError(undefined);
+    try {
+      const saved = await onDecision(candidate.id, request);
+      if (saved.subject !== candidate.id || saved.action !== request.action) {
+        throw new Error("The returned decision does not match this candidate and action.");
+      }
+      setReceipt(saved);
+      setDraft(null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The decision could not be confirmed.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
@@ -66,19 +90,29 @@ function ReviewCandidatePanel({ candidate }: { candidate: ReviewCandidate }) {
         <h2 id={id + "-candidate"} className="mt-1 font-semibold">Candidate statement</h2>
         <p className="my-3 whitespace-pre-wrap break-words">{candidate.statement}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled aria-describedby={id + "-offline"}>Accept</Button>
-          <Button type="button" variant="outline" disabled aria-describedby={id + "-offline"}>Reject</Button>
+          <Button type="button" disabled={!canDecide} onClick={() => void submit({ action: "accept" })} aria-describedby={!onDecision ? id + "-offline" : undefined}>Accept</Button>
+          <Button type="button" variant="outline" disabled={!canDecide} onClick={() => void submit({ action: "reject" })} aria-describedby={!onDecision ? id + "-offline" : undefined}>Reject</Button>
           <Button type="button" variant="outline" aria-expanded={draft !== null} aria-controls={id + "-edit"}
+            disabled={submitting || Boolean(receipt)}
             onClick={() => setDraft((current) => current === null ? candidate.statement : null)}>Edit</Button>
         </div>
-        <p id={id + "-offline"} className={`mt-2 ${secondary}`}>Decision submission is disconnected.</p>
+        {!onDecision && <p id={id + "-offline"} className={`mt-2 ${secondary}`}>Decision submission is disconnected.</p>}
+        {submitting && <p role="status" className={`mt-2 ${secondary}`}>Submitting decision…</p>}
+        {error && <div className="mt-3"><Failure title="Could not save the decision" error={{ error: "review_decision_failed", detail: error }} /></div>}
+        {receipt && (
+          <div className="mt-3">
+            <p role="status" className={secondary}>Saved decision · {typeLabel(receipt.action)} · {displayDate(receipt.decided_at)}</p>
+            <Details label="Decision receipt" value={receipt} />
+          </div>
+        )}
         <div id={id + "-edit"} hidden={draft === null} className="mt-4 border-t pt-4">
           <label htmlFor={id + "-draft"} className="block text-sm font-medium">Draft statement</label>
           <Textarea id={id + "-draft"} value={draft ?? ""} onChange={(event) => setDraft(event.target.value)}
             className="my-2 min-h-28" />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => setDraft(null)}>Discard draft</Button>
-            <Button type="button" disabled aria-describedby={id + "-offline"}>Submit edit</Button>
+            <Button type="button" disabled={!canDecide || !edited} onClick={() => { if (edited) void submit(edited); }}
+              aria-describedby={!onDecision ? id + "-offline" : undefined}>Submit edit</Button>
           </div>
           {edited && <Details label="Draft details" value={edited} />}
         </div>

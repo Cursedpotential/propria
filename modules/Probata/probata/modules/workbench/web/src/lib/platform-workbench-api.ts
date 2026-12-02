@@ -223,6 +223,16 @@ export type ReviewDecisionRequest =
   | { action: "accept" | "reject" | "defer"; note?: string }
   | { action: "edit"; edited: Record<string, unknown>; note?: string };
 
+export type ReviewDecisionReceipt = {
+  decision_id: string;
+  subject: string;
+  action: ReviewDecisionRequest["action"];
+  acted_by: string;
+  decided_at: string;
+  note?: string | null;
+  edited?: Record<string, unknown> | null;
+};
+
 export function reviewDecisionRequest(action: "edit", edited: Record<string, unknown>): ReviewDecisionRequest {
   return { action, edited };
 }
