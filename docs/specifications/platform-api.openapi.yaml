@@ -1,0 +1,3312 @@
+# Generated design draft, 2026-12-02 (Claude Code, Opus 5.5). Twin of platform-api-spec.md. Not committed.
+openapi: 3.1.0
+info:
+  title: Propria Platform API
+  version: 1.0.0-draft
+  description: 'The one API for Workbench, agents and (later) MCP. Design draft 2026-12-02 (docs/specifications/platform-api-spec.md). x-status:
+    live = served on /openapi.json today; planned = shape fixed, not served. x-kind: read | action (202 + operation_id, follow /v1/activity) |
+    decision (Matt''s approval, acted_by stored).'
+servers:
+- url: '{base}'
+  variables:
+    base:
+      default: https://workbench.int.mitechconsult.com
+      description: From Coolify shared variable; tailnet only
+tags:
+- name: sources
+- name: candidates
+- name: cells
+- name: corpus
+- name: files
+- name: ai-chats
+- name: sms
+- name: normalization
+- name: activity
+- name: extraction
+- name: review
+- name: analysis
+- name: work-products
+- name: export
+- name: admin
+paths:
+  /v1/sources/roots:
+    get:
+      operationId: listSourceRoots
+      tags:
+      - sources
+      summary: Registered providers and roots
+      x-status: planned
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SourceRoot'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/sources/tree:
+    get:
+      operationId: listSourceTree
+      tags:
+      - sources
+      summary: Children of one folder
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/studio/api/tree
+      parameters:
+      - name: root_id
+        in: query
+        required: true
+        schema: &id001
+          type: string
+      - name: path
+        in: query
+        required: false
+        schema: *id001
+      - &id002
+        name: cursor
+        in: query
+        required: false
+        schema: *id001
+      - &id003
+        name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SourceEntry'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sources/search:
+    get:
+      operationId: searchSources
+      tags:
+      - sources
+      summary: Search intact originals
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/intake/discovery/search; interim live /v1/search
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema: *id001
+      - name: type
+        in: query
+        required: false
+        schema: *id001
+      - name: location
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcePage'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/sources/occurrences/{occurrence_id}:
+    get:
+      operationId: getSourceOccurrence
+      tags:
+      - sources
+      summary: One occurrence with versions and copies
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: occurrence_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceDetail'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sources/occurrences/{occurrence_id}/content:
+    get:
+      operationId: readSourceContent
+      tags:
+      - sources
+      summary: Bytes of an exact version (Range supported)
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: occurrence_id
+        in: path
+        required: true
+        schema: *id001
+      - name: version_id
+        in: query
+        required: true
+        schema: *id001
+      - name: Range
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200': &id004
+          description: File bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206': &id005
+          description: Partial content (Range)
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sources/bad-names:
+    get:
+      operationId: listBadNames
+      tags:
+      - sources
+      summary: Separate known-bad name list
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/BadName'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sources/bad-names/{name_id}/intact:
+    get:
+      operationId: getIntactTwin
+      tags:
+      - sources
+      summary: Intact twin of a bad name
+      x-status: planned
+      x-kind: read
+      x-replaces: /v1/search/copies
+      parameters:
+      - name: name_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceEntry'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/candidates:
+    get:
+      operationId: listCandidates
+      tags:
+      - candidates
+      summary: Detected candidate packages/containers (data live at /v1/studio/candidates/*)
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - package
+          - container
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Candidate'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/candidates/{candidate_id}:
+    get:
+      operationId: getCandidate
+      tags:
+      - candidates
+      summary: One candidate with members and missing
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/packages/preview:
+    post:
+      operationId: previewPackage
+      tags:
+      - cells
+      summary: Compute proposed membership for a boundary or picks; stores nothing
+      x-status: planned
+      x-kind: read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackagePreviewRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagePreview'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/cells:
+    get:
+      operationId: listCells
+      tags:
+      - cells
+      summary: Cells
+      x-status: planned
+      x-kind: read
+      x-replaces: /v1/studio/containers
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Cell'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+    post:
+      operationId: createCell
+      tags:
+      - cells
+      summary: Create Cell and its bucket (Matt's click); folder is the stored home_folder, never the id
+      x-status: planned
+      x-kind: decision
+      x-replaces: /api/studio/api/containers
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CellCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CellCreated'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/cells/{cell_id}:
+    get:
+      operationId: getCell
+      tags:
+      - cells
+      summary: One Cell with packages
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cell'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/cells/{cell_id}/index:
+    get:
+      operationId: getCellIndex
+      tags:
+      - cells
+      summary: Committed Cell index
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CellIndex'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/cells/{cell_id}/packages:
+    post:
+      operationId: applyPackage
+      tags:
+      - cells
+      summary: 'Apply: adopt then place in this Cell; placement failure keeps the adoption and retries idempotently on the same request_key; 409
+        on version or membership-revision mismatch'
+      x-status: planned
+      x-kind: decision+action
+      x-replaces: /api/studio/api/proposals*, /api/proffer/placement*
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageApplyRequest'
+      responses:
+        '202':
+          description: Accepted; follow /v1/activity/{operation_id}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageApplyStarted'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/packages/{package_id}:
+    get:
+      operationId: getPackage
+      tags:
+      - cells
+      summary: Package with receipt and statuses
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/packages/{package_id}/tree:
+    get:
+      operationId: listPackageTree
+      tags:
+      - corpus
+      summary: Files inside a placed Package
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      - name: path
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/TreeEntry'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/packages/{package_id}/process:
+    post:
+      operationId: processPackage
+      tags:
+      - corpus
+      summary: Explicit Process (Matt's click)
+      x-status: planned
+      x-kind: decision+action
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStarted'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/files/{cell_id}/content:
+    get:
+      operationId: readCellFile
+      tags:
+      - files
+      summary: Stream a file from the Cell bucket
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      - name: path
+        in: query
+        required: true
+        schema: *id001
+      - name: Range
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200': *id004
+        '206': *id005
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/ai-chats/{package_id}/conversations:
+    get:
+      operationId: listAiConversations
+      tags:
+      - ai-chats
+      summary: Conversations in an AI-chat package
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/context-reader/*
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Conversation'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/ai-chats/{package_id}/conversations/{conversation_id}/turns:
+    get:
+      operationId: listAiTurns
+      tags:
+      - ai-chats
+      summary: Turns, numbered from 0
+      x-status: planned
+      x-kind: read
+      x-replaces: /v1/studio/documents/packages/{id}/turns
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema: *id001
+      - name: conversation_id
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Turn'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/sources:
+    get:
+      operationId: listSmsSources
+      tags:
+      - sms
+      summary: SMS backups in B2
+      x-status: live
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SmsSource'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/sources/{source_id}/threads:
+    get:
+      operationId: listSmsThreads
+      tags:
+      - sms
+      summary: Threads in one backup
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SmsThread'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/sms/runs:
+    post:
+      operationId: startSmsRun
+      tags:
+      - sms
+      summary: Copy selected threads to analysis/raw (run_id = operation_id)
+      x-status: live
+      x-kind: action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmsRunRequest'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsRunStarted'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: listSmsRuns
+      tags:
+      - sms
+      summary: Runs, newest first
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: source_id
+        in: query
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SmsRun'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}:
+    get:
+      operationId: getSmsRun
+      tags:
+      - sms
+      summary: One run
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsRun'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/messages:
+    get:
+      operationId: listSmsMessages
+      tags:
+      - sms
+      summary: Raw rows in index order
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SmsMessage'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/attachments:
+    get:
+      operationId: listSmsAttachments
+      tags:
+      - sms
+      summary: Attachment rows
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SmsAttachment'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/attachments/{index}/content:
+    get:
+      operationId: readSmsAttachment
+      tags:
+      - sms
+      summary: Attachment bytes from B2
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      - name: index
+        in: path
+        required: true
+        schema: &id006
+          type: integer
+      responses:
+        '200': *id004
+        '206': *id005
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/holder:
+    put:
+      operationId: setSmsHolder
+      tags:
+      - sms
+      summary: Record backup holder (Matt's answer)
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmsHolderRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsRun'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/normalize:
+    post:
+      operationId: normalizeSmsRun
+      tags:
+      - normalization
+      summary: Map raw rows to person/identifier/thread/message
+      x-status: planned
+      x-kind: action
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStarted'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/people:
+    get:
+      operationId: listPeople
+      tags:
+      - normalization
+      summary: People
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/case-identity/*
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Person'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/people/{person_id}:
+    get:
+      operationId: getPerson
+      tags:
+      - normalization
+      summary: Person with identifiers and aliases
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonDetail'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/people/{person_id}/identifiers:
+    post:
+      operationId: attachIdentifier
+      tags:
+      - normalization
+      summary: Attach an identifier to a person
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachIdentifierRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/threads:
+    get:
+      operationId: listThreads
+      tags:
+      - normalization
+      summary: Normalized threads
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: person_id
+        in: query
+        required: false
+        schema: *id001
+      - name: run_id
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Thread'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/threads/{thread_id}/messages:
+    get:
+      operationId: listThreadMessages
+      tags:
+      - normalization
+      summary: Normalized messages with raw link
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/imported/*
+      parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Message'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/activity:
+    get:
+      operationId: listActivity
+      tags:
+      - activity
+      summary: Workflows on the worker queue
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - running
+          - failed
+          - open_or_failed
+      - name: workflow_type
+        in: query
+        required: false
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        schema: *id006
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityList'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/activity/{operation_id}:
+    get:
+      operationId: getActivity
+      tags:
+      - activity
+      summary: One operation (result field planned)
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: operation_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+        '404':
+          $ref: '#/components/responses/E404'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/activity/{operation_id}/cancel:
+    post:
+      operationId: cancelActivity
+      tags:
+      - activity
+      summary: Cancel an operation
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: operation_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/extraction/runs:
+    post:
+      operationId: startExtraction
+      tags:
+      - extraction
+      summary: Run extraction into the review hold
+      x-status: planned
+      x-kind: action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractionRunRequest'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionRunStarted'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/extraction/runs/{extraction_run_id}:
+    get:
+      operationId: getExtraction
+      tags:
+      - extraction
+      summary: Stage-by-stage status
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: extraction_run_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionRun'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/queue:
+    get:
+      operationId: getReviewQueue
+      tags:
+      - review
+      summary: Everything waiting on Matt
+      x-status: planned
+      x-kind: read
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/QueueItem'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/candidates:
+    get:
+      operationId: listCandidatesForReview
+      tags:
+      - review
+      summary: Typed candidates
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: extraction_run_id
+        in: query
+        required: false
+        schema: *id001
+      - name: status
+        in: query
+        required: false
+        schema: *id001
+      - name: type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/CandidateType'
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ReviewCandidateSummary'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/candidates/{candidate_id}:
+    get:
+      operationId: getReviewCandidate
+      tags:
+      - review
+      summary: Candidate with exact source span and conversation
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewCandidate'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/candidates/{candidate_id}/decision:
+    post:
+      operationId: decideCandidate
+      tags:
+      - review
+      summary: Accept / reject / edit / defer
+      x-status: planned
+      x-kind: decision
+      x-replaces: /api/ai-candidates/decision, /api/context/.../candidates/decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecisionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/decisions/{decision_id}:
+    get:
+      operationId: getDecision
+      tags:
+      - review
+      summary: Decision readback
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: decision_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/pending:
+    get:
+      operationId: listPendingRuns
+      tags:
+      - review
+      summary: Existing AI-chat package runs waiting (P1/P2/P3); body as served
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: workflow_id
+        in: query
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/chunk-plan:
+    get:
+      operationId: getRunChunkPlan
+      tags:
+      - review
+      summary: Existing chunk-plan read; body as served
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/chunk-plan/text:
+    get:
+      operationId: getRunChunkPlanText
+      tags:
+      - review
+      summary: Existing chunk-plan/text read; body as served
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/held-batch:
+    get:
+      operationId: getRunHeldBatch
+      tags:
+      - review
+      summary: Existing held-batch read; body as served
+      x-status: live
+      x-kind: read
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/metadata-decision:
+    post:
+      operationId: postMetadataDecision
+      tags:
+      - review
+      summary: Existing metadata decision; body as served in /openapi.json
+      x-status: live
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/chunk-decision:
+    post:
+      operationId: postChunkDecision
+      tags:
+      - review
+      summary: Existing chunk decision; body as served in /openapi.json
+      x-status: live
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/candidate-decision:
+    post:
+      operationId: postCandidateDecision
+      tags:
+      - review
+      summary: Existing candidate decision; body as served in /openapi.json
+      x-status: live
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/review/runs/{workflow_id}/commit-decision:
+    post:
+      operationId: postCommitDecision
+      tags:
+      - review
+      summary: Existing commit decision; body as served in /openapi.json
+      x-status: live
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: workflow_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/analysis/objects:
+    get:
+      operationId: listAnalysisObjects
+      tags:
+      - analysis
+      summary: Typed objects, events, accounts
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/analysis/*, /api/entities
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema: *id001
+      - name: person_id
+        in: query
+        required: false
+        schema: *id001
+      - name: event_id
+        in: query
+        required: false
+        schema: *id001
+      - name: q
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/AnalysisObject'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/analysis/objects/{object_id}:
+    get:
+      operationId: getAnalysisObject
+      tags:
+      - analysis
+      summary: One object with sources and revisions
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: object_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisObject'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/analysis/objects/{object_id}/neighbors:
+    get:
+      operationId: listNeighbors
+      tags:
+      - analysis
+      summary: Related records, competing accounts
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: object_id
+        in: path
+        required: true
+        schema: *id001
+      - name: relation
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Neighbor'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/timeline:
+    get:
+      operationId: getTimeline
+      tags:
+      - analysis
+      summary: Chronology
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/timeline*
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema: *id001
+      - name: to
+        in: query
+        required: false
+        schema: *id001
+      - name: person_id
+        in: query
+        required: false
+        schema: *id001
+      - name: time_basis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - occurred
+          - stated
+          - known
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelinePage'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/artifacts:
+    get:
+      operationId: listArtifacts
+      tags:
+      - work-products
+      summary: The six intermediate artifacts
+      x-status: planned
+      x-kind: read
+      x-replaces: /api/intermediate/*
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ArtifactKind'
+      - name: status
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ArtifactSummary'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/artifacts/{artifact_id}:
+    get:
+      operationId: getArtifact
+      tags:
+      - work-products
+      summary: One artifact revision
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema: *id001
+      - name: revision
+        in: query
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/artifacts/{artifact_id}/revisions:
+    post:
+      operationId: reviseArtifact
+      tags:
+      - work-products
+      summary: Save an edit as a new revision
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtifactRevisionRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/work-products:
+    get:
+      operationId: listWorkProducts
+      tags:
+      - work-products
+      summary: The eight living outputs
+      x-status: planned
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/WorkProductSummary'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/work-products/{wp_id}:
+    get:
+      operationId: getWorkProduct
+      tags:
+      - work-products
+      summary: A living output as of a time
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: wp_id
+        in: path
+        required: true
+        schema: *id001
+      - name: as_of
+        in: query
+        required: false
+        schema: *id001
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkProduct'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/exports:
+    post:
+      operationId: startExport
+      tags:
+      - export
+      summary: Freeze inputs and render pdf/docx/json
+      x-status: planned
+      x-kind: action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportStarted'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/exports/{export_id}:
+    get:
+      operationId: getExport
+      tags:
+      - export
+      summary: Export status and pinned revisions
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: export_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Export'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/exports/{export_id}/content:
+    get:
+      operationId: readExport
+      tags:
+      - export
+      summary: The rendered file (print from here)
+      x-status: planned
+      x-kind: read
+      parameters:
+      - name: export_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200': *id004
+        '206': *id005
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/exports/{export_id}/email:
+    post:
+      operationId: emailExport
+      tags:
+      - export
+      summary: Email an export (open question 1)
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: export_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+  /v1/exports/{export_id}/advocatio:
+    post:
+      operationId: transferToAdvocatio
+      tags:
+      - export
+      summary: Send as LegalSourcePackage to Advocatio
+      x-status: planned
+      x-kind: decision+action
+      security:
+      - workbenchSession: []
+      description: 'Decision: Matt''s approval only. Checked by server/decider.py and stored with acted_by before it runs.'
+      parameters:
+      - name: export_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdvocatioRequest'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStarted'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '502':
+          $ref: '#/components/responses/E502'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/me:
+    get:
+      operationId: getMe
+      tags:
+      - admin
+      summary: Who is calling
+      x-status: planned
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+      - admin
+      summary: Liveness
+      x-status: live
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/health/deps:
+    get:
+      operationId: getHealthDeps
+      tags:
+      - admin
+      summary: Dependency state; body as served
+      x-status: live
+      x-kind: read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  securitySchemes:
+    workbenchSession:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Workbench identity session (Logto); required only on decision paths
+  responses:
+    E400:
+      description: bad_request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: bad_request
+            detail: '...'
+    E403:
+      description: forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: forbidden
+            detail: '...'
+    E404:
+      description: not_found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: not_found
+            detail: '...'
+    E409:
+      description: conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: conflict
+            detail: '...'
+    E422:
+      description: invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: invalid
+            detail: '...'
+    E502:
+      description: upstream_failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: upstream_failed
+            detail: '...'
+    E503:
+      description: unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: unavailable
+            detail: '...'
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      - detail
+      properties:
+        error:
+          type: string
+          enum:
+          - bad_request
+          - forbidden
+          - not_found
+          - conflict
+          - invalid
+          - upstream_failed
+          - unavailable
+        detail: *id001
+      example:
+        error: not_found
+        detail: run run_x not found
+    Page:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items: {}
+        next_cursor: &id007
+          type:
+          - string
+          - 'null'
+    OperationStarted:
+      type: object
+      properties:
+        operation_id: *id001
+        decision_id: *id001
+      required:
+      - operation_id
+      example:
+        operation_id: pkg_apply_9f2c
+        decision_id: dec_01
+    Operation:
+      type: object
+      properties:
+        workflow_id: *id001
+        run_id: *id001
+        workflow_type: *id001
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+          - cancelled
+          - terminated
+          - timed_out
+        task_queue: *id001
+        started_at: *id001
+        closed_at: *id007
+        pending_activities:
+          type: array
+          items:
+            type: object
+            properties:
+              activity_type: *id001
+              attempt: *id006
+              last_failure: *id007
+        result:
+          description: 'planned: the operation''s receipt when completed (e.g. PackageReceipt)'
+        error: *id007
+      example:
+        workflow_id: run_5bf596951dde
+        run_id: a1b2
+        workflow_type: sms_raw_copy_workflow
+        status: completed
+        task_queue: propria
+        started_at: '2026-12-02T18:00:00Z'
+        closed_at: '2026-12-02T18:01:10Z'
+    ActivityList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+        truncated: &id008
+          type: boolean
+    Decision:
+      type: object
+      properties:
+        decision_id: *id001
+        subject: *id001
+        action: *id001
+        acted_by: *id001
+        decided_at: *id001
+        note: *id007
+        edited:
+          type:
+          - object
+          - 'null'
+      example:
+        decision_id: dec_01
+        subject: cand_42
+        action: accept
+        acted_by: matt
+        decided_at: '2026-12-02T20:00:00Z'
+    Me:
+      type: object
+      properties:
+        principal: *id001
+        is_owner: *id008
+        may_decide: *id008
+      example:
+        principal: matt
+        is_owner: true
+        may_decide: true
+    MemberPin:
+      type: object
+      properties:
+        source_id: *id001
+        occurrence_id: *id001
+        version_id: *id001
+      required:
+      - source_id
+      - occurrence_id
+      - version_id
+    SourceRoot:
+      type: object
+      properties:
+        root_id: *id001
+        provider: *id001
+        label: *id001
+    SourceEntry:
+      type: object
+      properties:
+        occurrence_id: *id001
+        version_id: *id001
+        source_id: *id001
+        location: *id001
+        path: *id001
+        name: *id001
+        type: *id001
+        size: *id006
+        is_folder: *id008
+        device: *id007
+      example:
+        occurrence_id: occ_1
+        version_id: v_1
+        source_id: src_1
+        location: b2:vault
+        path: matt/sms/sms-20251102.xml
+        name: sms-20251102.xml
+        type: sms_backup_xml
+        size: 104857600
+        is_folder: false
+    SourceDetail:
+      allOf:
+      - $ref: '#/components/schemas/SourceEntry'
+      - type: object
+        properties:
+          versions:
+            type: array
+            items:
+              type: object
+              properties:
+                version_id: *id001
+                observed_at: *id001
+                size: *id006
+          copies:
+            type: array
+            items:
+              $ref: '#/components/schemas/SourceEntry'
+    SourcePage:
+      allOf:
+      - allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SourceEntry'
+      - type: object
+        properties:
+          index_generation: *id001
+          stale: *id008
+    BadName:
+      type: object
+      properties:
+        name_id: *id001
+        file_name: *id001
+        location: *id001
+    Candidate:
+      type: object
+      properties:
+        candidate_id: *id001
+        kind:
+          type: string
+          enum:
+          - package
+          - container
+        name: *id001
+        location: *id001
+        boundary: *id001
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberPin'
+        missing:
+          type: array
+          items: *id001
+    PackagePreviewRequest:
+      type: object
+      properties:
+        boundary:
+          type: object
+          properties:
+            root_id: *id001
+            path: *id001
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberPin'
+    PackagePreview:
+      type: object
+      properties:
+        members:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/MemberPin'
+            - type: object
+              properties:
+                path: *id001
+                state:
+                  type: string
+                  enum:
+                  - added
+                  - excluded
+                  - missing
+                  - required
+        destination_preview: *id001
+    CellCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]+$
+          description: Stored as the cell label; unique ignoring case (409 if taken)
+        description:
+          type: string
+          description: Stored as a new field on the cell head
+        request_key:
+          type: string
+          description: Client-made key; a retry with the same key returns the same cell
+      required:
+      - name
+      - request_key
+      example:
+        name: matt_sms_boost
+        description: Matt's Boost SMS backups
+        request_key: rk_7d1c
+    CellCreated:
+      type: object
+      properties:
+        cell_id:
+          type: string
+          description: ctr_... id; never the folder
+        name: *id001
+        description: *id007
+        home_folder:
+          type: string
+          description: Stored <Label>__<ctr_id[:12]>, read from the cell head via where_it_is(); never the id, never recomputed
+        b2_prefix:
+          type: string
+          description: vault/propria-containers/<home_folder>
+        bucket:
+          type: string
+          description: Surreal bucket name; backend global://vault/propria-containers/<home_folder>
+        approved_by:
+          type: string
+          description: The authenticated owner
+        created_at: *id001
+      example:
+        cell_id: ctr_56ebca1a0b3c4d5e6f708192a3b4c5d6
+        name: matt_sms_boost
+        description: Matt's Boost SMS backups
+        home_folder: matt_sms_boost__ctr_56ebca1a
+        b2_prefix: vault/propria-containers/matt_sms_boost__ctr_56ebca1a
+        bucket: ctr_56ebca1a0b3c4d5e6f708192a3b4c5d6
+        approved_by: matt
+        created_at: '2026-12-02T20:30:00Z'
+    PackageSummary:
+      type: object
+      properties:
+        package_id: *id001
+        name: *id001
+        members:
+          type: array
+          items: *id001
+        receipt: *id007
+        metadata_paths:
+          type: array
+          items: *id001
+    Cell:
+      allOf:
+      - $ref: '#/components/schemas/CellCreated'
+      - type: object
+        properties:
+          vault: *id001
+          index_revision: *id001
+          packages:
+            type: array
+            items:
+              $ref: '#/components/schemas/PackageSummary'
+    CellIndex:
+      type: object
+      properties:
+        cell_id: *id001
+        index_revision: *id001
+        packages:
+          type: array
+          items:
+            type: object
+            properties:
+              package_id: *id001
+              members:
+                type: array
+                items:
+                  allOf:
+                  - $ref: '#/components/schemas/MemberPin'
+                  - type: object
+                    properties:
+                      relative_path: *id001
+    ApplyMember:
+      type: object
+      properties:
+        occurrence_id:
+          type: string
+          description: Saved occurrence id
+        shown_version_id:
+          type: string
+          description: The version the screen showed; the route refuses 409 if the stored source_version_id differs
+      required:
+      - occurrence_id
+      - shown_version_id
+    PackageApplyRequest:
+      type: object
+      properties:
+        name: *id001
+        request_key:
+          type: string
+          description: Retry with the same key resumes the same Apply; never a second adoption
+        expected_membership_revision:
+          type: string
+          description: Cell membership revision the screen showed; 409 if the cell moved on
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplyMember'
+      required:
+      - name
+      - request_key
+      - expected_membership_revision
+      - members
+      example:
+        name: sms-20251102
+        request_key: rk_91aa
+        expected_membership_revision: '3'
+        members:
+        - occurrence_id: occ_1
+          shown_version_id: v_1
+    PackageApplyStarted:
+      type: object
+      properties:
+        operation_id: *id001
+        package_id: *id001
+        decision_id: *id001
+      example:
+        operation_id: pkg_apply_9f2c
+        package_id: pkg_b0acbecdf0d6dcf6
+        decision_id: dec_02
+    PackageReceipt:
+      type: object
+      properties:
+        package_id: *id001
+        cell_id: *id001
+        pack_path: *id001
+        membership_revision: *id001
+        plan_digest: *id001
+        receipt_id: *id001
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              source_id: *id001
+              version_id: *id001
+              b2_key: *id001
+              bucket_file:
+                type: string
+                description: Pointer in the cell bucket, type::file(<cell_id>, /<package folder>/<path>)
+        placed_at: *id001
+    Package:
+      type: object
+      properties:
+        package_id: *id001
+        cell_id: *id001
+        name: *id001
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberPin'
+        receipt:
+          oneOf:
+          - $ref: '#/components/schemas/PackageReceipt'
+          - type: 'null'
+        metadata_paths:
+          type: array
+          items: *id001
+        placement_status:
+          type: string
+          enum:
+          - pending
+          - placed
+          - failed
+        metadata_status:
+          type: string
+          enum:
+          - pending
+          - written
+          - failed
+    TreeEntry:
+      type: object
+      properties:
+        path: *id001
+        name: *id001
+        is_folder: *id008
+        size: *id006
+        mime_type: *id007
+    Conversation:
+      type: object
+      properties:
+        conversation_id: *id001
+        title: *id001
+        turns: *id006
+        first_at: *id001
+        last_at: *id001
+    Turn:
+      type: object
+      properties:
+        turn: *id006
+        role: *id001
+        text: *id001
+        at: *id007
+        native_id: *id001
+    SmsSource:
+      type: object
+      properties:
+        source_id: *id001
+        file_name: *id001
+        b2_address: *id001
+        size: *id006
+      example:
+        source_id: sms-20251102230302
+        file_name: sms-20251102230302.xml
+        b2_address: b2://salem-data/vault/...
+        size: 98765432
+    SmsThread:
+      type: object
+      properties:
+        thread_key: *id001
+        participants:
+          type: array
+          items: *id001
+        names:
+          type: array
+          items: *id001
+        sms: *id006
+        mms: *id006
+        first_date:
+          type: integer
+          description: unix seconds
+        last_date: *id006
+    SmsRunRequest:
+      type: object
+      properties:
+        source_id: *id001
+        thread_keys:
+          type: array
+          items: *id001
+      required:
+      - source_id
+      - thread_keys
+      example:
+        source_id: sms-20251102230302
+        thread_keys:
+        - '+18103533592'
+    SmsRunStarted:
+      type: object
+      properties:
+        run_id: *id001
+        status:
+          type: string
+          enum:
+          - running
+        counts:
+          type: object
+          properties:
+            messages: *id006
+            attachments: *id006
+        tables:
+          type: array
+          items: *id001
+      example:
+        run_id: run_5bf596951dde
+        status: running
+        counts:
+          messages: 0
+          attachments: 0
+        tables:
+        - run_5bf596951dde
+    SmsRun:
+      type: object
+      properties:
+        run_id: *id001
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+        error: *id007
+        source_file_name: *id001
+        source_b2_address: *id001
+        source_file_size: *id006
+        selected_threads:
+          type: array
+          items: *id001
+        threads:
+          type: object
+        row_counts:
+          type: object
+          additionalProperties: *id006
+        tables:
+          type: array
+          items: *id001
+        backup_holder: *id007
+        device_owner: *id007
+        created_at: *id001
+        parse_started_at: *id007
+        parse_finished_at: *id007
+    SmsMessage:
+      type: object
+      required:
+      - idx
+      properties:
+        idx: *id006
+      additionalProperties: true
+      description: SBV messages fields as-is
+    SmsAttachment:
+      type: object
+      properties:
+        index: *id006
+        message_index:
+          type:
+          - integer
+          - 'null'
+        file_name: *id001
+        mime_type: *id001
+        byte_count: *id006
+        link:
+          type: string
+          description: B2 key
+    SmsHolderRequest:
+      type: object
+      properties:
+        backup_holder: *id001
+        device_owner: *id001
+      required:
+      - backup_holder
+      example:
+        backup_holder: Matt
+    Person:
+      type: object
+      properties:
+        person_id: *id001
+        display_name: *id001
+        identifiers_count: *id006
+    Identifier:
+      type: object
+      properties:
+        identifier_id: *id001
+        kind:
+          type: string
+          enum:
+          - phone
+          - email
+          - handle
+          - other
+        value: *id001
+        aliases:
+          type: array
+          items: *id001
+    PersonDetail:
+      type: object
+      properties:
+        person_id: *id001
+        display_name: *id001
+        identifiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Identifier'
+        threads:
+          type: array
+          items: *id001
+    AttachIdentifierRequest:
+      type: object
+      properties:
+        identifier_id: *id001
+        note: *id001
+      required:
+      - identifier_id
+    Thread:
+      type: object
+      properties:
+        thread_id: *id001
+        participants:
+          type: array
+          items: *id001
+        first_at: *id001
+        last_at: *id001
+        messages: *id006
+    Message:
+      type: object
+      properties:
+        message_id: *id001
+        sent_at: *id001
+        sender_person_id: *id007
+        sender_identifier: *id001
+        text: *id001
+        attachments:
+          type: array
+          items: *id001
+        raw:
+          type: object
+          properties:
+            run_id: *id001
+            raw_index: *id006
+    ExtractionRunRequest:
+      oneOf:
+      - type: object
+        properties:
+          sms_run_id: *id001
+          thread_key: *id001
+        required:
+        - sms_run_id
+        - thread_key
+      - type: object
+        properties:
+          package_id: *id001
+        required:
+        - package_id
+      example:
+        sms_run_id: run_5bf596951dde
+        thread_key: '+18103533592'
+    ExtractionRunStarted:
+      type: object
+      properties:
+        extraction_run_id: *id001
+        operation_id: *id001
+    ExtractionRun:
+      type: object
+      properties:
+        extraction_run_id: *id001
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+        error: *id007
+        stages:
+          type: array
+          items:
+            type: object
+            properties:
+              name: *id001
+              status: *id001
+              counts:
+                type: object
+                additionalProperties: *id006
+              cost_usd: &id009
+                type: number
+              seconds: *id009
+              error: *id007
+    QueueItem:
+      type: object
+      properties:
+        kind: *id001
+        id: *id001
+        title: *id001
+        waiting_since: *id001
+        link: *id001
+    CandidateType:
+      type: string
+      enum:
+      - assertion
+      - event_candidate
+      - observation
+      - recollection
+      - thought
+      - question
+      - evidence_lead
+    ReviewCandidateSummary:
+      type: object
+      properties:
+        id: *id001
+        type:
+          $ref: '#/components/schemas/CandidateType'
+        statement: *id001
+        status:
+          type: string
+          enum:
+          - held
+          - accepted
+          - rejected
+          - edited
+          - deferred
+        extraction_run_id: *id001
+      example:
+        id: cand_42
+        type: assertion
+        statement: She said she would pick him up at 5.
+        status: held
+        extraction_run_id: ext_1
+    ReviewCandidate:
+      allOf:
+      - $ref: '#/components/schemas/ReviewCandidateSummary'
+      - type: object
+        properties:
+          payload:
+            type: object
+          source:
+            type: object
+            properties:
+              exact_text: *id001
+              run_id: *id001
+              row_indexes:
+                type: array
+                items: *id006
+              conversation:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    row_index: *id006
+                    speaker: *id007
+                    date: *id007
+                    text: *id001
+    ReviewDecisionRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - accept
+          - reject
+          - edit
+          - defer
+        edited:
+          type: object
+        note: *id001
+      required:
+      - action
+      example:
+        action: accept
+    CancelRequest:
+      type: object
+      properties:
+        reason: *id001
+      required:
+      - reason
+    SourceSpan:
+      type: object
+      properties:
+        source_id: *id001
+        version_id: *id001
+        run_id: *id007
+        row_index:
+          type:
+          - integer
+          - 'null'
+        start: *id006
+        end: *id006
+        exact_text: *id001
+    AnalysisObject:
+      type: object
+      properties:
+        object_id: *id001
+        type: *id001
+        title: *id001
+        text: *id001
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSpan'
+        revisions:
+          type: array
+          items:
+            type: object
+            properties:
+              revision: *id001
+              created_at: *id001
+        review:
+          type: object
+          properties:
+            status: *id001
+            decision_id: *id007
+    Neighbor:
+      type: object
+      properties:
+        relation: *id001
+        object:
+          $ref: '#/components/schemas/AnalysisObject'
+        basis: *id001
+    TimelineEntry:
+      type: object
+      properties:
+        object_id: *id001
+        type: *id001
+        title: *id001
+        time:
+          type: object
+          properties:
+            basis:
+              type: string
+              enum:
+              - occurred
+              - stated
+              - known
+            start: *id007
+            end: *id007
+            uncertain: *id008
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSpan'
+    TimelinePage:
+      allOf:
+      - allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/TimelineEntry'
+      - type: object
+        properties:
+          undated_count: *id006
+    ArtifactKind:
+      type: string
+      enum:
+      - conversation_analysis_packet
+      - event_reconciliation_record
+      - evidence_assessment_card
+      - issue_analysis_card
+      - investigation_gap_ticket
+      - change_impact_record
+    ArtifactSummary:
+      type: object
+      properties:
+        artifact_id: *id001
+        kind:
+          $ref: '#/components/schemas/ArtifactKind'
+        title: *id001
+        revision: *id001
+        status: *id001
+        updated_at: *id001
+    Artifact:
+      allOf:
+      - $ref: '#/components/schemas/ArtifactSummary'
+      - type: object
+        properties:
+          body:
+            type: object
+          pinned_inputs:
+            type: array
+            items:
+              type: object
+              properties:
+                object_id: *id001
+                revision: *id001
+    ArtifactRevisionRequest:
+      type: object
+      properties:
+        base_revision: *id001
+        body:
+          type: object
+        note: *id001
+      required:
+      - base_revision
+      - body
+    WorkProductSummary:
+      type: object
+      properties:
+        wp_id:
+          type: string
+          enum:
+          - WP01
+          - WP02
+          - WP03
+          - WP04
+          - WP05
+          - WP06
+          - WP07
+          - WP08
+        title: *id001
+        updated_at: *id001
+        open_items: *id006
+    WorkProduct:
+      type: object
+      properties:
+        wp_id: *id001
+        title: *id001
+        as_of: *id001
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              heading: *id001
+              rows:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    object_id: *id001
+                    text: *id001
+                    sources:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SourceSpan'
+        next_cursor: *id007
+    ExportRequest:
+      type: object
+      properties:
+        wp_id: *id001
+        artifact_ids:
+          type: array
+          items: *id001
+        format:
+          type: string
+          enum:
+          - pdf
+          - docx
+          - json
+        as_of: *id001
+        redact:
+          type: boolean
+          default: false
+      required:
+      - format
+      example:
+        wp_id: WP02
+        format: pdf
+    ExportStarted:
+      type: object
+      properties:
+        export_id: *id001
+        operation_id: *id001
+    Export:
+      type: object
+      properties:
+        export_id: *id001
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+        format: *id001
+        pinned_revisions:
+          type: array
+          items:
+            type: object
+            properties:
+              object_id: *id001
+              revision: *id001
+        created_at: *id001
+        error: *id007
+    EmailRequest:
+      type: object
+      properties:
+        to:
+          type: array
+          items: *id001
+        subject: *id001
+        body: *id001
+      required:
+      - to
+      - subject
+    AdvocatioRequest:
+      type: object
+      properties:
+        matter_id: *id001
+        court_case_id: *id001
+      required:
+      - matter_id
+    Health:
+      type: object
+      properties:
+        status: *id001
