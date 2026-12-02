@@ -15,10 +15,64 @@
       "description": "LiteLLM alias for AI conversation and document segmentation"
     },
     {
+      "name": "B2_BUCKET_SALEM_DATA_ID",
+      "scope": "project",
+      "value": "114e88e7f165bde198f00913",
+      "description": "B2 bucket id of salem-data"
+    },
+    {
+      "name": "B2_KEY_NAME",
+      "scope": "project",
+      "value": "probata-workbench-rw-bucket-20260920",
+      "description": "Name of the scoped salem-data key"
+    },
+    {
+      "name": "B2_MASTER_KEY_NAME",
+      "scope": "project",
+      "value": "Master Application Key",
+      "description": "B2 master key name"
+    },
+    {
+      "name": "B2_REGION",
+      "scope": "project",
+      "value": "us-west-004",
+      "description": "B2 region"
+    },
+    {
+      "name": "B2_S3_ENDPOINT",
+      "scope": "project",
+      "value": "https://s3.us-west-004.backblazeb2.com",
+      "description": "B2 S3-compatible endpoint"
+    },
+    {
       "name": "BRAIN_BASE_URL",
       "scope": "project",
       "value": "http://100.91.190.107:8096",
       "description": "Brain service base URL (tailnet)"
+    },
+    {
+      "name": "CLOUDFLARE_ACCOUNT_ID",
+      "scope": "project",
+      "value": "1a7406c497493a52128bb282f499e7b8",
+      "description": "Cloudflare account id"
+    },
+    {
+      "name": "CS_DB_DATABASE",
+      "scope": "project",
+      "value": "workspace",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CS_DB_NAMESPACE",
+      "scope": "project",
+      "value": "container_studio",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DATA_PG_DATABASE",
+      "scope": "project",
+      "value": "ai",
+      "description": "Canonical value used by: data-pg-files. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "DATA_PG_HOST",
@@ -27,10 +81,58 @@
       "description": "Host of the platform and Case Bible PostgreSQL servers (tailnet)"
     },
     {
+      "name": "DOCSTORE_API_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8072",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DOCSTORE_MCP_URL",
+      "scope": "project",
+      "value": "https://surreal-docs.tilapia-skilift.ts.net/mcp",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "DUCKDB_ELT_URL",
       "scope": "project",
       "value": "http://100.91.190.107:9495",
       "description": "DuckDB ELT extraction server (tailnet)"
+    },
+    {
+      "name": "EVIDENCE_PLATFORM_BASE_URL",
+      "scope": "project",
+      "value": "http://contextforge:4444",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "FAMILY_COURT_CONSOLE_MCP_URL",
+      "scope": "project",
+      "value": "http://ovh-files.tilapia-skilift.ts.net:9077/mcp",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "FAMILY_COURT_TOOLKIT_STORE_URL",
+      "scope": "project",
+      "value": "https://surreal.tilapia-skilift.ts.net",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "GEO_ANALYSIS_API_BASE_URL",
+      "scope": "project",
+      "value": "https://workbench.tilapia-skilift.ts.net",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "HOLDINGS_API_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:9495",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "HOLDINGS_PROVIDER_BROKER_URL",
+      "scope": "project",
+      "value": "http://holdings-provider-broker:8314",
+      "description": "Canonical value used by: duckdb-elt. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "ION_CONTROL_TAILNET_HOST",
@@ -39,16 +141,64 @@
       "description": "ion-control (Coolify control plane) MagicDNS name"
     },
     {
+      "name": "LEGAL_PUBLIC_HOST",
+      "scope": "project",
+      "value": "legal.int.mitechconsult.com",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "LITELLM_BASE_URL",
       "scope": "project",
       "value": "http://100.72.169.40:4110/v1",
       "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
     },
     {
+      "name": "MEMORY_MCP_URL",
+      "scope": "project",
+      "value": "https://surreal.tilapia-skilift.ts.net/mcp",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "MILVUS_URI",
+      "scope": "project",
+      "value": "http://milvus:19530",
+      "description": "Canonical value used by: memsearch-mcp. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "MODEL_GATEWAY_BASE_URL",
+      "scope": "project",
+      "value": "http://model-gateway:4000",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "NIM_BASE_URL",
+      "scope": "project",
+      "value": "https://integrate.api.nvidia.com/v1",
+      "description": "Canonical value used by: propria-docstore, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "OPENCODE_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:4096",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "OPENLIST_URL",
+      "scope": "project",
+      "value": "http://openlist:5244",
+      "description": "Canonical value used by: devbox. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "OVH_APP_TAILNET_HOST",
       "scope": "project",
       "value": "ovh-app.tilapia-skilift.ts.net",
       "description": "ovh-app MagicDNS name; use instead of its raw tailnet IP"
+    },
+    {
+      "name": "OVH_APP_TAILNET_IP",
+      "scope": "project",
+      "value": "100.72.169.40",
+      "description": "Canonical value used by: coolify-mcp, exec-contextforge, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "OVH_FILES_TAILNET_HOST",
@@ -63,10 +213,64 @@
       "description": "Platform API Workbench door, used by the worker for /context and review reads (tailnet)"
     },
     {
+      "name": "PLATFORM_TOOLS_BASE_URL",
+      "scope": "project",
+      "value": "https://tool-gateway.tilapia-skilift.ts.net",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROBATA_RECORDS_BASE_URL",
+      "scope": "project",
+      "value": "http://ovh-files.tilapia-skilift.ts.net:8091",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "PROFFER_STARTER_URL",
       "scope": "project",
       "value": "http://100.91.190.107:8091",
       "description": "Proffer starter: workflow start, preview and placement bridge (tailnet)"
+    },
+    {
+      "name": "PROPRIA_CONTEXT_SURREAL_DATABASE",
+      "scope": "project",
+      "value": "context",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROPRIA_CONTEXT_SURREAL_URL",
+      "scope": "project",
+      "value": "ws://100.91.190.107:8473/rpc",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROPRIA_PLACEMENT_UNITY_URL",
+      "scope": "project",
+      "value": "http://100.84.202.29:18880",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "R2_ACCOUNT_ID",
+      "scope": "project",
+      "value": "1a7406c497493a52128bb282f499e7b8",
+      "description": "Cloudflare account id for R2; used by propria-platform-api"
+    },
+    {
+      "name": "R2_BUCKET_NAME",
+      "scope": "project",
+      "value": "nexus",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "R2_ENDPOINT_URL",
+      "scope": "project",
+      "value": "https://1a7406c497493a52128bb282f499e7b8.r2.cloudflarestorage.com",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SBV_BASE_URL",
+      "scope": "project",
+      "value": "http://platform-tools:8085",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "SOURCE_BUCKET",
@@ -75,16 +279,58 @@
       "description": "B2 bucket that holds the source corpus and case vault"
     },
     {
+      "name": "SOURCE_PREVIEW_CALLBACK_URL",
+      "scope": "project",
+      "value": "http://100.91.190.107:8091",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREALDB_DB",
+      "scope": "project",
+      "value": "platform",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREALDB_NS",
+      "scope": "project",
+      "value": "agno",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREALDB_URL",
+      "scope": "project",
+      "value": "ws://100.119.96.29:8000/rpc",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "SURREAL_ANALYSIS_URL",
       "scope": "project",
       "value": "ws://100.91.190.107:8479/rpc",
       "description": "surreal-analysis SurrealDB RPC endpoint (tailnet)"
     },
     {
+      "name": "SURREAL_CASE_DATABASE",
+      "scope": "project",
+      "value": "case",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREAL_CASE_NAMESPACE",
+      "scope": "project",
+      "value": "fct",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "SURREAL_CASE_URL",
       "scope": "project",
       "value": "http://100.91.190.107:8471",
       "description": "Platform/case SurrealDB HTTP endpoint (tailnet)"
+    },
+    {
+      "name": "SURREAL_DOCS_URL",
+      "scope": "project",
+      "value": "ws://100.91.190.107:8472/rpc",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
       "name": "SURREAL_WORKSPACE_URL",
@@ -105,6 +351,18 @@
       "description": "Temporal frontend host:port (tailnet)"
     },
     {
+      "name": "TEMPORAL_HOST_PORT",
+      "scope": "project",
+      "value": "temporal-server:7233",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "TEMPORAL_NAMESPACE",
+      "scope": "project",
+      "value": "default",
+      "description": "Canonical value used by: proffer-worker, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "TEMPORAL_TASK_QUEUE",
       "scope": "project",
       "value": "proffer-desktop-v1",
@@ -119,14 +377,294 @@
   ],
   "secrets": [
     {
+      "name": "B2_APPLICATION_KEY",
+      "scope": "project",
+      "description": "Scoped salem-data B2 application key (S3)"
+    },
+    {
+      "name": "B2_KEY_ID",
+      "scope": "project",
+      "description": "Scoped salem-data B2 key id (S3); from ovh-files unity-catalog secrets"
+    },
+    {
+      "name": "B2_MASTER_APPLICATION_KEY",
+      "scope": "project",
+      "description": "B2 master application key (account-wide)"
+    },
+    {
+      "name": "B2_MASTER_KEY_ID",
+      "scope": "project",
+      "description": "B2 master key id (account-wide)"
+    },
+    {
+      "name": "CASEBIBLE_PG_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: casebible-pg. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CEREBRAS_API_KEY",
+      "scope": "project",
+      "description": "Cerebras API key (validated)"
+    },
+    {
+      "name": "CF_ADMIN_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CF_BASIC_AUTH_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CF_DEFAULT_USER_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
       "name": "CF_DNS_API_TOKEN",
       "scope": "project",
       "description": "Cloudflare token 0d5364e5 (DNS Write + Zone Read, mitechconsult.com) for Traefik DNS-01 on ovh-app; Traefik reads /data/coolify/proxy/secrets/cf-dns-token (TASK-293)"
     },
     {
+      "name": "CF_GATEWAY_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CONSIGNATIO_CATALOG_URL",
+      "scope": "project",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299). (contains a password, so locked)"
+    },
+    {
+      "name": "CONTEXTFORGE_DATABASE_URL",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "COOLIFY_API_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: coolify-mcp. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "COOLIFY_GUARD_SSH_KEY_B64",
+      "scope": "project",
+      "description": "Canonical value used by: coolify-mcp. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "CUSTODY_CASE_DB_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: family-court-console. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DATA_PG_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: data-pg-files. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DAWARICH_DATABASE_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: dwarich. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DAWARICH_SECRET_KEY_BASE",
+      "scope": "project",
+      "description": "Canonical value used by: dwarich. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DEVBOX_VNC_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: devbox. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "DOCSTORE_API_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "EXEC_CONTEXTFORGE_CF_AUTH_ENCRYPTION_SECRET",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "EXEC_CONTEXTFORGE_CF_JWT_SECRET_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: exec-contextforge, legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "FAMILY_COURT_CONSOLE_MCP_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: family-court-console, legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "FAMILY_COURT_TOOLKIT_STORE_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "GITHUB_TOKEN",
+      "scope": "project",
+      "description": "GitHub token (validated via /user)"
+    },
+    {
+      "name": "GROQ_API_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "JINA_API_KEY",
+      "scope": "project",
+      "description": "Jina API key (validated)"
+    },
+    {
+      "name": "KASM_VNC_PW",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "LEGAL_BFF_SIGNING_SECRET",
+      "scope": "project",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "LEGAL_MCP_GATEWAY_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "MEMSEARCH_GEMINI_API_KEY",
+      "scope": "project",
+      "description": "Gemini key (the only Google key that validates)"
+    },
+    {
+      "name": "MILVUS_TOKEN",
+      "scope": "project",
+      "description": "Canonical value used by: memsearch-mcp, memsearch-milvus, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "MISTRAL_API_KEY",
+      "scope": "project",
+      "description": "Mistral API key (validated)"
+    },
+    {
       "name": "NVIDIA_API_KEY",
       "scope": "project",
       "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
+    },
+    {
+      "name": "NVIDIA_NIM_API_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: memsearch-mcp, propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "OLLAMA_API_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "OPENAI_API_KEY",
+      "scope": "project",
+      "description": "OpenAI API key (validated)"
+    },
+    {
+      "name": "OPENLIST_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: devbox. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "OPENROUTER_API_KEY",
+      "scope": "project",
+      "description": "OpenRouter key (current; the 75e3f79a key propria-platform-api uses is rejected)"
+    },
+    {
+      "name": "PLATFORM_API_SURREALDB_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PLATFORM_DATABASE_URL",
+      "scope": "project",
+      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROPRIA_PLATFORM_API_CF_AUTH_ENCRYPTION_SECRET",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROPRIA_PLATFORM_API_CF_JWT_SECRET_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "PROPRIA_PLATFORM_API_DB_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "R2_ACCESS_KEY_ID",
+      "scope": "project",
+      "description": "R2 account S3 key id; used by propria-platform-api and memsearch-milvus (as MINIO_ACCESS_KEY_ID). Validated against R2."
+    },
+    {
+      "name": "R2_CASE_BIBLE_ACCESS_KEY_ID",
+      "scope": "project",
+      "description": "Case Bible R2 S3 key id (validated)"
+    },
+    {
+      "name": "R2_CASE_BIBLE_API_TOKEN",
+      "scope": "project",
+      "description": "Cloudflare token for the Case Bible R2 bucket (validated)"
+    },
+    {
+      "name": "R2_CASE_BIBLE_SECRET_ACCESS_KEY",
+      "scope": "project",
+      "description": "Case Bible R2 S3 secret (validated)"
+    },
+    {
+      "name": "R2_CATALOG_TOKEN",
+      "scope": "project",
+      "description": "Cloudflare R2 Data Catalog token (validated)"
+    },
+    {
+      "name": "R2_SECRET_ACCESS_KEY",
+      "scope": "project",
+      "description": "Canonical value used by: memsearch-milvus, propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SBV_SERVICE_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREAL_ANALYSIS_APP_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: surreal-analysis. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "SURREAL_ANALYSIS_PASSWORD",
+      "scope": "project",
+      "description": "surreal-analysis login password"
+    },
+    {
+      "name": "SURREAL_ANALYSIS_USER",
+      "scope": "project",
+      "description": "surreal-analysis login user"
+    },
+    {
+      "name": "SURREAL_DOCS_PASS",
+      "scope": "project",
+      "description": "Canonical value used by: propria-docstore. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "TAILSCALE_API_ACCESS_TOKEN",
+      "scope": "project",
+      "description": "Tailscale API access token (validated by device list)"
+    },
+    {
+      "name": "TEMPORAL_DB_PASSWORD",
+      "scope": "project",
+      "description": "Canonical value used by: temporal-stack. Moved from literal app env on 2026-12-02 (TASK-299)."
     }
   ]
 }
