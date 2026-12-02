@@ -83,13 +83,19 @@ The server code that still hardcodes `propria/platform` (design §8 list) moves 
 
 ## Live run, after a verified deploy
 
-- **a. Leave the existing cells alone** (Matt 17:22: "leave it"). Do not delete `matt_sms_boost`, `SMS-M_SALEM` or `chatgpt`.
-- **b. Give `sms` its bucket:** cell `sms` already exists as `ctr_aef561c8e317cdfe1e164231a1cca583`, home folder `sms__ctr_aef561c8`. Define its bucket in `analysis/main`.
-- **c. Apply two packages into `sms`:**
-  - **The packages:** `sms_20251021` holds `sms-20251021220238.xml` (802 MB), and `sms_20251102` holds `sms-20251102230302.xml` (987 MB).
-  - **Where they are in B2 now:** `vault/propria-containers/ctr_d9feba22c8f10210714f39ab3ffd2dd3/boost_sms/…` and `…/20251102230302/…`.
-  - **Occurrences:** get a saved occurrence for each file through the existing Studio path. Don't hand-make rows. If no API path can do it, stop and report.
-- **d. Verify:** both XML files sit under their package folders in `sms__ctr_aef561c8`, along with `.CELL/` and `.PACK/`.
+**State as of 17:25 (Claude).** The cell `sms` is `ctr_d9feba22c8f10210714f39ab3ffd2dd3`: the old `SMS-M_SALEM`, renamed with Container Studio's `rename()`, now at revision 4. Both backups are already adopted and placed in it, so no Apply is needed for them:
+- package `boost_sms` holds `boost_sms/sms-20251021220238.xml` (802 MB)
+- package `20251102230302` holds `20251102230302/sms-20251102230302.xml` (987 MB)
+
+**Its bucket is defined in `analysis/main`:** `DEFINE BUCKET ctr_d9feba22c8f10210714f39ab3ffd2dd3 BACKEND "global://vault/propria-containers/ctr_d9feba22c8f10210714f39ab3ffd2dd3"`. `file::head` reads both XML files through it.
+
+**The empty cell made today (`ctr_aef561c8…`) is gone.** Don't use that id.
+
+- **a. Leave `matt_sms_boost` and `chatgpt` alone** (Matt 17:22).
+- **b. Rename the packages** to `sms_20251021` (currently `boost_sms`) and `sms_20251102` (currently `20251102230302`). Go through the route that also moves the placed files, which is the kit's approved rename plus `move_approved`. A rename that changes the records without moving the files breaks the cell.
+- **c. Still open: the cell's B2 folder is named by its id,** which is the known bug. Moving it to `sms__<id12>` and redefining the bucket is its own step.
+- **d. Thread list and Katrina:** read threads from the two backups in cell `sms`, then run thread `+18103533592` from `sms-20251102230302.xml` with `cell_id` = `ctr_d9feba22c8f10210714f39ab3ffd2dd3`. Verify the rows in `analysis/main` and the attachments in the cell bucket.
+- **e. Still build the Cell routes** (Create, Apply, PATCH, DELETE) to the spec. The front end needs them, and `katrina_data` gets created through `POST /v1/cells`.
 
 ## Report on TASK-299
 
