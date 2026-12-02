@@ -83,7 +83,7 @@ The server code that still hardcodes `propria/platform` (design §8 list) moves 
 
 ## Live run, after a verified deploy
 
-- **a. Remove the misnamed cell:** `DELETE /v1/cells/ctr_56ebca1a778f35a9e63535228745c944`. It's `matt_sms_boost`, its membership is empty at revision 3, and its package `pkg_3a4e5708…` is orphaned.
+- **a. Leave the existing cells alone** (Matt 17:22: "leave it"). Do not delete `matt_sms_boost`, `SMS-M_SALEM` or `chatgpt`.
 - **b. Give `sms` its bucket:** cell `sms` already exists as `ctr_aef561c8e317cdfe1e164231a1cca583`, home folder `sms__ctr_aef561c8`. Define its bucket in `analysis/main`.
 - **c. Apply two packages into `sms`:**
   - **The packages:** `sms_20251021` holds `sms-20251021220238.xml` (802 MB), and `sms_20251102` holds `sms-20251102230302.xml` (987 MB).
