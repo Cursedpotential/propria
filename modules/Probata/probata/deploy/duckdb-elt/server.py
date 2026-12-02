@@ -2,8 +2,8 @@
 
 Inputs: existing extraction SQL generated from Go, and either exact original bytes or a
 pinned object-store locator. Outputs: unchanged named native columns over NDJSON. Effects:
-locator mode reads the source straight from object storage. SMS thread listing recovers
-the XML into a temporary metadata projection for DuckDB. Byte mode streams the socket
+locator mode reads the source straight from object storage. SMS thread listing builds
+an in-memory XML metadata projection for DuckDB. Byte mode streams the socket
 to a temporary file that is deleted on close.
 The caller persists results directly in hosted SurrealDB through a Temporal Activity.
 """
@@ -296,6 +296,7 @@ class Handler(BaseHTTPRequestHandler):
         # even though this server never receives the bytes.
         pinned_size = self.headers.get("X-Propria-Source-Size", "").strip()
         pinned_sha256 = self.headers.get("X-Propria-Source-Sha256", "").strip().lower()
+        source_version = self.headers.get("X-Propria-Source-Version") or None
         # Locator mode: the caller pins an object-store locator and sends no bytes, so
         # DuckDB reads the source directly from B2 and nothing is staged on this host.
         # The client asks for it explicitly, because the caller is the only party that
@@ -341,6 +342,9 @@ class Handler(BaseHTTPRequestHandler):
         if name == SMS_THREADS_TEMPLATE and not locator_mode:
             self.send_error(422, "SMS thread listing requires a B2 locator")
             return
+        if source_version is not None and (name != SMS_THREADS_TEMPLATE or not locator_mode):
+            self.send_error(422, "An explicit B2 version is only supported for SMS thread listing")
+            return
         if name in {"sms_xml", "facebook_messenger_html", "generic_html_document", SMS_THREADS_TEMPLATE} and not WEBBED:
             self.send_error(503, "Retained Webbed extension is unavailable for this engine")
             return
@@ -355,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if locator_mode:
             try:
-                self.run_locator(name, source_url, locator, pinned_sha256)
+                self.run_locator(name, source_url, locator, pinned_sha256, source_version)
             finally:
                 SLOTS.release()
             return
@@ -439,31 +443,32 @@ class Handler(BaseHTTPRequestHandler):
                 conn.close()
             SLOTS.release()
 
-    def run_locator(self, name, source_url, locator, pinned_sha256):
+    def run_locator(self, name, source_url, locator, pinned_sha256, source_version=None):
         """Execute one retained template against an object-store locator and stream its rows.
 
         Inputs: template name, the s3:// URL DuckDB resolves, the caller's original
         locator for the receipt, and the catalog sha256 the caller pinned. Output: NDJSON
         rows plus a terminal count/template receipt. DuckDB normally reads the original
-        through httpfs. SMS thread listing passes a recover-mode metadata projection
-        to Webbed instead. The receipt's source_sha256 is the caller's catalog value.
+        through httpfs. SMS thread listing reads the requested B2 version and passes
+        an in-memory metadata projection to Webbed. Its receipt includes that version.
+        The receipt's source_sha256 is the caller's catalog value.
         """
         conn = None
         projection = None
         started = False
         try:
             if name == SMS_THREADS_TEMPLATE:
-                projection = tempfile.TemporaryDirectory(dir=ROOT, prefix="sms-threads-")
-                path = Path(projection.name) / "threads.xml"
-                project_sms_threads(source_url, B2, str(path))
-                source_url = str(path)
+                projection = os.fdopen(os.memfd_create("sms-threads"), "w+b")
+                project_sms_threads(source_url, B2, projection, version_id=source_version)
+                projection.flush()
+                source_url = f"/proc/self/fd/{projection.fileno()}"
             sql = TEMPLATES[name].replace("__PROPRIA_SOURCE_URL__", source_url.replace("'", "''"))
             if projection is not None:
-                sql = sql.replace("__PROPRIA_XML_BYTES__", str(path.stat().st_size))
+                sql = sql.replace("__PROPRIA_XML_BYTES__", str(os.fstat(projection.fileno()).st_size))
             sql = sql.replace(
                 "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
             )
-            conn = connect()
+            conn = connect(memory_only=projection is not None)
             if name in {"sms_xml", "facebook_messenger_html", "generic_html_document", SMS_THREADS_TEMPLATE}:
                 conn.execute("LOAD webbed")
             result = conn.execute(sql)
@@ -494,6 +499,7 @@ class Handler(BaseHTTPRequestHandler):
                         "template": name,
                         "template_sha256": hashlib.sha256(TEMPLATES[name].encode()).hexdigest(),
                         "source_locator": locator,
+                        **({"source_version": source_version} if source_version is not None else {}),
                         "source_sha256": pinned_sha256 or None,
                         "source_sha256_verified": "caller_catalog_pin",
                         "source_staged": False,
@@ -511,7 +517,7 @@ class Handler(BaseHTTPRequestHandler):
             if conn is not None:
                 conn.close()
             if projection is not None:
-                projection.cleanup()
+                projection.close()
 
     def run_operation(self, name, locator, size):
         """Run an existing bounded operation in memory and stream its native rows.

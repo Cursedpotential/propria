@@ -1,4 +1,4 @@
-"""Stream B2 SMS Backup & Restore XML through lxml recovery for thread listing."""
+"""Stream SMS Backup & Restore XML from B2 into the in-memory thread projection."""
 
 import json
 from contextlib import closing
@@ -44,8 +44,8 @@ class ThreadProjection:
         self.writer.write(etree.Element("head", self.head))
 
 
-def project(source_url, credentials, path):
-    """Read the scoped B2 original once and write only the recovered projection."""
+def project(source_url, credentials, output, *, version_id=None):
+    """Read a B2 stream once and write only the thread metadata to a file-like object."""
     bucket, _, key = source_url.removeprefix("s3://").partition("/")
     if bucket not in credentials["buckets"] or not key:
         raise ValueError("SMS source is outside the configured object-store buckets")
@@ -56,11 +56,16 @@ def project(source_url, credentials, path):
         aws_access_key_id=credentials["access_key_id"],
         aws_secret_access_key=credentials["secret_access_key"],
     )) as client:
-        original = client.get_object(Bucket=bucket, Key=key)
-        with closing(original["Body"]) as body, etree.xmlfile(path, encoding="utf-8") as writer:
+        request = {"Bucket": bucket, "Key": key}
+        if version_id is not None:
+            request["VersionId"] = version_id
+        source = client.get_object(**request)
+        with closing(source["Body"]) as body, etree.xmlfile(output, encoding="utf-8") as writer:
+            if version_id is not None and source.get("VersionId") != version_id:
+                raise ValueError("B2 returned a different repaired SMS version")
             with writer.element("smses"):
                 parser = etree.XMLParser(
-                    target=ThreadProjection(writer), recover=True, huge_tree=True,
+                    target=ThreadProjection(writer), recover=version_id is None, huge_tree=True,
                     resolve_entities=False, no_network=True,
                 )
                 etree.parse(body, parser)
