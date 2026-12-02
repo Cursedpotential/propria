@@ -10,8 +10,13 @@ services:
     restart: unless-stopped
     volumes:
       - mcp-runtime-data:/srv/mcp
-      # The tag:docker auth key already on ovh-app, shared with the other tsnet services.
-      - /data/probata/secrets/proffer-starter/ts-authkey:/run/secrets/tsnet-authkey:ro
+      # The tag:docker auth key: a Coolify file storage. Its real content is set in
+      # Coolify (Persistent Storage), never in git; the copy is ~/.secrets/tsnet-authkey.
+      - type: bind
+        source: ./tsnet-authkey
+        target: /run/secrets/tsnet-authkey
+        read_only: true
+        content: set-in-coolify
       - type: bind
         source: ./servers.json
         target: /srv/mcp/servers.json

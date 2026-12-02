@@ -21,7 +21,7 @@ Stele TASK-301. Image: `deploy/docker/mcp-runtime/Dockerfile` (Go + Node + uv, b
 
 ## Variables
 
-None to set. The `tag:docker` auth key is the host file
-`/data/probata/secrets/proffer-starter/ts-authkey` on ovh-app, mounted read-only at
-`/run/secrets/tsnet-authkey` (`TSNET_AUTHKEY_FILE`). It is used only on first
-registration; tsnet state is kept in `/srv/mcp/tsnet`.
+None to set. The `tag:docker` auth key is a Coolify file storage on this app,
+mounted read-only at `/run/secrets/tsnet-authkey` (`TSNET_AUTHKEY_FILE`); the owner's copy
+is the workstation file `~/.secrets/tsnet-authkey`. It is used only on first registration;
+tsnet state is kept in `/srv/mcp/tsnet`.
