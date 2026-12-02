@@ -2,6 +2,8 @@
 
 Session: 120eb2de-9ecf-4486-a705-706f60ad394d · Stele TASK-299 / TASK-20 (propria-bhian) · Matt 2026-12-02 16:26 "give me a backend slice prompt for codex", 16:52 "go".
 
+Execution update: [Live API cutover, Cell creation, B2 repairs, and November copy outcome](HANDOFF-2026-12-02-task299-api-cutover-sms.md).
+
 ## Rules
 
 - **Branch and commits:** commit straight to main with explicit pathspecs only, then push. No branches.
@@ -69,7 +71,7 @@ These belong to the Apply path. Build on them. Run `git diff` before you touch t
 - **`POST /v1/sms/runs`:** send `cell_id` (`ctr_…`) to `sms_raw_start_workflow` as the StartRequest field `cell_id`. Without it, Prepare errors.
 - **Reading attachments:** the attachments reader and the content route read each row's `bucket_file` (`file::get`/`file::head`), not `stored_path` or the B2 client.
 
-**The B2 reader is httpfs** (path style, about 110 MB/s). In a test, `webbed` `read_xml` read the raw Boost backup with no repair and counted 9,263, which matches SBV. Check whether `sms-20251102230302.xml` reads the same way, and repair only if it fails.
+**The deployed thread reader** uses each verified version of the repaired XML in B2. The normal thread-list request streams a repair through lxml when there is no verified repair, then DuckDB Webbed reads its in-memory thread projection. Both backups completed this flow.
 
 **Re-copy, right before you deploy.** Cells and platform data were copied into `analysis/main` at 17:10 (commit c2e973b81), and the config now points there (`CS_DB_*`, `SURREAL_CASE_*`, `PLATFORM_STORE` = analysis/main). The live services kept writing to the old databases until the deploy, so before deploying:
 - Stop the worker.
@@ -94,8 +96,8 @@ The server code that still hardcodes `propria/platform` (design §8 list) moves 
 - **a. Leave `matt_sms_boost` and `chatgpt` alone** (Matt 17:22).
 - **b. Package rename and move completed** through Studio's approved rename and `move_approved`.
 - **c. Still open: the cell's B2 folder is named by its id,** which is the known bug. Moving it to `sms__<id12>` and redefining the bucket is its own step.
-- **d. Thread list and Katrina:** read threads from the two backups in cell `sms`, then run thread `+18103533592` from `sms-20251102230302.xml` with `cell_id` = `ctr_d9feba22c8f10210714f39ab3ffd2dd3`. Verify the rows in `analysis/main` and the attachments in the cell bucket.
-- **e. Still build the Cell routes** (Create, Apply, PATCH, DELETE) to the spec. The front end needs them, and `katrina_data` gets created through `POST /v1/cells`.
+- **d. Thread list and Katrina:** both live thread reads returned 200 and produced versioned B2 repairs. The approved November run `run_87d804a9c8eb` failed with `unexpected EOF` and retained partial data. Follow the linked execution update before starting another copy.
+- **e. Cell routes:** Create, Apply, PATCH, and DELETE are deployed. Owner-authenticated `POST /v1/cells` created `katrina_data` and the live list, detail, and native `.CELL/` files read back successfully. A separate Apply test awaits a source with a saved pin retrievable through the normal API.
 
 ## Report on TASK-299
 
