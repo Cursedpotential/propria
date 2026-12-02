@@ -43,6 +43,15 @@ services:
       # Block cache 4 GiB (default is half of host memory minus 1 GiB, about 11 GiB here, which with the 14 GB
       # propria/index import ran the host out of memory on 2026-11-13). Claude Code · Opus 5.5 · 2026-11-13.
       SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY: "4294967296"
+      # Cells are Surreal buckets on B2 (ADR docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md; Matt 15:10
+      # "AS LONG AS ITS B2 BACKED AND NOT ALL LOCAL DISK", 15:40 go). One global bucket on salem-data, built only from the
+      # Coolify project shared variables; each cell is DEFINE BUCKET <ctr_id> BACKEND "global://vault/propria-containers/<home_folder>".
+      # ENFORCED: global:// is the only backend a bucket may have, so no file bytes live on this host's disk.
+      SURREAL_GLOBAL_BUCKET: s3+${B2_S3_ENDPOINT:?set in Coolify env as {{project.B2_S3_ENDPOINT}}}/${SOURCE_BUCKET:?set in Coolify env as {{project.SOURCE_BUCKET}}}?region=${B2_REGION:?set in Coolify env as {{project.B2_REGION}}}
+      SURREAL_GLOBAL_BUCKET_ENFORCED: "true"
+      # The S3 backend reads these standard names: {{project.B2_KEY_ID}} / {{project.B2_APPLICATION_KEY}} (scoped salem-data key).
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set in Coolify env as {{project.B2_KEY_ID}}}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set in Coolify env as {{project.B2_APPLICATION_KEY}}}
       # What one call to array::windows / array::range / array::concat / string::join ... may allocate, as a power of
       # two: 24 = 16 MiB (SurrealDB's default is 20 = 1 MiB, its ceiling 28). Owner 2026-11-10 18:56: "16 then", and
       # still code safely: reads stay set-based; only one-off builds lean on it. (Claude Code · Fable 5.2)
