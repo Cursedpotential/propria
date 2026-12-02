@@ -1,0 +1,180 @@
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  smsAttachmentPath, smsDate, smsMessageDisplay, smsParticipants, smsRunCounts, smsRunRequest,
+  type CursorPage, type PlatformError, type SmsAttachment, type SmsRunView, type SmsSource, type SmsThread,
+} from "@/lib/platform-workbench-api";
+import { Details, Failure, PreviewPage, displayDate, focus, pane, row, secondary } from "./preview-ui";
+
+export type SmsWorkspaceData = {
+  sources: CursorPage<SmsSource>;
+  threads: Record<string, CursorPage<SmsThread>>;
+  runs: Record<string, SmsRunView[]>;
+  error?: PlatformError;
+};
+
+export function SmsWorkspace({ data }: { data?: SmsWorkspaceData }) {
+  const sourceSelect = useId();
+  const [sourceId, setSourceId] = useState("");
+  const [runId, setRunId] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const source = data?.sources.items.find((item) => item.source_id === sourceId);
+  const threadPage = data?.threads[sourceId];
+  const threads = threadPage?.items ?? [];
+  const runs = data?.runs[sourceId] ?? [];
+  const selectedRun = runs.find(({ run }) => run.run_id === runId);
+  const request = source && picked.size > 0 ? smsRunRequest(sourceId, picked) : undefined;
+
+  function chooseSource(value: string) {
+    setSourceId(value);
+    setPicked(new Set());
+    setRunId("");
+  }
+
+  function chooseThread(key: string, checked: boolean) {
+    setPicked((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  return (
+    <PreviewPage title="SMS backup import" example={Boolean(data)}>
+      {data?.error && <Failure title="Could not load SMS backups" error={data.error} />}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)]">
+        <section className={`${pane} p-4`} aria-labelledby={sourceSelect + "-heading"}>
+          <h2 id={sourceSelect + "-heading"} className="font-semibold">Backups</h2>
+          <label className={`mt-3 block ${secondary}`} htmlFor={sourceSelect}>SMS backup</label>
+          <select id={sourceSelect} value={sourceId} onChange={(event) => chooseSource(event.target.value)}
+            disabled={!data?.sources.items.length}
+            className={`mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`}>
+            <option value="">{data ? "Choose a backup" : "Backups unavailable"}</option>
+            {data?.sources.items.map((item) => <option key={item.source_id} value={item.source_id}>{item.file_name}</option>)}
+          </select>
+          {data && !data.error && !data.sources.items.length && <p className={`mt-3 ${secondary}`}>No backups found.</p>}
+          {data?.sources.next_cursor && <p className={`mt-3 ${secondary}`}>More backups are available when connected.</p>}
+          {source && (
+            <>
+              <p className="mt-3 text-sm">{source.message_count?.toLocaleString() ?? "Unknown number of"} messages</p>
+              <p className={secondary}>Backup date {displayDate(source.backup_date)}</p>
+              <Details value={source} />
+            </>
+          )}
+          {runs.length > 0 && (
+            <section className="mt-5 border-t pt-4" aria-label="Runs for this backup">
+              <h3 className="text-sm font-semibold">Runs</h3>
+              <ul className="mt-1">
+                {runs.map(({ run }) => (
+                  <li key={run.run_id}>
+                    <Button type="button" variant="link" className="max-w-full whitespace-normal break-all px-0 text-left"
+                      aria-current={run.run_id === runId ? "true" : undefined} onClick={() => setRunId(run.run_id)}>
+                      {run.run_id}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </section>
+        <section className={pane} aria-labelledby={sourceSelect + "-threads"}>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+            <div>
+              <h2 id={sourceSelect + "-threads"} className="font-semibold">Threads</h2>
+              <p role="status" className={secondary}>{picked.size} selected</p>
+            </div>
+            <Button type="button" disabled aria-describedby={sourceSelect + "-action"}>Send to Surreal</Button>
+            <p id={sourceSelect + "-action"} className={`w-full ${secondary}`}>Sending is unavailable in this preview.</p>
+          </header>
+          {!source && <p className={`p-4 ${secondary}`}>{data ? "Choose a backup to see its threads." : "Connect the Platform API to see threads."}</p>}
+          {source && threads.length === 0 && <p className={`p-4 ${secondary}`}>{threadPage ? "No threads found." : "Threads are unavailable for this backup."}</p>}
+          <ul className="divide-y">
+            {threads.map((thread) => {
+              const people = smsParticipants(thread);
+              const label = people.map(({ name }) => name).join(", ") || "Unknown participants";
+              return (
+                <li key={thread.thread_key} className={`${row} ${picked.has(thread.thread_key) ? "bg-pw-surface-selected" : ""}`}>
+                  <Checkbox className="mt-1" aria-label={`Select thread: ${label}`} checked={picked.has(thread.thread_key)}
+                    onCheckedChange={(checked) => chooseThread(thread.thread_key, checked === true)} />
+                  <div className="min-w-0 grow">
+                    <p className="break-words font-medium">{label}</p>
+                    <div className={`mt-1 flex flex-wrap gap-x-5 gap-y-1 ${secondary}`}>
+                      <span>{thread.sms.toLocaleString()} SMS / {thread.mms.toLocaleString()} MMS</span>
+                      <span>{displayDate(smsDate(thread.first_date))} – {displayDate(smsDate(thread.last_date))}</span>
+                    </div>
+                    <Details value={thread} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {threadPage?.next_cursor && <p className={`border-t p-4 ${secondary}`}>More threads are available when connected.</p>}
+          {request && <div className="border-t px-4 pb-3"><Details value={request} /></div>}
+        </section>
+      </div>
+      {selectedRun && <SmsRunPanel view={selectedRun} />}
+    </PreviewPage>
+  );
+}
+
+function AttachmentLink({ runId, item }: { runId: string; item: SmsAttachment }) {
+  const path = smsAttachmentPath(runId, item.index);
+  return (
+    <li>
+      <span role="link" className="break-words underline decoration-dotted underline-offset-4" aria-disabled="true">
+        {item.file_name}
+      </span>
+      <span className={`ml-2 ${secondary}`}>Row {item.message_index} · Link disconnected</span>
+      <Details value={{ ...item, content_path: item.link === path ? path : null }} />
+    </li>
+  );
+}
+
+function SmsRunPanel({ view }: { view: SmsRunView }) {
+  const { run, messages, attachments } = view;
+  const counts = smsRunCounts(run);
+  const unknownCount = run.status === "running" ? "Pending" : "Unknown";
+  return (
+    <section className={`${pane} grid gap-4 p-4`} aria-label="SMS run">
+      <header>
+        <h2 className="text-lg font-semibold">Run preview</h2>
+        <p className="break-all font-mono text-sm">{run.run_id}</p>
+        <p className={`mt-2 ${secondary}`}>
+          {counts.messages?.toLocaleString() ?? unknownCount} messages · {counts.attachments?.toLocaleString() ?? unknownCount} attachments
+        </p>
+        <Details value={run} />
+      </header>
+      {run.status === "failed" && <Failure title="Send to Surreal failed"
+        error={{ error: run.status, detail: run.error || "The run ended before the copy completed." }} />}
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[2fr_1fr]">
+        <section aria-label="Messages in source order">
+          <h3 className="border-b pb-2 font-semibold">Messages in source order</h3>
+          {!messages.items.length && <p className={`pt-2 ${secondary}`}>No messages in this page.</p>}
+          <ol className="divide-y">
+            {messages.items.map((message) => {
+              const display = smsMessageDisplay(message);
+              return (
+                <li key={message.idx} className="py-3">
+                  <p className={secondary}>Row {message.idx} · {display.sender ?? "Unknown sender"} · {displayDate(display.date)}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words">{display.text ?? "No text in this row."}</p>
+                  <Details value={message} />
+                </li>
+              );
+            })}
+          </ol>
+          {messages.next_cursor && <Button type="button" variant="outline" disabled>Load more messages</Button>}
+        </section>
+        <section aria-label="Attachments">
+          <h3 className="border-b pb-2 font-semibold">Attachments</h3>
+          <ul className="grid gap-3 pt-3">
+            {attachments.items.map((attachment) => <AttachmentLink key={attachment.index} runId={run.run_id} item={attachment} />)}
+          </ul>
+          {!attachments.items.length && <p className={secondary}>No attachments in this page.</p>}
+          {attachments.next_cursor && <Button type="button" variant="outline" disabled>Load more attachments</Button>}
+        </section>
+      </div>
+    </section>
+  );
+}

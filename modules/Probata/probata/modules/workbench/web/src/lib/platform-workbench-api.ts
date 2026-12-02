@@ -1,0 +1,116 @@
+// Draft Workbench mapping for the December 2 Platform OpenAPI handoff.
+// SMS shapes follow the committed sms-raw-copy contract. Workbench's served
+// OpenAPI still omits these paths. The review read and decision schemas are draft.
+const segment = (value: string | number) => encodeURIComponent(value);
+
+function operation<Status extends "published" | "planned" | "missing">(
+  status: Status,
+  method: "GET" | "POST" | "PUT",
+  path: string,
+) {
+  return { status, method, path } as const;
+}
+
+export const platformWorkbenchApi = {
+  smsSources: operation("planned", "GET", "/v1/sms/sources"),
+  smsThreads: operation("planned", "GET", "/v1/sms/sources/{source_id}/threads"),
+  smsStart: operation("planned", "POST", "/v1/sms/runs"),
+  smsRuns: operation("planned", "GET", "/v1/sms/runs"),
+  smsRun: operation("planned", "GET", "/v1/sms/runs/{run_id}"),
+  smsMessages: operation("planned", "GET", "/v1/sms/runs/{run_id}/messages"),
+  smsAttachments: operation("planned", "GET", "/v1/sms/runs/{run_id}/attachments"),
+  smsAttachmentContent: operation("planned", "GET", "/v1/sms/runs/{run_id}/attachments/{index}/content"),
+  smsHolder: operation("missing", "PUT", "/v1/sms/runs/{run_id}/holder"),
+  extractionStart: operation("planned", "POST", "/v1/extraction/runs"),
+  extractionRun: operation("planned", "GET", "/v1/extraction/runs/{id}"),
+  reviewQueue: operation("planned", "GET", "/v1/review/queue"),
+  reviewCandidates: operation("planned", "GET", "/v1/review/candidates"),
+  reviewCandidate: operation("planned", "GET", "/v1/review/candidates/{id}"),
+  reviewDecision: operation("planned", "POST", "/v1/review/candidates/{id}/decision"),
+} as const;
+
+export type PlatformError = { error: string; detail: string };
+export type CursorQuery = { cursor?: string; limit?: number };
+export type CursorPage<T> = { items: T[]; next_cursor?: string | null };
+
+export type SmsSource = {
+  source_id: string;
+  file_name: string;
+  b2_address: string;
+  size: number;
+  message_count: number | null;
+  backup_date?: string | null;
+};
+export type SmsThread = {
+  thread_key: string;
+  participants: string[];
+  names: string[];
+  sms: number;
+  mms: number;
+  first_date: number;
+  last_date: number;
+};
+export type SmsRunRequest = { source_id: string; thread_keys: string[] };
+export type SmsCounts = { messages?: number; attachments?: number };
+export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
+export type SmsRun = {
+  run_id: string;
+  source_file_name: string;
+  source_b2_address: string;
+  source_file_size: number;
+  selected_threads: string[];
+  created_at: string;
+  status: "running" | "completed" | "failed";
+  error?: string;
+  row_counts?: Record<string, number>;
+  tables?: string[];
+};
+export type SmsMessage = Record<string, unknown> & { idx: number };
+export type SmsAttachment = {
+  index: number;
+  message_index: number;
+  file_name: string;
+  mime_type: string;
+  byte_count: number;
+  link: string;
+};
+export type SmsRunView = {
+  run: SmsRun;
+  messages: CursorPage<SmsMessage>;
+  attachments: CursorPage<SmsAttachment>;
+};
+
+export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>): SmsRunRequest {
+  return { source_id: sourceId, thread_keys: Array.from(threadKeys) };
+}
+
+export function smsParticipants(thread: SmsThread) {
+  return thread.participants.map((number, index) => ({ number, name: thread.names[index] || number }));
+}
+
+export function smsAttachmentPath(runId: string, index: number) {
+  return platformWorkbenchApi.smsAttachmentContent.path
+    .replace("{run_id}", segment(runId))
+    .replace("{index}", segment(index));
+}
+
+export function smsRunCounts(run: SmsRun): SmsCounts {
+  if (run.status === "running") return {};
+  return {
+    messages: run.row_counts?.[run.run_id],
+    attachments: run.row_counts?.[`${run.run_id}_import_attachments`],
+  };
+}
+
+export function smsDate(seconds: number | undefined) {
+  return seconds === undefined || seconds === 0 ? undefined : seconds * 1000;
+}
+
+export function smsMessageDisplay(row: SmsMessage) {
+  const field = (key: string) => typeof row[key] === "string" ? row[key] as string : undefined;
+  return {
+    sender: field("contact_name") || field("sender") || field("address"),
+    text: field("body") || field("subject"),
+    date: smsDate(typeof row.date === "number" ? row.date : undefined),
+  };
+}
