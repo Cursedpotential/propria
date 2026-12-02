@@ -16,33 +16,17 @@ import (
 	"github.com/Cursedpotential/probata/engine/smsraw"
 )
 
-func envFile(name string) (string, error) {
-	path := os.Getenv(name)
-	if path == "" {
-		return "", errors.New(name + " is not set")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(b)), nil
-}
-
 // smsRawHandler builds the SMS raw copy routes from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
-// Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_USER_FILE, SMSRAW_SURREAL_PASSWORD_FILE, SMSRAW_BUCKET, SMSRAW_SOURCE_PREFIX,
+// Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET, SMSRAW_SOURCE_PREFIX,
 // SMSRAW_OWN_LINES (comma separated) and the b2 entry of OBJECT_STORES_JSON. Effects: none until a route is called.
 func smsRawHandler() (http.Handler, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
 	if url == "" {
 		return nil, nil
 	}
-	user, err := envFile("SMSRAW_SURREAL_USER_FILE")
-	if err != nil {
-		return nil, err
-	}
-	pass, err := envFile("SMSRAW_SURREAL_PASSWORD_FILE")
-	if err != nil {
-		return nil, err
+	user, pass := os.Getenv("SMSRAW_SURREAL_USER"), os.Getenv("SMSRAW_SURREAL_PASSWORD")
+	if user == "" || pass == "" {
+		return nil, errors.New("sms raw needs SMSRAW_SURREAL_USER and SMSRAW_SURREAL_PASSWORD")
 	}
 	stores, err := objectstores.StoresFromEnv()
 	if err != nil {

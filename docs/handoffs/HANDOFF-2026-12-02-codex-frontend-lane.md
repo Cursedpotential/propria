@@ -49,7 +49,10 @@ STATUS: PARTIAL. The backend contract is still being built on the Claude side.
 - Errors come back as JSON `{error, detail}`, and the UI shows them loudly.
 - Lists page with `?cursor=&limit=`.
 
-### SMS raw copy (being built now)
+### SMS raw copy (built: contract in modules/Probata/probata/docs/contracts/sms-raw-copy.md)
+
+Differences from the table below: lists return `{items:[...]}`; `/sources` has no `backup_date` and `message_count` is null until the first thread listing; `POST /runs` returns before the copy finishes (`status: running`, zero counts; read the run for final counts); threads give `participants` and `names`, with no alias lookup yet; the messages cursor is the last row index.
+
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
