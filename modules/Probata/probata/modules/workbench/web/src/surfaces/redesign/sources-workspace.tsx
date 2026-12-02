@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ChevronRight, File, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -120,6 +120,7 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   const [packageName, setPackageName] = useState("");
   const [destination, setDestination] = useState("");
   const [newCell, setNewCell] = useState("");
+  const [cellDescription, setCellDescription] = useState("");
   const [createdCells, setCreatedCells] = useState<Cell[]>([]);
   const [creatingCell, setCreatingCell] = useState(false);
   const [cellError, setCellError] = useState<string>();
@@ -127,6 +128,8 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   const [applyError, setApplyError] = useState<string>();
   const [placement, setPlacement] = useState<PackagePlacement>();
   const [openedPackage, setOpenedPackage] = useState("");
+  const createAttempts = useRef(new Map<string, CellCreateRequest>());
+  const applyAttempts = useRef(new Map<string, CellPackageRequest>());
   const applyNote = useId();
   const files = data?.files ?? [];
   const tree = fileTree(files.filter((file) => (!location || file.location === location) && (!type || file.type === type)));
@@ -152,14 +155,23 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   async function createCell() {
     const name = newCell.trim();
     if (!onCreateCell || !name || creatingCell) return;
+    const description = cellDescription.trim() || undefined;
+    const identity = JSON.stringify({ name, description });
+    let request = createAttempts.current.get(identity);
+    if (!request) {
+      request = { name, description, request_key: crypto.randomUUID() };
+      createAttempts.current.set(identity, request);
+    }
     setCreatingCell(true);
     setCellError(undefined);
     try {
-      const created = await onCreateCell({ name });
+      const created = await onCreateCell(request);
       setCreatedCells((previous) => [...previous.filter((item) => item.id !== created.id), created]);
       setDestination(created.id);
       setOpenedPackage("");
       setNewCell("");
+      setCellDescription("");
+      createAttempts.current.delete(identity);
     } catch (error) {
       setCellError(error instanceof Error ? error.message : "Cell creation failed. Try again.");
     } finally {
@@ -170,22 +182,32 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
   async function applyPackage() {
     const name = packageName.trim();
     if (!onApplyPackage || !cell || !name || !members.length || applyingPackage) return;
+    const selected = members.map((file) => ({
+      occurrence_id: file.occurrence,
+      shown_version_id: file.version,
+    }));
+    const identity = JSON.stringify({ cellId: cell.id, name, selected });
+    let request = applyAttempts.current.get(identity);
+    if (!request) {
+      request = {
+        name,
+        request_key: crypto.randomUUID(),
+        expected_membership_revision: cell.indexRevision,
+        members: selected,
+      };
+      applyAttempts.current.set(identity, request);
+    }
     setApplyingPackage(true);
     setApplyError(undefined);
     try {
       const result = await onApplyPackage({
         cellId: cell.id,
-        request: {
-          name,
-          members: members.map((file) => ({
-            source_id: file.sourceId,
-            occurrence_id: file.occurrence,
-            version_id: file.version,
-          })),
-        },
+        request,
       });
       setPlacement(result);
       setOpenedPackage(result.packageId);
+      setPackageName("");
+      applyAttempts.current.delete(identity);
     } catch (error) {
       setApplyError(error instanceof Error ? error.message : "Package placement failed. Try again.");
     } finally {
@@ -258,7 +280,7 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
                 <p className={`mt-1 ${secondary}`}>{current.file.type} · Version {current.file.version}</p>
                 {current.file.text ? <pre className="mt-3 whitespace-pre-wrap break-words rounded-pw-inset bg-pw-surface-raised p-3 text-sm">{current.file.text}</pre>
                   : <p className={`mt-3 ${secondary}`}>Preview bytes unavailable.</p>}
-                <Details value={{ path: current.file.path, occurrence: current.file.occurrence, version: current.file.version }} />
+                <Details value={{ path: current.file.path, source_id: current.file.sourceId, occurrence: current.file.occurrence, version: current.file.version }} />
               </>
             )}
             {current && !current.file && <div className="mt-2">{memberList(files.filter((file) => inside(sourceKey(file), current.path)))}</div>}
@@ -309,7 +331,11 @@ export function SourcesWorkspace({ data, onCreateCell, onApplyPackage }: {
               {destination === "new" && (
                 <form className="grid items-start gap-2" onSubmit={(event) => { event.preventDefault(); void createCell(); }}>
                   <label className={secondary}>New Cell name
-                    <Input className="mt-1" value={newCell} disabled={creatingCell} onChange={(event) => setNewCell(event.target.value)} />
+                    <Input className="mt-1" value={newCell} disabled={creatingCell} required pattern={"[A-Za-z0-9_\\-]+"}
+                      title="Use letters, numbers, underscores, or hyphens." onChange={(event) => setNewCell(event.target.value)} />
+                  </label>
+                  <label className={secondary}>Description (optional)
+                    <Input className="mt-1" value={cellDescription} disabled={creatingCell} onChange={(event) => setCellDescription(event.target.value)} />
                   </label>
                   <Button type="submit" variant="outline" className="w-fit"
                     disabled={!onCreateCell || !newCell.trim() || creatingCell}>

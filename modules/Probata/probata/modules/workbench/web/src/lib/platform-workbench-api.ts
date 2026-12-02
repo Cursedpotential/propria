@@ -26,6 +26,8 @@ export const platformWorkbenchApi = {
   cell: operation("planned", "GET", "/v1/cells/{cell_id}"),
   cellCreate: operation("planned", "POST", "/v1/cells"),
   cellPackageApply: operation("planned", "POST", "/v1/cells/{cell_id}/packages"),
+  cellIndex: operation("planned", "GET", "/v1/cells/{cell_id}/index"),
+  package: operation("planned", "GET", "/v1/packages/{package_id}"),
   activity: operation("published", "GET", "/v1/activity/{workflow_id}"),
   extractionStart: operation("planned", "POST", "/v1/extraction/runs"),
   extractionRun: operation("planned", "GET", "/v1/extraction/runs/{id}"),
@@ -36,18 +38,32 @@ export const platformWorkbenchApi = {
 } as const;
 
 export type PlatformError = { error: string; detail: string };
-export type CellCreateRequest = { name: string; description?: string };
-export type CellCreated = { cell_id: string; name: string; b2_prefix: string; bucket: string; created_at: string };
+export type CellCreateRequest = { name: string; description?: string; request_key: string };
+export type CellCreated = {
+  cell_id: string;
+  name: string;
+  description?: string | null;
+  home_folder: string;
+  b2_prefix: string;
+  bucket: string;
+  approved_by: string;
+  created_at: string;
+};
 export type CellPackageRequest = {
   name: string;
-  members: { source_id: string; occurrence_id: string; version_id: string }[];
+  request_key: string;
+  expected_membership_revision: string;
+  members: { occurrence_id: string; shown_version_id: string }[];
 };
-export type CellPackageStarted = { operation_id: string; package_id: string };
+export type CellPackageStarted = { operation_id: string; package_id: string; decision_id: string };
 export type CellPackageReceipt = {
   package_id: string;
   cell_id: string;
   pack_path: string;
-  members: { source_id: string; version_id: string; b2_key: string }[];
+  membership_revision: string;
+  plan_digest: string;
+  receipt_id: string;
+  members: { source_id: string; version_id: string; b2_key: string; bucket_file: string }[];
   placed_at: string;
 };
 export type CursorQuery = { cursor?: string; limit?: number };
@@ -71,7 +87,7 @@ export type SmsThread = {
   last_date: number;
 };
 export type SmsRunRequest = { source_id: string; thread_keys: string[] };
-export type SmsHolderRequest = { backup_holder: string };
+export type SmsHolderRequest = { backup_holder: string; device_owner?: string };
 export type SmsCounts = { messages?: number; attachments?: number };
 export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
 export type SmsRun = {
@@ -161,8 +177,8 @@ export function smsMessageDisplay(row: SmsMessage) {
   };
 }
 
-export type ExtractionRunRequest = { sms_run_id: string; thread_key: string };
-export type ExtractionRunStarted = { extraction_run_id: string };
+export type ExtractionRunRequest = { sms_run_id: string; thread_key: string } | { package_id: string };
+export type ExtractionRunStarted = { extraction_run_id: string; operation_id: string };
 export type ReviewCandidateType =
   | "assertion" | "event_candidate" | "observation" | "recollection"
   | "thought" | "question" | "evidence_lead";
@@ -188,7 +204,7 @@ export type ReviewCandidate = ReviewCandidateSummary & {
   };
 };
 export type ReviewDecisionRequest =
-  | { action: "accept" | "reject"; note?: string }
+  | { action: "accept" | "reject" | "defer"; note?: string }
   | { action: "edit"; edited: Record<string, unknown>; note?: string };
 
 export function reviewDecisionRequest(action: "edit", edited: Record<string, unknown>): ReviewDecisionRequest {
