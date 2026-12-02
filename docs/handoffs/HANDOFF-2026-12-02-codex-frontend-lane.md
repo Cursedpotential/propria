@@ -39,6 +39,48 @@ STATUS: PARTIAL. The backend contract is still being built on the Claude side.
 
 **Next on the backend:** the extraction pipeline into the P3 review hold, plus the held-candidate store, which still waits on Matt's approval.
 
+## Planned endpoints (start building against these)
+
+**These are planned, not built.** The final contract will land in the platform OpenAPI. Paths and field names may shift slightly, but the operations and shapes will not. Build behind one small client module so a rename touches one file.
+
+**Rules for every endpoint:**
+- Every endpoint lives on the platform API (`/v1/*`).
+- Every endpoint is also an MCP tool, generated from the API.
+- Errors come back as JSON `{error, detail}`, and the UI shows them loudly.
+- Lists page with `?cursor=&limit=`.
+
+### SMS raw copy (being built now)
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | `/v1/sms/sources` | — | backups: `source_id`, file name, B2 address, size, message count, backup date |
+| GET | `/v1/sms/sources/{source_id}/threads` | — | threads: `thread_key`, participants (number + name from the alias table), SMS and MMS counts, first and last date |
+| POST | `/v1/sms/runs` | `{source_id, thread_keys[]}` | `{run_id, counts:{messages, attachments}, tables[]}`. This is the "Send to Surreal" action. |
+| GET | `/v1/sms/runs` | `?source_id=` | runs: `run_id`, source, threads, counts, created_at |
+| GET | `/v1/sms/runs/{run_id}` | — | the run row |
+| GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=&limit=` | the raw rows, with SBV fields as-is, in index order |
+| GET | `/v1/sms/runs/{run_id}/attachments` | — | attachment rows: index, message index, file name, MIME type, `link` |
+| GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | — | the file stream. Use it for `<img>`, `<video>` and downloads. |
+| PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | **Later.** It records Matt's answer. Plan a form for it, but don't build it yet. |
+
+### Extraction and P3 review (after SMS)
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| POST | `/v1/extraction/runs` | `{sms_run_id, thread_key}` | `{extraction_run_id}` |
+| GET | `/v1/extraction/runs/{id}` | — | stage-by-stage status, counts, cost and time, and a loud error if one occurred |
+| GET | `/v1/review/queue` | — | everything waiting on Matt, across flows |
+| GET | `/v1/review/candidates` | `?extraction_run_id=&status=&type=` | typed objects (assertion, event candidate, observation, recollection, thought, question, evidence lead) |
+| GET | `/v1/review/candidates/{id}` | — | the candidate, its exact source span text, the surrounding conversation stretch, and the source run and row indexes |
+| POST | `/v1/review/candidates/{id}/decision` | `{action: accept\|reject\|edit, edited?, note?}` | the stored decision. **Call it only on Matt's click.** |
+
+### Runs and activity
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/v1/activity` | open work and its state: running, waiting on Matt, or failed |
+| POST | `/v1/activity/{id}/cancel` | the cancelled run. A failed run is cleared and restarted, never patched. |
+
 ## Front-end work waiting on those contracts
 
 - **SMS:** a source and thread list with checkboxes, "Send to Surreal" calling operation 2, a run view calling operation 3 with attachment links that open, and failures shown loudly.
