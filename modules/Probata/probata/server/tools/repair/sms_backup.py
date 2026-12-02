@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from typing import BinaryIO
+
+from starlette.concurrency import run_in_threadpool
 
 
 class RepairCollision(ValueError):
@@ -93,7 +96,7 @@ def _verified_repair(b2, bucket: str, key: str, identity: bytes, written: int | 
     return version, size
 
 
-def _publish(
+async def _publish(
     b2, bucket: str, original_key: str, original_version: str, original_size: int,
     upload_url: str, auth: tuple[str, str], identity: bytes,
 ) -> tuple[int, int]:
@@ -113,36 +116,39 @@ def _publish(
 
     read_fd, write_fd = os.pipe()
     written = 0
-    with ThreadPoolExecutor(max_workers=1) as executor:
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
         producer = executor.submit(produce, os.fdopen(write_fd, "wb"))
         with os.fdopen(read_fd, "rb") as stream:
-            def chunks():
+            async def chunks():
                 nonlocal written
-                while chunk := stream.read(1024 * 1024):
+                while chunk := await run_in_threadpool(stream.read, 1024 * 1024):
                     written += len(chunk)
                     yield chunk
                 # A failed recovery prevents HTTP from sending its terminating chunk.
-                producer.result()
+                await asyncio.wrap_future(producer)
 
-            with httpx.Client(auth=auth, timeout=None) as client:
-                response = client.put(upload_url, content=chunks(),
-                                      headers={"Content-Type": "application/xml", "If-None-Match": "*"})
+            async with httpx.AsyncClient(auth=auth, timeout=None) as client:
+                response = await client.put(upload_url, content=chunks(), headers={"Content-Type": "application/xml"})
+    finally:
+        # Closing the pipe releases a producer blocked on output if the upload was cancelled.
+        executor.shutdown(wait=False)
     return response.status_code, written
 
 
-def ensure_repaired_backup(
+async def ensure_repaired_backup(
     b2, *, bucket: str, original_key: str, original_version: str, original_size: int,
     repaired_key: str, upload_url: str, auth: tuple[str, str],
 ) -> tuple[str, int]:
-    """Reuse or create the source version's durable repaired object, and return its exact B2 pin."""
+    """Reuse or create a durable repair while the caller holds the destination lock."""
     identity = _identity(bucket, original_key, original_version)
-    existing = _verified_repair(b2, bucket, repaired_key, identity)
+    existing = await run_in_threadpool(_verified_repair, b2, bucket, repaired_key, identity)
     if existing is not None:
         return existing
-    status, written = _publish(b2, bucket, original_key, original_version, original_size, upload_url, auth, identity)
-    if status not in {201, 412}:
+    status, written = await _publish(b2, bucket, original_key, original_version, original_size, upload_url, auth, identity)
+    if status != 201:
         raise RepairFailure(f"The Cell bucket rejected the repaired XML upload with HTTP {status}")
-    verified = _verified_repair(b2, bucket, repaired_key, identity, written if status == 201 else None)
+    verified = await run_in_threadpool(_verified_repair, b2, bucket, repaired_key, identity, written)
     if verified is None:
         raise RepairFailure("The repaired XML was not visible in B2 after native publication")
     return verified

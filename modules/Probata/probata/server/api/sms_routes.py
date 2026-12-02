@@ -129,14 +129,10 @@ def _source_key(source_id: str) -> str:
     return key
 
 
-async def _placed_source(app: FastAPI, bucket: str, key: str) -> tuple[str, str, str, int]:
+async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, str, str, int]:
     """Resolve the exact key through the current committed Studio placement."""
     from propria_containerkit.listing import HOME_ROOT
 
-    studio = getattr(app.state, "container_studio", None)
-    placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
-    if placement is None:
-        raise HTTPException(503, "Studio placement is unavailable")
     placement.store()
     base = f"{HOME_ROOT}/"
     if not key.startswith(base):
@@ -177,7 +173,11 @@ def _bucket_url(cell_id: str, key: str) -> str:
 async def _threads(app: FastAPI, source_id: str) -> list[dict[str, Any]]:
     """Publish the pinned backup's durable repair, then group its DuckDB thread rows."""
     key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
-    cell_id, home_prefix, original_version, original_size = await _placed_source(app, bucket, key)
+    studio = getattr(app.state, "container_studio", None)
+    placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
+    if placement is None:
+        raise HTTPException(503, "Studio placement is unavailable")
+    cell_id, home_prefix, original_version, original_size = await _placed_source(placement, bucket, key)
     if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
         raise HTTPException(409, "The SMS source has an invalid Cell bucket")
     database = (await _sql("INFO FOR DB;"))[0]
@@ -188,13 +188,17 @@ async def _threads(app: FastAPI, source_id: str) -> list[dict[str, Any]]:
     original = PurePosixPath(key)
     repaired_key = str(original.parent / "repaired" / original.name)
     auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-    try:
+
+    async def publish() -> tuple[str, int]:
         with closing(_b2()) as b2:
-            version, size = await run_in_threadpool(
-                ensure_repaired_backup, b2, bucket=bucket, original_key=key, original_version=original_version,
+            return await ensure_repaired_backup(
+                b2, bucket=bucket, original_key=key, original_version=original_version,
                 original_size=original_size, repaired_key=repaired_key, auth=auth,
                 upload_url=_bucket_url(cell_id, repaired_key.removeprefix(home_prefix)),
             )
+
+    try:
+        version, size = await placement._locked(f"sms-repair:{bucket}/{repaired_key}", publish)
     except RepairCollision as exc:
         raise HTTPException(409, str(exc)) from exc
     except RepairFailure as exc:
