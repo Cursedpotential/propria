@@ -7,13 +7,13 @@ package internal
 // SBV's storage seam is the ImportSink interface (importer.go): an importer only ever hands records, rejections
 // and claims to a sink. engineSink writes them to SQLite; surrealSink writes the records of the SELECTED threads,
 // with SBV's own table names, column names and values, to SurrealDB database analysis/raw. The only thing added
-// to a raw row is its identifier, the record id `[run_id, index]`, index being the row's position in the run.
+// to a raw row is its identifier, the record id (the row index), index being the row's position in the run.
 // Everything else about the run (source file, B2 address, selected threads, counts, backup metadata) goes in the
 // one `run` row. No dedup, no device, no holder, no conversation_key: normalization adds those later.
 //
-// A thread row (thread) per selected thread and a device_holder row per run are written beside the run row; all
-// tables relate by the plain run_id value. Tables: messages (SMS, MMS and call rows as SBV's unified table), import_records, import_attachments,
-// import_attachment_references. A thread is selected by its conversation key (smsaddress.ConversationKey over the
+// Layout: table = run. The run's SBV `messages` rows are the table named by the run_id; import_records, import_attachments and
+// import_attachment_references rows (SBV shapes) sit in <run_id>_import_records etc. under the same index ids. One `run` row
+// holds the run metadata. Tables are retained and never overwritten. A thread is selected by its conversation key (smsaddress.ConversationKey over the
 // record's address, MMS addresses and the phone's own lines).
 
 import (
@@ -25,7 +25,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -177,7 +176,15 @@ type surrealSink struct {
 	artDir  string
 }
 
-func (s *surrealSink) id(n int) []interface{} { return []interface{}{s.runID, n} }
+func (s *surrealSink) id(n int) int { return n }
+
+// table names the run's own table (the messages) or one of its companions: <run_id>, <run_id>_import_records, ...
+func (s *surrealSink) table(base string) string {
+	if base == "messages" {
+		return s.runID
+	}
+	return s.runID + "_" + base
+}
 
 func (s *surrealSink) ImportID() int64 { return 0 }
 
@@ -259,7 +266,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if len(m.Addresses) > 0 {
 		addresses = strings.Join(m.Addresses, ",")
 	}
-	if err := s.w.add("messages", map[string]interface{}{
+	if err := s.w.add(s.table("messages"), map[string]interface{}{
 		"id": id, "record_type": recordType, "address": m.Address, "body": m.Body, "type": m.Type,
 		"date": m.Date.Unix(), "read": boolInt(m.Read), "thread_id": m.ThreadID, "subject": m.Subject,
 		"media_type": m.MediaType, "protocol": m.Protocol, "status": m.Status, "service_center": m.ServiceCenter,
@@ -286,7 +293,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if rawSize == 0 {
 		rawSize = int64(len(rec.Raw))
 	}
-	if err := s.w.add("import_records", map[string]interface{}{
+	if err := s.w.add(s.table("import_records"), map[string]interface{}{
 		"id": id, "seq": s.enc, "kind": kind, "format": s.format, "status": "accepted", "source_pos": rec.SourcePos,
 		"record_hash": h2, "record_hash_canon": canon, "occurred_at": occurredAt,
 		"participants": jsonText(rec.Participants, len(rec.Participants) == 0), "sender": rec.Sender,
@@ -307,7 +314,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			}
 		}
 		s.attIdx++
-		if err := s.w.add("import_attachments", map[string]interface{}{
+		if err := s.w.add(s.table("import_attachments"), map[string]interface{}{
 			"id": s.id(s.attIdx), "record_seq": s.enc, "record_hash": h2, "original_name": a.OriginalName,
 			"mime_type": a.MIME, "decoded_hash": a.DecodedHash, "byte_count": a.ByteCount, "stored_path": stored,
 			"conversion_status": a.ConversionStatus, "derived_path": derived, "derived_hash": a.DerivedHash,
@@ -318,7 +325,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	}
 	for _, ref := range rec.AttachmentReferences {
 		s.refIdx++
-		if err := s.w.add("import_attachment_references", map[string]interface{}{
+		if err := s.w.add(s.table("import_attachment_references"), map[string]interface{}{
 			"id": s.id(s.refIdx), "record_seq": s.enc, "record_hash": h2, "kind": ref.Kind,
 			"uri_original": ref.URIOriginal, "uri": ref.URI, "display_text": ref.DisplayText,
 			"resolution_status": ref.ResolutionStatus, "safe_relative": boolInt(ref.SafeRelative),
@@ -377,6 +384,17 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 		"row_counts": w.counts, "claimed_count": sink.claimed, "encountered_count": sink.enc,
 		"selected_count": sink.idx, "source_head": opts.SourceHead,
 	}
+	threadCounts := map[string]interface{}{}
+	for key, ts := range sink.tstats {
+		var parts []string
+		for p := range ts.participants {
+			parts = append(parts, p)
+		}
+		threadCounts[key] = map[string]interface{}{"messages": ts.messages, "sms": ts.sms, "mms": ts.mms,
+			"attachments": ts.attachments, "participants": parts}
+	}
+	run["threads"] = threadCounts
+	run["tables"] = []string{opts.RunID, opts.RunID + "_import_records", opts.RunID + "_import_attachments", opts.RunID + "_import_attachment_references"}
 	for k, v := range opts.Extra {
 		run[k] = v
 	}
@@ -388,29 +406,6 @@ func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*
 		"parse_started_at: <datetime>$r.parse_started_at, parse_finished_at: <datetime>$r.parse_finished_at});"
 	if err := w.exec(q); err != nil && runErr == nil {
 		runErr = fmt.Errorf("write run row: %w", err)
-	}
-	// One thread row per selected thread, and one device_holder row per run (owner and holder are filled in later).
-	// All of them relate to the raw rows by the plain run_id value.
-	for _, key := range opts.Threads {
-		ts := sink.tstats[key]
-		if ts == nil {
-			ts = &threadStats{participants: map[string]bool{}}
-		}
-		var parts []string
-		for p := range ts.participants {
-			parts = append(parts, p)
-		}
-		sort.Strings(parts)
-		_ = w.add("thread", map[string]interface{}{
-			"id": []interface{}{opts.RunID, key}, "run_id": opts.RunID, "thread_key": key, "participants": parts,
-			"message_count": ts.messages, "sms_count": ts.sms, "mms_count": ts.mms, "attachment_count": ts.attachments,
-		})
-	}
-	_ = w.add("device_holder", map[string]interface{}{
-		"id": []interface{}{opts.RunID}, "run_id": opts.RunID, "device_owner": nil, "backup_holder": nil,
-	})
-	if err := w.flushAll(); err != nil && runErr == nil {
-		runErr = fmt.Errorf("write thread rows: %w", err)
 	}
 	_ = os.RemoveAll(artDir)
 	return sum, runErr
