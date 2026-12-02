@@ -21,7 +21,7 @@ The following files are the existing versioned schema streams. Apply/approval st
 | Analysis relationships and constraints | [Typed 03](../../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/typed-analysis-20261123/2026-11-23-03-analysis-relationships.surql) |
 | Definition seed candidate; verify actual approval/apply before use | [Typed 04](../../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/typed-analysis-20261123/2026-11-23-04-reference-existing-episode-definitions.surql) |
 | Native Messenger candidate; verify exact current approval/apply | [Messenger 01](../../../../../docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/selected-messaging-20261123/2026-11-23-01-facebook-messenger-native.surql) |
-| Empty SMS run registry in `analysis/main`, managed by SurrealKit | [SMS run registry](../../database/analysis-main/schema/sms-run.surql) |
+| Empty SMS run registry in `analysis/main`, managed by SurrealKit | [SMS run registry](../../sql/surreal/analysis-main/database/schema/tables/run.surql) |
 
 ## Typed application contracts and storage mapping
 
