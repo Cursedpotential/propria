@@ -34,3 +34,21 @@ Matt, 2026-12-02 EST: 15:40 "surreal-analysis - YES GOI" (go: restart surreal-an
 - Deployed: container `surreal-analysis-nosb3vihzf4rmqlkpasidifo-20261202T204831`, healthy.
 - Live proof on `analysis/raw`: a throwaway bucket with BACKEND `global://vault/propria-containers/matt_sms_boost__ctr_56ebca1a` listed the Boost cell's `.CELL/` files, and `file::head` returned `.CELL/container.yaml` (1315 bytes) from B2. A `file:/data/zz` bucket was refused ("Bucket is unavailable"), so no bucket can use local disk. Both test buckets were removed.
 - Applied, flagged for Matt's veto: `SURREAL_GLOBAL_BUCKET_ENFORCED=true` is the design's recommendation (its Q2). Matt did not answer Q2 separately; it is applied under his 15:10 words "AS LONG AS ITS B2 BACKED AND NOT ALL LOCAL DISK".
+
+## SMS cells and package naming (16:13-16:17)
+Matt, 2026-12-02 EST, on SMS cells and packages:
+- 16:13: "THEN PULKL IT OUT START FRESH" (about the half-done `boost_sms` package in cell `matt_sms_boost__ctr_56ebca1a`: adopted at membership revision 2, file never placed, version unpinned because `copy_quality.yaml` is missing).
+- 16:14: "NEW CELL FOR KATRINA STUUFF" / "AND MINE SHOULD JUST BE MATT_SMS" / "AS ALL THE XML EXPORTS GO IN THAT CELL"
+- 16:15: "THE PACKAGE WOULD BE MATT_SMS_BOOST"
+- 16:16: "ADD DATE TO PACKAAGE ... JUST REMEMEBVED THERE WILL BE MORE" / "YES BOOST TOO"
+- 16:17: "REMOVE THE CARRIER" / "YEP" (confirming the layout below).
+- 16:17: "AND KATRINAS WOULD BE KATRINA_SMS_DATE"
+
+Settled layout:
+- Cell `matt_sms` holds all of Matt's SMS XML exports, one package per export, named `matt_sms_<YYYYMMDD>` from the export's file-name date. No carrier in the name.
+  - `matt_sms_20251021`: sms-20251021220238.xml (802 MB).
+  - `matt_sms_20251102`: sms-20251102230302.xml (987 MB; contains Katrina's thread +18103533592).
+  - Both exports are from Matt's phone (+18103535467).
+- A new, separate cell holds Katrina's own material. Its name has not been given. Her SMS exports are packages named `katrina_sms_<YYYYMMDD>`, the same pattern as Matt's.
+- The existing cell labelled `matt_sms_boost` is misnamed: that label was meant as a package name. Its half-done package is to be pulled out and started fresh. Not yet executed; this section records the decision only.
+- Correction: an earlier statement in this session called sms-20251102230302.xml "Katrina's backup". It is Matt's backup containing Katrina's thread.
