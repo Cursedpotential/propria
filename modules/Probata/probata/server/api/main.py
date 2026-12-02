@@ -83,6 +83,12 @@ def create_app() -> FastAPI:
 
     register_studio(app)
 
+    from server.api.cell_apply import register_cell_apply
+    from server.api.cell_routes import register_cell_routes
+
+    register_cell_routes(app)
+    register_cell_apply(app)
+
     from server.api.intermediate_routes import register_intermediate_routes
 
     register_intermediate_routes(app)

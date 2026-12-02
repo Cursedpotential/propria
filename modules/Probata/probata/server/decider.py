@@ -25,16 +25,24 @@ from fastapi import HTTPException, Request
 
 # /v1 paths that carry a decision (or read Matt's review queue) and so need the caller's identity.
 IDENTITY_PATHS = tuple(re.compile(p) for p in (
+    r"^/v1/me$",
     r"^/v1/review/",
     r"^/v1/runs/[^/]+/(continue|abort|review-actions)$",
     r"^/v1/knowledge-reconcile/reviews/[^/]+/decision$",
     r"^/v1/matters/[^/]+/evidence-items/[^/]+/reviews$",
 ))
 
+CELL_WRITE_PATHS = (
+    ("POST", re.compile(r"^/v1/cells(?:/[^/]+/packages)?$")),
+    ("PATCH", re.compile(r"^/v1/(?:cells|packages)/[^/]+$")),
+    ("DELETE", re.compile(r"^/v1/cells/[^/]+$")),
+)
 
-def needs_identity(path: str) -> bool:
+
+def needs_identity(path: str, method: str = "GET") -> bool:
     """Whether a /v1 path must pass the identity middleware (decision routes)."""
-    return any(p.match(path) for p in IDENTITY_PATHS)
+    return any(p.match(path) for p in IDENTITY_PATHS) or any(
+        method == verb and pattern.match(path) for verb, pattern in CELL_WRITE_PATHS)
 
 
 @dataclass(frozen=True)

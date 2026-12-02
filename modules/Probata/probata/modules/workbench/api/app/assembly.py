@@ -110,7 +110,7 @@ _SPA_RESERVED_PREFIXES = frozenset({"api", "docs", "health", "openapi.json", "re
 
 def _scoped_authentication(
     open_prefixes: tuple[str, ...],
-    identity_required: Callable[[str], bool] | None = None,
+    identity_required: Callable[[str, str], bool] | None = None,
 ) -> Callable[[Request, Callable[[Request], Awaitable[Response]]], Awaitable[Response]]:
     """Build the Workbench identity middleware, skipping paths another owner serves without it.
 
@@ -123,7 +123,9 @@ def _scoped_authentication(
     async def dispatch(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """Pass an open-prefix request straight through; authenticate every other one."""
         path = request.url.path
-        if open_prefixes and path.startswith(open_prefixes) and not (identity_required and identity_required(path)):
+        if open_prefixes and path.startswith(open_prefixes) and not (
+            identity_required and identity_required(path, request.method)
+        ):
             return await call_next(request)
         return await authentication_middleware(request, call_next)
 
@@ -178,7 +180,7 @@ def register_workbench(
     app: FastAPI,
     *,
     open_prefixes: Iterable[str] = (),
-    identity_required: Callable[[str], bool] | None = None,
+    identity_required: Callable[[str, str], bool] | None = None,
     mount_static: bool = True,
 ) -> FastAPI:
     """Add every Workbench API route, its identity middleware and the web build to *app*.

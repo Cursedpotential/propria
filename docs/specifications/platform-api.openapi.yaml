@@ -471,6 +471,41 @@ paths:
           $ref: '#/components/responses/E422'
         '502':
           $ref: '#/components/responses/E502'
+    delete:
+      operationId: removeCell
+      tags:
+      - cells
+      summary: Remove a Cell and hide leftover B2 files
+      x-status: planned
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Cell removed. B2 delete markers hide leftover objects while kept files remain available.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cell_id: *id001
+                  kept_files:
+                    type: array
+                    items: *id001
+                  hidden_files:
+                    type: array
+                    items: *id001
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '502':
+          $ref: '#/components/responses/E502'
   /v1/cells/{cell_id}/index:
     get:
       operationId: getCellIndex

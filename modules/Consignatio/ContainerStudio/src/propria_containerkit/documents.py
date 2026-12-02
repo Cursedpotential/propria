@@ -34,12 +34,12 @@ CONTAINERS_VOLUME = "casevault.placement.vault"
 # The only stage these tables hold (owner, 2026-11-11 22:52-22:55): there is no candidate stage in them.
 CREATED_STAGE = "created"
 # Fields of the container document that Container Studio owns (written with SET, one by one, never CONTENT).
-CONTAINER_FIELDS = ("label", "where_it_is", "provider", "record_kind", "confidence", "export_key", "account_id",
+CONTAINER_FIELDS = ("label", "description", "where_it_is", "provider", "record_kind", "confidence", "export_key", "account_id",
                     "source_label", "indexed_at", "member_count", "membership_revision", "membership_revision_id",
                     "basis_enumeration_id", "payload", "stage", "approved_by", "proposal_id")
 # Fields of the package document that detection and membership own. Processing fields are not in this list, so a
 # rescan or a membership commit never clears a processing stamp.
-PACKAGE_FIELDS = ("container", "members", "kind", "group_key", "representation", "confidence", "selection",
+PACKAGE_FIELDS = ("container", "members", "kind", "group_key", "description", "representation", "confidence", "selection",
                   "member_count", "message_count", "indexed_at", "payload", "manifest_json", "manifest_yaml", "owner",
                   "package_revision", "accepted_revision_id", "candidate_container_id", "stage", "approved_by",
                   "proposal_id")

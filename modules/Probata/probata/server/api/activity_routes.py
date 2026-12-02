@@ -6,9 +6,10 @@ worker's queue, so this is what is running, what failed, and why. Cancel is a de
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 
 from server.temporal_bridge import BridgeError, describe, list_executions, queue
 
@@ -41,10 +42,18 @@ def register_activity_routes(app: FastAPI) -> None:
         return {"items": items, "truncated": truncated}
 
     @app.get("/v1/activity/{workflow_id}", tags=["activity"], summary="One workflow's state and pending steps")
-    async def get_activity(workflow_id: str) -> dict[str, Any]:
+    async def get_activity(workflow_id: str, request: Request) -> dict[str, Any]:
         """The latest run: ``{workflow_id, run_id, workflow_type, status, task_queue, started_at, closed_at,
         pending_activities:[{activity_type, attempt, last_failure}]}``. 404 when Temporal has no such workflow."""
         try:
-            return await describe(workflow_id)
+            result = await describe(workflow_id)
         except BridgeError as exc:
             raise HTTPException(exc.http_status, exc.message) from None
+        if result["status"] == "completed" and result["workflow_type"] == "ContainerPlacementWorkflow":
+            from server.api.cell_apply import operation_receipt
+            from server.api.cell_routes import workspace
+
+            receipt = await asyncio.to_thread(operation_receipt, workspace(request), workflow_id, completed=True)
+            if receipt is not None:
+                result["result"] = receipt
+        return result

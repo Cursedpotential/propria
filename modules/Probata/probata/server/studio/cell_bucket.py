@@ -1,0 +1,68 @@
+"""Native Surreal file access to the B2-backed bucket of a committed Cell."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx
+
+
+class CellBucketError(RuntimeError):
+    """The workspace's bucket could not be defined or accessed."""
+
+
+class CellBucket:
+    def __init__(self, config, cell_id: str, prefix: str):
+        if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
+            raise CellBucketError("Invalid Cell bucket identifier")
+        self.cell_id = cell_id
+        self.prefix = prefix.rstrip("/") + "/"
+        parts = urlsplit(config.url)
+        scheme = {"ws": "http", "wss": "https"}.get(parts.scheme, parts.scheme)
+        self.url = urlunsplit((scheme, parts.netloc, "/sql", "", ""))
+        self.headers = {"Accept": "application/json", "Surreal-NS": config.namespace, "Surreal-DB": config.database}
+
+    def query(self, statement: str):
+        user = os.environ.get("SURREAL_ANALYSIS_USER")
+        password = os.environ.get("SURREAL_ANALYSIS_PASSWORD")
+        if not user or not password:
+            raise CellBucketError("The Platform API's Surreal root credentials are unavailable")
+        try:
+            response = httpx.post(self.url, content=statement, headers=self.headers, auth=(user, password), timeout=60)
+            response.raise_for_status()
+            result, = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise CellBucketError("Surreal Cell bucket request failed") from exc
+        if result.get("status") != "OK":
+            raise CellBucketError(str(result.get("result")))
+        return result.get("result")
+
+    def define(self):
+        backend = json.dumps("global://" + self.prefix.rstrip("/"))
+        self.query(f"DEFINE BUCKET IF NOT EXISTS {self.cell_id} BACKEND {backend} "
+                   "PERMISSIONS $action NOT IN ['presign_get', 'presign_put'];")
+
+    def file(self, key: str) -> str:
+        if not key.startswith(self.prefix):
+            raise CellBucketError("Object key is outside the Cell home")
+        relative = key[len(self.prefix):]
+        if any(part in ("", ".", "..") for part in relative.split("/")):
+            raise CellBucketError("Object key is invalid")
+        return f'type::file("{self.cell_id}", {json.dumps("/" + relative)})'
+
+    def head(self, key: str):
+        return self.query(f"RETURN file::head({self.file(key)});")
+
+    def put(self, bucket: str, key: str, body: bytes, content_type: str):
+        file = self.file(key)
+        self.query(f'RETURN file::put({file}, b"{body.hex()}", {{content_type: {json.dumps(content_type)}}});')
+        head = self.head(key)
+        if not head or head.get("size") != len(body):
+            raise CellBucketError("Cell metadata readback did not match the written size")
+        return head.get("etag")
+
+    def delete(self, bucket: str, key: str):
+        self.query(f"RETURN file::delete({self.file(key)});")

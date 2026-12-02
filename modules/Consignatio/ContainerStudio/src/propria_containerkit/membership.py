@@ -463,6 +463,8 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
                 # The home folder is computed here, once, and stored (Matt 2026-11-23 08:36); readers never recompute it.
                 "payload": {"id": cid, "export_key": label.strip(), "members": [],
                             "home_folder": home_folder_name(cid, label.strip())}}
+        if request.get("description") is not None:
+            head["description"] = request["description"]
         return self._commit([(head, [], {})], [], rid, digest, actor, creating=True, approved=approved)
 
     @serialized
@@ -985,8 +987,11 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                     # The package type Matt chose (format registry ID); it decides the parse plan (owner 01:19).
                     definition["package_format"] = edit["package_format"]
                 packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
-                guards.append(({"unit_id": pid, "container_id": container_id, "_new": True,
-                                "payload": definition, "selection": "keep"}, container_id, 1))
+                package_head = {"unit_id": pid, "container_id": container_id, "_new": True,
+                                "payload": definition, "selection": "keep"}
+                if edit.get("description") is not None:
+                    package_head["description"] = edit["description"]
+                guards.append((package_head, container_id, 1))
             elif edit.get("operation") == "remove_package":
                 pid = edit["package_id"]
                 if pid not in packages:

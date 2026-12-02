@@ -1,0 +1,361 @@
+"""Apply one owner-approved package from saved whole-file source occurrences."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from typing import Any
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from server.studio.placement import PlacementService
+
+
+class ApplyMember(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    occurrence_id: str = Field(min_length=1)
+    shown_version_id: str = Field(min_length=1)
+
+
+class PackageApplyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    description: str | None = None
+    request_key: str = Field(min_length=1, pattern=r"\S")
+    expected_membership_revision: str = Field(pattern=r"^[1-9][0-9]*$")
+    members: list[ApplyMember] = Field(min_length=1)
+
+
+def _saved_occurrence(ws: Any, occurrence_id: str) -> tuple[dict, dict]:
+    """Read one stored Studio observation by its public ID, retaining missing metadata."""
+    from propria_containerkit.membership import source_reference
+
+    prefix = "studio-observation:"
+    if occurrence_id.startswith(prefix):
+        row = ws._read("cs_occurrence", occurrence_id.removeprefix(prefix))
+        rows = [row] if row else []
+    else:
+        rows = ws._query(
+            "SELECT * FROM cs_occurrence WHERE "
+            "(payload.metadata.source_occurrence_id ?? payload.metadata.occurrence_id) = $occurrence "
+            "LIMIT 2;",
+            {"occurrence": occurrence_id},
+        )
+    if not rows:
+        raise HTTPException(404, "Selected source occurrence is not saved")
+    if len(rows) != 1:
+        raise HTTPException(409, "Selected source occurrence resolves to multiple saved observations")
+    row = rows[0]
+    source = source_reference(row)
+    if source["source_occurrence_id"] != occurrence_id:
+        raise HTTPException(404, "Selected source occurrence is not saved")
+    return row, source
+
+
+def _stored_source_id(row: dict) -> str | None:
+    payload = row.get("payload") or {}
+    source_id = payload.get("source_id") or (payload.get("metadata") or {}).get("source_id")
+    return source_id if isinstance(source_id, str) and source_id.strip() else None
+
+
+def _source_detail(ws: Any, occurrence_id: str) -> dict:
+    row, source = _saved_occurrence(ws, occurrence_id)
+    payload = row.get("payload") or {}
+    metadata = payload.get("metadata") or {}
+    path = row.get("path") or payload.get("path")
+    uri = urlsplit(source["source_locator"] or "")
+    kind = row.get("kind") or payload.get("kind")
+    detail = {
+        "occurrence_id": occurrence_id,
+        "version_id": source["source_version_id"],
+        "source_id": _stored_source_id(row),
+        "location": f"{uri.scheme}:{uri.netloc}" if uri.scheme else None,
+        "path": path,
+        "name": path.rsplit("/", 1)[-1] if path else None,
+        "type": metadata.get("type") or kind,
+        "size": source["size"],
+        "is_folder": kind == "directory",
+        "device": metadata.get("device"),
+    }
+    version = {"version_id": source["source_version_id"], "observed_at": row.get("observed_at"),
+               "size": source["size"]}
+    return {key: value for key, value in detail.items() if value is not None} | {
+        "versions": [{key: value for key, value in version.items() if value is not None}]
+        if version["version_id"] else [],
+        "copies": [],
+    }
+
+
+def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
+    """Resolve the selected public IDs to existing, exact, whole-file Studio observations."""
+    from propria_containerkit.pins import b2_key, is_pinned
+
+    saved: list[dict] = []
+    for member in members:
+        occurrence_id = member.occurrence_id
+        row, source = _saved_occurrence(ws, occurrence_id)
+        if source["internal_locator"] or row.get("kind") not in (None, "file"):
+            raise HTTPException(409, "Choose the saved occurrence of the whole source file")
+        if not is_pinned(source) or type(source["size"]) is not int or source["size"] < 0:
+            raise HTTPException(409, "Selected source occurrence has no saved exact B2 version and size")
+        if source["source_version_id"] != member.shown_version_id:
+            raise HTTPException(409, "Selected source version changed. Review the current source before applying")
+        source_id = _stored_source_id(row)
+        if not source_id:
+            raise HTTPException(409, "Selected source occurrence has no saved source ID")
+        location = urlsplit(source["source_locator"])
+        key = b2_key(source)
+        if not key or location.fragment or location.query:
+            raise HTTPException(409, "Selected source occurrence has no exact saved B2 key")
+        saved.append({
+            "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
+            "source_id": source_id, "version_id": source["source_version_id"],
+            "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
+            "size": source["size"],
+        })
+    ids = [member["observation_id"] for member in saved]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(422, "Select each saved source occurrence once")
+    return saved
+
+
+class ApplyPlacement(PlacementService):
+    """Use only the saved provider version when building the existing placement plan."""
+
+    async def resolve_sources(self, bundle: dict, *, each: bool = False) -> dict:
+        from propria_containerkit.pins import b2_key, is_pinned
+
+        resolved = {}
+        for item in bundle["included_associations"]:
+            source = item["source"]
+            parsed = urlsplit(source["source_locator"] or "")
+            key = b2_key(source)
+            if not is_pinned(source) or not key or parsed.query or parsed.fragment:
+                raise HTTPException(409, "Saved membership no longer has an exact B2 source pin")
+            resolved[source["observation_id"]] = {
+                "bucket": parsed.netloc, "key": key, "object_version_id": source["provider_version"],
+                "size": source["size"], "resolution_basis": "saved_occurrence",
+            }
+        return resolved
+
+
+def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
+    from propria_containerkit.documents import APPROVER
+    from propria_containerkit.membership import MembershipStore, fingerprint
+    from propria_containerkit.pins import b2_key
+    from propria_containerkit.workspace import digest_id
+
+    command_id = digest_id("cell-apply", cell_id, body.request_key)
+    request_digest = fingerprint(body.model_dump())
+    previous = ws._read("cs_meta", command_id)
+    if previous:
+        if previous.get("request_digest") != request_digest:
+            raise HTTPException(409, "Request key already names a different Apply")
+        return previous["context"]
+
+    members = _saved_members(ws, body.members)
+    selected = {member["observation_id"]: member for member in members}
+
+    class ApplyMembership(MembershipStore):
+        def _decision(self, row, *args, **kwargs):
+            entry = super()._decision(row, *args, **kwargs)
+            source = entry["source"]
+            pin = selected.get(source["observation_id"])
+            if pin is None or (
+                source["source_occurrence_id"],
+                source["source_version_id"],
+                urlsplit(source["source_locator"] or "").netloc,
+                b2_key(source),
+                source["provider_version"],
+                source["size"],
+            ) != (
+                pin["occurrence_id"],
+                pin["version_id"],
+                pin["bucket"],
+                pin["key"],
+                pin["provider_version"],
+                pin["size"],
+            ):
+                raise HTTPException(409, "Saved source changed before adoption. Review the current source")
+            source["source_id"] = pin["source_id"]
+            return entry
+
+    store = ApplyMembership(ws)
+    command = {
+        "request_key": command_id,
+        "expected_membership_revision": int(body.expected_membership_revision),
+        "apply_request_digest": request_digest,
+        "edits": [{"operation": "create_package", "label": body.name, "folder": body.name, "description": body.description,
+                   "member_entry_ids": [member["observation_id"] for member in members]}],
+    }
+    result = store.edit(cell_id, command, actor=actor, approved_by=APPROVER)
+    package_id = "pkg_" + digest_id(result["receipt_id"], "0")
+    first_actor = ws._read("cs_audit", result["receipt_id"])["actor"]
+    context = {"package_id": package_id, "cell_id": cell_id, "decision_id": result["receipt_id"],
+               "membership_revision": result["membership_revision"], "actor": first_actor,
+               "members": members}
+    record = {"unit_id": command_id, "kind": "cell_apply", "container_id": cell_id,
+              "request_digest": request_digest, "context": context}
+    _save_once(ws, command_id, record)
+    return context
+
+
+def _save_once(ws: Any, key: str, record: dict) -> None:
+    """Create one immutable binding and accept concurrent equal replays."""
+    from propria_containerkit.workspace import writes
+
+    @writes
+    def create(store):
+        try:
+            store._query("CREATE $id CONTENT $record;", {"id": store._rid("cs_meta", key), "record": record})
+        except Exception:
+            old = store._read("cs_meta", key)
+            if not old or any(old.get(name) != value for name, value in record.items()):
+                raise
+
+    create(ws)
+
+
+def _placement_request(ws: Any, context: dict) -> dict:
+    from server.api.cell_routes import _head, _location
+
+    cell_id = context["cell_id"]
+    folder, _ = _location(_head(ws, cell_id))
+    return {"request_key": context["decision_id"], "membership_revision": context["membership_revision"],
+            "container_directory": folder, "package_ids": [context["package_id"]]}
+
+
+def register_cell_apply(app: FastAPI) -> None:
+    @app.get("/v1/sources/occurrences/{occurrence_id}", tags=["sources"], operation_id="getSourceOccurrence")
+    def get_source_occurrence(occurrence_id: str, request: Request):
+        from server.api.cell_routes import workspace
+
+        return _source_detail(workspace(request), occurrence_id)
+
+    @app.post("/v1/cells/{cell_id}/packages", status_code=202, tags=["cells"], operation_id="applyPackage")
+    async def apply_package(cell_id: str, body: PackageApplyRequest, request: Request):
+        from propria_containerkit.membership import MembershipError
+        from propria_containerkit.workspace import digest_id
+
+        from server.api.cell_routes import _head, _location, owner, workspace
+        from server.studio.cell_bucket import CellBucket, CellBucketError
+
+        actor = owner(request)
+        ws = workspace(request)
+        head = await asyncio.to_thread(_head, ws, cell_id)
+        _, location = _location(head)
+        service = ApplyPlacement(ws, dict(os.environ))
+        try:
+            bucket = CellBucket(ws.config, cell_id, location["prefix"])
+            context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject)
+            pid = context["package_id"]
+            plan_request = _placement_request(ws, context)
+            plan = await service.plan(cell_id, plan_request, context["actor"])
+            if plan["home"].rstrip("/") != location["prefix"].rstrip("/"):
+                raise HTTPException(409, "Placement plan differs from the Cell's stored home")
+            expected = {(m["occurrence_id"], m["version_id"], m["bucket"], m["key"], m["provider_version"], m["size"])
+                        for m in context["members"]}
+            planned = {
+                (source["source_occurrence_id"], source["source_version_id"], item["bucket"],
+                 item["key"], item["b2_version"], item["size"])
+                for item in plan["members"] for source in item["source_refs"]
+            }
+            if expected != planned:
+                raise HTTPException(409, "Placement plan differs from the selected saved source versions")
+            operation_id = plan["plan_id"]
+            await asyncio.to_thread(
+                _save_once, ws, digest_id("cell-apply-operation", operation_id),
+                {"kind": "cell_apply_operation", "operation_id": operation_id, "package_id": pid,
+                 "container_id": cell_id, "context": context, "plan_digest": plan["plan_digest"]},
+            )
+            if not plan["status"].get("relocated"):
+                await asyncio.to_thread(bucket.define)
+                from propria_containerkit.home import write_home
+
+                outcome = await asyncio.to_thread(write_home, ws, cell_id, bucket)
+                if outcome["state"] != "written":
+                    raise HTTPException(502, outcome["error"])
+            await service.start(operation_id, plan["plan_digest"], context["actor"])
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+        except CellBucketError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        return {"operation_id": operation_id, "package_id": pid, "decision_id": context["decision_id"]}
+
+
+def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) -> dict | None:
+    """Read this Apply's verified publication, relocation, and live Cell bucket files."""
+    from propria_containerkit.metadata_paths import package_metadata_prefix
+    from propria_containerkit.placement import PlacementStore
+    from propria_containerkit.workspace import digest_id
+
+    from server.studio.cell_bucket import CellBucket, CellBucketError
+
+    marker = ws._read("cs_meta", digest_id("cell-apply-operation", operation_id))
+    if not marker or marker.get("kind") != "cell_apply_operation":
+        return None
+    store = PlacementStore(ws)
+    plan = store.get(operation_id, marker["plan_digest"])
+    publication = plan["publication"]
+    relocation = store.relocation(operation_id)
+    if not publication or not relocation:
+        if completed:
+            raise HTTPException(502, "Completed Apply has no committed publication and relocation receipt")
+        return None
+    package_id = marker["package_id"]
+    cell_id = marker["container_id"]
+    placed = publication["members"]
+    folders = {m["package_folder"] for m in placed if m["package_id"] == package_id}
+    if len(folders) != 1 or any(m["package_id"] != package_id for m in placed):
+        raise HTTPException(502, "Published placement does not describe this Apply's package")
+    pack_path = plan["home"] + package_metadata_prefix(package_id, folders.pop())
+    pins = {m["observation_id"]: m for m in marker["context"]["members"]}
+    members = []
+    try:
+        bucket = CellBucket(ws.config, cell_id, plan["home"])
+        for name in ("package.yaml", "manifest.json"):
+            if not bucket.head(pack_path + name):
+                raise HTTPException(502, "The committed package metadata is missing from the Cell bucket")
+        for member in placed:
+            key = member["destination"]
+            head = bucket.head(key)
+            if not head or head.get("size") != member["size"]:
+                raise HTTPException(502, "The published member failed Cell bucket readback")
+            for source in member["source_refs"]:
+                pin = pins[source["observation_id"]]
+                members.append({"source_id": pin["source_id"],
+                                "version_id": source["source_version_id"], "b2_key": key,
+                                "bucket_file": bucket.file(key)})
+    except CellBucketError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"package_id": package_id, "cell_id": cell_id, "pack_path": pack_path,
+            "membership_revision": str(plan["membership_revision"]), "plan_digest": plan["plan_digest"],
+            "receipt_id": relocation["unit_id"], "members": members, "placed_at": relocation["relocated_at"]}
+
+
+def _package_operation(ws: Any, package_id: str) -> str | None:
+    rows = ws._query(
+        "SELECT operation_id FROM cs_meta WHERE kind = 'cell_apply_operation' "
+        "AND package_id = $package LIMIT 1;", {"package": package_id}
+    )
+    return rows[0]["operation_id"] if rows else None
+
+
+def package_receipt(ws: Any, package_id: str) -> dict | None:
+    """Read the Apply receipt of this package, if placement has finished."""
+    operation_id = _package_operation(ws, package_id)
+    return operation_receipt(ws, operation_id) if operation_id else None
+
+
+def package_apply_status(ws: Any, package_id: str) -> str:
+    """Expose a failed plan or an Apply still waiting for a verified receipt."""
+    from propria_containerkit.placement import PlacementStore
+
+    operation_id = _package_operation(ws, package_id)
+    if operation_id and PlacementStore(ws).get(operation_id)["status"]["state"] == "failed":
+        return "failed"
+    return "pending"

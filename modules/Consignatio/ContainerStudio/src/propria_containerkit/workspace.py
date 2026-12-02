@@ -81,6 +81,7 @@ SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
 DOCUMENT_DDL = (
     "DEFINE TABLE IF NOT EXISTS container SCHEMAFULL;",
     "DEFINE FIELD OVERWRITE label ON container TYPE string;",
+    "DEFINE FIELD OVERWRITE description ON container TYPE option<string>;",
     "DEFINE FIELD OVERWRITE where_it_is ON container TYPE object FLEXIBLE;",
     "DEFINE FIELD OVERWRITE packages ON container COMPUTED <~package;",
     "DEFINE TABLE IF NOT EXISTS package SCHEMAFULL;",
@@ -116,6 +117,7 @@ DOCUMENT_DDL = (
     "DEFINE FIELD OVERWRITE payload ON container TYPE option<object> FLEXIBLE;",
     "DEFINE FIELD OVERWRITE kind ON package TYPE string;",
     "DEFINE FIELD OVERWRITE group_key ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE description ON package TYPE option<string>;",
     "DEFINE FIELD OVERWRITE representation ON package TYPE option<string>;",
     "DEFINE FIELD OVERWRITE confidence ON package TYPE option<string>;",
     "DEFINE FIELD OVERWRITE selection ON package TYPE option<string>;",
@@ -1457,6 +1459,43 @@ class SurrealWorkspace:
             self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
                                                    "reason": reason, "at": utcnow()})
         return {"packages": len(packages), "occurrences": occurrences}
+
+    @writes
+    def remove_cell(self, container_id: str) -> dict:
+        """Remove one created cell and every record of it (Matt 2026-12-02: "Add a route to remove a cell" — "YES").
+
+        Removes the cell head (``cs_container``) and document (``container``), the packages it owns (``cs_package``
+        rows owned by it or filed under it, their ``package`` documents, occurrences, edges and tags), its membership
+        revisions with their entries and summaries, and its audit, outbox and proposal rows. Output: the files its
+        packages point at now (``kept_files``: B2 keys the caller must not hide) and counts. Never touches B2; the
+        route hides the cell's leftover files. Raises KeyError when the ID is not a created cell.
+        """
+        head = self.get_container(container_id)
+        if not head or head.get("record_kind") != "working":
+            raise KeyError(f"{container_id} is not a created cell")
+        packages = self._query("SELECT unit_id, payload FROM cs_package WHERE owner_container_id = $c "
+                               "OR container_id = $c;", {"c": container_id}) or []
+        package_ids = [row["unit_id"] for row in packages]
+        kept = sorted({member["uri"] for row in packages for member in ((row.get("payload") or {}).get("members") or [])
+                       if str(member.get("uri") or "").startswith("b2://")})
+        revisions = self._query("SELECT VALUE unit_id FROM cs_membership_revision WHERE container_id = $c;",
+                                {"c": container_id}) or []
+        for package_id in package_ids:
+            self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_package", package_id)})
+            self._query("DELETE type::thing('package', $p)->tagged; DELETE type::thing('package', $p);", {"p": package_id})
+        self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_container", container_id)})
+        self._delete_batched("SELECT VALUE id FROM cs_occurrence WHERE container_id = $c OR package_id INSIDE $p",
+                             {"c": container_id, "p": package_ids})
+        for table in ("cs_membership_entry", "cs_meta"):
+            self._delete_batched(f"SELECT VALUE id FROM {table} WHERE revision_id INSIDE $r", {"r": revisions})
+        for table in ("cs_membership_revision", "cs_audit", "cs_outbox", "cs_finding"):
+            self._delete_batched(f"SELECT VALUE id FROM {table} WHERE container_id = $c", {"c": container_id})
+        self._delete_batched("SELECT VALUE id FROM cs_proposal WHERE target = $c", {"c": container_id})
+        self._delete_batched("SELECT VALUE id FROM cs_package WHERE unit_id INSIDE $p", {"p": package_ids})
+        self._query("DELETE type::thing('container', $c);", {"c": container_id})
+        self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
+        return {"container_id": container_id, "packages": len(package_ids), "revisions": len(revisions),
+                "kept_files": kept}
 
     @reads
     def container_files(self, container_id: str, *, limit: int = 50_000) -> dict:

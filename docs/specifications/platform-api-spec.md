@@ -89,6 +89,7 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 | GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}` |
 | PATCH | `/v1/cells/{cell_id}` | D | P | `{description}` → `Cell`. Sets or changes the Cell description; `null` clears it. |
 | PATCH | `/v1/packages/{package_id}` | D | P | `{description}` → `Package`. Sets or changes the Package description; `null` clears it. |
+| DELETE | `/v1/cells/{cell_id}` | D | P | Removes the Cell records, keeps referenced objects and hides leftover B2 files with delete markers. Returns the Cell ID and the kept and hidden files. |
 
 Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 - **Folder** ("ITS NECVER BEEN THE ID   VERY SPECIFDICALKLY NPT THE FUCKING ID"). A Cell's B2 folder is never the cell id. It is the stored `home_folder`, `<Label>__<ctr_id[:12]>` (for example `sms__ctr_<id12>` for Matt's `sms` cell, `katrina_data__ctr_<id12>` for Katrina's). The route reads it from the cell head through `where_it_is()` and never recomputes it. `b2_prefix` is `vault/propria-containers/<home_folder>`, and the bucket backend is `global://vault/propria-containers/<home_folder>`.
