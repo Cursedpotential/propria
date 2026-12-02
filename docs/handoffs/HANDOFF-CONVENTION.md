@@ -55,7 +55,7 @@ Each lasting fact has one home and is written there the moment it changes, in th
 | Matt's words, verbatim | Engram |
 | Changed files | Git, committed as each piece is finished (nothing is left uncommitted) |
 
-In Claude Code the `docs-keeper` agent (`~/.claude/agents/docs-keeper.md`) does this in the background: dispatch it with Matt's exact words whenever he rules, decides, renames or kills something, and before a handoff. Codex and OpenCode do the same steps themselves.
+In Claude Code the `docs-keeper` agent (`~/.claude/agents/docs-keeper.md`) does this in the background: dispatch it with Matt's exact words once a decision is settled (he confirmed the final version, or it is built and verified), and before a handoff. Never during discussion or for each adjustment; open items stay open on the Stele task. Codex and OpenCode do the same steps themselves.
 
 A handoff never holds a decision or fact that is not already in its home. Copying them into every handoff is how they went stale and contradicted each other.
 
