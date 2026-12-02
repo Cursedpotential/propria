@@ -549,6 +549,9 @@ def register_knowledge_reconcile_routes(app: FastAPI) -> None:
 
     @app.post("/v1/knowledge-reconcile/reviews/{review_ref}/decision")
     async def review_decision(request: Request, review_ref: UUID):
+        from server.decider import authorize
+
+        authorize(request)
         raw = await _json(request)
         try:
             payload = Decision.model_validate(raw)

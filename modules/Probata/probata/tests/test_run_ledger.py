@@ -637,9 +637,25 @@ def run_routes_client(monkeypatch):
             **kwargs,
         },
     )
+    from server.decider import Decider, require_decider
+
     app = FastAPI()
     run_routes.register_run_routes(app)
+    # Matt decides (the one owner check, server/decider.py, is tested on its own).
+    app.dependency_overrides[require_decider] = lambda: Decider("matt", "matt")
     return run_routes, TestClient(app)
+
+
+def test_run_gate_without_identity_is_403(monkeypatch):
+    """With no identity set by the middleware, the decider refuses the gate (TASK-299 part C)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import server.api.run_routes as run_routes
+
+    app = FastAPI()
+    run_routes.register_run_routes(app)
+    assert TestClient(app).post("/v1/runs/run-1/continue").status_code == 403
 
 
 def test_continue_404_unknown_run(run_routes_client, monkeypatch):
@@ -701,7 +717,7 @@ def test_review_action_endpoint_requires_reason_and_returns_action(run_routes_cl
     assert spoofed.status_code == 422
     assert created.status_code == 201
     assert created.json()["action_type"] == "approve"
-    assert created.json()["actor"] == "owner"
+    assert created.json()["actor"] == "matt"
     assert created.json()["reason"] == "Validated output."
 
 

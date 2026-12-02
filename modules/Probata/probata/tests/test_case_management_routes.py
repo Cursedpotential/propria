@@ -79,8 +79,12 @@ def _court_case() -> CourtCase:
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    from server.decider import Decider, require_decider
+
     app = FastAPI()
     register_case_management_routes(app)
+    # Matt decides; the owner check itself is tested in test_decider.py (TASK-299 part C).
+    app.dependency_overrides[require_decider] = lambda: Decider("matt", "matt")
     monkeypatch.setattr(
         "server.case_management.service.list_matters",
         lambda **kwargs: MatterList(data=[_matter()], total=1, limit=kwargs["limit"], offset=kwargs["offset"]),

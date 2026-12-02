@@ -13,10 +13,11 @@ from collections.abc import Callable
 from typing import Annotated, TypeVar
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from pydantic import BaseModel
 
 from server.case_management import service
+from server.decider import require_decider
 from server.contracts.case_management import (
     CourtCase,
     CourtCaseCreate,
@@ -203,6 +204,7 @@ def register_case_management_routes(app: FastAPI) -> None:
         "/v1/matters/{matter_id}/evidence-items/{evidence_item_id}/reviews",
         response_model=EvidenceReviewResult,
         tags=["case-management"],
+        dependencies=[Depends(require_decider)],
     )(review_evidence_item)
     app.get(
         "/v1/matters/{matter_id}/evidence-items/{evidence_item_id}/reviews",

@@ -110,6 +110,7 @@ _SPA_RESERVED_PREFIXES = frozenset({"api", "docs", "health", "openapi.json", "re
 
 def _scoped_authentication(
     open_prefixes: tuple[str, ...],
+    identity_required: Callable[[str], bool] | None = None,
 ) -> Callable[[Request, Callable[[Request], Awaitable[Response]]], Awaitable[Response]]:
     """Build the Workbench identity middleware, skipping paths another owner serves without it.
 
@@ -121,7 +122,8 @@ def _scoped_authentication(
 
     async def dispatch(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """Pass an open-prefix request straight through; authenticate every other one."""
-        if open_prefixes and request.url.path.startswith(open_prefixes):
+        path = request.url.path
+        if open_prefixes and path.startswith(open_prefixes) and not (identity_required and identity_required(path)):
             return await call_next(request)
         return await authentication_middleware(request, call_next)
 
@@ -176,12 +178,14 @@ def register_workbench(
     app: FastAPI,
     *,
     open_prefixes: Iterable[str] = (),
+    identity_required: Callable[[str], bool] | None = None,
     mount_static: bool = True,
 ) -> FastAPI:
     """Add every Workbench API route, its identity middleware and the web build to *app*.
 
     Inputs: the FastAPI app to extend; ``open_prefixes``, path prefixes that skip Workbench identity
-    (the host's own internal routes); ``mount_static``, whether to mount the web build at ``/``.
+    (the host's own internal routes); ``identity_required``, a rule for paths under those prefixes that still need
+    identity (the platform's decision routes, ``server.decider.needs_identity``); ``mount_static``, whether to mount the web build at ``/``.
     Output: the same app. Side effects: registers error handlers, timing and identity middleware, the
     Workbench routers (all under ``/api`` plus ``/health``), a startup warm-up for the Imported view, and
     the SPA catch-all, which is mounted last so it never shadows a route. Routes the host registered
@@ -192,7 +196,7 @@ def register_workbench(
     errors.install(app)
     app.add_middleware(BaseHTTPMiddleware, dispatch=metrics.timing_middleware)
     # Added after timing so identity is the outermost boundary around the API and the static frontend.
-    app.add_middleware(BaseHTTPMiddleware, dispatch=_scoped_authentication(tuple(open_prefixes)))
+    app.add_middleware(BaseHTTPMiddleware, dispatch=_scoped_authentication(tuple(open_prefixes), identity_required))
 
     for router in WORKBENCH_ROUTERS:
         app.include_router(router)

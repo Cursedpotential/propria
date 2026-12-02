@@ -21,7 +21,7 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from server.evidence.run_ledger import (
@@ -31,6 +31,7 @@ from server.evidence.run_ledger import (
     record_review_action,
     set_gate,
 )
+from server.decider import Decider, require_decider
 from server.evidence.run_report import read_run_report
 
 # ADR-0053 (2026-08-13): five-lane vocabulary; relationship history is part
@@ -68,8 +69,9 @@ async def health_deps() -> dict[str, Any]:
     return {"pg": await _check_pg(), "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
-def create_run_review_action(run_id: str, body: RunReviewActionRequest) -> dict[str, Any]:
-    """Record a human decision without rewriting the underlying outcome."""
+def create_run_review_action(run_id: str, body: RunReviewActionRequest,
+                             decider: Decider = Depends(require_decider)) -> dict[str, Any]:
+    """Record Matt's decision (the decider's principal is the actor) without rewriting the underlying outcome."""
     run = get_run(run_id)
     if run is None:
         raise HTTPException(404, f"run {run_id!r} not found")
@@ -79,14 +81,14 @@ def create_run_review_action(run_id: str, body: RunReviewActionRequest) -> dict[
         run_id,
         body.action_type,
         body.reason,
-        actor="owner",
+        actor=decider.principal,
         stage_seq=body.stage_seq,
         replacement=body.replacement,
     )
     return action
 
 
-def continue_run(run_id: str) -> dict[str, Any]:
+def continue_run(run_id: str, decider: Decider = Depends(require_decider)) -> dict[str, Any]:
     """Release a supervised-mode gate: 200 {run_id, status:'running'}.
 
     409 if the run is not currently paused (nothing to release) — includes
@@ -102,11 +104,11 @@ def continue_run(run_id: str) -> dict[str, Any]:
     # gate_state='released' within ~2s and clear it back to None as it
     # resumes — a harmless, idempotent second write.
     set_gate(run_id, "released", status="running")
-    record_review_action(run_id, "continue", "Owner released the supervised workflow gate.")
+    record_review_action(run_id, "continue", "Owner released the supervised workflow gate.", actor=decider.principal)
     return {"run_id": run_id, "status": "running"}
 
 
-def abort_run(run_id: str) -> dict[str, Any]:
+def abort_run(run_id: str, decider: Decider = Depends(require_decider)) -> dict[str, Any]:
     """Abort a paused or running run: 200 {run_id, status:'failed'}.
 
     409 on a terminal run (completed/failed already — nothing to abort).
@@ -132,7 +134,7 @@ def abort_run(run_id: str) -> dict[str, Any]:
     if status in _TERMINAL_STATUSES:
         raise HTTPException(409, f"run {run_id!r} is {status!r} (terminal) — cannot abort")
     set_gate(run_id, "abort")
-    record_review_action(run_id, "abort", "Owner requested abort at the next safe stage boundary.")
+    record_review_action(run_id, "abort", "Owner requested abort at the next safe stage boundary.", actor=decider.principal)
     return {"run_id": run_id, "status": "failed"}
 
 

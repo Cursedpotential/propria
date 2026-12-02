@@ -69,58 +69,23 @@ SEND_STATUS = {"rejected": 409, "not_found": 404, "unavailable": 503}
 MAX_PENDING_LIMIT = 200
 
 
-def _csv(value: str | None) -> set[str]:
-    """Split a comma-separated setting into its non-blank parts."""
-    return {part.strip() for part in (value or "").split(",") if part.strip()}
-
-
-def test_client_principal(env: dict[str, str]) -> str | None:
-    """Return the principal the dedicated test client signs in as, or None when it is not configured.
-
-    Inputs: the environment. Output: ``keycloak-sa:<REVIEW_TEST_CLIENT_ID>`` or None. Effects: none. The Workbench
-    identity middleware sets that principal for a verified service-account token whose ``azp`` is the client ID,
-    so the client must also be in ``LOGTO_JWT_CLIENT_PRINCIPALS``.
-    """
-    # The dedicated test client (owner E5, 2026-11-16) is client ``propria-review-test``
-    # (confidential, client-credentials only, audience propria-platform-api, created 2026-11-16 by task S2). Unset
-    # REVIEW_TEST_CLIENT_ID means no agent can decide; a keycloak-sa: subject is never an owner (is_owner).
-    client_id = (env.get("REVIEW_TEST_CLIENT_ID") or "").strip()
-    return f"keycloak-sa:{client_id}" if client_id else None
-
-
 def _owner_check() -> Callable[[str, str], bool]:
-    """Return Container Studio's ``is_owner`` (the one owner check), or answer 503 when the kit is not installed."""
-    try:
-        from propria_containerkit.membership_api import is_owner  # type: ignore[import-not-found]
-    except ImportError as exc:
-        raise HTTPException(503, f"the owner check (propria_containerkit) is not installed: {exc}") from None
-    return is_owner
+    """Container Studio's ``is_owner`` through ``server.decider.owner_check`` (kept as a seam the tests replace)."""
+    from server.decider import owner_check
+
+    return owner_check()
 
 
 def authorize_decision(request: Request, workflow_id: str, env: dict[str, str]) -> tuple[str, str, bool]:
-    """Decide whether this caller may decide on this run.
+    """Decide whether this caller may decide on this run: the one owner check, ``server.decider.authorize``.
 
-    Inputs: the request (its identity was set by the middleware), the run's workflow ID, the environment.
-    Output: (subject, principal, is_test). Effects: none. Raises 403 for anyone but Matt, except the dedicated test
-    client on a run listed in REVIEW_TEST_WORKFLOW_IDS; raises 503 when the owner check cannot be loaded.
+    Output: (subject, principal, is_test). Raises 403 for anyone but Matt or an agent listed for him; 503 when the owner
+    check cannot be loaded.
     """
-    subject = str(getattr(request.state, "subject_uid", "") or "")
-    principal = str(getattr(request.state, "principal", "") or "")
-    if not subject:
-        raise HTTPException(403, "Review decisions need a signed-in identity")
-    if _owner_check()(subject, principal):
-        return subject, principal, False
-    # A named agent or service identity submits real decisions on Matt's authority (owner 2026-11-30 11:39 EST,
-    # "Loosen the fucking guard."). The acting principal is stored with the decision (decided_principal) and shown
-    # as ``acted_by``, so it is clear an agent submitted it for him.
-    if principal and principal in _csv(env.get("REVIEW_AGENT_PRINCIPALS")):
-        return subject, principal, False
-    tester = test_client_principal(env)
-    if tester and principal == tester and subject.startswith("keycloak-sa:"):
-        if workflow_id in _csv(env.get("REVIEW_TEST_WORKFLOW_IDS")):
-            return subject, principal, True
-        raise HTTPException(403, "The test client may decide only on a throwaway run named in REVIEW_TEST_WORKFLOW_IDS")
-    raise HTTPException(403, "Only Matt decides a review; agents and service accounts list what waits and stop there")
+    from server.decider import authorize
+
+    decider = authorize(request, env, workflow_id=workflow_id, owner_factory=_owner_check)
+    return decider.subject, decider.principal, decider.is_test
 
 
 def _check_workflow_id(workflow_id: str) -> None:

@@ -112,6 +112,12 @@ def create_app() -> FastAPI:
 
     register_plan_routes(app)
 
+    # One contract (TASK-299 part C): the review operations are /v1/review/*; /api/review stays as a hidden alias for
+    # the current web build until it moves.
+    from server.api.fold import fold_routes
+
+    fold_routes(app, "/api/review", "/v1/review")
+
     # Geo Data card reads (/api/geo): Vestigia's analysis/geo SurrealDB database, read-only (2026-11-10).
     from server.geo import register_geo
 
@@ -148,7 +154,9 @@ def create_app() -> FastAPI:
     app.state.normalized_records_reader = list_normalized_records
     app.state.schema_inventory_reader = inspect_schemas
     app.state.schema_table_reader = inspect_table
-    register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))
+    from server.decider import needs_identity
+
+    register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES), identity_required=needs_identity)
     return app
 
 
