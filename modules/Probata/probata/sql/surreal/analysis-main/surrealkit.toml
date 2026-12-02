@@ -1,0 +1,7 @@
+# SurrealKit project for the one analysis database: namespace `analysis`, database `main` on surreal-analysis.
+# Matt 2026-12-02 16:38, storage-design answer Q14 B: SurrealKit for all schema.
+# Use SurrealKit 1.0.x (tested on 1.0.0-rc.2 against SurrealDB 4.0.1). Changes reach the database through
+# `surrealkit rollout plan` then `rollout start`, never `sync`. Connection comes from the environment:
+# SURREALDB_HOST, SURREALDB_NAMESPACE=analysis, SURREALDB_NAME=main, SURREALDB_USER, SURREALDB_PASSWORD.
+# Not in these files: database users (their definitions carry password hashes), the per-cell buckets and the
+# per-run raw tables, which the platform creates at run time and SurrealKit leaves alone.

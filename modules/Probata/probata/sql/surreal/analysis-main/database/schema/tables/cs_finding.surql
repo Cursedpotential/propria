@@ -1,0 +1,2 @@
+DEFINE TABLE OVERWRITE cs_finding TYPE ANY SCHEMALESS PERMISSIONS NONE;
+DEFINE INDEX OVERWRITE cs_finding_container ON cs_finding FIELDS container_id;

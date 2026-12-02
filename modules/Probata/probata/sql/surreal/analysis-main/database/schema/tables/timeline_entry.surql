@@ -1,0 +1,17 @@
+DEFINE TABLE OVERWRITE timeline_entry TYPE NORMAL SCHEMAFULL COMMENT 'One believed or literal place entry for one person; GPS lane = visited/position, never copied; id = [subject, lane, basis]' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE address ON timeline_entry TYPE none | postal_address PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON timeline_entry TYPE record<claim | message | call | behavior_observation | recollection | source_file> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE chronology ON timeline_entry TYPE 'proposed' | 'committed' DEFAULT 'proposed' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE discovered_at ON timeline_entry TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE end ON timeline_entry TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE lane ON timeline_entry TYPE 'believed' | 'literal' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE location ON timeline_entry TYPE none | record PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE place ON timeline_entry TYPE none | record PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE place_name ON timeline_entry TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE point ON timeline_entry TYPE none | geometry<point> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE review_state ON timeline_entry TYPE 'candidate' | 'source_checked' | 'reviewed' | 'rejected' DEFAULT 'candidate' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE start ON timeline_entry TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE subject ON timeline_entry TYPE record<person> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE when_stated ON timeline_entry TYPE time_bound PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE timeline_basis ON timeline_entry FIELDS basis;
+DEFINE INDEX OVERWRITE timeline_subject_start ON timeline_entry FIELDS subject, start;

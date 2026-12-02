@@ -1,0 +1,18 @@
+DEFINE TABLE OVERWRITE participated_in TYPE RELATION IN person | identifier OUT event ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON participated_in TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON participated_in TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON participated_in TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON participated_in TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON participated_in TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON participated_in TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE object_revision ON participated_in TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON participated_in TYPE record<event> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE role ON participated_in TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON participated_in TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON participated_in TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON participated_in TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON participated_in TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON participated_in TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE status ON participated_in TYPE 'proposed' | 'reviewed' | 'rejected' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE subject_revision ON participated_in TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE participated_in_pair ON participated_in FIELDS in, out UNIQUE;

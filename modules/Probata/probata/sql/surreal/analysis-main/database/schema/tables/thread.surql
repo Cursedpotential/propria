@@ -1,0 +1,14 @@
+DEFINE TABLE OVERWRITE thread TYPE NORMAL SCHEMAFULL COMMENT 'One chosen conversation thread on one device; id = [device, platform, native_thread_id]' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE conversation_key ON thread TYPE string COMMENT "= native_thread_id in the id [device, 'sms', conversation_key]" PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterpart_label ON thread TYPE none | string COMMENT 'fn::sbr_label(counterparts)' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterparts ON thread TYPE array<record<identifier>> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterparts.* ON thread TYPE record<identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE device ON thread TYPE record<device> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE is_group ON thread TYPE bool PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE participants_raw ON thread TYPE array<string> DEFAULT [] COMMENT 'Addresses as SyncTech wrote them, for display' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE participants_raw.* ON thread TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE platform ON thread TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE selected ON thread TYPE bool DEFAULT false COMMENT 'Written together with selection; true when the latest decision is select' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE selection ON thread TYPE record<review_decision> PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE thread_counterparts ON thread FIELDS counterparts.*;
+DEFINE INDEX OVERWRITE thread_selected ON thread FIELDS selected;

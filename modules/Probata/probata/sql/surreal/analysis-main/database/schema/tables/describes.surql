@@ -1,0 +1,17 @@
+DEFINE TABLE OVERWRITE describes TYPE RELATION IN claim | recollection OUT event ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON describes TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON describes TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON describes TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON describes TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON describes TYPE record<claim | recollection> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON describes TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE object_revision ON describes TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON describes TYPE record<event> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON describes TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON describes TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON describes TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON describes TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON describes TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE status ON describes TYPE 'proposed' | 'reviewed' | 'rejected' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE subject_revision ON describes TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE describes_pair ON describes FIELDS in, out UNIQUE;

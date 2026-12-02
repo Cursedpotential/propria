@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE draft_revision_disposition TYPE NORMAL SCHEMAFULL COMMENT 'Independent work status actions on an immutable revision' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE acted_at ON draft_revision_disposition TYPE datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE actor ON draft_revision_disposition TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON draft_revision_disposition TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis.* ON draft_revision_disposition TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE kind ON draft_revision_disposition TYPE 'latest' | 'reviewed' | 'approved_for_scope' | 'sent' | 'filed' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recorded_at ON draft_revision_disposition TYPE datetime DEFAULT time::now() PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE scope ON draft_revision_disposition TYPE none | string ASSERT kind != 'approved_for_scope' OR $value != NONE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE state ON draft_revision_disposition TYPE 'recorded' | 'revoked' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE target ON draft_revision_disposition TYPE record<draft_revision> REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE draft_revision_disposition_target ON draft_revision_disposition FIELDS target, kind, acted_at;
+DEFINE EVENT OVERWRITE draft_revision_disposition_immutable ON draft_revision_disposition WHEN $event INSIDE ['UPDATE', 'DELETE'] THEN { THROW 'This retained revision is immutable' };

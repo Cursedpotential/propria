@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE item_revision TYPE NORMAL SCHEMAFULL COMMENT 'One state of one item; id = [item, rev] (rev is an int, so id order is exact); not locked; a report pin refuses deletes only' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE cause ON item_revision TYPE 'extraction' | 'correction' | 'reprojection' | 'reconciliation' | 'review' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON item_revision TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE item ON item_revision TYPE record PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE item_table ON item_revision TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE payload ON item_revision TYPE object FLEXIBLE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recorded_at ON item_revision TYPE datetime DEFAULT time::now() PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE rev ON item_revision TYPE int PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE superseded_at ON item_revision TYPE none | datetime PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE item_revision_asof ON item_revision FIELDS item_table, recorded_at;
+DEFINE INDEX OVERWRITE item_revision_unique ON item_revision FIELDS item, rev UNIQUE;

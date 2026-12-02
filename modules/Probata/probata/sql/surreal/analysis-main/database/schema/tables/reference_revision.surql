@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE reference_revision TYPE NORMAL SCHEMAFULL COMMENT 'Each earlier state of a reference row; id = [ref_row, ref_rev]' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE change_reason ON reference_revision TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE idempotency_key ON reference_revision TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE payload ON reference_revision TYPE object FLEXIBLE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recorded_at ON reference_revision TYPE datetime DEFAULT time::now() PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recorded_by ON reference_revision TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recorded_by_uid ON reference_revision TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE ref_rev ON reference_revision TYPE int PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE ref_row ON reference_revision TYPE record PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_change ON reference_revision TYPE none | string PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE reference_revision_unique ON reference_revision FIELDS ref_row, ref_rev UNIQUE;

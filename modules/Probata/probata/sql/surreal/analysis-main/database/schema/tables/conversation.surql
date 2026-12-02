@@ -1,0 +1,13 @@
+DEFINE TABLE OVERWRITE conversation TYPE NORMAL SCHEMAFULL COMMENT 'id [package, conv_ordinal]' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE brain_processed_at ON conversation TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE container ON conversation TYPE record<container> READONLY VALUE package.owner REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE conversation_id ON conversation TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE native_pointer ON conversation TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE package ON conversation TYPE record<package> ASSERT $value.exists() REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source ON conversation TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_sha256 ON conversation TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE started_at ON conversation TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE title ON conversation TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE turn_count ON conversation TYPE int PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE turns ON conversation COMPUTED <~(turn FIELD conversation) PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE conversation_unprocessed ON conversation FIELDS container, brain_processed_at;

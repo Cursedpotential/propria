@@ -1,0 +1,17 @@
+DEFINE TABLE OVERWRITE review TYPE NORMAL SCHEMAFULL COMMENT 'Revision-pinned check results from the original ReviewPayload' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON review TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE checks ON review TYPE array<object> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE checks.* ON review TYPE object PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE checks.*.check ON review TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE checks.*.reason ON review TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE checks.*.result ON review TYPE 'pass' | 'fail' | 'unresolved' | 'not_applicable' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON review TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE remaining_issues ON review TYPE array<string> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE remaining_issues.* ON review TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE review_kind ON review TYPE 'source_extraction' | 'factual_cite' | 'legal_cite' | 'schema' | 'artifact' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE said_at_source ON review TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON review TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON review TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_role ON review TYPE none | 'user' | 'assistant' | 'system' | 'tool' | 'human' | 'unknown' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE target ON review TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE EVENT OVERWRITE review_locked ON review WHEN $event = 'UPDATE' OR $event = 'DELETE' THEN { THROW 'Create a new review instead of changing a recorded review' };

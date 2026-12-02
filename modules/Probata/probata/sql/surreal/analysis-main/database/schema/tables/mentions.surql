@@ -1,0 +1,17 @@
+DEFINE TABLE OVERWRITE mentions TYPE RELATION IN claim | recollection | interpretation | behavior_observation OUT person | identifier ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON mentions TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON mentions TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON mentions TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON mentions TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON mentions TYPE record<claim | recollection | interpretation | behavior_observation> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON mentions TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE object_revision ON mentions TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON mentions TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON mentions TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON mentions TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON mentions TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON mentions TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON mentions TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE status ON mentions TYPE 'proposed' | 'reviewed' | 'rejected' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE subject_revision ON mentions TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE mentions_pair ON mentions FIELDS in, out UNIQUE;

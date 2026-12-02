@@ -1,0 +1,13 @@
+DEFINE TABLE OVERWRITE package_chunk_plan TYPE NORMAL SCHEMAFULL COMMENT 'id = sha256 plan key; immutable; one row per plan revision' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE contract ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE created_at ON package_chunk_plan TYPE datetime READONLY PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE digest ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE file_key ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE generation_id ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE matter_id ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE package_id ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE payload_json ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE plan_ref ON package_chunk_plan TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE previous_plan ON package_chunk_plan TYPE none | record<package_chunk_plan> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE revision ON package_chunk_plan TYPE int ASSERT $value >= 1 PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE package_chunk_plan_file ON package_chunk_plan FIELDS package_id, file_key, revision;

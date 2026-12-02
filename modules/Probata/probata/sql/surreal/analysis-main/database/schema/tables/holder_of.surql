@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE holder_of TYPE RELATION IN person OUT device ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE basis ON holder_of TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE copied_at ON holder_of TYPE datetime VALUE time::now() PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON holder_of TYPE none | record PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON holder_of TYPE record<person> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON holder_of TYPE record<device> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE ref_rev ON holder_of TYPE int DEFAULT 1 PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE valid_from ON holder_of TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE valid_to ON holder_of TYPE none | datetime PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE holder_of_device ON holder_of FIELDS out, valid_from;
+DEFINE EVENT OVERWRITE ref_rev_monotonic ON holder_of WHEN $event = 'UPDATE' AND $after.ref_rev < $before.ref_rev THEN { THROW 'stale ref_rev' };

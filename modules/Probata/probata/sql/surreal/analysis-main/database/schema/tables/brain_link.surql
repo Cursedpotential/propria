@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE brain_link TYPE NORMAL SCHEMAFULL COMMENT 'id [package, conv_ordinal, pack_version]; Brain facts stay in ns brain (D7)' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE at ON brain_link TYPE datetime DEFAULT time::now() READONLY PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE brain_document_id ON brain_link TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE brain_fact_ids ON brain_link TYPE array<string> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE brain_fact_ids.* ON brain_link TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE chunks ON brain_link TYPE array<record<chunk>> DEFAULT [] REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE chunks.* ON brain_link TYPE record<chunk> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE container ON brain_link TYPE record<container> READONLY VALUE package.owner REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE conversation ON brain_link TYPE none | record<conversation> REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE pack_version ON brain_link TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE package ON brain_link TYPE record<package> REFERENCE ON DELETE REJECT PERMISSIONS FULL;

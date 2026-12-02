@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE knowledge_snapshot TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE as_of ON knowledge_snapshot TYPE datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE catalog_revision ON knowledge_snapshot TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON knowledge_snapshot TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE generations ON knowledge_snapshot TYPE array<string> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE generations.* ON knowledge_snapshot TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE included ON knowledge_snapshot TYPE array<string> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE included.* ON knowledge_snapshot TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE limitations ON knowledge_snapshot TYPE array<string> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE limitations.* ON knowledge_snapshot TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON knowledge_snapshot TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON knowledge_snapshot TYPE source_chunk_provenance PERMISSIONS FULL;

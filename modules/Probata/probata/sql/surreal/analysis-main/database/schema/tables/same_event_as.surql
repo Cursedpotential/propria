@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE same_event_as TYPE RELATION IN event OUT event ENFORCED SCHEMAFULL COMMENT 'Projection of an applied event_reconciliation' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON same_event_as TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON same_event_as TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON same_event_as TYPE record<event> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON same_event_as TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON same_event_as TYPE record<event> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE reconciliation ON same_event_as TYPE record<event_reconciliation> REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON same_event_as TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON same_event_as TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON same_event_as TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON same_event_as TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON same_event_as TYPE scoped_revision_ref PERMISSIONS FULL;

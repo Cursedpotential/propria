@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE turn TYPE NORMAL SCHEMAFULL COMMENT 'id [package, conv_ordinal, message_index]' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE at ON turn TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE attachments ON turn TYPE array<string> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE attachments.* ON turn TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE container ON turn TYPE record<container> READONLY VALUE conversation.container PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE content ON turn TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE conversation ON turn TYPE record<conversation> ASSERT $value.exists() REFERENCE ON DELETE CASCADE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE message_index ON turn TYPE int PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE native_json_pointer ON turn TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE package ON turn TYPE record<package> READONLY VALUE conversation.package PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE role ON turn TYPE string ASSERT $value INSIDE ['user', 'assistant', 'system', 'tool'] PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE turn_content ON turn FIELDS content FULLTEXT ANALYZER platform_text BM25(1.2,0.75);

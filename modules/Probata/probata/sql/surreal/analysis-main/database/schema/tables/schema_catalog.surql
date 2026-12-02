@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE schema_catalog TYPE NORMAL SCHEMAFULL COMMENT 'id [namespace, database, table_name, definition_digest]; generated from INFO, never hand-written' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE database ON schema_catalog TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE definition ON schema_catalog TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE definition_digest ON schema_catalog TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE events ON schema_catalog TYPE object FLEXIBLE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE fields ON schema_catalog TYPE object FLEXIBLE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE first_seen_at ON schema_catalog TYPE datetime READONLY PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE indexes ON schema_catalog TYPE object FLEXIBLE PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE last_seen_at ON schema_catalog TYPE datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE namespace ON schema_catalog TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE table_name ON schema_catalog TYPE string PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE schema_catalog_table ON schema_catalog FIELDS namespace, database, table_name, last_seen_at;

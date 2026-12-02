@@ -1,0 +1,15 @@
+DEFINE TABLE OVERWRITE processing_run TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE completed_at ON processing_run TYPE none | datetime PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE coverage ON processing_run TYPE coverage_receipt PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON processing_run TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE errors ON processing_run TYPE array<string> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE errors.* ON processing_run TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE outcome ON processing_run TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE processing_identity ON processing_run TYPE processing_identity PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE raw_output_pointer ON processing_run TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE skipped_inputs ON processing_run TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE skipped_inputs.* ON processing_run TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON processing_run TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON processing_run TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE started_at ON processing_run TYPE datetime PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE processing_run_idempotency ON processing_run FIELDS processing_identity.idempotency_key UNIQUE;

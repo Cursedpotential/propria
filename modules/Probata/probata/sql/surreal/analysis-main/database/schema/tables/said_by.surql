@@ -1,0 +1,18 @@
+DEFINE TABLE OVERWRITE said_by TYPE RELATION IN claim | recollection | interpretation | behavior_observation OUT person | identifier ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON said_by TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON said_by TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON said_by TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON said_by TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON said_by TYPE record<claim | recollection | interpretation | behavior_observation> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON said_by TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE object_revision ON said_by TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON said_by TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON said_by TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON said_by TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON said_by TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON said_by TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON said_by TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE speaker_role ON said_by TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE status ON said_by TYPE 'proposed' | 'reviewed' | 'rejected' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE subject_revision ON said_by TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE said_by_pair ON said_by FIELDS in, out UNIQUE;

@@ -1,0 +1,15 @@
+DEFINE TABLE OVERWRITE lane_mismatch TYPE RELATION IN timeline_entry OUT timeline_entry ENFORCED SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE applies ON lane_mismatch TYPE none | time_bound PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE basis ON lane_mismatch TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decision ON lane_mismatch TYPE none | record<review_decision> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE domain ON lane_mismatch TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE in ON lane_mismatch TYPE record<timeline_entry> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON lane_mismatch TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE out ON lane_mismatch TYPE record<timeline_entry> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE review_state ON lane_mismatch TYPE 'candidate' | 'source_checked' | 'reviewed' | 'rejected' DEFAULT 'candidate' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE run_ref ON lane_mismatch TYPE none | scoped_revision_ref PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs ON lane_mismatch TYPE array<source_chunk_provenance> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_chunk_refs.* ON lane_mismatch TYPE source_chunk_provenance PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs ON lane_mismatch TYPE array<scoped_revision_ref> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_span_refs.* ON lane_mismatch TYPE scoped_revision_ref PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE lane_mismatch_pair ON lane_mismatch FIELDS in, out UNIQUE;
