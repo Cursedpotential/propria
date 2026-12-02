@@ -21,4 +21,3 @@ type Story = StoryObj<typeof meta>;
 
 export const Disconnected: Story = {};
 export const Example: Story = { name: "Concept 02 · Reconstruction layout", args: { data } };
-export const PlacementLayout: Story = { name: "Concept 03 · Placement layout", args: { data, layout: "placement" } };

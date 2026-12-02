@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { countLabel } from "./preview-format";
-import { Details, PreviewPage, focus, pane, secondary } from "./preview-ui";
+import { Details, Failure, PreviewPage, focus, pane, secondary } from "./preview-ui";
 
 type SourceFile = {
   location: string;
@@ -102,9 +102,9 @@ function SourceBranch({ node, current, picked, onOpen, onPick }: {
 
 const selectClass = `mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`;
 
-export function SourcesWorkspace({ data, layout = "reconstruction" }: {
+export function SourcesWorkspace({ data, onCreateCell }: {
   data?: SourcesData;
-  layout?: "reconstruction" | "placement";
+  onCreateCell?: (name: string) => Promise<Cell>;
 }) {
   const [location, setLocation] = useState("");
   const [type, setType] = useState("");
@@ -112,8 +112,12 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [candidate, setCandidate] = useState<Candidate>();
   const [boundary, setBoundary] = useState("");
+  const [packageName, setPackageName] = useState("");
   const [destination, setDestination] = useState("");
   const [newCell, setNewCell] = useState("");
+  const [createdCells, setCreatedCells] = useState<Cell[]>([]);
+  const [creatingCell, setCreatingCell] = useState(false);
+  const [cellError, setCellError] = useState<string>();
   const [openedPackage, setOpenedPackage] = useState("");
   const applyNote = useId();
   const files = data?.files ?? [];
@@ -132,8 +136,28 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
         return nextSegment.length > 1 ? [boundary + "/" + nextSegment[0]] : [];
       })
   );
-  const cell = data?.cells.find((item) => item.id === destination);
+  const listedCells = data?.cells ?? [];
+  const cells = [...listedCells, ...createdCells.filter((created) => !listedCells.some((item) => item.id === created.id))];
+  const cell = cells.find((item) => item.id === destination);
   const selectedPackage = cell?.packages.find((item) => item.id === openedPackage);
+
+  async function createCell() {
+    const name = newCell.trim();
+    if (!onCreateCell || !name || creatingCell) return;
+    setCreatingCell(true);
+    setCellError(undefined);
+    try {
+      const created = await onCreateCell(name);
+      setCreatedCells((previous) => [...previous.filter((item) => item.id !== created.id), created]);
+      setDestination(created.id);
+      setOpenedPackage("");
+      setNewCell("");
+    } catch (error) {
+      setCellError(error instanceof Error ? error.message : "Cell creation failed. Try again.");
+    } finally {
+      setCreatingCell(false);
+    }
+  }
 
   function pick(path: string, checked: boolean) {
     setPicked((previous) => {
@@ -190,7 +214,7 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
           {!data?.candidates.length && <p className={secondary}>No candidates available.</p>}
         </section>
 
-        <div className={`grid min-w-0 items-start gap-4 ${layout === "placement" ? "xl:grid-cols-2" : ""}`}>
+        <div className="grid min-w-0 items-start gap-4">
           <section className={`${pane} p-4`} aria-label="Source preview">
             <h2 className="font-semibold">Source preview</h2>
             {!current && <p className={`mt-2 ${secondary}`}>Open a file or folder to inspect it.</p>}
@@ -208,6 +232,9 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
 
           <section className={`${pane} p-4`} aria-label="Package membership">
             <h2 className="font-semibold">Package membership</h2>
+            <label className={`mt-2 block max-w-sm ${secondary}`}>Package name
+              <Input className="mt-1" value={packageName} disabled={!data} onChange={(event) => setPackageName(event.target.value)} />
+            </label>
             {candidate && (
               <>
                 <p className="mt-2 text-sm font-medium">{candidate.name}</p>
@@ -232,30 +259,44 @@ export function SourcesWorkspace({ data, layout = "reconstruction" }: {
             {memberList(members)}
           </section>
 
-          <section className={`${pane} p-4 ${layout === "placement" ? "xl:col-span-2" : ""}`} aria-label="Cell and placement">
+          <section className={`${pane} p-4`} aria-label="Cell and placement">
             <h2 className="font-semibold">Cell and placement</h2>
             <div className="my-3 grid gap-2 sm:grid-cols-2">
               <label className={secondary}>Destination Cell
-                <select className={selectClass} value={destination} disabled={!data} onChange={(event) => {
+                <select className={selectClass} value={destination} disabled={!data || creatingCell} onChange={(event) => {
                   setDestination(event.target.value);
                   setOpenedPackage("");
                 }}>
                   <option value="">Choose a Cell</option>
                   <option value="new">New Cell</option>
-                  {data?.cells.map((item) => <option key={item.id} value={item.id}>{item.vault} / {item.name}</option>)}
+                  {cells.map((item) => <option key={item.id} value={item.id}>{item.vault} / {item.name}</option>)}
                 </select>
               </label>
-              {destination === "new" && <label className={secondary}>New Cell name
-                <Input className="mt-1" value={newCell} onChange={(event) => setNewCell(event.target.value)} />
-              </label>}
+              {destination === "new" && (
+                <form className="grid items-start gap-2" onSubmit={(event) => { event.preventDefault(); void createCell(); }}>
+                  <label className={secondary}>New Cell name
+                    <Input className="mt-1" value={newCell} disabled={creatingCell} onChange={(event) => setNewCell(event.target.value)} />
+                  </label>
+                  <Button type="submit" variant="outline" className="w-fit"
+                    disabled={!onCreateCell || !newCell.trim() || creatingCell}>
+                    {creatingCell ? "Creating Cell…" : "Create Cell"}
+                  </Button>
+                  {!onCreateCell && <p className={secondary}>Cell creation is disconnected in this preview.</p>}
+                  {cellError && <Failure title="Could not create the Cell" error={{ error: "cell_creation_failed", detail: cellError }} />}
+                </form>
+              )}
             </div>
+            {cell && createdCells.some((created) => created.id === cell.id) && (
+              <p role="status" className={`mb-3 ${secondary}`}>{cell.name} was added and selected.</p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" disabled aria-describedby={applyNote}>Apply</Button>
-              <p id={applyNote} className={secondary}>Places the Package and updates <code>.PACK/</code> when connected.</p>
+              <p id={applyNote} className={secondary}>Creates the Package, writes <code>.PACK/</code>, and places it in the selected Cell when connected.</p>
             </div>
             {cell && (
               <div className="mt-4 border-t pt-3">
                 <h3 className="font-medium">Cell contents</h3>
+                {!cell.packages.length && <p className={`mt-1 ${secondary}`}>No Packages in this Cell.</p>}
                 <ul className="my-2 flex flex-wrap gap-2">
                   {cell.packages.map((item) => <li key={item.id}>
                     <Button type="button" variant="outline" size="sm" aria-pressed={item.id === openedPackage}

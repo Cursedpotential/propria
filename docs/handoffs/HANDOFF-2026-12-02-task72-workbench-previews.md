@@ -8,11 +8,11 @@ Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c
 - **RULINGS.** Workbench displays use the [one Platform API](../specifications/PRP-002_System_Architecture.md#1-architecture-in-one-view). Codex owns the views. Claude owns the API. Owner clicks govern decision submission. This increment is disconnected.
 - **DEAD / PIVOTED.** See the [current register](../DEAD-PIVOTED.md). The P3 preview has no dependency on the retired Brain direction.
 - **UNCOMMITTED.** No frontend slice remains in the workspace checkout. The unrelated A2A state remained outside the commits.
-- **BLOCKED ON OWNER.** Sources layout choice remains open. The prototype leaves held-candidate storage approval and later device-holder review with their existing owners.
+- **BLOCKED ON OWNER.** Sources layout is settled. Held-candidate storage approval remains with its existing owner.
 
 ## Resume
 
-1. Show the two Sources layouts in the receipt to Matt on the same data and follow his selection.
+1. Continue with Concept 02, which Matt selected after comparing both widths. Follow the [Create Cell and Apply sequence](../planning/task72-ui-plan-20261130.md#manual-package-creation).
 2. Re-read the served Platform OpenAPI and reconcile its schemas with the [frontend mapping](../../modules/Probata/probata/modules/workbench/web/src/lib/platform-workbench-api.ts). [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21) and [TASK-22](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-22) carry the specific missing data and operations.
 3. Continue through [TASK-72](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-72) when live wiring is authorized. [Original lane handoff](HANDOFF-2026-12-02-codex-frontend-lane.md).
 
