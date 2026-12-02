@@ -19,7 +19,9 @@ HANDOFF-YYYY-MM-DD-<topic>.md
 
 Uppercase `HANDOFF-` prefix, ISO date, lowercase-hyphenated topic. Example: `HANDOFF-2026-11-17-agents-md-restructure.md`.
 
-**This exact shape is required, not stylistic.** `~/.claude/hooks/sessionstart_compact_handoff.py` globs `HANDOFF-*.md` in the session cwd and `cwd/docs`. A handoff named anything else is invisible to the hook and will not be surfaced to the next session. As of 2026-11-17, 18 of 122 files in the Probata handoff directory do not match and are effectively dark to the hook.
+**This exact shape is required, not stylistic.** `~/.claude/hooks/sessionstart_compact_handoff.py` finds dated `HANDOFF-YYYY-MM-DD-*.md` files in the session's `docs/handoffs/`, `docs/` and cwd. A handoff named anything else is invisible to the hook and will not be surfaced to the next session.
+
+**Say which chat wrote it.** Put a `Session: <session id>` line near the top. Several chats often work in one folder, and this line is how the hook shows a resumed or compacted chat its own handoff first, ahead of other chats' newer ones. Claude Code prints the id every turn ("This chat's session id: …"). Codex and OpenCode write their own session or thread id. (Owner 2026-12-02: the right handoff must be picked up when several chats run.)
 
 ## The file is the artifact, Engram is the index
 
