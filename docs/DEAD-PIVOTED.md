@@ -59,7 +59,7 @@
 | DuckDB | ACTIVE — bulk scans |
 | memsearch | ACTIVE — shared agent memory (Milvus) |
 | CCC / CocoIndex Code | ACTIVE — local code indexes |
-| Docstore | ACTIVE — project documentation |
+| Docstore | SUSPENDED as recall and republish target until it works (Matt 2026-12-02 11:13 EST: "just drop docstore as recall till it works"); service kept, not deleted. Recall: Engram, Stele, git history |
 
 ---
 
