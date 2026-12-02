@@ -43,11 +43,29 @@ Chat-only reporting is never a handoff. Git commits and local memory files do no
 
 The owner's ruling on consistency: *"Handoff enforcement. Codex knows better, but we'll do both so it's consistent. And if we can get him to save it — and a consistent place, not [each] tool. Look for a consistent place."* Hence: one path shape, one filename, Engram as the shared index, and the obligation written into every harness's instructions rather than enforced by a gate.
 
-## Minimum content
+## Facts live in their documents, not in handoffs (owner 2026-12-02)
 
-Follow the §0 READ FIRST block of `precompact-handoff-prompt.md`: **DEAD**, **PIVOTED**, **RULINGS**, **UNCOMMITTED**, **BLOCKED ON OWNER**, then objective, requirements, evidenced state, references, decisions, do-not-repeat items, blockers, resumption plan, outstanding requests.
+Each lasting fact has one home and is written there the moment it changes, in the same turn:
 
-A handoff missing DEAD, PIVOTED or RULINGS is how Superindex got resurrected, the Holdings rename never propagated, and the 05:24 ruling was violated within the hour.
+| Fact | Home |
+|---|---|
+| A system, name or approach declared dead or renamed | `docs/DEAD-PIVOTED.md` |
+| A ruling or design decision by Matt | An ADR in `docs/decisions/` or the current specification it changes (`docs/specifications/`, or the module's) |
+| Open work, what is blocked on Matt, who owns a task | The Stele task |
+| Matt's words, verbatim | Engram |
+| Changed files | Git, committed as each piece is finished (nothing is left uncommitted) |
+
+A handoff never holds a decision or fact that is not already in its home. Copying them into every handoff is how they went stale and contradicted each other.
+
+## What a handoff holds
+
+Short, only what lives in the chat:
+
+1. `Session: <id>` and the date.
+2. The task (Stele id) and Matt's words for it.
+3. Where it stands: done and verified (with evidence), and what is not.
+4. The exact next step.
+5. Links to the ADRs, specification sections, DEAD-PIVOTED entries and Stele tasks this session changed.
 
 ## Do not create a fourth location
 
