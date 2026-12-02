@@ -329,14 +329,14 @@
     {
       "name": "SURREAL_CASE_DATABASE",
       "scope": "project",
-      "value": "case",
-      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+      "value": "main",
+      "description": "The one analysis database, analysis/main (ADR 2026-12-02-one-analysis-database)"
     },
     {
       "name": "SURREAL_CASE_NAMESPACE",
       "scope": "project",
-      "value": "fct",
-      "description": "Canonical value used by: proffer-worker. Moved from literal app env on 2026-12-02 (TASK-299)."
+      "value": "analysis",
+      "description": "Namespace of the one analysis database (ADR 2026-12-02-one-analysis-database)"
     },
     {
       "name": "SURREAL_CASE_URL",
