@@ -1,6 +1,6 @@
 # ADR: SMS raw copy is one table per run, keyed by run index
 
-Date: 2026-12-02. Status: accepted (Matt, 2026-12-02). Contract: `modules/Probata/probata/docs/contracts/sms-raw-copy.md`.
+Date: 2026-12-02. Status: accepted (Matt, 2026-12-02). Contract: `modules/Probata/probata/docs/contracts/sms-raw-copy.md`. Superseded in part (2026-12-02 16:01): the raw tables live in `analysis/main`, not a separate `raw` database; see [2026-12-02-one-analysis-database.md](2026-12-02-one-analysis-database.md). The per-run table shape stands.
 
 ## Decision
 - Each run gets an id; its raw rows carry only `run.index#` as row id. Nothing else is added at copy time.
