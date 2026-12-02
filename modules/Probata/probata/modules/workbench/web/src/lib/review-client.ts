@@ -179,6 +179,15 @@ async function reviewRequest<T>(path: string, method: "GET" | "POST", body?: unk
  * Inputs: optional exact workflow and abort signal. Output: pending response; effects: GET only.
  * Pick before a decision and on focus; the caller filters actual cell membership.
  */
+export interface DeviceHolderSuggestion { person_id: string; name: string; matched_lines: number }
+
+export function readDeviceHolderSuggestion(workflowId: string, fileKey: string, revision: number, signal?: AbortSignal) {
+  return reviewRequest<{ suggestion: DeviceHolderSuggestion | null }>(
+    `/runs/${encodeURIComponent(workflowId)}/files/${encodeURIComponent(fileKey)}/device-holder?revision=${revision}`,
+    "GET", undefined, signal,
+  );
+}
+
 export async function readPendingReviews(workflowId?: string, signal?: AbortSignal): Promise<PendingResponse> {
   const params = new URLSearchParams({ limit: "200" });
   if (workflowId) params.set("workflow_id", workflowId);
