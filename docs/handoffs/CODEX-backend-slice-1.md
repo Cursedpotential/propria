@@ -64,7 +64,12 @@ These belong to the Apply path. Build on them. Run `git diff` before you touch t
 - Apply SBV's thread-key rule: group keys are their sorted numbers joined with `,`.
 - Claude is timing the B2 reader (httpfs vs opendalfs vs a plain download); use the winner Claude posts on TASK-299.
 
-Also in `sms_routes.py:67`, the hardcoded `analysis`/`raw` must read the shared analysis database variable that Claude is creating. The value is `analysis/main`.
+**SMS copy is done on Claude's side** (commits c2ce673da and 012d4fa3b, tested live). Three changes in `sms_routes.py` still need to match it:
+- **`sms_routes.py:67`:** replace the hardcoded `analysis`/`raw` with `SURREAL_ANALYSIS_NS`/`SURREAL_ANALYSIS_DB`. Both are shared variables, and their value is `analysis/main`.
+- **`POST /v1/sms/runs`:** send `cell_id` (`ctr_…`) to `sms_raw_start_workflow` as the StartRequest field `cell_id`. Without it, Prepare errors.
+- **Reading attachments:** the attachments reader and the content route read each row's `bucket_file` (`file::get`/`file::head`), not `stored_path` or the B2 client.
+
+**The B2 reader is httpfs** (path style, about 110 MB/s). In a test, `webbed` `read_xml` read the raw Boost backup with no repair and counted 9,263, which matches SBV. Check whether `sms-20251102230302.xml` reads the same way, and repair only if it fails.
 
 **Then deploy** the platform API and the worker from main, and verify both live.
 
