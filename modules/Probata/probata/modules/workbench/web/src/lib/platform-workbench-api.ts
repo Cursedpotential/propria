@@ -114,3 +114,37 @@ export function smsMessageDisplay(row: SmsMessage) {
     date: smsDate(typeof row.date === "number" ? row.date : undefined),
   };
 }
+
+export type ExtractionRunRequest = { sms_run_id: string; thread_key: string };
+export type ExtractionRunStarted = { extraction_run_id: string };
+export type ReviewCandidateType =
+  | "assertion" | "event_candidate" | "observation" | "recollection"
+  | "thought" | "question" | "evidence_lead";
+export type ReviewCandidateQuery = CursorQuery & {
+  extraction_run_id?: string;
+  status?: string;
+  type?: ReviewCandidateType;
+};
+export type ReviewCandidateSummary = {
+  id: string;
+  type: ReviewCandidateType;
+  statement: string;
+  status: string;
+  extraction_run_id: string;
+};
+export type ReviewCandidate = ReviewCandidateSummary & {
+  payload: Record<string, unknown>;
+  source: {
+    exact_text: string;
+    run_id: string;
+    row_indexes: number[];
+    conversation: { row_index: number; speaker?: string; date?: string; text: string }[];
+  };
+};
+export type ReviewDecisionRequest =
+  | { action: "accept" | "reject"; note?: string }
+  | { action: "edit"; edited: Record<string, unknown>; note?: string };
+
+export function reviewDecisionRequest(action: "edit", edited: Record<string, unknown>): ReviewDecisionRequest {
+  return { action, edited };
+}
