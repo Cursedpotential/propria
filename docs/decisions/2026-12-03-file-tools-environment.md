@@ -1,6 +1,6 @@
 # ADR: File tools run in their own general Linux environment; tools are callable independently; nothing hardwired
 
-Date: 2026-12-03. Status: accepted (Matt, 2026-12-03 16:07-16:26 EST). Not built: the tools environment, the Go router and any tool choice. Lint and repair exist as a first step in the platform API (commits 4a1acb96c and aabaf577a). They are expected to move into the tools environment.
+Date: 2026-12-03. Status: accepted (Matt, 2026-12-03 16:07-16:26 EST). Settled further at 16:27-16:30 EST (section at the end). Not built: the tools environment, the Go router and any tool choice. Lint and repair exist as a first step in the platform API (commits 4a1acb96c and aabaf577a). They are expected to move into the tools environment.
 
 ## Decision
 1. **Own environment.** The file tools get their own deployment, the one place where a second worker is allowed. It is a general Linux environment in which anything can be installed. It is not a Go, Rust or Python worker. A Go router sits in front of it. Each tool can be called independently.
@@ -29,4 +29,42 @@ Matt, 16:26: "FROM THE BEGING THIS WAS A MODULE TOOLBOX FOR PROCCING DATA". This
 ## Current state (facts, not decisions)
 - Lint: `POST` and `GET /v1/sms/sources/{id}/lint` (strict lxml read). Both SMS backups pass: November 9,841 records in 31 s; October 9,263 in 26 s. The result is stored in `.PACK/lint.json`.
 - Repair: `POST /v1/sms/sources/{id}/repair`. The original is kept as `<name>.bak`, the repaired XML takes the original name, and the result is stored in `.PACK/repair.json`. Tested only on a small broken sample, where a bare `&` was dropped. Never run on a real file.
-- Open, not decided: base image, whether the environment sits behind the platform API or exposes its own routes, and the router choice. Open work is tracked in Stele, not here.
+- Open, not decided: the exact worker-to-environment RPC mechanism, and whether lint and repair move into the environment (they stay in the platform API until it is live). Settled since, see the 16:27-16:30 section: base image Debian slim, Huma as the outside router, no HTTP inside the platform. Open work is tracked in Stele, not here.
+
+## Settled 2026-12-03 16:27-16:30 EST (Matt, session d48de57f-b4b9-4152-98d4-b5b71453647b)
+
+Matt confirmed these answers in chat. They settle the items that were open above.
+
+1. **The tools environment doubles as an MCP server.** Its API is exposed on the tailnet through tsnet. ContextForge converts that API into MCP, so agents get the tools as available tools.
+2. **Base image: Debian slim.** This supersedes the Alpine wording in the 16:22 words above.
+3. **No HTTP inside the platform.** Between the platform and the tools environment the link is RPC or a Unix pipe. Matt's last word on the tailnet question was "LIKELY JUST BE ON THE DOCKER NET" (16:30): the platform's worker reaches the tools environment over the Docker network on the same host. The word is "likely", so treat the placement as his expectation until verified (see Not verified).
+4. **Huma is the Go router for the outside (HTTP/OpenAPI) face.** Matt answered "yep" (16:30) to whether github.com/danielgtaylor/huma is the router.
+5. **Today's lint and repair routes stay in the platform API** (commits 4a1acb96c and aabaf577a) until the tools environment is live.
+
+### Matt's words (EST, verbatim, in order)
+- 16:27 "YES BECAUSE LIKE I SAID THIS IS GONNA DOOUBLE AS A MCP SERVER SO THEY BECOME AGENT AVAILABKLE TOOLS"
+- 16:27 "TIE IN TSNET"
+- 16:28 "MAKES IT EASY TO EXPOSE THE API TP CF CF CONVERTS THE API TO MCP"
+- 16:28 "DEBISAN SLIM"
+- 16:29 "IN PLATFORM DONT USE HTTP"
+- 16:29 "USE RPC OR UNIX PIPE"
+- 16:29 "DOES IT EVEN NEED TO CROSS THE TAIL NET?"
+- 16:30 "LIKELY JUST BE ON THE DOCKER NET"
+- 16:30 "THEY CAN STAY TILL THIS GOES LIVE"
+- 16:30 "yep"
+- 16:31 (his statement of what this is for) "cause this was always supppsed to be the heart of the system A big ass toolbox. To cover anything we might need to do. With an execution space. And curated workflows to handle. General tasks."
+
+### Assistant's additions (not Matt's words)
+- Inside the container: Unix pipes between the Go router and the tools.
+- Worker to router: RPC, with gRPC suggested.
+- "CF" in 16:28 read as ContextForge, the gateway already running as Coolify app `exec-contextforge`.
+- The tools environment placed on ovh-files beside the worker.
+- The existing tag:docker tsnet key at `~/.secrets/tsnet-authkey` used for the tailnet face.
+- Lint and repair become worker steps when they move into the environment.
+
+### Not verified
+- Which Docker network the worker is on under Coolify, and whether a second app can join it.
+- How ContextForge registers a new API.
+- Which server ContextForge runs on.
+
+Status: nothing of the tools environment is built.
