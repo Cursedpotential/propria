@@ -106,17 +106,43 @@ Matt, 2026-12-03 EST, his words verbatim. Supersedes in part the Decision bullet
 ### 4. Order of steps (12:39). Settled
 - 12:39 "KATRINA GETS A RAW ALSO" and "NORMALIZE IS A SECOND STEP".
 
-### 5. Not built: row dedupe and redundant exports (12:43-12:48). Settled, not built
+### 5. Row dedupe and redundant exports (12:43-12:48). Items 12:43-12:45 built; 12:46-12:48 not built
 - 12:43 "NEXT WE DO IT AND AGIN WITH ROW LEVEL DEDUPE / CAUSE THE BACKUPS WERE CUMMULATIVE"
 - 12:44 "just ADD TO THE RAW WITH A DIFFERANT RUN ID /EXPORT ID"
 - 12:45 chosen: "Skip it, but note it. The row stays once, keeps the run that first brought it, and gains the new run id in a list of every export that contained it."
 - 12:46 "AND WE ALWAYS KEEP A BACKUP IF EVEN THERES A SINGLE PRESERVED MESSAGED THAT IS UNIQUE"
 - 12:47 "That we preserve. If we don't export it, we don't give a fuck about it. It doesn't get included in our consideration."
 - 12:48 "WHEN TGERES A BUNCH WITH BACK TO BACK DATES YOU SHOULD TRY AND ELIMINATE ANY THAT ARE ENTRELY REDUNDANT BEFORE WE RUN IT"
-- Status: none of 5 is built. Open work is on Stele TASK-21.
+- Built (12:43, 12:44, 12:45): one raw table `sms_raw`; each row has `run` (first export) and `runs` (every export that contained it). Verified on live, rollout `20261203192904__sms_raw_one_table`.
+- Not built (12:46, 12:47, 12:48): keeping a backup that holds a unique message, and eliminating redundant back-to-back exports before a run. The redundancy check is open work on Stele TASK-21.
 
 ### Claude's choices (not Matt's words)
-- Raw table name `sms_raw`, with the element hash as row id.
+- Raw table name `sms_raw`. (Row id: superseded in part 2026-12-03 15:07; the row id is now the message identity below, not the element hash.)
 - `bytes` and `sha256` on each part; file name `<record seq>_<part position>_<cl>`.
 - `package_dir` and `backup` on the run row.
 - The cache build number.
+
+## Row identity and MMS parts as an array (2026-12-03 14:43-15:07 EST)
+Matt, 2026-12-03 EST, his words verbatim, in order:
+- 14:43 "these are literal exact bsackups same device same  messages just use the epoch time (unix milisecond) and the other party number"
+- 14:44 "original timestamp... use duckdb on the xml"
+- 15:06 "theres no way! 340 times an mms came thrgh at exactly tjhr same timme??? no i dont buy it"
+- 15:07 "do it as an array !!! they are the same fucking message!!!" and "add part to the mms and your done"
+
+Ruling (built and verified on live, rollout `20261203200909__message_id_from_raw_row`):
+- A row in `sms_raw` is one message. Its identity is the other party's number, the original date (epoch milliseconds), and the direction. (Matt's 14:43 words name the epoch time and the other party's number; direction is Claude's choice, see below.)
+- An MMS that the phone stored as several `<mms>` elements with one timestamp is one row. The parts of every element are added to the row's `parts` array. Each part names its element (`record_id`, `record_hash`), and `record_hashes` on the row lists the elements.
+- The row keeps the first element's attributes.
+
+Measured (evidence for the ruling, not rulings): identifying a row by the hash of the whole XML element made 195 October messages look unique when only `contact_name` had changed. Of 123 same-number, same-timestamp MMS groups in the November export, 81 share one transaction id (one message split into elements) and 23 are batches of pictures sent together. A DuckDB pass over the November XML showed every MMS `date` is whole seconds and every SMS `date` has milliseconds.
+
+Result: November export of the 24 threads = 5,539 XML elements -> 5,334 message rows, 244 pictures. October export of the same threads = 0 rows added, 5,084 already present and noted, no pictures extracted again. Katrina's thread normalized as the second step: 3,857 messages (Matt 3,479, Katrina 378), 145 pictures.
+
+Open, not a ruling (on Stele TASK-21): Matt's 14:44 words "use duckdb on the xml" conflict with ruling 5 of the 2026-12-03 01:37-02:36 section ("DuckDB does nothing in the SMS flow"). Not resolved here.
+
+### Claude's choices (not Matt's words)
+- Direction is part of the identity, so a sent and a received message in the same second stay separate.
+- An SMS's body is part of its identity, because an SMS has no parts to merge into.
+- `record_id` and `record_hash` on each part; `record_hashes` on the row.
+- The row keeps the first element's attributes.
+- The table name `sms_raw`.
