@@ -1,0 +1,24 @@
+id = "20261203004656__recipients_exclude_sender"
+name = "recipients_exclude_sender"
+source_schema_hash = "bce7b067a0f6196edac789bbf5bd23fb8d989de1839137becea5d44ccb78baba"
+target_schema_hash = "40f097b50001ef2af200adb5a19635adf0ccd8aae304dcde3bab30a3d91dddef"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "b5186069b672db7759f59823dd5ebe8dea7d11b60d1c3c8b8fb5188ce905ed43"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
