@@ -49,6 +49,12 @@ class CellBucket:
         backend = json.dumps("global://" + self.prefix.rstrip("/"))
         self.query(f"DEFINE BUCKET IF NOT EXISTS {self.cell_id} BACKEND {backend};")
 
+    def redefine(self):
+        """Point the Cell's bucket at this prefix, replacing its earlier definition (a Cell whose home folder was
+        named after it was created; ``server/api/cell_home.py``). Effects: one DEFINE BUCKET OVERWRITE."""
+        backend = json.dumps("global://" + self.prefix.rstrip("/"))
+        self.query(f"DEFINE BUCKET OVERWRITE {self.cell_id} BACKEND {backend};")
+
     def file(self, key: str) -> str:
         if not key.startswith(self.prefix):
             raise CellBucketError("Object key is outside the Cell home")
