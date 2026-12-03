@@ -26,6 +26,45 @@ def _identity(bucket: str, key: str, version: str) -> bytes:
     return f"v1-{fingerprint}".encode("ascii")
 
 
+def lint_backup(source: BinaryIO) -> dict:
+    """Say whether an SMS backup is well-formed XML, reading it once from start to end without keeping it in memory.
+
+    Input: the backup as a binary stream. Output: ``{ok: True, root, claimed_count, records: {sms, mms}}``, or
+    ``{ok: False, error: {message, line, column}, records_before_error}`` at the first place a strict XML parser
+    stops. Nothing is repaired and nothing is written (Matt 2026-12-03 15:51-16:09: lint the file once, repair only
+    on demand). Strict means lxml without recovery, the same libxml2 parser xmllint uses, with huge values allowed
+    because a picture is one attribute of many megabytes.
+    """
+    from lxml import etree
+
+    counts = {"sms": 0, "mms": 0}
+    root = None
+    depth = 0
+    try:
+        for event, element in etree.iterparse(source, events=("start", "end"), recover=False, huge_tree=True,
+                                              resolve_entities=False, no_network=True):
+            if event == "start":
+                if root is None:
+                    root = element
+                depth += 1
+                continue
+            depth -= 1
+            if depth == 1:
+                if element.tag in counts:
+                    counts[element.tag] += 1
+                element.clear()
+                while element.getprevious() is not None:
+                    del root[0]
+    except etree.XMLSyntaxError as exc:
+        line, column = exc.position
+        return {"ok": False, "error": {"message": exc.msg, "line": line, "column": column},
+                "records_before_error": counts}
+    if root is None:
+        return {"ok": False, "error": {"message": "The file has no XML root element", "line": 0, "column": 0},
+                "records_before_error": counts}
+    return {"ok": True, "root": root.tag, "claimed_count": root.get("count"), "records": counts}
+
+
 def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) -> None:
     """Write the complete recovered XML and its source-version identity, one top-level record at a time."""
     from lxml import etree

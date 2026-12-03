@@ -10,20 +10,19 @@
 | Drive and B2 | Registered original file/version bytes; Drive permanent bulk library, B2 operational objects and protected Vault | A second authored graph |
 | PostgreSQL | Application processing state, execution checkpoints, stage status, idempotency and operational receipts | Canonical people, claims, events, or duplicate analytical graph |
 | Temporal | Workflow execution, scheduling, retry/history | A second application processing journal |
-| SurrealDB propria/platform | Adopted source index, metadata, membership references, source/version and reader pointers; status projections | Permanent AI message corpus or canonical reviewed analytical objects |
-| SurrealDB reference/case | Shared people, identifiers, aliases, device/holder, definitions, shared reference documents, created-work identity and exact revisions, reference citations | Case-specific conclusions or runtime review queue |
-| Brain native context | Approved chunk extraction, candidate provenance, native matching/conflicts and held review | Downstream substantive forensic analysis or canonical reviewed Analysis records |
-| SurrealDB analysis/main | Selected human native and normalized messages; reviewed typed case knowledge, relationships, analytical revisions, snapshot and run provenance | Mutable workflow journal, independent identity registry or copied AI conversation store |
+| SurrealDB `analysis/main` — adopted-source tables | Adopted source index, metadata, membership references, source/version and reader pointers, and rebuildable search projections such as approved Chats passages and embeddings | Permanent AI conversation store or canonical reviewed analytical objects |
+| SurrealDB `analysis/main` — Reference tables | Shared people, identifiers, aliases, device/holder, definitions, shared reference documents, created-work identity and exact revisions, reference citations | Case-specific conclusions or runtime review queue |
+| SurrealDB `analysis/main` — Analysis tables | Selected human native and normalized messages; reviewed typed case knowledge, relationships, analytical revisions, snapshot and run provenance | Mutable workflow journal, independent identity registry or copied AI conversation store |
 | Geo scope | Native geographic observations and reproducible derived geography, current analysis scope; eventual integration separate | Premature relocation into Main |
 | Future Evidence layer | To be designed under TASK-31 | Automatic promotion from extraction, source verification or review |
 
-Retain scoped cross-database references (store, stable item, exact revision); use same-ID revision-pinned copies only where required for local graph traversal. A projection cannot become an independent authoring path. Original bytes remain reopenable by registered version/member/native occurrence. A source account abstraction may reference the original export and source span; it does not require a durable per-turn AI row in Platform or Analysis.
+The [December 2 storage decision](../../../../../docs/decisions/2026-12-02-one-analysis-database.md) governs database placement. Older `propria/platform` and `reference/case` references identify legacy stores or implementation history. Retain scoped references with the owning records, stable identity and exact revision. Original exports and derived conversation documents stay in the B2-backed Cell package. The search projection reopens those documents by registered version, member, native occurrence and source span. Authored analytical records and reviewed relationships have independent lineage and review.
 
 ## 2. Typed record destinations
 
 Current code has all 20 foundation and 11 extension discriminators in server/contracts/intermediate.py, intermediate_payloads.py and intermediate_graph.py. The previous field-name audit found 122/122 foundation payload fields and 101/101 directly declared extension fields by name. This is lexical source parity, not runtime or schema parity. The shared envelope adds source_role and topics; it uses temporal and provenance references instead of the old flat envelope. Preserve exact meanings, not arbitrary older field names. Do not generate another schema from this table.
 
-A = analysis/main; R = reference/case. The destination names below are existing schema artifacts unless expressly identified as a mapping gap. Brain emits candidates; only exact reviewed supported outputs may land. Later analysis outputs are not required during extraction. Authored case tasks are not workflow jobs.
+A = Analysis tables; R = Reference tables. Both belong in `analysis/main` under the December 2 decision. The destination names below are existing schema artifacts unless expressly identified as a mapping gap. Reviewed publication requires the exact supported payload, provenance and owner decision. Later analysis outputs are not required during extraction. Authored case tasks are not workflow jobs.
 
 | # | Typed discriminator | Target owner / existing candidate destination | Required disposition |
 |---|---|---|---|

@@ -169,12 +169,18 @@ def _bucket_url(cell_id: str, key: str) -> str:
 
 async def _placed(app: FastAPI, source_id: str) -> tuple[str, str]:
     """The Cell that holds a backup and the backup's key inside that Cell's bucket (<package>/<file>)."""
+    cell_id, inside, _version, _size = await _pinned(app, source_id)
+    return cell_id, inside
+
+
+async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
+    """The Cell that holds a backup, its key inside that Cell's bucket, and the exact B2 version and size Studio placed."""
     key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
     studio = getattr(app.state, "container_studio", None)
     placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
     if placement is None:
         raise HTTPException(503, "Studio placement is unavailable")
-    cell_id, home_prefix, _version, _size = await _placed_source(placement, bucket, key)
+    cell_id, home_prefix, version, size = await _placed_source(placement, bucket, key)
     if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
         raise HTTPException(409, "The SMS source has an invalid Cell bucket")
     database = (await _sql("INFO FOR DB;"))[0]
@@ -182,7 +188,72 @@ async def _placed(app: FastAPI, source_id: str) -> tuple[str, str]:
     backend = f"global://{home_prefix.rstrip('/')}"
     if not re.search(rf"""\bBACKEND\s+(['"]){re.escape(backend)}\1(?:\s|$)""", definition):
         raise HTTPException(409, "The native Cell bucket does not match the stored Studio home")
-    return cell_id, key.removeprefix(home_prefix)
+    return cell_id, key.removeprefix(home_prefix), version, size
+
+
+def _lint_key(inside: str) -> str:
+    return str(PurePosixPath(inside).parent / ".PACK" / "lint.json")
+
+
+async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
+    """Lint one placed backup (its exact placed version) and store the result as <package>/.PACK/lint.json."""
+    import time
+    from contextlib import closing
+    from datetime import datetime, timezone
+
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    from server.tools.repair.sms_backup import lint_backup
+
+    cell_id, inside, version, size = await _pinned(app, source_id)
+    key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
+
+    def check() -> dict[str, Any]:
+        with closing(_b2()) as b2:
+            original = b2.get_object(Bucket=bucket, Key=key, VersionId=version)
+            with closing(original["Body"]) as source:
+                if original.get("VersionId") != version or original["ContentLength"] != size:
+                    raise HTTPException(409, "The B2 read differs from the placed version of this backup")
+                return lint_backup(source)
+
+    started = time.monotonic()
+    try:
+        result = await run_in_threadpool(check)
+    except (BotoCoreError, ClientError) as exc:
+        raise HTTPException(502, "B2 could not read the backup") from exc
+    document = {"schema": "propria.lint/v1", "file": PurePosixPath(inside).name, "format": "smsbackuprestore-xml",
+                "b2_address": f"b2:{bucket}/{key}", "b2_version_id": version, "size": size,
+                "checker": "lxml strict parse (libxml2), huge values allowed", "seconds": round(time.monotonic() - started, 1),
+                "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | result
+    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+    try:
+        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
+            response = await client.put(_bucket_url(cell_id, _lint_key(inside)), content=json.dumps(document, indent=1).encode(),
+                                        headers={"Content-Type": "application/json"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "SurrealDB could not store the lint result") from exc
+    if not response.is_success:
+        raise HTTPException(502, f"SurrealDB {response.status_code} storing the lint result")
+    return document
+
+
+async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
+    """The stored lint result of a backup; 409 when it has not been linted, or was linted at another file version."""
+    cell_id, inside, version, _size = await _pinned(app, source_id)
+    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+    try:
+        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
+            response = await client.get(_bucket_url(cell_id, _lint_key(inside)))
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "SurrealDB could not read the lint result") from exc
+    if response.status_code == 404:
+        raise HTTPException(409, "This backup has not been linted yet: POST /v1/sms/sources/{source_id}/lint")
+    if not response.is_success:
+        raise HTTPException(502, f"SurrealDB {response.status_code} reading the lint result")
+    document = response.json()
+    if document.get("b2_version_id") != version:
+        raise HTTPException(409, "The stored lint result is for another version of this backup: lint it again")
+    return document
 
 
 async def _threads(app: FastAPI, source_id: str) -> list[dict[str, Any]]:
@@ -230,6 +301,16 @@ def register_sms_routes(app: FastAPI) -> None:
     async def list_threads(source_id: str) -> Any:
         """Threads of a processed backup, largest first: thread_key, names, participants, messages, sms, mms, attachments, dates."""
         return {"items": await _threads(app, source_id)}
+
+    @app.post("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="Lint one backup: is it well-formed XML")
+    async def lint_source(source_id: str) -> Any:
+        """One strict read of the placed backup. Stores and returns <package>/.PACK/lint.json: ok, or the first error with its line and column. Repairs nothing."""
+        return await _lint(app, source_id)
+
+    @app.get("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="The stored lint result of one backup")
+    async def get_lint(source_id: str) -> Any:
+        """The lint result stored with the package, for the backup's current placed version."""
+        return await _stored_lint(app, source_id)
 
     @app.post("/v1/sms/sources/{source_id}/process", tags=["sms"], summary="Process one backup: cache it and list its threads")
     async def process_source(source_id: str) -> Any:

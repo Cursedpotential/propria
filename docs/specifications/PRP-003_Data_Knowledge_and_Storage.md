@@ -56,18 +56,20 @@ One cell workspace encompasses:
 
 A database-native record need not be serialized into a physical file merely to become visible in a cell; conversely, an associated file need not be fully embedded into a database document. The workspace is a logical association across representations. Retain the existing adopted SurrealFS direction; its physical storage bridge is specifically deferred (TBD-001). Do not assume all original or extracted bytes must live in SurrealDB.
 
-## 4. Domain-specific authority, not one canonical database
+## 4. Domain-specific authorities
 
 **OWNER — November 27 clarification (KNOW-14).** Processing state stays in PostgreSQL. Do not move operational journals into SurrealDB merely because compatible application data and search are consolidated there.
+
+**OWNER — December 2.** The [one-database decision](../decisions/2026-12-02-one-analysis-database.md) puts ingested data in `analysis/main`, with distinct tables and authorities for the adopted-source index, shared Reference and reviewed Analysis. `propria/platform` and `reference/case` are legacy database names during cutover. The decision records copy and configuration work separately from live writer and reader verification.
 
 | Domain | Intended authority / persistence | Status |
 |---|---|---|
 | Application processing state, operational checkpoints, stage status and receipts | Existing PostgreSQL | OWNER; actual field/table migration crosswalk TASK-15 |
 | Workflow execution history, scheduling and retries | Temporal, existing persistence dependencies retained | OWNER; references to execution IDs, no competing state journal |
 | DuckLake catalog metadata and transaction snapshots; Holdings operational state | Existing PostgreSQL, isolated owner-scoped tables/catalogs | OWNER; production binding to verify |
-| Adopted-source index, metadata, membership references and search projections | SurrealDB `propria/platform`; Cell Studio owns membership decisions | OWNER; verify current writers and authoritative membership contracts |
-| Shared identity, aliases, definitions, reference documents and knowledge base | SurrealDB `reference/case`; stable IDs and revision-pinned scoped copies where required | OWNER; TASK-17 and TASK-32 |
-| Context extraction, candidate knowledge and native Brain review/matching | Brain context layer; shared Reference identity; verify exact native store names | OWNER; TASK-22 |
+| Adopted-source index, metadata, membership references and search projections | Adopted-source tables in SurrealDB `analysis/main`. Cell Studio owns membership decisions. Chats passages and embeddings are a rebuildable projection of the approved chunks and pinned source. | OWNER; verify deployed bindings and the eligible index set |
+| Shared identity, aliases, definitions, reference documents and knowledge base | Reference-owned tables in SurrealDB `analysis/main`; preserve stable IDs and exact revisions | OWNER; TASK-17 and TASK-32; verify deployed bindings |
+| Adopted AI chat originals and derived conversation documents | B2-backed Cell package, with exact source and manifest links into the adopted-source index | OWNER; [bulk export contract](../decisions/2026-12-02-bulk-ai-chat-conversation-documents.md) and TASK-22 |
 | Selected human messaging, reviewed knowledge, claims/events, typed graph and intermediate products | SurrealDB `analysis/main` | OWNER; retain Analysis namespace; typed publication and live validation pending |
 | Geodata and geographic analysis | Existing Geo scope within Analysis (reported `analysis/geo`, `geo2`); eventual Main/Geo merge deferred | OWNER; TASK-29; no physical move authorization |
 | Evidence layer | Separate future design; no automatic evidence promotion or settled schema | OWNER; TASK-31 |
