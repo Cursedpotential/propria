@@ -188,11 +188,37 @@ async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
     backend = f"global://{home_prefix.rstrip('/')}"
     if not re.search(rf"""\bBACKEND\s+(['"]){re.escape(backend)}\1(?:\s|$)""", definition):
         raise HTTPException(409, "The native Cell bucket does not match the stored Studio home")
-    return cell_id, key.removeprefix(home_prefix), version, size
+    inside = key.removeprefix(home_prefix)
+    # A repaired backup keeps its name: the package's repair record says which version of that name is the repaired
+    # file, and that is the one every later step reads (Matt 2026-12-03 15:12: "the run should naturally use the
+    # repaired copy"). Studio's own record still names the original version, which stays in B2.
+    record = await _pack_json(cell_id, _pack_key(inside, "repair.json"))
+    if record and record["original"]["version"] == version:
+        return cell_id, inside, record["repaired"]["version"], record["repaired"]["size"]
+    return cell_id, inside, version, size
 
 
-def _lint_key(inside: str) -> str:
-    return str(PurePosixPath(inside).parent / ".PACK" / "lint.json")
+def _pack_key(inside: str, name: str) -> str:
+    return str(PurePosixPath(inside).parent / ".PACK" / name)
+
+
+async def _pack_json(cell_id: str, key: str, document: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Read one of a package's .PACK JSON files (None when it is not there), or write it when a document is given."""
+    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+    try:
+        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
+            if document is None:
+                response = await client.get(_bucket_url(cell_id, key))
+            else:
+                response = await client.put(_bucket_url(cell_id, key), content=json.dumps(document, indent=1).encode(),
+                                            headers={"Content-Type": "application/json"})
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"SurrealDB could not reach {key}") from exc
+    if document is None and response.status_code == 404:
+        return None
+    if not response.is_success:
+        raise HTTPException(502, f"SurrealDB {response.status_code} on {key}")
+    return response.json() if document is None else document
 
 
 async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
@@ -225,32 +251,15 @@ async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
                 "b2_address": f"b2:{bucket}/{key}", "b2_version_id": version, "size": size,
                 "checker": "lxml strict parse (libxml2), huge values allowed", "seconds": round(time.monotonic() - started, 1),
                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | result
-    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-    try:
-        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
-            response = await client.put(_bucket_url(cell_id, _lint_key(inside)), content=json.dumps(document, indent=1).encode(),
-                                        headers={"Content-Type": "application/json"})
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, "SurrealDB could not store the lint result") from exc
-    if not response.is_success:
-        raise HTTPException(502, f"SurrealDB {response.status_code} storing the lint result")
-    return document
+    return await _pack_json(cell_id, _pack_key(inside, "lint.json"), document)
 
 
 async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
     """The stored lint result of a backup; 409 when it has not been linted, or was linted at another file version."""
     cell_id, inside, version, _size = await _pinned(app, source_id)
-    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-    try:
-        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
-            response = await client.get(_bucket_url(cell_id, _lint_key(inside)))
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, "SurrealDB could not read the lint result") from exc
-    if response.status_code == 404:
+    document = await _pack_json(cell_id, _pack_key(inside, "lint.json"))
+    if document is None:
         raise HTTPException(409, "This backup has not been linted yet: POST /v1/sms/sources/{source_id}/lint")
-    if not response.is_success:
-        raise HTTPException(502, f"SurrealDB {response.status_code} reading the lint result")
-    document = response.json()
     if document.get("b2_version_id") != version:
         raise HTTPException(409, "The stored lint result is for another version of this backup: lint it again")
     return document
@@ -311,6 +320,42 @@ def register_sms_routes(app: FastAPI) -> None:
     async def get_lint(source_id: str) -> Any:
         """The lint result stored with the package, for the backup's current placed version."""
         return await _stored_lint(app, source_id)
+
+    @app.post("/v1/sms/sources/{source_id}/repair", tags=["sms"], summary="Repair one backup that failed its lint")
+    async def repair_source(source_id: str) -> Any:
+        """Only for a backup whose stored lint failed. Keeps the original beside it as <name>.bak, writes the repaired XML under the original name, lints it, and stores <package>/.PACK/repair.json: both versions and every problem the repair got past."""
+        from contextlib import closing
+        from datetime import datetime, timezone
+
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        from server.tools.repair.sms_backup import RepairCollision, RepairFailure, repair_in_place
+
+        cell_id, inside, version, size = await _pinned(app, source_id)
+        key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
+        record_key = _pack_key(inside, "repair.json")
+        record = await _pack_json(cell_id, record_key)
+        if record and record["repaired"]["version"] == version:
+            return record  # already repaired: the placed version is the repaired one
+        lint = await _stored_lint(app, source_id)
+        if lint["ok"]:
+            raise HTTPException(409, "This backup passed its lint; there is nothing to repair")
+        auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+        try:
+            with closing(_b2()) as b2:
+                result = await repair_in_place(b2, bucket=bucket, key=key, version=version, size=size,
+                                               upload_url=_bucket_url(cell_id, inside), auth=auth)
+        except RepairCollision as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (RepairFailure, BotoCoreError, ClientError, httpx.HTTPError) as exc:
+            raise HTTPException(502, f"The repair did not finish: {exc}") from exc
+        record = {"schema": "propria.repair/v1", "file": PurePosixPath(inside).name, "bucket": bucket,
+                  "repaired_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  "lint_before": {key_: lint[key_] for key_ in ("error", "records_before_error", "checked_at") if key_ in lint},
+                  "problem_count": len(result["problems"])} | result
+        await _pack_json(cell_id, record_key, record)
+        record["lint_after"] = await _lint(app, source_id)  # the repaired file is now the placed version
+        return await _pack_json(cell_id, record_key, record)
 
     @app.post("/v1/sms/sources/{source_id}/process", tags=["sms"], summary="Process one backup: cache it and list its threads")
     async def process_source(source_id: str) -> Any:

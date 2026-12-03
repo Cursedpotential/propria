@@ -1,4 +1,6 @@
-"""Recover a pinned SMS backup into its native Cell bucket without staging payloads."""
+"""Lint an SMS backup, and on demand repair it in place: the original is kept beside it as <name>.bak, the repaired
+XML takes the original's name, and what was repaired is returned for the package's repair record (Matt 2026-12-03
+02:06-02:34 and 15:12). Nothing is staged on disk; the file streams from B2 and back."""
 
 from __future__ import annotations
 
@@ -65,8 +67,11 @@ def lint_backup(source: BinaryIO) -> dict:
     return {"ok": True, "root": root.tag, "claimed_count": root.get("count"), "records": counts}
 
 
-def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) -> None:
-    """Write the complete recovered XML and its source-version identity, one top-level record at a time."""
+def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) -> list[dict]:
+    """Write the complete recovered XML and its source-version identity, one top-level record at a time.
+
+    Output: what the recovering parser had to get past, one ``{line, column, message}`` per problem, in file order.
+    """
     from lxml import etree
 
     parser = etree.iterparse(
@@ -109,47 +114,24 @@ def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) 
                     del root[0]
         if root is None:
             raise RepairFailure("The backup has no recoverable XML document")
-
-
-def _verified_repair(b2, bucket: str, key: str, identity: bytes, written: int | None = None) -> tuple[str, int] | None:
-    from botocore.exceptions import ClientError
-
-    try:
-        head = b2.head_object(Bucket=bucket, Key=key)
-    except ClientError as exc:
-        if exc.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
-            return None
-        raise
-    version, size = head.get("VersionId"), head["ContentLength"]
-    if not version or not size:
-        raise RepairCollision("The repaired object has no verifiable B2 version and size")
-    if written is not None and size != written:
-        raise RepairFailure("B2 readback does not match the uploaded repaired XML size")
-    marker = b"<?propria-sms-repair " + identity + b"?>"
-    # The writer emits the identity directly after the XML declaration.
-    prefix = b2.get_object(Bucket=bucket, Key=key, VersionId=version, Range="bytes=0-255")
-    with closing(prefix["Body"]) as body:
-        lines = body.read(256).splitlines()
-    if prefix.get("VersionId") != version or len(lines) < 2 or not lines[1].startswith(marker):
-        raise RepairCollision("The repaired XML belongs to a different source version or has no repair provenance")
-    return version, size
+    return [{"line": entry.line, "column": entry.column, "message": entry.message} for entry in parser.error_log]
 
 
 async def _publish(
     b2, bucket: str, original_key: str, original_version: str, original_size: int,
     upload_url: str, auth: tuple[str, str], identity: bytes,
-) -> tuple[int, int]:
+) -> tuple[int, int, list[dict]]:
     import httpx
     from lxml import etree
 
-    def produce(output: BinaryIO) -> None:
+    def produce(output: BinaryIO) -> list[dict]:
         with output:
             original = b2.get_object(Bucket=bucket, Key=original_key, VersionId=original_version)
             with closing(original["Body"]) as source:
                 if original.get("VersionId") != original_version or original["ContentLength"] != original_size:
                     raise RepairFailure("The B2 read differs from the saved Studio source pin")
                 try:
-                    write_recovered_backup(source, output, identity)
+                    return write_recovered_backup(source, output, identity)
                 except etree.LxmlError as exc:
                     raise RepairFailure("lxml could not recover a complete SMS XML stream") from exc
 
@@ -172,22 +154,47 @@ async def _publish(
     finally:
         # Closing the pipe releases a producer blocked on output if the upload was cancelled.
         executor.shutdown(wait=False)
-    return response.status_code, written
+    return response.status_code, written, producer.result()
 
 
-async def ensure_repaired_backup(
-    b2, *, bucket: str, original_key: str, original_version: str, original_size: int,
-    repaired_key: str, upload_url: str, auth: tuple[str, str],
-) -> tuple[str, int]:
-    """Reuse or create a durable repair while the caller holds the destination lock."""
-    identity = _identity(bucket, original_key, original_version)
-    existing = await run_in_threadpool(_verified_repair, b2, bucket, repaired_key, identity)
-    if existing is not None:
-        return existing
-    status, written = await _publish(b2, bucket, original_key, original_version, original_size, upload_url, auth, identity)
-    if status != 201:
+async def repair_in_place(
+    b2, *, bucket: str, key: str, version: str, size: int, upload_url: str, auth: tuple[str, str],
+) -> dict:
+    """Repair one placed backup where it sits. Inputs: the B2 client, the backup's bucket, key, exact version and
+    size, and the Cell bucket URL of that same key with the credentials to write it.
+
+    Effects, in order: the original version is copied inside B2 to ``<key>.bak`` (same bytes); the recovered XML is
+    written to ``key`` itself, which becomes its current version (the original version stays in B2's history).
+    Output: ``{original, backup, repaired, problems}`` with keys, versions and sizes, and every problem the
+    recovering parser got past. Raises RepairCollision when ``<key>.bak`` already holds something else, RepairFailure
+    when the file cannot be recovered or B2 does not show what was written. Calling it again for a version that is
+    already backed up reuses that backup.
+    """
+    from botocore.exceptions import ClientError
+
+    backup_key = key + ".bak"
+
+    def backup() -> dict:
+        try:
+            head = b2.head_object(Bucket=bucket, Key=backup_key)
+        except ClientError as exc:
+            if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
+                raise
+            b2.copy_object(Bucket=bucket, Key=backup_key, CopySource={"Bucket": bucket, "Key": key, "VersionId": version},
+                           MetadataDirective="REPLACE", Metadata={"propria-original-version": version},
+                           ContentType="application/xml")
+            head = b2.head_object(Bucket=bucket, Key=backup_key)
+        if head.get("Metadata", {}).get("propria-original-version") != version or head["ContentLength"] != size:
+            raise RepairCollision(f"{backup_key} already exists and is not a copy of this version of the backup")
+        return {"key": backup_key, "version": head.get("VersionId"), "size": head["ContentLength"]}
+
+    kept = await run_in_threadpool(backup)
+    status, written, problems = await _publish(b2, bucket, key, version, size, upload_url, auth,
+                                               _identity(bucket, key, version))
+    if status not in (200, 201):
         raise RepairFailure(f"The Cell bucket rejected the repaired XML upload with HTTP {status}")
-    verified = await run_in_threadpool(_verified_repair, b2, bucket, repaired_key, identity, written)
-    if verified is None:
-        raise RepairFailure("The repaired XML was not visible in B2 after native publication")
-    return verified
+    current = await run_in_threadpool(lambda: b2.head_object(Bucket=bucket, Key=key))
+    if current.get("VersionId") in (None, version) or current["ContentLength"] != written:
+        raise RepairFailure("B2 does not show the repaired XML at the backup's name")
+    return {"original": {"key": key, "version": version, "size": size}, "backup": kept,
+            "repaired": {"key": key, "version": current["VersionId"], "size": written}, "problems": problems}
