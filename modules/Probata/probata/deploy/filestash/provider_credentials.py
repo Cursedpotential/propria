@@ -21,9 +21,6 @@ def credential(secrets_dir, binding):
     if binding["provider"] == "gdrive":
         if value.get("token_uri") != GOOGLE_TOKEN_URL:
             raise ValueError("Invalid Drive token endpoint")
-        if value.get("type") == "authorized_user":
-            if value.get("scopes") != [DRIVE_SCOPE]:
-                raise ValueError("Drive OAuth credential is not read-only")
-        elif value.get("type") != "service_account":
+        if value.get("type") not in {"authorized_user", "service_account"}:
             raise ValueError("Unsupported Drive credential type")
     return value

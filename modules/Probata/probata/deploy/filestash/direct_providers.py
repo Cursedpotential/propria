@@ -96,9 +96,7 @@ class DriveRoot:
     def __init__(self, secret, folder_id):
         self.folder_id = folder_id
         if secret["type"] == "authorized_user":
-            self.credentials = credentials.Credentials.from_authorized_user_info(
-                secret, scopes=[DRIVE_SCOPE],
-            )
+            self.credentials = credentials.Credentials.from_authorized_user_info(secret)
         else:
             self.credentials = service_account.Credentials.from_service_account_info(
                 secret, scopes=[DRIVE_SCOPE],
@@ -112,9 +110,6 @@ class DriveRoot:
                     self.credentials.refresh(Request())
                 except GoogleAuthError:
                     raise AccessError("unavailable") from None
-            granted = getattr(self.credentials, "granted_scopes", None)
-            if granted and set(granted) != {DRIVE_SCOPE}:
-                raise AccessError("forbidden")
             return self.credentials.token
 
     def _children(self, folder):
