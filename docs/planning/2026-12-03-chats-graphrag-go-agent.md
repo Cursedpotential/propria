@@ -35,6 +35,8 @@ Use RAGFlow's Go code as the starting reference for reading legal documents, pre
 
 The boundary to verify is the same user operation through the Propria Go agent and Platform API. Demonstrate a pinned source read, an index write and readback, scoped search, and exact source reopening on the existing deployment. The SurrealDB port owns storage-facing query semantics. Legal processing, ranking behavior and Workbench source links follow the workflow above.
 
+RAGFlow's Go Infinity adapter is a source reference for the chunk insert, update and search boundary. Infinity is also a candidate for a separate retrieval benchmark. Compare a copy of one approved real passage index using the same embeddings, scoped queries and source IDs. Check rank quality, exact source reopening and query latency. Simple reference lookups can be evaluated against the same copied records. Any evaluation of mutable app or workflow state would also need to verify stable keys, concurrent update semantics and recovery. The implementation target above is SurrealDB. [RAGFlow Infinity adapter](https://github.com/infiniflow/ragflow/blob/main/internal/engine/infinity/chunk.go) · [Infinity search guide](https://infiniflow.org/docs/dev/search_guide)
+
 ## Existing components and verified state
 
 | Component | What the plan uses |
