@@ -67,6 +67,11 @@ type SMSThread struct {
 	LastDate     int64    `json:"last_date"`
 }
 
+// smsCacheBuild names what a cache file holds. Raise it whenever the rows a build writes change (parsing, attachment
+// names, row shapes), so a cache from an older build is rebuilt instead of reused.
+// 2 (2026-12-03): attachment file name from the part's cl, then name; a non-text/plain part without data is missing.
+const smsCacheBuild = "2"
+
 const smsCacheSchema = `PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
 CREATE TABLE cache_row (
 	ordinal INTEGER PRIMARY KEY,
@@ -143,7 +148,7 @@ func BuildSMSCache(r io.Reader, path string, opts SMSCacheOptions) (*SMSCacheSum
 	}
 	own, _ := json.Marshal(opts.Own)
 	for k, v := range map[string]string{"format": imp.Format(), "filename": opts.Filename, "source": opts.Source,
-		"own_lines": string(own), "claimed_count": claimed, "encountered_count": strconv.Itoa(sink.enc),
+		"own_lines": string(own), "build": smsCacheBuild, "claimed_count": claimed, "encountered_count": strconv.Itoa(sink.enc),
 		"record_count": strconv.Itoa(sink.idx), "built_at": time.Now().UTC().Format(time.RFC3339)} {
 		if _, err := tx.Exec("INSERT INTO cache_meta (key, value) VALUES (?, ?)", k, v); err != nil {
 			return nil, err
@@ -197,13 +202,17 @@ func openSMSCache(path string) (*sql.DB, map[string]string, error) {
 	return db, meta, rows.Err()
 }
 
-// SMSCacheSource returns the source a finished cache was built from.
+// SMSCacheSource returns the source a finished cache was built from, or "" when the cache was written by another
+// build of this code (so the caller rebuilds it).
 func SMSCacheSource(path string) (string, error) {
 	db, meta, err := openSMSCache(path)
 	if err != nil {
 		return "", err
 	}
 	db.Close()
+	if meta["build"] != smsCacheBuild {
+		return "", nil
+	}
 	return meta["source"], nil
 }
 

@@ -696,7 +696,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 					withoutPayload = append(withoutPayload, mmsPartWithoutPayloadReference(*part))
 				} else {
 					artifact := AttachmentArtifact{
-						OriginalName: sanitizedAttachmentName(part.Name, part.CL, draftIndex), MIME: part.ContentType,
+						OriginalName: sanitizedAttachmentName(part.CL, part.Name, draftIndex), MIME: part.ContentType,
 						EncodedByteCount: draft.encoded, ConversionStatus: AttachmentPayloadNotRead,
 					}
 					if reference {
@@ -722,7 +722,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 				part.Data = ""
 				break
 			}
-			name := sanitizedAttachmentName(part.Name, part.CL, draftIndex)
+			name := sanitizedAttachmentName(part.CL, part.Name, draftIndex)
 			// part sequence repeats for every MMS, so include the source position;
 			// otherwise two records named image.jpg could overwrite each other.
 			finalPath := filepath.Join(attachmentDir, fmt.Sprintf("%s-%03d-%s",
@@ -774,10 +774,12 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 
 const mmsPartWithoutPayloadKind = "mms_part_without_payload"
 
-// mmsPartExpectsPayload is true for a media part: not the SMIL layout, not text.
+// mmsPartExpectsPayload is true for a content part: anything that is not the SMIL layout and not text/plain
+// (SMS Backup & Restore format reference: text/plain carries `text`; every other part carries base64 `data`,
+// vCards included). A content part without data is recorded as missing from the backup.
 func mmsPartExpectsPayload(part MMSPart) bool {
 	ct := strings.ToLower(strings.TrimSpace(part.ContentType))
-	return ct != "" && ct != "null" && ct != "application/smil" && !strings.HasPrefix(ct, "text/")
+	return ct != "" && ct != "null" && !isSMILContentType(ct) && !strings.HasPrefix(ct, "text/plain")
 }
 
 func mmsPartWithoutPayloadReference(part MMSPart) AttachmentReference {
