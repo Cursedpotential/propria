@@ -298,7 +298,7 @@ services:
       SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
       SMSRAW_OWN_LINES: "+18103535467"
       # SMS cache (Matt 2026-12-02 19:01 "we use sql light as rthe cache"; 22:58 "set one with a var"): SBV reads each
-      # backup once into one SQLite file here; a thread copy publishes from it.
+      # backup once into one SQLite file here (on the derive-scratch volume below); a thread copy publishes from it.
       SMSRAW_CACHE_ROOT: ${SMSRAW_CACHE_ROOT:?set}
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://${SOURCE_BUCKET:?set}/archive/casevault/"},{"id":"b2-bucket","label":"B2 / ${SOURCE_BUCKET:?set} (whole bucket)","url":"b2://${SOURCE_BUCKET:?set}/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
@@ -402,7 +402,6 @@ services:
       # Dedicated service credential; ordinary MCP/browser credentials do not admit sync requests.
       - /data/probata/secrets/family-court/library-sync-token:/run/secrets/toolkit-library-sync-token:ro
       - /data/probata/volumes/proffer/source-objects:/data/proffer/source-objects
-      - /data/probata/volumes/proffer/sms-cache:${SMSRAW_CACHE_ROOT:?set}
       - /data/probata/volumes/proffer/parser-bundles:/data/proffer/parser-bundles
       - /data/probata/volumes/proffer/normalized-bundles:/data/proffer/normalized-bundles
       - /data/probata/volumes/proffer/inventory-manifests:/data/proffer/inventory-manifests

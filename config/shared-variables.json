@@ -281,8 +281,8 @@
     {
       "name": "SMSRAW_CACHE_ROOT",
       "scope": "project",
-      "value": "/data/proffer/sms-cache",
-      "description": "Folder inside the worker of the SMS caches (one SQLite file per backup, read once by SBV); bind-mounted from /data/probata/volumes/proffer/sms-cache on ovh-files"
+      "value": "/data/proffer/derive-scratch/sms-cache",
+      "description": "Folder inside the worker of the SMS caches (one SQLite file per backup, read once by SBV), on the worker's existing derive-scratch volume (host /data/probata/volumes/proffer/derive-scratch on ovh-files)"
     },
     {
       "name": "SMSRAW_LINK_SECONDS",
