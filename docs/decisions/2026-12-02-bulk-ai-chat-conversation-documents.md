@@ -4,4 +4,6 @@ Matt settled the first AI chat import on December 2, 2026. Use one `chats` Cell 
 
 DuckDB can do the deterministic split as a tool in the existing LangChainGo runtime. Give the agent a receipt with the source version and document counts. Conversation content stays in the source and the derived documents.
 
+The existing agent exposes `split_chat_export` and `recover_chat_works` as separate Temporal activities on a pinned Studio placement. Conversation documents go under `conversations/`, with an exact source and checksum manifest in `.PACK/conversations.json`. Native artifact revisions go under `created-works/`, with the source turn, artifact ID, revision lineage, and confirmation status in `.PACK/created-works.json`. The revision files retain the exported work content. The Reference created-work identity and editable revision use the shared work record contract.
+
 Individual Markdown exports and extraction for Analysis are separate work. Brain retirement is recorded in [DEAD-PIVOTED](../DEAD-PIVOTED.md). Track implementation on [TASK-22](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-22).
