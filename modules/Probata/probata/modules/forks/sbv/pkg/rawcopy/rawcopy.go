@@ -42,6 +42,11 @@ func Threads(path string) ([]Thread, error) {
 	return internal.ReadSMSThreads(path)
 }
 
+// WriteThreadIndex writes a cache's thread list as <package>/.PACK/threads.json in the cell's bucket.
+func WriteThreadIndex(path string, t Target, bucket, packageDir string) (int, error) {
+	return internal.WriteSMSThreadIndex(path, t, bucket, packageDir)
+}
+
 // Publish copies the chosen threads of a cache into one run and puts their pictures in the cell's bucket, last.
 func Publish(path string, t Target, o Options, open RangeOpener) (*Summary, error) {
 	return internal.PublishSMSThreads(path, t, o, open)

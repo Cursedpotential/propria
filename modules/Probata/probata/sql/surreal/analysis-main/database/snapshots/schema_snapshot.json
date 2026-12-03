@@ -11,7 +11,7 @@
     },
     {
       "path": "schema/02_functions.surql",
-      "hash": "b5186069b672db7759f59823dd5ebe8dea7d11b60d1c3c8b8fb5188ce905ed43"
+      "hash": "111fffc0c75a215ef4e93456bb2b67a68e2dba29fc50f0b8b2c18b77cdbfbde7"
     },
     {
       "path": "schema/tables/agent_chat_session.surql",

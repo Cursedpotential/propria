@@ -29,6 +29,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -332,7 +333,9 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 			"attachments": ts.attachments, "participants": parts}
 	}
 	run["threads"] = threadCounts
-	run["tables"] = []string{opts.RunID, opts.RunID + "_import_records", opts.RunID + "_import_attachments", opts.RunID + "_import_attachment_references"}
+	run["tables"] = []string{opts.RunID}
+	run["attachment_count"] = counts["attachments"]
+	delete(counts, "attachments")
 	for k, v := range opts.Extra {
 		run[k] = v
 	}
@@ -351,13 +354,45 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 }
 
 type cachedPicture struct {
-	row    map[string]interface{}
+	entry  map[string]interface{}
 	offset int64
 	length int64
 	key    string
 }
 
-// publishCachedThreads writes the selected threads' rows, numbered for this run, then their pictures.
+// cachedMessage is one message of a run being assembled from its cache rows: the SBV messages row with its
+// import_records row folded in as `record`, and its attachments and attachment references as arrays.
+type cachedMessage struct {
+	thread   string
+	row      map[string]interface{}
+	pictures []cachedPicture
+}
+
+// PutBucketFile writes one small file into a cell's bucket (the package's .PACK index files).
+// Inputs: the SurrealDB target, the bucket (cell id), the key inside it and the bytes. Effects: one native PUT.
+func PutBucketFile(t SurrealTarget, bucket, key string, data []byte) error {
+	tmp, err := os.CreateTemp("", "sbv-pack-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	w := &surrealWriter{t: t, client: &http.Client{Timeout: 5 * time.Minute}}
+	return w.publishAttachment(bucket, key, tmp.Name())
+}
+
+// publishCachedThreads writes the selected threads into the run's ONE raw table (Matt 2026-12-03 01:37: "Raw table.
+// Whole fucking export. All of the selected threads."): one row per message, id = its index in the run, holding SBV's
+// messages row, its import_records row as `record`, and `attachments` / `attachment_references` arrays. Messages
+// without pictures are written first; pictures come last (each decoded from its source range into
+// <package>/attachments/<thread>/), and a message with pictures is written once its files are in the bucket. Then the
+// package's .PACK/selected.json and .PACK/attachments.json are written.
 func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, open RangeOpener,
 	counts map[string]int, tstats map[string]*threadStats) error {
 	if len(opts.Threads) == 0 {
@@ -374,36 +409,40 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		return err
 	}
 	defer rows.Close()
-	idxOf := map[int]int{}
-	idx, attIdx, refIdx := 0, 0, 0
-	var pictures []cachedPicture
+	table := opts.RunID
+	var messages []*cachedMessage
+	byNo := map[int]*cachedMessage{}
 	for rows.Next() {
-		var key, kind, name string
+		var key, kind string
 		var msgNo int
 		var data []byte
 		var off, n sql.NullInt64
-		var nameN sql.NullString
-		if err := rows.Scan(&key, &msgNo, &kind, &data, &off, &n, &nameN); err != nil {
+		var name sql.NullString
+		if err := rows.Scan(&key, &msgNo, &kind, &data, &off, &n, &name); err != nil {
 			return err
 		}
-		name = nameN.String
 		var row map[string]interface{}
 		if err := json.Unmarshal(data, &row); err != nil {
 			return err
 		}
-		if _, ok := idxOf[msgNo]; !ok {
-			idx++
-			idxOf[msgNo] = idx
+		delete(row, "id")
+		m := byNo[msgNo]
+		if m == nil {
+			m = &cachedMessage{thread: key, row: map[string]interface{}{"id": len(messages) + 1, "thread_key": key,
+				"attachments": []interface{}{}, "attachment_references": []interface{}{}}}
+			byNo[msgNo] = m
+			messages = append(messages, m)
 		}
 		ts := tstats[key]
 		if ts == nil {
 			ts = &threadStats{participants: map[string]bool{}}
 			tstats[key] = ts
 		}
-		table := opts.RunID
 		switch kind {
 		case "messages":
-			row["id"] = idxOf[msgNo]
+			for k, v := range row {
+				m.row[k] = v
+			}
 			ts.messages++
 			if rt, _ := row["record_type"].(float64); rt == 2 {
 				ts.mms++
@@ -414,76 +453,112 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 				ts.participants[a] = true
 			}
 		case "import_records":
-			table += "_import_records"
-			row["id"] = idxOf[msgNo]
-			row["legacy_row_id"] = idxOf[msgNo]
+			delete(row, "legacy_row_id")
+			m.row["record"] = row
 		case "import_attachment_references":
-			table += "_import_attachment_references"
-			refIdx++
-			row["id"] = refIdx
+			m.row["attachment_references"] = append(m.row["attachment_references"].([]interface{}), row)
 		case "import_attachments":
-			table += "_import_attachments"
-			attIdx++
-			row["id"] = attIdx
 			ts.attachments++
+			counts["attachments"]++
 			if opts.AttachmentBucket == "" || !off.Valid {
+				m.row["attachments"] = append(m.row["attachments"].([]interface{}), row)
 				break
 			}
 			seq, _ := row["record_seq"].(float64)
-			file := unsafeName.ReplaceAllString(filepath.Base(name), "_")
+			file := unsafeName.ReplaceAllString(filepath.Base(name.String), "_")
 			if file == "" || file == "_" {
 				file = "attachment"
 			}
-			objectKey := fmt.Sprintf("%s%s/%d_%d_%s", opts.AttachmentDir, key, int64(seq), attIdx, file)
+			objectKey := fmt.Sprintf("%s%s/%d_%d_%s", opts.AttachmentDir, unsafeName.ReplaceAllString(key, "_"),
+				int64(seq), len(m.pictures)+1, file)
 			if strings.ContainsAny(opts.AttachmentBucket+objectKey, `"\`) {
 				return fmt.Errorf("attachment key %q cannot be written as a file pointer", objectKey)
 			}
-			pictures = append(pictures, cachedPicture{row: row, offset: off.Int64, length: n.Int64, key: objectKey})
-			counts[table]++
-			continue
+			m.pictures = append(m.pictures, cachedPicture{entry: row, offset: off.Int64, length: n.Int64, key: objectKey})
 		default:
 			return fmt.Errorf("unknown cache row kind %q", kind)
 		}
-		b, err := json.Marshal(row)
-		if err != nil {
-			return err
-		}
-		if err := w.addRaw(table, b); err != nil {
-			return err
-		}
-		counts[table]++
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	// Pictures last: decode each from its source range, put it in the cell's bucket, then write its row.
-	table := opts.RunID + "_import_attachments"
-	for _, p := range pictures {
-		size, sum, err := putCachedPicture(w, opts.AttachmentBucket, p, open)
-		if err != nil {
-			return fmt.Errorf("attachment %q: %w", p.key, err)
-		}
-		// Decoded now, so the row reads as a full import's would: bytes, hash, not converted.
-		p.row["byte_count"], p.row["decoded_hash"], p.row["stored_path"] = size, sum, p.key
-		p.row["conversion_status"] = "not_attempted"
-		b, err := json.Marshal(p.row)
+	addRow := func(m *cachedMessage) error {
+		b, err := json.Marshal(m.row)
 		if err != nil {
 			return err
 		}
-		ptr := fmt.Sprintf(`f"%s:/%s"`, opts.AttachmentBucket, p.key)
-		if err := w.addRaw(table, append(b[:len(b)-1], []byte(`,"bucket_file":`+ptr+`}`)...)); err != nil {
+		counts[table]++
+		return w.addRaw(table, b)
+	}
+	// Messages without pictures first.
+	for _, m := range messages {
+		if len(m.pictures) == 0 {
+			if err := addRow(m); err != nil {
+				return err
+			}
+		}
+	}
+	if err := w.flushAll(); err != nil {
+		return err
+	}
+	// Pictures last: decode each from its source range, put it in the cell's bucket, then write its message's row.
+	index := []map[string]interface{}{}
+	for _, m := range messages {
+		if len(m.pictures) == 0 {
+			continue
+		}
+		for _, p := range m.pictures {
+			size, sum, err := putCachedPicture(w, opts.AttachmentBucket, p, open)
+			if err != nil {
+				return fmt.Errorf("attachment %q: %w", p.key, err)
+			}
+			// Decoded now, so the entry reads as a full import's would: bytes, hash, not converted.
+			p.entry["byte_count"], p.entry["decoded_hash"], p.entry["stored_path"] = size, sum, p.key
+			p.entry["conversion_status"] = "not_attempted"
+			p.entry["bucket_file"] = opts.AttachmentBucket + ":/" + p.key
+			m.row["attachments"] = append(m.row["attachments"].([]interface{}), p.entry)
+			index = append(index, map[string]interface{}{"thread_key": m.thread, "message": m.row["id"],
+				"record_seq": p.entry["record_seq"], "path": p.key, "original_name": p.entry["original_name"],
+				"mime_type": p.entry["mime_type"], "bytes": size, "sha256": sum})
+		}
+		if err := addRow(m); err != nil {
 			return err
 		}
 	}
 	if err := w.flushAll(); err != nil {
 		return err
 	}
-	for name, count := range counts {
-		q := fmt.Sprintf("IF ((SELECT VALUE count() FROM %s GROUP ALL)[0] ?? 0) != %d { THROW %q };",
-			name, count, "Published row count differs from the SMS cache: "+name)
-		if err := w.exec(q); err != nil {
-			return err
+	q := fmt.Sprintf("IF ((SELECT VALUE count() FROM %s GROUP ALL)[0] ?? 0) != %d { THROW %q };",
+		table, counts[table], "Published row count differs from the SMS cache: "+table)
+	if err := w.exec(q); err != nil {
+		return err
+	}
+	if opts.AttachmentBucket == "" {
+		return nil
+	}
+	// The package's own record of this export, beside its manifest.
+	pack := strings.TrimSuffix(opts.AttachmentDir, "attachments/") + ".PACK/"
+	threads := []map[string]interface{}{}
+	for _, key := range opts.Threads {
+		if ts := tstats[key]; ts != nil {
+			threads = append(threads, map[string]interface{}{"thread_key": key, "messages": ts.messages, "sms": ts.sms,
+				"mms": ts.mms, "attachments": ts.attachments})
 		}
+	}
+	selected := map[string]interface{}{"schema": "propria.sms-selected/v1", "run_id": opts.RunID, "raw_table": table,
+		"database": w.t.Namespace + "/" + w.t.Database, "source_file_name": opts.Filename, "source_b2_address": opts.B2Address,
+		"selected_threads": opts.Threads, "threads": threads, "messages": counts[table], "attachments": len(index),
+		"written_at": time.Now().UTC().Format(time.RFC3339)}
+	for k, v := range opts.Extra {
+		selected[k] = v
+	}
+	if err := PutBucketFile(w.t, opts.AttachmentBucket, pack+"selected.json", mustJSON(selected)); err != nil {
+		return fmt.Errorf("write %sselected.json: %w", pack, err)
+	}
+	attachments := map[string]interface{}{"schema": "propria.sms-attachments/v1", "run_id": opts.RunID,
+		"attachment_count": len(index), "attachments": index}
+	if err := PutBucketFile(w.t, opts.AttachmentBucket, pack+"attachments.json", mustJSON(attachments)); err != nil {
+		return fmt.Errorf("write %sattachments.json: %w", pack, err)
 	}
 	return nil
 }
@@ -513,4 +588,29 @@ func putCachedPicture(w *surrealWriter, bucket string, p cachedPicture, open Ran
 		return 0, "", err
 	}
 	return size, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// WriteSMSThreadIndex writes a cache's thread list, largest thread first, as <package>/.PACK/threads.json in the
+// cell's bucket: what a later reader lists threads from. Inputs: the cache path, the SurrealDB target, the bucket (cell
+// id) and the package folder inside it. Output: the thread count. Effects: one native PUT.
+func WriteSMSThreadIndex(cachePath string, t SurrealTarget, bucket, packageDir string) (int, error) {
+	threads, err := ReadSMSThreads(cachePath)
+	if err != nil {
+		return 0, err
+	}
+	sort.SliceStable(threads, func(i, j int) bool { return threads[i].Messages > threads[j].Messages })
+	db, meta, err := openSMSCache(cachePath)
+	if err != nil {
+		return 0, err
+	}
+	db.Close()
+	doc := map[string]interface{}{"schema": "propria.sms-threads/v1", "source": meta["source"], "format": meta["format"],
+		"claimed_count": meta["claimed_count"], "encountered_count": meta["encountered_count"],
+		"record_count": meta["record_count"], "own_lines": json.RawMessage(meta["own_lines"]), "built_at": meta["built_at"],
+		"thread_count": len(threads), "threads": threads}
+	key := strings.TrimSuffix(packageDir, "/") + "/.PACK/threads.json"
+	if err := PutBucketFile(t, bucket, key, mustJSON(doc)); err != nil {
+		return 0, fmt.Errorf("write %s: %w", key, err)
+	}
+	return len(threads), nil
 }

@@ -188,21 +188,66 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 	run := "run_" + hex.EncodeToString(buf)
 	opts := rawcopy.Options{RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
 		AttachmentBucket: cellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/", Extra: map[string]interface{}{"cell_id": cellID}}
+	version, size, err := s.pinned(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	opts.FileSize = size
+	opts.Extra["source_b2_version_id"] = version
+	return &Prepared{Key: key, VersionID: version, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+		Tables: []string{run}}}, nil
+}
+
+// Processed is what Process answers: the backup is cached and its thread list is in the package.
+type Processed struct {
+	SourceID    string `json:"source_id"`
+	CellID      string `json:"cell_id"`
+	Package     string `json:"package"`
+	ThreadIndex string `json:"thread_index"` // key inside the cell bucket: <package>/.PACK/threads.json
+	Threads     int    `json:"threads"`
+	VersionID   string `json:"source_b2_version_id"`
+}
+
+// pinned returns the exact current version and size of a backup key.
+func (s *Service) pinned(ctx context.Context, key string) (string, int64, error) {
 	head, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), Range: aws.String("bytes=0-0")})
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", key, err)
+		return "", 0, fmt.Errorf("open %s: %w", key, err)
 	}
 	head.Body.Close()
 	version := aws.ToString(head.VersionId)
 	total, ranged := strings.CutPrefix(aws.ToString(head.ContentRange), "bytes 0-0/")
 	size, sizeErr := strconv.ParseInt(total, 10, 64)
 	if version == "" || version == "null" || !ranged || sizeErr != nil || size <= 0 {
-		return nil, fmt.Errorf("prepare %s: B2 did not return an exact source version and size", key)
+		return "", 0, fmt.Errorf("prepare %s: B2 did not return an exact source version and size", key)
 	}
-	opts.FileSize = size
-	opts.Extra["source_b2_version_id"] = version
-	return &Prepared{Key: key, VersionID: version, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
-		Tables: []string{run, run + "_import_records", run + "_import_attachments", run + "_import_attachment_references"}}}, nil
+	return version, size, nil
+}
+
+// Process is the SMS package's Process step: SBV reads the backup once into its SQLite cache (pictures left in the file)
+// and the thread list is written to <package>/.PACK/threads.json in the cell's bucket. Nothing is copied to the database.
+func (s *Service) Process(ctx context.Context, id, cellID string) (*Processed, error) {
+	key, err := keyOf(id)
+	if err != nil {
+		return nil, err
+	}
+	if !cellName.MatchString(cellID) {
+		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", cellID)
+	}
+	version, size, err := s.pinned(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	cache, err := s.Cache(ctx, key, version, size)
+	if err != nil {
+		return nil, err
+	}
+	pkg := path.Base(path.Dir(key))
+	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, cellID, pkg)
+	if err != nil {
+		return nil, err
+	}
+	return &Processed{SourceID: id, CellID: cellID, Package: pkg, ThreadIndex: pkg + "/.PACK/threads.json", Threads: n, VersionID: version}, nil
 }
 
 // CachePath is where the SMS cache of one backup key lives: one SQLite file per backup, named by its B2 key.
@@ -255,6 +300,9 @@ func (s *Service) openRange(ctx context.Context, key, version string) rawcopy.Ra
 // puts each of their pictures into the cell's bucket at <package folder>/attachments/<thread>/; each attachment row's
 // bucket_file is that file's pointer. A failure is also written to the run row.
 func (s *Service) Copy(ctx context.Context, p Prepared) error {
+	// The run row exists before anything else, so a reader sees the run while the cache is still being built.
+	_, _ = s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE {run_id: %s, status: 'running', selected_threads: %s, created_at: time::now()};",
+		lit(p.Started.RunID), lit(p.Started.RunID), lit(p.Options.Threads)))
 	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)

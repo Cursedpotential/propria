@@ -5,6 +5,8 @@
 //
 //	sms_raw_start_workflow  prepare the run, start sms_raw_copy_workflow under the run id, answer {run_id, status, counts, tables}
 //	sms_raw_copy_workflow   the copy itself; its workflow id is the run id
+//	sms_raw_process_workflow  Process one backup: SBV reads it once into its SQLite cache and the thread list is written to
+//	                          the package's .PACK/threads.json (Matt 2026-12-02 19:01, 2026-12-03 02:36)
 package smsraw
 
 import (
@@ -27,6 +29,9 @@ var namesJSON []byte
 type NameSet struct {
 	StartWorkflow    string `json:"start_workflow"`
 	CopyWorkflow     string `json:"copy_workflow"`
+	ProcessWorkflow  string `json:"process_workflow"`
+	ProcessActivity  string `json:"process_activity"`
+	ProcessSeconds   int    `json:"process_seconds"`
 	PrepareActivity  string `json:"prepare_activity"`
 	CopyActivity     string `json:"copy_activity"`
 	NotFoundType     string `json:"not_found_type"`
@@ -48,6 +53,12 @@ type StartRequest struct {
 	SourceID   string   `json:"source_id"`
 	ThreadKeys []string `json:"thread_keys"`
 	CellID     string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
+}
+
+// ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
+type ProcessRequest struct {
+	SourceID string `json:"source_id"`
+	CellID   string `json:"cell_id"`
 }
 
 // Activities are the Temporal Activities over one Service.
@@ -83,6 +94,38 @@ func (a Activities) Copy(ctx context.Context, p Prepared) error {
 		}
 	}()
 	return a.Svc.Copy(ctx, p)
+}
+
+// Process builds the backup's SMS cache and writes its thread list, heartbeating while SBV reads the file.
+func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		tick := time.NewTicker(seconds(Names.HeartbeatSeconds) / 4)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				activity.RecordHeartbeat(ctx)
+			}
+		}
+	}()
+	p, err := a.Svc.Process(ctx, r.SourceID, r.CellID)
+	return p, wrap(err)
+}
+
+// ProcessFlow runs Process once; a failure is the workflow's failure and nothing is retried into a half-built cache.
+func ProcessFlow(ctx workflow.Context, r ProcessRequest) (*Processed, error) {
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: seconds(Names.ProcessSeconds), HeartbeatTimeout: seconds(Names.HeartbeatSeconds), RetryPolicy: once,
+	})
+	var p Processed
+	if err := workflow.ExecuteActivity(ctx, Names.ProcessActivity, r).Get(ctx, &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
 }
 
 var once = &temporal.RetryPolicy{MaximumAttempts: 1}
@@ -127,4 +170,6 @@ func Register(r Registrar, a Activities) {
 	r.RegisterWorkflowWithOptions(CopyFlow, workflow.RegisterOptions{Name: Names.CopyWorkflow})
 	r.RegisterActivityWithOptions(a.Prepare, activity.RegisterOptions{Name: Names.PrepareActivity})
 	r.RegisterActivityWithOptions(a.Copy, activity.RegisterOptions{Name: Names.CopyActivity})
+	r.RegisterWorkflowWithOptions(ProcessFlow, workflow.RegisterOptions{Name: Names.ProcessWorkflow})
+	r.RegisterActivityWithOptions(a.Process, activity.RegisterOptions{Name: Names.ProcessActivity})
 }

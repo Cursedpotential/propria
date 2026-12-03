@@ -1,9 +1,12 @@
 {
   "start_workflow": "sms_raw_start_workflow",
   "copy_workflow": "sms_raw_copy_workflow",
+  "process_workflow": "sms_raw_process_workflow",
+  "process_activity": "sms_raw_process",
   "prepare_activity": "sms_raw_prepare",
   "copy_activity": "sms_raw_copy",
   "not_found_type": "SMSRawNotFound",
   "prepare_seconds": 120,
+  "process_seconds": 1800,
   "heartbeat_seconds": 120
 }
