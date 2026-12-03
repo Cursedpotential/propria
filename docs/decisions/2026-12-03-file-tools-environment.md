@@ -103,3 +103,39 @@ Matt's answers on where the toolbox lives and how tools are found. Nothing below
 - Every run is recorded.
 - "install" and "list" are also tools.
 - The run capability is reachable only on the tailnet and the Docker network.
+
+## Settled 2026-12-03 16:37-16:45 EST (Matt, session d48de57f-b4b9-4152-98d4-b5b71453647b)
+
+Matt's answers on how the toolbox runs untrusted work and whether that work keeps state. Nothing below is built yet.
+
+1. **What we deploy is self-hosted. Free outside APIs are used (cost).** This corrects an earlier assistant statement that cloud modes such as docstrange's free tier were ruled out. They are allowed.
+2. **The toolbox sandbox is stateless.** Each untrusted run gets one input, a clean temporary folder and time and memory limits. It cannot see keys or other case files, and it is wiped afterward. No sandbox product (Daytona, E2B, Runloop) is adopted now. Runloop is hosted-only and is out.
+3. **An agent can have a persistent workspace.** A workspace is a named folder on the toolbox's persistent storage that a run can attach read-write. Everything else about the run is still thrown away.
+
+### Matt's words (EST, verbatim, in order)
+- 16:37 "agent runtime also?" (asked whether the toolbox is also where agents run. The assistant answered that the agent's loop lives elsewhere and the toolbox is where its work is executed. Matt did not object and moved on.)
+- 16:38 "have an agent do it do not do it your self sonnet if it can handle ut" (the build is delegated to a Sonnet agent)
+- 16:38 "so we need a sanbox"
+- 16:39 "ill find one"
+- 16:40 "never proiperly deployed" / "part of the kasm debacle" (about the September sandbox image: never properly deployed, part of the Kasm attempt. Nothing to bring back.)
+- 16:42 a picture naming Daytona, E2B and Runloop, with "???"
+- 16:43 "any thinfg we do will be self hosted"
+- 16:43 "but do we nee stateful?"
+- 16:44 "we use free apis"
+- 16:44 "Don't lecture me, I know, but I'm fucking broke."
+- 16:44 "idk what do we need"
+- 16:45 "give the agenrt a persistant workspace?"
+- 16:45 "ok" (to the assistant's design below)
+
+### Assistant's additions (not Matt's words)
+- The jail inside the container: bubblewrap or nsjail. A small separate container is the fallback if a jail cannot run under Coolify's defaults. Not verified.
+- Named tools are trusted. Only the general run tool is sandboxed.
+- Workspace create, list and remove are tools.
+- A size limit per workspace.
+- The run log names the workspace.
+
+### Not verified
+- Whether bubblewrap or nsjail runs under Coolify's default settings.
+
+### Status
+Nothing in this section is built. A Sonnet agent is building the first toolbox version on `mcp-runtime`: tool discovery, Huma routes, and the lint, repair and run tools. Code and tests only, no deploy. Its run tool is unsandboxed, so it stays off the live deployment until the sandbox exists.
