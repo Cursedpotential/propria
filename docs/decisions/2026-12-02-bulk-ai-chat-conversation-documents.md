@@ -7,3 +7,7 @@ DuckDB can do the deterministic split as a tool in the existing LangChainGo runt
 The existing agent exposes `split_chat_export` and `recover_chat_works` as separate Temporal activities on a pinned Studio placement. Conversation documents go under `conversations/`, with an exact source and checksum manifest in `.PACK/conversations.json`. Native artifact revisions go under `created-works/`, with the source turn, artifact ID, revision lineage, and confirmation status in `.PACK/created-works.json`. The revision files retain the exported work content. The Reference created-work identity and editable revision use the shared work record contract.
 
 Individual Markdown exports and extraction for Analysis are separate work. Brain retirement is recorded in [DEAD-PIVOTED](../DEAD-PIVOTED.md). Track implementation on [TASK-22](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-22).
+
+## Reading imported conversations
+
+On December 3, Matt approved a dedicated Go Chats agent alongside Intake. The Chats agent uses one runtime with separate history and legal/reference tool sets. History comes first and retrieves the source passages with their surrounding conversation. It uses the official SurrealDB RAG example for retrieval and Graphiti as the reference for temporal relationships. The later legal/reference tools share source links and retrieval infrastructure with history. See the [build plan](../planning/2026-12-03-chats-graphrag-go-agent.md).
