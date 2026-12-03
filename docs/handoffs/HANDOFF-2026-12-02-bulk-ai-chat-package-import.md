@@ -22,4 +22,8 @@ Split workflow `agent-tool-split_chat_export_activity-75fd2a270bb063f3` complete
 
 Recovery workflow `agent-tool-recover_chat_works_activity-75fd2a270bb063f3` completed. The live `.PACK/created-works.json` reports 22 works and 44 revisions, including 37 confirmed results and seven recoverable exported drafts without confirmation. One native call returned an error and 17 could not be reconstructed. The native conversations preserve those calls. An independent B2 listing matched the complete set of 44 revision files against the manifest.
 
+## Created-work catalog
+
+At Matt's request, the configured NVIDIA Nemotron 3.5 Lightning route cataloged every recovered revision. The live Workbench API returned 44 titles, categories and summaries in `.PACK/created-works-catalog.json` and 44 rows in `created-works-index.md` at the Package root. Each entry matches a source path and SHA-256 in the original work manifest. The verified category counts are 24 code/data, 14 legal documents, three research/reference and three timelines. A review refined the generic labels and removed unsupported filing language from three draft summaries. The catalog carries that review separately from the model route and source pins.
+
 Next, bind these manifested documents to the existing verified-generation and Reference-work publication contracts, then wire the separate routing and grounded typed extraction passes. The registered LangExtract adapter expects exact source turns, a versioned recipe and configured LiteLLM model route. See [Stele TASK-22](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-22) and Engram `conv_Xb3NqeKbtnE_zF5nZU3AJ`.
