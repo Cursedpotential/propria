@@ -12,6 +12,7 @@ Matt, 2026-12-02:
 Standing rulings:
 - "it all needs to be a single api callable from work bench or agent or mcp"
 - "claude is backend codex front"
+- **Back end and front end are separate (Matt, 2026-12-03 15:50 and 15:52).** Matt, 15:50: "keep in mind we have seperated the fronmt from the back e3nd". Matt confirmed this text, as quoted by the assistant: "Back end: DuckDB and SBV each do their jobs behind API routes. Nothing in them draws a screen. Front end: separate. It only calls the routes. 'Display messages later' means the front end showing what the API hands it; the back end's part is a route that returns the messages." His words on it, 15:52: "thsats the pattern across the board from now on".
 - "anything that would be a display can be read from this surface; accept is just another api rest command upon my approval"
 - every secret and URL is a Coolify variable
 

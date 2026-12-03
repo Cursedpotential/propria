@@ -146,3 +146,17 @@ Open, not a ruling (on Stele TASK-21): Matt's 14:44 words "use duckdb on the xml
 - `record_id` and `record_hash` on each part; `record_hashes` on the row.
 - The row keeps the first element's attributes.
 - The table name `sms_raw`.
+
+## Which tool does what in the SMS back end (2026-12-03 15:50 EST)
+Matt, 2026-12-03 EST, his words verbatim, 15:50: "well we decided that we dont want to extract all the images rifght??? and we wanted to hande it differantly... so it came back there. plus reading meta data  and diffs,,, basically quick read or attachment extract is duck, parse, cache , export messages and later display messages sbv"
+
+Ruling, as Matt states it:
+- DuckDB does the quick read, the metadata, the diffs and the attachment extract.
+- SBV does the parse, the cache and the export of messages.
+- Display of messages comes later and is the front end's job, reading what the API returns (see the back end and front end rule in `docs/specifications/platform-api-spec.md`, Standing rulings).
+
+This settles the open point between 2026-12-02 02:36 ("DuckDB out of the SMS flow, kept for preview and scans") and 2026-12-02 14:44 ("use duckdb on the xml"). It supersedes the 2026-12-03 02:36 ruling 5 ("DuckDB does nothing in the SMS flow") in this file, which was the assistant's wording and is withdrawn.
+
+Status (not done yet):
+- Attachment extract is still inside the SBV export today. It has not been moved to DuckDB.
+- The quick-read, metadata and diff routes are not built.
