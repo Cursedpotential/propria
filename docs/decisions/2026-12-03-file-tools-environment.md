@@ -68,3 +68,38 @@ Matt confirmed these answers in chat. They settle the items that were open above
 - Which server ContextForge runs on.
 
 Status: nothing of the tools environment is built.
+
+## Settled 2026-12-03 16:33-16:37 EST (Matt, session d48de57f-b4b9-4152-98d4-b5b71453647b)
+
+Matt's answers on where the toolbox lives and how tools are found. Nothing below is built yet. This section narrows Decision 1 above: the environment is built by growing the existing `mcp-runtime`, not as a separate deployment.
+
+1. **Grow `mcp-runtime`, with tweaks.** Stele TASK-301. Code: `modules/Probata/probata/modules/engine/cmd/mcp-runtime/`. Image: `deploy/docker/mcp-runtime/Dockerfile`. Coolify app `mcp-runtime`, uuid 8o8h2iovumfh766cnewuzazw. Tailnet node `mcp-runtime`. Matt, 16:37, asked whether to grow it or build a separate environment: "seems lkike that one will work with tweaks"
+2. **Tools describe themselves; the router finds them.** A hand-edited list of servers is not the end state. Matt, 16:34 (quoting the assistant's line "Nothing hardwired: Yes in spirit: servers are listed in a config file, not in code."): "-- I imagine there's a better way. I mean. At the very least we could docker exec into it."
+3. **A general "run a command in the environment" capability is itself a tool.** Used programmatically; Matt does not want to type into a container. Matt, 16:35: "I mean, yeah, that's fine. I don't want to actually go in and docker exec and actually type the shit out. Programmatic is great. And to be honest, that should in itself be a tool."
+
+### Matt's words (EST, verbatim, in order)
+- 16:33 "This is very likely going to be. Some MCP server runtime." and "our new custom"
+- 16:34 (quoting the assistant's line "Nothing hardwired: Yes in spirit: servers are listed in a config file, not in code.") "-- I imagine there's a better way. I mean. At the very least we could docker exec into it."
+- 16:35 "I mean, yeah, that's fine. I don't want to actually go in and docker exec and actually type the shit out. Programmatic is great. And to be honest, that should in itself be a tool."
+- 16:37 (asked whether to grow the existing `mcp-runtime` into the toolbox or build a separate environment) "seems lkike that one will work with tweaks"
+
+### Current state of `mcp-runtime` (facts read 2026-12-03 from its handoff, README and Dockerfile)
+- Go program of 216 lines on tsnet with the tag:docker key.
+- Image `node:22-bookworm-slim` with the Go binary, Node (npx) and uv (uvx).
+- Servers are listed in `/srv/mcp/servers.json`, added by editing that file and restarting.
+- Three ContextForge gateways and virtual server `custom-runtime` with 30 tools.
+- Runs on ovh-app. The engine module is on Go 1.26.6, which meets Huma's requirement.
+
+### Tweaks needed against the rulings above (not built)
+- Run plain tools, not only full MCP servers.
+- Self-describing tools, discovered by the router instead of read from the servers.json list.
+- The inside door over the Docker network, by RPC or pipe. No HTTP inside the platform.
+- It sits on ovh-app while the worker and data are on ovh-files. Placement to be checked against the 16:30 "likely just be on the docker net" word.
+- No Huma / OpenAPI face yet.
+- No system tools (DuckDB, OCR libraries) installed.
+
+### Assistant's additions (not Matt's words)
+- Each tool in its own folder with a small description.
+- Every run is recorded.
+- "install" and "list" are also tools.
+- The run capability is reachable only on the tailnet and the Docker network.
