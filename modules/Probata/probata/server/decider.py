@@ -33,7 +33,7 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
 ))
 
 CELL_WRITE_PATHS = (
-    ("POST", re.compile(r"^/v1/cells(?:/[^/]+/packages)?$")),
+    ("POST", re.compile(r"^/v1/cells(?:/[^/]+/(?:packages|home))?$")),
     ("PATCH", re.compile(r"^/v1/(?:cells|packages)/[^/]+$")),
     ("DELETE", re.compile(r"^/v1/cells/[^/]+$")),
 )
