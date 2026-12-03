@@ -1,0 +1,35 @@
+id = "20261203001219__thread_selection_removed"
+name = "thread_selection_removed"
+source_schema_hash = "62a8e54cb5b4ac27799dee367a20bda64ebfc1da086cc8d01ac2717827ad75e7"
+target_schema_hash = "bce7b067a0f6196edac789bbf5bd23fb8d989de1839137becea5d44ccb78baba"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/thread.surql"
+hash = "ffa2e8dd74f97e0f1536cf2cef941fa1a43c7680ae7c92872e3b6bd43078b735"
+
+[[steps]]
+id = "remove_legacy_entities"
+phase = "complete"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "selected"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "selection"
+
+[[steps.entities]]
+kind = "index"
+scope = "thread"
+name = "thread_selected"

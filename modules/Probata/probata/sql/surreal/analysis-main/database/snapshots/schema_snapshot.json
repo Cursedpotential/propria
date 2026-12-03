@@ -471,7 +471,7 @@
     },
     {
       "path": "schema/tables/thread.surql",
-      "hash": "61cb090bd1f6dcd3c5da259fc1fe737018f89fddc0e7af81c45385cf9d0eba84"
+      "hash": "ffa2e8dd74f97e0f1536cf2cef941fa1a43c7680ae7c92872e3b6bd43078b735"
     },
     {
       "path": "schema/tables/timeline_entry.surql",
