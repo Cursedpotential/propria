@@ -35,7 +35,12 @@ Use RAGFlow's Go code as the starting reference for reading legal documents, pre
 
 The boundary to verify is the same user operation through the Propria Go agent and Platform API. Demonstrate a pinned source read, an index write and readback, scoped search, and exact source reopening on the existing deployment. The SurrealDB port owns storage-facing query semantics. Legal processing, ranking behavior and Workbench source links follow the workflow above.
 
-RAGFlow's Go Infinity adapter is a source reference for the chunk insert, update and search boundary. Infinity is also a candidate for a separate retrieval benchmark. Compare a copy of one approved real passage index using the same embeddings, scoped queries and source IDs. Check rank quality, exact source reopening and query latency. Simple reference lookups can be evaluated against the same copied records. Any evaluation of mutable app or workflow state would also need to verify stable keys, concurrent update semantics and recovery. The implementation target above is SurrealDB. [RAGFlow Infinity adapter](https://github.com/infiniflow/ragflow/blob/main/internal/engine/infinity/chunk.go) · [Infinity search guide](https://infiniflow.org/docs/dev/search_guide)
+
+### Candidate for a separate full-text index
+
+Keep the case records, relationships, and temporal traversal in SurrealDB. Evaluate Infinity separately for searching adopted Package manifests, reference entries and knowledge-base documents, and optionally for hybrid passage retrieval. Start from rebuildable copies with the same stable IDs and source revisions as their originals. For a manifest hit, reopen the pinned B2-backed Package manifest. For a reference or knowledge hit, reopen the exact owning record or document revision. For graph expansion, resolve the returned source anchors in SurrealDB through the existing Platform API and apply its scope and time rules. The documented SurrealDB implementation remains the baseline for the comparison. [RAGFlow Infinity Go adapter](https://github.com/infiniflow/ragflow/blob/main/internal/engine/infinity/chunk.go) · [Infinity search guide](https://infiniflow.org/docs/dev/search_guide)
+
+Compare the same real scoped queries, sources and embeddings where applicable. Record ranking and exact source reopening, index size, ingestion time, and typical and slower-end query latency. Include exact lookups by stable key on the copied reference records. A later test involving mutable application or workflow state has a separate bar for concurrent writes, idempotency and recovery. A successful search benchmark establishes the value of the index.
 
 ## Existing components and verified state
 
