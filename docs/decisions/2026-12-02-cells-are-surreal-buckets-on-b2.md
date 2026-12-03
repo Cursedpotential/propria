@@ -56,3 +56,13 @@ Settled layout:
 - A new, separate cell `katrina_data` holds all of Katrina's material, not SMS only (Matt 16:18). Her SMS exports are packages named `katrina_sms_<YYYYMMDD>` inside it. Only Katrina's names carry a name prefix.
 - The existing cell labelled `matt_sms_boost` is misnamed: that label was meant as a package name. Matt's cell will be `sms`. Its half-done package is to be pulled out and started fresh. Not yet executed; this section records the decision only.
 - Correction: an earlier statement in this session called sms-20251102230302.xml "Katrina's backup". It is Matt's backup containing Katrina's thread.
+
+## Attachment folder layout (2026-12-02 18:53-18:55 EST)
+Matt, 2026-12-02 EST, his words verbatim:
+- 18:53 "yea the whole export gets an attachemnts folder"
+- 18:53 "with thread foolders in it"
+- 18:55 "package folder / * original file / * repaired file if needed / * attachemtns" then "sorry you had it right now..."
+
+Layout: a package folder holds the original file, the repaired file if one was needed, and one `attachments/` folder for the whole export, with one folder per thread: `<package folder>/attachments/<thread>/<file>`. No run id in the path.
+
+Status: ruling only. The code still writes `<package folder>/attachments/<run_id>/<index>_<name>` (`Prepare` in `modules/Probata/probata/modules/engine/smsraw/smsraw.go`; `putAttachment` in `modules/Probata/probata/modules/forks/sbv/internal/surreal_sink.go`). Not changed yet.
