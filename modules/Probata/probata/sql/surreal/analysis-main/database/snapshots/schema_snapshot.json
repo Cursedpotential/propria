@@ -11,7 +11,7 @@
     },
     {
       "path": "schema/02_functions.surql",
-      "hash": "111fffc0c75a215ef4e93456bb2b67a68e2dba29fc50f0b8b2c18b77cdbfbde7"
+      "hash": "06fe1004aa8ec37f7224e2916b03a2b54d68015137f51edbe7a3dbf9e8f7f18e"
     },
     {
       "path": "schema/tables/agent_chat_session.surql",
@@ -331,7 +331,7 @@
     },
     {
       "path": "schema/tables/message.surql",
-      "hash": "55d0fa3c034d22d6c51dc078fdda085437a3d5d785b3a2ccfee13cd070e3df4f"
+      "hash": "e8e1e0919ee634459cc6b29f5283a65f93a8539fec0a91eec132996e444b0d82"
     },
     {
       "path": "schema/tables/narrows.surql",
@@ -471,7 +471,7 @@
     },
     {
       "path": "schema/tables/thread.surql",
-      "hash": "ffa2e8dd74f97e0f1536cf2cef941fa1a43c7680ae7c92872e3b6bd43078b735"
+      "hash": "7d25dec309e9837479cbdd792d272224814325d7991f636390786dc6327b6f14"
     },
     {
       "path": "schema/tables/timeline_entry.surql",

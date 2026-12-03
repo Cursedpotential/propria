@@ -1,12 +1,8 @@
-DEFINE TABLE OVERWRITE thread TYPE NORMAL SCHEMAFULL COMMENT 'One chosen conversation thread; id = [platform, conversation_key]. The device is not part of the id (Matt 2026-12-02, Q12)' PERMISSIONS NONE;
+DEFINE TABLE OVERWRITE thread TYPE NORMAL SCHEMAFULL COMMENT 'One conversation thread, every platform; id = [platform, conversation_key]. The device is not part of the id (Matt 2026-12-02, Q12)' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE conversation_key ON thread TYPE string COMMENT "The thread key SBV computes; the second part of the id ['sms', conversation_key]" PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE counterpart_label ON thread TYPE none | string COMMENT 'fn::sbr_label(counterparts)' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE counterparts ON thread TYPE array<record<person | identifier>> DEFAULT [] PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE counterparts.* ON thread TYPE record<person | identifier> PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE device ON thread TYPE none | record<device> COMMENT 'Set when normalize knows the device; never required' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE is_group ON thread TYPE bool PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE participants_raw ON thread TYPE array<string> DEFAULT [] COMMENT 'Addresses as SyncTech wrote them, for display' PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE participants_raw.* ON thread TYPE string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE platform ON thread TYPE string PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE raw_run ON thread TYPE none | record<run> COMMENT 'The raw copy run this thread was last built from' PERMISSIONS FULL;
 DEFINE INDEX OVERWRITE thread_counterparts ON thread FIELDS counterparts.*;

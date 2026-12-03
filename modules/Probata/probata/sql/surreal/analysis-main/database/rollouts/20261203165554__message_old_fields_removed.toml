@@ -1,0 +1,258 @@
+id = "20261203165554__message_old_fields_removed"
+name = "message_old_fields_removed"
+source_schema_hash = "afdd6a311c42e65df037f347c23d97c92f3145f21b58ca50eeff0076b641ad1f"
+target_schema_hash = "a7520e7061924ed03abbdfef95a7094be107285b6f47337c9535d5623aa8f3f7"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "a316ad2f85cc6c34778e44074ec08e05d538854cd3472679facd2532fa47258b"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "69f9a8d972ef986abe2fc205050068181d08cdb0c7f417f5f3d49ce36937f907"
+
+[[steps.files]]
+path = "schema/tables/thread.surql"
+hash = "7d25dec309e9837479cbdd792d272224814325d7991f636390786dc6327b6f14"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "device"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::normalize_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
+
+[[steps.entities]]
+kind = "table"
+name = "message"
+
+[[steps.entities]]
+kind = "table"
+name = "thread"
+
+[[steps]]
+id = "remove_legacy_entities"
+phase = "complete"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "box"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "copies"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "counterpart"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "counterpart_label"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "discovered_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "holder"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "mms_records"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "occurred_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "occurred_native"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "projection_run"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "raw_run"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "recipient_name"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "recipient_person"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "recipient_person.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sender_name"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sender_person"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sent_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sent_native"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sms_records"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "tz_offset_min"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "tz_source"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "counterpart_label"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "participants_raw"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "participants_raw.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "raw_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::sbr_box"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_counterpart_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_device_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_direction"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_discovered"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_dup"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_holder_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_kind"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_raw_run"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_recipient_person"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_recipients"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_sender_person"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_sender_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_sent_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_thread_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_time"

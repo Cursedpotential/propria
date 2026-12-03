@@ -1,0 +1,14 @@
+DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message, every platform (Matt 2026-12-03: normalizing makes them match, they come together); id = [kind, content_hash] from the raw row. Platform-specific fields stay on the raw row, reached through raw. Names are read from the person record. Written by normalize from raw; rebuildable' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE attachments ON message TYPE array<record<source_file>> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE attachments.* ON message TYPE record<source_file> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE body ON message TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE device ON message TYPE none | record<device> COMMENT 'Whose phone or account the row came from; set when normalize knows it, never required' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE direction ON message TYPE 'sent' | 'received' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE kind ON message TYPE 'sms' | 'mms' | 'chat' | 'email' | 'other' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE platform ON message TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE raw ON message TYPE none | record COMMENT 'The raw row this message was built from, run_<id>:<index>' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recipients ON message TYPE array<record<person | identifier>> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recipients.* ON message TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE sender ON message TYPE record<person | identifier> COMMENT 'Who sent it: the person by id when the identity table knows the number, else the number itself. The device owner on every sent message' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE thread ON message TYPE record<thread> REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE message_body ON message FIELDS body FULLTEXT ANALYZER case_text BM25(1.2,0.75);

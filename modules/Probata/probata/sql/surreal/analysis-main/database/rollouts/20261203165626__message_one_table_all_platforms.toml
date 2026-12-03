@@ -1,0 +1,85 @@
+id = "20261203165626__message_one_table_all_platforms"
+name = "message_one_table_all_platforms"
+source_schema_hash = "a7520e7061924ed03abbdfef95a7094be107285b6f47337c9535d5623aa8f3f7"
+target_schema_hash = "af873ddb96596627a48d0a433337adbbfd4af8c26e985d7955b48bc629285523"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "e8e1e0919ee634459cc6b29f5283a65f93a8539fec0a91eec132996e444b0d82"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments.*.bytes"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments.*.mime"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments.*.path"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments.*.sha256"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "date"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "date_raw"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "date_sent"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "delivery"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_sender_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_thread_time"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "attachments.*"

@@ -1,0 +1,24 @@
+id = "20261203165715__mms_date_sent_seconds"
+name = "mms_date_sent_seconds"
+source_schema_hash = "af873ddb96596627a48d0a433337adbbfd4af8c26e985d7955b48bc629285523"
+target_schema_hash = "022471efe0f55a29eae06f254e9ae5ff461462d232fac955786bbacc7e092c36"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "06fe1004aa8ec37f7224e2916b03a2b54d68015137f51edbe7a3dbf9e8f7f18e"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
