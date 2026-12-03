@@ -512,6 +512,9 @@ func ensureCustodyColumns(db *sql.DB) error {
 		{"derived_hash", "derived_hash TEXT"},
 		{"derived_mime_type", "derived_mime_type TEXT"},
 		{"derived_byte_count", "derived_byte_count INTEGER NOT NULL DEFAULT 0"},
+		// A referenced payload (SMS cache): where its base64 sits in the source file, and how many bytes it spans.
+		{"source_offset", "source_offset INTEGER"},
+		{"encoded_byte_count", "encoded_byte_count INTEGER NOT NULL DEFAULT 0"},
 	} {
 		has, err := columnExists(db, "import_attachments", col.name)
 		if err != nil {

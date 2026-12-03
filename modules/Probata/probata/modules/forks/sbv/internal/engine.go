@@ -95,6 +95,10 @@ type ImportOptions struct {
 	// UpdateGlobalProgress mirrors counters into the legacy global upload
 	// progress singleton so the pre-existing /api/progress contract keeps working.
 	UpdateGlobalProgress bool
+	// ReferenceAttachmentPayloads leaves every inline MMS payload in the source file: nothing is decoded or written,
+	// record hashes are unchanged, and each import_attachments row carries source_offset and encoded_byte_count
+	// instead of a stored file (the SMS cache, Matt 2026-12-02 21:21).
+	ReferenceAttachmentPayloads bool
 }
 
 // engineSink is the ImportSink implementation backing one run.
@@ -117,7 +121,12 @@ type engineSink struct {
 	insertRecord    *sql.Stmt
 	insertRejection *sql.Stmt
 	artifactDir     string
+	// referencePayloads leaves MMS payloads in the source file (ImportOptions.ReferenceAttachmentPayloads).
+	referencePayloads bool
 }
+
+// ReferenceAttachmentPayloads makes the engine a PayloadReferencer when the run asked for it.
+func (s *engineSink) ReferenceAttachmentPayloads() bool { return s.referencePayloads }
 
 func (s *engineSink) ImportID() int64 { return s.importID }
 
@@ -313,6 +322,15 @@ func (s *engineSink) Record(rec *SourceRecord) error {
 }
 
 func (s *engineSink) insertAttachment(recordSeq int, h2 string, attachment AttachmentArtifact) error {
+	if attachment.ConversionStatus == AttachmentPayloadReferenced {
+		_, err := s.userDB.Exec(`INSERT INTO import_attachments
+			(import_id, record_seq, record_hash, original_name, mime_type, stored_path, conversion_status,
+			 source_offset, encoded_byte_count)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)`,
+			s.importID, recordSeq, h2, attachment.OriginalName, attachment.MIME, attachment.ConversionStatus,
+			attachment.SourceOffset, attachment.EncodedByteCount)
+		return err
+	}
 	root, err := s.ArtifactDir()
 	if err != nil {
 		return err
@@ -501,6 +519,7 @@ func RunImport(userDB *sql.DB, r io.Reader, opts ImportOptions) (*ImportSummary,
 		format:       imp.Format(),
 		kindHashed:   make(map[string]int),
 		updateGlobal: opts.UpdateGlobalProgress,
+		referencePayloads: opts.ReferenceAttachmentPayloads,
 	}
 	if opts.ArtifactRoot != "" {
 		sink.artifactDir = filepath.Join(opts.ArtifactRoot, fmt.Sprintf("import-%d", importID))

@@ -123,10 +123,18 @@ type AttachmentArtifact struct {
 	// EncodedByteCount is the inline base64 payload's length in the source. It is set only when the sink discards
 	// payloads (PayloadDiscarder); ByteCount, DecodedHash and StoredPath are then empty.
 	EncodedByteCount int64
+	// SourceOffset is the absolute byte offset in the source file of the payload's first base64 character. It is set
+	// only when the sink references payloads (PayloadReferencer): the payload is then the EncodedByteCount bytes at
+	// SourceOffset of the exact file object the import read, decoded with standard base64.
+	SourceOffset int64
 }
 
 // AttachmentPayloadNotRead is the ConversionStatus of an attachment whose payload a PayloadDiscarder sink skipped.
 const AttachmentPayloadNotRead = "payload_not_read"
+
+// AttachmentPayloadReferenced is the ConversionStatus of an attachment whose payload a PayloadReferencer sink left in
+// the source file: SourceOffset and EncodedByteCount locate it there.
+const AttachmentPayloadReferenced = "payload_referenced"
 
 // PayloadDiscarder is an optional ImportSink capability. When DiscardAttachmentPayloads returns true the SMS Backup
 // & Restore importer counts each inline MMS payload's encoded bytes and discards them: nothing is decoded, hashed or
@@ -141,6 +149,20 @@ type PayloadDiscarder interface {
 func discardsPayloads(sink ImportSink) bool {
 	discarder, ok := sink.(PayloadDiscarder)
 	return ok && discarder.DiscardAttachmentPayloads()
+}
+
+// PayloadReferencer is an optional ImportSink capability for the SMS cache (Matt 2026-12-02 21:21, "Skip decoding
+// pictures"). When ReferenceAttachmentPayloads returns true the SMS Backup & Restore importer takes the
+// payload-discarding path (nothing decoded, written or spooled) but still hashes every raw byte, so each record keeps
+// the same H2 as a full import, and records each inline payload's SourceOffset and EncodedByteCount so it can be
+// decoded later from the source file. Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-21).
+type PayloadReferencer interface {
+	ReferenceAttachmentPayloads() bool
+}
+
+func referencesPayloads(sink ImportSink) bool {
+	referencer, ok := sink.(PayloadReferencer)
+	return ok && referencer.ReferenceAttachmentPayloads()
 }
 
 // AttachmentReference is a source-declared pointer to a companion object.
