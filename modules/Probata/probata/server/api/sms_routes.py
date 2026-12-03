@@ -262,7 +262,7 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.get("/v1/sms/runs/{run_id}/messages", tags=["sms"], summary="The run's raw rows")
     async def run_messages(run_id: str, cursor: int = Query(default=0, ge=0), limit: int = Query(default=200, ge=1, le=1000)) -> Any:
-        """SBV's own message fields as stored, in index order; idx is the row's index. next_cursor is null on the last page."""
+        """The raw rows in index order: each XML element's attributes as written, plus addrs, parts and attachments. next_cursor is null on the last page."""
         rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {_run_id(run_id)} "
                            f"WHERE record::id(id) > {cursor} ORDER BY idx LIMIT {limit};"))[0]
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}

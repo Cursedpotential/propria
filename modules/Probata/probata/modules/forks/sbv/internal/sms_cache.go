@@ -304,7 +304,8 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 	started := time.Now().UTC()
 	counts := map[string]int{}
 	tstats := map[string]*threadStats{}
-	runErr := publishCachedThreads(db, w, opts, open, counts, tstats)
+	var backup interface{}
+	runErr := publishCachedThreads(db, w, opts, open, counts, tstats, &backup)
 	finished := time.Now().UTC()
 
 	var claimed *int
@@ -333,6 +334,8 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 			"attachments": ts.attachments, "participants": parts}
 	}
 	run["threads"] = threadCounts
+	// The backup file's root element and header comment as written; one copy on the run, not on every row.
+	run["backup"] = backup
 	run["tables"] = []string{opts.RunID}
 	run["attachment_count"] = counts["attachments"]
 	delete(counts, "attachments")
@@ -360,12 +363,60 @@ type cachedPicture struct {
 	key    string
 }
 
-// cachedMessage is one message of a run being assembled from its cache rows: the SBV messages row with its
-// import_records row folded in as `record`, and its attachments and attachment references as arrays.
+// cachedMessage is one message of a run being assembled from its cache rows: the raw row (the element's own
+// attributes as written, plus addrs and parts) and its attachments and attachment references as arrays.
 type cachedMessage struct {
 	thread   string
 	row      map[string]interface{}
 	pictures []cachedPicture
+}
+
+// rawRowOwnFields are the raw row's fields that are not XML attributes of the element. An element attribute with
+// one of these names would be overwritten, so publishing stops instead.
+var rawRowOwnFields = map[string]bool{"id": true, "thread_key": true, "element": true, "addrs": true, "parts": true,
+	"content_hash": true, "source": true, "attachments": true, "attachment_references": true}
+
+// attributeList returns the as-written attribute maps of a record's child elements (addr or part).
+func attributeList(v interface{}) []interface{} {
+	out := []interface{}{}
+	items, _ := v.([]interface{})
+	for _, item := range items {
+		if m, ok := item.(map[string]interface{}); ok {
+			if attrs, ok := m["Attributes"].(map[string]interface{}); ok {
+				out = append(out, attrs)
+			}
+		}
+	}
+	return out
+}
+
+// fillRawRow sets one message's raw row from its import record (Matt 2026-12-03 12:22: the fields SBV parsed from
+// the XML, each as its own column exactly as written, attributes, addresses and parts, with no reduced copy and no
+// filler values). Inputs: the row being built and the cached import_records row. Effects: every attribute of the
+// <sms>/<mms> element becomes a field under its own name with its value as written; an <mms> also gets addrs and
+// parts (each child's attributes as written; a part's data is empty because the payload is the attachment file);
+// source holds where the element sits in the file and its hashes. Returns the backup header of the record.
+func fillRawRow(row, rec map[string]interface{}) (interface{}, error) {
+	md, _ := rec["metadata"].(map[string]interface{})
+	attrs, _ := md["Attributes"].(map[string]interface{})
+	if len(attrs) == 0 {
+		return nil, fmt.Errorf("record %v has no parsed attributes", rec["source_pos"])
+	}
+	for k, v := range attrs {
+		if rawRowOwnFields[k] {
+			return nil, fmt.Errorf("record %v has an attribute named %q, which the raw row uses itself", rec["source_pos"], k)
+		}
+		row[k] = v
+	}
+	_, hasAddrs := md["Addrs"]
+	_, hasParts := md["Parts"]
+	if hasAddrs || hasParts {
+		row["addrs"] = attributeList(md["Addrs"])
+		row["parts"] = attributeList(md["Parts"])
+	}
+	row["source"] = map[string]interface{}{"seq": rec["seq"], "pos": rec["source_pos"], "record_hash": rec["record_hash"],
+		"record_hash_canon": rec["record_hash_canon"], "raw_size": rec["raw_size"]}
+	return md["BackupRoot"], nil
 }
 
 // PutBucketFile writes one small file into a cell's bucket (the package's .PACK index files).
@@ -388,13 +439,14 @@ func PutBucketFile(t SurrealTarget, bucket, key string, data []byte) error {
 }
 
 // publishCachedThreads writes the selected threads into the run's ONE raw table (Matt 2026-12-03 01:37: "Raw table.
-// Whole fucking export. All of the selected threads."): one row per message, id = its index in the run, holding SBV's
-// messages row, its import_records row as `record`, and `attachments` / `attachment_references` arrays. Messages
+// Whole fucking export. All of the selected threads."): one row per message, id = its index in the run, holding the
+// element's own attributes as written (fillRawRow), element (sms or mms), thread_key, content_hash, and
+// `attachments` / `attachment_references` arrays. Messages
 // without pictures are written first; pictures come last (each decoded from its source range into
 // <package>/attachments/<thread>/), and a message with pictures is written once its files are in the bucket. Then the
 // package's .PACK/selected.json and .PACK/attachments.json are written.
 func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, open RangeOpener,
-	counts map[string]int, tstats map[string]*threadStats) error {
+	counts map[string]int, tstats map[string]*threadStats, backup *interface{}) error {
 	if len(opts.Threads) == 0 {
 		return errors.New("no threads selected")
 	}
@@ -440,21 +492,27 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		}
 		switch kind {
 		case "messages":
-			for k, v := range row {
-				m.row[k] = v
-			}
+			// SBV's reduced message row is read only for the counts and the record hash; it is not copied.
+			m.row["content_hash"] = row["content_hash"]
 			ts.messages++
 			if rt, _ := row["record_type"].(float64); rt == 2 {
 				ts.mms++
+				m.row["element"] = "mms"
 			} else {
 				ts.sms++
+				m.row["element"] = "sms"
 			}
 			if a, _ := row["address"].(string); a != "" {
 				ts.participants[a] = true
 			}
 		case "import_records":
-			delete(row, "legacy_row_id")
-			m.row["record"] = row
+			root, err := fillRawRow(m.row, row)
+			if err != nil {
+				return err
+			}
+			if *backup == nil {
+				*backup = root
+			}
 		case "import_attachment_references":
 			m.row["attachment_references"] = append(m.row["attachment_references"].([]interface{}), row)
 		case "import_attachments":
@@ -463,6 +521,10 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			if opts.AttachmentBucket == "" || !off.Valid {
 				m.row["attachments"] = append(m.row["attachments"].([]interface{}), row)
 				break
+			}
+			for _, unused := range []string{"conversion_status", "conversion_error", "derived_path", "derived_hash",
+				"derived_mime_type", "derived_byte_count"} {
+				delete(row, unused)
 			}
 			seq, _ := row["record_seq"].(float64)
 			file := unsafeName.ReplaceAllString(filepath.Base(name.String), "_")
@@ -514,7 +576,6 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			}
 			// Decoded now, so the entry reads as a full import's would: bytes, hash, not converted.
 			p.entry["byte_count"], p.entry["decoded_hash"], p.entry["stored_path"] = size, sum, p.key
-			p.entry["conversion_status"] = "not_attempted"
 			p.entry["bucket_file"] = opts.AttachmentBucket + ":/" + p.key
 			m.row["attachments"] = append(m.row["attachments"].([]interface{}), p.entry)
 			index = append(index, map[string]interface{}{"thread_key": m.thread, "message": m.row["id"],
