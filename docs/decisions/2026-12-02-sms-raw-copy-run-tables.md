@@ -34,3 +34,24 @@ Settled flow:
 Surreal still receives only selected threads.
 
 Status: ruling only. The copy code is not changed yet (Codex has it open).
+
+## Import upstream unchanged; attachments extracted last for selected threads (2026-12-02 19:07-19:14 EST)
+Matt, 2026-12-02 EST, confirmed at 19:14. Refines the settled flow above.
+
+His words, verbatim, in order:
+- 19:07 "Why are we saving attachments that we don't save threads to?"
+- 19:07 "Why not just have Duck DB read the globs for the selected threads out of fucking SQL light."
+- 19:08 "Or just wait for the extraction step until after we decide on the threads."
+- 19:08 "The MMS attached. Don't have to come at the beginning, they can come at the end."
+- 19:11 "The even cooler way to do it? Would be if we could modify the code to just not extract the MMS attachments. But we'll deal with that later But we'll deal with that later. keep your way"
+- 19:14 (quoting Claude's comparison back) "Upstream's way uses code that already exists and is tested on multi-GB backups, and the cost is disk on the worker, around 800 MB per backup. this is the way then"
+
+Ruling:
+- Import is upstream SBV's import unchanged: the whole backup goes into SQLite once, with media stored as BLOBs the way upstream stores them. No fork change to skip or reference attachment bytes.
+- The SQLite file stays on the worker as the cache for the next thread. It is about the size of the backup.
+- Attachments are extracted last, and only for the threads Matt selected. DuckDB attaches the SQLite file read-only, reads the selected threads' rows and blobs, and the files go to `<package folder>/attachments/<thread>/<file>` in the cell.
+- Deferred ("later", Matt's word): a references-only cache, with attachment references in SQLite and bytes decoded only on selection. Codex proposed it at 19:13.
+
+Tested on the workstation: DuckDB 1.5.5 attached a SQLite file with `ATTACH ... (TYPE sqlite, READ_ONLY)`, selected rows by address, and wrote a blob to a file with `COPY (SELECT media_data ...) TO ... (FORMAT BLOB)`, with the byte count matching. Not tested: writing straight to B2, and DuckDB 2.0 on the duckdb-elt service.
+
+Status: ruling only. The deployed worker (commit 4953711fa) still decodes every MMS attachment while reading (`sms_xml_importer.go` unchanged). The copy code change is Codex's to make.
