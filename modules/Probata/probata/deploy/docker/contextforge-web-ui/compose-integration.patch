@@ -1,0 +1,29 @@
+--- a/modules/Probata/probata/deploy/contextforge.yaml
++++ b/modules/Probata/probata/deploy/contextforge.yaml
+@@ -688,7 +688,11 @@
+       - probata
+ 
+   web_ui:
+-    image: ${WEB_UI_IMAGE:-ghcr.io/contextforge-org/contextforge-web-ui:0.3.2@sha256:1710facdd8394c26dda1e726d3d4898e178c0ae8305ed3623233718139ad31b1}
++    image: local/propria-contextforge-web-ui:0.3.2-oidc
++    pull_policy: build
++    build:
++      context: ./deploy/docker/contextforge-web-ui
++      dockerfile: Dockerfile
+     restart: unless-stopped
+     ports:
+       - "${BIND_IP:-127.0.0.1}:${WEB_UI_PORT:-3001}:${WEB_UI_PORT:-3001}"
+@@ -700,6 +704,13 @@
+       # With COOKIE_SECURE=true the image refuses to start without the public origin (origin check behind Traefik).
+       PUBLIC_ORIGIN: ${WEB_UI_PUBLIC_ORIGIN:-https://contextforge-ui.int.mitechconsult.com}
+       REDIS_URL: ${WEB_UI_REDIS_URL:-redis://web_ui_redis:6379/0}
++      SSO_ENABLED: ${WEB_UI_SSO_ENABLED:-false}
++      SSO_OIDC_ISSUER: ${WEB_UI_SSO_OIDC_ISSUER:-}
++      SSO_OIDC_CLIENT_ID: ${WEB_UI_SSO_OIDC_CLIENT_ID:-}
++      SSO_OIDC_CLIENT_SECRET: ${WEB_UI_SSO_OIDC_CLIENT_SECRET:-}
++      SSO_OIDC_PROVIDER_NAME: ${WEB_UI_SSO_OIDC_PROVIDER_NAME:-}
++      SSO_OIDC_SCOPES: ${WEB_UI_SSO_OIDC_SCOPES:-}
++      SSO_OIDC_RESOURCE: ${WEB_UI_SSO_OIDC_RESOURCE:-}
+     depends_on:
+       contextforge:
+         condition: service_healthy

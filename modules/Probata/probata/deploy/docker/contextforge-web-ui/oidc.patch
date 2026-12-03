@@ -1,0 +1,1115 @@
+diff --git a/server/src/config.ts b/server/src/config.ts
+index 9745dad..2b0306f 100644
+--- a/server/src/config.ts
++++ b/server/src/config.ts
+@@ -21,6 +21,7 @@ function optionalUnset(name: string): string | undefined {
+ const HTTP_TOKEN_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+ 
+ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
++const ssoOidcIssuer = optionalUnset("SSO_OIDC_ISSUER");
+ 
+ // Rejects file:/javascript:/data:/etc, and (for the browser-facing URL)
+ // plain http: outside loopback -- an intercepted redirect there could leak
+@@ -78,21 +79,30 @@ export const config = {
+   // (e.g. a popup blocked before it navigates), not the OAuth flow itself.
+   oauthAuthorizeNonceTtlSeconds: Number(optional("OAUTH_AUTHORIZE_NONCE_TTL_SECONDS", "120")),
+ 
+-  // BFF's own OIDC (PKCE) client of Keycloak — independent of ContextForge's
++  // BFF's own OIDC (PKCE) client — independent of ContextForge's
+   // own /auth/sso/* flow, which isn't usable cross-origin from this SPA.
+   ssoEnabled: optional("SSO_ENABLED", "false") === "true",
++  ssoOidcIssuer,
++  ssoClientId: optionalUnset(ssoOidcIssuer ? "SSO_OIDC_CLIENT_ID" : "SSO_KEYCLOAK_CLIENT_ID"),
++  ssoClientSecret: optionalUnset(
++    ssoOidcIssuer ? "SSO_OIDC_CLIENT_SECRET" : "SSO_KEYCLOAK_CLIENT_SECRET",
++  ), // pragma: allowlist secret
++  ssoScopes:
++    optionalUnset(ssoOidcIssuer ? "SSO_OIDC_SCOPES" : "SSO_KEYCLOAK_SCOPES") ??
++    "openid profile email",
++  ssoProviderName: ssoOidcIssuer
++    ? (optionalUnset("SSO_OIDC_PROVIDER_NAME") ?? "OpenID Connect")
++    : "Keycloak",
++  ssoResource: ssoOidcIssuer ? optionalUnset("SSO_OIDC_RESOURCE") : undefined,
+   // Server-to-server base (discovery/token/JWKS calls never leave the BFF).
+   ssoKeycloakBaseUrl: optionalUnset("SSO_KEYCLOAK_BASE_URL"),
+   // Browser-facing base, if it differs from the internal one above.
+   ssoKeycloakPublicBaseUrl: optionalUnset("SSO_KEYCLOAK_PUBLIC_BASE_URL"),
+   ssoKeycloakRealm: optionalUnset("SSO_KEYCLOAK_REALM"),
+-  ssoKeycloakClientId: optionalUnset("SSO_KEYCLOAK_CLIENT_ID"),
+-  ssoKeycloakClientSecret: optionalUnset("SSO_KEYCLOAK_CLIENT_SECRET"), // pragma: allowlist secret
+-  ssoKeycloakScopes: optionalUnset("SSO_KEYCLOAK_SCOPES") ?? "openid profile email",
+   // TTL for the one-time PKCE verifier/state/nonce minted by the login route
+   // and consumed by the callback route — same pattern as the nonce above.
+   ssoLoginStateTtlSeconds: Number(optional("SSO_LOGIN_STATE_TTL_SECONDS", "300")),
+-  // Refresh an SSO session's Keycloak tokens this many seconds before
++  // Refresh an SSO session's tokens this many seconds before
+   // tokenExpiresAt, not exactly at it.
+   ssoTokenRefreshLeewaySeconds: Number(optional("SSO_TOKEN_REFRESH_LEEWAY_SECONDS", "30")),
+ 
+@@ -213,12 +223,18 @@ if (
+ 
+ // Fail fast at boot, not at the first /auth/sso/login request.
+ if (config.ssoEnabled) {
+-  const missingSsoVars = [
+-    ["SSO_KEYCLOAK_BASE_URL", config.ssoKeycloakBaseUrl],
+-    ["SSO_KEYCLOAK_REALM", config.ssoKeycloakRealm],
+-    ["SSO_KEYCLOAK_CLIENT_ID", config.ssoKeycloakClientId],
+-    ["SSO_KEYCLOAK_CLIENT_SECRET", config.ssoKeycloakClientSecret],
+-  ]
++  const requiredSsoVars = config.ssoOidcIssuer
++    ? [
++        ["SSO_OIDC_CLIENT_ID", config.ssoClientId],
++        ["SSO_OIDC_CLIENT_SECRET", config.ssoClientSecret],
++      ]
++    : [
++        ["SSO_KEYCLOAK_BASE_URL", config.ssoKeycloakBaseUrl],
++        ["SSO_KEYCLOAK_REALM", config.ssoKeycloakRealm],
++        ["SSO_KEYCLOAK_CLIENT_ID", config.ssoClientId],
++        ["SSO_KEYCLOAK_CLIENT_SECRET", config.ssoClientSecret],
++      ];
++  const missingSsoVars = requiredSsoVars
+     .filter(([, value]) => !value)
+     .map(([name]) => name);
+ 
+@@ -226,15 +242,35 @@ if (config.ssoEnabled) {
+     throw new Error(`SSO_ENABLED=true requires ${missingSsoVars.join(", ")} to be set`);
+   }
+ 
+-  // Catch a malformed or unsafe URL at boot instead of at the first
+-  // /auth/sso/login request's discovery fetch. Only the browser-facing
+-  // (public) URL must be https: -- the internal one is server-to-server and
+-  // may legitimately be plain http: on a private/Docker network.
+-  if (config.ssoKeycloakBaseUrl) {
+-    validateKeycloakUrl("SSO_KEYCLOAK_BASE_URL", config.ssoKeycloakBaseUrl, false);
+-  }
+-  if (config.ssoKeycloakPublicBaseUrl) {
+-    validateKeycloakUrl("SSO_KEYCLOAK_PUBLIC_BASE_URL", config.ssoKeycloakPublicBaseUrl, true);
++  if (config.ssoOidcIssuer) {
++    const issuer = URL.parse(config.ssoOidcIssuer);
++    if (
++      issuer?.protocol !== "https:" ||
++      issuer.username ||
++      issuer.password ||
++      /[?#]/.test(config.ssoOidcIssuer)
++    ) {
++      throw new Error(
++        "SSO_OIDC_ISSUER must be an HTTPS issuer URL without credentials, a query, or a fragment",
++      );
++    }
++    if (!config.ssoScopes.split(/\s+/).includes("openid")) {
++      throw new Error("SSO_OIDC_SCOPES must include openid");
++    }
++    if (
++      config.ssoResource &&
++      (!URL.canParse(config.ssoResource) || config.ssoResource.includes("#"))
++    ) {
++      throw new Error("SSO_OIDC_RESOURCE must be an absolute URI without a fragment");
++    }
++  } else {
++    // The legacy server-to-server URL may use HTTP on a private network.
++    if (config.ssoKeycloakBaseUrl) {
++      validateKeycloakUrl("SSO_KEYCLOAK_BASE_URL", config.ssoKeycloakBaseUrl, false);
++    }
++    if (config.ssoKeycloakPublicBaseUrl) {
++      validateKeycloakUrl("SSO_KEYCLOAK_PUBLIC_BASE_URL", config.ssoKeycloakPublicBaseUrl, true);
++    }
+   }
+ }
+ 
+diff --git a/server/src/lib/oidc-discovery.ts b/server/src/lib/oidc-discovery.ts
+index 96fa80e..7d61981 100644
+--- a/server/src/lib/oidc-discovery.ts
++++ b/server/src/lib/oidc-discovery.ts
+@@ -2,14 +2,13 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// Fetches and caches Keycloak's OIDC discovery document
++// Fetches and caches the provider's OIDC discovery document
+ // (.well-known/openid-configuration), so the login/callback routes never
+-// hardcode Keycloak's endpoint URLs.
++// hardcode the provider's endpoint URLs.
+ 
+ import { config } from "../config.js";
+ 
+-// Keycloak's own endpoints don't change at runtime; re-fetching on every
+-// login would just be a wasted round trip.
++// Cache metadata to avoid an extra provider request on each login.
+ const DISCOVERY_CACHE_TTL_MS = 60 * 60 * 1000; // 1h
+ 
+ // A hung discovery fetch must not hold /auth/sso/login open indefinitely --
+@@ -18,15 +17,15 @@ const DISCOVERY_FETCH_TIMEOUT_MS = 5000;
+ 
+ export interface OidcDiscoveryDocument {
+   issuer: string;
+-  // Browser-redirect target -- rewritten to ssoKeycloakPublicBaseUrl when configured.
++  // Browser-redirect target. The legacy Keycloak path may rewrite its origin.
+   authorizationEndpoint: string;
+-  // Server-to-server only -- rewritten to ssoKeycloakBaseUrl. Not every
+-  // OIDC provider advertises this.
++  // Optional RP-initiated logout endpoint.
+   endSessionEndpoint?: string;
+-  // Server-to-server only -- rewritten to ssoKeycloakBaseUrl, never trusted
+-  // as-discovered (Keycloak reports one hostname for every endpoint).
++  // Server-to-server endpoints. The legacy Keycloak path rewrites their origin.
+   tokenEndpoint: string;
+   jwksUri: string;
++  // Required for generic discovery. The legacy Keycloak flow uses RS256.
++  idTokenSigningAlgs?: string[];
+ }
+ 
+ export class OidcDiscoveryError extends Error {
+@@ -38,7 +37,7 @@ export class OidcDiscoveryError extends Error {
+ 
+ let cached: { document: OidcDiscoveryDocument; fetchedAt: number } | undefined;
+ // De-dupes concurrent callers hitting a cold/expired cache into one fetch,
+-// instead of each firing its own request at Keycloak (thundering herd).
++// instead of each firing its own request at the provider (thundering herd).
+ let inFlight: Promise<OidcDiscoveryDocument> | undefined;
+ 
+ /**
+@@ -65,44 +64,73 @@ export async function getDiscoveryDocument(): Promise<OidcDiscoveryDocument> {
+ }
+ 
+ async function fetchDiscoveryDocument(): Promise<OidcDiscoveryDocument> {
+-  if (!config.ssoEnabled || !config.ssoKeycloakBaseUrl || !config.ssoKeycloakRealm) {
+-    throw new OidcDiscoveryError("SSO is not configured (missing Keycloak base URL or realm)");
+-  }
+-
+-  const url = `${config.ssoKeycloakBaseUrl}/realms/${encodeURIComponent(config.ssoKeycloakRealm)}/.well-known/openid-configuration`;
++  if (!config.ssoEnabled) throw new OidcDiscoveryError("SSO is not configured");
++  const configuredIssuer = config.ssoOidcIssuer;
++  // config.ts requires a base URL and realm when SSO uses the legacy mode.
++  const issuerBase = configuredIssuer
++    ? configuredIssuer.replace(/\/$/, "")
++    : `${config.ssoKeycloakBaseUrl}/realms/${encodeURIComponent(config.ssoKeycloakRealm!)}`;
++  const url = `${issuerBase}/.well-known/openid-configuration`;
+ 
+   let response: Response;
+   try {
+-    // AbortSignal.timeout() needs Node >=17.3; .nvmrc/package.json pin >=22.
+-    response = await fetch(url, { signal: AbortSignal.timeout(DISCOVERY_FETCH_TIMEOUT_MS) });
++    response = await fetch(url, {
++      signal: AbortSignal.timeout(DISCOVERY_FETCH_TIMEOUT_MS),
++      redirect: configuredIssuer ? "error" : undefined,
++    });
+   } catch (err) {
+-    throw new OidcDiscoveryError(`Keycloak discovery request failed: ${url}`, { cause: err });
++    throw new OidcDiscoveryError(`OIDC discovery request failed: ${url}`, { cause: err });
+   }
+ 
+   if (!response.ok) {
+-    throw new OidcDiscoveryError(`Keycloak discovery returned ${response.status} for ${url}`);
++    throw new OidcDiscoveryError(`OIDC discovery returned ${response.status} for ${url}`);
+   }
+ 
+-  let body: Record<string, unknown>;
++  let json: unknown;
+   try {
+-    body = (await response.json()) as Record<string, unknown>;
++    json = await response.json();
+   } catch (err) {
+-    throw new OidcDiscoveryError(`Keycloak discovery returned a non-JSON body: ${url}`, {
++    throw new OidcDiscoveryError(`OIDC discovery returned a non-JSON body: ${url}`, {
+       cause: err,
+     });
+   }
++  if (json === null || typeof json !== "object" || Array.isArray(json)) {
++    throw new OidcDiscoveryError(`OIDC discovery returned a non-object JSON body: ${url}`);
++  }
++  const body = json as Record<string, unknown>;
+ 
+-  // Keycloak's issuer reflects its own configured hostname, not the address
+-  // the BFF dials to reach it -- the two commonly differ (KC_HOSTNAME, a
+-  // reverse proxy). mcp-context-forge's own sso_service.py treats the
+-  // discovered issuer as authoritative rather than cross-checking it against
+-  // config, and this file follows that same trust model.
+   const issuer = requireStringField(body, "issuer", url);
+   const authorizationEndpoint = requireStringField(body, "authorization_endpoint", url);
+   const tokenEndpoint = requireStringField(body, "token_endpoint", url);
+   const jwksUri = requireStringField(body, "jwks_uri", url);
+   const endSessionEndpoint = optionalStringField(body, "end_session_endpoint");
+ 
++  if (configuredIssuer) {
++    if (issuer !== configuredIssuer) {
++      throw new OidcDiscoveryError("OIDC discovery issuer does not match SSO_OIDC_ISSUER");
++    }
++    const advertisedAlgorithms = body.id_token_signing_alg_values_supported;
++    const idTokenSigningAlgs = Array.isArray(advertisedAlgorithms)
++      ? advertisedAlgorithms.filter((alg): alg is string => alg === "RS256" || alg === "ES384")
++      : [];
++    if (idTokenSigningAlgs.length === 0) {
++      throw new OidcDiscoveryError(
++        "OIDC discovery does not advertise a supported ID token signing algorithm",
++      );
++    }
++    return {
++      issuer,
++      authorizationEndpoint: requireHttpsEndpoint(authorizationEndpoint, "authorization_endpoint"),
++      tokenEndpoint: requireHttpsEndpoint(tokenEndpoint, "token_endpoint"),
++      jwksUri: requireHttpsEndpoint(jwksUri, "jwks_uri"),
++      endSessionEndpoint:
++        endSessionEndpoint && requireHttpsEndpoint(endSessionEndpoint, "end_session_endpoint"),
++      idTokenSigningAlgs,
++    };
++  }
++
++  // The legacy Keycloak issuer may differ from the address the BFF dials
++  // because KC_HOSTNAME or a reverse proxy provides the browser-facing host.
+   return {
+     issuer,
+     authorizationEndpoint: rewriteBaseUrl(
+@@ -121,7 +149,7 @@ async function fetchDiscoveryDocument(): Promise<OidcDiscoveryDocument> {
+ function requireStringField(body: Record<string, unknown>, field: string, url: string): string {
+   const value = optionalStringField(body, field);
+   if (!value) {
+-    throw new OidcDiscoveryError(`Keycloak discovery document missing "${field}": ${url}`);
++    throw new OidcDiscoveryError(`OIDC discovery document missing "${field}": ${url}`);
+   }
+   return value;
+ }
+@@ -131,6 +159,19 @@ function optionalStringField(body: Record<string, unknown>, field: string): stri
+   return typeof value === "string" && value ? value : undefined;
+ }
+ 
++function requireHttpsEndpoint(endpoint: string, fieldName: string): string {
++  const parsed = URL.parse(endpoint);
++  if (
++    parsed?.protocol !== "https:" ||
++    parsed.username ||
++    parsed.password ||
++    endpoint.includes("#")
++  ) {
++    throw new OidcDiscoveryError(`OIDC discovery returned an invalid HTTPS ${fieldName}`);
++  }
++  return endpoint;
++}
++
+ // Swaps only scheme+host+port to targetBase, keeping the discovered path.
+ function rewriteBaseUrl(
+   endpoint: string,
+diff --git a/server/src/lib/sso-back-channel-logout.ts b/server/src/lib/sso-back-channel-logout.ts
+index f93d226..2b3692b 100644
+--- a/server/src/lib/sso-back-channel-logout.ts
++++ b/server/src/lib/sso-back-channel-logout.ts
+@@ -2,9 +2,8 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// Best-effort RP-Initiated Logout (OIDC) against Keycloak's
+-// end_session_endpoint, so logging out of the BFF also invalidates the
+-// Keycloak refresh_token/IdP session an SSO session's tokens came from.
++// Best-effort server-side call to the provider's OIDC end_session_endpoint.
++// A provider may require browser navigation to end its own browser session.
+ // Mirrors revoke-upstream-token.ts's "must not block the response"
+ // convention. Used by routes/auth/logout.ts.
+ 
+@@ -13,7 +12,7 @@ import type { FastifyRequest } from "fastify";
+ import { getDiscoveryDocument } from "./oidc-discovery.js";
+ 
+ // Caller (the logout response) is waiting on this -- cap how long a hung
+-// (not refused) Keycloak can hold it open.
++// (not refused) provider can hold it open.
+ const SSO_BACK_CHANNEL_LOGOUT_TIMEOUT_MS = 3000;
+ 
+ export async function backChannelLogoutSso(
+@@ -30,9 +29,7 @@ export async function backChannelLogoutSso(
+   // Not every realm/provider advertises one (see oidc-discovery.ts) -- nothing to call.
+   if (!endSessionEndpoint) return;
+ 
+-  // oidc-discovery.ts only checks this is a non-empty string, not a
+-  // well-formed URL -- a malformed value from a misconfigured provider must
+-  // not throw out of this function (see the file header).
++  // A malformed endpoint must not make local logout fail.
+   let url: URL;
+   try {
+     url = new URL(endSessionEndpoint);
+diff --git a/server/src/lib/sso-token-exchange.ts b/server/src/lib/sso-token-exchange.ts
+index 79b8313..c74c8e5 100644
+--- a/server/src/lib/sso-token-exchange.ts
++++ b/server/src/lib/sso-token-exchange.ts
+@@ -2,7 +2,7 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// Exchanges an authorization code for tokens at Keycloak's token endpoint.
++// Exchanges an authorization code for tokens at the provider's token endpoint.
+ // Used by routes/auth/sso-callback.ts.
+ 
+ import { config } from "../config.js";
+@@ -29,7 +29,7 @@ export async function exchangeSsoCode(params: {
+   redirectUri: string;
+   codeVerifier: string;
+ }): Promise<SsoTokenExchangeResult> {
+-  if (!config.ssoEnabled || !config.ssoKeycloakClientId || !config.ssoKeycloakClientSecret) {
++  if (!config.ssoEnabled || !config.ssoClientId || !config.ssoClientSecret) {
+     throw new SsoTokenExchangeError("SSO is not configured");
+   }
+ 
+@@ -37,10 +37,11 @@ export async function exchangeSsoCode(params: {
+     grant_type: "authorization_code",
+     code: params.code,
+     redirect_uri: params.redirectUri,
+-    client_id: config.ssoKeycloakClientId,
+-    client_secret: config.ssoKeycloakClientSecret, // pragma: allowlist secret
++    client_id: config.ssoClientId,
++    client_secret: config.ssoClientSecret, // pragma: allowlist secret
+     code_verifier: params.codeVerifier,
+   });
++  if (config.ssoResource) body.set("resource", config.ssoResource);
+ 
+   let response: Response;
+   try {
+@@ -53,7 +54,7 @@ export async function exchangeSsoCode(params: {
+       redirect: "error",
+     });
+   } catch (err) {
+-    throw new SsoTokenExchangeError("Keycloak token request failed", { cause: err });
++    throw new SsoTokenExchangeError("OIDC token request failed", { cause: err });
+   }
+ 
+   let json: unknown;
+@@ -61,32 +62,32 @@ export async function exchangeSsoCode(params: {
+     json = await response.json();
+   } catch (err) {
+     if (!response.ok) {
+-      throw new SsoTokenExchangeError(`Keycloak token endpoint returned ${response.status}`, {
++      throw new SsoTokenExchangeError(`OIDC token endpoint returned ${response.status}`, {
+         cause: err,
+       });
+     }
+-    throw new SsoTokenExchangeError("Keycloak token endpoint returned a non-JSON body", {
++    throw new SsoTokenExchangeError("OIDC token endpoint returned a non-JSON body", {
+       cause: err,
+     });
+   }
+ 
+   if (json === null || typeof json !== "object") {
+-    throw new SsoTokenExchangeError("Keycloak token endpoint returned a non-object JSON body");
++    throw new SsoTokenExchangeError("OIDC token endpoint returned a non-object JSON body");
+   }
+   const responseBody = json as Record<string, unknown>;
+ 
+   if (!response.ok) {
+-    // Keycloak's own RFC 6749 error code (invalid_grant, invalid_client, ...)
++    // The provider's RFC 6749 error code (invalid_grant, invalid_client, ...)
+     // -- distinguishes a stale code from a bad secret in logs, without
+     // leaking the token endpoint URL itself.
+     const errorCode = typeof responseBody.error === "string" ? responseBody.error : "unknown_error";
+     throw new SsoTokenExchangeError(
+-      `Keycloak token endpoint returned ${response.status} (${errorCode})`,
++      `OIDC token endpoint returned ${response.status} (${errorCode})`,
+     );
+   }
+ 
+   if (typeof responseBody.access_token !== "string" || !responseBody.access_token) {
+-    throw new SsoTokenExchangeError("Keycloak token response missing access_token");
++    throw new SsoTokenExchangeError("OIDC token response missing access_token");
+   }
+ 
+   return {
+diff --git a/server/src/lib/sso-token-refresh.ts b/server/src/lib/sso-token-refresh.ts
+index a25cc73..2c6e269 100644
+--- a/server/src/lib/sso-token-refresh.ts
++++ b/server/src/lib/sso-token-refresh.ts
+@@ -2,7 +2,7 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// Refreshes a Keycloak-issued access token via the refresh_token grant, so a
++// Refreshes an OIDC access token via the refresh_token grant, so a
+ // session doesn't have to re-run the full browser redirect flow just because
+ // its access token expired. Used by plugins/session.ts's sessionAuth.
+ 
+@@ -18,7 +18,7 @@ export interface SsoTokenRefreshResult {
+ }
+ 
+ export class SsoTokenRefreshError extends Error {
+-  // "rejected" = Keycloak said no (4xx, dead token). "unreachable" =
++  // "rejected" = provider said no (invalid_grant). "unreachable" =
+   // network/timeout/5xx/malformed -- the refresh token may still be fine.
+   readonly code: "rejected" | "unreachable";
+   constructor(message: string, code: "rejected" | "unreachable", options?: { cause?: unknown }) {
+@@ -32,16 +32,17 @@ export async function refreshSsoSession(params: {
+   tokenEndpoint: string;
+   refreshToken: string;
+ }): Promise<SsoTokenRefreshResult> {
+-  if (!config.ssoEnabled || !config.ssoKeycloakClientId || !config.ssoKeycloakClientSecret) {
++  if (!config.ssoEnabled || !config.ssoClientId || !config.ssoClientSecret) {
+     throw new SsoTokenRefreshError("SSO is not configured", "unreachable");
+   }
+ 
+   const body = new URLSearchParams({
+     grant_type: "refresh_token",
+     refresh_token: params.refreshToken,
+-    client_id: config.ssoKeycloakClientId,
+-    client_secret: config.ssoKeycloakClientSecret, // pragma: allowlist secret
++    client_id: config.ssoClientId,
++    client_secret: config.ssoClientSecret, // pragma: allowlist secret
+   });
++  if (config.ssoResource) body.set("resource", config.ssoResource);
+ 
+   let response: Response;
+   try {
+@@ -56,8 +57,8 @@ export async function refreshSsoSession(params: {
+     });
+   } catch (err) {
+     // Network/timeout -- not necessarily that the refresh token is bad,
+-    // distinct from the non-2xx branch below (Keycloak's own error code).
+-    throw new SsoTokenRefreshError("Keycloak token request failed", "unreachable", { cause: err });
++    // distinct from the non-2xx branch below (the provider's error code).
++    throw new SsoTokenRefreshError("OIDC token request failed", "unreachable", { cause: err });
+   }
+ 
+   let json: unknown;
+@@ -66,13 +67,13 @@ export async function refreshSsoSession(params: {
+   } catch (err) {
+     if (!response.ok) {
+       throw new SsoTokenRefreshError(
+-        `Keycloak token endpoint returned ${response.status}`,
++        `OIDC token endpoint returned ${response.status}`,
+         "unreachable",
+         { cause: err },
+       );
+     }
+     throw new SsoTokenRefreshError(
+-      "Keycloak token endpoint returned a non-JSON body",
++      "OIDC token endpoint returned a non-JSON body",
+       "unreachable",
+       { cause: err },
+     );
+@@ -80,14 +81,14 @@ export async function refreshSsoSession(params: {
+ 
+   if (json === null || typeof json !== "object") {
+     throw new SsoTokenRefreshError(
+-      "Keycloak token endpoint returned a non-object JSON body",
++      "OIDC token endpoint returned a non-object JSON body",
+       "unreachable",
+     );
+   }
+   const responseBody = json as Record<string, unknown>;
+ 
+   if (!response.ok) {
+-    // Keycloak's own RFC 6749 error code is the actual verdict on the
++    // The provider's RFC 6749 error code is the actual verdict on the
+     // token, not the HTTP status class -- a 4xx can be rate-limiting
+     // (429), a desynced client_secret (invalid_client), or a momentary
+     // temporarily_unavailable, none of which say the refresh token itself
+@@ -96,13 +97,13 @@ export async function refreshSsoSession(params: {
+     const errorCode = typeof responseBody.error === "string" ? responseBody.error : "unknown_error";
+     const code = errorCode === "invalid_grant" ? "rejected" : "unreachable";
+     throw new SsoTokenRefreshError(
+-      `Keycloak token endpoint returned ${response.status} (${errorCode})`,
++      `OIDC token endpoint returned ${response.status} (${errorCode})`,
+       code,
+     );
+   }
+ 
+   if (typeof responseBody.access_token !== "string" || !responseBody.access_token) {
+-    throw new SsoTokenRefreshError("Keycloak token response missing access_token", "unreachable");
++    throw new SsoTokenRefreshError("OIDC token response missing access_token", "unreachable");
+   }
+ 
+   return {
+diff --git a/server/src/lib/sso-user-resolution.ts b/server/src/lib/sso-user-resolution.ts
+index f934c64..2bd0be3 100644
+--- a/server/src/lib/sso-user-resolution.ts
++++ b/server/src/lib/sso-user-resolution.ts
+@@ -2,7 +2,7 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// Verifies a Keycloak ID token against the realm's published JWKS and
++// Verifies an ID token against the provider's published JWKS and
+ // decodes its claims into a SessionUser. Used by routes/auth/sso-callback.ts.
+ 
+ import { createPublicKey, verify as verifyJwtSignature } from "node:crypto";
+@@ -16,7 +16,7 @@ import type { SessionUser } from "./session-store.js";
+ // network (config.ts's own boot validation allows it) -- so unlike a normal
+ // browser TLS trust boundary, the token endpoint response can't be assumed
+ // authentic just because it arrived over "a direct server-to-server call".
+-// The signature must be checked against the realm's own published key.
++// The signature must be checked against the provider's own published key.
+ const JWKS_FETCH_TIMEOUT_MS = 5000;
+ const JWKS_CACHE_TTL_MS = 60 * 60 * 1000; // 1h, mirrors oidc-discovery.ts's own cache
+ const CLOCK_SKEW_SECONDS = 60;
+@@ -78,20 +78,23 @@ async function getJwks(jwksUri: string): Promise<Jwk[]> {
+ async function fetchJwks(jwksUri: string): Promise<Jwk[]> {
+   let response: Response;
+   try {
+-    response = await fetch(jwksUri, { signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS) });
++    response = await fetch(jwksUri, {
++      signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
++      redirect: config.ssoOidcIssuer ? "error" : undefined,
++    });
+   } catch (err) {
+-    throw new SsoIdTokenError("Keycloak JWKS request failed", { cause: err });
++    throw new SsoIdTokenError("OIDC JWKS request failed", { cause: err });
+   }
+ 
+   if (!response.ok) {
+-    throw new SsoIdTokenError(`Keycloak JWKS endpoint returned ${response.status}`);
++    throw new SsoIdTokenError(`OIDC JWKS endpoint returned ${response.status}`);
+   }
+ 
+   let body: unknown;
+   try {
+     body = await response.json();
+   } catch (err) {
+-    throw new SsoIdTokenError("Keycloak JWKS endpoint returned a non-JSON body", { cause: err });
++    throw new SsoIdTokenError("OIDC JWKS endpoint returned a non-JSON body", { cause: err });
+   }
+ 
+   if (
+@@ -99,7 +102,7 @@ async function fetchJwks(jwksUri: string): Promise<Jwk[]> {
+     typeof body !== "object" ||
+     !Array.isArray((body as { keys?: unknown }).keys)
+   ) {
+-    throw new SsoIdTokenError("Keycloak JWKS response missing keys array");
++    throw new SsoIdTokenError("OIDC JWKS response missing keys array");
+   }
+ 
+   return (body as { keys: Jwk[] }).keys;
+@@ -140,39 +143,42 @@ function splitJwt(idToken: string): JwtParts {
+   return { headerB64, payloadB64, signatureB64, header, claims };
+ }
+ 
+-// ponytail: RS256 only (Keycloak's default signing alg). Add ES256 if a
+-// realm is ever configured for it -- JWT ES256 signatures need the
+-// ieee-p1363 encoding Node's crypto.verify doesn't default to.
+-function verifyRs256(
++function verifySignature(
++  algorithm: "RS256" | "ES384",
+   headerB64: string,
+   payloadB64: string,
+   signatureB64: string,
+   jwk: Jwk,
+ ): boolean {
+-  if (jwk.kty !== "RSA") return false;
++  const rsa = algorithm === "RS256";
++  if (rsa ? jwk.kty !== "RSA" : jwk.kty !== "EC" || jwk.crv !== "P-384") return false;
+   const publicKey = createPublicKey({
+     key: jwk as unknown as webcrypto.JsonWebKey,
+     format: "jwk",
+   });
+   return verifyJwtSignature(
+-    "RSA-SHA256",
++    rsa ? "RSA-SHA256" : "SHA384",
+     Buffer.from(`${headerB64}.${payloadB64}`),
+-    publicKey,
++    // JWS encodes ECDSA signatures as fixed-width r || s, rather than DER.
++    rsa ? publicKey : { key: publicKey, dsaEncoding: "ieee-p1363" },
+     Buffer.from(signatureB64, "base64url"),
+   );
+ }
+ 
+ function validateClaims(claims: SsoIdTokenClaims, issuer: string, audience: string): void {
+   if (claims.iss !== issuer) {
+-    throw new SsoIdTokenError("ID token iss does not match Keycloak's discovered issuer");
++    throw new SsoIdTokenError("ID token iss does not match the discovered issuer");
+   }
+ 
+   const aud = claims.aud;
+   const audMatches =
+     typeof aud === "string" ? aud === audience : Array.isArray(aud) && aud.includes(audience);
+-  if (!audMatches) {
++  if (!audMatches || (config.ssoOidcIssuer && Array.isArray(aud) && aud.length !== 1)) {
+     throw new SsoIdTokenError("ID token aud does not match this client");
+   }
++  if (config.ssoOidcIssuer && claims.azp !== undefined && claims.azp !== audience) {
++    throw new SsoIdTokenError("ID token azp does not match this client");
++  }
+ 
+   const now = Math.floor(Date.now() / 1000);
+   if (typeof claims.exp !== "number" || claims.exp + CLOCK_SKEW_SECONDS < now) {
+@@ -180,41 +186,54 @@ function validateClaims(claims: SsoIdTokenClaims, issuer: string, audience: stri
+   }
+ }
+ 
+-// Verifies signature (via the realm's JWKS), iss, aud, and exp, and returns
++// Verifies signature (via the provider's JWKS), iss, aud, and exp, and returns
+ // the claims. Does NOT check `nonce` -- only the caller (the callback route)
+ // knows the value it minted for this specific login attempt.
+ export async function verifySsoIdToken(idToken: string): Promise<SsoIdTokenClaims> {
+-  if (!config.ssoEnabled || !config.ssoKeycloakClientId) {
++  if (!config.ssoEnabled || !config.ssoClientId) {
+     throw new SsoIdTokenError("SSO is not configured");
+   }
+ 
+   const { headerB64, payloadB64, signatureB64, header, claims } = splitJwt(idToken);
+ 
+-  if (header.alg !== "RS256") {
++  const algorithm = header.alg;
++  if (algorithm !== "RS256" && !(algorithm === "ES384" && config.ssoOidcIssuer)) {
+     throw new SsoIdTokenError(
+-      `ID token uses unsupported signing algorithm: ${String(header.alg ?? "none")}`,
++      `ID token uses unsupported signing algorithm: ${String(algorithm ?? "none")}`,
+     );
+   }
+ 
+-  const { issuer, jwksUri } = await getDiscoveryDocument();
++  const { issuer, jwksUri, idTokenSigningAlgs } = await getDiscoveryDocument();
++  if (idTokenSigningAlgs && !idTokenSigningAlgs.includes(algorithm)) {
++    throw new SsoIdTokenError("ID token signing algorithm was not advertised by the issuer");
++  }
+   const jwks = await getJwks(jwksUri);
+   const kid = typeof header.kid === "string" ? header.kid : undefined;
+   const jwk = kid ? jwks.find((k) => k.kid === kid) : jwks.length === 1 ? jwks[0] : undefined;
+   if (!jwk) {
+-    throw new SsoIdTokenError("ID token key id not found in Keycloak JWKS");
++    throw new SsoIdTokenError("ID token key id not found in OIDC JWKS");
++  }
++  if (
++    config.ssoOidcIssuer &&
++    ((jwk.alg !== undefined && jwk.alg !== algorithm) ||
++      (jwk.use !== undefined && jwk.use !== "sig") ||
++      (jwk.key_ops !== undefined &&
++        (!Array.isArray(jwk.key_ops) || !jwk.key_ops.includes("verify"))))
++  ) {
++    throw new SsoIdTokenError("OIDC JWKS key metadata does not allow this ID token signature");
+   }
+ 
+   let signatureValid: boolean;
+   try {
+-    signatureValid = verifyRs256(headerB64, payloadB64, signatureB64, jwk);
++    signatureValid = verifySignature(algorithm, headerB64, payloadB64, signatureB64, jwk);
+   } catch (err) {
+-    throw new SsoIdTokenError("ID token key from Keycloak JWKS is malformed", { cause: err });
++    throw new SsoIdTokenError("ID token key from OIDC JWKS is malformed", { cause: err });
+   }
+   if (!signatureValid) {
+     throw new SsoIdTokenError("ID token signature verification failed");
+   }
+ 
+-  validateClaims(claims, issuer, config.ssoKeycloakClientId);
++  validateClaims(claims, issuer, config.ssoClientId);
+ 
+   return claims;
+ }
+diff --git a/server/src/routes/auth/logout.ts b/server/src/routes/auth/logout.ts
+index 01ce95e..a32a68b 100644
+--- a/server/src/routes/auth/logout.ts
++++ b/server/src/routes/auth/logout.ts
+@@ -16,11 +16,8 @@
+ // Best-effort: an upstream failure (network blip, already-revoked token)
+ // must not block the BFF-side logout the user is waiting on.
+ //
+-// SSO sessions also get a best-effort back-channel RP-Initiated Logout
+-// against Keycloak (see lib/sso-back-channel-logout.ts) -- otherwise the
+-// Keycloak refresh_token/IdP session stays live and a later
+-// /auth/sso/login silently re-authenticates the user. No-op for
+-// password-login sessions, which never carry an idToken.
++// SSO sessions also get a best-effort call to the provider's logout endpoint
++// (see lib/sso-back-channel-logout.ts). Password sessions never carry an idToken.
+ 
+ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+ 
+diff --git a/server/src/routes/auth/session.ts b/server/src/routes/auth/session.ts
+index 7d5bc0a..51e250e 100644
+--- a/server/src/routes/auth/session.ts
++++ b/server/src/routes/auth/session.ts
+@@ -14,16 +14,12 @@ import { config } from "../../config.js";
+ import { getSession, SESSION_COOKIE_NAME } from "../../lib/session-store.js";
+ import { setNoStore } from "../../lib/no-store.js";
+ 
+-// Only provider Task 1.1's config supports today -- revisit if a second SSO
+-// provider is ever added alongside Keycloak.
+-const SSO_PROVIDER_NAME = "Keycloak";
+-
+ // Piggybacks on the session-bootstrap call every page load already makes
+ // (AuthContext), rather than a separate /auth/sso/status fetch -- avoids an
+ // extra request with no build-time coupling and no SSR.
+ function ssoFields(): { ssoEnabled: boolean; providerName?: string } {
+   return config.ssoEnabled
+-    ? { ssoEnabled: true, providerName: SSO_PROVIDER_NAME }
++    ? { ssoEnabled: true, providerName: config.ssoProviderName }
+     : { ssoEnabled: false };
+ }
+ 
+diff --git a/server/src/routes/auth/sso-callback.ts b/server/src/routes/auth/sso-callback.ts
+index 5174b31..3fe4492 100644
+--- a/server/src/routes/auth/sso-callback.ts
++++ b/server/src/routes/auth/sso-callback.ts
+@@ -2,7 +2,7 @@
+ // Copyright contributors to the MCP-CONTEXT-FORGE project
+ // SPDX-License-Identifier: Apache-2.0
+ //
+-// GET /auth/sso/callback: Keycloak's redirect target. Exchanges the
++// GET /auth/sso/callback: the OIDC provider's redirect target. Exchanges the
+ // authorization code, resolves the user from the ID token, and establishes
+ // the same cookie session password login uses. See lib/sso-login-state.ts.
+ 
+@@ -49,7 +49,7 @@ export default async function ssoCallbackRoute(fastify: FastifyInstance): Promis
+       }
+ 
+       const state = firstString(request.query.state);
+-      // Keycloak echoes `state` on both success and error redirects (RFC
++      // The provider echoes `state` on both success and error redirects (RFC
+       // 6749) -- consume it unconditionally, before branching on `error`, so
+       // an error response still burns the single-use login-state record
+       // instead of leaving it (and its bound codeVerifier/nonce/returnTo)
+@@ -59,7 +59,7 @@ export default async function ssoCallbackRoute(fastify: FastifyInstance): Promis
+       // Presence of the key at all is treated as an error, not just a clean
+       // single value -- a repeated ?error=a&error=b parses as an array, and
+       // firstString() would otherwise silently drop it, falling through as
+-      // if Keycloak hadn't reported an error at all.
++      // if the provider hadn't reported an error at all.
+       if (request.query.error !== undefined) {
+         const errorCode = firstString(request.query.error) ?? "callback_invalid";
+         return reply.redirect(loginErrorRedirect(errorCode, loginState?.returnTo));
+@@ -135,9 +135,9 @@ export default async function ssoCallbackRoute(fastify: FastifyInstance): Promis
+         );
+       }
+ 
+-      // The gateway owns the Keycloak-role -> platform_admin mapping. Ask for
++      // The gateway owns the platform_admin mapping. Ask for
+       // its view before minting the session; only the admin bit changes, so
+-      // the Keycloak display name stays. A failed lookup keeps today's
++      // the provider's display name stays. A failed lookup keeps today's
+       // non-admin fallback because permissions are enforced gateway-side.
+       try {
+         const res = await fetch(`${config.contextforgeUrl}/auth/email/me`, {
+diff --git a/server/src/routes/auth/sso-login.ts b/server/src/routes/auth/sso-login.ts
+index fdfa796..e2662fd 100644
+--- a/server/src/routes/auth/sso-login.ts
++++ b/server/src/routes/auth/sso-login.ts
+@@ -3,7 +3,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ //
+ // GET /auth/sso/login: starts the BFF's own PKCE authorization-code flow
+-// against Keycloak, redirecting the browser to its authorization endpoint.
++// against the configured OIDC provider.
+ // See lib/oidc-discovery.ts and lib/sso-login-state.ts.
+ 
+ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+@@ -71,7 +71,7 @@ export default async function ssoLoginRoute(fastify: FastifyInstance): Promise<v
+       try {
+         authorizationEndpoint = (await getDiscoveryDocument()).authorizationEndpoint;
+       } catch (err) {
+-        // err.message can leak the internal Keycloak URL -- log only, never return it.
++        // err.message can leak an internal provider URL -- log only, never return it.
+         request.log.error({ err }, "SSO discovery failed");
+         return reply.redirect(loginErrorRedirect("discovery_failed", returnTo));
+       }
+@@ -85,16 +85,20 @@ export default async function ssoLoginRoute(fastify: FastifyInstance): Promise<v
+ 
+       const authorizeUrl = new URL(authorizationEndpoint);
+       authorizeUrl.searchParams.set("response_type", "code");
+-      authorizeUrl.searchParams.set("client_id", config.ssoKeycloakClientId!);
++      authorizeUrl.searchParams.set("client_id", config.ssoClientId!);
+       authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+-      authorizeUrl.searchParams.set("scope", config.ssoKeycloakScopes);
++      authorizeUrl.searchParams.set("scope", config.ssoScopes);
+       authorizeUrl.searchParams.set("state", state);
+       authorizeUrl.searchParams.set("code_challenge", codeChallenge);
+       authorizeUrl.searchParams.set("code_challenge_method", "S256");
+       authorizeUrl.searchParams.set("nonce", nonce);
++      if (config.ssoResource) authorizeUrl.searchParams.set("resource", config.ssoResource);
++      if (config.ssoOidcIssuer && config.ssoScopes.split(/\s+/).includes("offline_access")) {
++        authorizeUrl.searchParams.set("prompt", "consent");
++      }
+ 
+       // Same attributes as session-store.ts's setSessionCookie -- lax (not
+-      // strict) so it still rides along on the top-level GET back from Keycloak.
++      // strict) so it still rides along on the top-level GET back from the provider.
+       // One cookie per browser, so concurrent logins in two tabs make the
+       // first tab's callback fail its binding check (state_invalid) once the
+       // second overwrites it -- accepted trade-off, safer than a
+diff --git a/server/test/lib/oidc-discovery.test.ts b/server/test/lib/oidc-discovery.test.ts
+index b4e22d8..49a9fee 100644
+--- a/server/test/lib/oidc-discovery.test.ts
++++ b/server/test/lib/oidc-discovery.test.ts
+@@ -34,6 +34,7 @@ afterEach(() => {
+     else process.env[key] = savedEnv[key];
+   }
+   vi.unstubAllGlobals();
++  vi.unstubAllEnvs();
+ });
+ 
+ function mockDiscoveryFetch(
+@@ -69,6 +70,53 @@ async function freshImport(): Promise<typeof import("../../src/lib/oidc-discover
+   return import("../../src/lib/oidc-discovery.js");
+ }
+ 
++describe("generic OIDC discovery", () => {
++  const issuer = "https://identity.example.com/oidc";
++  const metadata = {
++    issuer,
++    authorization_endpoint: `${issuer}/auth`,
++    token_endpoint: "https://tokens.example.com/oidc/token",
++    jwks_uri: `${issuer}/jwks`,
++    end_session_endpoint: `${issuer}/session/end`,
++    id_token_signing_alg_values_supported: ["ES384", "HS256", "none"],
++  };
++
++  beforeEach(() => {
++    vi.stubEnv("SSO_OIDC_ISSUER", issuer);
++    vi.stubEnv("SSO_OIDC_CLIENT_ID", "portal");
++    vi.stubEnv("SSO_OIDC_CLIENT_SECRET", "test-secret"); // pragma: allowlist secret
++  });
++
++  it("checks the issuer and uses the advertised HTTPS endpoints as-is", async () => {
++    const fetchMock = mockDiscoveryFetch(metadata);
++    const { getDiscoveryDocument } = await freshImport();
++
++    await expect(getDiscoveryDocument()).resolves.toEqual({
++      issuer,
++      authorizationEndpoint: metadata.authorization_endpoint,
++      tokenEndpoint: metadata.token_endpoint,
++      jwksUri: metadata.jwks_uri,
++      endSessionEndpoint: metadata.end_session_endpoint,
++      idTokenSigningAlgs: ["ES384"],
++    });
++    expect(fetchMock).toHaveBeenCalledWith(
++      `${issuer}/.well-known/openid-configuration`,
++      expect.objectContaining({ redirect: "error" }),
++    );
++  });
++
++  it.each([
++    [{ issuer: `${issuer}/` }, "issuer does not match"],
++    [{ token_endpoint: "http://tokens.example.com/token" }, "invalid HTTPS token_endpoint"],
++    [{ id_token_signing_alg_values_supported: ["HS256", "none"] }, "signing algorithm"],
++  ])("rejects unsuitable metadata %o", async (override, error) => {
++    mockDiscoveryFetch({ ...metadata, ...override });
++    const { getDiscoveryDocument } = await freshImport();
++
++    await expect(getDiscoveryDocument()).rejects.toThrow(error);
++  });
++});
++
+ describe("getDiscoveryDocument", () => {
+   it("fetches the well-known discovery URL for the configured realm", async () => {
+     const fetchMock = mockDiscoveryFetch(discoveryBody());
+diff --git a/server/test/lib/sso-token-refresh.test.ts b/server/test/lib/sso-token-refresh.test.ts
+index 9c23267..80d0417 100644
+--- a/server/test/lib/sso-token-refresh.test.ts
++++ b/server/test/lib/sso-token-refresh.test.ts
+@@ -29,6 +29,7 @@ afterEach(() => {
+     else process.env[key] = savedEnv[key];
+   }
+   vi.unstubAllGlobals();
++  vi.unstubAllEnvs();
+ });
+ 
+ async function freshImport(): Promise<typeof import("../../src/lib/sso-token-refresh.js")> {
+@@ -66,6 +67,30 @@ describe("refreshSsoSession", () => {
+     expect(body.get("refresh_token")).toBe(PARAMS.refreshToken);
+     expect(body.get("client_id")).toBe("contextforge-web-ui");
+     expect(body.get("client_secret")).toBe("dev-secret");
++    expect(body.has("resource")).toBe(false);
++  });
++
++  it("requests the same API resource when refreshing an OIDC access token", async () => {
++    const issuer = "https://identity.example.com/oidc";
++    const resource = "https://api.example.com/contextforge";
++    vi.stubEnv("SSO_OIDC_ISSUER", issuer);
++    vi.stubEnv("SSO_OIDC_CLIENT_ID", "portal");
++    vi.stubEnv("SSO_OIDC_CLIENT_SECRET", "test-secret"); // pragma: allowlist secret
++    vi.stubEnv("SSO_OIDC_RESOURCE", resource);
++
++    const fetchMock = mockTokenFetch({ access_token: "new-at" }); // pragma: allowlist secret
++    const { refreshSsoSession } = await freshImport();
++    const tokenEndpoint = `${issuer}/token`;
++    await refreshSsoSession({ ...PARAMS, tokenEndpoint });
++
++    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
++    expect(url).toBe(tokenEndpoint);
++    const body = new URLSearchParams(init.body as string);
++    expect(body.get("grant_type")).toBe("refresh_token");
++    expect(body.get("refresh_token")).toBe(PARAMS.refreshToken);
++    expect(body.get("client_id")).toBe("portal");
++    expect(body.get("client_secret")).toBe("test-secret"); // pragma: allowlist secret
++    expect(body.get("resource")).toBe(resource);
+   });
+ 
+   it("maps a successful refresh response to camelCase", async () => {
+diff --git a/server/test/sso-callback.test.ts b/server/test/sso-callback.test.ts
+index 21c40e0..09f6eca 100644
+--- a/server/test/sso-callback.test.ts
++++ b/server/test/sso-callback.test.ts
+@@ -6,7 +6,7 @@
+ // the module registry and re-imports build-app.js fresh -- same pattern as
+ // sso-login.test.ts.
+ 
+-import { generateKeyPairSync, sign as signBuffer, type KeyObject } from "node:crypto";
++import { createHash, generateKeyPairSync, sign as signBuffer, type KeyObject } from "node:crypto";
+ 
+ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+ 
+@@ -46,6 +46,7 @@ afterEach(() => {
+     else process.env[key] = savedEnv[key];
+   }
+   vi.unstubAllGlobals();
++  vi.unstubAllEnvs();
+ });
+ 
+ function enableSso(): void {
+@@ -152,7 +153,7 @@ async function freshBuildTestApp(): Promise<typeof import("./helpers/build-app.j
+ async function performLogin(
+   app: TestApp,
+   next?: string,
+-): Promise<{ state: string; nonce: string; binding: string }> {
++): Promise<{ state: string; nonce: string; binding: string; location: URL }> {
+   const url = next ? `/auth/sso/login?next=${encodeURIComponent(next)}` : "/auth/sso/login";
+   const response = await app.fastify.inject({ method: "GET", url });
+   const location = new URL(response.headers.location as string);
+@@ -161,6 +162,7 @@ async function performLogin(
+     state: location.searchParams.get("state")!,
+     nonce: location.searchParams.get("nonce")!,
+     binding,
++    location,
+   };
+ }
+ 
+@@ -169,6 +171,150 @@ function callbackUrl(params: Record<string, string>): string {
+ }
+ 
+ describe("GET /auth/sso/callback", () => {
++  const signingKey = { alg: "ES384", use: "sig", key_ops: ["verify"] };
++
++  it.each([
++    { scenario: "the configured client and signing key", accepted: true },
++    { scenario: "a different JWK algorithm", jwkMetadata: { alg: "ES256" }, accepted: false },
++    { scenario: "a JWK for encryption", jwkMetadata: { use: "enc" }, accepted: false },
++    {
++      scenario: "a JWK without verify permission",
++      jwkMetadata: { key_ops: ["sign"] },
++      accepted: false,
++    },
++    {
++      scenario: "an additional audience",
++      claimsOverride: { aud: ["oidc-portal", "other-client"] },
++      accepted: false,
++    },
++    {
++      scenario: "a different authorized party",
++      claimsOverride: { azp: "other-client" },
++      accepted: false,
++    },
++  ])("checks the Logto-style ES384 flow with $scenario", async ({
++    jwkMetadata,
++    claimsOverride,
++    accepted,
++  }) => {
++    const issuer = "https://identity.example.com/oidc";
++    const resource = "https://api.example.com/contextforge";
++    const scopes = "openid profile email offline_access";
++    vi.stubEnv("SSO_ENABLED", "true");
++    vi.stubEnv("SSO_OIDC_ISSUER", issuer);
++    vi.stubEnv("SSO_OIDC_CLIENT_ID", "oidc-portal");
++    vi.stubEnv("SSO_OIDC_CLIENT_SECRET", "test-secret"); // pragma: allowlist secret
++    vi.stubEnv("SSO_OIDC_PROVIDER_NAME", "Logto");
++    vi.stubEnv("SSO_OIDC_SCOPES", scopes);
++    vi.stubEnv("SSO_OIDC_RESOURCE", resource);
++    vi.stubGlobal(
++      "fetch",
++      vi.fn(async () =>
++        Response.json({
++          issuer,
++          authorization_endpoint: `${issuer}/auth`,
++          token_endpoint: `${issuer}/token`,
++          jwks_uri: `${issuer}/jwks`,
++          id_token_signing_alg_values_supported: ["ES384"],
++        }),
++      ),
++    );
++    const buildTestApp = await freshBuildTestApp();
++    const app = await buildTestApp();
++    try {
++      const { state, nonce, binding, location } = await performLogin(app, "/app/tools");
++      expect(location.origin + location.pathname).toBe(`${issuer}/auth`);
++      expect(location.searchParams.get("client_id")).toBe("oidc-portal");
++      expect(location.searchParams.get("scope")).toBe(scopes);
++      expect(location.searchParams.get("resource")).toBe(resource);
++      expect(location.searchParams.get("prompt")).toBe("consent");
++      expect(location.searchParams.get("code_challenge_method")).toBe("S256");
++
++      const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "secp384r1" });
++      const header = Buffer.from(JSON.stringify({ alg: "ES384", kid: "oidc-key" })).toString(
++        "base64url",
++      );
++      const claims = Buffer.from(
++        JSON.stringify({
++          iss: issuer,
++          aud: "oidc-portal",
++          exp: Math.floor(Date.now() / 1000) + 300,
++          email: "user@example.com",
++          email_verified: true,
++          nonce,
++          ...claimsOverride,
++        }),
++      ).toString("base64url");
++      const signature = signBuffer("SHA384", Buffer.from(`${header}.${claims}`), {
++        key: privateKey,
++        dsaEncoding: "ieee-p1363",
++      }).toString("base64url");
++      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
++        if (url === `${issuer}/token`) {
++          const body = new URLSearchParams(init?.body as string);
++          const challenge = createHash("sha256")
++            .update(body.get("code_verifier")!)
++            .digest("base64url");
++          expect(challenge).toBe(location.searchParams.get("code_challenge"));
++          expect(body.get("grant_type")).toBe("authorization_code");
++          expect(body.get("resource")).toBe(resource);
++          expect(body.get("client_id")).toBe("oidc-portal");
++          expect(body.get("client_secret")).toBe("test-secret"); // pragma: allowlist secret
++          expect(body.get("redirect_uri")).toBe(location.searchParams.get("redirect_uri"));
++          return Response.json({
++            access_token: "oidc-api-access-token", // pragma: allowlist secret
++            id_token: `${header}.${claims}.${signature}`, // pragma: allowlist secret
++            expires_in: 300,
++          });
++        }
++        if (url === `${issuer}/jwks`) {
++          return Response.json({
++            keys: [
++              { ...publicKey.export({ format: "jwk" }), kid: "oidc-key", ...signingKey, ...jwkMetadata },
++            ],
++          });
++        }
++        if (url === GATEWAY_PROFILE_URL) {
++          expect(init?.headers).toMatchObject({ authorization: "Bearer oidc-api-access-token" });
++          return Response.json({ is_admin: true });
++        }
++        throw new Error(`Unexpected OIDC test request: ${url}`);
++      });
++      vi.stubGlobal("fetch", fetchMock);
++
++      const response = await app.fastify.inject({
++        method: "GET",
++        url: callbackUrl({ code: "auth-code", state }),
++        headers: { cookie: `${SSO_LOGIN_BINDING_COOKIE}=${binding}` },
++      });
++      expect(response.statusCode).toBe(302);
++      if (!accepted) {
++        expect(response.headers.location).toContain("error=sso_id_token_invalid");
++        expect(response.cookies.some((cookie) => cookie.name === "bff_sid")).toBe(false);
++        expect(fetchMock).not.toHaveBeenCalledWith(GATEWAY_PROFILE_URL, expect.anything());
++        return;
++      }
++      expect(response.headers.location).toBe("/app/tools");
++      expect(fetchMock).toHaveBeenCalledWith(GATEWAY_PROFILE_URL, expect.anything());
++
++      const sessionCookie = response.cookies.find((cookie) => cookie.name === "bff_sid");
++      expect(sessionCookie?.httpOnly).toBe(true);
++      const sessionResponse = await app.fastify.inject({
++        method: "GET",
++        url: "/auth/session",
++        headers: { cookie: `bff_sid=${sessionCookie!.value}` },
++      });
++      expect(sessionResponse.json()).toMatchObject({
++        authenticated: true,
++        ssoEnabled: true,
++        providerName: "Logto",
++        user: { email: "user@example.com", auth_provider: "sso", is_admin: true },
++      });
++    } finally {
++      await app.fastify.close();
++    }
++  });
++
+   it("exchanges the code, establishes a session, and redirects to the stored next path", async () => {
+     enableSso();
+     mockDiscoveryFetch();
