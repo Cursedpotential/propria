@@ -26,6 +26,8 @@ The dedicated Go Chats agent reads from SurrealDB. History is its first tool set
 
 Use RAGFlow's Go code as the starting reference for reading legal documents, preserving structure, chunking, assembling retrieval context and returning citations. Upstream documents its Go server and in-process DeepDoc. Its own Go deployment also has a configurable document engine, application database, object storage and workflow dependencies. Refactor the storage calls of the reused components to Propria's existing clients and contracts. Trace which operations actually need adaptation against the selected upstream revision before selecting direct reuse or a port. [RAGFlow Go implementation](https://github.com/infiniflow/ragflow) · [Go deployment and dependencies](https://github.com/infiniflow/ragflow/blob/main/docker/README.md) · [Go DeepDoc](https://github.com/infiniflow/ragflow/blob/main/internal/development.md#16-in-process-go-deepdoc-backend)
 
+Use the SurrealDB Go SDK v2 and its `github.com/surrealdb/surrealdb.go/v2/contrib/surrealql` query builder in the Chats storage integration. Handle result and edge types with Go structs and bind values through the builder. Use it for `RELATE` and for composing Package, event-date and knowledge-snapshot filters. Keep fixed temporal traversals and hybrid-ranking expressions in inspectable SurrealQL. The SDK and builder are the MVP data access dependency. SurrealKit owns schema and index changes, and a separate ORM can be reconsidered for a specific use case. [Go SDK 2.x support](https://surrealdb.com/docs/reference/golang/migrating-to-2x) · [Go query builder](https://pkg.go.dev/github.com/surrealdb/surrealdb.go/v2/contrib/surrealql)
+
 | Storage responsibility to adapt | Existing Propria authority |
 | --- | --- |
 | Files, parsed documents and attachments | B2-backed Cells via Studio and SurrealFS. Resolve and read by Package, exact source version and archive member. Place retained derived files under the owning Package and preserve its manifests. |
@@ -34,6 +36,8 @@ Use RAGFlow's Go code as the starting reference for reading legal documents, pre
 | Job state, progress and execution | Use existing PostgreSQL operational records and Temporal workflows. Workflow history carries pinned references, counts and receipts. Source bodies and attachment bytes stay in the existing source stores. |
 
 The boundary to verify is the same user operation through the Propria Go agent and Platform API. Demonstrate a pinned source read, an index write and readback, scoped search, and exact source reopening on the existing deployment. The SurrealDB port owns storage-facing query semantics. Legal processing, ranking behavior and Workbench source links follow the workflow above.
+
+**December 3 live SDK check.** A Go probe built in the existing VPS devbox used SDK and builder `v2.0.1` against live SurrealDB `4.0.1` in `analysis/main`. It selected a confirmed `identifier → identifies → person` edge, followed that exact edge using a bound record ID, verified the destination matched the edge's stored endpoint, and reopened both endpoint records. The query for a reviewed `corrects` edge returned no rows under the connection used. This verifies native edge read and traversal with the selected Go library. Phase 5 still requires an eligible Chats relationship with pinned sources and a Platform API read through the MVP path.
 
 
 ### Post-MVP full-text index
@@ -77,6 +81,8 @@ This is the proposed operation shape for the backend owner to publish in `platfo
 Count expected chunks from the approved plan. Document deliberate exclusions against that plan, then reconcile each remaining eligible ID to completed, failed or outstanding. Completeness requires a matching indexed row for every eligible ID at the pinned source, plan and embedding model revision.
 
 Backend work stays on TASK-22 with its existing owner. The direct Platform API operations and the dedicated Chats agent's history tools call the same retrieval and source-read implementation. Workbench and generated MCP tools consume the published Platform API. Durable indexing sends pinned references, counts and receipts through Temporal. Deliver passage text and neighboring turns through the shared read operation outside workflow history. Where a durable activity is needed, resolve its recorded source references when delivering content. The current raw JSON `ToolWorkflow` transmits activity results into history, so use the passage read path for text delivery. [Tool workflow](../../modules/Probata/probata/modules/engine/agent/workflows.go#L74) · [Probata execution rules](../../modules/Probata/probata/AGENTS.md)
+
+Ship the OpenAPI Platform contract as the single caller-facing surface. If callers need a shared query language later, evaluate GraphQL over those same Platform operations and authorization. The implementation uses the existing store-specific clients beneath the Platform API.
 
 Workbench shows ranked results, attribution, index coverage, time perspective and the route to the original conversation. Legal/reference operates through the existing Advocatio and shared Reference boundaries for original authorities, strategy discussion and exact draft revisions. Both tool sets reuse the source-read operations.
 
