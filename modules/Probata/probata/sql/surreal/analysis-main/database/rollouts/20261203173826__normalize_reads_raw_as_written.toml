@@ -1,0 +1,32 @@
+id = "20261203173826__normalize_reads_raw_as_written"
+name = "normalize_reads_raw_as_written"
+source_schema_hash = "022471efe0f55a29eae06f254e9ae5ff461462d232fac955786bbacc7e092c36"
+target_schema_hash = "809e4be93af903953016f5b0911a03f7ed3cb2bbd15ccaa192b8cc2ffa839b63"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "541c5204429b6ad5ce819c662fed6fa81964f2907b50b72e8a9cd3eecaf13735"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::normalize_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::run_device_owner"
