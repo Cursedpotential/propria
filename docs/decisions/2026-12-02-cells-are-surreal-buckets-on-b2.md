@@ -66,3 +66,24 @@ Matt, 2026-12-02 EST, his words verbatim:
 Layout: a package folder holds the original file, the repaired file if one was needed, and one `attachments/` folder for the whole export, with one folder per thread: `<package folder>/attachments/<thread>/<file>`. No run id in the path.
 
 Status: ruling only. The code still writes `<package folder>/attachments/<run_id>/<index>_<name>` (`Prepare` in `modules/Probata/probata/modules/engine/smsraw/smsraw.go`; `putAttachment` in `modules/Probata/probata/modules/forks/sbv/internal/surreal_sink.go`). Not changed yet.
+
+## Cell folder naming and the home route (2026-12-03 12:56-14:12 EST)
+Matt, 2026-12-03 EST, his words verbatim. Stele: TASK-21 / TASK-299. Extends the 2026-12-02 cell route rulings above (a cell's folder is its stored home folder `<Label>__<ctr_id[:12]>`, never the bare id).
+
+- 12:56 "SO LIKE WE HAD THAT LONG ASS CHAT ABOOUT PROPER CELL AND PACHAGE STRUCTURER AND YOU STILL FUCKED IT HUH"
+- 12:58 "RIGTHT THIS SECOND MANUALLY FIX THE FUCKING FODLER STRUCTUYRE"
+- 13:33 "that dumb patch the db and next dont fuck up the copde"
+- 13:39 "fix the fucking code"
+- 14:12 "Yes, chatgpt"
+
+### Done by hand (12:58, Matt's order)
+- The `sms` cell is at `vault/propria-containers/sms__ctr_d9feba22`. Only `.CELL/` and the two packages remain at its top level. `repaired/`, `.propria/`, `20251102230302/` and `boost_sms/` were removed.
+- 26 Studio records were patched and 5 plan digests recomputed to match (13:33 "that dumb patch the db").
+
+### Code (13:39, Matt's order: "fix the fucking code")
+- `POST /v1/cells/{cell_id}/home` names a legacy cell's home folder and moves the cell into it, using Studio's own move. Commits 0dfbdc617 and 7e4849a2a.
+- Run on live on the `chatgpt` cell at Matt's word (14:12, "Yes, chatgpt"). Result: the cell is now `chatgpt__ctr_b13dad3e`. The old folder holds 0 files, the package reports placed, and `.CELL` names the new folder.
+- Open, not a ruling (on Stele TASK-21): `.propria/placements` receipts of the chatgpt cell were hidden with the old metadata and were not carried to the new folder.
+
+### Claude's choices (not Matt's words)
+- The route path `/v1/cells/{id}/home`, the `home_named` audit record and the `name-home:` request key.

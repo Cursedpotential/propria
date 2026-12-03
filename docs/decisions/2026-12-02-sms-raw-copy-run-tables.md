@@ -81,3 +81,42 @@ Ruling:
 6. The result must come from the workflow, not from hand edits. The old `sms` cell (bare-id folder `ctr_d9feba22c8f10210714f39ab3ffd2dd3`, created before labelled home folders) is to be removed, and `sms` created with its two backups applied through the normal routes.
 
 Status: rulings 1 to 6 are recorded. Ruling 6 is not done yet. This file does not change any code.
+
+## Raw table shape, extraction, picture path and order of steps (2026-12-03 12:22-12:39 EST)
+Matt, 2026-12-03 EST, his words verbatim. Supersedes in part the Decision bullet "its raw rows carry only `run.index#` as row id. Nothing else is added at copy time" (09:40 ruling) for the row contents only. Stele: TASK-21 / TASK-299. Status per item below.
+
+### 1. Raw table shape (12:22). Settled, built
+- 12:22 "the raw table should be the fields SBV parsed from the XML, each as its own column exactly as written (attributes, addresses, parts), with no reduced copy and no filler values. YES!!!!"
+- Built: commit 596246851. Verified on raw table `run_821a326bacf2` (5,539 rows, 24 threads).
+- Fact: diffing the fork against upstream github.com/lowcarbdev/sbv found that upstream's 20-field message model turns "null"/missing into 0 and cuts dates to seconds. The fork keeps every attribute.
+
+### 2. Extraction follows the format reference (12:28-12:37). Settled, built
+- 12:28 "DID YOU SEE THIS" and "IT DOES" (matter). 12:37 "The instructions for doing it are right here."
+- Source: the SMS Backup & Restore format reference Matt supplied (`f:\Users\matts\Downloads\xml-format.md`, SyncTech field doc).
+- Rule as built: dispatch by `ct`; `application/smil` skipped; `text/plain` text concatenated in `seq` order; any other part's base64 `data` decoded; file name from `cl`.
+- Built: commit bc2a20b7a.
+
+### 3. Picture path on its own part (12:32-12:34). Settled, built
+- 12:32 a separate attachments list tied by order and name "will immediately become a fucker".
+- 12:33 "Path on the part. Each entry in parts gets the relative path of its file, right beside the emptied data, matched by the part's seq. So the row reads: this part, this content type, this file. BUILT FROM THE CL"
+- 12:34 "AND THE THREAD REMEMEBER"
+- Built: commit 0f9e58717. 244 of 244 content parts carry `path` = `attachments/<thread>/<record seq>_<part position>_<cl>`, with bytes and sha256.
+- Claude's measured exception (not Matt's words, not yet confirmed by him): `seq` cannot identify a part. Every non-SMIL part has seq 0, and 199 messages repeat it. The match is therefore by the part's position in the message. `seq` is still used to order text.
+
+### 4. Order of steps (12:39). Settled
+- 12:39 "KATRINA GETS A RAW ALSO" and "NORMALIZE IS A SECOND STEP".
+
+### 5. Not built: row dedupe and redundant exports (12:43-12:48). Settled, not built
+- 12:43 "NEXT WE DO IT AND AGIN WITH ROW LEVEL DEDUPE / CAUSE THE BACKUPS WERE CUMMULATIVE"
+- 12:44 "just ADD TO THE RAW WITH A DIFFERANT RUN ID /EXPORT ID"
+- 12:45 chosen: "Skip it, but note it. The row stays once, keeps the run that first brought it, and gains the new run id in a list of every export that contained it."
+- 12:46 "AND WE ALWAYS KEEP A BACKUP IF EVEN THERES A SINGLE PRESERVED MESSAGED THAT IS UNIQUE"
+- 12:47 "That we preserve. If we don't export it, we don't give a fuck about it. It doesn't get included in our consideration."
+- 12:48 "WHEN TGERES A BUNCH WITH BACK TO BACK DATES YOU SHOULD TRY AND ELIMINATE ANY THAT ARE ENTRELY REDUNDANT BEFORE WE RUN IT"
+- Status: none of 5 is built. Open work is on Stele TASK-21.
+
+### Claude's choices (not Matt's words)
+- Raw table name `sms_raw`, with the element hash as row id.
+- `bytes` and `sha256` on each part; file name `<record seq>_<part position>_<cl>`.
+- `package_dir` and `backup` on the run row.
+- The cache build number.
