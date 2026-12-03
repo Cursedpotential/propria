@@ -139,3 +139,43 @@ Matt's answers on how the toolbox runs untrusted work and whether that work keep
 
 ### Status
 Nothing in this section is built. A Sonnet agent is building the first toolbox version on `mcp-runtime`: tool discovery, Huma routes, and the lint, repair and run tools. Code and tests only, no deploy. Its run tool is unsandboxed, so it stays off the live deployment until the sandbox exists.
+
+## Settled 2026-12-03 16:58-17:06 EST: final placement; REPLACES the earlier placement notes (Matt, session d48de57f-b4b9-4152-98d4-b5b71453647b)
+
+This section replaces the placement notes in the earlier sections of this ADR: the worker on the same Docker network, the toolbox on ovh-app (16:33-16:37 section, "Tweaks needed"), and the toolbox moved to ovh-files beside the worker (16:27-16:30 assistant addition). Those notes are superseded. Where this section is silent, the earlier sections still stand.
+
+### Final layout
+1. **Two identical toolbox copies.** One copy of the same image with the same tools runs on ovh-app for spiky, short runs. A second copy runs on ovh-files for heavy, long runs beside the data. Each copy has its own tsnet node.
+2. **The worker stays separate.** The worker stays on ovh-files with its own tsnet node and its own sandbox. It calls the toolbox over RPC on the tailnet. The runtime has an RPC route as well as the HTTP/OpenAPI face. The idea of putting the tool execution inside the worker is dropped.
+3. **Copies stay identical without rebuilds or manual copying.** Matt does not want to rebuild the image to add tools (17:04 "I don't like that whole rebuild idea anyways in general") and does not want manual copying (17:04 "I don't like that idea").
+4. **Outside face.** Both copies advertise one shared tailnet service name. ContextForge is pointed at that one name and reads the API description there. Tailscale sends each call to a copy that is up, so failover lives in the tailnet. The workstation's MCP client points at ContextForge.
+
+### Matt's words (EST, verbatim, in order)
+- 16:58 "no put the worker on apps only way it can use the docker network" then "\hold on\"
+- 16:59 "why 2??? oh the agent worker!!"
+- 17:00 "ok so worker can call the tools leave Him on files if something's gonna need to be an extended use of. Resources it's better on files. Apps is better for spiky things because it's lower on resources. So. Runtime on apps, worker on files and worker will just have to use the API or RPC, whatever it can use the fastest available transit that it can use."
+- 17:00 "Both get their own TS net."
+- 17:01 "Well, make sure that there's an RPC route there too. But is there no way to like? Extend that execution over to the other side."
+- 17:02 "Do we just hijack the agent worker? Instance or container to kind of. Steal a little bit of space and tool execution room from it."
+- 17:03 "And both TS not and context forge have designs and shapes for failover or high availability so."
+- 17:04 "OK do we rebuild the worker? Or do we build it in a way where it just projects what is on the other server somehow? Like a clone automatic clone thing? Or do we do it manually? I don't like that idea."
+- 17:04 "I still have to give the worker a sandbox too. So like, I don't like that whole rebuild idea anyways in general."
+- 17:04 "Didn't the worker just needs to stay separate? We'll give him his sandbox and he can live elsewhere. That way these stay cloned and identical copies of each other, I guess."
+- 17:05 "Now as far as externally. For calling it as an MCP tools from you know here from the workstation. How is that going to function? Where is it gonna point?"
+- 17:05 "Well, I know that where is context forge gonna look for it at?"
+- 17:06 (answering the assistant's Option A: both toolbox copies advertise the same tailnet service name; ContextForge is given that one name and reads the API description there; Tailscale sends each call to a copy that is up; failover lives in the tailnet) "I like it."
+
+### Assistant's additions (not Matt's words)
+- Tools are synced from the repo on start and on rescan.
+- Per-tool dependencies install themselves onto a persistent volume (uv, npx, standalone binaries, a folder-based environment manager), so the image is a thin fixed base.
+- Where a run executes is chosen by tool description, caller request or input size.
+- The service name "toolbox".
+
+### Not verified
+- Whether a tsnet program can advertise a shared tailnet service itself.
+- How ContextForge registers an OpenAPI-described API.
+- Whether a sandbox jail (bubblewrap or nsjail) runs inside a container under Coolify's defaults.
+- Whether the worker already has its own tsnet node.
+
+### Status
+The first toolbox code is committed (c59932918: discovery by folder, Huma routes, run log, xml-lint, xml-repair and run tools). It is NOT deployed. Nothing else of this layout is built.
