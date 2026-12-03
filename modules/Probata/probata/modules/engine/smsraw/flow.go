@@ -35,6 +35,7 @@ type NameSet struct {
 	PrepareActivity  string `json:"prepare_activity"`
 	CopyActivity     string `json:"copy_activity"`
 	NotFoundType     string `json:"not_found_type"`
+	RawTable         string `json:"raw_table"` // the one raw table every export adds its rows to
 	PrepareSeconds   int    `json:"prepare_seconds"`
 	HeartbeatSeconds int    `json:"heartbeat_seconds"`
 }

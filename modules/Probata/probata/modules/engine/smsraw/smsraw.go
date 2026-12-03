@@ -186,7 +186,7 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 	buf := make([]byte, 6)
 	_, _ = rand.Read(buf)
 	run := "run_" + hex.EncodeToString(buf)
-	opts := rawcopy.Options{RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
+	opts := rawcopy.Options{RawTable: Names.RawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
 		AttachmentBucket: cellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/", Extra: map[string]interface{}{"cell_id": cellID}}
 	version, size, err := s.pinned(ctx, key)
 	if err != nil {
@@ -195,7 +195,7 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 	opts.FileSize = size
 	opts.Extra["source_b2_version_id"] = version
 	return &Prepared{Key: key, VersionID: version, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
-		Tables: []string{run}}}, nil
+		Tables: []string{Names.RawTable}}}, nil
 }
 
 // Processed is what Process answers: the backup is cached and its thread list is in the package.

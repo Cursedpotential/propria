@@ -29,6 +29,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -323,7 +324,7 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 		claimed = &n
 	}
 	encountered, _ := strconv.Atoi(meta["encountered_count"])
-	selected := counts[opts.RunID]
+	selected := counts[opts.RawTable]
 	sum := &SurrealRunSummary{RunID: opts.RunID, Format: format, Claimed: claimed, Encountered: encountered,
 		Selected: selected, RowCounts: counts, Started: started, Finished: finished}
 	run := map[string]interface{}{
@@ -348,7 +349,10 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 	run["backup"] = backup
 	// The package folder inside the cell; a part's path is relative to it.
 	run["package_dir"] = strings.TrimSuffix(opts.AttachmentDir, "attachments/")
-	run["tables"] = []string{opts.RunID}
+	run["tables"] = []string{opts.RawTable}
+	run["rows_added"], run["rows_already_present"] = counts["added"], counts["already_present"]
+	delete(counts, "added")
+	delete(counts, "already_present")
 	run["attachment_count"] = counts["attachments"]
 	delete(counts, "attachments")
 	for k, v := range opts.Extra {
@@ -385,6 +389,8 @@ type cachedMessage struct {
 	row      map[string]interface{}
 	pictures []cachedPicture
 }
+
+var rawTableName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // rawRowOwnFields are the raw row's fields that are not XML attributes of the element. An element attribute with
 // one of these names would be overwritten, so publishing stops instead.
@@ -477,7 +483,12 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		return err
 	}
 	defer rows.Close()
-	table := opts.RunID
+	// The one raw table every export adds its rows to (Matt 2026-12-03 12:44: "just ADD TO THE RAW WITH A DIFFERANT
+	// RUN ID /EXPORT ID"); the caller names it (SurrealRunOptions.RawTable).
+	table := opts.RawTable
+	if !rawTableName.MatchString(table) {
+		return fmt.Errorf("raw table name %q is not a plain table name", table)
+	}
 	var messages []*cachedMessage
 	byNo := map[int]*cachedMessage{}
 	for rows.Next() {
@@ -561,14 +572,46 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// One row per XML element: the row's id is the element's hash, so a message an earlier export already brought is
+	// the same row. It is not written again and its pictures are not extracted again; this run is added to its
+	// `runs` (Matt 2026-12-03 12:45: "Skip it, but note it. The row stays once, keeps the run that first brought it,
+	// and gains the new run id in a list of every export that contained it.").
+	seen := map[string]bool{}
+	unique := messages[:0]
+	for _, m := range messages {
+		hash, _ := m.row["content_hash"].(string)
+		if hash == "" {
+			return fmt.Errorf("a message of thread %q has no element hash", m.thread)
+		}
+		if seen[hash] {
+			continue
+		}
+		seen[hash] = true
+		m.row["id"], m.row["run"], m.row["runs"] = hash, opts.RunID, []string{opts.RunID}
+		unique = append(unique, m)
+	}
+	messages = unique
+	present, err := w.notePresentRows(table, opts.RunID, messages)
+	if err != nil {
+		return err
+	}
+	counts[table] = len(messages)
+	counts["already_present"] = len(present)
 	addRow := func(m *cachedMessage) error {
 		b, err := json.Marshal(m.row)
 		if err != nil {
 			return err
 		}
-		counts[table]++
+		counts["added"]++
 		return w.addRaw(table, b)
 	}
+	fresh := messages[:0:0]
+	for _, m := range messages {
+		if !present[m.row["id"].(string)] {
+			fresh = append(fresh, m)
+		}
+	}
+	messages = fresh
 	// Messages without pictures first.
 	for _, m := range messages {
 		if len(m.pictures) == 0 {
@@ -610,8 +653,8 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	if err := w.flushAll(); err != nil {
 		return err
 	}
-	q := fmt.Sprintf("IF ((SELECT VALUE count() FROM %s GROUP ALL)[0] ?? 0) != %d { THROW %q };",
-		table, counts[table], "Published row count differs from the SMS cache: "+table)
+	q := fmt.Sprintf("IF ((SELECT VALUE count() FROM %s WHERE runs CONTAINS %q GROUP ALL)[0] ?? 0) != %d { THROW %q };",
+		table, opts.RunID, counts[table], "Rows of this run in "+table+" differ from the SMS cache")
 	if err := w.exec(q); err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@
   "prepare_activity": "sms_raw_prepare",
   "copy_activity": "sms_raw_copy",
   "not_found_type": "SMSRawNotFound",
+  "raw_table": "sms_raw",
   "prepare_seconds": 120,
   "process_seconds": 1800,
   "heartbeat_seconds": 120

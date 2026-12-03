@@ -46,6 +46,7 @@ type SurrealTarget struct {
 
 // SurrealRunOptions describes one copy run.
 type SurrealRunOptions struct {
+	RawTable   string // the one raw table a thread copy adds its rows to (PublishSMSThreads)
 	RunID      string
 	Format     string // "" = detect
 	Filename   string
@@ -112,6 +113,75 @@ func (w *surrealWriter) exec(query string) error {
 }
 
 // addRaw queues one row already rendered as a SurrealQL object.
+// notePresentRows finds which of the messages' rows are already in the raw table and adds this run to each one's
+// `runs`. Inputs: the table, the run id and the messages (row id = element hash). Output: the ids already present.
+// Effects: one read and one update per 400 rows; nothing else in those rows changes.
+func (w *surrealWriter) notePresentRows(table, run string, messages []*cachedMessage) (map[string]bool, error) {
+	present := map[string]bool{}
+	for start := 0; start < len(messages); start += 400 {
+		end := start + 400
+		if end > len(messages) {
+			end = len(messages)
+		}
+		ids := make([]string, 0, end-start)
+		for _, m := range messages[start:end] {
+			ids = append(ids, fmt.Sprintf("type::record(%q, %q)", table, m.row["id"]))
+		}
+		list := "[" + strings.Join(ids, ",") + "]"
+		found, err := w.query("RETURN (SELECT VALUE record::id(id) FROM " + list + ");")
+		if err != nil {
+			return nil, fmt.Errorf("read present rows of %s: %w", table, err)
+		}
+		var hashes []string
+		if err := json.Unmarshal(found, &hashes); err != nil {
+			return nil, fmt.Errorf("read present rows of %s: %w", table, err)
+		}
+		if len(hashes) == 0 {
+			continue
+		}
+		had := make([]string, 0, len(hashes))
+		for _, h := range hashes {
+			present[h] = true
+			had = append(had, fmt.Sprintf("type::record(%q, %q)", table, h))
+		}
+		if err := w.exec(fmt.Sprintf("UPDATE [%s] SET runs = array::union(runs ?? [], [%q]) RETURN NONE;",
+			strings.Join(had, ","), run)); err != nil {
+			return nil, fmt.Errorf("note run on present rows of %s: %w", table, err)
+		}
+	}
+	return present, nil
+}
+
+// query runs one statement and returns its result.
+func (w *surrealWriter) query(statement string) (json.RawMessage, error) {
+	req, err := http.NewRequest("POST", strings.TrimRight(w.t.URL, "/")+"/sql", strings.NewReader(statement))
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(w.t.User, w.t.Pass)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Surreal-NS", w.t.Namespace)
+	req.Header.Set("Surreal-DB", w.t.Database)
+	resp, err := w.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	var results []struct {
+		Status string          `json:"status"`
+		Result json.RawMessage `json:"result"`
+	}
+	if err := json.Unmarshal(body, &results); err != nil || len(results) == 0 {
+		return nil, fmt.Errorf("surreal %d: %s", resp.StatusCode, truncateString(string(body), 300))
+	}
+	last := results[len(results)-1]
+	if last.Status != "OK" {
+		return nil, fmt.Errorf("surreal: %s", truncateString(string(last.Result), 300))
+	}
+	return last.Result, nil
+}
+
 func (w *surrealWriter) addRaw(table string, b []byte) error {
 	if w.bytes[table]+len(b) > surrealBatchBytes {
 		if err := w.flush(table); err != nil {

@@ -34,6 +34,7 @@ from starlette.concurrency import run_in_threadpool
 from server.temporal_bridge import BridgeError, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
+RAW_TABLE = NAMES["raw_table"]  # the one raw table every export adds its rows to
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
 BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
 
@@ -261,25 +262,28 @@ def register_sms_routes(app: FastAPI) -> None:
         return rows[0]
 
     @app.get("/v1/sms/runs/{run_id}/messages", tags=["sms"], summary="The run's raw rows")
-    async def run_messages(run_id: str, cursor: int = Query(default=0, ge=0), limit: int = Query(default=200, ge=1, le=1000)) -> Any:
-        """The raw rows in index order: each XML element's attributes as written, plus addrs, parts and attachments. next_cursor is null on the last page."""
-        rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {_run_id(run_id)} "
-                           f"WHERE record::id(id) > {cursor} ORDER BY idx LIMIT {limit};"))[0]
+    async def run_messages(run_id: str, cursor: str = Query(default="", pattern=r"^[0-9a-f]*$"), limit: int = Query(default=200, ge=1, le=1000)) -> Any:
+        """The run's rows of the one raw table, ordered by row id (the element hash): each XML element's attributes as written, plus addrs and parts; run is the export that first brought the row. next_cursor is null on the last page."""
+        rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {RAW_TABLE} "
+                           f"WHERE runs CONTAINS {json.dumps(_run_id(run_id))} AND record::id(id) > {json.dumps(cursor)} "
+                           f"ORDER BY idx LIMIT {limit};"))[0]
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
 
     async def _attachments(run_id: str) -> list[dict[str, Any]]:
         """Every attachment of the run: the parts of its messages that carry a path; index counts them in message order from 1."""
         run = _run_id(run_id)
-        head = (await _sql(f"SELECT cell_id, package_dir FROM ONLY run:{run};"))[0] or {}
-        rows = (await _sql(f"SELECT record::id(id) AS message_index, parts[WHERE path != NONE] AS files FROM {run} "
-                           f"WHERE array::len(parts[WHERE path != NONE] ?? []) > 0 ORDER BY message_index;"))[0]
+        # A picture sits in the package of the export that first brought its message (the row's `run`).
+        rows = (await _sql(f"SELECT record::id(id) AS message, parts[WHERE path != NONE] AS files, "
+                           f"type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir "
+                           f"FROM {RAW_TABLE} WHERE runs CONTAINS {json.dumps(run)} "
+                           f"AND array::len(parts[WHERE path != NONE] ?? []) > 0 ORDER BY message;"))[0]
         items = []
         for row in rows:
             for part in row["files"]:
-                items.append({"index": len(items) + 1, "message_index": row["message_index"],
+                items.append({"index": len(items) + 1, "message": row["message"],
                               "file_name": part.get("cl"), "mime_type": part.get("ct"), "byte_count": part.get("bytes"),
                               "path": part["path"],
-                              "link": f"{head.get('cell_id')}:/{head.get('package_dir') or ''}{part['path']}"})
+                              "link": f"{row.get('cell_id')}:/{row.get('package_dir') or ''}{part['path']}"})
         return items
 
     @app.get("/v1/sms/runs/{run_id}/attachments", tags=["sms"], summary="The run's attachments")

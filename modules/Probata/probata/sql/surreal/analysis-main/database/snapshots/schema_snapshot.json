@@ -11,7 +11,7 @@
     },
     {
       "path": "schema/02_functions.surql",
-      "hash": "541c5204429b6ad5ce819c662fed6fa81964f2907b50b72e8a9cd3eecaf13735"
+      "hash": "3f48030478dd4fa74adab96df535f39998115955d9f0c72dbf0891e408724f49"
     },
     {
       "path": "schema/tables/agent_chat_session.surql",
@@ -436,6 +436,10 @@
     {
       "path": "schema/tables/schema_migrations.surql",
       "hash": "19b8353fc656718f933de33c93b74e8498e2ea7e98519ba76d8285190084c76f"
+    },
+    {
+      "path": "schema/tables/sms_raw.surql",
+      "hash": "fa23888726d84e7c678dce4e8c53455bcaae6c269219b72762e383dcd20f2810"
     },
     {
       "path": "schema/tables/source_file.surql",

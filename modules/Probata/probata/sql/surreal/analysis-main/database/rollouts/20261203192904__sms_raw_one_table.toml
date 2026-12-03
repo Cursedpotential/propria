@@ -1,0 +1,55 @@
+id = "20261203192904__sms_raw_one_table"
+name = "sms_raw_one_table"
+source_schema_hash = "809e4be93af903953016f5b0911a03f7ed3cb2bbd15ccaa192b8cc2ffa839b63"
+target_schema_hash = "4ef3a06b28563065df776a0d6f7d5a67002aca3836222d32f4e43a6780c4a5e7"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "3f48030478dd4fa74adab96df535f39998115955d9f0c72dbf0891e408724f49"
+
+[[steps.files]]
+path = "schema/tables/sms_raw.surql"
+hash = "fa23888726d84e7c678dce4e8c53455bcaae6c269219b72762e383dcd20f2810"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "index"
+scope = "sms_raw"
+name = "sms_raw_runs"
+
+[[steps.entities]]
+kind = "index"
+scope = "sms_raw"
+name = "sms_raw_thread"
+
+[[steps.entities]]
+kind = "table"
+name = "sms_raw"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::normalize_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::run_device_owner"
