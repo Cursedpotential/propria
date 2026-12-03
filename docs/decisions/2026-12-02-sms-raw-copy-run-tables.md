@@ -49,9 +49,35 @@ His words, verbatim, in order:
 Ruling:
 - Import is upstream SBV's import unchanged: the whole backup goes into SQLite once, with media stored as BLOBs the way upstream stores them. No fork change to skip or reference attachment bytes.
 - The SQLite file stays on the worker as the cache for the next thread. It is about the size of the backup.
-- Attachments are extracted last, and only for the threads Matt selected. DuckDB attaches the SQLite file read-only, reads the selected threads' rows and blobs, and the files go to `<package folder>/attachments/<thread>/<file>` in the cell.
+- Attachments are extracted last, and only for the threads Matt selected. DuckDB attaches the SQLite file read-only, reads the selected threads' rows and blobs, and the files go to `<package folder>/attachments/<thread>/<file>` in the cell. (Superseded in part 2026-12-03 02:36 EST: DuckDB does no extraction in the SMS flow; SBV and the worker do it from the SQLite cache. See "SMS package layout, repair, DuckDB role and one raw table" at the end of this file.)
 - Deferred ("later", Matt's word): a references-only cache, with attachment references in SQLite and bytes decoded only on selection. Codex proposed it at 19:13.
 
 Tested on the workstation: DuckDB 1.5.5 attached a SQLite file with `ATTACH ... (TYPE sqlite, READ_ONLY)`, selected rows by address, and wrote a blob to a file with `COPY (SELECT media_data ...) TO ... (FORMAT BLOB)`, with the byte count matching. Not tested: writing straight to B2, and DuckDB 2.0 on the duckdb-elt service.
 
 Status: ruling only. The deployed worker (commit 4953711fa) still decodes every MMS attachment while reading (`sms_xml_importer.go` unchanged). The copy code change is Codex's to make.
+
+## SMS package layout, repair, DuckDB role and one raw table (2026-12-03 01:37-02:36 EST)
+Matt, 2026-12-03 EST, go at 02:36 ("OK fine what you said otherwise"). Supersedes in part the DuckDB extraction line in the 2026-12-02 19:07-19:14 section above (marked there) and the 2026-12-02 Q6 repair answer (repaired copies at `<package>/repaired/<original name>`, which is not in this file).
+
+His words, verbatim, in order:
+- 01:37 "Raw table. Whole fucking export. All of the selected threads. You chose Gwen for a test. I didn't want Gwen. I didn't say Gwen."
+- 01:37 "Clear all of the raw tables. All of them. Clear everything."
+- 01:38 "tell me what threads are available ... Let me pick the threads and then let me see you do a fucking correct export"
+- 02:06 "We want the XML to be at the same level as the attachments folder. So instead of doing. A repaired file. Make the old file. Appended with .bak   That way the repaired and the original sit next to each other, which sit next to the attachments, so there's no issues with relative linking."
+- 02:07 "On the file that got repaired, what repaired it? That kind of thing. Just a log, quick log of the repair wouldn't be a bad idea."
+- 02:21 "I left the original files in there, just try and run. And after you rebuild the metadata. But don't just force it fucking fix the workflow. Running through the workflow produce the fucking correct result through the workflow."
+- 02:34 "Either way, repair tools should only be ran as needed."
+- 02:36 "the more lenient parser Duck DB parser still needs to be on deck for if it if we do need a preview a file. Or scan it quickly. But OK fine what you said otherwise"
+
+Ruling:
+1. Raw is one table for the export. It holds all the threads Matt selected and nothing he did not select. The Gwen Click test thread was Claude's choice, not Matt's, and is cleared.
+2. Cleared on 2026-12-03: all run tables and run rows, all 4,032 normalized message rows and both thread rows, every attachment file in the sms cell, and the worker cache file.
+3. Package layout, following the `chats` cell pattern (`vault/propria-containers/chats__ctr_e2f13a3a/claude_20260530`):
+   - `<package>/.PACK/` holds `manifest.json`, `package.yaml`, `threads.json` (every thread in the backup), `selected.json` (the threads Matt selected, the run, row counts, raw table), `attachments.json` (each picture: thread, message, path, size, hash), and `repair.json` only when a repair ran.
+   - The XML sits at the top of the package, level with `attachments/<thread>/<file>`.
+4. Repair: no `repaired/` folder. When a repair is needed, the repaired XML takes the original's name and the original is kept beside it with `.bak` appended. `.PACK/repair.json` logs what was repaired, which tool and version, when, and the result. Repair tools run only as needed.
+   Measured: SBV read both originals without repair (9,263 of 9,263 and 9,841 of 9,841, zero rejected). The existing repaired copies were made automatically for the DuckDB XML thread list.
+5. DuckDB does nothing in the SMS flow. The thread list, the copy and the pictures come from SBV and the worker, from the SQLite cache. The lenient DuckDB parser stays available for previewing a file or scanning it quickly.
+6. The result must come from the workflow, not from hand edits. The old `sms` cell (bare-id folder `ctr_d9feba22c8f10210714f39ab3ffd2dd3`, created before labelled home folders) is to be removed, and `sms` created with its two backups applied through the normal routes.
+
+Status: rulings 1 to 6 are recorded. Ruling 6 is not done yet. This file does not change any code.
