@@ -20,6 +20,11 @@ from ..context.models import ContextBatch, Generation
 from ..streaming import iter_raw_json_array
 from .elt_rows_artifact import B2ContainerArtifact, existing_b2_client
 
+NATIVE_OPERATIONS = {
+    "chatgpt_json_array": "native-chatgpt",
+    "claude_ai_export_json": "native-claude",
+}
+
 
 def raw_conversations(body, progress: dict):
     """Yield unchanged JSON array values from bounded source reads, tracking exact bytes.
@@ -45,7 +50,14 @@ def raw_conversations(body, progress: dict):
 
 
 async def post_conversation(
-    http, endpoint: str, token: str, native: str | None, index: int, artifact, progress: dict
+    http,
+    endpoint: str,
+    operation: str,
+    token: str,
+    native: str | None,
+    index: int,
+    artifact,
+    progress: dict,
 ) -> dict:
     """Execute the retained template for one native value and retain every result column.
 
@@ -64,7 +76,7 @@ async def post_conversation(
     complete, count = None, 0
     async with http.stream(
         "POST",
-        endpoint + "/operations/native-chatgpt",
+        endpoint + "/operations/" + operation,
         content=payload,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     ) as response:
@@ -221,12 +233,13 @@ async def extract_native(
         artifact = B2ContainerArtifact(client, container, source.unit_id, generation_id)
         iterator = raw_conversations(body, progress)
         chosen = conversation_index(source, request["format"])
+        operation = NATIVE_OPERATIONS[request["format"]]
         index, count, template_hash, canonical_hash, version = 0, 0, None, None, None
         try:
             while (native := await asyncio.to_thread(next, iterator, None)) is not None:
                 if chosen is None or chosen == index:
                     complete = await post_conversation(
-                        http, endpoint, token, native, index, artifact, progress
+                        http, endpoint, operation, token, native, index, artifact, progress
                     )
                     identity = (
                         complete.get("template_sha256"),
@@ -249,7 +262,7 @@ async def extract_native(
             if index == 0 and chosen is None:
                 # Verify an actual empty array through the same SQL; invent no row.
                 complete = await post_conversation(
-                    http, endpoint, token, None, 0, artifact, progress
+                    http, endpoint, operation, token, None, 0, artifact, progress
                 )
                 template_hash = complete.get("template_sha256")
                 canonical_hash = complete.get("canonical_template_sha256")

@@ -333,6 +333,8 @@ def context_record(ordinal: int, row: dict, complete: dict) -> ContextRecord:
             occurred = _occurred_at(native_time)
         if exact_time := row.get("native_number_lexemes", {}).get("/message/create_time"):
             raw_time = exact_time
+    role_key = "role" if metadata.get("duckdb_template") == "claude_ai_export_json_v1" else "source_role"
+    role = fields.get(role_key)
     return ContextRecord(
         native_id=f"/@duckdb/records/{ordinal}",
         ordinal=ordinal,
@@ -344,7 +346,7 @@ def context_record(ordinal: int, row: dict, complete: dict) -> ContextRecord:
         },
         kind="duckdb." + str(fields.get("record_kind", "object")),
         content=fields.get("doc_text", fields.get("body")),
-        role=fields.get("source_role") if isinstance(fields.get("source_role"), str) else None,
+        role=role if isinstance(role, str) else None,
         # The retained templates emit the source's own timestamp as occurred_at.
         # Keep the raw value verbatim; parse it only when it is a valid ISO time.
         raw_time=raw_time,
@@ -430,7 +432,10 @@ async def extract_context(request: dict) -> dict:
         timeout = httpx.Timeout(
             connect=30.0, read=STALL_SECONDS, write=WRITE_STALL_SECONDS, pool=30.0
         )
-        if source.source_kind == "ai_conversation" and request["format"] == "chatgpt_json_array":
+        if source.source_kind == "ai_conversation" and (
+            request["format"] == "chatgpt_json_array"
+            or (request["format"] == "claude_ai_export_json" and source.metadata.get("archive_member"))
+        ):
             from .native_elt import extract_native
 
             async with httpx.AsyncClient(timeout=timeout) as http:

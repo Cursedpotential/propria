@@ -32,7 +32,12 @@ OPERATIONS_FILE = Path(__file__).with_name("operation_templates.json")
 OPERATIONS = json.loads(OPERATIONS_FILE.read_text()) if OPERATIONS_FILE.exists() else {}
 NATIVE_OPERATION = "native-chatgpt"
 NATIVE_NUMBER_CONTRACT = "decimal-lexeme/v1"
-OPERATIONS[NATIVE_OPERATION] = ""  # SQL is adapted from the retained template at point of use.
+NATIVE_TEMPLATES = {
+    NATIVE_OPERATION: ("chatgpt_json_array", "entry.key"),
+    "native-claude": ("claude_ai_export_json", "conversation.key"),
+}
+# Native operation SQL is adapted from the retained templates at point of use.
+OPERATIONS.update(dict.fromkeys(NATIVE_TEMPLATES, ""))
 # Extraction (/extract) has NO size, row or output caps (owner, ADR-0101 section 10: "no arbitrary size caps, files
 # stream"): the original streams from the socket to a scratch file in 1 MiB chunks, DuckDB reads that file with its
 # 1 GB memory limit and spills to disk, and rows stream back as they are produced. The only real bounds are the
@@ -535,21 +540,22 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != size:
                 raise ValueError("Incomplete operation transfer")
             payload = json.loads(body)
-            sql = native_operation_sql() if name == NATIVE_OPERATION else OPERATIONS[name]
+            native_template = NATIVE_TEMPLATES.get(name)
+            sql = native_operation_sql(name) if native_template else OPERATIONS[name]
             connection = connect(memory_only=True)
             if name == "human-lexical":
                 connection.execute("LOAD webbed")
             parameters = prepare_operation(connection, name, payload)
             native_input = (
                 json.loads(payload["native_document"], parse_int=NumberLexeme, parse_float=NumberLexeme)
-                if name == NATIVE_OPERATION
+                if native_template
                 else None
             )
             result = connection.execute(sql, parameters) if parameters else connection.execute(sql)
             columns = [column[0] for column in result.description]
             required = (
                 {"stored_bytes", "native_fields", "native_metadata"}
-                if name == NATIVE_OPERATION
+                if native_template
                 else {"record_ordinal", "extraction_status", "native_fields"}
                 if name == "human-lexical"
                 else {"address_kind", "normalized_address", "samples"}
@@ -564,8 +570,10 @@ class Handler(BaseHTTPRequestHandler):
             while rows := result.fetchmany(128):
                 for row in rows:
                     record = dict(zip(columns, row, strict=True))
-                    if name == NATIVE_OPERATION:
-                        record = preserve_native_numbers(record, native_input)
+                    if native_template:
+                        record = preserve_native_numbers(
+                            record, native_input, name, payload["conversation_offset"]
+                        )
                     self.wfile.write(
                         json.dumps({"record": record}, ensure_ascii=False, allow_nan=False).encode() + b"\n"
                     )
@@ -580,11 +588,11 @@ class Handler(BaseHTTPRequestHandler):
                 "columns": columns,
                 "disk_staging": False,
             }
-            if name == NATIVE_OPERATION:
+            if native_template:
                 complete["columns"] = [*columns, "native_number_lexemes"]
                 complete["native_number_contract"] = NATIVE_NUMBER_CONTRACT
                 complete["canonical_template_sha256"] = hashlib.sha256(
-                    TEMPLATES["chatgpt_json_array"].encode()
+                    TEMPLATES[native_template[0]].encode()
                 ).hexdigest()
             self.wfile.write(json.dumps(complete).encode() + b"\n")
         except Exception as error:
@@ -601,7 +609,9 @@ class NumberLexeme(str):
     """Retain a JSON number's original spelling without converting it to a binary float."""
 
 
-def preserve_native_numbers(row: dict, native_input: list) -> dict:
+def preserve_native_numbers(
+    row: dict, native_input: list | dict, operation: str = NATIVE_OPERATION, conversation_offset: int = 0
+) -> dict:
     """Keep exact numeric values where retained DuckDB JSON canonicalization rounds them.
 
     Inputs: unchanged retained SQL row and its one raw input conversation. Output:
@@ -610,12 +620,20 @@ def preserve_native_numbers(row: dict, native_input: list) -> dict:
     Consumers can restore Decimal values; original file bytes remain in B2.
     """
     metadata = json.loads(row["native_metadata"], parse_int=NumberLexeme, parse_float=NumberLexeme)
-    original = native_input[0] if native_input else None
-    key = metadata.get("mapping_key")
-    if key is not None and isinstance(original, dict) and isinstance(original.get("mapping"), dict):
-        original = original["mapping"].get(key)
-    elif isinstance(original, dict) and isinstance(original.get("mapping"), dict):
-        original = {k: v for k, v in original.items() if k != "mapping"}
+    if operation == "native-claude":
+        conversation_index = int(metadata["conversation_index"]) - conversation_offset
+        conversation = native_input[conversation_index] if isinstance(native_input, list) else native_input
+        if row["record_status"] == "envelope":
+            original = {key: value for key, value in conversation.items() if key != "chat_messages"}
+        else:
+            original = conversation["chat_messages"][int(metadata["message_index"])]
+    else:
+        original = native_input[0] if native_input else None
+        key = metadata.get("mapping_key")
+        if key is not None and isinstance(original, dict) and isinstance(original.get("mapping"), dict):
+            original = original["mapping"].get(key)
+        elif isinstance(original, dict) and isinstance(original.get("mapping"), dict):
+            original = {k: v for k, v in original.items() if k != "mapping"}
     canonical = metadata.get("source_row")
     lexemes = {}
     stack = [(original, canonical, "")]
@@ -640,20 +658,21 @@ def preserve_native_numbers(row: dict, native_input: list) -> dict:
     return {**row, "native_number_lexemes": lexemes}
 
 
-def native_operation_sql():
-    """Bind one unchanged native conversation to the retained ChatGPT field mapping.
+def native_operation_sql(operation=NATIVE_OPERATION):
+    """Bind one unchanged native conversation to its retained field mapping.
 
     Inputs: the deployed retained template. Output: parameterized equivalent SQL
     and an explicit export-position parameter. Effects: none. Marker checks fail
     at this operation when the canonical template changes; no second field map.
     """
     source = "SELECT content::JSON AS document FROM read_text('__PROPRIA_SOURCE_URL__')"
-    ordinal = "try_cast(entry.key AS BIGINT) AS conversation_index"
-    template = TEMPLATES["chatgpt_json_array"]
+    template_name, ordinal_key = NATIVE_TEMPLATES[operation]
+    ordinal = f"try_cast({ordinal_key} AS BIGINT) AS conversation_index"
+    template = TEMPLATES[template_name]
     if template.count(source) != 1 or template.count(ordinal) != 1:
         raise ValueError("Native input adapter requires the current retained template markers")
     return template.replace(source, "SELECT $native_document::JSON AS document", 1).replace(
-        ordinal, "try_cast(entry.key AS BIGINT) + $conversation_offset AS conversation_index", 1
+        ordinal, f"try_cast({ordinal_key} AS BIGINT) + $conversation_offset AS conversation_index", 1
     )
 
 
@@ -667,7 +686,7 @@ def prepare_operation(connection, name, source):
     body = source if isinstance(source, dict) else json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(body, dict):
         raise ValueError("operation body must be an object")
-    if name == NATIVE_OPERATION:
+    if name in NATIVE_TEMPLATES:
         if (
             set(body) != {"native_document", "conversation_offset"}
             or not isinstance(body["native_document"], str)
