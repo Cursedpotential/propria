@@ -328,6 +328,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 			"derived_mime_type": a.DerivedMIME, "derived_byte_count": a.DerivedByteCount, "conversion_error": a.ConversionError,
 		}
 		row["stored_path"] = stored
+		row["part_index"] = a.PartIndex
 		if err := s.stageAttachment(s.attIdx, a, row); err != nil {
 			return err
 		}

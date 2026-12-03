@@ -70,7 +70,8 @@ type SMSThread struct {
 // smsCacheBuild names what a cache file holds. Raise it whenever the rows a build writes change (parsing, attachment
 // names, row shapes), so a cache from an older build is rebuilt instead of reused.
 // 2 (2026-12-03): attachment file name from the part's cl, then name; a non-text/plain part without data is missing.
-const smsCacheBuild = "2"
+// 3 (2026-12-03): each attachment row carries part_index, the position of its part in the message.
+const smsCacheBuild = "3"
 
 const smsCacheSchema = `PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
 CREATE TABLE cache_row (
@@ -345,6 +346,8 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 	run["threads"] = threadCounts
 	// The backup file's root element and header comment as written; one copy on the run, not on every row.
 	run["backup"] = backup
+	// The package folder inside the cell; a part's path is relative to it.
+	run["package_dir"] = strings.TrimSuffix(opts.AttachmentDir, "attachments/")
 	run["tables"] = []string{opts.RunID}
 	run["attachment_count"] = counts["attachments"]
 	delete(counts, "attachments")
@@ -366,7 +369,10 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 }
 
 type cachedPicture struct {
-	entry  map[string]interface{}
+	part   int // position of the picture's part among the message's parts
+	seq    int64
+	mime   interface{}
+	name   interface{}
 	offset int64
 	length int64
 	key    string
@@ -383,7 +389,7 @@ type cachedMessage struct {
 // rawRowOwnFields are the raw row's fields that are not XML attributes of the element. An element attribute with
 // one of these names would be overwritten, so publishing stops instead.
 var rawRowOwnFields = map[string]bool{"id": true, "thread_key": true, "element": true, "addrs": true, "parts": true,
-	"content_hash": true, "source": true, "attachments": true, "attachment_references": true}
+	"content_hash": true, "source": true, "attachment_references": true}
 
 // attributeList returns the as-written attribute maps of a record's child elements (addr or part).
 func attributeList(v interface{}) []interface{} {
@@ -449,8 +455,9 @@ func PutBucketFile(t SurrealTarget, bucket, key string, data []byte) error {
 
 // publishCachedThreads writes the selected threads into the run's ONE raw table (Matt 2026-12-03 01:37: "Raw table.
 // Whole fucking export. All of the selected threads."): one row per message, id = its index in the run, holding the
-// element's own attributes as written (fillRawRow), element (sms or mms), thread_key, content_hash, and
-// `attachments` / `attachment_references` arrays. Messages
+// element's own attributes as written (fillRawRow), element (sms or mms), thread_key, content_hash and
+// `attachment_references`. A part whose data was decoded carries path, bytes and sha256 (Matt 2026-12-03 12:33:
+// "Path on the part ... BUILT FROM THE CL"). Messages
 // without pictures are written first; pictures come last (each decoded from its source range into
 // <package>/attachments/<thread>/), and a message with pictures is written once its files are in the bucket. Then the
 // package's .PACK/selected.json and .PACK/attachments.json are written.
@@ -490,7 +497,7 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		m := byNo[msgNo]
 		if m == nil {
 			m = &cachedMessage{thread: key, row: map[string]interface{}{"id": len(messages) + 1, "thread_key": key,
-				"attachments": []interface{}{}, "attachment_references": []interface{}{}}}
+				"attachment_references": []interface{}{}}}
 			byNo[msgNo] = m
 			messages = append(messages, m)
 		}
@@ -528,24 +535,25 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			ts.attachments++
 			counts["attachments"]++
 			if opts.AttachmentBucket == "" || !off.Valid {
-				m.row["attachments"] = append(m.row["attachments"].([]interface{}), row)
-				break
-			}
-			for _, unused := range []string{"conversion_status", "conversion_error", "derived_path", "derived_hash",
-				"derived_mime_type", "derived_byte_count"} {
-				delete(row, unused)
+				break // no bucket to put files in: the parts stay without a path
 			}
 			seq, _ := row["record_seq"].(float64)
+			part, ok := row["part_index"].(float64)
+			if !ok {
+				return fmt.Errorf("attachment of record %d has no part position; rebuild the SMS cache", int64(seq))
+			}
 			file := unsafeName.ReplaceAllString(filepath.Base(name.String), "_")
 			if file == "" || file == "_" {
 				file = "attachment"
 			}
+			// <package>/attachments/<thread>/<record seq>_<part position>_<the part's cl>
 			objectKey := fmt.Sprintf("%s%s/%d_%d_%s", opts.AttachmentDir, unsafeName.ReplaceAllString(key, "_"),
-				int64(seq), len(m.pictures)+1, file)
+				int64(seq), int(part), file)
 			if strings.ContainsAny(opts.AttachmentBucket+objectKey, `"\`) {
 				return fmt.Errorf("attachment key %q cannot be written as a file pointer", objectKey)
 			}
-			m.pictures = append(m.pictures, cachedPicture{entry: row, offset: off.Int64, length: n.Int64, key: objectKey})
+			m.pictures = append(m.pictures, cachedPicture{part: int(part), seq: int64(seq), mime: row["mime_type"],
+				name: row["original_name"], offset: off.Int64, length: n.Int64, key: objectKey})
 		default:
 			return fmt.Errorf("unknown cache row kind %q", kind)
 		}
@@ -572,7 +580,9 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	if err := w.flushAll(); err != nil {
 		return err
 	}
-	// Pictures last: decode each from its source range, put it in the cell's bucket, then write its message's row.
+	// Pictures last: decode each from its source range, put it in the cell's bucket, set its path on its own part,
+	// then write its message's row. A path is relative to the package folder: attachments/<thread>/<file>.
+	packageDir := strings.TrimSuffix(opts.AttachmentDir, "attachments/")
 	index := []map[string]interface{}{}
 	for _, m := range messages {
 		if len(m.pictures) == 0 {
@@ -583,13 +593,15 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			if err != nil {
 				return fmt.Errorf("attachment %q: %w", p.key, err)
 			}
-			// Decoded now, so the entry reads as a full import's would: bytes, hash, not converted.
-			p.entry["byte_count"], p.entry["decoded_hash"], p.entry["stored_path"] = size, sum, p.key
-			p.entry["bucket_file"] = opts.AttachmentBucket + ":/" + p.key
-			m.row["attachments"] = append(m.row["attachments"].([]interface{}), p.entry)
+			parts, _ := m.row["parts"].([]interface{})
+			if p.part < 0 || p.part >= len(parts) {
+				return fmt.Errorf("attachment %q names part %d of a message with %d parts", p.key, p.part, len(parts))
+			}
+			entry, _ := parts[p.part].(map[string]interface{})
+			rel := strings.TrimPrefix(p.key, packageDir)
+			entry["path"], entry["bytes"], entry["sha256"] = rel, size, sum
 			index = append(index, map[string]interface{}{"thread_key": m.thread, "message": m.row["id"],
-				"record_seq": p.entry["record_seq"], "path": p.key, "original_name": p.entry["original_name"],
-				"mime_type": p.entry["mime_type"], "bytes": size, "sha256": sum})
+				"record_seq": p.seq, "part": p.part, "path": rel, "cl": p.name, "ct": p.mime, "bytes": size, "sha256": sum})
 		}
 		if err := addRow(m); err != nil {
 			return err

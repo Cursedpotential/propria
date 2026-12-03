@@ -268,16 +268,18 @@ def register_sms_routes(app: FastAPI) -> None:
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
 
     async def _attachments(run_id: str) -> list[dict[str, Any]]:
-        """Every attachment of the run, read off its messages' rows; index counts them in message order from 1."""
+        """Every attachment of the run: the parts of its messages that carry a path; index counts them in message order from 1."""
         run = _run_id(run_id)
-        rows = (await _sql(f"SELECT record::id(id) AS message_index, attachments FROM {run} "
-                           f"WHERE array::len(attachments ?? []) > 0 ORDER BY message_index;"))[0]
+        head = (await _sql(f"SELECT cell_id, package_dir FROM ONLY run:{run};"))[0] or {}
+        rows = (await _sql(f"SELECT record::id(id) AS message_index, parts[WHERE path != NONE] AS files FROM {run} "
+                           f"WHERE array::len(parts[WHERE path != NONE] ?? []) > 0 ORDER BY message_index;"))[0]
         items = []
         for row in rows:
-            for entry in row["attachments"]:
+            for part in row["files"]:
                 items.append({"index": len(items) + 1, "message_index": row["message_index"],
-                              "file_name": entry.get("original_name"), "mime_type": entry.get("mime_type"),
-                              "byte_count": entry.get("byte_count"), "link": entry.get("bucket_file")})
+                              "file_name": part.get("cl"), "mime_type": part.get("ct"), "byte_count": part.get("bytes"),
+                              "path": part["path"],
+                              "link": f"{head.get('cell_id')}:/{head.get('package_dir') or ''}{part['path']}"})
         return items
 
     @app.get("/v1/sms/runs/{run_id}/attachments", tags=["sms"], summary="The run's attachments")

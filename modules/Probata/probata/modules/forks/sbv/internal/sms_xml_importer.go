@@ -698,6 +698,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 					artifact := AttachmentArtifact{
 						OriginalName: sanitizedAttachmentName(part.CL, part.Name, draftIndex), MIME: part.ContentType,
 						EncodedByteCount: draft.encoded, ConversionStatus: AttachmentPayloadNotRead,
+						PartIndex: partIndex,
 					}
 					if reference {
 						artifact.SourceOffset = elementStart + draft.offset
@@ -735,6 +736,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 				OriginalName: name, MIME: part.ContentType, DecodedHash: draft.hash,
 				ByteCount: draft.bytes, StoredPath: finalPath,
 				ConversionStatus: draft.status, ConversionError: draft.decodeErr,
+				PartIndex: partIndex,
 			})
 			matchedDrafts[draftIndex] = true
 			matchedPart = true

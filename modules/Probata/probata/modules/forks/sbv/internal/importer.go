@@ -127,6 +127,9 @@ type AttachmentArtifact struct {
 	// only when the sink references payloads (PayloadReferencer): the payload is then the EncodedByteCount bytes at
 	// SourceOffset of the exact file object the import read, decoded with standard base64.
 	SourceOffset int64
+	// PartIndex is the position of the attachment's part among its message's parts, counted from 0 in file order.
+	// A part's seq cannot identify it: every non-SMIL part of a message carries seq 0 (measured 2026-12-03).
+	PartIndex int
 }
 
 // AttachmentPayloadNotRead is the ConversionStatus of an attachment whose payload a PayloadDiscarder sink skipped.
