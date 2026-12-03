@@ -7,6 +7,10 @@
 // the worker's B2 client; superseded 15:06 by Matt: "a direct connection and then a simple Surreal command").
 // Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-299/21, Matt "Go" 16:49): analysis/main from shared variables; each
 // attachment is a Surreal file put into the cell's bucket; the row holds the file pointer.
+// Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-21; Matt 19:01 "we use sql light as rthe cache", 21:21 "Skip
+// decoding pictures"): SBV reads each backup once into an SQLite cache under CacheRoot; a copy publishes the chosen threads
+// from it and decodes only their pictures, from byte ranges of the same pinned B2 version, into
+// <package folder>/attachments/<thread>/.
 // Nothing here waits on a device, holder, P1 or review. A copy always runs.
 package smsraw
 
@@ -22,6 +26,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -47,9 +52,10 @@ type S3 interface {
 
 // Config is everything the service needs; the only secret is the Surreal login.
 type Config struct {
-	Bucket  string   // B2 bucket (SOURCE_BUCKET); the source backups are read from it
-	Own     []string // the phone's own lines, used only to compute thread keys
-	Surreal rawcopy.Target
+	Bucket    string   // B2 bucket (SOURCE_BUCKET); the source backups are read from it
+	Own       []string // the phone's own lines, used only to compute thread keys
+	Surreal   rawcopy.Target
+	CacheRoot string // folder of the SMS caches, one SQLite file per backup (SMSRAW_CACHE_ROOT)
 }
 
 // Service runs the scan and the copy.
@@ -181,7 +187,7 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 	_, _ = rand.Read(buf)
 	run := "run_" + hex.EncodeToString(buf)
 	opts := rawcopy.Options{RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
-		AttachmentBucket: cellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/" + run + "/", Extra: map[string]interface{}{"cell_id": cellID}}
+		AttachmentBucket: cellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/", Extra: map[string]interface{}{"cell_id": cellID}}
 	head, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), Range: aws.String("bytes=0-0")})
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", key, err)
@@ -199,17 +205,62 @@ func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, c
 		Tables: []string{run, run + "_import_records", run + "_import_attachments", run + "_import_attachment_references"}}}, nil
 }
 
-// Copy streams the source file through SBV into the run's tables. Each attachment is put into the cell's bucket at
-// <package folder>/attachments/<run_id>/<index>_<name>, and its row's bucket_file is that file's pointer. A failure is also
-// written to the run row.
+// CachePath is where the SMS cache of one backup key lives: one SQLite file per backup, named by its B2 key.
+func (s *Service) CachePath(key string) string {
+	return filepath.Join(s.cfg.CacheRoot, strings.NewReplacer("/", "__", "\\", "__").Replace(key)+".sqlite")
+}
+
+// Cache makes sure the backup at key (exact version and size) has a finished SMS cache, building it when it is missing
+// or was built from another version. Output: the cache path. Effects: one full read of the backup when it builds.
+func (s *Service) Cache(ctx context.Context, key, version string, size int64) (string, error) {
+	if s.cfg.CacheRoot == "" {
+		return "", errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
+	}
+	cache := s.CachePath(key)
+	want := "b2:" + s.cfg.Bucket + "/" + key + "@" + version
+	if source, err := rawcopy.CacheSource(cache); err == nil && source == want {
+		return cache, nil
+	}
+	body, err := s.open(ctx, key, version, size)
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	if _, err := rawcopy.Cache(body, cache, rawcopy.CacheOptions{Filename: path.Base(key), Own: s.cfg.Own, Source: want}); err != nil {
+		return "", fmt.Errorf("cache %s: %w", key, err)
+	}
+	return cache, nil
+}
+
+// openRange opens n bytes at offset of the pinned source version: where one picture's base64 sits.
+func (s *Service) openRange(ctx context.Context, key, version string) rawcopy.RangeOpener {
+	return func(offset, n int64) (io.ReadCloser, error) {
+		if n <= 0 {
+			return io.NopCloser(strings.NewReader("")), nil
+		}
+		o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key),
+			VersionId: aws.String(version), Range: aws.String(fmt.Sprintf("bytes=%d-%d", offset, offset+n-1))})
+		if err != nil {
+			return nil, fmt.Errorf("open %s bytes %d+%d: %w", key, offset, n, err)
+		}
+		if aws.ToString(o.VersionId) != version || aws.ToInt64(o.ContentLength) != n {
+			o.Body.Close()
+			return nil, fmt.Errorf("open %s bytes %d+%d: B2 response did not match the pinned version and length", key, offset, n)
+		}
+		return o.Body, nil
+	}
+}
+
+// Copy publishes the chosen threads from the backup's SMS cache (built first when missing) into the run's tables, then
+// puts each of their pictures into the cell's bucket at <package folder>/attachments/<thread>/; each attachment row's
+// bucket_file is that file's pointer. A failure is also written to the run row.
 func (s *Service) Copy(ctx context.Context, p Prepared) error {
-	body, err := s.open(ctx, p.Key, p.VersionID, p.Options.FileSize)
+	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}
-	defer body.Close()
-	if _, err := rawcopy.Run(body, s.cfg.Surreal, p.Options); err != nil {
+	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, p.Key, p.VersionID)); err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}

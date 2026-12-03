@@ -16,7 +16,7 @@ import (
 
 // smsRawService builds the SMS scan and copy from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
 // Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_NS, SMSRAW_SURREAL_DB, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET,
-// SMSRAW_OWN_LINES (comma separated) and the b2 entry of OBJECT_STORES_JSON (the worker's B2 client, which only reads the backup;
+// SMSRAW_OWN_LINES (comma separated), SMSRAW_CACHE_ROOT (the SMS cache folder) and the b2 entry of OBJECT_STORES_JSON (the worker's B2 client, which only reads the backup;
 // attachments are put into the cell's Surreal bucket).
 func smsRawService() (*smsraw.Service, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
@@ -53,7 +53,7 @@ func smsRawService() (*smsraw.Service, error) {
 			own = append(own, line)
 		}
 	}
-	return smsraw.New(smsraw.Config{Bucket: os.Getenv("SMSRAW_BUCKET"), Own: own,
+	return smsraw.New(smsraw.Config{Bucket: os.Getenv("SMSRAW_BUCKET"), Own: own, CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
 		Surreal: rawcopy.Target{URL: url, Namespace: ns, Database: db, User: user, Pass: pass}}, client)
 }
 

@@ -16,7 +16,6 @@ package internal
 // record's address, MMS addresses and the phone's own lines).
 
 import (
-	"bufio"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -24,7 +23,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -163,23 +161,24 @@ type threadStats struct {
 
 type surrealSink struct {
 	stage   *sql.Tx
-	counts  map[string]int
+	cache   bool   // SMS cache build (sms_cache.go): every thread, payloads referenced, rows into cache_row
+	curKey  string // thread key of the record being staged
 	runID   string
 	format  string
 	claimed *int
-	threads map[string]bool
 	own     []string
 	enc     int // encounter order in the file (SBV's seq)
 	idx     int // row position in this run
 	attIdx  int
 	refIdx  int
 	tstats  map[string]*threadStats
-	bucket  string // the cell bucket attachment files are put into
-	dir     string // key prefix inside the bucket
 	artDir  string
 }
 
 func (s *surrealSink) id(n int) int { return n }
+
+// ReferenceAttachmentPayloads makes a cache build a PayloadReferencer: pictures stay in the source file.
+func (s *surrealSink) ReferenceAttachmentPayloads() bool { return s.cache }
 
 // table names the run's own table (the messages) or one of its companions: <run_id>, <run_id>_import_records, ...
 func (s *surrealSink) table(base string) string {
@@ -218,7 +217,7 @@ func (s *surrealSink) threadOf(rec *SourceRecord) string {
 		return ""
 	}
 	m := rec.LegacyMessage
-	if k := smsaddress.ConversationKey(m.Address, m.Addresses, s.own); s.threads[k] {
+	if k := smsaddress.ConversationKey(m.Address, m.Addresses, s.own); s.cache {
 		return k
 	}
 	return ""
@@ -230,6 +229,7 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 	if key == "" {
 		return nil
 	}
+	s.curKey = key
 	h2 := rec.PrecomputedH2
 	if h2 == "" {
 		h2 = HashRecordH2(rec.Raw)
@@ -306,12 +306,16 @@ func (s *surrealSink) Record(rec *SourceRecord) error {
 		return err
 	}
 	for _, a := range rec.Attachments {
-		stored, err := safeArtifactRelative(s.artDir, a.StoredPath)
-		if err != nil {
-			return err
+		stored := ""
+		if a.ConversionStatus != AttachmentPayloadReferenced {
+			var err error
+			if stored, err = safeArtifactRelative(s.artDir, a.StoredPath); err != nil {
+				return err
+			}
 		}
 		derived := ""
 		if a.DerivedPath != "" {
+			var err error
 			if derived, err = safeArtifactRelative(s.artDir, a.DerivedPath); err != nil {
 				return err
 			}
@@ -347,146 +351,19 @@ var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 // stageAttachment keeps the file and its native pointer together until publication.
 func (s *surrealSink) stageAttachment(idx int, a AttachmentArtifact, row map[string]interface{}) error {
 	row["id"] = idx
-	if s.bucket == "" {
-		return s.add(s.table("import_attachments"), row)
-	}
 	b, err := json.Marshal(row)
 	if err != nil {
 		return err
 	}
-	name := unsafeName.ReplaceAllString(filepath.Base(a.OriginalName), "_")
-	if name == "" || name == "_" {
-		name = "attachment"
-	}
-	key := fmt.Sprintf("%s%d_%s", s.dir, idx, name)
-	if strings.ContainsAny(s.bucket+key, `"\`) {
-		return fmt.Errorf("attachment key %q cannot be written as a file pointer", key)
-	}
-	ptr := fmt.Sprintf(`f"%s:/%s"`, s.bucket, key)
-	return s.stageRow(s.table("import_attachments"), append(b[:len(b)-1], []byte(`,"bucket_file":`+ptr+`}`)...),
-		a.StoredPath, key)
+	_, err = s.stage.Exec(`INSERT INTO cache_row (thread_key, msg_no, kind, row_data, source_offset, encoded_len, original_name)
+		VALUES (?, ?, 'import_attachments', ?, ?, ?, ?)`, s.curKey, s.idx, b, a.SourceOffset, a.EncodedByteCount, a.OriginalName)
+	return err
 }
 
 // Rejections belong to no thread, so a thread copy leaves them out; they only advance the encounter count.
 func (s *surrealSink) Reject(string, string, []byte, bool) error { s.enc++; return nil }
 
 func (s *surrealSink) RejectHashed(string, string, string, string, int64) error { s.enc++; return nil }
-
-// RunImportToSurreal copies the selected threads of one source into the raw tables and writes the run row. The
-// run row is written even when the parse fails (with the error), so a partial copy is never anonymous.
-func RunImportToSurreal(r io.Reader, t SurrealTarget, opts SurrealRunOptions) (*SurrealRunSummary, error) {
-	br := bufio.NewReaderSize(r, 64<<10)
-	var imp Importer
-	if opts.Format != "" {
-		var ok bool
-		if imp, ok = ImporterByFormat(opts.Format); !ok {
-			return nil, fmt.Errorf("unknown import format %q", opts.Format)
-		}
-	} else {
-		head, _ := br.Peek(detectPeekBytes)
-		if imp = DetectImporter(head, opts.Filename); imp == nil {
-			return nil, fmt.Errorf("unable to detect import format for %q", opts.Filename)
-		}
-	}
-	w := &surrealWriter{t: t, client: &http.Client{Timeout: 5 * time.Minute},
-		pending: map[string][]json.RawMessage{}, bytes: map[string]int{}}
-	artDir, err := os.MkdirTemp("", "sbv-raw-"+opts.RunID+"-")
-	if err != nil {
-		return nil, err
-	}
-	// Keep a complete stage if publication fails. Remove incomplete extraction
-	// and remove the complete stage only after publication and its receipt succeed.
-	keepStage := false
-	defer func() {
-		if !keepStage {
-			_ = os.RemoveAll(artDir)
-		}
-	}()
-	stagePath := filepath.Join(artDir, "selected.sqlite")
-	db, tx, err := stageRaw(stagePath)
-	if err != nil {
-		return nil, fmt.Errorf("open selected SQLite stage: %w", err)
-	}
-	defer db.Close()
-	defer tx.Rollback()
-	threads := map[string]bool{}
-	for _, k := range opts.Threads {
-		threads[k] = true
-	}
-	sink := &surrealSink{stage: tx, counts: map[string]int{}, runID: opts.RunID, format: imp.Format(),
-		artDir: artDir, threads: threads, own: opts.Own, tstats: map[string]*threadStats{}}
-
-	sink.bucket, sink.dir = opts.AttachmentBucket, opts.AttachmentDir
-	started := time.Now().UTC()
-	// The run row exists before the first record, so a reader can see a run in progress.
-	first := mustJSON(map[string]interface{}{"id": opts.RunID, "run_id": opts.RunID, "status": "running",
-		"source_file_name": opts.Filename, "source_b2_address": opts.B2Address, "source_file_size": opts.FileSize,
-		"selected_threads": opts.Threads, "format": imp.Format()})
-	if err := w.exec("LET $r = " + string(first) + "; UPSERT type::record('run', $r.id) MERGE object::extend($r, {created_at: time::now()});"); err != nil {
-		return nil, fmt.Errorf("write run row: %w", err)
-	}
-	runErr := imp.Run(sink, br)
-	if runErr == nil {
-		runErr = sealRaw(br, tx)
-	}
-	if runErr == nil {
-		keepStage = true
-		runErr = db.Close()
-	}
-	finished := time.Now().UTC()
-	if runErr == nil {
-		runErr = w.publishRaw(stagePath, opts.AttachmentBucket, sink.counts)
-		if runErr != nil {
-			runErr = fmt.Errorf("publish committed SQLite stage: %w", runErr)
-		}
-	}
-	if runErr == nil {
-		if err := os.RemoveAll(artDir); err != nil {
-			runErr = fmt.Errorf("remove verified copy's SQLite stage: %w", err)
-		} else {
-			keepStage = false
-		}
-	}
-
-	sum := &SurrealRunSummary{RunID: opts.RunID, Format: imp.Format(), Claimed: sink.claimed, Encountered: sink.enc,
-		Selected: sink.idx, RowCounts: sink.counts, Started: started, Finished: finished}
-	run := map[string]interface{}{
-		"id": opts.RunID, "run_id": opts.RunID, "format": imp.Format(), "source_file_name": opts.Filename,
-		"source_b2_address": opts.B2Address, "source_file_size": opts.FileSize,
-		"parse_started_at": started.Format(time.RFC3339Nano), "parse_finished_at": finished.Format(time.RFC3339Nano),
-		"selected_threads": opts.Threads, "own_lines_used_for_key": opts.Own,
-		"row_counts": sink.counts, "claimed_count": sink.claimed, "encountered_count": sink.enc,
-		"selected_count": sink.idx, "source_head": opts.SourceHead,
-	}
-	threadCounts := map[string]interface{}{}
-	for key, ts := range sink.tstats {
-		var parts []string
-		for p := range ts.participants {
-			parts = append(parts, p)
-		}
-		threadCounts[key] = map[string]interface{}{"messages": ts.messages, "sms": ts.sms, "mms": ts.mms,
-			"attachments": ts.attachments, "participants": parts}
-	}
-	run["threads"] = threadCounts
-	run["tables"] = []string{opts.RunID, opts.RunID + "_import_records", opts.RunID + "_import_attachments", opts.RunID + "_import_attachment_references"}
-	for k, v := range opts.Extra {
-		run[k] = v
-	}
-	run["status"] = "completed"
-	if runErr != nil {
-		run["status"] = "failed"
-		run["error"] = runErr.Error()
-		run["staged_row_counts"] = run["row_counts"]
-		delete(run, "row_counts")
-		sum.Error = runErr.Error()
-	}
-	q := "LET $r = " + string(mustJSON(run)) + "; UPSERT type::record('run', $r.id) MERGE object::extend($r, {" +
-		"parse_started_at: <datetime>$r.parse_started_at, parse_finished_at: <datetime>$r.parse_finished_at});"
-	if err := w.exec(q); err != nil && runErr == nil {
-		runErr = fmt.Errorf("write run row: %w", err)
-	}
-	return sum, runErr
-}
 
 func mustJSON(v interface{}) []byte {
 	b, err := json.Marshal(v)

@@ -1,5 +1,7 @@
-// Package rawcopy exposes SBV's raw copy to SurrealDB (the analysis database, analysis/main).
+// Package rawcopy exposes SBV's SMS cache and raw thread copy to the worker (SurrealDB analysis/main).
 // Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21).
+// Byline: Claude Code · Opus 5.5 · 2026-12-02 (Stele TASK-21; Matt 19:01 "we use sql light as rthe cache", 21:21 "Skip
+// decoding pictures"): a backup is read once into an SQLite cache; a copy publishes the chosen threads from it.
 package rawcopy
 
 import (
@@ -15,9 +17,32 @@ type (
 	Options = internal.SurrealRunOptions
 	// Summary is what a finished run reports.
 	Summary = internal.SurrealRunSummary
+	// CacheOptions describes one cache build.
+	CacheOptions = internal.SMSCacheOptions
+	// CacheSummary is what a finished cache build reports.
+	CacheSummary = internal.SMSCacheSummary
+	// Thread is one thread of a cache.
+	Thread = internal.SMSThread
+	// RangeOpener opens n bytes at an offset of the exact source object a cache was built from.
+	RangeOpener = internal.RangeOpener
 )
 
-// Run copies the selected threads of one source into the run's own tables and writes the run row.
-func Run(r io.Reader, t Target, o Options) (*Summary, error) {
-	return internal.RunImportToSurreal(r, t, o)
+// Cache reads one backup into a new SMS cache at path, leaving every picture in the source file.
+func Cache(r io.Reader, path string, o CacheOptions) (*CacheSummary, error) {
+	return internal.BuildSMSCache(r, path, o)
+}
+
+// CacheSource returns what a cache records as its source (b2:<bucket>/<key>@<version>), or an error if it is unreadable.
+func CacheSource(path string) (string, error) {
+	return internal.SMSCacheSource(path)
+}
+
+// Threads lists a cache's threads.
+func Threads(path string) ([]Thread, error) {
+	return internal.ReadSMSThreads(path)
+}
+
+// Publish copies the chosen threads of a cache into one run and puts their pictures in the cell's bucket, last.
+func Publish(path string, t Target, o Options, open RangeOpener) (*Summary, error) {
+	return internal.PublishSMSThreads(path, t, o, open)
 }
