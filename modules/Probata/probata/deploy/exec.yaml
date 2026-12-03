@@ -302,7 +302,7 @@ services:
       # The root's CURRENT B2 key prefix, fixed here: the Coolify env still held consignatio/vault/v1/ on 2026-11-16,
       # a prefix that no longer exists. Saved b2:// rows under the retired prefix open through
       # CS_RETIRED_KEY_PREFIXES_JSON (ContainerStudio locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5, C5).
-      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/","salem-data":""}'
+      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/","casevault":"archive/casevault/","salem-data":""}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
       # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json). The bucket is SOURCE_BUCKET.
       CS_SOURCE_BUCKET: ${SOURCE_BUCKET:?set}
