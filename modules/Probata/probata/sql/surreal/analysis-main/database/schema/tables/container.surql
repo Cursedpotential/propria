@@ -3,6 +3,7 @@ DEFINE FIELD OVERWRITE account_id ON container TYPE none | string PERMISSIONS FU
 DEFINE FIELD OVERWRITE approved_by ON container TYPE string ASSERT $value = 'matt' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE basis_enumeration_id ON container TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE confidence ON container TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE description ON container TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE export_key ON container TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE indexed_at ON container TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE label ON container TYPE string PERMISSIONS FULL;

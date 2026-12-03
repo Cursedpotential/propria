@@ -1,0 +1,126 @@
+id = "20261203000525__normalize_from_raw"
+name = "normalize_from_raw"
+source_schema_hash = "9f674d605cd410f6240fa0ca75d229a5d01bcb6f84ebaf1206c6cb5f3872c934"
+target_schema_hash = "62a8e54cb5b4ac27799dee367a20bda64ebfc1da086cc8d01ac2717827ad75e7"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "32262c03989928c8a4fcd21af357d4095843c421336734680b7d4bb211eb63a4"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "55d0fa3c034d22d6c51dc078fdda085437a3d5d785b3a2ccfee13cd070e3df4f"
+
+[[steps.files]]
+path = "schema/tables/thread.surql"
+hash = "61cb090bd1f6dcd3c5da259fc1fe737018f89fddc0e7af81c45385cf9d0eba84"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "raw"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "raw_run"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "raw_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::normalize_run"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::run_device_owner"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::sbr_who"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::sbr_who_name"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_raw_run"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "counterpart"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "device"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "recipients"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "recipients.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sender"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "conversation_key"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "counterparts"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "counterparts.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "thread"
+name = "device"
+
+[[steps.entities]]
+kind = "table"
+name = "message"
+
+[[steps.entities]]
+kind = "table"
+name = "thread"

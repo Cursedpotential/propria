@@ -1,0 +1,489 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "schema/00_types.surql",
+      "hash": "951ba673fd42cfce4a8b4a75e5a9bb9f44aa88c0db2335dbced8ca21192a0a29"
+    },
+    {
+      "path": "schema/01_analyzers.surql",
+      "hash": "65ef6478f02425951b99f95374b65582bf9733e20a3c6cf8168d2ba73a1b3df4"
+    },
+    {
+      "path": "schema/02_functions.surql",
+      "hash": "90ecd4011b23f6d2b61299161de06d99a7609a7df94f418e6072a11d71eccaf3"
+    },
+    {
+      "path": "schema/tables/agent_chat_session.surql",
+      "hash": "4d8034f26842872b5abb36c93f920abde0eb67c067a2eced27c1c3a7a2e72fa9"
+    },
+    {
+      "path": "schema/tables/assesses.surql",
+      "hash": "340f877cf4fd46447d80361783bc696c228cbe74f1ebf362dd577f61bd458438"
+    },
+    {
+      "path": "schema/tables/assessment.surql",
+      "hash": "0e6171df6c982cce9935f20e0c16d4479f436b782fa685c6a966a59688e867f4"
+    },
+    {
+      "path": "schema/tables/association_candidate.surql",
+      "hash": "d27e8d41465fd8b947fcfc1c5954992c6300d51f50bfa4d62e5822142e743fe4"
+    },
+    {
+      "path": "schema/tables/behavior_annotation.surql",
+      "hash": "e0a3049ab6feb748a1ae20c0e17dbc69ad5f9d0b66b13ff81a1de98619390506"
+    },
+    {
+      "path": "schema/tables/behavior_definition.surql",
+      "hash": "8be4a7024e34f104a0c19398ddc0d00a705193fa19cc8e56b215103f2b93b558"
+    },
+    {
+      "path": "schema/tables/behavior_observation.surql",
+      "hash": "6b4b6cc14112d50e8c846103fb9d4ff76f9eb4bfa7c470d4ab2adc218cc62d63"
+    },
+    {
+      "path": "schema/tables/brain_link.surql",
+      "hash": "945ada178d9d22ce5b73d4390164fb73ef41e4b4a2196ee6634d87c9ef37092c"
+    },
+    {
+      "path": "schema/tables/broadens.surql",
+      "hash": "3b70a5af6bff07a5ae1e6ec6176452afd2876f054d7f30d01a5c1cee5c1bceba"
+    },
+    {
+      "path": "schema/tables/call.surql",
+      "hash": "f14da31a9de0dff673355a0ef56e6304de9e97ef3036a2ba95514e9f02809921"
+    },
+    {
+      "path": "schema/tables/case_law_reference.surql",
+      "hash": "64c405fa00a132dd656b50b611beac96550b031809032917d1eb3eaa2978c933"
+    },
+    {
+      "path": "schema/tables/change_impact.surql",
+      "hash": "8c8a0b4ac2c312b9c473d1c731cd41f24c416b19c53b21ec56b1805d19b21add"
+    },
+    {
+      "path": "schema/tables/chunk.surql",
+      "hash": "bd71640eb878519c6d484dffffbd5ac560482d3b93c7f7ab285defb2f3c1e1ed"
+    },
+    {
+      "path": "schema/tables/claim.surql",
+      "hash": "245f755f07001427d3bdb2f9b26e1e97bc72d24a34b7b281b0d048735dbbb549"
+    },
+    {
+      "path": "schema/tables/competes_with.surql",
+      "hash": "27f9ce45444ac7d949a1468ec80895292c0e4d0a139c4c5e309cd8a442bd1d4d"
+    },
+    {
+      "path": "schema/tables/condition.surql",
+      "hash": "e076d2b6b4214b32502fae2392ca7bddb1f9a997cc63021caeac7973546225f7"
+    },
+    {
+      "path": "schema/tables/container.surql",
+      "hash": "36c33eef73066366a6e79969b0bea9d370fbcd81e06f96257071fbfde61d3972"
+    },
+    {
+      "path": "schema/tables/context_container_catalog.surql",
+      "hash": "b2167519e44b259c9f6b910d8f6e50fd40322b9fc31b5b00b0fd622e8ac80c80"
+    },
+    {
+      "path": "schema/tables/context_container_entry.surql",
+      "hash": "7abd052e5844fa108f3fb19c771bccb6a8bec1a0b6c10fa7fd5c008e81142f98"
+    },
+    {
+      "path": "schema/tables/context_container_member.surql",
+      "hash": "73f4e21555c0af80a8f3830d3632632fbe5268170b02fd57ca1b42032ccb3cff"
+    },
+    {
+      "path": "schema/tables/context_generation.surql",
+      "hash": "6e0d436745b6cbfca8cf97fc14e446cdc151f9a2c68e7642ceadce2a999f841c"
+    },
+    {
+      "path": "schema/tables/context_package_member.surql",
+      "hash": "f203016f0a0a09a53ccb1caf227f2518a844054357fec3efb005a579d2c3350a"
+    },
+    {
+      "path": "schema/tables/context_record.surql",
+      "hash": "04f807eecd0548114e41a21999651a37d92e23c21bd9b7060a294771679261cb"
+    },
+    {
+      "path": "schema/tables/context_source.surql",
+      "hash": "fb3d60555a65839f7752089516ccd811290fa67f4d0e4f1384d4ccb415d607cd"
+    },
+    {
+      "path": "schema/tables/context_source_annotation.surql",
+      "hash": "64effd1171f7056151e8ac8e612a23c8582aacbc774ce9d495ab85d240126c96"
+    },
+    {
+      "path": "schema/tables/context_stream_receipt.surql",
+      "hash": "d3bb9dedee7503e276972aa06ca11c64406b5f69a53222b828b2f9d2fae546d9"
+    },
+    {
+      "path": "schema/tables/context_unit_catalog.surql",
+      "hash": "85b866f6d08af1de452a53507c4c39f556e992d784e3fc704401427423ffd133"
+    },
+    {
+      "path": "schema/tables/context_unit_source_lookup.surql",
+      "hash": "258808692a1a9511096d628e6b97ec9481e2c9a636ce986b8d7ab99c5bd2d2c9"
+    },
+    {
+      "path": "schema/tables/contradicts_candidate.surql",
+      "hash": "4e61d7f4121e675e2625da44f4a8f3e9cb2a05eae246b71b9208f94741f994a4"
+    },
+    {
+      "path": "schema/tables/conversation.surql",
+      "hash": "31fee04ee3a0a7de8f1a5d95663d2ca5a89fb0486a96b0661462b64a4b636fca"
+    },
+    {
+      "path": "schema/tables/conversation_analysis_packet.surql",
+      "hash": "b62cfab046ec6f352d3ec92f9af84b916a134a075ad7f52dee907b818354df22"
+    },
+    {
+      "path": "schema/tables/corrects.surql",
+      "hash": "4a6d96e5bc637bd4c74819c57aecf6c3b28e2ed7fd9d315be6da070323c755d8"
+    },
+    {
+      "path": "schema/tables/created_work.surql",
+      "hash": "94558f433b11ee3c65b816d456ff8930153b4d1bbb1b92c90872f2a98ec79741"
+    },
+    {
+      "path": "schema/tables/cs_alias.surql",
+      "hash": "5fbeccf7e6eac998867c05b82012f0935d2a120f9d3472a00fec65131b5cde7a"
+    },
+    {
+      "path": "schema/tables/cs_audit.surql",
+      "hash": "5d3d293c6b39e9f740e757f3f269751b5595d5104a9cbe0ae91285cdca11f60c"
+    },
+    {
+      "path": "schema/tables/cs_container.surql",
+      "hash": "49ef0c5997a6a0a8b9d6c498428d84fa9bc9ab1f528b9cb753cfafd14f8cf7b5"
+    },
+    {
+      "path": "schema/tables/cs_edge.surql",
+      "hash": "fa988e7a6200c1e76a9e88294d4b11f88f8ba89557f73fd9a2d4552429f4a786"
+    },
+    {
+      "path": "schema/tables/cs_finding.surql",
+      "hash": "8ff9d9d531d8e712adddad123274aa9e6fcfcaad54123a4f450f0f27388795db"
+    },
+    {
+      "path": "schema/tables/cs_membership_entry.surql",
+      "hash": "356aff3989932193257a03a20c0705b6eebbc793af6d213eb0c5612a5ab8bfb7"
+    },
+    {
+      "path": "schema/tables/cs_membership_revision.surql",
+      "hash": "569c344474edd8d0b1fa8ded33842adc1f08763351ccf40d32c204b24478dd61"
+    },
+    {
+      "path": "schema/tables/cs_meta.surql",
+      "hash": "67faf2dfe09b2f14a7037ff98f30405cb2cfb2dcab2b3478b5ffac63c49487bd"
+    },
+    {
+      "path": "schema/tables/cs_occurrence.surql",
+      "hash": "8c01347489fd3dfa3b79f75950cb2f2dcab54b6b9d05edcf46f670cfebf14b62"
+    },
+    {
+      "path": "schema/tables/cs_outbox.surql",
+      "hash": "46c46ca218879f5579a628df5f60f5ee5e7cc11bd126cf9afaa68178b1135c2a"
+    },
+    {
+      "path": "schema/tables/cs_package.surql",
+      "hash": "1fe66450d437af0b4ee42750f837915fd190270cb4d174a4b41c228b703a5691"
+    },
+    {
+      "path": "schema/tables/cs_proposal.surql",
+      "hash": "35be0860868f5da25da3d799209551fc1669162c600c29b0bb45fccdca57a69d"
+    },
+    {
+      "path": "schema/tables/decision.surql",
+      "hash": "d95292eb7c1e4fa3d8b17ae75a889aa2c394caee9c2b4ea76fdc1b1c4e11a365"
+    },
+    {
+      "path": "schema/tables/depends_on.surql",
+      "hash": "e5c64ddc078899a8602f37032579576d439a48065543e6302ec43f50e021d8bf"
+    },
+    {
+      "path": "schema/tables/describes.surql",
+      "hash": "eef3f4af6618270274c99917d703cbc454cc5ca4fdf367017885986700fb6b77"
+    },
+    {
+      "path": "schema/tables/device.surql",
+      "hash": "87ead5ee4b7f98367a26fd31d76f3b5016961aada32376b2a1d2f4ae11ba7418"
+    },
+    {
+      "path": "schema/tables/draft_revision.surql",
+      "hash": "a385878d265dc4ce4cfe6c7d98d31ba79bb52cc414740f40b2ba13a4767de408"
+    },
+    {
+      "path": "schema/tables/draft_revision_disposition.surql",
+      "hash": "895b10823cdf993665b85c80e0a4072880a2a4d69bc2cb6b86e29f66f9abe256"
+    },
+    {
+      "path": "schema/tables/draft_work.surql",
+      "hash": "988582e09fd0c68f238eb11eaeb2617d939991e33df7d87b59e0819a908005f7"
+    },
+    {
+      "path": "schema/tables/elaborates.surql",
+      "hash": "14e4188c5c49c377f3f868c02d0c7dcd8949a8c91eb4b106869bc599c85b0c0c"
+    },
+    {
+      "path": "schema/tables/event.surql",
+      "hash": "5905db30ef118b49e7143d0639567e0e4c6e0258cb582966b5d75c14dc98561e"
+    },
+    {
+      "path": "schema/tables/event_reconciliation.surql",
+      "hash": "ddadfd2e8d24d92c3dede5727f63c46941fa9399a8fe37d90ea7a117e0b16b68"
+    },
+    {
+      "path": "schema/tables/evidence_assessment.surql",
+      "hash": "c5af5803ff7b1e45009b56969fad616f170dd3168d25f4a25a01826ded1f6c93"
+    },
+    {
+      "path": "schema/tables/evidence_relation.surql",
+      "hash": "9eb776ce94d44948a3f7f68c9a6abb50b8e7eb429b0960d3b9389003507d3800"
+    },
+    {
+      "path": "schema/tables/expresses.surql",
+      "hash": "0d00518b1a14e973c59a6a124520a7d8a3fb9fc7d6c2c9fa602902f3362eba5f"
+    },
+    {
+      "path": "schema/tables/extraction.surql",
+      "hash": "16bb5f93fbbe3dd3d8c7d090a8ced0fd886cc9eb762d7361042b082fa8a55d98"
+    },
+    {
+      "path": "schema/tables/file.surql",
+      "hash": "0df94d547e1d619a4d8731399dfbbc6123dfb0b4b6db8730b41133736e30c277"
+    },
+    {
+      "path": "schema/tables/forks_from.surql",
+      "hash": "7ea1a232ea130d23706e828e454a78b7b569f6e45796bf41cbe3f211de1d138c"
+    },
+    {
+      "path": "schema/tables/holder_of.surql",
+      "hash": "5f2ef8e0ddc4b756ad371a12f7f117f929be354099b20c84fd5da674f4959cf2"
+    },
+    {
+      "path": "schema/tables/identifier.surql",
+      "hash": "c858a8fd54df89f5229bb54f048a1a49acd8348d6965e41688fb3d50da545118"
+    },
+    {
+      "path": "schema/tables/identifies.surql",
+      "hash": "45d3f8b03a68d4b58a5c6f08b28f4e4053fddf98be5823c03f2fc3f81ffd2928"
+    },
+    {
+      "path": "schema/tables/interest.surql",
+      "hash": "f822f56bd7dcf92669bfcd8bc6140999b966dbb8a5f46bc1c8215876e9fb8be7"
+    },
+    {
+      "path": "schema/tables/intermediate_publication.surql",
+      "hash": "5abd844ef6c46ffb6e61e37de5d020cffe3392893284d9561180f2759077bfe7"
+    },
+    {
+      "path": "schema/tables/intermediate_review.surql",
+      "hash": "5644807125256685b5bb99cb20ed5be8f7e0ec881c0963ad3175faa6890bf83f"
+    },
+    {
+      "path": "schema/tables/intermediate_revision.surql",
+      "hash": "6930d4f3900131a68c5ff158934585c105e2e7a602a8909e88eb58f8ce1a6db3"
+    },
+    {
+      "path": "schema/tables/interpretation.surql",
+      "hash": "454cd3b12089d6d5eff817305dd86071fee318a5ce4027ea9f96c523558b2090"
+    },
+    {
+      "path": "schema/tables/investigation_gap.surql",
+      "hash": "ed9160b2788df7124575c8d463f7b4709b2acaea9f19624cf7801fa6be937872"
+    },
+    {
+      "path": "schema/tables/issue.surql",
+      "hash": "8e65188a81a606a3733cc1c6117957049935909822e87195674e46c877efb143"
+    },
+    {
+      "path": "schema/tables/issue_analysis.surql",
+      "hash": "574931d5179a9a6297c605bef12db14caca80dfb40bee3940feeea79dc6ea844"
+    },
+    {
+      "path": "schema/tables/issue_definition.surql",
+      "hash": "cabff928424bc03163d1288fdc2cfa8ae1c446598c5f8f84893c5a5b8f146bff"
+    },
+    {
+      "path": "schema/tables/item_revision.surql",
+      "hash": "51a17d4f8c073fbeb4778f0510abc4adca9b7725af1c5d78c38e985d67dd394e"
+    },
+    {
+      "path": "schema/tables/knowledge_snapshot.surql",
+      "hash": "93c7b9ed589159c5f0c09ee3b31f3520671432acbe45a51935a8578a1fd46fd6"
+    },
+    {
+      "path": "schema/tables/lane_mismatch.surql",
+      "hash": "cc17029fa0b8b05d2c05c9b14154f9f726db76e36951e4c75bf9a9209de54eab"
+    },
+    {
+      "path": "schema/tables/lead.surql",
+      "hash": "5b0041d0c7cfb2b89cc35847e36040b46d68fea3d9c96a8c43ce07e8dbedd63a"
+    },
+    {
+      "path": "schema/tables/mentions.surql",
+      "hash": "0ac6d2857e5b66ba9b1baa81cb32f12f3cbb1057e87891018b43fb2de59ce673"
+    },
+    {
+      "path": "schema/tables/merge_candidate.surql",
+      "hash": "262cecd0321d02b5b952659a03670acc9c34d56add4d43b2bd3fdf7e494a3b9c"
+    },
+    {
+      "path": "schema/tables/message.surql",
+      "hash": "e52207452110bcd1558f114c894b8aa935095d69b8e929a05985b2384a22dbe1"
+    },
+    {
+      "path": "schema/tables/narrows.surql",
+      "hash": "68788cc4ca6d5843261ce67f4d9ee72ca2339e052dff1ff626a37e435d04f1c9"
+    },
+    {
+      "path": "schema/tables/occurred_before.surql",
+      "hash": "0430d50662b6f4f632215de8e155a4dce02f36c882f53822b5e3a5b06ba7dc1f"
+    },
+    {
+      "path": "schema/tables/package.surql",
+      "hash": "0862d598b85e2168e445aaca45a90b7a9c9656b9482d635d3f32cbefd0d0cdff"
+    },
+    {
+      "path": "schema/tables/package_chunk_plan.surql",
+      "hash": "0cffedc7400fba679ce8c3f29ccf63a08813d05e211b9d05bd2b34789d08a9c5"
+    },
+    {
+      "path": "schema/tables/parse_key.surql",
+      "hash": "be0b94f43177a9fa03a956781df62b562d753c44b23dac33ae74790e11d674fc"
+    },
+    {
+      "path": "schema/tables/participated_in.surql",
+      "hash": "b88b7d32a05f7607d46aeafe88bf0d51bb44321e2f5953be65eb67dee6a10624"
+    },
+    {
+      "path": "schema/tables/pattern_hypothesis.surql",
+      "hash": "f862ca2bd58cf41edfdbd5a36523fbf488be695c99b4ebf5d7ac19fd04247a29"
+    },
+    {
+      "path": "schema/tables/person.surql",
+      "hash": "910fc9733839cdd2011433ae4a4fe6b0e2e1deca58fa417e5895daf8c7bd8cbc"
+    },
+    {
+      "path": "schema/tables/processing_run.surql",
+      "hash": "c06afd0256cb205159d141bc025034715bce334f66bd2eabc38e6c89ffb8aea1"
+    },
+    {
+      "path": "schema/tables/proposition.surql",
+      "hash": "a7d3ed1ec6849a52c850a4500f93073c65444182a57fde20f4d5cf4c1af90538"
+    },
+    {
+      "path": "schema/tables/question.surql",
+      "hash": "0cf49ba409ef195f904a2860e059b729f7ebcd8da3cadf67de9a6b4e3facee25"
+    },
+    {
+      "path": "schema/tables/recollection.surql",
+      "hash": "d0cade7827109f4c409f4c2cc83b9626980437d06697d237c2414a25cf461bd9"
+    },
+    {
+      "path": "schema/tables/records_decision_about.surql",
+      "hash": "fd50388d5c790e56bd54f4bbdcccef40741bbf6eba52b200e92f3bf411f1d208"
+    },
+    {
+      "path": "schema/tables/reference_revision.surql",
+      "hash": "d00327c3064da3dd8297357e38972ebc5a30b712165d7f14de863132d1357de4"
+    },
+    {
+      "path": "schema/tables/reopens.surql",
+      "hash": "475d688d402633aeef4e025153b470945d45a3d8b4eaf82b46448db78af1d2f1"
+    },
+    {
+      "path": "schema/tables/repeats.surql",
+      "hash": "d276a5d548eea5a9ef50fe48abbc5755d7f98e90ad330a1740847a50dc64a50a"
+    },
+    {
+      "path": "schema/tables/replaces.surql",
+      "hash": "58f04e8b5dda9d6f9ae14eb2c3533fa52c2494003e61ddb43a3d573612b67402"
+    },
+    {
+      "path": "schema/tables/report.surql",
+      "hash": "398f47c3fcb1daf6b836e5d5ac332a21b0585f88e6280e95ff750ebb358f3baa"
+    },
+    {
+      "path": "schema/tables/review.surql",
+      "hash": "036bea880fac858f730e2f7b49f91e4a5321bd65c9a77a4ce68f751c39b6a291"
+    },
+    {
+      "path": "schema/tables/review_decision.surql",
+      "hash": "3ef962b808a03dddeb9cc52d0200375a5c3033e69a9e2243ee40e0a67a970d7c"
+    },
+    {
+      "path": "schema/tables/run.surql",
+      "hash": "321adbb7c501b8d37deb095f12f95eda96094c428ff144c9f412428dbd5b7fb6"
+    },
+    {
+      "path": "schema/tables/said_by.surql",
+      "hash": "0e66ae5b16d9ac407deb811dd4d34079f1eae862e0bd758bebf1643047140bd5"
+    },
+    {
+      "path": "schema/tables/same_event_as.surql",
+      "hash": "52d6cb37b49c88ae54992f16945529496ff1c6a0efc6b4c7cff49638abf7c7a6"
+    },
+    {
+      "path": "schema/tables/same_message.surql",
+      "hash": "442003f2161443a00db6dd9c253a14270ecfc61fe986426b0c0f3cde2783c220"
+    },
+    {
+      "path": "schema/tables/schema_catalog.surql",
+      "hash": "c9f4b4306b87a7e652090eb021f1bddb1efa12f151e6aec187412a94b57ef88d"
+    },
+    {
+      "path": "schema/tables/schema_migrations.surql",
+      "hash": "19b8353fc656718f933de33c93b74e8498e2ea7e98519ba76d8285190084c76f"
+    },
+    {
+      "path": "schema/tables/source_file.surql",
+      "hash": "929022e1184bbcf72dfe597e9584a613aaa976524fb5f0f1b7f669c0ce55a82b"
+    },
+    {
+      "path": "schema/tables/source_provenance.surql",
+      "hash": "41082491ca1ce178a3544f1d1c55d28f1133f1e9dfd2f25a559a77c3c9904d90"
+    },
+    {
+      "path": "schema/tables/strategy.surql",
+      "hash": "52c28a1412290715f237c9bed9054d62e6abf2bfa90066453154cd2df055f672"
+    },
+    {
+      "path": "schema/tables/supports.surql",
+      "hash": "c2656696e11fa639f0c6c6a39e78e99db220d6c9776d32c62a7615b235a0398a"
+    },
+    {
+      "path": "schema/tables/tag.surql",
+      "hash": "9dcac8eda38b2c4ba3afcd97fbd585113df5edeb222cbf18ed8e80eb9384ddcd"
+    },
+    {
+      "path": "schema/tables/tagged.surql",
+      "hash": "e21afa589da3a9c5a84d4f1f80d013b6b67b2472c56003dc1f682371c5ee85f0"
+    },
+    {
+      "path": "schema/tables/task.surql",
+      "hash": "81be017f0b3434c58de4cf4979ef27a6b181ea01be89041ed3b23d9f4c903187"
+    },
+    {
+      "path": "schema/tables/theory.surql",
+      "hash": "d1a66092aa5d011742bd5c6895d7082a52971ed274a3e1b96b15cb680051da33"
+    },
+    {
+      "path": "schema/tables/thread.surql",
+      "hash": "1df461e128560d40872e25acbac39974007d304575c04bc5b153f12aee2e76d7"
+    },
+    {
+      "path": "schema/tables/timeline_entry.surql",
+      "hash": "f357fad0c03ee7a6c6469177018ae3f4e2b50c14b27da02ee08502e85df65db6"
+    },
+    {
+      "path": "schema/tables/timeline_entry_point.surql",
+      "hash": "d024626e412c8def0104c29f70c3750494b3e130bf226cac17f0da8898279664"
+    },
+    {
+      "path": "schema/tables/turn.surql",
+      "hash": "607d3757d50cfabd3c7c693d376fb770fd67935a59d20d25d23cea6807d05618"
+    }
+  ]
+}

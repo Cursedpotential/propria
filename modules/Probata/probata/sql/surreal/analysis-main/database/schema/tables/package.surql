@@ -7,6 +7,7 @@ DEFINE FIELD OVERWRITE brain_processed_at ON package TYPE none | datetime PERMIS
 DEFINE FIELD OVERWRITE candidate_container_id ON package TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE confidence ON package TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE container ON package TYPE record<container> ASSERT $value.exists() AND $value.record_kind = 'working' REFERENCE ON DELETE REJECT PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE description ON package TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE extract_scope ON package TYPE none | object FLEXIBLE PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE group_key ON package TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE indexed_at ON package TYPE none | string PERMISSIONS FULL;

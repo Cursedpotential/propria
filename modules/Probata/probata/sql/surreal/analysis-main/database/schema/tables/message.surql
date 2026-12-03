@@ -4,7 +4,7 @@ DEFINE FIELD OVERWRITE attachments.* ON message TYPE record<source_file> PERMISS
 DEFINE FIELD OVERWRITE body ON message TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE box ON message TYPE 'received' | 'sent' | 'draft' | 'outbox' | 'failed' | 'queued' | 'other' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE copies ON message TYPE int DEFAULT 1 PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE counterpart ON message TYPE none | record<identifier> COMMENT 'one-to-one only; groups via thread.counterparts' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterpart ON message TYPE none | record<person | identifier> COMMENT 'one-to-one only; groups via thread.counterparts' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE counterpart_label ON message TYPE none | string COMMENT 'NEW: name when identifies knows it, else the number' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE device ON message TYPE none | record<device> COMMENT 'Set when normalize knows the device; never required' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE direction ON message TYPE 'sent' | 'received' PERMISSIONS FULL;
@@ -21,9 +21,9 @@ DEFINE FIELD OVERWRITE raw_run ON message TYPE none | record<run> COMMENT 'The r
 DEFINE FIELD OVERWRITE recipient_name ON message TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE recipient_person ON message TYPE array<record<person>> DEFAULT [] PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE recipient_person.* ON message TYPE record<person> PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE recipients ON message TYPE array<record<identifier>> DEFAULT [] PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE recipients.* ON message TYPE record<identifier> PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE sender ON message TYPE record<identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recipients ON message TYPE array<record<person | identifier>> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE recipients.* ON message TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE sender ON message TYPE record<person | identifier> COMMENT 'Who sent it: the person by id when the identity table knows the number, else the number itself. The device owner on every sent message' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE sender_name ON message TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE sender_person ON message TYPE none | record<person> PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE sent_at ON message TYPE none | datetime COMMENT 'NEW: from `date_sent`; NONE when 0' PERMISSIONS FULL;
