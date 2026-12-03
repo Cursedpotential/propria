@@ -49,6 +49,16 @@ var toolActivities = map[string]workflow.ActivityOptions{
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3,
 			NonRetryableErrorTypes: []string{studioproposal.ErrorInvalid, studioproposal.ErrorConfiguration}},
 	},
+	studioproposal.SplitChatExportActivity: {
+		StartToCloseTimeout: 20 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3,
+			NonRetryableErrorTypes: []string{studioproposal.ErrorInvalid, studioproposal.ErrorConfiguration}},
+	},
+	studioproposal.RecoverChatWorksActivity: {
+		StartToCloseTimeout: 20 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3,
+			NonRetryableErrorTypes: []string{studioproposal.ErrorInvalid, studioproposal.ErrorConfiguration}},
+	},
 }
 
 // ToolRequest is ToolWorkflow's input: one allowed Activity and its JSON argument.

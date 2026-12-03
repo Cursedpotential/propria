@@ -10,6 +10,7 @@ import (
 
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
@@ -114,6 +115,10 @@ func (t *Tools) All() []Tool {
 	return []Tool{
 		t.startPackage(), t.runContainer(), t.containerRunProgress(), t.packageProgress(), t.pendingReviews(), t.requestCancel(),
 		t.sbvParseMember(), t.toolRunResult(),
+		t.chatExportTool("split_chat_export", studioproposal.SplitChatExportActivity,
+			"Splits one finalized Studio package containing an official Claude bulk export into conversation JSONL."),
+		t.chatExportTool("recover_chat_works", studioproposal.RecoverChatWorksActivity,
+			"Recovers native created works from one finalized Studio package containing an official Claude export."),
 		t.brainTool("brain_facts", BrainFact, "Reads one Brain fact by its id."),
 		t.brainTool("brain_provenance", BrainProvenance, "Reads the support and contradiction links, with provenance, of one Brain fact."),
 		t.brainTool("brain_timeline", BrainTimeline, "Reads one Brain entity's timeline, optionally between since and until."),
@@ -121,6 +126,23 @@ func (t *Tools) All() []Tool {
 		t.brainTool("brain_search", BrainSearch, "Searches the Brain's facts for a question or phrase."),
 		t.proposeContainerStudioSMS(), t.rescanCandidates(), t.studioDetectionStatus(),
 		t.listQueue(), t.queueStatus(), t.runQueueNow(), t.clearRun(),
+	}
+}
+
+func (t *Tools) chatExportTool(name, activity, description string) Tool {
+	return Tool{
+		name: name,
+		description: description + " Use only when Matt explicitly requests this processing. " +
+			"Input: {package_id, membership_revision (positive decimal string), placement_plan_id}. Use the exact Studio placement references. " +
+			"Output: the publication receipt, or a running workflow ID to check with tool_run_result. " +
+			"Effects: writes derived documents to the placed Package and checks their readback.",
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			reference, err := studioproposal.SplitChatExportReference(raw)
+			if err != nil {
+				return nil, err
+			}
+			return t.runTool(ctx, activity, reference)
+		},
 	}
 }
 

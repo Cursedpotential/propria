@@ -77,9 +77,16 @@ func TestNoDecisionPath(t *testing.T) {
 			t.Fatalf("TemporalAPI has %s: the agent never sends an Update", api.Method(i).Name)
 		}
 	}
+	allowedActivities := map[string]bool{
+		superindex.SBVExtractContextActivityName: true,
+		BrainReadActivityName:                    true,
+		studioproposal.MembershipReadActivity:    true,
+		studioproposal.SplitChatExportActivity:   true,
+		studioproposal.RecoverChatWorksActivity:  true,
+	}
 	for name := range toolActivities {
-		if name != superindex.SBVExtractContextActivityName && name != BrainReadActivityName && name != studioproposal.MembershipReadActivity {
-			t.Fatalf("tool workflow may run %s; only the SBV parse, Brain reads and the read-only membership read are allowed", name)
+		if !allowedActivities[name] {
+			t.Fatalf("tool workflow unexpectedly allows %s", name)
 		}
 	}
 	for _, tool := range (&Tools{}).All() {

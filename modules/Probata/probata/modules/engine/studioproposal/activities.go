@@ -95,6 +95,8 @@ var Steps = []steprunner.Step{
 	{Name: UploadHashesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	{Name: UploadPlaceStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
 	{Name: UploadFailedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	{Name: splitChatExportStep, MemoryMB: 2048, MaxParallel: 1, Env: chatExportEnv},
+	{Name: recoverChatWorksStep, MemoryMB: 2048, MaxParallel: 1, Env: chatExportEnv},
 	// The Unity index refresh for one batch's landing prefix (upload.go, UnityIndexWorkflow): the whole Delta table goes
 	// through a DuckDB working file capped at 1.5 GB and is rewritten one Parquet file at a time; the script stays under
 	// about 3 GB (its own note), so 3.5 GB. One at a time on a worker; one writer across workers by the fixed workflow ID.
@@ -141,6 +143,8 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
 	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
 	registrar.RegisterActivityWithOptions(a.RecordRunCleared, activity.RegisterOptions{Name: RunClearedActivity})
+	registrar.RegisterActivityWithOptions(a.SplitChatExport, activity.RegisterOptions{Name: SplitChatExportActivity})
+	registrar.RegisterActivityWithOptions(a.RecoverChatWorks, activity.RegisterOptions{Name: RecoverChatWorksActivity})
 	registerUploadActivities(registrar, a)
 }
 

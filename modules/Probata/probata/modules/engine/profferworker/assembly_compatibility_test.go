@@ -174,6 +174,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.CleanSlateListActivityName},
 		assemblyRegistration{Kind: "activity", Name: packageprocess.OlderRunsActivityName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RunClearedActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.SplitChatExportActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.RecoverChatWorksActivity},
 		// Matt's upload button (Claude Code · Opus 5.5 · 2026-11-23, task upload).
 		assemblyRegistration{Kind: "workflow", Name: studioproposal.UploadWorkflowName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashActivity},
