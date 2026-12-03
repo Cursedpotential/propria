@@ -86,7 +86,7 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 | POST | `/v1/cells` | D | P | `{name, description?, request_key}` → 201 `{cell_id, name, description, home_folder, b2_prefix, bucket, approved_by, created_at}` |
 | POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, description?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
 | GET | `/v1/cells/{cell_id}/index` | R | P | → `{cell_id, index_revision, packages:[{package_id, members:[{...MemberPin, relative_path}]}]}` (the committed index) |
-| GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}` |
+| GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}`. The receipt comes from Studio's committed placement for the current members and the live Cell bucket files. A membership recorded through Studio's exact-path selection can lack a catalog `source_id`. |
 | PATCH | `/v1/cells/{cell_id}` | D | P | `{description}` → `Cell`. Sets or changes the Cell description; `null` clears it. |
 | PATCH | `/v1/packages/{package_id}` | D | P | `{description}` → `Package`. Sets or changes the Package description; `null` clears it. |
 | DELETE | `/v1/cells/{cell_id}` | D | P | Removes the Cell records, keeps referenced objects and hides leftover B2 files with delete markers. Returns the Cell ID and the kept and hidden files. |

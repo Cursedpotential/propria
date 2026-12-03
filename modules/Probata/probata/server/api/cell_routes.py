@@ -132,10 +132,16 @@ def _read_package(ws, row: dict) -> dict:
 
     package_id = row["unit_id"]
     cell_id = row["owner_container_id"]
-    _, members = _package_views(ws, _head(ws, cell_id))
-    receipt = package_receipt(ws, package_id)
+    head = _head(ws, cell_id)
+    packages, by_package = _package_views(ws, head)
+    members = by_package.get(package_id, [])
+    receipt = None
+    if package_id in packages and (head.get("payload") or {}).get("home_folder"):
+        _, location = _location(head)
+        receipt = package_receipt(ws, cell_id, location["prefix"], package_id,
+                                  packages[package_id]["definition"], members)
     return {"package_id": package_id, "cell_id": cell_id, "name": row.get("group_key") or row["payload"]["group_key"],
-            "description": row.get("description"), "members": members.get(package_id, []), "receipt": receipt,
+            "description": row.get("description"), "members": members, "receipt": receipt,
             "metadata_paths": [receipt["pack_path"] + name for name in ("package.yaml", "manifest.json")] if receipt else [],
             "placement_status": "placed" if receipt else package_apply_status(ws, package_id),
             "metadata_status": "written" if receipt else "pending"}

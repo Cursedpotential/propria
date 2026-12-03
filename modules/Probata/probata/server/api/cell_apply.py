@@ -289,11 +289,8 @@ def register_cell_apply(app: FastAPI) -> None:
 
 def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) -> dict | None:
     """Read this Apply's verified publication, relocation, and live Cell bucket files."""
-    from propria_containerkit.metadata_paths import package_metadata_prefix
     from propria_containerkit.placement import PlacementStore
     from propria_containerkit.workspace import digest_id
-
-    from server.studio.cell_bucket import CellBucket, CellBucketError
 
     marker = ws._read("cs_meta", digest_id("cell-apply-operation", operation_id))
     if not marker or marker.get("kind") != "cell_apply_operation":
@@ -307,13 +304,25 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
             raise HTTPException(502, "Completed Apply has no committed publication and relocation receipt")
         return None
     package_id = marker["package_id"]
-    cell_id = marker["container_id"]
     placed = publication["members"]
-    folders = {m["package_folder"] for m in placed if m["package_id"] == package_id}
-    if len(folders) != 1 or any(m["package_id"] != package_id for m in placed):
+    if any(m["package_id"] != package_id for m in placed):
         raise HTTPException(502, "Published placement does not describe this Apply's package")
+    source_ids = {(m["occurrence_id"], m["version_id"]): m["source_id"] for m in marker["context"]["members"]}
+    return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
+
+
+def _verify_package_placement(plan: dict, relocation: dict, package_id: str, placed: list[dict],
+                              source_ids: dict[tuple[str, str], str | None]) -> dict:
+    """Read the committed Package files through its native Cell bucket."""
+    from propria_containerkit.metadata_paths import package_metadata_prefix
+
+    from server.studio.cell_bucket import CellBucket, CellBucketError
+
+    cell_id = plan["container_id"]
+    folders = {m["package_folder"] for m in placed}
+    if len(folders) != 1:
+        raise HTTPException(502, "Published placement does not have one Package folder")
     pack_path = plan["home"] + package_metadata_prefix(package_id, folders.pop())
-    pins = {m["observation_id"]: m for m in marker["context"]["members"]}
     members = []
     try:
         bucket = CellBucket(cell_id, plan["home"])
@@ -326,9 +335,9 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
             if not head or head.get("size") != member["size"]:
                 raise HTTPException(502, "The published member failed Cell bucket readback")
             for source in member["source_refs"]:
-                pin = pins[source["observation_id"]]
-                members.append({"source_id": pin["source_id"],
-                                "version_id": source["source_version_id"], "b2_key": key,
+                pin = (source["source_occurrence_id"], source["source_version_id"])
+                members.append({"source_id": source_ids[pin],
+                                "version_id": pin[1], "b2_key": key,
                                 "bucket_file": bucket.file(key)})
     except CellBucketError as exc:
         raise HTTPException(502, str(exc)) from exc
@@ -345,10 +354,34 @@ def _package_operation(ws: Any, package_id: str) -> str | None:
     return rows[0]["operation_id"] if rows else None
 
 
-def package_receipt(ws: Any, package_id: str) -> dict | None:
-    """Read the Apply receipt of this package, if placement has finished."""
-    operation_id = _package_operation(ws, package_id)
-    return operation_receipt(ws, operation_id) if operation_id else None
+def package_receipt(ws: Any, cell_id: str, home: str, package_id: str, definition: dict,
+                    members: list[dict]) -> dict | None:
+    """Resolve the current Package against Studio's committed placement and relocation."""
+    from propria_containerkit.placement import PlacementStore, in_package_folder, package_folder_of
+
+    rows = ws._query(
+        "SELECT plan_id, relocated_at FROM cs_audit WHERE kind = 'placement_relocation' "
+        "AND container_id = $cell AND $package IN package_ids ORDER BY relocated_at DESC LIMIT 1;",
+        {"cell": cell_id, "package": package_id},
+    )
+    if not rows:
+        return None
+    plan_id = rows[0]["plan_id"]
+    store = PlacementStore(ws)
+    plan = store.get(plan_id)
+    publication, relocation = plan["publication"], store.relocation(plan_id)
+    if publication is None or relocation is None or plan["home"].rstrip("/") != home.rstrip("/"):
+        return None
+    placed = [m for m in publication["members"] if m["package_id"] == package_id]
+    folder = package_folder_of(definition)
+    saved = {(m["occurrence_id"], m["version_id"], in_package_folder(m["relative_path"], folder))
+             for m in members if m["relative_path"]}
+    published = {(s["source_occurrence_id"], s["source_version_id"], m["path"])
+                 for m in placed for s in m["source_refs"]}
+    if not placed or published != saved:
+        return None
+    source_ids = {(m["occurrence_id"], m["version_id"]): m["source_id"] for m in members}
+    return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
 
 
 def package_apply_status(ws: Any, package_id: str) -> str:

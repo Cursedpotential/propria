@@ -2526,7 +2526,9 @@ components:
     MemberPin:
       type: object
       properties:
-        source_id: *id001
+        source_id:
+          type: [string, 'null']
+          description: Catalog source ID when the saved occurrence carries one.
         occurrence_id: *id001
         version_id: *id001
       required:
@@ -2814,7 +2816,9 @@ components:
           items:
             type: object
             properties:
-              source_id: *id001
+              source_id:
+                type: [string, 'null']
+                description: Catalog source ID when the saved occurrence carries one.
               version_id: *id001
               b2_key: *id001
               bucket_file:
