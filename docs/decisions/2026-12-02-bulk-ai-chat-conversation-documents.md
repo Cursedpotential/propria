@@ -11,3 +11,5 @@ Individual Markdown exports and extraction for Analysis are separate work. Brain
 ## Reading imported conversations
 
 On December 3, Matt approved a dedicated Go Chats agent alongside Intake. The Chats agent uses one runtime with separate history and legal/reference tool sets. History comes first and retrieves the source passages with their surrounding conversation. It uses the official SurrealDB RAG example for retrieval and Graphiti as the reference for temporal relationships. The later legal/reference tools share source links and retrieval infrastructure with history. See the [build plan](../planning/2026-12-03-chats-graphrag-go-agent.md).
+
+The [RAGFlow legal workflow ruling](../DONORS.md#ragflow-at-the-studiointakeprobata-transition) also applies to the legal material recovered from chats. Legal extraction and retrieval use the shared source links and existing review contracts. See the [legal workflow acceptance check](../planning/2026-12-03-chats-graphrag-go-agent.md#legal-workflow-acceptance).
