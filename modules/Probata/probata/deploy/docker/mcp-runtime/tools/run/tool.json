@@ -1,0 +1,15 @@
+{
+  "name": "run",
+  "job": "run",
+  "description": "Runs one command with arguments inside this environment: the request body is its stdin, its stdout is the result, a non-zero exit is reported with stderr. This is docker exec as a tool. Parameter command is the program; args is a JSON array of strings.",
+  "command": "python3",
+  "args": ["run.py"],
+  "input": {
+    "stdin": true,
+    "params": [
+      {"name": "command", "description": "Program to run (looked up on PATH)", "required": true},
+      {"name": "args", "description": "JSON array of string arguments, for example [\"-l\", \"/srv\"]"}
+    ]
+  },
+  "output": "bytes"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "xml-lint-lxml",
+  "job": "lint",
+  "description": "Strict streaming well-formedness check of an XML file (lxml without recovery, the libxml2 parser xmllint uses). Reads once, keeps nothing in memory, repairs nothing.",
+  "command": "python3",
+  "args": ["xml_lint.py"],
+  "input": {"stdin": true},
+  "output": "json"
+}

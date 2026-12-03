@@ -1,0 +1,11 @@
+{
+  "name": "xml-repair-lxml",
+  "job": "repair",
+  "description": "Streams a recovered copy of an XML file to stdout using lxml's recovering parser, one top-level record at a time. Never writes over anything: the caller keeps the original. The problems it got past are JSON lines on stderr, kept as the run's report.",
+  "command": "python3",
+  "args": ["xml_repair.py"],
+  "input": {"stdin": true},
+  "output": "bytes",
+  "content_type": "application/xml",
+  "report": true
+}

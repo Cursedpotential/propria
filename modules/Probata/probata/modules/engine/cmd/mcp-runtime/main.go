@@ -9,8 +9,13 @@
 //     server's tools onto an mcp.Server.
 //   - "http" servers listen on their own loopback port and are reverse-proxied.
 //
+// Beside the servers it runs the toolbox: plain programs discovered from
+// folders under the tools root (tools.go) and served as an OpenAPI face built
+// with Huma (router.go) on every path the MCP servers do not use.
+//
 // No inbound auth inside the tailnet; OAuth, when needed, is Logto at the
 // ContextForge edge. Adding a server = one entry in servers.json + restart.
+// Adding a tool = one folder under the tools root + a rescan call.
 //
 // Byline: Claude Code · Opus 5.5 · 2026-12-02.
 package main
@@ -112,6 +117,23 @@ func run() error {
 		return err
 	}
 	defer func() { _ = node.Close() }()
+
+	runs, err := NewRunStore(RunsDir(os.Getenv(ConfigEnv)))
+	if err != nil {
+		return err
+	}
+	toolbox, err := NewRouter(ToolsRoot(), runs)
+	if err != nil {
+		return err
+	}
+	localClient, err := node.LocalClient()
+	if err != nil {
+		return fmt.Errorf("tailscale local client: %w", err)
+	}
+	// Required is false: the caller's login is recorded when tsnet knows it,
+	// and a caller it cannot name is served as before (the MCP paths never
+	// asked for identity).
+	mux.Handle("/", &tsnetlisten.Identity{WhoIs: tsnetlisten.NewWhoIser(localClient), Next: toolbox})
 
 	httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 15 * time.Second}
 	go func() {
