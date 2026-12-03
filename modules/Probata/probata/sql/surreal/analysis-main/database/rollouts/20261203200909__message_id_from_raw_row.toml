@@ -1,0 +1,40 @@
+id = "20261203200909__message_id_from_raw_row"
+name = "message_id_from_raw_row"
+source_schema_hash = "4ef3a06b28563065df776a0d6f7d5a67002aca3836222d32f4e43a6780c4a5e7"
+target_schema_hash = "f1721198fef3a1799b5cb89f1033de2a896f1e7ebb0cc931d4772935ecfcfbf1"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "7d1904ebffda8aab9dc43c588df4a3f59441d2587be015246aa9146d0872e56d"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+
+[[steps.files]]
+path = "schema/tables/sms_raw.surql"
+hash = "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::raw_to_message"
+
+[[steps.entities]]
+kind = "table"
+name = "message"
+
+[[steps.entities]]
+kind = "table"
+name = "sms_raw"

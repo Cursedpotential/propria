@@ -572,25 +572,72 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	// One row per XML element: the row's id is the element's hash, so a message an earlier export already brought is
-	// the same row. It is not written again and its pictures are not extracted again; this run is added to its
-	// `runs` (Matt 2026-12-03 12:45: "Skip it, but note it. The row stays once, keeps the run that first brought it,
+	// One row per message. A message an earlier export already brought is the same row: it is not written again and
+	// its pictures are not extracted again; this run is added to its `runs` (Matt 2026-12-03 12:45: "Skip it, but note it. The row stays once, keeps the run that first brought it,
 	// and gains the new run id in a list of every export that contained it.").
-	seen := map[string]bool{}
-	unique := messages[:0]
+	//
+	// A message is identified by the other party's number and its original timestamp (Matt 2026-12-03 14:43: "just use
+	// the epoch time (unix milisecond) and the other party number"), with its direction, so the same message in a later
+	// backup is the same row whatever else that backup wrote differently (a contact name saved since). Google Messages
+	// stores one MMS as several <mms> elements with one timestamp (its text in one, its picture in another, or one
+	// element per picture of a batch): those are one message, so their parts are added to the one row's parts (Matt
+	// 15:07: "do it as an array !!! they are the same fucking message!!!" / "add part to the mms and your done"). Each
+	// part keeps the id and hash of the element it came from. An SMS has no parts, so its text is part of its identity.
+	byID := map[string]*cachedMessage{}
+	merged := messages[:0]
 	for _, m := range messages {
 		hash, _ := m.row["content_hash"].(string)
-		if hash == "" {
-			return fmt.Errorf("a message of thread %q has no element hash", m.thread)
+		element, _ := m.row["element"].(string)
+		date, _ := m.row["date"].(string)
+		if hash == "" || date == "" {
+			return fmt.Errorf("a message of thread %q has no element hash or no date", m.thread)
 		}
-		if seen[hash] {
+		box, _ := m.row["type"].(string)
+		extra := ""
+		if element == "mms" {
+			box, _ = m.row["msg_box"].(string)
+		} else {
+			extra, _ = m.row["body"].(string)
+		}
+		sum := sha256.Sum256([]byte(strings.Join([]string{element, m.thread, date, box, extra}, "\x00")))
+		id := hex.EncodeToString(sum[:])
+		recordID := m.row["_id"]
+		if s, _ := recordID.(string); s == "" {
+			recordID = m.row["m_id"]
+		}
+		parts, _ := m.row["parts"].([]interface{})
+		for _, p := range parts {
+			if part, ok := p.(map[string]interface{}); ok {
+				part["record_id"], part["record_hash"] = recordID, hash
+			}
+		}
+		base := byID[id]
+		if base == nil {
+			m.row["id"], m.row["run"], m.row["runs"] = id, opts.RunID, []string{opts.RunID}
+			m.row["record_hashes"] = []interface{}{hash}
+			byID[id] = m
+			merged = append(merged, m)
 			continue
 		}
-		seen[hash] = true
-		m.row["id"], m.row["run"], m.row["runs"] = hash, opts.RunID, []string{opts.RunID}
-		unique = append(unique, m)
+		hashes := base.row["record_hashes"].([]interface{})
+		repeated := false
+		for _, h := range hashes {
+			repeated = repeated || h == hash
+		}
+		if repeated {
+			continue // the same element twice in one backup
+		}
+		base.row["record_hashes"] = append(hashes, hash)
+		baseParts, _ := base.row["parts"].([]interface{})
+		for _, p := range m.pictures {
+			p.part += len(baseParts)
+			base.pictures = append(base.pictures, p)
+		}
+		base.row["parts"] = append(baseParts, parts...)
+		base.row["attachment_references"] = append(base.row["attachment_references"].([]interface{}),
+			m.row["attachment_references"].([]interface{})...)
 	}
-	messages = unique
+	messages = merged
 	present, err := w.notePresentRows(table, opts.RunID, messages)
 	if err != nil {
 		return err

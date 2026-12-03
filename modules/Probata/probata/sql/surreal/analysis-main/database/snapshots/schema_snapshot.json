@@ -11,7 +11,7 @@
     },
     {
       "path": "schema/02_functions.surql",
-      "hash": "3f48030478dd4fa74adab96df535f39998115955d9f0c72dbf0891e408724f49"
+      "hash": "7d1904ebffda8aab9dc43c588df4a3f59441d2587be015246aa9146d0872e56d"
     },
     {
       "path": "schema/tables/agent_chat_session.surql",
@@ -331,7 +331,7 @@
     },
     {
       "path": "schema/tables/message.surql",
-      "hash": "e8e1e0919ee634459cc6b29f5283a65f93a8539fec0a91eec132996e444b0d82"
+      "hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
     },
     {
       "path": "schema/tables/narrows.surql",
@@ -439,7 +439,7 @@
     },
     {
       "path": "schema/tables/sms_raw.surql",
-      "hash": "fa23888726d84e7c678dce4e8c53455bcaae6c269219b72762e383dcd20f2810"
+      "hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
     },
     {
       "path": "schema/tables/source_file.surql",

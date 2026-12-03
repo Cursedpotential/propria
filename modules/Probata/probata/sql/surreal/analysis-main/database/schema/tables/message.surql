@@ -1,4 +1,4 @@
-DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message, every platform (Matt 2026-12-03: normalizing makes them match, they come together); id = [kind, content_hash] from the raw row. Platform-specific fields stay on the raw row, reached through raw. Names are read from the person record. Written by normalize from raw; rebuildable' PERMISSIONS NONE;
+DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message, every platform (Matt 2026-12-03: normalizing makes them match, they come together); id = [kind, raw row id]. Platform-specific fields stay on the raw row, reached through raw. Names are read from the person record. Written by normalize from raw; rebuildable' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE attachments ON message TYPE array<object> DEFAULT [] COMMENT 'Pictures and files of the message, copied from the raw row' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE attachments.* ON message TYPE object PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE attachments.*.bytes ON message TYPE none | int PERMISSIONS FULL;
