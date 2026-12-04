@@ -220,7 +220,7 @@ export function ContainerBody({ view, full = false }: { view: ContainerView; ful
               · <code>{ev.rule}</code>
             </>
           ) : null}
-          {ev?.strength != null ? ` · strength ${ev.strength}` : ""}
+          {ev?.strength !== null && ev?.strength !== undefined ? ` · strength ${ev.strength}` : ""}
         </dd>
         <dt>Members</dt>
         <dd>

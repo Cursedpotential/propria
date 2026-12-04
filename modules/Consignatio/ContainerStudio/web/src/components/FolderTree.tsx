@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, File, Folder, FolderOpen, LoaderCircle } fro
 import { api } from "../api";
 
 function size(n: number | null) {
-  if (n == null) return "";
+  if (n === null || n === undefined) return "";
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0,
     v = n;

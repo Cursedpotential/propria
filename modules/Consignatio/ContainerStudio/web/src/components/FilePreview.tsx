@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ChevronLeft, ChevronRight, FileQuestion, LoaderCircle } from "lucide-react";
 import { api, ApiError, packageRawUrl } from "../api";
@@ -46,6 +46,29 @@ function prettyJson(name: string, preview: TextPreview): string | null {
   }
 }
 
+/** Object URL for a blob, created on subscribe and revoked on unsubscribe, so React StrictMode's remount gets a fresh URL. */
+function useObjectUrl(blob: Blob | undefined): string | null {
+  const store = useMemo(() => {
+    const held: { url: string | null } = { url: null };
+    return {
+      subscribe: (onChange: () => void) => {
+        if (blob && held.url === null) {
+          held.url = URL.createObjectURL(blob);
+          onChange();
+        }
+        return () => {
+          if (held.url !== null) {
+            URL.revokeObjectURL(held.url);
+            held.url = null;
+          }
+        };
+      },
+      getSnapshot: () => held.url,
+    };
+  }, [blob]);
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, () => null);
+}
+
 /** Fetch raw bytes into an object URL (revoked on change); used where an element cannot report an HTTP error itself. */
 function useBlobUrl(packageId: string, file: PackageFile, enabled: boolean) {
   const q = useQuery({
@@ -56,16 +79,7 @@ function useBlobUrl(packageId: string, file: PackageFile, enabled: boolean) {
     gcTime: 30_000,
     retry: false,
   });
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!q.data) {
-      setUrl(null);
-      return;
-    }
-    const u = URL.createObjectURL(q.data);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [q.data]);
+  const url = useObjectUrl(q.data);
   return { url, error: q.error, pending: enabled && (q.isPending || (!!q.data && !url)) };
 }
 

@@ -51,7 +51,7 @@ export function buildFileTree(entries: PackageFile[]): FileNode {
 }
 
 export function formatSize(bytes: number | null | undefined): string {
-  if (bytes == null) return "—";
+  if (bytes === null || bytes === undefined) return "—";
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
   let v = bytes / 1024,

@@ -10,7 +10,8 @@ export async function apiFetch(path: string, options?: RequestInit): Promise<Res
   const { invoke } = await import("@tauri-apps/api/core");
   const method = options?.method || "GET";
   if (method !== "GET" && method !== "POST") throw new Error("Unsupported desktop request method");
-  if (options?.body != null && typeof options.body !== "string") throw new Error("Desktop requests require JSON text");
+  if (options?.body !== null && options?.body !== undefined && typeof options.body !== "string")
+    throw new Error("Desktop requests require JSON text");
   // No URL, credentials, namespace, database selection or arbitrary headers are
   // accepted by the native bridge. Mutations are never automatically replayed.
   const response = await invoke<DesktopResponse>("backend_request", {
