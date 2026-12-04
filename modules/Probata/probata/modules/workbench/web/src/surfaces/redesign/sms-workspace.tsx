@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,8 @@ type SmsLiveRead = {
 
 export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: SmsLiveRead }) {
   const sourceSelect = useId();
+  const backToBackups = useRef<HTMLButtonElement>(null);
+  const runButton = useRef<HTMLButtonElement>(null);
   const [sourceId, setSourceId] = useState("");
   const [runId, setRunId] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -48,6 +50,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   const previewRuns = data?.runs[sourceId] ?? [];
   const runs = live?.runs ?? previewRuns.map(({ run }) => run);
   const selectedRun = live?.view ?? previewRuns.find(({ run }) => run.run_id === runId);
+  const readingPreview = Boolean(selectedRun && !live);
 
   function chooseSource(value: string) {
     setSourceId(value);
@@ -66,7 +69,28 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   }
 
   return (
-    <PreviewPage title="SMS backup import" example={Boolean(data)} connected={Boolean(live)}>
+    <PreviewPage
+      title={readingPreview ? "SMS reader" : "SMS backup import"}
+      example={Boolean(data)}
+      connected={Boolean(live)}
+    >
+      {readingPreview && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            ref={backToBackups}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setRunId("");
+              requestAnimationFrame(() => runButton.current?.focus());
+            }}
+          >
+            Back to backups
+          </Button>
+          <p className={`min-w-0 break-words ${secondary}`}>{source?.file_name}</p>
+        </div>
+      )}
       {live?.status && (
         <p role="status" className={secondary}>
           {live.status}
@@ -75,7 +99,9 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       {data?.error && (
         <Failure title={live ? "Could not load SMS data" : "Could not load SMS backups"} error={data.error} />
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)]">
+      <div
+        className={`items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] ${readingPreview ? "hidden" : "grid"}`}
+      >
         <section className={`${pane} p-4`} aria-labelledby={sourceSelect + "-heading"}>
           <h2 id={sourceSelect + "-heading"} className="font-semibold">
             Backups
@@ -123,9 +149,13 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                       variant="link"
                       className="max-w-full whitespace-normal break-all px-0 text-left"
                       aria-current={run.run_id === runId ? "true" : undefined}
-                      onClick={() => {
+                      onClick={(event) => {
                         setRunId(run.run_id);
                         live?.selectRun(run.run_id);
+                        if (!live) {
+                          runButton.current = event.currentTarget;
+                          requestAnimationFrame(() => backToBackups.current?.focus());
+                        }
                       }}
                     >
                       {run.run_id}
@@ -232,7 +262,7 @@ function AttachmentLink({ runId, item, connected }: { runId: string; item: SmsAt
 }
 
 function SmsRunPanel({ view, live }: { view: SmsRunView; live?: SmsLiveRead }) {
-  const { run, messages, attachments } = view;
+  const { run } = view;
   const counts = smsRunCounts(run);
   const unknownCount = run.status === "running" ? "Pending" : "Unknown";
   return (
@@ -260,52 +290,168 @@ function SmsRunPanel({ view, live }: { view: SmsRunView; live?: SmsLiveRead }) {
           error={{ error: run.status, detail: run.error || "The run ended before the copy completed." }}
         />
       )}
+      <SmsRunReader view={view} live={live} />
       <SmsHolderField run={run} connected={Boolean(live)} />
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <section aria-label="Messages in source order">
-          <h3 className="border-b pb-2 font-semibold">Messages in source order</h3>
-          {!messages.items.length && !live?.status && <p className={`pt-2 ${secondary}`}>No messages available.</p>}
-          <ol className="divide-y">
-            {messages.items.map((message) => {
-              const display = smsMessageDisplay(message);
-              return (
-                <li key={message.idx} className="py-3">
-                  <p className={secondary}>
-                    Row {message.idx} · {display.sender ?? "Unknown sender"} · {displayDate(display.date)}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap break-words">{display.text ?? "No text in this row."}</p>
-                  <Details value={message} />
-                </li>
-              );
-            })}
-          </ol>
-          {messages.next_cursor !== null && messages.next_cursor !== undefined && (
+    </section>
+  );
+}
+
+function SmsRunReader({ view, live }: { view: SmsRunView; live?: SmsLiveRead }) {
+  const { run, messages, attachments } = view;
+  const list = useRef<HTMLOListElement>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number>();
+  const [mode, setMode] = useState<"message" | "native">("message");
+  const selected = messages.items.find((message) => message.idx === selectedIndex) ?? messages.items[0];
+  const display = selected ? smsMessageDisplay(selected) : undefined;
+  const related = selected ? attachments.items.filter((item) => item.message_index === selected.idx) : [];
+  const otherAttachments = attachments.items.filter((item) => !selected || item.message_index !== selected.idx);
+
+  function moveSelection(event: KeyboardEvent<HTMLButtonElement>, position: number) {
+    const last = messages.items.length - 1;
+    const targets: Record<string, number> = {
+      ArrowUp: Math.max(position - 1, 0),
+      ArrowDown: Math.min(position + 1, last),
+      Home: 0,
+      End: last,
+    };
+    const target = targets[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    setSelectedIndex(messages.items[target].idx);
+    list.current?.querySelectorAll("button")[target]?.focus();
+  }
+
+  return (
+    <div className="grid min-w-0 items-start overflow-hidden rounded-pw-control border md:grid-cols-[minmax(11rem,1fr)_minmax(0,2fr)] xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)_minmax(12rem,1fr)]">
+      <section aria-label="Messages in source order" className="min-w-0 border-b md:border-b-0 md:border-r">
+        <h3 className="border-b px-3 py-2 text-sm font-semibold">Messages in source order</h3>
+        {!messages.items.length && !live?.status && <p className={`p-3 ${secondary}`}>No messages available.</p>}
+        <ol ref={list} className="max-h-52 divide-y overflow-y-auto md:max-h-[28rem]">
+          {messages.items.map((message, position) => {
+            const item = smsMessageDisplay(message);
+            const active = message.idx === selected?.idx;
+            return (
+              <li key={message.idx}>
+                <button
+                  type="button"
+                  aria-current={active ? "true" : undefined}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setSelectedIndex(message.idx)}
+                  onKeyDown={(event) => moveSelection(event, position)}
+                  className={`grid w-full min-w-0 gap-1 border-l-2 px-3 py-2 text-left text-sm outline-offset-[-2px] hover:bg-pw-surface-raised ${focus} ${active ? "border-pw-accent bg-pw-surface-selected" : "border-transparent"}`}
+                >
+                  <span className="truncate font-medium">{item.sender ?? "Unknown sender"}</span>
+                  <span className="truncate text-pw-text-secondary">{item.text ?? "No text in this row."}</span>
+                  <span className="text-xs text-pw-text-secondary">{displayDate(item.date)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {messages.next_cursor !== null && messages.next_cursor !== undefined && (
+          <div className="border-t p-3">
             <Button
               type="button"
+              size="sm"
               variant="outline"
               onClick={live?.loadMore}
               disabled={!live?.loadMore || live.loadingMore}
             >
               Load more messages
             </Button>
-          )}
-        </section>
-        <section aria-label="Attachments">
-          <h3 className="border-b pb-2 font-semibold">Attachments</h3>
-          <ul className="grid gap-3 pt-3">
-            {attachments.items.map((attachment) => (
-              <AttachmentLink key={attachment.index} runId={run.run_id} item={attachment} connected={Boolean(live)} />
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Selected message" className="min-w-0 md:min-h-52">
+        {selected && display ? (
+          <>
+            <div role="group" aria-label="Message view" className="flex flex-wrap gap-2 border-b p-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "message" ? "secondary" : "ghost"}
+                aria-pressed={mode === "message"}
+                onClick={() => setMode("message")}
+              >
+                Message
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "native" ? "secondary" : "ghost"}
+                aria-pressed={mode === "native"}
+                onClick={() => setMode("native")}
+              >
+                Source (Native)
+              </Button>
+            </div>
+            <div className="min-w-0 p-4">
+              {mode === "message" ? (
+                <>
+                  <h3 className="break-words font-semibold">{display.sender ?? "Unknown sender"}</h3>
+                  <p className={secondary}>{displayDate(display.date)}</p>
+                  <p className="mt-3 whitespace-pre-wrap break-words rounded-pw-control bg-pw-surface-raised p-3">
+                    {display.text ?? "No text in this row."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 className="font-semibold">Native source row {selected.idx}</h3>
+                  <p className={`break-words ${secondary}`}>{run.source_file_name}</p>
+                  <Details label="Original locator" value={{ run_id: run.run_id, b2_address: run.source_b2_address }} />
+                  <pre
+                    tabIndex={0}
+                    className={`mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all text-xs ${focus}`}
+                  >
+                    {JSON.stringify(selected, null, 2)}
+                  </pre>
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className={`p-4 ${secondary}`}>No message selected.</p>
+        )}
+      </section>
+
+      <section
+        aria-label="Attachments"
+        className="min-w-0 border-t p-3 md:col-span-2 xl:col-span-1 xl:border-l xl:border-t-0"
+      >
+        <h3 className="font-semibold">Attachments</h3>
+        {selected && <p className={secondary}>Source row {selected.idx}</p>}
+        {related.length > 0 ? (
+          <ul className="mt-3 grid gap-3">
+            {related.map((item) => (
+              <AttachmentLink key={item.index} runId={run.run_id} item={item} connected={Boolean(live)} />
             ))}
           </ul>
-          {!attachments.items.length && !live?.status && <p className={secondary}>No attachments available.</p>}
-          {attachments.next_cursor && (
-            <Button type="button" variant="outline" disabled>
-              Load more attachments
-            </Button>
-          )}
-        </section>
-      </div>
-    </section>
+        ) : (
+          !live?.status && (
+            <p className={`mt-2 ${secondary}`}>
+              {attachments.next_cursor
+                ? "No attachment for this row in the loaded results."
+                : selected
+                  ? "No attachments for this message."
+                  : "No message selected."}
+            </p>
+          )
+        )}
+        {otherAttachments.length > 0 && (
+          <Details label="Other run attachments">
+            <ul className="mt-2 grid gap-3">
+              {otherAttachments.map((item) => (
+                <AttachmentLink key={item.index} runId={run.run_id} item={item} connected={Boolean(live)} />
+              ))}
+            </ul>
+          </Details>
+        )}
+        {attachments.next_cursor && (
+          <p className={`mt-2 ${secondary}`}>Additional attachments are unavailable in this view.</p>
+        )}
+      </section>
+    </div>
   );
 }
 
