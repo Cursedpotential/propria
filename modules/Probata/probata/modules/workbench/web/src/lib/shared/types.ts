@@ -19,6 +19,7 @@
  */
 
 import type { ParserPreflight, ProfferParserIdentity } from "./proffer-parser.generated";
+import type { components } from "../generated/platform-api";
 
 /** Lifecycle of a staged file record. */
 export type StagedStatus = "staged" | "promoting" | "promoted" | "failed";
@@ -612,10 +613,7 @@ export type EvidenceWantedType = (typeof EVIDENCE_WANTED_OPTIONS)[number];
  * (a parallel build — see module-level note above). */
 export type FlagTargetKind = "record" | "run" | string;
 
-export interface FlagLinkArtifact {
-  id: string;
-  sha256: string;
-}
+export type FlagLinkArtifact = components["schemas"]["FlagLinkArtifact"];
 
 /** A corroboration flag, as returned by `GET /api/flags` / `POST /api/flags`. */
 export interface Flag {
@@ -762,11 +760,7 @@ export interface ThirdPartyPendingReview {
   messages: ThirdPartyPendingMessage[];
 }
 
-export interface ThirdPartyApprovalRequest {
-  sender_entity_ids: Record<string, string>;
-  participant_entity_ids: Record<string, string>;
-  reason: string;
-}
+export type ThirdPartyApprovalRequest = components["schemas"]["ThirdPartyApprovalRequest"];
 
 export type MessageCorpus = "first_party" | "acquired_third_party";
 
@@ -843,10 +837,10 @@ export interface KnowledgeItemDetail {
 // Matter workspace — framework-neutral case-management API
 // ---------------------------------------------------------------------------
 
-export type MatterStatus = "active" | "closed" | "archived";
-export type CourtCaseStatus = "pre_filing" | "active" | "stayed" | "closed" | "appealed" | "archived";
+export type MatterStatus = components["schemas"]["MatterStatus"];
+export type CourtCaseStatus = components["schemas"]["CourtCaseStatus"];
 export type ReviewState = "unreviewed" | "in_review" | "approved" | "rejected" | "needs_more_evidence";
-export type EvidenceReviewDecision = "approved" | "rejected" | "needs_changes" | "needs_context" | "escalated" | "hold";
+export type EvidenceReviewDecision = components["schemas"]["EvidenceReviewDecision"];
 export type KnowledgeLane = "platform" | "legal" | "personal_history" | "context" | "evidence";
 export type RecordSourceKind = "first_party" | "third_party_acquired" | "unclassified";
 export type RecordProjectionKind = "authored_normalized" | "derived_third_party";
@@ -892,14 +886,7 @@ export interface MatterDetail extends Matter {
   court_cases: CourtCase[];
 }
 
-export interface ProfferUploadResponse {
-  acquisition_id?: string | null;
-  validation_ref?: string | null;
-  acquisition_ref: string;
-  matter_mode: MatterMode;
-  sha256: string;
-  byte_length: number;
-}
+export type ProfferUploadResponse = components["schemas"]["ProfferUploadResponse"];
 
 export interface ProfferSourceObject {
   kind: "object";
@@ -919,20 +906,9 @@ export interface ProfferSourceObject {
   intake_note?: string | null;
 }
 
-export interface ProfferSourcePrefix {
-  kind: "prefix";
-  prefix: string;
-  name: string;
-}
+export type ProfferSourcePrefix = components["schemas"]["ProfferSourcePrefix"];
 
-export interface ProfferSourceRoot {
-  root_id: string;
-  label: string;
-  source_location: string;
-  bucket: string;
-  root_ref: string;
-  temporary: boolean;
-}
+export type ProfferSourceRoot = components["schemas"]["ProfferSourceRoot"];
 
 export interface ProfferSourceBrowserResponse {
   source: "casebible-raw" | "casebible-sorted" | "casebible-quarantine";
@@ -955,13 +931,7 @@ export interface ProfferSourceBrowserResponse {
   matter_mode: MatterMode;
 }
 
-export interface ProfferParserCandidate {
-  handler_id: string;
-  handler_version: string;
-  execution_path: "decoder" | "duckdb" | "derive";
-  compatibility_ref: string;
-  reason: string;
-}
+export type ProfferParserCandidate = components["schemas"]["ProfferHandlerCandidate"];
 
 export interface ProfferSourceInspection {
   source: string;
@@ -1011,25 +981,11 @@ export interface ProfferHumanSourceAssertions {
   notes: string;
 }
 
-export interface ProfferSourceContextReceipt {
-  source_context_ref: string;
-  receipt_ref: string;
-  content_digest: string;
-  revision: number;
-  recorded_at: string;
-  matter_mode: MatterMode;
-}
+export type ProfferSourceContextReceipt = components["schemas"]["SourceContextReceipt"];
 
 // Byline: Claude Code · Opus 5.5 · 2026-09-25 — Review Actions panel read-back
 // (GET /api/proffer/previews/{handle}/source-context).
-export interface ProfferObservedSource {
-  key: string;
-  name: string;
-  byte_length: number;
-  etag: string;
-  preview_sha256: string;
-  verification_state: "preview_only";
-}
+export type ProfferObservedSource = components["schemas"]["ObservedSource"];
 
 /** The newest context revision; a correction must supersede exactly this ref and echo this observation. */
 export interface ProfferSourceContextRevision {
@@ -1044,14 +1000,7 @@ export interface ProfferSourceContextRevision {
 }
 
 /** What register_source recorded for the run. */
-export interface ProfferSourceRegistration {
-  source_version_ref: string;
-  declared_format: string;
-  source_context_ref?: string | null;
-  original_filename?: string | null;
-  original_sha256?: string | null;
-  original_bytes?: number | null;
-}
+export type ProfferSourceRegistration = components["schemas"]["SourceRegistrationView"];
 
 export interface ProfferRunSourceContext {
   preview_handle: string;
@@ -1079,25 +1028,11 @@ export interface ProfferStartRequest {
   matter_mode: MatterMode;
 }
 
-export interface ProfferStartResponse {
-  preview_handle: string;
-  matter_mode: MatterMode;
-}
+export type ProfferStartResponse = components["schemas"]["ProfferStartResponse"];
 
-export interface ProfferHandlerSelectionDecisionRequest {
-  recommendation_ref: string;
-  handler_id: string;
-  handler_version: string;
-  execution_path: "decoder" | "duckdb" | "derive";
-  compatibility_ref: string;
-}
+export type ProfferHandlerSelectionDecisionRequest = components["schemas"]["ProfferHandlerSelectionDecisionRequest"];
 
-export interface ProfferHandlerSelectionDecisionResponse {
-  preview_handle: string;
-  matter_mode: MatterMode;
-  decision_ref: string;
-  status: string;
-}
+export type ProfferHandlerSelectionDecisionResponse = components["schemas"]["ProfferHandlerSelectionDecisionResponse"];
 
 export type ProfferOperationLifecycle =
   | "running"
@@ -1187,12 +1122,7 @@ export interface ProfferProposalResourceCatalog {
   next_cursor?: string | null;
 }
 
-export interface ProfferOperatorAvailability {
-  status: "available" | "pending" | "unavailable";
-  reason: string;
-  ref?: string | null;
-  count?: number | null;
-}
+export type ProfferOperatorAvailability = components["schemas"]["OperatorAvailability"];
 
 export interface ProfferOperatorSnapshot {
   mutation_eligible?: boolean;
@@ -1275,14 +1205,7 @@ export interface ProfferOperatorSnapshot {
   write_boundary: string;
 }
 
-export interface ProfferPreviewReceipt {
-  receipt_type:
-    "raw_source_verification" | "parser_selection" | "parser_execution" | "normalization" | "storage" | "completeness";
-  receipt_ref: string;
-  status: "pending" | "running" | "completed" | "failed" | "skipped";
-  digest?: string | null;
-  recorded_at: string;
-}
+export type ProfferPreviewReceipt = components["schemas"]["ProfferPreviewReceipt"];
 
 export interface ProfferPreviewCheckpoint {
   checkpoint: ProfferPreviewReceipt["receipt_type"];
@@ -1291,11 +1214,7 @@ export interface ProfferPreviewCheckpoint {
   reason?: string;
 }
 
-export interface ProfferRepairAssessmentView {
-  assessment_ref: string;
-  source_version_ref: string;
-  review_required: boolean;
-}
+export type ProfferRepairAssessmentView = components["schemas"]["ProfferRepairAssessmentView"];
 
 export interface ProfferRepairDecisionRequest {
   approved: boolean;
@@ -1304,12 +1223,7 @@ export interface ProfferRepairDecisionRequest {
   tool_payload?: Record<string, unknown>;
 }
 
-export interface ProfferRepairDecisionResponse {
-  preview_handle: string;
-  matter_mode: MatterMode;
-  decision_ref: string;
-  status: string;
-}
+export type ProfferRepairDecisionResponse = components["schemas"]["ProfferRepairDecisionResponse"];
 
 /** Exact receipt-linked artifacts; availability never implies approval or write eligibility. */
 export interface ProfferOperationResults {
@@ -1374,11 +1288,7 @@ export interface ProfferPreviewResponse {
   completed_stage_count?: number | null;
 }
 
-export interface ProfferPreviewParticipant {
-  participant_id: string;
-  display_name: string;
-  canonical_address?: string | null;
-}
+export type ProfferPreviewParticipant = components["schemas"]["ProfferPreviewParticipant"];
 
 export interface ProfferPreviewAttachment {
   attachment_id: string;
@@ -1417,18 +1327,7 @@ export interface ProfferPreviewMessagesResponse {
   total_messages?: number | null;
 }
 
-export interface ProfferPackageProjection {
-  source_version_ref: string;
-  original_ref?: string | null;
-  original_filename?: string | null;
-  declared_format: string;
-  status: string;
-  original_sha256?: string | null;
-  original_bytes?: number | null;
-  storage_class?: string | null;
-  metadata_count: number;
-  attachment_count: number;
-}
+export type ProfferPackageProjection = components["schemas"]["ProfferPackageProjection"];
 
 export interface ProfferAttemptProjection {
   attempt_ref?: string;
@@ -1442,53 +1341,13 @@ export interface ProfferAttemptProjection {
   receipts: ProfferPreviewReceipt[];
 }
 
-export interface ProfferGenericRecord {
-  record_id: string;
-  ordinal: number;
-  record_type: "message" | "call" | "event" | "media" | "document" | "other";
-  occurred_at?: string | null;
-  payload: Record<string, unknown>;
-  source_locator_ref: string;
-}
+export type ProfferGenericRecord = components["schemas"]["ProfferGenericRecord"];
 
-export interface ProfferPackageAttachment {
-  object_ref: string;
-  parent_object_ref?: string | null;
-  member_locator: Record<string, unknown>;
-  sha256: string;
-  byte_length: number;
-  storage_class: string;
-}
+export type ProfferPackageAttachment = components["schemas"]["ProfferPackageAttachment"];
 
-export interface ProfferChunkGeneration {
-  generation_ref: string;
-  generation_ordinal: number;
-  status: "open" | "sealed" | "aborted";
-  policy_id: string;
-  policy_version: string;
-  chunker_id: string;
-  chunker_version: string;
-  schema_version: string;
-  source_view: string;
-  source_sha256: string;
-  manifest_sha256?: string | null;
-  chunk_count?: number | null;
-  receipt_ref: string;
-  reassembly_result?: string | null;
-  sealed_at?: string | null;
-}
+export type ProfferChunkGeneration = components["schemas"]["ProfferChunkGeneration"];
 
-export interface ProfferContentChunk {
-  chunk_ref: string;
-  index: number;
-  content: string;
-  sha256: string;
-  derivation_mode: "verbatim_span" | "composed" | "unverified_derived";
-  token_count?: number | null;
-  locator_ref: string;
-  byte_start: number;
-  byte_end: number;
-}
+export type ProfferContentChunk = components["schemas"]["ProfferContentChunk"];
 
 export interface ProfferContentResponse {
   preview_handle: string;
@@ -1507,31 +1366,11 @@ export interface ProfferContentResponse {
 
 export type ProfferPotentialPromotionScope = "record" | "chunk" | "entity";
 
-export interface ProfferPotentialPromotionFlagRequest {
-  scope: ProfferPotentialPromotionScope;
-  target_id: string;
-  attempt_id: string;
-  reason: string;
-}
+export type ProfferPotentialPromotionFlagRequest = components["schemas"]["ProfferPotentialPromotionFlagRequest"];
 
-export interface ProfferPotentialPromotionFlag {
-  flag_id: string;
-  classification: "potential_promotion";
-  preview_handle: string;
-  matter_mode: MatterMode;
-  scope: ProfferPotentialPromotionScope;
-  target_id: string;
-  attempt_id: string;
-  reason: string;
-  actor_subject_uid: string;
-  actor_username: string;
-  flagged_at: string;
-  status: string;
-}
+export type ProfferPotentialPromotionFlag = components["schemas"]["ProfferPotentialPromotionFlag"];
 
-export interface ProfferPotentialPromotionFlagList {
-  flags: ProfferPotentialPromotionFlag[];
-}
+export type ProfferPotentialPromotionFlagList = components["schemas"]["ProfferPotentialPromotionFlagList"];
 
 export interface ProfferPreviewEvent {
   event_id: number;
@@ -1552,11 +1391,7 @@ export interface ProfferPreviewEvent {
   detail?: string;
 }
 
-export interface ProfferDecisionResponse {
-  preview_handle: string;
-  matter_mode: MatterMode;
-  status: string;
-}
+export type ProfferDecisionResponse = components["schemas"]["ProfferDecisionResponse"];
 
 export interface KnowledgeSourceRef {
   lane: KnowledgeLane;
@@ -1623,20 +1458,7 @@ export interface EvidencePromotionResult {
   created: boolean;
 }
 
-export interface EvidenceSourcePointerDetail {
-  matter_id: string;
-  court_case_id: string;
-  partition_key: string;
-  lane: KnowledgeLane;
-  normalized_record_id: string;
-  evidence_hash_id: string;
-  source_id: string;
-  sha256: string;
-  conversation_id?: string | null;
-  retrieval_ref: string;
-  content_ref?: string | null;
-  chunk_ref?: string | null;
-}
+export type EvidenceSourcePointerDetail = components["schemas"]["EvidenceSourcePointerDetail"];
 
 export interface EvidencePromotionDetail {
   id: string;
@@ -1699,36 +1521,9 @@ export interface CanonicalRecordDetail {
   case_id: string;
 }
 
-export interface CustodyHashDetail {
-  id: string;
-  source_ref: string;
-  algo: string;
-  digest_sha256: string;
-  level: string;
-  canon_version: string;
-  hashed_at: string;
-  computed_by?: string | null;
-}
+export type CustodyHashDetail = components["schemas"]["app__types__evidence_detail__CustodyHashDetail"];
 
-export interface EvidenceSourceDetail {
-  id: string;
-  sha256: string;
-  byte_size: number;
-  mime_type?: string | null;
-  original_filename?: string | null;
-  source_type: string;
-  source_platform?: string | null;
-  acquisition_source: string;
-  acquisition_method?: string | null;
-  acquired_at_utc?: string | null;
-  acquired_certainty: string;
-  provenance_tier: string;
-  hash_canon_version: string;
-  custody_status: string;
-  review_status: string;
-  verified_by?: string | null;
-  verified_at?: string | null;
-}
+export type EvidenceSourceDetail = components["schemas"]["EvidenceSourceDetail"];
 
 export interface EvidenceFileNodeDetail {
   id: string;
@@ -1779,17 +1574,7 @@ export interface EvidenceConversationContext {
   total?: number | null;
 }
 
-export type CourtReadinessBlocker =
-  | "CONTENT_REVIEW_REQUIRED"
-  | "PROVENANCE_INVALID"
-  | "CUSTODY_NOT_VERIFIED"
-  | "CUSTODY_CHAIN_INVALID"
-  | "AUTHENTICATION_REQUIRED"
-  | "CONFIDENCE_NOT_EXPORTABLE"
-  | "HYPOTHESIS_NOT_EXPORTABLE"
-  | "REDACTION_REQUIRED"
-  | "SENSITIVITY_SEALED"
-  | "NOT_RELEASED";
+export type CourtReadinessBlocker = components["schemas"]["CourtReadinessBlocker"];
 
 export interface CourtReadiness {
   evidence_item_id: string;
@@ -1874,43 +1659,13 @@ export interface ProfferBatchStartRequest {
   matter_mode: MatterMode;
 }
 
-export interface ProfferBatchStartResponse {
-  batch_id: string;
-  matter_mode: MatterMode;
-}
+export type ProfferBatchStartResponse = components["schemas"]["ProfferBatchStartResponse"];
 
-export interface ProfferBatchCounts {
-  total: number;
-  queued: number;
-  running: number;
-  waiting_on_gate: number;
-  done: number;
-  failed: number;
-  skipped: number;
-}
+export type ProfferBatchCounts = components["schemas"]["ProfferBatchCounts"];
 
-export interface ProfferBatchItem {
-  key: string;
-  source_ref: string;
-  unit_root?: string | null;
-  unit_manifest_ref?: string | null;
-  member_count?: number | null;
-  request_id: string;
-  preview_handle: string;
-  status: ProfferBatchItemStatus;
-  reason: string;
-}
+export type ProfferBatchItem = components["schemas"]["ProfferBatchItem"];
 
-export interface ProfferBatchStatus {
-  batch_id: string;
-  prefix: string;
-  terminal: boolean;
-  listing_truncated: boolean;
-  items_truncated: boolean;
-  counts: ProfferBatchCounts;
-  items: ProfferBatchItem[];
-  matter_mode: MatterMode;
-}
+export type ProfferBatchStatus = components["schemas"]["ProfferBatchStatus"];
 
 // Repair workflow builder: BFF /api/proffer/repair/* over the engine's /reference-import/repair/*
 // (modules/engine/repairplan/contract.go). Byline: Claude Code · Opus 5.5 · 2026-09-26.
@@ -1992,25 +1747,11 @@ export interface ProfferRepairValidateResponse {
   matter_mode: MatterMode;
 }
 
-export interface ProfferRepairRunResponse {
-  workflow_id: string;
-  run_id: string;
-  matter_mode: MatterMode;
-}
+export type ProfferRepairRunResponse = components["schemas"]["RepairRunResponse"];
 
 export type ProfferRepairStepState = "pending" | "running" | "succeeded" | "failed" | "skipped";
 
-export interface ProfferRepairStepStatus {
-  step_id: string;
-  activity: string;
-  status: ProfferRepairStepState;
-  /** "" until the step's receipt is recorded. */
-  receipt_ref: string;
-  output_ref?: string | null;
-  output_sha256?: string | null;
-  summary?: unknown;
-  reason: string;
-}
+export type ProfferRepairStepStatus = components["schemas"]["RepairStepStatus"];
 
 export interface ProfferRepairRunStatus {
   workflow_id: string;
@@ -2028,15 +1769,9 @@ export interface ProfferRepairRunStatus {
   checks: ProfferRepairCheck[];
 }
 
-export interface DecodedExistsItem {
-  source_ref: string;
-  decoded: boolean;
-  reason: string;
-}
+export type DecodedExistsItem = components["schemas"]["DecodedExistsItem"];
 
-export interface DecodedExistsResponse {
-  items: DecodedExistsItem[];
-}
+export type DecodedExistsResponse = components["schemas"]["DecodedExistsResponse"];
 
 export type SourceUnitKind =
   "takeout" | "takeout_zip" | "facebook" | "snapchat" | "cube_acr" | "git_repo" | "obsidian_vault" | "other";
@@ -2059,22 +1794,9 @@ export interface SourceUnitMarkList {
   catalog_units_are_read_only: true;
 }
 
-export interface TakeoutPartProposal {
-  stamp: string;
-  job: string;
-  parts_present: number[];
-  parts_missing: number[];
-  highest_part: number;
-}
+export type TakeoutPartProposal = components["schemas"]["TakeoutPartProposal"];
 
-export interface SourceUnitProposal {
-  unit_root: string;
-  looks_like: SourceUnitKind | null;
-  basis: "observed_listing";
-  observed_count: number;
-  takeout_sets: TakeoutPartProposal[];
-  requires_confirmation: boolean;
-}
+export type SourceUnitProposal = components["schemas"]["SourceUnitProposal"];
 
 /** `POST /api/intake/discovery/unit-lookup` — catalog units for one listed page. */
 export interface CatalogUnitLookup {
