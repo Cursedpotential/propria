@@ -42,6 +42,23 @@ const data: SourcesData = {
   candidates: [
     { name: "Library meeting records", location: "External", boundary: "/External/Archive/Library", missing: [] },
   ],
+  destinationPreviews: [
+    {
+      cellId: "example-cell",
+      indexRevision: "example-revision-2",
+      packageName: "library_attachments",
+      packagePath: "b2://example-vault/vault/propria-containers/library_material__ctr_91a2b3c4/library_attachments/",
+      metadataPath:
+        "b2://example-vault/vault/propria-containers/library_material__ctr_91a2b3c4/library_attachments/.PACK/",
+      members: [
+        {
+          occurrence: "example-entrance",
+          version: "2",
+          path: "b2://example-vault/vault/propria-containers/library_material__ctr_91a2b3c4/library_attachments/Entrance.png",
+        },
+      ],
+    },
+  ],
   cells: [
     {
       id: "example-cell",

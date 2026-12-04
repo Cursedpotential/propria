@@ -25,7 +25,20 @@ type Cell = {
   indexRevision: string;
 };
 type CellOption = Pick<Cell, "id" | "name"> & { vault?: string };
-export type SourcesData = { files: SourceFile[]; candidates: Candidate[]; cells: Cell[] };
+type PackageDestinationPreview = {
+  cellId: string;
+  indexRevision: string;
+  packageName: string;
+  packagePath: string;
+  metadataPath: string;
+  members: { occurrence: string; version: string; path: string }[];
+};
+export type SourcesData = {
+  files: SourceFile[];
+  candidates: Candidate[];
+  cells: Cell[];
+  destinationPreviews?: PackageDestinationPreview[];
+};
 type PackageDraft = { cellId: string; request: CellPackageRequest };
 type PackagePlacement = { cell: Cell; packageId: string };
 
@@ -70,18 +83,21 @@ function SourceBranch({
   node,
   current,
   picked,
+  pickedFolder,
   onOpen,
   onPick,
 }: {
   node: SourceNode;
   current?: string;
   picked: Set<string>;
+  pickedFolder?: string;
   onOpen: (node: SourceNode) => void;
   onPick: (path: string, checked: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const childrenId = useId();
   const isFolder = !node.file;
+  const pickedHere = picked.has(node.path);
   const Icon = isFolder ? Folder : File;
   return (
     <li>
@@ -104,8 +120,9 @@ function SourceBranch({
           <span className="w-6 shrink-0" />
         )}
         <Checkbox
-          checked={picked.has(node.path)}
-          aria-label={"Pick " + node.name}
+          checked={pickedHere || Boolean(pickedFolder)}
+          disabled={Boolean(pickedFolder)}
+          aria-label={pickedFolder ? node.name + " included by " + pickedFolder : "Pick " + node.name}
           onCheckedChange={(checked) => onPick(node.path, checked === true)}
         />
         <button
@@ -115,7 +132,10 @@ function SourceBranch({
           onClick={() => onOpen(node)}
         >
           <Icon aria-hidden="true" className="size-4 shrink-0 text-pw-text-secondary" />
-          <span className="break-all">{node.name}</span>
+          <span className="min-w-0">
+            <span className="block break-all">{node.name}</span>
+            {pickedFolder && <span className="block text-xs text-pw-text-secondary">Included by {pickedFolder}</span>}
+          </span>
         </button>
       </div>
       {isFolder && (
@@ -126,6 +146,7 @@ function SourceBranch({
               node={child}
               current={current}
               picked={picked}
+              pickedFolder={pickedFolder ?? (pickedHere ? node.name : undefined)}
               onOpen={onOpen}
               onPick={onPick}
             />
@@ -207,6 +228,16 @@ export function SourcesWorkspace({
     appliedCell && !readCell?.packages.some((item) => item.id === placement?.packageId) ? appliedCell : readCell;
   const selectedCell = cells.find((item) => item.id === destination);
   const selectedPackage = cell?.packages.find((item) => item.id === openedPackage);
+  const memberVersions = new Map(members.map((file) => [file.occurrence, file.version]));
+  // Display the plan's paths as supplied. Cell labels and Package names do not determine storage paths.
+  const destinationPreview = data?.destinationPreviews?.find(
+    (plan) =>
+      plan.cellId === cell?.id &&
+      plan.indexRevision === cell?.indexRevision &&
+      plan.packageName === packageName.trim() &&
+      plan.members.length === memberVersions.size &&
+      plan.members.every((file) => memberVersions.get(file.occurrence) === file.version)
+  );
 
   async function createCell() {
     const name = newCell.trim();
@@ -238,7 +269,16 @@ export function SourcesWorkspace({
 
   async function applyPackage() {
     const name = packageName.trim();
-    if (!onApplyPackage || !cell?.indexRevision || cellReadError || !name || !members.length || applyingPackage) return;
+    if (
+      !onApplyPackage ||
+      !cell?.indexRevision ||
+      !destinationPreview ||
+      cellReadError ||
+      !name ||
+      !members.length ||
+      applyingPackage
+    )
+      return;
     const selected = members.map((file) => ({
       occurrence_id: file.occurrence,
       shown_version_id: file.version,
@@ -543,6 +583,44 @@ export function SourcesWorkspace({
                 Loading the Cell index…
               </p>
             )}
+            {selectedCell && packageName.trim() && members.length > 0 && (
+              <section
+                className="mb-3 rounded-pw-control border bg-pw-surface-raised p-3"
+                aria-label="Destination paths"
+              >
+                <h3 className="font-semibold">Destination paths</h3>
+                {destinationPreview ? (
+                  <dl className="mt-2 grid gap-2 text-sm">
+                    <div>
+                      <dt className={secondary}>Package folder</dt>
+                      <dd className="break-all">
+                        <code>{destinationPreview.packagePath}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className={secondary}>Files</dt>
+                      <dd>
+                        <ul className="space-y-1">
+                          {destinationPreview.members.map((file) => (
+                            <li className="break-all" key={file.occurrence}>
+                              <code>{file.path}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className={secondary}>Package metadata</dt>
+                      <dd className="break-all">
+                        <code>{destinationPreview.metadataPath}</code>
+                      </dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className={`mt-2 ${secondary}`}>An exact destination plan is unavailable for this selection.</p>
+                )}
+              </section>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -551,6 +629,7 @@ export function SourcesWorkspace({
                 disabled={
                   !onApplyPackage ||
                   !cell?.indexRevision ||
+                  !destinationPreview ||
                   Boolean(cellReadError) ||
                   !packageName.trim() ||
                   !members.length ||
