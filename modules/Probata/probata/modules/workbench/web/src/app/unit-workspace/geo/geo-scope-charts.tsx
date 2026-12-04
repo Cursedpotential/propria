@@ -940,7 +940,7 @@ function SourceCharts({
         <div className="pw-geo-chart-catalog-heading">
           <div>
             <h3>Chart workspace</h3>
-            <p>Choose up to 4 charts to compare side by side. Use each card's width and arrows to arrange them.</p>
+            <p>Choose up to 4 charts to compare side by side. Use each card&apos;s width and arrows to arrange them.</p>
           </div>
           <span>
             {selected.length} of {CATALOG.length} shown

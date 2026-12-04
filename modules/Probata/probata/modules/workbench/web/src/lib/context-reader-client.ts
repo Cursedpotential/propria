@@ -127,7 +127,7 @@ async function read<T extends ContextSourceEnvelope>(
 ): Promise<T> {
   const response = await fetch(`${prefix}/${operation}?${params}`, { credentials: "same-origin", signal });
   const raw = await response.text();
-  let body: any;
+  let body: { detail?: string | { message?: string } } & Record<string, unknown>;
   try {
     body = raw ? JSON.parse(raw) : {};
   } catch {
@@ -141,7 +141,7 @@ async function read<T extends ContextSourceEnvelope>(
       response.status,
       body
     );
-  return validateSelection(body as T, selection);
+  return validateSelection(body as unknown as T, selection);
 }
 
 /** Read immutable original metadata separately from catalog classification/membership assertions. */

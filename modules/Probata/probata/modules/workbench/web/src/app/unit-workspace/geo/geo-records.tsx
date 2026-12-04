@@ -144,7 +144,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
         : []),
       ["Address", p.address ?? "—"],
       ["Place name", p.place_name ?? "—"],
-      ["Coordinates", <Coords lat={p.lat} lng={p.lng} />],
+      ["Coordinates", <Coords key="coordinates" lat={p.lat} lng={p.lng} />],
       ["Maps link", link("Google Maps", p.map_link)],
       ["Since previous", p.gap_prev_hm ?? "—"],
       ["Step", has(p.step_mi) ? `${p.step_mi} mi` : "—"],
@@ -165,7 +165,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
       ["Google place", v.google_place_name ?? "—"],
       ["Google address", v.google_address ?? "Not supplied in this view"],
       ["Radar match", v.radar_match ?? "Not supplied in this view"],
-      ["Coordinates", <Coords lat={v.lat} lng={v.lng} />],
+      ["Coordinates", <Coords key="coordinates" lat={v.lat} lng={v.lng} />],
       ["Google place link", link("Open Google place", v.google_place_url)],
       ["Maps link", link("Google Maps", v.map_link)],
       ["Overnight", v.overnight ? "yes" : "no"],
@@ -195,12 +195,17 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
       .map(([k, v]) => [k, String(v)] as [string, ReactNode]),
     ...(from
       ? ([
-          ["From coordinates", <Coords lat={from[0]} lng={from[1]} />],
+          ["From coordinates", <Coords key="from-coordinates" lat={from[0]} lng={from[1]} />],
           ["From map", link("Google Maps", row.from_map_link as string | null)],
         ] as Fields)
       : []),
     ...(at
-      ? ([[item.kind === "activity" ? "To coordinates" : "Coordinates", <Coords lat={at[0]} lng={at[1]} />]] as Fields)
+      ? ([
+          [
+            item.kind === "activity" ? "To coordinates" : "Coordinates",
+            <Coords key="coordinates" lat={at[0]} lng={at[1]} />,
+          ],
+        ] as Fields)
       : []),
     ["Maps link", link("Google Maps", row.map_link as string | null)],
     ...(item.ref ? ([["Record", item.ref]] as Fields) : []),

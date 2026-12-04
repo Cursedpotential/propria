@@ -160,13 +160,13 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   if (events.isError || claims.isError)
     return (
       <p className="pk-bad" role="alert">
-        Couldn't read Analysis: {(events.error ?? claims.error)!.message}
+        Couldn&apos;t read Analysis: {(events.error ?? claims.error)!.message}
       </p>
     );
   if (!eventList.length && !claimList.length)
     return (
       <p className="pw-summary-description">
-        Nothing is in Analysis for this yet. It fills in when the Brain's findings are kept.
+        Nothing is in Analysis for this yet. It fills in when the Brain&apos;s findings are kept.
       </p>
     );
   const open = (id: string) => {
@@ -315,7 +315,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
             </div>
           </div>
         ) : (
-          <p className="pw-summary-description">Pick an event in "Events in order" or on the graph.</p>
+          <p className="pw-summary-description">Pick an event in &quot;Events in order&quot; or on the graph.</p>
         ))}
     </div>
   );

@@ -245,9 +245,7 @@ export async function startSourcePinnedToolAction(
  * Input: a workflow ID returned by start. Output: bounded progress metadata.
  * Effect: read only; choose this over polling an unimplemented monitor route.
  */
-export async function getSourcePinnedToolStatus(
-  workflowID: string
-): Promise<{
+export async function getSourcePinnedToolStatus(workflowID: string): Promise<{
   workflow_id: string;
   outcome: string;
   error?: string;

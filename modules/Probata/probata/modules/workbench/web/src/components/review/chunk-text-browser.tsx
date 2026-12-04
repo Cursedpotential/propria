@@ -96,7 +96,7 @@ export function ChunkTextBrowser({
       )}
       {pages.isError && (
         <p role="alert" className="ds-error">
-          <span>Couldn't read the chunk text: {pages.error.message}</span>
+          <span>Couldn&apos;t read the chunk text: {pages.error.message}</span>
           <button type="button" className="ds-link-button" onClick={() => void pages.refetch()}>
             Try again
           </button>

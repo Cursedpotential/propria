@@ -724,7 +724,7 @@ function ExpandedModule(
           {props.containerId ? (
             <ChunkDecision containerId={props.containerId} expanded />
           ) : (
-            <SummaryState title="Select a cell">Choose the package's cell in Sources.</SummaryState>
+            <SummaryState title="Select a cell">Choose the package&apos;s cell in Sources.</SummaryState>
           )}
         </div>
         <div hidden={knowledgeView !== "completed"}>

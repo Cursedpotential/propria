@@ -61,7 +61,7 @@ export function CreateContainer() {
       )}
       {created && !create.isPending && (
         <p className="pw-summary-description" role="status">
-          Created “{created}”. Open it from the list to make it the Workspace's subject.
+          Created “{created}”. Open it from the list to make it the Workspace&apos;s subject.
         </p>
       )}
       <ProposalsLink />

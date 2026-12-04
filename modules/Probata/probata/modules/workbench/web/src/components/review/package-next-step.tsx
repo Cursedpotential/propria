@@ -376,7 +376,7 @@ export function PackageNextStep({
   } else if (pkg) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">It's in {containerName}. Ready to process.</p>
+        <p className="pk-sentence">It&apos;s in {containerName}. Ready to process.</p>
         {process.isError && (
           <p className="pk-bad" role="alert">
             {process.error.message}

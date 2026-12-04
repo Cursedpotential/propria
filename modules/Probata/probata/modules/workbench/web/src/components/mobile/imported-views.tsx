@@ -252,8 +252,8 @@ function SourceSummary({ source }: { source: ImportedSource }) {
                 ))}
                 {source.failed_attempts > 0 ? (
                   <li className="text-pw-text-muted">
-                    {formatCount(source.failed_attempts)} earlier attempts failed; the file's current status is what
-                    counts.
+                    {formatCount(source.failed_attempts)} earlier attempts failed; the file&apos;s current status is
+                    what counts.
                   </li>
                 ) : null}
               </ul>

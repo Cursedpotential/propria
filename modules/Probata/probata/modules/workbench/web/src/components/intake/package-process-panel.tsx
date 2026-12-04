@@ -171,7 +171,7 @@ export function PackageProcessMembers({
                 <td className={cx(recordCountText(member).mismatch && "process-members__mismatch")}>
                   {recordCountText(member).text}
                   {recordCountText(member).mismatch && (
-                    <span className="sr-only"> (count differs from the source's declared count)</span>
+                    <span className="sr-only"> (count differs from the source&apos;s declared count)</span>
                   )}
                 </td>
                 <td>

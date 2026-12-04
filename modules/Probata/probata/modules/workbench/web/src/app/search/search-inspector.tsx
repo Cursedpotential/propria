@@ -115,7 +115,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
       </AppLink>
       <section aria-label="Every copy">
         <h3 className="mb-1 text-sm font-semibold">Every copy</h3>
-        {!hashed && <p className="text-xs text-pw-text-muted">No hash recorded — copies can't be looked up.</p>}
+        {!hashed && <p className="text-xs text-pw-text-muted">No hash recorded — copies can&apos;t be looked up.</p>}
         {hashed && copies.isPending && (
           <p className="text-xs text-pw-text-muted" role="status">
             Looking up copies…

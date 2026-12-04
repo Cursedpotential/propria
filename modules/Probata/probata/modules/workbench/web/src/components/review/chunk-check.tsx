@@ -130,7 +130,7 @@ export function ChunkCheck({ file, onDone }: { file: ChunkCheckFile; onDone?: ()
   if (plan.isError)
     return (
       <p className="pk-bad" role="alert">
-        Couldn't open the chunks: {plan.error.message}
+        Couldn&apos;t open the chunks: {plan.error.message}
       </p>
     );
   const marks = Object.keys(wrong).length;
@@ -146,7 +146,7 @@ export function ChunkCheck({ file, onDone }: { file: ChunkCheckFile; onDone?: ()
         if (text.isError)
           return (
             <p key={conversations[index]} className="pk-bad" role="alert">
-              Couldn't read conversation {index + 1}: {text.error.message}
+              Couldn&apos;t read conversation {index + 1}: {text.error.message}
             </p>
           );
         const page = text.data;
@@ -206,7 +206,7 @@ export function ChunkCheck({ file, onDone }: { file: ChunkCheckFile; onDone?: ()
       <div className="cc-bar">
         {send.isError && (
           <p className="pk-bad" role="alert">
-            Couldn't send: {send.error.message}
+            Couldn&apos;t send: {send.error.message}
           </p>
         )}
         {send.isSuccess ? (

@@ -86,7 +86,7 @@ export function SmsLine({ item }: { item: SmsSummary }) {
       )}
       {s.rejected > 0 && (
         <p className="pk-bad" role="alert">
-          {n(s.rejected)} records couldn't be read.
+          {n(s.rejected)} records couldn&apos;t be read.
         </p>
       )}
     </div>
@@ -130,7 +130,7 @@ export function SmsFirstPage({ item }: { item: SmsSummary }) {
   if (selection.isError)
     return (
       <p className="pk-bad" role="alert">
-        Couldn't open the preview: {selection.error.message}
+        Couldn&apos;t open the preview: {selection.error.message}
       </p>
     );
   return <SourceMessagePreview selection={selection.data} />;

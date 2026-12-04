@@ -366,7 +366,7 @@ export function WhoIsThisSheet({
                     <ul className="max-h-64 space-y-2 overflow-y-auto" role="listbox" aria-label="People">
                       {matches.length === 0 ? (
                         <li className="py-3 text-sm text-pw-text-muted">
-                          No one matches. Use "Name them" to add a new person.
+                          No one matches. Use &quot;Name them&quot; to add a new person.
                         </li>
                       ) : null}
                       {matches.map((person) => (

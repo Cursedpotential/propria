@@ -272,12 +272,12 @@ export function WaitingOnYou() {
       )}
       {pending.isError && (
         <p className="pw-waiting-note" role="alert">
-          Couldn't check for waiting reviews: {pending.error.message}
+          Couldn&apos;t check for waiting reviews: {pending.error.message}
         </p>
       )}
       {proposals.isError && (
         <p className="pw-waiting-note" role="alert">
-          Couldn't check for waiting proposals: {proposals.error.message}
+          Couldn&apos;t check for waiting proposals: {proposals.error.message}
         </p>
       )}
       {pending.data?.truncated && (
@@ -287,7 +287,8 @@ export function WaitingOnYou() {
       )}
       {failedRuns > 0 && (
         <p className="pw-waiting-note" role="status">
-          {failedRuns} running {failedRuns === 1 ? "run" : "runs"} couldn't be read, so something may be missing here.
+          {failedRuns} running {failedRuns === 1 ? "run" : "runs"} couldn&apos;t be read, so something may be missing
+          here.
         </p>
       )}
     </section>
