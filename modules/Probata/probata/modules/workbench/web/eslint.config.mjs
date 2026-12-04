@@ -1,34 +1,9 @@
-import js from "@eslint/js";
-import { globalIgnores } from "eslint/config";
-import reactHooks from "eslint-plugin-react-hooks";
-import reactRefresh from "eslint-plugin-react-refresh";
-import globals from "globals";
-import tseslint from "typescript-eslint";
+import { createFrontendConfig } from "../../../../../../config/frontend-lint/eslint.shared.mjs";
 
-export default tseslint.config(
+export default createFrontendConfig({
   // Local agent memory is generated workspace metadata, not application source.
-  globalIgnores(["dist/**", "build/**", "storybook-static/**", "src/components/ui/**", "**/.remember/**"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],
-    languageOptions: {
-      ecmaVersion: 2022,
-      globals: { ...globals.browser, ...globals.node },
-    },
-    plugins: { "react-refresh": reactRefresh },
-    rules: {
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      "no-console": ["warn", { allow: ["warn", "error"] }],
-      "no-debugger": "error",
-      "no-alert": "error",
-      "prefer-const": "error",
-      "no-var": "error",
-      "eqeqeq": ["error", "always"],
-      "@typescript-eslint/no-unused-vars": [
-        "error",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }
-      ],
-      "@typescript-eslint/no-explicit-any": "warn"
-    }
-  }
-);
+  ignores: ["dist", "build", "storybook-static", "src/components/ui", "**/.remember"],
+  browser: ["src/**/*.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
+  node: ["vite.config.ts"],
+  reactRefresh: true,
+});
