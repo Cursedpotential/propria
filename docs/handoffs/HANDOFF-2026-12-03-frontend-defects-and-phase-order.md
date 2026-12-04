@@ -69,3 +69,18 @@ Worker brief rules that must carry over: no `eslint-disable`, no rule switched o
 ## Next step
 
 Wait for or look up the result of task 1, check it (diff, lint, build), report to him, then dispatch task 2 only.
+
+## Update 2026-12-03 23:50 EST (same session)
+
+Workbench (`modules/Probata/probata/modules/workbench/web`), all on main, checks re-run by the parent session unless marked:
+
+- Lint on the shared config: `4d8d7f2eb`, `7cad6b745`, `86b48a511`. `npm run lint` exit 1: 2 `react/no-danger` errors (`src/donors/dremio/dremio-ui.tsx:49`, `src/donors/dremio/wiki.tsx:183`) and 45 `react-refresh` warnings. Owner has not said whether to replace the two raw-HTML renders.
+- Generated types: `706ea15d1`, `770400556`, `d0fcf33a3`. `VITE_API_URL=http://100.72.169.40:8000 npm run gen:api-types` exit 0 and reproducible. 44 hand-written types aliased; 43 differ from the API schema; 119 have no API schema; about 30 other client files untouched.
+- Zod response schemas per operation: `b6e98f6af` (`npm run gen:api-schemas`, `npm run check:api-schemas`; 224 of 468 operations have a schema; live GET check 43 pass, 0 fail).
+- Check in `apiFetch`, throw on mismatch (owner 23:09: "Yes, throw"): `084911509`; upload contract test loads the client by esbuild bundle: `7a3a04c28`. Build exit 0. Not seen in the running app; deployed Workbench not redeployed. `npm run smoke` had 26 failing tests before this work (worker's report).
+- Not covered: 62 raw `fetch` calls in 43 files bypass `apiFetch`.
+
+Container Studio (`modules/Consignatio/ContainerStudio/web`), read-only measurement by a worker, not re-checked: 0 of its 19 API calls exist in the platform OpenAPI; browser proxy targets `127.0.0.1:8765` (not running); desktop default base is `https://workbench.tilapia-skilift.ts.net/api/studio` (the standalone workbench app is DEAD per `docs/DEAD-PIVOTED.md`). Types and schema checks cannot be generated for it until its API is decided. Blocked on owner.
+
+Queued: rnx-kit (owner 23:10), entry in `modules/Consignatio/docs/URGENT-TODO.md`, commit `12ec9718f`.
+Open with owner: the two raw-HTML errors; which two sandbox apps he "narrowed" to (23:41); Codex handoff order.
