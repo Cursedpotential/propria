@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev --port 3010",
     "build": "next build",
-    "start": "next start --port 3000"
+    "start": "next start --port 3000",
+    "lint": "eslint src smoke next.config.ts",
+    "format": "prettier --config ../../../config/frontend-lint/.prettierrc --write \"src/**/*.{ts,tsx,css}\" \"smoke/**/*.{mjs,cjs}\" next.config.ts",
+    "format:check": "prettier --config ../../../config/frontend-lint/.prettierrc --check \"src/**/*.{ts,tsx,css}\" \"smoke/**/*.{mjs,cjs}\" next.config.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.43",
@@ -24,6 +27,8 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
     "typescript": "^5"
   },
   "engines": {
