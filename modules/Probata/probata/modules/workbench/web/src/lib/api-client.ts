@@ -17,6 +17,7 @@
  * supported build-time override for browser development against a backend on
  * a different port.
  */
+import type { components } from "./generated/platform-api";
 import type {
   CustodyTier,
   CourtCase,
@@ -713,11 +714,8 @@ export async function getMatter(matterId: string, mode?: MatterMode) {
   return apiFetch<MatterDetail>(`/api/matters/${encodeURIComponent(matterId)}${suffix}`);
 }
 
-export interface CaseManagementCapabilities {
-  registry_available: boolean;
-  advanced_evidence_available: boolean;
-  advanced_evidence_reason: string;
-}
+export type CaseManagementCapabilities =
+  components["schemas"]["app__types__case_management__CaseManagementCapabilities"];
 
 export async function getCaseManagementCapabilities() {
   return apiFetch<CaseManagementCapabilities>("/api/case-management/capabilities");
