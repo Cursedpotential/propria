@@ -1,7 +1,9 @@
 // Measures the generated response schemas against the live platform API.
 // GET operations only. Never prints or stores response bodies or field values: only method, path template,
 // HTTP status, verdict, and for a failure the Zod issue paths and codes. One request at a time, 20 s timeout.
-// Exit code: 1 if any operation FAILs, otherwise 0.
+// Also proves the API client's operation matcher (src/lib/api-response-check.ts): every concrete URL requested here must
+// resolve back to its own operation key, and every key with its {params} filled by a placeholder must resolve to itself.
+// Exit code: 1 if any operation FAILs or the matcher misresolves, otherwise 0.
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { operationList } from "./lib/openapi-operations.mjs";
@@ -17,7 +19,7 @@ const TIMEOUT_MS = 20_000;
 // Load the generated TypeScript map through a throwaway bundle (zod stays external).
 const outfile = fileURLToPath(new URL("../node_modules/.cache/check-api-schemas/schemas.mjs", import.meta.url));
 await build({
-  entryPoints: [fileURLToPath(new URL("../src/lib/generated/api-response-schemas.ts", import.meta.url))],
+  entryPoints: [fileURLToPath(new URL("../src/lib/api-response-check.ts", import.meta.url))],
   bundle: true,
   format: "esm",
   platform: "node",
@@ -25,7 +27,26 @@ await build({
   outfile,
   logLevel: "error",
 });
-const { apiResponseSchemas } = await import(pathToFileURL(outfile).href);
+const { apiResponseSchemas, matchingOperationKeys, resolveOperationKey } = await import(pathToFileURL(outfile).href);
+
+// Matcher check over the whole map, no requests: fill each {param} with a placeholder and resolve.
+let matcherFailures = 0;
+let ambiguities = 0;
+for (const key of Object.keys(apiResponseSchemas)) {
+  const [method, template] = key.split(" ");
+  const concrete = template.replace(/\{\w+\}/g, "placeholder-x");
+  const matches = matchingOperationKeys(method, concrete);
+  if (matches[0] !== key) {
+    console.log(`MATCHER FAIL ${key} -> ${matches[0] ?? "(none)"}`);
+    matcherFailures++;
+  }
+  if (matches.length > 1) {
+    console.log(`MATCHER AMBIGUOUS ${key} also matches ${matches.filter((k) => k !== key).join(", ")}`);
+    ambiguities++;
+  }
+}
+console.log(`Matcher self-resolution: ${Object.keys(apiResponseSchemas).length} keys, ${matcherFailures} fail, ${ambiguities} with other matches
+`);
 
 const specRes = await fetch(`${origin}/openapi.json`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 if (!specRes.ok) {
@@ -119,6 +140,13 @@ for (const op of gets) {
       continue;
     }
     bodies.set(concrete, json);
+    const resolved = resolveOperationKey("GET", concrete);
+    if (resolved !== key) {
+      console.log(`MATCHER FAIL ${concrete} resolved to ${resolved ?? "(none)"}, expected ${key}`);
+      matcherFailures++;
+    } else {
+      bump("MATCHER OK (concrete URL)");
+    }
     const parsed = schema.safeParse(json);
     if (parsed.success) {
       line(op, status, "PASS");
@@ -136,4 +164,5 @@ for (const op of gets) {
 
 console.log(`\nGET operations: ${gets.length}`);
 for (const [k, n] of Object.entries(tally).sort()) console.log(`  ${k}: ${n}`);
-process.exit(tally.FAIL ? 1 : 0);
+console.log(`  MATCHER FAIL: ${matcherFailures}`);
+process.exit(tally.FAIL || matcherFailures ? 1 : 0);

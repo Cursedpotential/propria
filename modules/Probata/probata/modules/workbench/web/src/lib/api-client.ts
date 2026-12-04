@@ -18,6 +18,7 @@
  * a different port.
  */
 import type { components } from "./generated/platform-api";
+import { responseMismatch } from "./api-response-check";
 import type {
   CustodyTier,
   CourtCase,
@@ -175,7 +176,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const body = await res.json().catch(() => ({}));
     throw new ApiError(body.detail || `API error: ${res.status}`, res.status, body);
   }
-  return res.json();
+  const body: T = await res.json();
+  const mismatch = responseMismatch(init?.method ?? "GET", path, body);
+  if (mismatch !== undefined) throw new ApiError(mismatch, res.status);
+  return body;
 }
 
 /** Submit a human source through the context BFF with its existing owner/export attribution.
