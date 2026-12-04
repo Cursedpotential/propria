@@ -308,13 +308,15 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
                 {result.state === "ok" ? "Tool ran" : "Tool reported an error"} · {result.id} · {result.completed_at}
                 {result.truncated ? " · output truncated" : ""}
               </p>
-              {result.text.length === 0 && result.structured == null ? <p>The tool returned no content.</p> : null}
+              {result.text.length === 0 && (result.structured === null || result.structured === undefined) ? (
+                <p>The tool returned no content.</p>
+              ) : null}
               {result.text.map((text, index) => (
                 <pre key={index} style={{ whiteSpace: "pre-wrap", ...mono }}>
                   {pretty(text)}
                 </pre>
               ))}
-              {result.structured != null ? (
+              {result.structured !== null && result.structured !== undefined ? (
                 <details>
                   <summary>Structured result</summary>
                   <pre style={{ whiteSpace: "pre-wrap", ...mono }}>{JSON.stringify(result.structured, null, 2)}</pre>

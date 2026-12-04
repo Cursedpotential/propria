@@ -98,7 +98,7 @@ export function LibraryProposalEditor({
   initialPatch?: Record<string, unknown>;
 }) {
   const [id, setId] = useState(initialId ?? `${table}:${crypto.randomUUID()}`);
-  const [version, setVersion] = useState(expectedVersion ?? "absent");
+  const [version] = useState(expectedVersion ?? "absent");
   const [patchText, setPatchText] = useState(() => JSON.stringify(editableLibraryPatch(initialPatch ?? {}), null, 2));
   const [rationale, setRationale] = useState("");
   const [citations, setCitations] = useState<CitationDraft[]>([

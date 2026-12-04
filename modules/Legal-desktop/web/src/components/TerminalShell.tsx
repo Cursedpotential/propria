@@ -336,11 +336,9 @@ function StatusBar({ pinnedPath, surfaces }: { pinnedPath: string | null; surfac
 }
 
 function LegalContextStrip({
-  current,
   confidential,
   confidentialEnforcement,
 }: {
-  current: Surface;
   confidential: boolean;
   confidentialEnforcement: "checking" | "confirmed" | "local-only";
 }) {
@@ -549,11 +547,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
         <div className="command-line-bar">
           <CommandLine surfaces={surfaces} />
         </div>
-        <LegalContextStrip
-          current={current}
-          confidential={confidential.on}
-          confidentialEnforcement={confidential.enforcement}
-        />
+        <LegalContextStrip confidential={confidential.on} confidentialEnforcement={confidential.enforcement} />
         <div className="workspace-area">
           <div className="module-shell">
             {header}
