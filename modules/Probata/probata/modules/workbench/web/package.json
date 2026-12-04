@@ -15,7 +15,9 @@
     "build-storybook": "storybook build",
     "smoke": "npm run build && node --test --test-concurrency=1 smoke/*.test.mjs",
     "smoke:matter-flow": "node smoke/browser-preflight.mjs && npm run build && node --test --test-concurrency=1 smoke/matter-flow.smoke.test.mjs",
-    "gen:api-types": "node scripts/gen-api-types.mjs"
+    "gen:api-types": "node scripts/gen-api-types.mjs",
+    "gen:api-schemas": "node scripts/gen-api-schemas.mjs",
+    "check:api-schemas": "node scripts/check-api-schemas.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.69",
@@ -60,6 +62,7 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@hey-api/openapi-ts": "0.99.0",
     "@storybook/addon-a11y": "^10.5.10",
     "@storybook/addon-docs": "^10.5.10",
     "@storybook/react-vite": "^10.5.10",
@@ -69,6 +72,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "5.2.0",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
