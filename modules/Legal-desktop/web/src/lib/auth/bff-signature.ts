@@ -23,7 +23,7 @@ export function signBffRequest(
   method: string,
   target: string,
   body: Uint8Array,
-  identityToken?: string,
+  identityToken?: string
 ): BffSignatureHeaders {
   const secret = process.env.LEGAL_BFF_SIGNING_SECRET ?? "";
   if (Buffer.byteLength(secret, "utf8") < 32) {

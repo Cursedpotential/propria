@@ -76,16 +76,14 @@ export default async function EvidenceCatalogPage({
     status = await getJson<Status>("/v1/evidence-catalog/status");
     if (status.configured && status.reachable) {
       if (params.id) {
-        detail = await getJson<CatalogObject>(
-          `/v1/evidence-catalog/objects/${encodeURIComponent(params.id)}`,
-        );
+        detail = await getJson<CatalogObject>(`/v1/evidence-catalog/objects/${encodeURIComponent(params.id)}`);
         if (status.retrieval_configured) {
           // Signed for this exact object version; short-lived, so it is made per page view.
           link = await getJson(`/v1/evidence-catalog/objects/${encodeURIComponent(params.id)}/link`);
         }
       } else if (view === "context") {
         const page = await getJson<{ items: CatalogObject[]; next_after: string | null }>(
-          `/v1/evidence-catalog/objects?${new URLSearchParams({ prefix, q, after: params.after ?? "" })}`,
+          `/v1/evidence-catalog/objects?${new URLSearchParams({ prefix, q, after: params.after ?? "" })}`
         );
         items = page.items;
         nextAfter = page.next_after;
@@ -99,9 +97,7 @@ export default async function EvidenceCatalogPage({
 
   return (
     <>
-      <p style={{ letterSpacing: "0.12em", textTransform: "uppercase", ...muted }}>
-        Evidence catalog
-      </p>
+      <p style={{ letterSpacing: "0.12em", textTransform: "uppercase", ...muted }}>Evidence catalog</p>
       <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Consignatio catalog · read only</h1>
       <nav style={{ display: "flex", gap: 16, margin: "12px 0" }}>
         {VIEWS.map((v) => (
@@ -125,12 +121,11 @@ export default async function EvidenceCatalogPage({
           </p>
           <h2 style={{ wordBreak: "break-all" }}>{detail.key}</h2>
           <p>
-            <span style={flag}>{detail.lifecycle.replace("_", " ")}</span> {detail.bucket} ·{" "}
-            {detail.size ?? "?"} bytes · {detail.hash_algorithm} {detail.hash ?? "none"} · uploaded{" "}
-            {detail.uploaded_at ?? "unknown"}
+            <span style={flag}>{detail.lifecycle.replace("_", " ")}</span> {detail.bucket} · {detail.size ?? "?"} bytes
+            · {detail.hash_algorithm} {detail.hash ?? "none"} · uploaded {detail.uploaded_at ?? "unknown"}
           </p>
           <p style={muted}>catalog id {detail.id}</p>
-          {link ?? detail.artifact_url ? (
+          {(link ?? detail.artifact_url) ? (
             <p>
               <a href={link?.url ?? detail.artifact_url ?? ""} target="_blank" rel="noreferrer">
                 Open from B2

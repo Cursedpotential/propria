@@ -30,9 +30,7 @@ export function RoutingEditor({
   const [chatBackend, setChatBackend] = useState(table.chat.backend);
   const [runPath, setRunPath] = useState(table.chat.run_path);
   const [confidentialPath, setConfidentialPath] = useState(table.chat.confidential_path);
-  const [confidentialModel, setConfidentialModel] = useState(
-    table.chat.default_confidential_model,
-  );
+  const [confidentialModel, setConfidentialModel] = useState(table.chat.default_confidential_model);
   const [agents, setAgents] = useState(table.agents);
   const [surfaces, setSurfaces] = useState<SurfaceRow[]>(table.surfaces ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +75,8 @@ export function RoutingEditor({
     >
       <p className="section-eyebrow">Routing table</p>
       <p className="dim">
-        Set the framework, chat backend, model paths, and agent models used by this workspace.
-        Changes save to the workspace routing overlay.
+        Set the framework, chat backend, model paths, and agent models used by this workspace. Changes save to the
+        workspace routing overlay.
       </p>
       <label>
         Framework label

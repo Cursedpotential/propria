@@ -21,8 +21,7 @@ function IssueBranch({ node, depth = 0 }: { node: IssueNode; depth?: number }) {
               {element.label}
               <span style={{ color: "var(--text-muted)" }}>
                 {" "}
-                · supporting {element.supporting.length} · contradicting{" "}
-                {element.contradicting.length}
+                · supporting {element.supporting.length} · contradicting {element.contradicting.length}
               </span>
               {element.missing_proof.length > 0 ? (
                 <ul>

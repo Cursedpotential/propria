@@ -23,19 +23,15 @@ export default async function TemplatePage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Starting templates
-      </h1>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Starting templates</h1>
       <p>
-        Choose an outline to create an editable draft. Browse each template’s sections and source references before starting.
+        Choose an outline to create an editable draft. Browse each template’s sections and source references before
+        starting.
       </p>
       {error ? <p>{error}</p> : null}
       <TemplateForm templates={templates} />
       {templates.map((template) => (
-        <article
-          key={template.template_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={template.template_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{template.kind}] {template.title}
           </strong>

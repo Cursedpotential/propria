@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (!token) {
       return NextResponse.json(
         { detail: "Authenticated public UI session required" },
-        { status: 401, headers: { "cache-control": "no-store" } },
+        { status: 401, headers: { "cache-control": "no-store" } }
       );
     }
 
@@ -28,13 +28,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       if (!identity.ok) {
         return NextResponse.json(
           { detail: "Invalid or expired public UI session" },
-          { status: 401, headers: { "cache-control": "no-store" } },
+          { status: 401, headers: { "cache-control": "no-store" } }
         );
       }
     } catch {
       return NextResponse.json(
         { detail: "Public UI authorization unavailable" },
-        { status: 503, headers: { "cache-control": "no-store" } },
+        { status: 503, headers: { "cache-control": "no-store" } }
       );
     }
   }

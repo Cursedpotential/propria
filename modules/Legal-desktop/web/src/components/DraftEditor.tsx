@@ -5,15 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { legalApiBase } from "@/lib/api/client";
 
-export function DraftEditor({
-  sectionId,
-  heading,
-  body,
-}: {
-  sectionId: string;
-  heading: string;
-  body: string;
-}) {
+export function DraftEditor({ sectionId, heading, body }: { sectionId: string; heading: string; body: string }) {
   const router = useRouter();
   const [title, setTitle] = useState(heading);
   const [text, setText] = useState(body);
@@ -46,20 +38,18 @@ export function DraftEditor({
       }}
       style={{ display: "grid", gap: 8, marginTop: 12 }}
     >
-      <label>Section heading
-      <input
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        style={{ width: "100%" }}
-      />
+      <label>
+        Section heading
+        <input value={title} onChange={(event) => setTitle(event.target.value)} style={{ width: "100%" }} />
       </label>
-      <label>Draft text
-      <textarea
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        rows={10}
-        style={{ width: "100%", fontFamily: "Georgia, serif" }}
-      />
+      <label>
+        Draft text
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={10}
+          style={{ width: "100%", fontFamily: "Georgia, serif" }}
+        />
       </label>
       {error ? <p style={{ color: "var(--status-warn)" }}>{error}</p> : null}
       <button type="submit" disabled={busy || !title.trim()}>

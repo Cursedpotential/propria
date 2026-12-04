@@ -13,12 +13,8 @@ export default async function ExhibitsPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Approved package items only
-      </h1>
-      <p>
-        Review evidence linked to this case, add notes, and record where each item can be found.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Approved package items only</h1>
+      <p>Review evidence linked to this case, add notes, and record where each item can be found.</p>
       {error ? <p>{error}</p> : null}
       <ExhibitForm
         candidates={exhibits.map((item) => ({
@@ -27,14 +23,9 @@ export default async function ExhibitsPage() {
           exhibit_label: item.exhibit_label,
         }))}
       />
-      {exhibits.length === 0 && !error ? (
-        <p>No approved package items. Import a LegalSourcePackage first.</p>
-      ) : null}
+      {exhibits.length === 0 && !error ? <p>No approved package items. Import a LegalSourcePackage first.</p> : null}
       {exhibits.map((item) => (
-        <article
-          key={item.item_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={item.item_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{item.readiness}] {item.exhibit_label || "unlabeled"}
           </strong>
@@ -42,8 +33,7 @@ export default async function ExhibitsPage() {
             {item.span_locator} · {item.custody_locator}
           </p>
           <p style={{ color: "var(--text-muted)" }}>
-            Bates: {item.bates_number || "none"} · hash {item.content_hash} ·
-            bytes={String(item.bytes_present)}
+            Bates: {item.bates_number || "none"} · hash {item.content_hash} · bytes={String(item.bytes_present)}
           </p>
           <p style={{ color: "var(--text-muted)" }}>
             {item.foundation ? `foundation: ${item.foundation} · ` : ""}

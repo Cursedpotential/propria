@@ -28,29 +28,23 @@ export default async function ReleasePage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Prepare a final review copy
-      </h1>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Prepare a final review copy</h1>
       <p>
-        Select reviewed draft sections to create a fixed copy with a record of its sources. Any outstanding requirements are listed before it can be created.
+        Select reviewed draft sections to create a fixed copy with a record of its sources. Any outstanding requirements
+        are listed before it can be created.
       </p>
       {error ? <p>{error}</p> : null}
       <ReleaseForm sections={drafts} />
       {releases.length === 0 && !error ? <p>No release candidates yet.</p> : null}
       {releases.map((release) => (
-        <article
-          key={release.release_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={release.release_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{release.state}] {release.content_hash}
           </strong>
           <p>
             Assertions: {release.cited_assertion_ids.length} · Filed: {release.filed ? "yes" : "no"}
           </p>
-          <p style={{ color: "var(--text-muted)" }}>
-            omitted: {release.omitted_private.join(", ")}
-          </p>
+          <p style={{ color: "var(--text-muted)" }}>omitted: {release.omitted_private.join(", ")}</p>
         </article>
       ))}
     </>

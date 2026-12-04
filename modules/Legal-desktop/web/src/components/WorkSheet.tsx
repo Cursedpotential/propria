@@ -33,10 +33,7 @@ export function WorkSheet({
   addLabel: string;
 }) {
   const router = useRouter();
-  const blank = useMemo(
-    () => Object.fromEntries(fields.map((field) => [field.key, ""])) as SheetRow,
-    [fields],
-  );
+  const blank = useMemo(() => Object.fromEntries(fields.map((field) => [field.key, ""])) as SheetRow, [fields]);
   const [draft, setDraft] = useState<SheetRow>(blank);
   const [editing, setEditing] = useState<SheetRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,10 +90,7 @@ export function WorkSheet({
           {rows.map((row, index) => {
             const active = editing && updatePath && pathFor(editing) === pathFor(row);
             return (
-              <tr
-                key={row.id ?? String(index)}
-                onClick={() => updatePath && setEditing({ ...row })}
-              >
+              <tr key={row.id ?? String(index)} onClick={() => updatePath && setEditing({ ...row })}>
                 {fields.map((field) => (
                   <td key={field.key}>
                     {active ? (
@@ -106,8 +100,8 @@ export function WorkSheet({
                         onChange={(value) => setEditing({ ...editing, [field.key]: value })}
                         onEnter={saveEdit}
                       />
-                    ) : (
-                      editing && active ? null : (row[field.key] || "—")
+                    ) : editing && active ? null : (
+                      row[field.key] || "—"
                     )}
                   </td>
                 ))}

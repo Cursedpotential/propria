@@ -32,12 +32,8 @@ export default async function TimelinePage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Case timeline
-      </h1>
-      <p>
-        Review court events entered for this matter, grouped into past and upcoming dates.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Case timeline</h1>
+      <p>Review court events entered for this matter, grouped into past and upcoming dates.</p>
       {error ? <p>{error}</p> : null}
       <DocketForm />
       <div style={{ borderLeft: "2px solid var(--border-bright)", paddingLeft: 20 }}>

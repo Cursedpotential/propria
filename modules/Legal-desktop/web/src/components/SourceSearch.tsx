@@ -23,10 +23,9 @@ export function SourceSearch() {
     setBusy(true);
     setReason(null);
     try {
-      const response = await fetch(
-        `${legalApiBase()}/v1/sources/courtlistener/search?q=${encodeURIComponent(query)}`,
-        { cache: "no-store" },
-      );
+      const response = await fetch(`${legalApiBase()}/v1/sources/courtlistener/search?q=${encodeURIComponent(query)}`, {
+        cache: "no-store",
+      });
       const body = (await response.json()) as { ok?: boolean; hits?: Hit[]; reason?: string };
       setHits(body.hits ?? []);
       if (!body.ok) setReason(body.reason ?? `search ${response.status}`);
@@ -67,9 +66,7 @@ export function SourceSearch() {
           </p>
           {hit.url ? (
             <p className="muted">
-              <a href={hit.url.startsWith("http") ? hit.url : `https://www.courtlistener.com${hit.url}`}>
-                {hit.url}
-              </a>
+              <a href={hit.url.startsWith("http") ? hit.url : `https://www.courtlistener.com${hit.url}`}>{hit.url}</a>
             </p>
           ) : null}
         </article>

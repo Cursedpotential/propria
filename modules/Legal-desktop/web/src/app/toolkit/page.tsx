@@ -46,27 +46,56 @@ function safeOriginalLinks(value: unknown): OriginalLink[] {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const candidate = item as Record<string, unknown>;
     const { binding_id: bindingId, version_id: versionId, sha256, bytes, content_type: contentType, href } = candidate;
-    if (typeof bindingId !== "string" || !/^library_file:[a-f0-9]{64}$/.test(bindingId) ||
-      typeof versionId !== "string" || !versionId || versionId === "null" || /[\r\n\0]/.test(versionId) ||
+    if (
+      typeof bindingId !== "string" ||
+      !/^library_file:[a-f0-9]{64}$/.test(bindingId) ||
+      typeof versionId !== "string" ||
+      !versionId ||
+      versionId === "null" ||
+      /[\r\n\0]/.test(versionId) ||
       new TextEncoder().encode(versionId).byteLength > MAX_VERSION_ID_BYTES ||
-      typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256) ||
-      typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > MAX_ORIGINAL_BYTES ||
-      contentType !== "application/pdf" || typeof href !== "string") return [];
+      typeof sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(sha256) ||
+      typeof bytes !== "number" ||
+      !Number.isSafeInteger(bytes) ||
+      bytes <= 0 ||
+      bytes > MAX_ORIGINAL_BYTES ||
+      contentType !== "application/pdf" ||
+      typeof href !== "string"
+    )
+      return [];
     try {
       const supplied = new URL(href);
       const keys = [...supplied.searchParams.keys()].sort();
-      if (supplied.protocol !== "https:" || supplied.hostname !== ORIGINAL_LINK_HOST || supplied.port ||
-        supplied.username || supplied.password || supplied.pathname !== "/api/library/original" ||
-        supplied.hash || keys.join(",") !== "binding_id,version_id" ||
+      if (
+        supplied.protocol !== "https:" ||
+        supplied.hostname !== ORIGINAL_LINK_HOST ||
+        supplied.port ||
+        supplied.username ||
+        supplied.password ||
+        supplied.pathname !== "/api/library/original" ||
+        supplied.hash ||
+        keys.join(",") !== "binding_id,version_id" ||
         supplied.searchParams.getAll("binding_id").length !== 1 ||
         supplied.searchParams.getAll("version_id").length !== 1 ||
         supplied.searchParams.get("binding_id") !== bindingId ||
-        supplied.searchParams.get("version_id") !== versionId) return [];
+        supplied.searchParams.get("version_id") !== versionId
+      )
+        return [];
     } catch {
       return [];
     }
     const query = new URLSearchParams({ binding_id: bindingId, version_id: versionId });
-    return [{ binding_id: bindingId, version_id: versionId, sha256, bytes, content_type: "application/pdf", href: "https://" + ORIGINAL_LINK_HOST + "/api/library/original?" + query }];
+    return [
+      {
+        binding_id: bindingId,
+        version_id: versionId,
+        sha256,
+        bytes,
+        content_type: "application/pdf",
+        href: "https://" + ORIGINAL_LINK_HOST + "/api/library/original?" + query,
+      },
+    ];
   });
 }
 
@@ -153,8 +182,16 @@ export default async function ToolkitPage({
         ))}
       </nav>
       {!detail ? (
-        <p><Link href={href({ table, new: "1" })}>{table === "source" || table === "reference" ? "Propose a new" : "Create a personal"} {table}</Link>
-          {table === "source" ? <> · <Link href={href({ table, new: "1", kind: "case_document" })}>Add a personal case document</Link></> : null}
+        <p>
+          <Link href={href({ table, new: "1" })}>
+            {table === "source" || table === "reference" ? "Propose a new" : "Create a personal"} {table}
+          </Link>
+          {table === "source" ? (
+            <>
+              {" "}
+              · <Link href={href({ table, new: "1", kind: "case_document" })}>Add a personal case document</Link>
+            </>
+          ) : null}
         </p>
       ) : null}
       <p>
@@ -179,24 +216,40 @@ export default async function ToolkitPage({
           </p>
           {safeOriginalLinks(detail.original_links).map((link, index) => (
             <p key={link.binding_id + ":" + link.version_id}>
-              <a href={link.href} target="_blank" rel="noopener noreferrer">Open Case Bible original{index ? " (" + (index + 1) + ")" : ""}</a>
+              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                Open Case Bible original{index ? " (" + (index + 1) + ")" : ""}
+              </a>
             </p>
           ))}
           {body ? <pre style={{ whiteSpace: "pre-wrap" }}>{body}</pre> : null}
           <h3>Record</h3>
           <pre style={{ whiteSpace: "pre-wrap", ...mono }}>{JSON.stringify(detail.record, null, 2)}</pre>
           {(detail.table === "source" && !personalSource) || detail.table === "reference" ? (
-            <LibraryProposalEditor key={detail.id} table={detail.table as "source" | "reference"} initialId={detail.id} expectedVersion={detail.version} initialPatch={detail.record} />
+            <LibraryProposalEditor
+              key={detail.id}
+              table={detail.table as "source" | "reference"}
+              initialId={detail.id}
+              expectedVersion={detail.version}
+              initialPatch={detail.record}
+            />
           ) : (
-            <SharedCaseRecordEditor key={detail.id} table={detail.table as PersonalTable} initialId={detail.id} expectedVersion={detail.version} initialRecord={detail.record} />
+            <SharedCaseRecordEditor
+              key={detail.id}
+              table={detail.table as PersonalTable}
+              initialId={detail.id}
+              expectedVersion={detail.version}
+              initialRecord={detail.record}
+            />
           )}
         </article>
       ) : null}
 
-      {params.new === "1" ? creatingPersonal ? (
-        <SharedCaseRecordEditor key={`${table}:new-personal`} table={table as PersonalTable} />
-      ) : (
-        <LibraryProposalEditor key={`${table}:new-library`} table={table as "source" | "reference"} />
+      {params.new === "1" ? (
+        creatingPersonal ? (
+          <SharedCaseRecordEditor key={`${table}:new-personal`} table={table as PersonalTable} />
+        ) : (
+          <LibraryProposalEditor key={`${table}:new-library`} table={table as "source" | "reference"} />
+        )
       ) : null}
 
       {listing && listing.table === "factor" ? (

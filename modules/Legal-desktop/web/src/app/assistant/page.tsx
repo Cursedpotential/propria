@@ -35,10 +35,7 @@ function ChatInner() {
   const [prompt, setPrompt] = useState("");
   const [log, setLog] = useState<Array<{ role: string; content: string }>>([]);
   const [busy, setBusy] = useState(false);
-  const surface = useMemo(
-    () => surfaceForPath(from.split("?")[0] || "/", surfaceCatalog()),
-    [from],
-  );
+  const surface = useMemo(() => surfaceForPath(from.split("?")[0] || "/", surfaceCatalog()), [from]);
   const unsavedCount = (live?.fields.length ?? 0) + (live?.selection ? 1 : 0);
 
   useEffect(() => {
@@ -80,7 +77,10 @@ function ChatInner() {
       if (!body) throw new Error("The assistant returned an unreadable response. Try again.");
       setLog([...next, { role: "assistant", content: body.content ?? body.error ?? "no output" }]);
     } catch (exc) {
-      setLog([...next, { role: "assistant", content: exc instanceof Error ? exc.message : "The assistant is unavailable. Try again." }]);
+      setLog([
+        ...next,
+        { role: "assistant", content: exc instanceof Error ? exc.message : "The assistant is unavailable. Try again." },
+      ]);
     } finally {
       setBusy(false);
     }
@@ -97,11 +97,11 @@ function ChatInner() {
           Also sending {unsavedCount} unsaved field{unsavedCount === 1 ? "" : "s"} from this screen.
         </p>
       ) : (
-        <p className="muted">
-          Nothing unsaved on this screen. Only what is already stored will be attached.
-        </p>
+        <p className="muted">Nothing unsaved on this screen. Only what is already stored will be attached.</p>
       )}
-      <p className="muted">Ask about the selected workspace context. F1 from any page opens this beside that context.</p>
+      <p className="muted">
+        Ask about the selected workspace context. F1 from any page opens this beside that context.
+      </p>
       <ConfidentialFlag />
       {log.map((item, index) => (
         <article key={`${item.role}-${index}`}>

@@ -20,12 +20,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      data-theme="dark"
-      data-pr-theme="dark"
-      data-pr-experience="general"
-    >
+    <html lang="en" data-theme="dark" data-pr-theme="dark" data-pr-experience="general">
       <body className="pr-app">
         <TerminalShell>{children}</TerminalShell>
       </body>

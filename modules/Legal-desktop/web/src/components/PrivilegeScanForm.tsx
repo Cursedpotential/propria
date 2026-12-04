@@ -22,11 +22,7 @@ type Scan = {
   disclaimer: string;
 };
 
-export function PrivilegeScanForm({
-  drafts,
-}: {
-  drafts: Array<{ section_id: string; heading: string }>;
-}) {
+export function PrivilegeScanForm({ drafts }: { drafts: Array<{ section_id: string; heading: string }> }) {
   const [text, setText] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [scan, setScan] = useState<Scan | null>(null);

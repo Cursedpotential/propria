@@ -19,13 +19,10 @@ export function ContractWorkbench({ drafts }: { drafts: Draft[] }) {
   const [rightId, setRightId] = useState(drafts[1]?.section_id ?? drafts[0]?.section_id ?? "");
   const [note, setNote] = useState("");
 
-  const left = useMemo(
-    () => drafts.find((item) => item.section_id === leftId) ?? drafts[0],
-    [drafts, leftId],
-  );
+  const left = useMemo(() => drafts.find((item) => item.section_id === leftId) ?? drafts[0], [drafts, leftId]);
   const right = useMemo(
     () => drafts.find((item) => item.section_id === rightId) ?? drafts[1] ?? drafts[0],
-    [drafts, rightId],
+    [drafts, rightId]
   );
 
   if (!drafts.length) {
@@ -97,9 +94,7 @@ export function ContractWorkbench({ drafts }: { drafts: Draft[] }) {
       {tab === "negotiate" && left ? (
         <article className="surface-card">
           <h2>{left.heading}</h2>
-          <p className="muted">
-            Notes on wording, proposed changes, or questions about this document.
-          </p>
+          <p className="muted">Notes on wording, proposed changes, or questions about this document.</p>
           <textarea
             rows={6}
             value={note}

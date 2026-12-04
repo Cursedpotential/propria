@@ -24,19 +24,12 @@ export default async function ResearchPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Research questions and working plans
-      </h1>
-      <p>
-        Record the jurisdiction, research plan, adverse notes, uncertainty, and linked authorities.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Research questions and working plans</h1>
+      <p>Record the jurisdiction, research plan, adverse notes, uncertainty, and linked authorities.</p>
       {error ? <p>{error}</p> : null}
       <ResearchForm />
       {questions.map((item) => (
-        <article
-          key={item.question_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={item.question_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{item.status}] {item.question}
           </strong>

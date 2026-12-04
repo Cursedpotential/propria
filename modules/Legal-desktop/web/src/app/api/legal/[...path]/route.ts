@@ -9,18 +9,12 @@ export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ path?: string[] }> };
 
 const REQUEST_HEADERS = ["accept", "content-type", "if-match", "if-none-match"];
-const RESPONSE_HEADERS = [
-  "content-disposition",
-  "content-length",
-  "content-type",
-  "etag",
-  "last-modified",
-];
+const RESPONSE_HEADERS = ["content-disposition", "content-length", "content-type", "etag", "last-modified"];
 
 function upstreamBase(): string {
   const configured = process.env.LEGAL_API_INTERNAL_URL ?? "http://127.0.0.1:8010";
   const url = new URL(configured);
-  if (!['http:', 'https:'].includes(url.protocol)) {
+  if (!["http:", "https:"].includes(url.protocol)) {
     throw new Error("LEGAL_API_INTERNAL_URL must use http or https");
   }
   return url.toString().replace(/\/$/, "");
@@ -43,9 +37,10 @@ async function forward(request: Request, context: RouteContext): Promise<Respons
   const incoming = new URL(request.url);
   const target = `${pathname}${incoming.search}`;
   const upstream = `${upstreamBase()}${target}`;
-  const body = request.method === "GET" || request.method === "HEAD"
-    ? new Uint8Array()
-    : new Uint8Array(await request.arrayBuffer());
+  const body =
+    request.method === "GET" || request.method === "HEAD"
+      ? new Uint8Array()
+      : new Uint8Array(await request.arrayBuffer());
 
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {

@@ -74,26 +74,60 @@ test("case_document writes retain full values and include kind in the guarded pa
  * Choose to prove an existing authority cannot be converted into a personal case_document.
  */
 test("editor refuses authority conversion and rejects unversioned existing writes", () => {
-  assert.throws(() => buildPersonalCasePutArguments({
-    table: "source", id: "source:authority-1", expectedVersion: version,
-    original: { kind: "primary_authority", citation: "Synthetic authority" },
-    edited: { kind: "case_document", citation: "Synthetic authority" },
-  }), /Only personal source records/);
-  assert.throws(() => buildPersonalCasePutArguments({
-    table: "person", id: "person:jordan-example", expectedVersion: "absent",
-    original: { name: "Jordan Example" }, edited: { name: "Jordan Example Two" },
-  }), /absent-version create cannot be based/);
-  assert.throws(() => buildPersonalCasePutArguments({
-    table: "reference", expectedVersion: "absent", edited: { title: "Synthetic legal reference" }, original: null,
-  }), /only writes personal case tables/);
-  assert.throws(() => buildPersonalCasePutArguments({
-    table: "person", id: "person:jordan-example", expectedVersion: version,
-    original: { name: "Jordan Example" }, edited: { id: "person:other", name: "Jordan Example Two" },
-  }), /Managed id and embedding fields/);
-  assert.throws(() => buildPersonalCasePutArguments({
-    table: "person", id: "person:jordan-example", expectedVersion: version.toUpperCase(),
-    original: { name: "Jordan Example" }, edited: { name: "Jordan Example Two" },
-  }), /exact current case_record version/);
+  assert.throws(
+    () =>
+      buildPersonalCasePutArguments({
+        table: "source",
+        id: "source:authority-1",
+        expectedVersion: version,
+        original: { kind: "primary_authority", citation: "Synthetic authority" },
+        edited: { kind: "case_document", citation: "Synthetic authority" },
+      }),
+    /Only personal source records/
+  );
+  assert.throws(
+    () =>
+      buildPersonalCasePutArguments({
+        table: "person",
+        id: "person:jordan-example",
+        expectedVersion: "absent",
+        original: { name: "Jordan Example" },
+        edited: { name: "Jordan Example Two" },
+      }),
+    /absent-version create cannot be based/
+  );
+  assert.throws(
+    () =>
+      buildPersonalCasePutArguments({
+        table: "reference",
+        expectedVersion: "absent",
+        edited: { title: "Synthetic legal reference" },
+        original: null,
+      }),
+    /only writes personal case tables/
+  );
+  assert.throws(
+    () =>
+      buildPersonalCasePutArguments({
+        table: "person",
+        id: "person:jordan-example",
+        expectedVersion: version,
+        original: { name: "Jordan Example" },
+        edited: { id: "person:other", name: "Jordan Example Two" },
+      }),
+    /Managed id and embedding fields/
+  );
+  assert.throws(
+    () =>
+      buildPersonalCasePutArguments({
+        table: "person",
+        id: "person:jordan-example",
+        expectedVersion: version.toUpperCase(),
+        original: { name: "Jordan Example" },
+        edited: { name: "Jordan Example Two" },
+      }),
+    /exact current case_record version/
+  );
 });
 
 /** Verifies the form hides only server-managed fields while retaining all synthetic personal/unknown values.
@@ -101,15 +135,18 @@ test("editor refuses authority conversion and rejects unversioned existing write
  * Choose before rendering so a person’s content stays editable without exposing managed identity/vector fields.
  */
 test("editable projection preserves personal and unknown fields but omits managed fields", () => {
-  assert.deepEqual(personalRecordForEditing({
-    id: "person:jordan-example",
-    embedding: [0.01, 0.02],
-    name: "Jordan Example",
-    unknown_private_field: "Synthetic preserved value",
-  }), {
-    name: "Jordan Example",
-    unknown_private_field: "Synthetic preserved value",
-  });
+  assert.deepEqual(
+    personalRecordForEditing({
+      id: "person:jordan-example",
+      embedding: [0.01, 0.02],
+      name: "Jordan Example",
+      unknown_private_field: "Synthetic preserved value",
+    }),
+    {
+      name: "Jordan Example",
+      unknown_private_field: "Synthetic preserved value",
+    }
+  );
 });
 
 /** Verifies case_put's bare record key becomes an exact full case_record reference and conflicts are recognized.

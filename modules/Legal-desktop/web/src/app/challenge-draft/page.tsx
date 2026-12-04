@@ -21,12 +21,8 @@ export default async function RedTeamPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Draft challenge results
-      </h1>
-      <p>
-        Review stored runs using opposing-counsel, judge, FOC/referee, adverse-authority, and missing-proof lenses.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Draft challenge results</h1>
+      <p>Review stored runs using opposing-counsel, judge, FOC/referee, adverse-authority, and missing-proof lenses.</p>
       {error ? <p>{error}</p> : null}
       {runs.length === 0 && !error ? <p>No red-team runs stored yet.</p> : null}
       {runs.map((run) => (
@@ -42,9 +38,7 @@ export default async function RedTeamPage() {
               </li>
             ))}
           </ul>
-          <p style={{ color: "var(--text-muted)" }}>
-            Private critique
-          </p>
+          <p style={{ color: "var(--text-muted)" }}>Private critique</p>
         </article>
       ))}
     </>

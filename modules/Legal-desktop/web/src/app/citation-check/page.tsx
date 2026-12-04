@@ -6,9 +6,7 @@ export default function CitationCheckPage() {
   return (
     <>
       <h1 className="legal">Citation check</h1>
-      <p>
-        Check citation format, normalize the text, or compare a stored snapshot.
-      </p>
+      <p>Check citation format, normalize the text, or compare a stored snapshot.</p>
       <CitationParse />
     </>
   );

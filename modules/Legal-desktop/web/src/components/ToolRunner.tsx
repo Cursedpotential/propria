@@ -99,7 +99,7 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
 
   const tool = tools.find((t) => t.name === selected) ?? null;
   const visible = tools.filter((t) =>
-    `${t.name} ${t.title} ${t.description}`.toLowerCase().includes(filter.trim().toLowerCase()),
+    `${t.name} ${t.title} ${t.description}`.toLowerCase().includes(filter.trim().toLowerCase())
   );
 
   const built = useMemo((): { args: Record<string, unknown> | null; problem: string | null } => {
@@ -107,7 +107,8 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
     try {
       if (jsonMode) {
         const parsed = JSON.parse(jsonText);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("arguments must be a JSON object");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("arguments must be a JSON object");
         return { args: parsed as Record<string, unknown>, problem: null };
       }
       return { args: buildArguments(tool.input_schema, fields), problem: null };
@@ -177,7 +178,15 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
             <button
               type="button"
               onClick={() => choose(t.name)}
-              style={{ fontWeight: t.name === selected ? 700 : 400, textAlign: "left", background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }}
+              style={{
+                fontWeight: t.name === selected ? 700 : 400,
+                textAlign: "left",
+                background: "none",
+                border: 0,
+                padding: 0,
+                color: "inherit",
+                cursor: "pointer",
+              }}
             >
               {t.title || t.name}
             </button>
@@ -250,9 +259,21 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
                       <option value="false">false</option>
                     </select>
                   ) : kind === "number" ? (
-                    <input type="number" value={value} min={prop.minimum} max={prop.maximum} onChange={(event) => set(event.target.value)} />
+                    <input
+                      type="number"
+                      value={value}
+                      min={prop.minimum}
+                      max={prop.maximum}
+                      onChange={(event) => set(event.target.value)}
+                    />
                   ) : kind === "string" && (prop.maxLength ?? 0) <= 500 ? (
-                    <input type="text" value={value} maxLength={prop.maxLength} onChange={(event) => set(event.target.value)} style={{ width: "100%" }} />
+                    <input
+                      type="text"
+                      value={value}
+                      maxLength={prop.maxLength}
+                      onChange={(event) => set(event.target.value)}
+                      style={{ width: "100%" }}
+                    />
                   ) : (
                     <textarea
                       value={value}
@@ -272,8 +293,8 @@ export function ToolRunner({ tools }: { tools: ToolDefinition[] }) {
           {call ? <pre style={{ whiteSpace: "pre-wrap", ...mono, ...box }}>{call}</pre> : null}
           {tool.writes ? (
             <label style={{ display: "block", margin: "8px 0" }}>
-              <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed this
-              call; run it against the toolkit store.
+              <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I
+              reviewed this call; run it against the toolkit store.
             </label>
           ) : null}
           <button type="button" onClick={run} disabled={busy || !built.args || (tool.writes && !reviewed)}>

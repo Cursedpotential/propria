@@ -34,7 +34,13 @@ type OcrResult = {
   mean_confidence: number;
   lines: Array<{ text: string; confidence: number }>;
 };
-type FileOutput = { source_name: string; output_name: string; content_hash: string; removed_fields?: string[]; remaining_authored_fields?: string[] };
+type FileOutput = {
+  source_name: string;
+  output_name: string;
+  content_hash: string;
+  removed_fields?: string[];
+  remaining_authored_fields?: string[];
+};
 type Row = { file: File; meta?: MetadataReport; ocr?: OcrResult; output?: FileOutput; error?: string };
 
 const IMAGE = /\.(png|jpe?g|webp|tiff?|bmp|gif)$/i;
@@ -56,7 +62,10 @@ const SOURCE_LABEL: Record<string, string> = {
 async function post<T>(path: string, form: FormData): Promise<T> {
   const response = await fetch(`${legalApiBase()}${path}`, { method: "POST", body: form });
   if (!response.ok) {
-    const detail = await response.json().then((body) => body.detail as string).catch(() => "");
+    const detail = await response
+      .json()
+      .then((body) => body.detail as string)
+      .catch(() => "");
     throw new Error(detail || `request failed (${response.status})`);
   }
   return (await response.json()) as T;
@@ -154,7 +163,11 @@ export function FileTools() {
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         {button("Read metadata", files.length, () => void run("Read metadata", files, metadata))}
-        {button("Put images in time order", images.length, () => void run("Put images in time order", images, metadata, true))}
+        {button(
+          "Put images in time order",
+          images.length,
+          () => void run("Put images in time order", images, metadata, true)
+        )}
         {button("Read text (OCR)", images.length, () => void run("Read text (OCR)", images, ocr))}
         <label style={{ color: "var(--text-muted)" }}>
           layout{" "}
@@ -164,8 +177,16 @@ export function FileTools() {
             <option value="sparse">scattered text</option>
           </select>
         </label>
-        {button("Convert to PDF", office.length, () => void run("Convert to PDF", office, (file) => output("/v1/documents:convert", file)))}
-        {button("Remove PDF metadata", pdfs.length, () => void run("Remove PDF metadata", pdfs, (file) => output("/v1/documents:scrub-metadata", file)))}
+        {button(
+          "Convert to PDF",
+          office.length,
+          () => void run("Convert to PDF", office, (file) => output("/v1/documents:convert", file))
+        )}
+        {button(
+          "Remove PDF metadata",
+          pdfs.length,
+          () => void run("Remove PDF metadata", pdfs, (file) => output("/v1/documents:scrub-metadata", file))
+        )}
       </div>
 
       {rows.map((row, index) => (

@@ -39,19 +39,10 @@ export function SplitWorkspace({
         <div className="module-body">{children}</div>
       </div>
       <div className="workspace-split-pane workspace-split-pane-pinned">
-        <button
-          type="button"
-          className="split-close-btn"
-          onClick={onClose}
-          title="Close split view"
-        >
+        <button type="button" className="split-close-btn" onClick={onClose} title="Close split view">
           × split
         </button>
-        <iframe
-          className="workspace-split-frame"
-          src={embedSrc(pinnedPath)}
-          title={`Pinned ${navLabel(pinned)}`}
-        />
+        <iframe className="workspace-split-frame" src={embedSrc(pinnedPath)} title={`Pinned ${navLabel(pinned)}`} />
       </div>
     </div>
   );

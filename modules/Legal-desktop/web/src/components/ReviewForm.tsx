@@ -5,11 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { legalApiBase } from "@/lib/api/client";
 
-export function ReviewForm({
-  sections,
-}: {
-  sections: Array<{ section_id: string; heading: string }>;
-}) {
+export function ReviewForm({ sections }: { sections: Array<{ section_id: string; heading: string }> }) {
   const router = useRouter();
   const [sectionId, setSectionId] = useState(sections[0]?.section_id ?? "");
   const [verdict, setVerdict] = useState("approve");

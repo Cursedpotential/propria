@@ -37,7 +37,9 @@ export default async function ToolkitToolsPage() {
 
   return (
     <>
-      <p style={{ letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--text-muted)" }}>Family Law Toolkit</p>
+      <p style={{ letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+        Family Law Toolkit
+      </p>
       <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Toolkit tools</h1>
       <p>
         <Link href="/toolkit">← Toolkit records</Link>

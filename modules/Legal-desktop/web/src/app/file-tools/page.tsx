@@ -10,7 +10,9 @@ export default function FileToolsPage() {
         Metadata, original timestamps, screenshot text, PDF conversion.
       </h1>
       <p>
-        Select one file or a series to inspect metadata, recover timestamps, extract screenshot text, or convert PDFs. To order screenshots of one conversation, select them with any Google Takeout <code>.json</code> sidecars and use <em>Put images in time order</em>.
+        Select one file or a series to inspect metadata, recover timestamps, extract screenshot text, or convert PDFs.
+        To order screenshots of one conversation, select them with any Google Takeout <code>.json</code> sidecars and
+        use <em>Put images in time order</em>.
       </p>
       <p style={{ color: "var(--text-muted)" }}>
         Resolved times retain their named source. Conversions and scrubbed copies are derived work product.

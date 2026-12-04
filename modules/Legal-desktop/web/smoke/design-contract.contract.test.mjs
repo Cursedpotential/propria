@@ -18,7 +18,7 @@ async function sourceFiles(directory) {
     entries.map(async (entry) => {
       const next = path.join(directory, entry.name);
       return entry.isDirectory() ? sourceFiles(next) : [next];
-    }),
+    })
   );
   return nested.flat();
 }
@@ -41,9 +41,7 @@ test("vendors the complete pinned Propria design contract", async () => {
     "verify.mjs",
   ];
 
-  const files = (await sourceFiles(vendor))
-    .map((file) => path.relative(vendor, file).replaceAll(path.sep, "/"))
-    .sort();
+  const files = (await sourceFiles(vendor)).map((file) => path.relative(vendor, file).replaceAll(path.sep, "/")).sort();
   assert.deepEqual(files, required.sort());
 
   const receipt = await text("vendor/PROPRIA-DESIGN-CONTRACT.md");
@@ -53,15 +51,18 @@ test("vendors the complete pinned Propria design contract", async () => {
 
 test("loads tokens, theme, adapter, then product CSS and stays General-first", async () => {
   const layout = await text("src/app/layout.tsx");
-  const imports = [
-    "tokens.css",
-    "theme.css",
-    "adapters/advocatio.css",
-    "./globals.css",
-  ].map((needle) => layout.indexOf(needle));
+  const imports = ["tokens.css", "theme.css", "adapters/advocatio.css", "./globals.css"].map((needle) =>
+    layout.indexOf(needle)
+  );
 
-  assert.ok(imports.every((index) => index >= 0), "all design layers must be imported");
-  assert.deepEqual(imports, [...imports].sort((left, right) => left - right));
+  assert.ok(
+    imports.every((index) => index >= 0),
+    "all design layers must be imported"
+  );
+  assert.deepEqual(
+    imports,
+    [...imports].sort((left, right) => left - right)
+  );
   assert.match(layout, /data-pr-theme="dark"/);
   assert.match(layout, /data-pr-experience="general"/);
   assert.match(layout, /className="pr-app"/);

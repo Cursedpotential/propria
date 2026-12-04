@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { legalApiBase } from "@/lib/api/client";
-import {
-  type Surface,
-  SURFACES,
-  enrichCatalog,
-  setSurfaceCatalog,
-  surfaceCatalog,
-} from "@/lib/surfaces";
+import { type Surface, SURFACES, enrichCatalog, setSurfaceCatalog, surfaceCatalog } from "@/lib/surfaces";
 
 // Byline: Grok · grok-4.6 · 2026-08-18
 // Shell reads pages from GET /v1/routing.surfaces.

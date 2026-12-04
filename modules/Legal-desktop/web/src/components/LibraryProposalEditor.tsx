@@ -16,7 +16,13 @@ import {
   toolFailureMessage,
 } from "@/lib/library-proposals.mjs";
 
-type CitationDraft = { source_id: string; pinpoint: string; claim: string; source_version: string | null; error: string | null };
+type CitationDraft = {
+  source_id: string;
+  pinpoint: string;
+  claim: string;
+  source_version: string | null;
+  error: string | null;
+};
 type ToolDefinition = { connection_id: string; name: string; writes: boolean };
 type ToolCatalog = { items: ToolDefinition[] };
 type Invocation = { state: "ok" | "tool_error"; text: string[]; structured: unknown };
@@ -26,8 +32,26 @@ type ProposalResult = { proposal_id: string; status: string; proposed_hash?: str
 
 const styles = {
   panel: { border: "1px solid var(--border)", padding: 16, margin: "18px 0", background: "var(--surface)" },
-  input: { display: "block", width: "100%", minHeight: 44, marginTop: 5, padding: "8px 10px", color: "var(--text-primary)", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4 },
-  button: { minHeight: 44, padding: "8px 14px", border: "1px solid var(--border)", borderRadius: 4, background: "var(--surface)", color: "var(--text-primary)", cursor: "pointer" },
+  input: {
+    display: "block",
+    width: "100%",
+    minHeight: 44,
+    marginTop: 5,
+    padding: "8px 10px",
+    color: "var(--text-primary)",
+    background: "var(--surface)",
+    border: "1px solid var(--border)",
+    borderRadius: 4,
+  },
+  button: {
+    minHeight: 44,
+    padding: "8px 14px",
+    border: "1px solid var(--border)",
+    borderRadius: 4,
+    background: "var(--surface)",
+    color: "var(--text-primary)",
+    cursor: "pointer",
+  },
   label: { display: "block", marginTop: 12, fontSize: 13, color: "var(--text-muted)" },
   mono: { fontFamily: "ui-monospace, monospace", overflowWrap: "anywhere" as const },
 };
@@ -41,11 +65,17 @@ async function invokeHostedTool(tool: ToolDefinition, args: Record<string, unkno
   const response = await fetch(`${legalApiBase()}/v1/mcp/invocations`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ connection_id: tool.connection_id, tool: tool.name, arguments: args, confirm_write: tool.writes }),
+    body: JSON.stringify({
+      connection_id: tool.connection_id,
+      tool: tool.name,
+      arguments: args,
+      confirm_write: tool.writes,
+    }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(`Hosted tool call refused (${response.status}): ${body?.detail ?? "no detail"}`);
-  if (!body || (body.state !== "ok" && body.state !== "tool_error")) throw new Error("Hosted tool returned a malformed invocation envelope.");
+  if (!body || (body.state !== "ok" && body.state !== "tool_error"))
+    throw new Error("Hosted tool returned a malformed invocation envelope.");
   if (body.state === "tool_error") throw new Error(toolFailureMessage(body as Invocation));
   return body as Invocation;
 }
@@ -71,7 +101,9 @@ export function LibraryProposalEditor({
   const [version, setVersion] = useState(expectedVersion ?? "absent");
   const [patchText, setPatchText] = useState(() => JSON.stringify(editableLibraryPatch(initialPatch ?? {}), null, 2));
   const [rationale, setRationale] = useState("");
-  const [citations, setCitations] = useState<CitationDraft[]>([{ source_id: "", pinpoint: "", claim: "", source_version: null, error: null }]);
+  const [citations, setCitations] = useState<CitationDraft[]>([
+    { source_id: "", pinpoint: "", claim: "", source_version: null, error: null },
+  ]);
   const [tools, setTools] = useState<ToolDefinition[]>([]);
   const [reviewed, setReviewed] = useState(false);
   const [publishConfirmed, setPublishConfirmed] = useState(false);
@@ -89,7 +121,8 @@ export function LibraryProposalEditor({
   const normalizedPatch = useMemo(() => {
     try {
       const parsed: unknown = JSON.parse(patchText);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { patch: null, error: "Record patch must be a JSON object." };
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+        return { patch: null, error: "Record patch must be a JSON object." };
       return { patch: parsed as Record<string, unknown>, error: null };
     } catch {
       return { patch: null, error: "Record patch is not valid JSON." };
@@ -119,28 +152,38 @@ export function LibraryProposalEditor({
     const citation = citations[index];
     if (citation.source_id === id && createMode && table === "source") {
       contentChanged();
-      setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index
-        ? { ...row, source_version: "absent", error: null }
-        : row));
+      setCitations((rows) =>
+        rows.map((row, rowIndex) => (rowIndex === index ? { ...row, source_version: "absent", error: null } : row))
+      );
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const tool = await findTool("case_record", false);
-      const detail = structuredToolResult(await invokeHostedTool(tool, { id: citation.source_id })) as ExactRecord | null;
-      if (detail?.id !== citation.source_id || !citation.source_id.startsWith("source:") || !/^sha256:[0-9a-f]{64}$/i.test(detail.version)) {
+      const detail = structuredToolResult(
+        await invokeHostedTool(tool, { id: citation.source_id })
+      ) as ExactRecord | null;
+      if (
+        detail?.id !== citation.source_id ||
+        !citation.source_id.startsWith("source:") ||
+        !/^sha256:[0-9a-f]{64}$/i.test(detail.version)
+      ) {
         throw new Error("The source lookup did not return the exact source case_record version.");
       }
       contentChanged();
-      setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index
-        ? { ...row, source_version: detail.version, error: null }
-        : row));
+      setCitations((rows) =>
+        rows.map((row, rowIndex) =>
+          rowIndex === index ? { ...row, source_version: detail.version, error: null } : row
+        )
+      );
     } catch (exc) {
       const detail = exc instanceof Error ? exc.message : "Source version lookup failed.";
       contentChanged();
       setErrorKind(libraryProposalFailureKind(detail));
-      setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, source_version: null, error: detail } : row));
+      setCitations((rows) =>
+        rows.map((row, rowIndex) => (rowIndex === index ? { ...row, source_version: null, error: detail } : row))
+      );
     } finally {
       setBusy(false);
     }
@@ -154,12 +197,19 @@ export function LibraryProposalEditor({
     let catalog = tools;
     if (catalog.length === 0) {
       const response = await fetch(`${legalApiBase()}/v1/mcp/tools`, { cache: "no-store" });
-      const body = await response.json().catch(() => null) as ToolCatalog | null;
-      if (!response.ok || !Array.isArray(body?.items)) throw new Error(`Could not load hosted library tools (${response.status}).`);
+      const body = (await response.json().catch(() => null)) as ToolCatalog | null;
+      if (!response.ok || !Array.isArray(body?.items))
+        throw new Error(`Could not load hosted library tools (${response.status}).`);
       catalog = body.items;
       setTools(catalog);
     }
-    const tool = catalog.find((item) => (!writeRequired || item.writes) && [canonical.replaceAll("_", "-"), `family-court-${canonical.replaceAll("_", "-")}`].includes(item.name.toLowerCase().replaceAll("_", "-")));
+    const tool = catalog.find(
+      (item) =>
+        (!writeRequired || item.writes) &&
+        [canonical.replaceAll("_", "-"), `family-court-${canonical.replaceAll("_", "-")}`].includes(
+          item.name.toLowerCase().replaceAll("_", "-")
+        )
+    );
     if (!tool) throw new Error(`Hosted ${canonical.replaceAll("_", "-")} tool is unavailable.`);
     return tool;
   }
@@ -180,17 +230,23 @@ export function LibraryProposalEditor({
         id,
         expectedVersion: version,
         patch: changedLibraryPatch(normalizedPatch.patch, initialPatch ?? null),
-        citations: citations.map(({ source_id, source_version, pinpoint, claim }) => ({ source_id, source_version, pinpoint, claim })),
+        citations: citations.map(({ source_id, source_version, pinpoint, claim }) => ({
+          source_id,
+          source_version,
+          pinpoint,
+          claim,
+        })),
         rationale,
       });
       const tool = await findTool("library_propose");
       const invocation = await invokeHostedTool(tool, args);
       const result = structuredToolResult(invocation) as ProposalResult | null;
-      if (!result?.proposal_id || result.status !== "pending_validation") throw new Error("Proposal tool did not return a pending proposal id/status.");
+      if (!result?.proposal_id || result.status !== "pending_validation")
+        throw new Error("Proposal tool did not return a pending proposal id/status.");
       libraryProposalRecordId(result.proposal_id);
       setProposal(result);
       setProposalRecord(null);
-    setValidationRecord(null);
+      setValidationRecord(null);
       setReviewed(false);
       setPublishConfirmed(false);
       setMessage(`Saved shared proposal ${result.proposal_id}; validation is pending.`);
@@ -216,14 +272,24 @@ export function LibraryProposalEditor({
       const proposalId = libraryProposalRecordId(proposal.proposal_id);
       const tool = await findTool("case_record", false);
       const record = structuredToolResult(await invokeHostedTool(tool, { id: proposalId })) as ExactRecord | null;
-      if (record?.id !== proposalId || !proposalId.startsWith("library_proposal:") ||
-        !/^sha256:[0-9a-f]{64}$/i.test(record.version) || !record.record || typeof record.record !== "object") {
+      if (
+        record?.id !== proposalId ||
+        !proposalId.startsWith("library_proposal:") ||
+        !/^sha256:[0-9a-f]{64}$/i.test(record.version) ||
+        !record.record ||
+        typeof record.record !== "object"
+      ) {
         throw new Error("Proposal lookup did not return its exact shared case_record version and body.");
       }
       const validationId = proposalId.replace(/^library_proposal:/, "library_validation:");
       const validation = structuredToolResult(await invokeHostedTool(tool, { id: validationId }));
       if (validation?.found === false) setValidationRecord(null);
-      else if (validation?.id === validationId && /^sha256:[0-9a-f]{64}$/i.test(String(validation.version)) && validation.record && typeof validation.record === "object")
+      else if (
+        validation?.id === validationId &&
+        /^sha256:[0-9a-f]{64}$/i.test(String(validation.version)) &&
+        validation.record &&
+        typeof validation.record === "object"
+      )
         setValidationRecord(validation as ExactRecord);
       else throw new Error("Validation receipt lookup returned a malformed shared record.");
       setProposalRecord(record);
@@ -252,9 +318,13 @@ export function LibraryProposalEditor({
     try {
       const tool = await findTool("library_validate");
       const result = structuredToolResult(await invokeHostedTool(tool, { proposal_id: proposal.proposal_id }));
-      const nextDispatch = result?.dispatch && typeof result.dispatch === "object" ? result.dispatch as Dispatch : result as Dispatch | null;
-      if (!nextDispatch || typeof nextDispatch.state !== "string") throw new Error("Validation retry did not return a dispatch state.");
-      setProposal((current) => current ? { ...current, dispatch: nextDispatch } : current);
+      const nextDispatch =
+        result?.dispatch && typeof result.dispatch === "object"
+          ? (result.dispatch as Dispatch)
+          : (result as Dispatch | null);
+      if (!nextDispatch || typeof nextDispatch.state !== "string")
+        throw new Error("Validation retry did not return a dispatch state.");
+      setProposal((current) => (current ? { ...current, dispatch: nextDispatch } : current));
       setMessage(`Validation retry returned ${nextDispatch.state}; rereading the shared proposal record.`);
       await refreshProposal();
     } catch (exc) {
@@ -280,11 +350,14 @@ export function LibraryProposalEditor({
     try {
       const tool = await findTool("library_publish");
       const result = structuredToolResult(await invokeHostedTool(tool, { proposal_id: proposal.proposal_id }));
-      if (!result || result.status !== "published") throw new Error("Publish tool did not confirm publication; the proposal remains available for review.");
-      setMessage(`Published proposal ${proposal.proposal_id} as ${String(result.id ?? "the server-confirmed record")}.`);
+      if (!result || result.status !== "published")
+        throw new Error("Publish tool did not confirm publication; the proposal remains available for review.");
+      setMessage(
+        `Published proposal ${proposal.proposal_id} as ${String(result.id ?? "the server-confirmed record")}.`
+      );
       setProposal(null);
       setProposalRecord(null);
-    setValidationRecord(null);
+      setValidationRecord(null);
       setReviewed(false);
       setPublishConfirmed(false);
     } catch (exc) {
@@ -298,13 +371,24 @@ export function LibraryProposalEditor({
 
   return (
     <section style={styles.panel} aria-label="Shared library proposal editor">
-      <h3 style={{ marginTop: 0 }}>Propose shared {table} {createMode ? "creation" : "edit"}</h3>
+      <h3 style={{ marginTop: 0 }}>
+        Propose shared {table} {createMode ? "creation" : "edit"}
+      </h3>
       <p style={{ color: "var(--text-muted)" }}>
-        Changes stay in the shared pending-proposal workflow until server validation is cleared and you explicitly publish.
+        Changes stay in the shared pending-proposal workflow until server validation is cleared and you explicitly
+        publish.
       </p>
       <label style={styles.label}>
         Record id
-        <input style={styles.input} value={id} onChange={(event) => { setId(event.target.value); contentChanged(); }} aria-label="Record id" />
+        <input
+          style={styles.input}
+          value={id}
+          onChange={(event) => {
+            setId(event.target.value);
+            contentChanged();
+          }}
+          aria-label="Record id"
+        />
       </label>
       <p style={styles.mono}>Expected version: {version}</p>
       <label style={styles.label}>
@@ -312,90 +396,216 @@ export function LibraryProposalEditor({
         <textarea
           style={{ ...styles.input, minHeight: 220, fontFamily: "ui-monospace, monospace", lineHeight: 1.45 }}
           value={patchText}
-          onChange={(event) => { setPatchText(event.target.value); contentChanged(); }}
+          onChange={(event) => {
+            setPatchText(event.target.value);
+            contentChanged();
+          }}
           aria-label="Full record patch JSON"
           spellCheck={false}
         />
       </label>
-      {normalizedPatch.error && <p role="alert" style={{ color: "var(--danger, #b33a3a)" }}>{normalizedPatch.error}</p>}
+      {normalizedPatch.error && (
+        <p role="alert" style={{ color: "var(--danger, #b33a3a)" }}>
+          {normalizedPatch.error}
+        </p>
+      )}
 
       <h4>Citations to current shared sources</h4>
       {citations.map((citation, index) => (
         <fieldset key={index} style={{ border: "1px solid var(--border)", padding: 12, margin: "12px 0" }}>
           <legend>Citation {index + 1}</legend>
-          <label style={styles.label}>Source record id<input style={styles.input} value={citation.source_id} onChange={(event) => {
-            setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, source_id: event.target.value, source_version: null, error: null } : row));
-            contentChanged();
-          }} placeholder="source:…" /></label>
-          <label style={styles.label}>Pinpoint<input style={styles.input} value={citation.pinpoint} onChange={(event) => {
-            setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, pinpoint: event.target.value } : row)); contentChanged();
-          }} /></label>
-          <label style={styles.label}>Claim supported<textarea style={{ ...styles.input, minHeight: 84 }} value={citation.claim} onChange={(event) => {
-            setCitations((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, claim: event.target.value } : row)); contentChanged();
-          }} /></label>
+          <label style={styles.label}>
+            Source record id
+            <input
+              style={styles.input}
+              value={citation.source_id}
+              onChange={(event) => {
+                setCitations((rows) =>
+                  rows.map((row, rowIndex) =>
+                    rowIndex === index
+                      ? { ...row, source_id: event.target.value, source_version: null, error: null }
+                      : row
+                  )
+                );
+                contentChanged();
+              }}
+              placeholder="source:…"
+            />
+          </label>
+          <label style={styles.label}>
+            Pinpoint
+            <input
+              style={styles.input}
+              value={citation.pinpoint}
+              onChange={(event) => {
+                setCitations((rows) =>
+                  rows.map((row, rowIndex) => (rowIndex === index ? { ...row, pinpoint: event.target.value } : row))
+                );
+                contentChanged();
+              }}
+            />
+          </label>
+          <label style={styles.label}>
+            Claim supported
+            <textarea
+              style={{ ...styles.input, minHeight: 84 }}
+              value={citation.claim}
+              onChange={(event) => {
+                setCitations((rows) =>
+                  rows.map((row, rowIndex) => (rowIndex === index ? { ...row, claim: event.target.value } : row))
+                );
+                contentChanged();
+              }}
+            />
+          </label>
           <p style={styles.mono}>
             Source version: {citation.source_version ?? "not resolved"}
             {citation.error ? <span role="alert"> · {citation.error}</span> : null}
           </p>
-          <button type="button" style={styles.button} disabled={busy || !citation.source_id} onClick={() => void resolveCitation(index)}>
-            {createMode && table === "source" && citation.source_id === id ? "Use absent version for self-capture" : "Resolve exact source version"}
+          <button
+            type="button"
+            style={styles.button}
+            disabled={busy || !citation.source_id}
+            onClick={() => void resolveCitation(index)}
+          >
+            {createMode && table === "source" && citation.source_id === id
+              ? "Use absent version for self-capture"
+              : "Resolve exact source version"}
           </button>
-          {citations.length > 1 && <button type="button" style={{ ...styles.button, marginLeft: 8 }} onClick={() => {
-            setCitations((rows) => rows.filter((_, rowIndex) => rowIndex !== index)); contentChanged();
-          }}>Remove citation</button>}
+          {citations.length > 1 && (
+            <button
+              type="button"
+              style={{ ...styles.button, marginLeft: 8 }}
+              onClick={() => {
+                setCitations((rows) => rows.filter((_, rowIndex) => rowIndex !== index));
+                contentChanged();
+              }}
+            >
+              Remove citation
+            </button>
+          )}
         </fieldset>
       ))}
-      <button type="button" style={styles.button} onClick={() => {
-        setCitations((rows) => [...rows, { source_id: "", pinpoint: "", claim: "", source_version: null, error: null }]); contentChanged();
-      }}>Add citation</button>
-      {createMode && table === "source" && <p style={{ color: "var(--text-muted)" }}>A new primary-source capture may cite its own id at version absent; the hosted validator still has to fetch the proposed URL and clear currency.</p>}
+      <button
+        type="button"
+        style={styles.button}
+        onClick={() => {
+          setCitations((rows) => [
+            ...rows,
+            { source_id: "", pinpoint: "", claim: "", source_version: null, error: null },
+          ]);
+          contentChanged();
+        }}
+      >
+        Add citation
+      </button>
+      {createMode && table === "source" && (
+        <p style={{ color: "var(--text-muted)" }}>
+          A new primary-source capture may cite its own id at version absent; the hosted validator still has to fetch
+          the proposed URL and clear currency.
+        </p>
+      )}
 
-      <label style={styles.label}>Rationale<textarea style={{ ...styles.input, minHeight: 84 }} value={rationale} onChange={(event) => { setRationale(event.target.value); contentChanged(); }} /></label>
-      <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, marginTop: 12 }}>
-        <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
-        I reviewed this complete patch, personal content, and every citation.
+      <label style={styles.label}>
+        Rationale
+        <textarea
+          style={{ ...styles.input, minHeight: 84 }}
+          value={rationale}
+          onChange={(event) => {
+            setRationale(event.target.value);
+            contentChanged();
+          }}
+        />
       </label>
-      <button type="button" style={styles.button} disabled={busy || !reviewed || !normalizedPatch.patch} onClick={() => void propose()}>
+      <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, marginTop: 12 }}>
+        <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />I reviewed
+        this complete patch, personal content, and every citation.
+      </label>
+      <button
+        type="button"
+        style={styles.button}
+        disabled={busy || !reviewed || !normalizedPatch.patch}
+        onClick={() => void propose()}
+      >
         {busy ? "Working…" : "Save shared proposal"}
       </button>
 
       {proposal && (
         <div style={{ borderTop: "1px solid var(--border)", marginTop: 16, paddingTop: 12 }} aria-live="polite">
-          <p><strong>Pending proposal</strong> · <code>{proposal.proposal_id}</code> · {proposal.status}</p>
+          <p>
+            <strong>Pending proposal</strong> · <code>{proposal.proposal_id}</code> · {proposal.status}
+          </p>
           {proposal.proposed_hash && <p style={styles.mono}>Proposed hash {proposal.proposed_hash}</p>}
-          {dispatch && <div role="status" data-dispatch-state={dispatch.state}>
-            <p>Validation dispatch: <strong>{dispatch.state}</strong>{dispatch.reason ? ` · ${dispatch.reason}` : ""}</p>
-            {dispatch.workflow_id && <p style={styles.mono}>Workflow {dispatch.workflow_id}</p>}
-            {dispatch.run_id && <p style={styles.mono}>Run {dispatch.run_id}</p>}
-            {canRetryLibraryValidation(dispatch) && <button type="button" style={styles.button} disabled={busy} onClick={() => void retryValidation()}>
-              {busy ? "Retrying…" : "Retry validation"}
-            </button>}
-          </div>}
+          {dispatch && (
+            <div role="status" data-dispatch-state={dispatch.state}>
+              <p>
+                Validation dispatch: <strong>{dispatch.state}</strong>
+                {dispatch.reason ? ` · ${dispatch.reason}` : ""}
+              </p>
+              {dispatch.workflow_id && <p style={styles.mono}>Workflow {dispatch.workflow_id}</p>}
+              {dispatch.run_id && <p style={styles.mono}>Run {dispatch.run_id}</p>}
+              {canRetryLibraryValidation(dispatch) && (
+                <button type="button" style={styles.button} disabled={busy} onClick={() => void retryValidation()}>
+                  {busy ? "Retrying…" : "Retry validation"}
+                </button>
+              )}
+            </div>
+          )}
           <button type="button" style={styles.button} disabled={busy} onClick={() => void refreshProposal()}>
             {busy ? "Reading…" : "Read shared validation status"}
           </button>
           {proposalRecord && (
-            <p role="status" style={{ color: validationRecord?.record.currency_status === "cleared" ? "var(--accent, #5368d8)" : "var(--text-muted)" }}>
-              Shared proposal {proposalRecord.id} · receipt currency: {String(validationRecord?.record.currency_status ?? "not cleared")}
+            <p
+              role="status"
+              style={{
+                color:
+                  validationRecord?.record.currency_status === "cleared"
+                    ? "var(--accent, #5368d8)"
+                    : "var(--text-muted)",
+              }}
+            >
+              Shared proposal {proposalRecord.id} · receipt currency:{" "}
+              {String(validationRecord?.record.currency_status ?? "not cleared")}
             </p>
           )}
           {publishAllowed ? (
             <>
               <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
-                <input type="checkbox" checked={publishConfirmed} onChange={(event) => setPublishConfirmed(event.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={publishConfirmed}
+                  onChange={(event) => setPublishConfirmed(event.target.checked)}
+                />
                 I authorize publishing this server-cleared proposal.
               </label>
-              <button type="button" style={styles.button} disabled={busy || !publishConfirmed} onClick={() => void publish()}>
+              <button
+                type="button"
+                style={styles.button}
+                disabled={busy || !publishConfirmed}
+                onClick={() => void publish()}
+              >
                 Publish cleared proposal
               </button>
             </>
-          ) : <p style={{ color: "var(--text-muted)" }}>Publishing is unavailable until the exact shared validation receipt is verified and its currency is cleared.</p>}
+          ) : (
+            <p style={{ color: "var(--text-muted)" }}>
+              Publishing is unavailable until the exact shared validation receipt is verified and its currency is
+              cleared.
+            </p>
+          )}
         </div>
       )}
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert" data-state={errorKind ?? "error"} style={{ color: "var(--danger, #b33a3a)" }}>
-        {errorKind === "conflict" ? "Version conflict: " : errorKind === "validation" ? "Validation blocked: " : "Error: "}{error}
-      </p>}
+      {error && (
+        <p role="alert" data-state={errorKind ?? "error"} style={{ color: "var(--danger, #b33a3a)" }}>
+          {errorKind === "conflict"
+            ? "Version conflict: "
+            : errorKind === "validation"
+              ? "Validation blocked: "
+              : "Error: "}
+          {error}
+        </p>
+      )}
     </section>
   );
 }

@@ -5,11 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { legalApiBase } from "@/lib/api/client";
 
-export function TemplateForm({
-  templates,
-}: {
-  templates: Array<{ template_id: string; title: string }>;
-}) {
+export function TemplateForm({ templates }: { templates: Array<{ template_id: string; title: string }> }) {
   const router = useRouter();
   const [templateId, setTemplateId] = useState(templates[0]?.template_id ?? "");
   const [error, setError] = useState<string | null>(null);

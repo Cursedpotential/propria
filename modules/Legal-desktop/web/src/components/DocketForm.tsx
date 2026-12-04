@@ -109,12 +109,8 @@ export function DocketForm() {
         />
       </label>
       <label>
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
-        />{" "}
-        Confirmed by clerk
+        <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> Confirmed
+        by clerk
       </label>
       {error ? <p style={{ color: "var(--status-warn)" }}>{error}</p> : null}
       <button type="submit" disabled={busy || !title.trim() || !occursAt}>

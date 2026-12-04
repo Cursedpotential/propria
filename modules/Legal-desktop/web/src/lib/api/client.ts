@@ -62,7 +62,7 @@ export async function fetchHealth(): Promise<{
   evidence_platform: string;
 }> {
   const response = await fetch(`${legalApiBase()}/health`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api health ${response.status}`);
@@ -76,7 +76,7 @@ export async function fetchAgnoStatus(): Promise<{
   matters_visible: boolean;
 }> {
   const response = await fetch(`${legalApiBase()}/v1/agno/status`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api agno status ${response.status}`);
@@ -119,7 +119,7 @@ export async function fetchMatter(): Promise<{
   next_surfaces: Array<{ path: string; label: string; help: string }>;
 }> {
   const response = await fetch(`${legalApiBase()}/v1/matter`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api matter ${response.status}`);
@@ -185,7 +185,7 @@ export function structuralBothParentPrompt(factor: FactorRow): string {
 
 export async function fetchFactors(): Promise<FactorRow[]> {
   const response = await fetch(`${legalApiBase()}/v1/factors`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api factors ${response.status}`);
@@ -203,7 +203,7 @@ export async function fetchFactors(): Promise<FactorRow[]> {
 
 export async function fetchFactorAnalysis(letter: string): Promise<FactorAnalysisView | null> {
   const response = await fetch(`${legalApiBase()}/v1/factors/${letter}/analysis`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (response.status === 404) {
     return null;
@@ -232,7 +232,7 @@ function normalizeIssue(raw: Partial<IssueNode> & { title: string; governing_aut
 
 export async function fetchIssueTree(): Promise<IssueNode> {
   const response = await fetch(`${legalApiBase()}/v1/issues`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (response.ok) {
     return normalizeIssue(await response.json());
@@ -265,7 +265,7 @@ export type ProviderGrid = {
 
 export async function fetchProviders(): Promise<ProviderGrid> {
   const response = await fetch(`${legalApiBase()}/v1/providers`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api providers ${response.status}`);
@@ -288,7 +288,7 @@ export async function fetchDrafts(): Promise<
   }>
 > {
   const response = await fetch(`${legalApiBase()}/v1/drafts`, {
-    cache: "no-store"
+    cache: "no-store",
   });
   if (!response.ok) {
     throw new Error(`legal-api drafts ${response.status}`);

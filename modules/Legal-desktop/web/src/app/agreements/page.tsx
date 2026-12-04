@@ -15,9 +15,7 @@ export default async function ContractWorkbenchPage() {
   return (
     <>
       <h1 className="legal">Document review</h1>
-      <p>
-        Read saved draft sections side by side and make review notes.
-      </p>
+      <p>Read saved draft sections side by side and make review notes.</p>
       {error ? <p className="unsupported">{error}</p> : null}
       <ContractWorkbench
         drafts={drafts.map((item) => ({

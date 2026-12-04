@@ -6,7 +6,10 @@ const HOME_GROUPS: Array<{ title: string; paths: string[] }> = [
   { title: "Research", paths: ["/case-search", "/laws", "/citation-check"] },
   { title: "Documents and drafting", paths: ["/documents", "/drafts", "/agreements"] },
   { title: "Privilege", paths: ["/confidentiality-check"] },
-  { title: "Operations", paths: ["/analysis-queue", "/playbooks", "/scheduled-jobs", "/notices", "/activity-log", "/external-sources"] },
+  {
+    title: "Operations",
+    paths: ["/analysis-queue", "/playbooks", "/scheduled-jobs", "/notices", "/activity-log", "/external-sources"],
+  },
 ];
 
 export default async function MatterHomePage() {
@@ -30,13 +33,9 @@ export default async function MatterHomePage() {
   return (
     <>
       <div className="section-eyebrow">Case dashboard</div>
-      <h1 className="legal">
-        {matter?.matter.display_name ?? "Genesee County custody matter"}
-      </h1>
+      <h1 className="legal">{matter?.matter.display_name ?? "Genesee County custody matter"}</h1>
       {error ? (
-        <p className="unsupported">
-          legal-api is not running. Start it with uv run uvicorn on port 8010.
-        </p>
+        <p className="unsupported">legal-api is not running. Start it with uv run uvicorn on port 8010.</p>
       ) : null}
       {matter ? (
         <>
@@ -45,11 +44,15 @@ export default async function MatterHomePage() {
             {matter.court_case.court ? ` · ${matter.court_case.court}` : ""}
           </p>
           <p className="muted">
-            Judge: {matter.judge_confirmed ? "confirmed by the clerk" : "not confirmed by the clerk"} ·
-            Family-court office: {matter.foc_confirmed ? "confirmed" : "not confirmed"}
+            Judge: {matter.judge_confirmed ? "confirmed by the clerk" : "not confirmed by the clerk"} · Family-court
+            office: {matter.foc_confirmed ? "confirmed" : "not confirmed"}
           </p>
           <p>
-            <a className="quick-action" href="/assistant" title="Ask the assistant about the current workspace context.">
+            <a
+              className="quick-action"
+              href="/assistant"
+              title="Ask the assistant about the current workspace context."
+            >
               Ask the assistant
             </a>
           </p>
@@ -78,12 +81,7 @@ export default async function MatterHomePage() {
                 {surfaces
                   .filter((surface) => group.paths.includes(surface.path))
                   .map((surface) => (
-                    <a
-                      key={surface.path}
-                      className="quick-action"
-                      href={surface.path}
-                      title={surface.help}
-                    >
+                    <a key={surface.path} className="quick-action" href={surface.path} title={surface.help}>
                       {surface.label}
                     </a>
                   ))}

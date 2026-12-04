@@ -5,15 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { legalApiBase } from "@/lib/api/client";
 
-export function ReleaseForm({
-  sections,
-}: {
-  sections: Array<{ section_id: string; heading: string }>;
-}) {
+export function ReleaseForm({ sections }: { sections: Array<{ section_id: string; heading: string }> }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<string[]>(
-    sections.map((section) => section.section_id),
-  );
+  const [selected, setSelected] = useState<string[]>(sections.map((section) => section.section_id));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +56,7 @@ export function ReleaseForm({
               setSelected((current) =>
                 event.target.checked
                   ? [...current, section.section_id]
-                  : current.filter((id) => id !== section.section_id),
+                  : current.filter((id) => id !== section.section_id)
               );
             }}
           />{" "}

@@ -25,19 +25,12 @@ export default async function EvidenceRequestsPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Discovery requests
-      </h1>
-      <p>
-        Create and review requests for documents, admissions, answers, and subpoenas.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Discovery requests</h1>
+      <p>Create and review requests for documents, admissions, answers, and subpoenas.</p>
       {error ? <p>{error}</p> : null}
       <EvidenceRequestForm />
       {requests.map((item) => (
-        <article
-          key={item.request_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={item.request_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{item.status}] {item.kind}
           </strong>

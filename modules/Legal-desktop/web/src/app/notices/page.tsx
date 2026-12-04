@@ -17,9 +17,7 @@ export default async function InboundNoticesPage() {
   return (
     <>
       <h1 className="legal">Inbound notices</h1>
-      <p>
-        Review inbound notices recorded by this workspace. Process opens the related page; IMAP is not connected.
-      </p>
+      <p>Review inbound notices recorded by this workspace. Process opens the related page; IMAP is not connected.</p>
       {error ? <p className="unsupported">{error}</p> : null}
       <EventList events={events} />
     </>

@@ -30,13 +30,7 @@ const GROUP_PATHS: Record<TaskNavigationGroup, readonly string[]> = {
     "/final-copy",
     "/filing-checklist",
   ],
-  Evidence: [
-    "/evidence-catalog",
-    "/claims",
-    "/evidence",
-    "/missing-evidence",
-    "/evidence-requests",
-  ],
+  Evidence: ["/evidence-catalog", "/claims", "/evidence", "/missing-evidence", "/evidence-requests"],
   "Case strategy": ["/private-notes", "/challenge-draft"],
   "Legal research and analysis": [
     "/citation-check",
@@ -47,19 +41,13 @@ const GROUP_PATHS: Record<TaskNavigationGroup, readonly string[]> = {
   ],
   "Court and calendar": ["/calendar", "/timeline", "/tasks"],
   "Skills and processes": ["/templates", "/playbooks"],
-  "Digital firm and tools": [
-    "/assistant",
-    "/scheduled-jobs",
-    "/notices",
-    "/activity-log",
-    "/assistant-log",
-  ],
+  "Digital firm and tools": ["/assistant", "/scheduled-jobs", "/notices", "/activity-log", "/assistant-log"],
 };
 
 const PATH_TO_GROUP = new Map<string, TaskNavigationGroup>(
   Object.entries(GROUP_PATHS).flatMap(([group, paths]) =>
-    paths.map((path) => [path, group as TaskNavigationGroup] as const),
-  ),
+    paths.map((path) => [path, group as TaskNavigationGroup] as const)
+  )
 );
 
 export function taskNavigationGroupForPath(path: string): TaskNavigationGroup {
@@ -70,16 +58,14 @@ export function taskNavigationGroupForSurface(item: Surface): TaskNavigationGrou
   return taskNavigationGroupForPath(item.path);
 }
 
-export function groupSurfacesByTaskNavigation(
-  surfaces: Surface[],
-): Array<[TaskNavigationGroup, Surface[]]> {
+export function groupSurfacesByTaskNavigation(surfaces: Surface[]): Array<[TaskNavigationGroup, Surface[]]> {
   const groups = new Map<TaskNavigationGroup, Surface[]>();
   for (const group of TASK_NAVIGATION_GROUPS) groups.set(group, []);
   for (const item of surfaces) groups.get(taskNavigationGroupForSurface(item))?.push(item);
   for (const label of ["Documents and drafting", "Evidence"] as const) {
     groups.get(label)?.sort((a, b) => GROUP_PATHS[label].indexOf(a.path) - GROUP_PATHS[label].indexOf(b.path));
   }
-  return TASK_NAVIGATION_GROUPS
-    .map((group) => [group, groups.get(group) ?? []] as [TaskNavigationGroup, Surface[]])
-    .filter(([, items]) => items.length > 0);
+  return TASK_NAVIGATION_GROUPS.map(
+    (group) => [group, groups.get(group) ?? []] as [TaskNavigationGroup, Surface[]]
+  ).filter(([, items]) => items.length > 0);
 }

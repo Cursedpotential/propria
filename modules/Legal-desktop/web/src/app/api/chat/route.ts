@@ -43,10 +43,7 @@ export async function POST(request: Request) {
     surface?: { path?: string; label?: string; help?: string };
     live?: { path?: string; selection?: string; fields?: Array<{ label: string; value: string }> };
   };
-  const last =
-    body.prompt ??
-    [...(body.messages ?? [])].reverse().find((item) => item.role === "user")?.content ??
-    "";
+  const last = body.prompt ?? [...(body.messages ?? [])].reverse().find((item) => item.role === "user")?.content ?? "";
   if (!last.trim()) {
     return Response.json({ error: "empty prompt" }, { status: 400 });
   }

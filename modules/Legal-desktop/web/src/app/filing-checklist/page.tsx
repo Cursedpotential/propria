@@ -25,25 +25,17 @@ export default async function FilingPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Review filing readiness
-      </h1>
-      <p>
-        Review each gate, blocking item, and owner verification requirement before release.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Review filing readiness</h1>
+      <p>Review each gate, blocking item, and owner verification requirement before release.</p>
       {error ? <p>{error}</p> : null}
       {report ? (
         <>
           <p>
-            Ready: {String(report.ready)} · Filed: {String(report.filed)} ·
-            Blocking: {report.blocking_count}
+            Ready: {String(report.ready)} · Filed: {String(report.filed)} · Blocking: {report.blocking_count}
           </p>
           <ul style={{ listStyle: "none", padding: 0 }}>
             {report.checks.map((check) => (
-              <li
-                key={check.check_id}
-                style={{ borderTop: "1px solid var(--border)", padding: "12px 0" }}
-              >
+              <li key={check.check_id} style={{ borderTop: "1px solid var(--border)", padding: "12px 0" }}>
                 <strong>
                   [{check.state}] {check.label}
                 </strong>

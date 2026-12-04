@@ -20,9 +20,7 @@ export function PdfPane() {
     <>
       <p className="section-eyebrow">Contracts</p>
       <h1>Document viewer</h1>
-      <p className="dim">
-        Choose a PDF to view it in this workspace.
-      </p>
+      <p className="dim">Choose a PDF to view it in this workspace.</p>
       <label>
         Choose a PDF
         <input
@@ -39,11 +37,7 @@ export function PdfPane() {
       </label>
       {name ? <p className="surface-chip">Open: {name}</p> : null}
       {url ? (
-        <iframe
-          className="pdf-frame"
-          title={name ?? "Owner PDF"}
-          src={url}
-        />
+        <iframe className="pdf-frame" title={name ?? "Owner PDF"} src={url} />
       ) : (
         <p className="muted">No file open. Choose a PDF to begin.</p>
       )}

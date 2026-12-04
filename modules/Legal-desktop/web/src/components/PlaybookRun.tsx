@@ -21,10 +21,7 @@ export function PlaybookRun({ playbooks }: { playbooks: Playbook[] }) {
     setBusy(id);
     setError(null);
     try {
-      const response = await fetch(
-        `${legalApiBase()}/v1/automations/playbooks/${id}:run`,
-        { method: "POST" },
-      );
+      const response = await fetch(`${legalApiBase()}/v1/automations/playbooks/${id}:run`, { method: "POST" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail ?? `run ${response.status}`);
       setResult(JSON.stringify(body, null, 2));

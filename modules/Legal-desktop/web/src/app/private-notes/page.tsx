@@ -29,25 +29,20 @@ export default async function StrategyPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Working notes and strategy
-      </h1>
-      <p>
-        Review private strategy notes and their disclosure status.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Working notes and strategy</h1>
+      <p>Review private strategy notes and their disclosure status.</p>
       {error ? <p>{error}</p> : null}
       {notes.length === 0 && !error ? <p>No strategy notes yet.</p> : null}
       {notes.map((note) => (
-        <article
-          key={note.note_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={note.note_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{note.kind}] {note.title}
           </strong>
           <p>{note.body}</p>
           <p style={{ color: "var(--text-muted)" }}>
-            <span className="pr-status" data-pr-status="information">Private note</span>
+            <span className="pr-status" data-pr-status="information">
+              Private note
+            </span>
           </p>
         </article>
       ))}

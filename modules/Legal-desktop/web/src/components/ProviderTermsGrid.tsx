@@ -3,23 +3,26 @@ import { ConfidentialFlag } from "@/components/ConfidentialFlag";
 
 // Byline: Grok · grok-4.6 · 2026-08-18
 
-export function ProviderTermsGrid({
-  grid,
-  error,
-}: {
-  grid: ProviderGrid | null;
-  error: string | null;
-}) {
+export function ProviderTermsGrid({ grid, error }: { grid: ProviderGrid | null; error: string | null }) {
   return (
     <section className="surface-card">
       <h2>Provider privacy settings</h2>
-      <p className="muted">Compare recorded data-retention and training settings for AI providers, and see which are eligible when Confidential Mode is on.</p>
+      <p className="muted">
+        Compare recorded data-retention and training settings for AI providers, and see which are eligible when
+        Confidential Mode is on.
+      </p>
       <div className="legal-context-states" aria-label="Provider settings status">
         <ConfidentialFlag />
-        {grid ? <>
-          <span className="pr-status" data-pr-status="information">Saved provider terms</span>
-          <span className="pr-status" data-pr-status="information">PACER {grid.pacer ? "on" : "off"}</span>
-        </> : null}
+        {grid ? (
+          <>
+            <span className="pr-status" data-pr-status="information">
+              Saved provider terms
+            </span>
+            <span className="pr-status" data-pr-status="information">
+              PACER {grid.pacer ? "on" : "off"}
+            </span>
+          </>
+        ) : null}
       </div>
       {!grid && !error ? <p className="muted">Provider settings unavailable.</p> : null}
       {error ? <p>{error}</p> : null}

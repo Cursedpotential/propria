@@ -26,7 +26,11 @@ export function captureLiveSurface(path: string): LiveSurface {
   let used = selection.length;
   const nodes = document.querySelectorAll("textarea, input, select");
   for (const node of nodes) {
-    if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement)) {
+    if (!(
+      node instanceof HTMLInputElement ||
+      node instanceof HTMLTextAreaElement ||
+      node instanceof HTMLSelectElement
+    )) {
       continue;
     }
     if (node.classList.contains("term-input")) continue;

@@ -4,25 +4,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
-import {
-  SPLIT_MSG_SOURCE,
-  SPLIT_PIN_KEY,
-  SplitWorkspace,
-  isSafePinPath,
-} from "@/components/SplitWorkspace";
+import { SPLIT_MSG_SOURCE, SPLIT_PIN_KEY, SplitWorkspace, isSafePinPath } from "@/components/SplitWorkspace";
 import { fetchAgnoStatus, legalApiBase } from "@/lib/api/client";
-import {
-  type Surface,
-  navHelp,
-  navLabel,
-  pathForQuery,
-  surfaceForPath,
-} from "@/lib/surfaces";
+import { type Surface, navHelp, navLabel, pathForQuery, surfaceForPath } from "@/lib/surfaces";
 import { captureLiveSurface, liveSurfaceKey } from "@/lib/liveSurface";
-import {
-  groupSurfacesByTaskNavigation,
-  taskNavigationGroupForSurface,
-} from "@/lib/taskNavigation";
+import { groupSurfacesByTaskNavigation, taskNavigationGroupForSurface } from "@/lib/taskNavigation";
 import { useSurfaceCatalog } from "@/lib/useSurfaceCatalog";
 
 // Byline: Grok · grok-4.6 · 2026-08-18
@@ -64,9 +50,7 @@ function readStoredTaskNavigation(): Record<string, boolean> {
     const raw = window.sessionStorage.getItem("lw-task-navigation");
     const parsed = raw ? (JSON.parse(raw) as unknown) : {};
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([, value]) => typeof value === "boolean"),
-    );
+    return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === "boolean"));
   } catch {
     return {};
   }
@@ -119,7 +103,9 @@ function Sidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
-        <span className="sidebar-brand-mark" aria-hidden="true">A</span>
+        <span className="sidebar-brand-mark" aria-hidden="true">
+          A
+        </span>
         <div>
           <div className="sidebar-brand">advocatio</div>
           <div className="sidebar-brand-subtitle">Legal Workdesk · Genesee County</div>
@@ -129,16 +115,33 @@ function Sidebar({
         {groups.map(([label, items]) => {
           if (label === "Case overview") {
             return items.map((item) => (
-              <a key={item.path} href={item.path} title={navHelp(item)} aria-current={pathname === item.path ? "page" : undefined} className={`sidebar-item${pathname === item.path ? " active" : ""}`}>
+              <a
+                key={item.path}
+                href={item.path}
+                title={navHelp(item)}
+                aria-current={pathname === item.path ? "page" : undefined}
+                className={`sidebar-item${pathname === item.path ? " active" : ""}`}
+              >
                 <span className="sidebar-item-label">{navLabel(item)}</span>
               </a>
             ));
           }
           return (
-            <details key={label} className="sidebar-group" open={expanded[label] ?? label === activeGroup} onToggle={(event) => toggleGroup(label, event.currentTarget.open)}>
+            <details
+              key={label}
+              className="sidebar-group"
+              open={expanded[label] ?? label === activeGroup}
+              onToggle={(event) => toggleGroup(label, event.currentTarget.open)}
+            >
               <summary className="sidebar-group-label">{label}</summary>
               {items.map((item) => (
-                <a key={item.path} href={item.path} title={navHelp(item)} aria-current={pathname === item.path ? "page" : undefined} className={`sidebar-item${pathname === item.path ? " active" : ""}`}>
+                <a
+                  key={item.path}
+                  href={item.path}
+                  title={navHelp(item)}
+                  aria-current={pathname === item.path ? "page" : undefined}
+                  className={`sidebar-item${pathname === item.path ? " active" : ""}`}
+                >
                   <span className="sidebar-item-label">{navLabel(item)}</span>
                 </a>
               ))}
@@ -155,9 +158,7 @@ function Sidebar({
 
 function useConfidentialMode() {
   const [on, setOn] = useState(false);
-  const [enforcement, setEnforcement] = useState<"checking" | "confirmed" | "local-only">(
-    "checking",
-  );
+  const [enforcement, setEnforcement] = useState<"checking" | "confirmed" | "local-only">("checking");
 
   useEffect(() => {
     void (async () => {
@@ -220,12 +221,9 @@ function CommandLine({ surfaces }: { surfaces: Surface[] }) {
   const [open, setOpen] = useState(false);
   const needle = value.trim().toLowerCase();
   const suggestions = needle
-    ? surfaces
-        .filter(
-          (item) =>
-            item.label.toLowerCase().includes(needle) ||
-            (item.help ?? "").toLowerCase().includes(needle),
-        )
+    ? surfaces.filter(
+        (item) => item.label.toLowerCase().includes(needle) || (item.help ?? "").toLowerCase().includes(needle)
+      )
     : [];
   const hints = surfaces.map(navLabel).slice(0, 4).join("  ·  ");
 
@@ -244,12 +242,7 @@ function CommandLine({ surfaces }: { surfaces: Surface[] }) {
       {open && suggestions.length > 0 ? (
         <div className="command-suggestions">
           {suggestions.map((item) => (
-            <button
-              key={item.path}
-              type="button"
-              className="command-suggestion"
-              onClick={() => execute(item.label)}
-            >
+            <button key={item.path} type="button" className="command-suggestion" onClick={() => execute(item.label)}>
               <span>{navLabel(item)}</span>
             </button>
           ))}
@@ -284,18 +277,10 @@ function CommandLine({ surfaces }: { surfaces: Surface[] }) {
   );
 }
 
-function StatusBar({
-  pinnedPath,
-  surfaces,
-}: {
-  pinnedPath: string | null;
-  surfaces: Surface[];
-}) {
+function StatusBar({ pinnedPath, surfaces }: { pinnedPath: string | null; surfaces: Surface[] }) {
   const pathname = usePathname();
   const current = surfaceForPath(pathname, surfaces);
-  const pinned = pinnedPath
-    ? surfaceForPath(pinnedPath.split("?")[0] ?? pinnedPath, surfaces)
-    : null;
+  const pinned = pinnedPath ? surfaceForPath(pinnedPath.split("?")[0] ?? pinnedPath, surfaces) : null;
   const [now, setNow] = useState("");
   const [apiOk, setApiOk] = useState<boolean | null>(null);
   const [agno, setAgno] = useState<{
@@ -320,7 +305,7 @@ function StatusBar({
           reachable: false,
           evidence_platform: "evidence-platform",
           matters_visible: false,
-        }),
+        })
       );
   }, []);
 
@@ -369,11 +354,7 @@ function LegalContextStrip({
         <span
           className="pr-status"
           data-pr-status={
-            confidentialEnforcement === "local-only"
-              ? "destructive"
-              : confidential
-                ? "caution"
-                : "information"
+            confidentialEnforcement === "local-only" ? "destructive" : confidential ? "caution" : "information"
           }
         >
           {confidentialEnforcement === "checking"
@@ -409,7 +390,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
       if (!isSafePinPath(path)) return;
       setPinnedPath(path);
     },
-    [embedded, pathname],
+    [embedded, pathname]
   );
 
   const chatPinned = Boolean(pinnedPath?.split("?")[0] === "/assistant");
@@ -425,10 +406,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
     }
     const frame = document.querySelector(".workspace-split-frame") as HTMLIFrameElement | null;
     try {
-      frame?.contentWindow?.postMessage(
-        { source: "lw-chat-context", from: surface, live },
-        window.location.origin,
-      );
+      frame?.contentWindow?.postMessage({ source: "lw-chat-context", from: surface, live }, window.location.origin);
     } catch {
       /* isolated */
     }
@@ -485,8 +463,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
         summonAssistant();
         return;
       }
-      const backslash =
-        event.key === "\\" || event.code === "Backslash" || event.key === "Backslash";
+      const backslash = event.key === "\\" || event.code === "Backslash" || event.key === "Backslash";
       if ((event.ctrlKey || event.metaKey) && backslash) {
         event.preventDefault();
         if (embedded) postSplitToParent("toggle");
@@ -531,7 +508,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
   }, [closeSplit, embedded, palette, pinnedPath, summonAssistant, toggleSplit]);
 
   const header = (
-      <div className="module-header">
+    <div className="module-header">
       {!embedded ? (
         <>
           <span style={{ flex: 1 }} />
@@ -567,11 +544,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell pr-app" data-theme="dark">
-      <Sidebar
-        surfaces={surfaces}
-        confidential={confidential.on}
-        onConfidentialToggle={confidential.toggle}
-      />
+      <Sidebar surfaces={surfaces} confidential={confidential.on} onConfidentialToggle={confidential.toggle} />
       <div className="main-column">
         <div className="command-line-bar">
           <CommandLine surfaces={surfaces} />
@@ -591,11 +564,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
         </div>
         <StatusBar pinnedPath={pinnedPath} surfaces={surfaces} />
       </div>
-      <CommandPalette
-        open={palette}
-        onClose={() => setPalette(false)}
-        surfaces={surfaces}
-      />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} surfaces={surfaces} />
     </div>
   );
 }

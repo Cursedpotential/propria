@@ -60,9 +60,7 @@ export default async function CalendarPage({
       <p className="section-eyebrow">Operations</p>
       <p className="muted">Court dates</p>
       <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>{label}</h1>
-      <p>
-        Enter and review the court dates recorded for this matter.
-      </p>
+      <p>Enter and review the court dates recorded for this matter.</p>
       <p>
         <a href={`/calendar?year=${prev.year}&month=${prev.month}`}>Previous</a>
         {" · "}
@@ -92,14 +90,9 @@ export default async function CalendarPage({
               ? []
               : events.filter((item) => {
                   const when = new Date(item.occurs_at);
-                  return (
-                    when.getFullYear() === year &&
-                    when.getMonth() === month &&
-                    when.getDate() === day
-                  );
+                  return when.getFullYear() === year && when.getMonth() === month && when.getDate() === day;
                 });
-          const isToday =
-            day === now.getDate() && year === now.getFullYear() && month === now.getMonth();
+          const isToday = day === now.getDate() && year === now.getFullYear() && month === now.getMonth();
           return (
             <div
               key={`${day ?? "e"}-${index}`}
@@ -125,8 +118,8 @@ export default async function CalendarPage({
       <ul>
         {events.map((item) => (
           <li key={item.event_id}>
-            {new Date(item.occurs_at).toLocaleString("en-US", { timeZone: "America/New_York" })}{" "}
-            — [{item.kind}] {item.title}
+            {new Date(item.occurs_at).toLocaleString("en-US", { timeZone: "America/New_York" })} — [{item.kind}]{" "}
+            {item.title}
             {item.location ? ` · ${item.location}` : ""}
             {item.confirmed ? "" : " · unconfirmed"}
             <EventDelete eventId={item.event_id} />

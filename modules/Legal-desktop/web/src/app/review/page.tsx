@@ -28,20 +28,16 @@ export default async function ReviewPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Review draft sections
-      </h1>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Review draft sections</h1>
       <p>
-        Choose a draft section, record your decision, and explain any requested changes. Editing an approved section requires a new review.
+        Choose a draft section, record your decision, and explain any requested changes. Editing an approved section
+        requires a new review.
       </p>
       {error ? <p>{error}</p> : null}
       <ReviewForm sections={drafts} />
       {reviews.length === 0 && !error ? <p>No review decisions yet.</p> : null}
       {reviews.map((review) => (
-        <article
-          key={review.review_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={review.review_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{review.verdict}] {review.reviewer}
           </strong>

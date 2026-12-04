@@ -17,7 +17,8 @@ export default async function LawsPage() {
     <>
       <h1 className="legal">Laws</h1>
       <p>
-        Browse the Michigan statutes and rules saved for this matter, including source links and the points they support.
+        Browse the Michigan statutes and rules saved for this matter, including source links and the points they
+        support.
       </p>
       <p>
         {QUICK.map((id) => (
@@ -38,8 +39,8 @@ export default async function LawsPage() {
           </strong>
           <p>{authority.proposition}</p>
           <p className="muted">
-            {authority.pinpoint ?? "no pinpoint"} · {authority.snapshot_hash} ·
-            citator={String(authority.is_citator_verified)}
+            {authority.pinpoint ?? "no pinpoint"} · {authority.snapshot_hash} · citator=
+            {String(authority.is_citator_verified)}
           </p>
         </article>
       ))}

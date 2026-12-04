@@ -3,12 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
-import {
-  type Surface,
-  SURFACES,
-  navHelp,
-  navLabel,
-} from "@/lib/surfaces";
+import { type Surface, SURFACES, navHelp, navLabel } from "@/lib/surfaces";
 
 // Byline: Grok · grok-4.6 · 2026-08-18
 
@@ -63,11 +58,7 @@ export function CommandPalette({
       overlayClassName="command-palette-overlay"
       contentClassName="command-palette-dialog"
     >
-      <Command.Input
-        value={query}
-        onValueChange={setQuery}
-        placeholder="Type a page name"
-      />
+      <Command.Input value={query} onValueChange={setQuery} placeholder="Type a page name" />
       <Command.List>
         <Command.Empty>No pages found.</Command.Empty>
         {recent.length > 0 ? (

@@ -27,20 +27,13 @@ export default async function MissingProofPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Missing evidence and investigation requests
-      </h1>
-      <p>
-        Record missing support and create follow-up investigation requests.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Missing evidence and investigation requests</h1>
+      <p>Record missing support and create follow-up investigation requests.</p>
       {error ? <p>{error}</p> : null}
       <InvestigationForm />
       {requests.length === 0 && !error ? <p>No investigation requests yet.</p> : null}
       {requests.map((item) => (
-        <article
-          key={item.request_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={item.request_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{item.status}] {item.kind}
           </strong>
@@ -52,7 +45,10 @@ export default async function MissingProofPage() {
           </p>
           {item.contradiction ? <p>Contradiction: {item.contradiction}</p> : null}
           <p style={{ color: "var(--text-muted)" }}>
-            Event type: <span className="pr-status" data-pr-status="information">Investigation request</span>
+            Event type:{" "}
+            <span className="pr-status" data-pr-status="information">
+              Investigation request
+            </span>
           </p>
         </article>
       ))}

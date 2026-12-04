@@ -102,20 +102,15 @@ export function CitationParse() {
       </form>
       {error ? <p className="unsupported">{error}</p> : null}
       {tab === "validate" ? (
-        <p className="muted">
-          Checks whether the parser recognizes the reporter, volume, and page.
-        </p>
+        <p className="muted">Checks whether the parser recognizes the reporter, volume, and page.</p>
       ) : null}
-      {tab === "normalize" ? (
-        <p className="muted">Returns normalized citation text.</p>
-      ) : null}
-      {tab === "verify" ? (
-        <p className="muted">
-          Records a snapshot hash and date for later comparison.
-        </p>
-      ) : null}
+      {tab === "normalize" ? <p className="muted">Returns normalized citation text.</p> : null}
+      {tab === "verify" ? <p className="muted">Records a snapshot hash and date for later comparison.</p> : null}
       {rows.map((row) => (
-        <article key={`${row.raw}-${row.normalized}`} style={{ borderTop: "1px solid var(--border)", padding: "10px 0" }}>
+        <article
+          key={`${row.raw}-${row.normalized}`}
+          style={{ borderTop: "1px solid var(--border)", padding: "10px 0" }}
+        >
           <strong>{tab === "normalize" ? row.normalized : row.raw}</strong>
           <p className="dim">
             {row.volume} {row.reporter} {row.page}

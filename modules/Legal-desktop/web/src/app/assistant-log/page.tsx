@@ -39,28 +39,19 @@ export default async function AgentPage() {
 
   return (
     <>
-      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>
-        Agent run history
-      </h1>
-      <p>
-        Review assistant requests, the model used, and each run’s result.
-      </p>
+      <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 500 }}>Agent run history</h1>
+      <p>Review assistant requests, the model used, and each run’s result.</p>
       {error ? <p>{error}</p> : null}
       {routing ? <RoutingEditor table={routing} /> : null}
       <AgentRunForm />
       {runs.length === 0 && !error ? <p>No agent runs recorded.</p> : null}
       {runs.map((run) => (
-        <article
-          key={run.run_id}
-          style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}
-        >
+        <article key={run.run_id} style={{ borderTop: "1px solid var(--border)", padding: "16px 0" }}>
           <strong>
             [{run.status}] {run.role} · {run.intent}
           </strong>
           <p>{run.output}</p>
-          <p style={{ color: "var(--text-muted)" }}>
-            Model: {run.effective_model}
-          </p>
+          <p style={{ color: "var(--text-muted)" }}>Model: {run.effective_model}</p>
         </article>
       ))}
     </>
