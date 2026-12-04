@@ -13,13 +13,7 @@ export interface CopilotMessage {
 /** Monospace-friendly message rendering — no markdown lib (keep deps zero,
  * per the build brief); a plain `<pre>` handles the model's own formatting
  * (code fences, lists) well enough for an ops tool. */
-export function CopilotMessageList({
-  messages,
-  loading,
-}: {
-  messages: CopilotMessage[];
-  loading: boolean;
-}) {
+export function CopilotMessageList({ messages, loading }: { messages: CopilotMessage[]; loading: boolean }) {
   if (messages.length === 0 && !loading) {
     return (
       <p className="flex-1 text-sm text-pw-text-muted">
@@ -35,7 +29,7 @@ export function CopilotMessageList({
           key={i}
           className={cn(
             "rounded-pw-control border px-3 py-2",
-            m.role === "user" ? "bg-pw-surface-hover/40" : "bg-transparent",
+            m.role === "user" ? "bg-pw-surface-hover/40" : "bg-transparent"
           )}
         >
           <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-pw-text-muted">

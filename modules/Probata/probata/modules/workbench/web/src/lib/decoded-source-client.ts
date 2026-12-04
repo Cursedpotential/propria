@@ -57,7 +57,7 @@ export interface DecodedThreadPage {
 export class DecodedSourceError extends Error {
   constructor(
     message: string,
-    public status: number,
+    public status: number
   ) {
     super(message);
   }
@@ -86,7 +86,7 @@ export function getDecodedThreadPage(sourceRef: string, file: string, offset: nu
   return getJson<DecodedThreadPage>(
     "/api/proffer/decoded/thread",
     { source_ref: sourceRef, file, offset: String(offset), limit: "200" },
-    signal,
+    signal
   );
 }
 

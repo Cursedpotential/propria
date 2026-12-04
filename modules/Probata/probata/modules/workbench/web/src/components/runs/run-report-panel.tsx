@@ -54,7 +54,9 @@ export function RunReportPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold">Durable run report</p>
-          <p className="text-xs text-pw-text-muted">Schema {report.schema_version} · original outcomes are never overwritten</p>
+          <p className="text-xs text-pw-text-muted">
+            Schema {report.schema_version} · original outcomes are never overwritten
+          </p>
         </div>
         <div className="flex flex-wrap gap-1">
           <Badge variant="default">{summary.passed} ran successfully</Badge>
@@ -73,7 +75,9 @@ export function RunReportPanel({
               onClick={() => setSelectedSeq(stage.seq)}
               className={`block w-full rounded-pw-control border p-2 text-left text-xs ${selectedSeq === stage.seq ? "border-pw-accent bg-pw-accent-fill/5" : ""}`}
             >
-              <span className="font-semibold">{stage.seq}. {ingestStageLabel(stage.name)} — {stage.status}</span>
+              <span className="font-semibold">
+                {stage.seq}. {ingestStageLabel(stage.name)} — {stage.status}
+              </span>
               <span className="mt-0.5 block text-pw-text-muted">
                 {stage.reason.code || "unspecified"}: {stage.reason.detail || "No detail recorded"}
               </span>
@@ -101,15 +105,23 @@ export function RunReportPanel({
           rows={2}
         />
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => record("acknowledge")}>Acknowledge</Button>
-          <Button size="sm" disabled={pending} onClick={() => record("approve")}>Approve</Button>
-          <Button size="sm" variant="secondary" disabled={pending} onClick={() => record("override")}>Record override</Button>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => record("acknowledge")}>
+            Acknowledge
+          </Button>
+          <Button size="sm" disabled={pending} onClick={() => record("approve")}>
+            Approve
+          </Button>
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => record("override")}>
+            Record override
+          </Button>
         </div>
       </div>
 
       {report.data.review_actions.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-xs font-medium">Review history ({report.data.review_actions.length})</summary>
+          <summary className="cursor-pointer text-xs font-medium">
+            Review history ({report.data.review_actions.length})
+          </summary>
           <div className="mt-2 space-y-1">
             {report.data.review_actions.map((action) => (
               <div key={action.action_id} className="rounded-pw-control border p-2 text-xs">

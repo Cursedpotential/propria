@@ -28,9 +28,16 @@ import { formatMessage } from "./messages";
 import { DATASET_ENTITY_TYPES, fullPathText, type DremioNode } from "./resource-tree-utils";
 
 /** Per-node load status, the role of Dremio's `loadingItems` map. */
-export interface LoadingItem { isInProgress: boolean; isFailed?: boolean; error?: string }
+export interface LoadingItem {
+  isInProgress: boolean;
+  isFailed?: boolean;
+  error?: string;
+}
 /** Paging state for a node's children (Propria addition; Dremio loads a folder in one response). */
-export interface PageItem { hasMore: boolean; loadingMore: boolean }
+export interface PageItem {
+  hasMore: boolean;
+  loadingMore: boolean;
+}
 export type CheckState = "true" | "false" | "mixed";
 
 export interface TreeSelection {
@@ -79,7 +86,10 @@ function useDelayedSpinner(isInProgress: boolean): boolean {
   useEffect(() => {
     if (!isInProgress) return;
     const timer = window.setTimeout(() => setShown(true), SPINNER_DELAY_MS);
-    return () => { window.clearTimeout(timer); setShown(false); };
+    return () => {
+      window.clearTimeout(timer);
+      setShown(false);
+    };
   }, [isInProgress]);
   return isInProgress && shown;
 }
@@ -90,13 +100,17 @@ function LoadMoreRow({ level, loading, onLoad }: { level: number; loading: boole
   useEffect(() => {
     const element = ref.current;
     if (!element || loading || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) onLoad(); });
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) onLoad();
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, [loading, onLoad]);
   return (
     <div className="treeNode treeNode--isLeafNode" role="none" aria-level={level}>
-      <button type="button" ref={ref} className="resourceTreeNode-loadMore" disabled={loading} onClick={onLoad}>{loading ? "Loading more…" : "Load more"}</button>
+      <button type="button" ref={ref} className="resourceTreeNode-loadMore" disabled={loading} onClick={onLoad}>
+        {loading ? "Loading more…" : "Load more"}
+      </button>
     </div>
   );
 }
@@ -107,8 +121,31 @@ function LoadMoreRow({ level, loading, onLoad }: { level: number; loading: boole
  * Effects: calls handleSelectedNodeChange on click or Enter, onToggle on Space; loading is owned by the controller. Choose it inside `ResourceTree`.
  */
 export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
-  const { node, level = 0, setSize, posInSet, isNodeExpanded, isNodeExpandable, formatIdFromNode, selectedNodeId, focusId, onFocusNode, handleSelectedNodeChange, loadingItems, pageItems, onLoadMore, onRetryLoad,
-    shouldAllowAdd = true, openDatasetDetails, hideDatasets, hideSpaces, hideSources, hideHomes, selection, renderExtra } = props;
+  const {
+    node,
+    level = 0,
+    setSize,
+    posInSet,
+    isNodeExpanded,
+    isNodeExpandable,
+    formatIdFromNode,
+    selectedNodeId,
+    focusId,
+    onFocusNode,
+    handleSelectedNodeChange,
+    loadingItems,
+    pageItems,
+    onLoadMore,
+    onRetryLoad,
+    shouldAllowAdd = true,
+    openDatasetDetails,
+    hideDatasets,
+    hideSpaces,
+    hideSources,
+    hideHomes,
+    selection,
+    renderExtra,
+  } = props;
   const [hovered, setHovered] = useState(false);
   const loading = loadingItems?.[node.id];
   const nodeIsInProgress = useDelayedSpinner(!!loading?.isInProgress);
@@ -119,7 +156,11 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
   const isBaseNode = node.fullPath.length === 1;
   const nodeId = formatIdFromNode(node);
 
-  const hiddenType = (type: string) => (hideDatasets && DATASET_ENTITY_TYPES.has(type)) || (hideSpaces && type === "SPACE") || (hideHomes && type === "HOME") || (hideSources && type === "SOURCE");
+  const hiddenType = (type: string) =>
+    (hideDatasets && DATASET_ENTITY_TYPES.has(type)) ||
+    (hideSpaces && type === "SPACE") ||
+    (hideHomes && type === "HOME") ||
+    (hideSources && type === "SOURCE");
   if (hiddenType(node.type)) return null;
 
   const checkable = selection?.isCheckable(node) ?? false;
@@ -127,10 +168,22 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
   const toggle = () => handleSelectedNodeChange(node, expanded);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter") { event.preventDefault(); toggle(); }
-    else if (event.key === " " && !event.shiftKey) { event.preventDefault(); if (checkable) selection?.onToggle(node); else if (expandable) toggle(); }
-    else if (event.key === "ArrowRight" && expandable && !expanded) { event.preventDefault(); event.stopPropagation(); toggle(); }
-    else if (event.key === "ArrowLeft" && expandable && expanded) { event.preventDefault(); event.stopPropagation(); toggle(); }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      toggle();
+    } else if (event.key === " " && !event.shiftKey) {
+      event.preventDefault();
+      if (checkable) selection?.onToggle(node);
+      else if (expandable) toggle();
+    } else if (event.key === "ArrowRight" && expandable && !expanded) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle();
+    } else if (event.key === "ArrowLeft" && expandable && expanded) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggle();
+    }
   };
 
   const tags = node.tags ?? [];
@@ -139,56 +192,159 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
   const label = markWords ? `${node.name}, ${markWords}` : node.name;
   const arrowName = expanded ? "interface/down-chevron" : "interface/right-chevron";
   const arrowAlt = formatMessage(expanded ? "Common.Undisclosed" : "Common.Disclosed");
-  const tagClass = (tag: string) => cx("tag", "resourceTreeNode-tag", tag.startsWith("Container:") && "tag--container", tag.startsWith("Package:") && "tag--package");
+  const tagClass = (tag: string) =>
+    cx(
+      "tag",
+      "resourceTreeNode-tag",
+      tag.startsWith("Container:") && "tag--container",
+      tag.startsWith("Package:") && "tag--package"
+    );
 
   const children = expanded ? (
     nodeError ? (
-      <div className="dremio-message dremio-message--error resourceTreeNode-error" role="alert" style={{ marginLeft: 12 + level * 12 }}>
+      <div
+        className="dremio-message dremio-message--error resourceTreeNode-error"
+        role="alert"
+        style={{ marginLeft: 12 + level * 12 }}
+      >
         {`Couldn't list ${String(node.meta?.path ?? node.name) || node.name}: ${loading?.error}`}
-        {onRetryLoad && <button type="button" className="dremio-link-button" onClick={() => onRetryLoad(node)}>{formatMessage("Common.Retry")}</button>}
+        {onRetryLoad && (
+          <button type="button" className="dremio-link-button" onClick={() => onRetryLoad(node)}>
+            {formatMessage("Common.Retry")}
+          </button>
+        )}
       </div>
     ) : (
       <>
-        {(node.resources ?? []).map((resource, index, all) => <TreeNode key={resource.id} {...props} node={resource} level={level + 1} setSize={all.length} posInSet={index + 1} />)}
+        {(node.resources ?? []).map((resource, index, all) => (
+          <TreeNode
+            key={resource.id}
+            {...props}
+            node={resource}
+            level={level + 1}
+            setSize={all.length}
+            posInSet={index + 1}
+          />
+        ))}
         {node.resources && node.resources.length === 0 && !loading?.isInProgress && (
-          <div className="treeNode treeNode--isLeafNode treeNode--empty" role="none"><span className="resourceTreeNode-empty">{`No objects under ${String(node.meta?.path ?? "") || node.name}`}</span></div>
+          <div className="treeNode treeNode--isLeafNode treeNode--empty" role="none">
+            <span className="resourceTreeNode-empty">{`No objects under ${String(node.meta?.path ?? "") || node.name}`}</span>
+          </div>
         )}
-        {pageItems?.[node.id]?.hasMore && <LoadMoreRow level={level + 2} loading={pageItems[node.id].loadingMore} onLoad={() => onLoadMore?.(node)} />}
+        {pageItems?.[node.id]?.hasMore && (
+          <LoadMoreRow level={level + 2} loading={pageItems[node.id].loadingMore} onLoad={() => onLoadMore?.(node)} />
+        )}
       </>
     )
   ) : null;
 
   return (
     <>
-      <div role="none" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-        className={cx("treeNode", isDataset && "treeNode--hasResources", isBaseNode && "treeNode--isBaseNode", !isBaseNode && "treeNode--isLeafNode")}>
-        <div role="treeitem" data-node-id={nodeId} data-name={node.name} data-qa={node.name} aria-label={label} aria-level={level + 1} aria-setsize={setSize} aria-posinset={posInSet}
-          aria-expanded={expandable ? expanded : undefined} aria-selected={selectedNodeId === nodeId} aria-checked={checkState} aria-busy={loading?.isInProgress ? true : undefined}
-          tabIndex={focusId === nodeId ? 0 : -1} onFocus={(event) => { if (event.target === event.currentTarget) onFocusNode?.(nodeId); }} onKeyDown={onKeyDown}
-          className={cx("resourceTreeNodeWrap", selectedNodeId === nodeId && "active-node", checkState === "true" && "is-checked")}>
+      <div
+        role="none"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={cx(
+          "treeNode",
+          isDataset && "treeNode--hasResources",
+          isBaseNode && "treeNode--isBaseNode",
+          !isBaseNode && "treeNode--isLeafNode"
+        )}
+      >
+        <div
+          role="treeitem"
+          data-node-id={nodeId}
+          data-name={node.name}
+          data-qa={node.name}
+          aria-label={label}
+          aria-level={level + 1}
+          aria-setsize={setSize}
+          aria-posinset={posInSet}
+          aria-expanded={expandable ? expanded : undefined}
+          aria-selected={selectedNodeId === nodeId}
+          aria-checked={checkState}
+          aria-busy={loading?.isInProgress ? true : undefined}
+          tabIndex={focusId === nodeId ? 0 : -1}
+          onFocus={(event) => {
+            if (event.target === event.currentTarget) onFocusNode?.(nodeId);
+          }}
+          onKeyDown={onKeyDown}
+          className={cx(
+            "resourceTreeNodeWrap",
+            selectedNodeId === nodeId && "active-node",
+            checkState === "true" && "is-checked"
+          )}
+        >
           {nodeIsInProgress && <Spinner style={{ position: "relative", width: 12, height: 12 }} />}
           {expandable && !nodeIsInProgress && (
-            <IconButton aria-label="Expand Node" tabIndex={-1} onClick={(event) => { event.preventDefault(); toggle(); }} className="TreeNode TreeNode__arrowIcon">
+            <IconButton
+              aria-label="Expand Node"
+              tabIndex={-1}
+              onClick={(event) => {
+                event.preventDefault();
+                toggle();
+              }}
+              className="TreeNode TreeNode__arrowIcon"
+            >
               <Icon name={arrowName} alt={arrowAlt} size={24} />
             </IconButton>
           )}
           {!expandable && !nodeIsInProgress && <span className="TreeNode__arrowSpacer" />}
           {selection && checkable && (
-            <input type="checkbox" className="resourceTreeNode__check" tabIndex={-1} aria-label={`Select ${node.name}`} checked={checkState === "true"} ref={(element) => { if (element) element.indeterminate = checkState === "mixed"; }}
-              onClick={(event) => event.stopPropagation()} onChange={() => selection.onToggle(node)} />
+            <input
+              type="checkbox"
+              className="resourceTreeNode__check"
+              tabIndex={-1}
+              aria-label={`Select ${node.name}`}
+              checked={checkState === "true"}
+              ref={(element) => {
+                if (element) element.indeterminate = checkState === "mixed";
+              }}
+              onClick={(event) => event.stopPropagation()}
+              onChange={() => selection.onToggle(node)}
+            />
           )}
           <div className="resourceTreeNode node" onClick={toggle}>
             <div className="resourceTreeNode-nameWrapper">
-              <PureEntityIcon entityType={node.type} sourceStatus={node.state?.status} locked={node.meta?.manifestStatus === "credential_missing"} style={{ width: 24, height: 24 }} />
-              <span className="EllipsedText node-text ml-05" title={String(node.meta?.path || node.name)}>{node.name}</span>
+              <PureEntityIcon
+                entityType={node.type}
+                sourceStatus={node.state?.status}
+                locked={node.meta?.manifestStatus === "credential_missing"}
+                style={{ width: 24, height: 24 }}
+              />
+              <span className="EllipsedText node-text ml-05" title={String(node.meta?.path || node.name)}>
+                {node.name}
+              </span>
             </div>
-            {tags.slice(0, 2).map((tag) => <Tag key={tag} text={tag} className={tagClass(tag)} readonly />)}
-            {tags.length > 2 && <Tag text={`+${tags.length - 2}`} title={tags.slice(2).join(", ")} className="tag resourceTreeNode-tag tag--package" readonly />}
+            {tags.slice(0, 2).map((tag) => (
+              <Tag key={tag} text={tag} className={tagClass(tag)} readonly />
+            ))}
+            {tags.length > 2 && (
+              <Tag
+                text={`+${tags.length - 2}`}
+                title={tags.slice(2).join(", ")}
+                className="tag resourceTreeNode-tag tag--package"
+                readonly
+              />
+            )}
             {renderExtra?.(node)}
           </div>
-          <div className={cx("resourceTreeNode__iconBlock", hovered && shouldAllowAdd && "resourceTreeNode__iconBlock--visible")}>
+          <div
+            className={cx(
+              "resourceTreeNode__iconBlock",
+              hovered && shouldAllowAdd && "resourceTreeNode__iconBlock--visible"
+            )}
+          >
             {openDatasetDetails && (
-              <IconButton tooltip={formatMessage("Open.Details")} tabIndex={-1} onClick={(event) => { event.stopPropagation(); openDatasetDetails(node); }} className="resourceTreeNode__add">
+              <IconButton
+                tooltip={formatMessage("Open.Details")}
+                tabIndex={-1}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openDatasetDetails(node);
+                }}
+                className="resourceTreeNode__add"
+              >
                 <Icon name="interface/meta" size={24} />
               </IconButton>
             )}

@@ -1,8 +1,8 @@
 // Forked from shadcn-ui/ui @ ba1503c64472b82256d9de95e2e62c5901a38e8b.
 // apps/v4/registry/bases/radix/ui/empty.tsx; MIT, see LICENSE.md and UPSTREAM.json.
-import type * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
+import type * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 
 /** Render shadcn's empty-state composition; inputs are div props and content slots.
  * Output: bounded empty surface. Side effects: none; use Alert for errors/loading.
@@ -17,7 +17,7 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
       )}
       {...props}
     />
-  )
+  );
 }
 
 /** Group a donor empty-state heading and explanation; accepts div props with no side effects.
@@ -25,15 +25,8 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
  */
 function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="empty-header"
-      className={cn(
-        "flex max-w-sm flex-col items-center gap-2",
-        className
-      )}
-      {...props}
-    />
-  )
+    <div data-slot="empty-header" className={cn("flex max-w-sm flex-col items-center gap-2", className)} {...props} />
+  );
 }
 
 const emptyMediaVariants = cva(
@@ -49,7 +42,7 @@ const emptyMediaVariants = cva(
       variant: "default",
     },
   }
-)
+);
 
 /** Render the donor empty-state media slot; inputs are div props and optional icon variant.
  * Side effects: none. Decorative icons should be aria-hidden at their call site.
@@ -66,20 +59,14 @@ function EmptyMedia({
       className={cn(emptyMediaVariants({ variant, className }))}
       {...props}
     />
-  )
+  );
 }
 
 /** Render a donor empty-state title; accepts div props with no side effects.
  * Use aria-labelledby on the containing region when the title identifies it.
  */
 function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty-title"
-      className={cn("text-base font-semibold", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="empty-title" className={cn("text-base font-semibold", className)} {...props} />;
 }
 
 /** Explain an empty result using the donor description slot and caller text.
@@ -95,7 +82,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
       )}
       {...props}
     />
-  )
+  );
 }
 
 /** Render shadcn's bounded recovery-action slot; accepts div props and supplied actions.
@@ -105,20 +92,10 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-content"
-      className={cn(
-        "flex w-full max-w-sm min-w-0 flex-col items-center text-balance",
-        className
-      )}
+      className={cn("flex w-full max-w-sm min-w-0 flex-col items-center text-balance", className)}
       {...props}
     />
-  )
+  );
 }
 
-export {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyDescription,
-  EmptyContent,
-  EmptyMedia,
-}
+export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia };

@@ -19,15 +19,21 @@ export function NewRunDialog() {
       setSelectedId(prefill?.stagedId ?? "");
       setError(null);
       setLoading(true);
-      listFiles({ status: "staged" }).then((rows) => {
-        if (!cancelled) setFiles(rows);
-      }).catch((reason) => {
-        if (!cancelled) setError(`Staged sources could not be listed: ${String((reason as Error)?.message ?? reason)}`);
-      }).finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      listFiles({ status: "staged" })
+        .then((rows) => {
+          if (!cancelled) setFiles(rows);
+        })
+        .catch((reason) => {
+          if (!cancelled)
+            setError(`Staged sources could not be listed: ${String((reason as Error)?.message ?? reason)}`);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [open, prefill]);
   const staged = files.find((file) => file.id === selectedId);
   return (
@@ -35,9 +41,18 @@ export function NewRunDialog() {
       <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-[95vw]">
         <DialogHeader>
           <DialogTitle>New context import</DialogTitle>
-          <DialogDescription>Use the engine intake flow. Context ingestion does not promote evidence or create custody.</DialogDescription>
+          <DialogDescription>
+            Use the engine intake flow. Context ingestion does not promote evidence or create custody.
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm">Choose files on the <a className="underline" href="/sources">Sources screen</a>, mark them, then process the package. {staged ? `Staged file ${staged.name} is already in the workbench inventory.` : ""}</p>
+        <p className="text-sm">
+          Choose files on the{" "}
+          <a className="underline" href="/sources">
+            Sources screen
+          </a>
+          , mark them, then process the package.{" "}
+          {staged ? `Staged file ${staged.name} is already in the workbench inventory.` : ""}
+        </p>
         {error && <p role="alert">{error}</p>}
         {loading && <p role="status">Loading staged sources…</p>}
       </DialogContent>

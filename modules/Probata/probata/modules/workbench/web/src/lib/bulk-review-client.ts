@@ -2,28 +2,58 @@
 import type { MatterMode } from "@/lib/shared/types";
 
 export const reviewMarks = ["hindsight", "known_original", "evidence_candidate", "send_to_surreal"] as const;
-export type ReviewMark = typeof reviewMarks[number];
+export type ReviewMark = (typeof reviewMarks)[number];
 export type Choice = "leave" | "set" | "clear";
 export type Change = { action: "leave" | "clear" } | { action: "set"; value: unknown };
 export type ScalarType = "text" | "number" | "boolean" | "null";
 export type FieldEdit = Pick<ReviewCommand, "kind" | "field" | "change" | "note">;
 export type SourcePin = { source_version_ref: string; source_ref: string; scope: "source"; locator: "$" };
-export type SelectionQuery = { source_versions?: string[]; declared_format?: string; name_contains?: string; marked?: ReviewMark };
-export type SelectionRequest = { selection_id: string; anchor_version: string; query: SelectionQuery; excluded_versions: string[] };
+export type SelectionQuery = {
+  source_versions?: string[];
+  declared_format?: string;
+  name_contains?: string;
+  marked?: ReviewMark;
+};
+export type SelectionRequest = {
+  selection_id: string;
+  anchor_version: string;
+  query: SelectionQuery;
+  excluded_versions: string[];
+};
 export type SavedSelection = {
-  selection_id: string; anchor_version: string; request: SelectionRequest;
-  members: SourcePin[]; matched_count: number; revision: string; receipt_ref: string;
+  selection_id: string;
+  anchor_version: string;
+  request: SelectionRequest;
+  members: SourcePin[];
+  matched_count: number;
+  revision: string;
+  receipt_ref: string;
 };
 export type ReviewState = {
   subject: SourcePin;
-  fields: Record<string, { value?: unknown; cleared?: boolean; note?: string | null; revision: string; receipt_ref: string }>;
-  evidence_candidate_eligible: boolean; evidence_candidate_reason: string;
+  fields: Record<
+    string,
+    { value?: unknown; cleared?: boolean; note?: string | null; revision: string; receipt_ref: string }
+  >;
+  evidence_candidate_eligible: boolean;
+  evidence_candidate_reason: string;
 };
 export type ReviewCommand = {
-  command_id: string; subject: SourcePin; expected_revision: string; kind: "mark" | "metadata";
-  field: string; change: Change; note: Change;
+  command_id: string;
+  subject: SourcePin;
+  expected_revision: string;
+  kind: "mark" | "metadata";
+  field: string;
+  change: Change;
+  note: Change;
 };
-export type CommandOutcome = { command_id: string; status: "applied" | "unchanged" | "rejected" | "unknown"; revision?: string; receipt_ref?: string; detail?: string };
+export type CommandOutcome = {
+  command_id: string;
+  status: "applied" | "unchanged" | "rejected" | "unknown";
+  revision?: string;
+  receipt_ref?: string;
+  detail?: string;
+};
 export type ReviewApi = {
   state: (version: string) => Promise<ReviewState>;
   apply: (command: ReviewCommand) => Promise<CommandOutcome>;
@@ -31,7 +61,8 @@ export type ReviewApi = {
 
 async function request<T>(path: string, mode: MatterMode, body?: unknown): Promise<T> {
   const response = await fetch(`${import.meta.env.VITE_API_URL || ""}/api/proffer/bulk-review${path}?mode=${mode}`, {
-    method: body === undefined ? "GET" : "POST", cache: "no-store",
+    method: body === undefined ? "GET" : "POST",
+    cache: "no-store",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -47,7 +78,10 @@ async function request<T>(path: string, mode: MatterMode, body?: unknown): Promi
  * Use for review state and commands, never extraction or Surreal transfer.
  */
 export function bulkReviewApi(mode: MatterMode): ReviewApi {
-  return { state: (id) => request(`/sources/${encodeURIComponent(id)}`, mode), apply: (command) => request("/commands", mode, command) };
+  return {
+    state: (id) => request(`/sources/${encodeURIComponent(id)}`, mode),
+    apply: (command) => request("/commands", mode, command),
+  };
 }
 
 /** Save a complete supported query snapshot, including exclusions, through the native ledger.
@@ -69,7 +103,12 @@ export function reopenReviewSelection(anchor: string, id: string, mode: MatterMo
  * Inputs: exact membership, states, choices and UUID factory. Output: commands plus item refusals.
  * Effects: none. AI candidate refusals never block other marks or eligible members.
  */
-export function planReviewMarks(selection: SavedSelection, states: ReviewState[], choices: Record<ReviewMark, Choice>, id = () => crypto.randomUUID()): { commands: ReviewCommand[]; refused: string[] } {
+export function planReviewMarks(
+  selection: SavedSelection,
+  states: ReviewState[],
+  choices: Record<ReviewMark, Choice>,
+  id = () => crypto.randomUUID()
+): { commands: ReviewCommand[]; refused: string[] } {
   const byVersion = new Map(states.map((state) => [state.subject.source_version_ref, state]));
   const commands: ReviewCommand[] = [];
   const refused: string[] = [];
@@ -86,8 +125,15 @@ export function planReviewMarks(selection: SavedSelection, states: ReviewState[]
         refused.push(`${pin.source_ref}: ${state.evidence_candidate_reason}`);
         continue;
       }
-      commands.push({ command_id: id(), subject: pin, expected_revision: state.fields[`mark:${mark}`]?.revision ?? "",
-        kind: "mark", field: mark, change: choice === "set" ? { action: "set", value: true } : { action: "clear" }, note: { action: "leave" } });
+      commands.push({
+        command_id: id(),
+        subject: pin,
+        expected_revision: state.fields[`mark:${mark}`]?.revision ?? "",
+        kind: "mark",
+        field: mark,
+        change: choice === "set" ? { action: "set", value: true } : { action: "clear" },
+        note: { action: "leave" },
+      });
     }
   }
   return { commands, refused };
@@ -115,22 +161,48 @@ export function parseReviewScalar(type: ScalarType, text: string): string | numb
  * Output: independent commands and unavailable-item refusals. Effects: none.
  * Mark values remain owned by planReviewMarks; notes can annotate any existing mark.
  */
-export function planReviewField(selection: SavedSelection, states: ReviewState[], edit: FieldEdit, id = () => crypto.randomUUID()): { commands: ReviewCommand[]; refused: string[] } {
-  if (!/^[a-z][a-z0-9_.-]{0,99}$/.test(edit.field)) throw new Error("Use a field name starting with a lowercase letter, followed by lowercase letters, numbers, dots, underscores or hyphens (up to 100 characters).");
-  if (edit.kind === "mark" && (!reviewMarks.includes(edit.field as ReviewMark) || edit.change.action !== "leave")) throw new Error("Use the independent mark controls to change a mark.");
-  if (edit.change.action === "set" && (typeof edit.change.value === "object" && edit.change.value !== null || typeof edit.change.value === "number" && !Number.isFinite(edit.change.value) || !["string", "number", "boolean", "object"].includes(typeof edit.change.value))) throw new Error("Metadata must be text, a finite number, a boolean or null.");
-  if (edit.note.action === "set" && (typeof edit.note.value !== "string" || edit.note.value.length > 4000)) throw new Error("Notes must be text of at most 4000 characters.");
+export function planReviewField(
+  selection: SavedSelection,
+  states: ReviewState[],
+  edit: FieldEdit,
+  id = () => crypto.randomUUID()
+): { commands: ReviewCommand[]; refused: string[] } {
+  if (!/^[a-z][a-z0-9_.-]{0,99}$/.test(edit.field))
+    throw new Error(
+      "Use a field name starting with a lowercase letter, followed by lowercase letters, numbers, dots, underscores or hyphens (up to 100 characters)."
+    );
+  if (edit.kind === "mark" && (!reviewMarks.includes(edit.field as ReviewMark) || edit.change.action !== "leave"))
+    throw new Error("Use the independent mark controls to change a mark.");
+  if (
+    edit.change.action === "set" &&
+    ((typeof edit.change.value === "object" && edit.change.value !== null) ||
+      (typeof edit.change.value === "number" && !Number.isFinite(edit.change.value)) ||
+      !["string", "number", "boolean", "object"].includes(typeof edit.change.value))
+  )
+    throw new Error("Metadata must be text, a finite number, a boolean or null.");
+  if (edit.note.action === "set" && (typeof edit.note.value !== "string" || edit.note.value.length > 4000))
+    throw new Error("Notes must be text of at most 4000 characters.");
   if (edit.change.action === "leave" && edit.note.action === "leave") return { commands: [], refused: [] };
   const byVersion = new Map(states.map((state) => [state.subject.source_version_ref, state]));
   const commands: ReviewCommand[] = [];
   const refused: string[] = [];
   for (const pin of selection.members) {
     const state = byVersion.get(pin.source_version_ref);
-    if (!state || state.subject.source_ref !== pin.source_ref || state.subject.scope !== pin.scope || state.subject.locator !== pin.locator) {
+    if (
+      !state ||
+      state.subject.source_ref !== pin.source_ref ||
+      state.subject.scope !== pin.scope ||
+      state.subject.locator !== pin.locator
+    ) {
       refused.push(`${pin.source_ref}: current review state unavailable`);
       continue;
     }
-    commands.push({ ...structuredClone(edit), command_id: id(), subject: { ...pin }, expected_revision: state.fields[`${edit.kind}:${edit.field}`]?.revision ?? "" });
+    commands.push({
+      ...structuredClone(edit),
+      command_id: id(),
+      subject: { ...pin },
+      expected_revision: state.fields[`${edit.kind}:${edit.field}`]?.revision ?? "",
+    });
   }
   return { commands, refused };
 }
@@ -140,18 +212,33 @@ export function planReviewField(selection: SavedSelection, states: ReviewState[]
  * Effects: one explicit review request at a time; applied and rejected results are not retried.
  * This bounded browser interaction is not a durable processing workflow.
  */
-export async function submitReviewCommands(commands: ReviewCommand[], api: ReviewApi, prior: CommandOutcome[] = []): Promise<CommandOutcome[]> {
+export async function submitReviewCommands(
+  commands: ReviewCommand[],
+  api: ReviewApi,
+  prior: CommandOutcome[] = []
+): Promise<CommandOutcome[]> {
   const outcomes: CommandOutcome[] = [];
   for (const command of commands) {
     const earlier = prior.find((item) => item.command_id === command.command_id);
-    if (earlier && earlier.status !== "unknown") { outcomes.push(earlier); continue; }
+    if (earlier && earlier.status !== "unknown") {
+      outcomes.push(earlier);
+      continue;
+    }
     try {
       const result = await api.apply(command);
-      if (result.command_id !== command.command_id || !["applied", "unchanged", "rejected", "unknown"].includes(result.status)
-        || (result.status === "applied" && (!result.revision || !result.receipt_ref))) throw new Error("Uncorrelated review receipt");
+      if (
+        result.command_id !== command.command_id ||
+        !["applied", "unchanged", "rejected", "unknown"].includes(result.status) ||
+        (result.status === "applied" && (!result.revision || !result.receipt_ref))
+      )
+        throw new Error("Uncorrelated review receipt");
       outcomes.push(result);
     } catch {
-      outcomes.push({ command_id: command.command_id, status: "unknown", detail: "Outcome unknown. Retry the unchanged command to reconcile." });
+      outcomes.push({
+        command_id: command.command_id,
+        status: "unknown",
+        detail: "Outcome unknown. Retry the unchanged command to reconcile.",
+      });
     }
   }
   return outcomes;

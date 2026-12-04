@@ -59,7 +59,7 @@ export function moveStep(steps: readonly RepairDraftStep[], index: number, delta
 export function updateStepParams(
   steps: readonly RepairDraftStep[],
   index: number,
-  params: Record<string, ProfferRepairParamValue>,
+  params: Record<string, ProfferRepairParamValue>
 ): RepairDraftStep[] {
   return steps.map((step, position) => (position === index ? { ...step, params } : step));
 }
@@ -72,7 +72,9 @@ export function stepId(index: number) {
 /** A plan id the engine accepts (8-96 URL-safe characters), new for every draft. */
 export function newPlanId(previewHandle: string, now = Date.now(), random = Math.random()) {
   const anchor = previewHandle.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 12) || "run";
-  const salt = Math.floor(random * 36 ** 4).toString(36).padStart(4, "0");
+  const salt = Math.floor(random * 36 ** 4)
+    .toString(36)
+    .padStart(4, "0");
   return `rp-${anchor}-${now.toString(36)}${salt}`;
 }
 
@@ -104,7 +106,11 @@ export function planKey(plan: ProfferRepairPlan) {
     plan.source_ref,
     plan.preview_handle,
     plan.matter_mode,
-    plan.steps.map((step) => [step.step_id, step.activity, Object.entries(step.params).sort(([a], [b]) => a.localeCompare(b))]),
+    plan.steps.map((step) => [
+      step.step_id,
+      step.activity,
+      Object.entries(step.params).sort(([a], [b]) => a.localeCompare(b)),
+    ]),
   ]);
 }
 
@@ -144,7 +150,7 @@ export function paramFields(schema: ProfferRepairParamsSchema | null | undefined
 export function setParam(
   params: Record<string, ProfferRepairParamValue>,
   name: string,
-  value: ProfferRepairParamValue | undefined,
+  value: ProfferRepairParamValue | undefined
 ): Record<string, ProfferRepairParamValue> {
   const next = { ...params };
   if (value === undefined) delete next[name];

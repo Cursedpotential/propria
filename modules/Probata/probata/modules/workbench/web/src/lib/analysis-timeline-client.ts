@@ -4,19 +4,29 @@
 import type { TimelinePage } from "./analysis-timeline";
 
 export class TimelineReadError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
 }
 
 async function readTimeline(path: string, query: URLSearchParams, signal?: AbortSignal) {
   const response = await fetch(`${path}?${query}`, { credentials: "same-origin", signal });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new TimelineReadError(typeof data?.detail === "string" ? data.detail : `Timeline read failed (${response.status})`, response.status);
+  if (!response.ok)
+    throw new TimelineReadError(
+      typeof data?.detail === "string" ? data.detail : `Timeline read failed (${response.status})`,
+      response.status
+    );
   return data;
 }
 
 export async function readTimelinePage(query: URLSearchParams, signal?: AbortSignal): Promise<TimelinePage> {
   const data = await readTimeline("/api/timeline", query, signal);
-  if (data?.contract !== "workbench-analysis-timeline/v1" || !Array.isArray(data.items)) throw new TimelineReadError("Timeline response does not match workbench-analysis-timeline/v1", 502);
+  if (data?.contract !== "workbench-analysis-timeline/v1" || !Array.isArray(data.items))
+    throw new TimelineReadError("Timeline response does not match workbench-analysis-timeline/v1", 502);
   return data as TimelinePage;
 }
 
@@ -44,8 +54,10 @@ interface AnalysisMessagesPage {
 export async function readAnalysisMessagesPage(offset: number, signal?: AbortSignal): Promise<AnalysisMessagesPage> {
   const query = new URLSearchParams({ limit: "50", offset: String(offset) });
   const data = await readTimeline("/api/timeline/messages", query, signal);
-  if (!Array.isArray(data?.items) ||
-      (data.next_offset !== null && (!Number.isSafeInteger(data.next_offset) || data.next_offset <= offset))) {
+  if (
+    !Array.isArray(data?.items) ||
+    (data.next_offset !== null && (!Number.isSafeInteger(data.next_offset) || data.next_offset <= offset))
+  ) {
     throw new TimelineReadError("Analysis messages response has an invalid page", 502);
   }
   return data as AnalysisMessagesPage;

@@ -9,18 +9,14 @@ import { cn } from "@/lib/utils";
  * Output: popover context. Side effects: library-managed visibility/focus.
  * Use for brief source support; use the existing Sheet for long technical details.
  */
-function Popover({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
 /** Render the donor trigger; inputs follow Radix Trigger, output is a button/asChild.
  * Side effects: opens the popover. Use with a labelled native control.
  */
-function PopoverTrigger({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
@@ -44,7 +40,7 @@ function PopoverContent({
         className={cn(
           "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 w-72 rounded-pw-control border bg-pw-surface-raised p-4 text-pw-text-primary shadow-md outline-hidden data-[state=closed]:animate-out data-[state=open]:animate-in",
           "max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto break-words motion-reduce:animate-none",
-          className,
+          className
         )}
         data-slot="popover-content"
         sideOffset={sideOffset}
@@ -62,9 +58,7 @@ function PopoverContent({
 /** Anchor a donor popover to a caller element; takes Anchor props with no I/O.
  * Use when the anchor and opening control differ.
  */
-function PopoverAnchor({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
+function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
 }
 

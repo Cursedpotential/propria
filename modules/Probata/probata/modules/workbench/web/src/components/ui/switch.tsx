@@ -1,5 +1,5 @@
 // Byline: Claude Code · Sonnet (agent) · 2026-07-20
-"use client"
+"use client";
 
 /**
  * Hand-rolled on/off switch — deliberately NOT built on a `radix-ui` Switch
@@ -11,9 +11,9 @@
  * `<button role="switch">` needs no new import to resolve, which matters
  * more here than matching the primitive-wrapper pattern exactly.
  */
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 interface SwitchProps extends Omit<React.ComponentProps<"button">, "onChange"> {
   checked: boolean;
@@ -47,7 +47,7 @@ function Switch({ checked, onCheckedChange, className, disabled, ...props }: Swi
         )}
       />
     </button>
-  )
+  );
 }
 
-export { Switch }
+export { Switch };

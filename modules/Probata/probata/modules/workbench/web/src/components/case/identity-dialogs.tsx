@@ -12,7 +12,14 @@ import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,9 +40,40 @@ import {
 } from "@/lib/case-identity-client";
 import type { MatterMode } from "@/lib/shared/types";
 
-const IDENTIFIER_KINDS = ["phone", "name", "email", "account", "handle", "nickname", "legal", "maiden", "misspelling", "other"];
-const ROLE_OPTIONS = ["user", "co_parent", "partner", "child", "witness", "evaluator", "attorney", "third_party", "neutral", "unknown"];
-const CONNECTION_OPTIONS = ["plaintiff", "defendant", "petitioner", "respondent", "child", "mutual", "third_party", "unknown"];
+const IDENTIFIER_KINDS = [
+  "phone",
+  "name",
+  "email",
+  "account",
+  "handle",
+  "nickname",
+  "legal",
+  "maiden",
+  "misspelling",
+  "other",
+];
+const ROLE_OPTIONS = [
+  "user",
+  "co_parent",
+  "partner",
+  "child",
+  "witness",
+  "evaluator",
+  "attorney",
+  "third_party",
+  "neutral",
+  "unknown",
+];
+const CONNECTION_OPTIONS = [
+  "plaintiff",
+  "defendant",
+  "petitioner",
+  "respondent",
+  "child",
+  "mutual",
+  "third_party",
+  "unknown",
+];
 
 const selectClass =
   "h-9 w-full rounded-pw-control border border-pw-border-control bg-pw-canvas px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pw-accent";
@@ -50,7 +88,19 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
-function Select({ value, onChange, options, allowEmpty, name }: { value: string; onChange: (v: string) => void; options: string[]; allowEmpty?: boolean; name?: string }) {
+function Select({
+  value,
+  onChange,
+  options,
+  allowEmpty,
+  name,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+  allowEmpty?: boolean;
+  name?: string;
+}) {
   const all = options.includes(value) || value === "" ? options : [value, ...options];
   return (
     <select className={selectClass} name={name} value={value} onChange={(event) => onChange(event.target.value)}>
@@ -71,7 +121,9 @@ function useCaseSave<T>(save: (body: T, key: string, mode: MatterMode) => Promis
   return useMutation({
     mutationFn: (body: T) => save(body, key, mode),
     onSuccess: async (receipt) => {
-      toast.success(receipt.replayed ? "Already saved (same click)" : "Saved", { description: `logged in registry.identity_change · ${receipt.kind} ${receipt.ref}` });
+      toast.success(receipt.replayed ? "Already saved (same click)" : "Saved", {
+        description: `logged in registry.identity_change · ${receipt.kind} ${receipt.ref}`,
+      });
       await queryClient.invalidateQueries({ queryKey: ["case-identity"] });
       await queryClient.invalidateQueries({ queryKey: ["identifier-impact"] });
       await queryClient.invalidateQueries({ queryKey: ["m-messages"] });
@@ -82,7 +134,17 @@ function useCaseSave<T>(save: (body: T, key: string, mode: MatterMode) => Promis
   });
 }
 
-function Footer({ pending, disabled, onCancel, label }: { pending: boolean; disabled: boolean; onCancel: () => void; label: string }) {
+function Footer({
+  pending,
+  disabled,
+  onCancel,
+  label,
+}: {
+  pending: boolean;
+  disabled: boolean;
+  onCancel: () => void;
+  label: string;
+}) {
   return (
     <DialogFooter>
       <Button variant="outline" onClick={onCancel} disabled={pending}>
@@ -98,7 +160,13 @@ function Footer({ pending, disabled, onCancel, label }: { pending: boolean; disa
 // ---- identifier -------------------------------------------------------------
 
 export type IdentifierDialogTarget =
-  | { mode: "edit"; person: CasePerson; people: CasePerson[]; identifier: CaseIdentifier; status?: "confirmed" | "candidate" | "retired" }
+  | {
+      mode: "edit";
+      person: CasePerson;
+      people: CasePerson[];
+      identifier: CaseIdentifier;
+      status?: "confirmed" | "candidate" | "retired";
+    }
   | { mode: "add"; person: CasePerson | null; people: CasePerson[]; raw?: string; kind?: string; basis?: string };
 
 /** Open the existing audited identifier editor with visible global scope.
@@ -122,18 +190,26 @@ export function IdentifierDialog({ target, onClose }: { target: IdentifierDialog
 function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; onClose: () => void }) {
   const existing = target.mode === "edit" ? target.identifier : null;
   const mode = "LIVE";
-  const impact = useQuery({ queryKey: ["identifier-impact", existing?.id, mode], queryFn: () => getIdentifierImpact(existing!.id, mode), enabled: Boolean(existing), retry: false });
+  const impact = useQuery({
+    queryKey: ["identifier-impact", existing?.id, mode],
+    queryFn: () => getIdentifierImpact(existing!.id, mode),
+    enabled: Boolean(existing),
+    retry: false,
+  });
   const [personId, setPersonId] = useState(target.mode === "edit" ? target.person.id : (target.person?.id ?? ""));
   const [raw, setRaw] = useState(existing?.raw_value ?? (target.mode === "add" ? (target.raw ?? "") : ""));
   const [kind, setKind] = useState(existing?.kind ?? (target.mode === "add" ? (target.kind ?? "phone") : "phone"));
-  const [status, setStatus] = useState<string>(target.mode === "edit" ? (target.status ?? existing!.status) : "candidate");
+  const [status, setStatus] = useState<string>(
+    target.mode === "edit" ? (target.status ?? existing!.status) : "candidate"
+  );
   const [period, setPeriod] = useState(existing?.period ?? "");
   const [basis, setBasis] = useState(existing?.basis ?? (target.mode === "add" ? (target.basis ?? "") : ""));
   const [reason, setReason] = useState("");
   const add = useCaseSave(addIdentifier, onClose);
   const edit = useCaseSave(
-    (fields: Record<string, string | null>, key: string, mode: MatterMode) => editIdentifier(existing!.id, { fields, change_reason: reason }, key, mode),
-    onClose,
+    (fields: Record<string, string | null>, key: string, mode: MatterMode) =>
+      editIdentifier(existing!.id, { fields, change_reason: reason }, key, mode),
+    onClose
   );
   const editing = target.mode === "edit";
   const changed = useMemo(() => {
@@ -149,7 +225,10 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
   }, [existing, personId, raw, kind, status, period, basis]);
   const pending = add.isPending || edit.isPending;
   const ready =
-    personId !== "" && raw !== "" && raw.trim() === raw && basis.trim() !== "" &&
+    personId !== "" &&
+    raw !== "" &&
+    raw.trim() === raw &&
+    basis.trim() !== "" &&
     (!editing || (impact.isSuccess && reason.trim() !== "" && Object.keys(changed).length > 0));
 
   return (
@@ -160,7 +239,15 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
         if (editing) {
           edit.mutate(changed);
         } else {
-          add.mutate({ entity_id: personId, raw_value: raw, kind, status, period: period.trim() === "" ? null : period, basis, change_reason: reason });
+          add.mutate({
+            entity_id: personId,
+            raw_value: raw,
+            kind,
+            status,
+            period: period.trim() === "" ? null : period,
+            basis,
+            change_reason: reason,
+          });
         }
       }}
     >
@@ -172,17 +259,47 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
             : "The spelling is kept exactly as typed; every reader matches on its normalized form."}
         </DialogDescription>
       </DialogHeader>
-      {editing ? <section className="rounded-pw-control border p-3 text-xs" aria-label="Identifier correction scope">
-        {impact.isPending ? <p role="status">Reading affected scope…</p> : impact.isError ? <p role="alert">Scope could not be read. Refresh before saving.</p> : impact.data ? <>
-          <p>{impact.data.scope}</p>
-          <p className="mt-2">Imported display impact: {impact.data.imported.available ? `${impact.data.imported.records} records in ${impact.data.imported.conversations} conversations and ${impact.data.imported.source_versions} source versions` : impact.data.imported.reason}.</p>
-          <p className="mt-2">Catalog sender/counterparty counts overlap and must not be added. {impact.data.catalog.available ? `${impact.data.catalog.unique_records} unique provenance record keys; ${impact.data.catalog.overlap} match both filters.` : impact.data.catalog.reason}</p>
-          <p className="mt-2">Saving changes registry resolution and future lookups. Original bytes, normalized participant labels, saved extraction results and approvals retain their versions.</p>
-          <details className="mt-2"><summary>Identifier revision history ({impact.data.history.length} returned)</summary><pre className="mt-2 whitespace-pre-wrap break-all">{JSON.stringify(impact.data.history, null, 2)}</pre></details>
-        </> : null}
-      </section> : null}
+      {editing ? (
+        <section className="rounded-pw-control border p-3 text-xs" aria-label="Identifier correction scope">
+          {impact.isPending ? (
+            <p role="status">Reading affected scope…</p>
+          ) : impact.isError ? (
+            <p role="alert">Scope could not be read. Refresh before saving.</p>
+          ) : impact.data ? (
+            <>
+              <p>{impact.data.scope}</p>
+              <p className="mt-2">
+                Imported display impact:{" "}
+                {impact.data.imported.available
+                  ? `${impact.data.imported.records} records in ${impact.data.imported.conversations} conversations and ${impact.data.imported.source_versions} source versions`
+                  : impact.data.imported.reason}
+                .
+              </p>
+              <p className="mt-2">
+                Catalog sender/counterparty counts overlap and must not be added.{" "}
+                {impact.data.catalog.available
+                  ? `${impact.data.catalog.unique_records} unique provenance record keys; ${impact.data.catalog.overlap} match both filters.`
+                  : impact.data.catalog.reason}
+              </p>
+              <p className="mt-2">
+                Saving changes registry resolution and future lookups. Original bytes, normalized participant labels,
+                saved extraction results and approvals retain their versions.
+              </p>
+              <details className="mt-2">
+                <summary>Identifier revision history ({impact.data.history.length} returned)</summary>
+                <pre className="mt-2 whitespace-pre-wrap break-all">{JSON.stringify(impact.data.history, null, 2)}</pre>
+              </details>
+            </>
+          ) : null}
+        </section>
+      ) : null}
       <Field label="Person">
-        <select className={selectClass} name="entity_id" value={personId} onChange={(event) => setPersonId(event.target.value)}>
+        <select
+          className={selectClass}
+          name="entity_id"
+          value={personId}
+          onChange={(event) => setPersonId(event.target.value)}
+        >
           <option value="">Choose a person</option>
           {target.people.map((person) => (
             <option key={person.id} value={person.id}>
@@ -204,7 +321,12 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
           <Select name="status" value={status} onChange={setStatus} options={["confirmed", "candidate", "retired"]} />
         </Field>
         <Field label="In use (period)">
-          <Input name="period" value={period} onChange={(event) => setPeriod(event.target.value)} placeholder="e.g. 2021-2024" />
+          <Input
+            name="period"
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+            placeholder="e.g. 2021-2024"
+          />
         </Field>
       </div>
       <Field label="Basis — why we believe it">
@@ -220,7 +342,11 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
 
 export function DeleteIdentifierDialog({ identifier, onClose }: { identifier: CaseIdentifier; onClose: () => void }) {
   const [reason, setReason] = useState("");
-  const save = useCaseSave((body: { change_reason: string }, key: string, mode: MatterMode) => deleteIdentifier(identifier.id, body, key, mode), onClose);
+  const save = useCaseSave(
+    (body: { change_reason: string }, key: string, mode: MatterMode) =>
+      deleteIdentifier(identifier.id, body, key, mode),
+    onClose
+  );
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent className="sm:max-w-md">
@@ -234,12 +360,17 @@ export function DeleteIdentifierDialog({ identifier, onClose }: { identifier: Ca
           <DialogHeader>
             <DialogTitle>Delete {identifier.raw_value}</DialogTitle>
             <DialogDescription>
-              The row leaves the registry. The change log keeps what it was, with you, the time and the reason. To keep it but mark it
-              no longer believed, use Retire instead.
+              The row leaves the registry. The change log keeps what it was, with you, the time and the reason. To keep
+              it but mark it no longer believed, use Retire instead.
             </DialogDescription>
           </DialogHeader>
           <Field label="Why">
-            <Input name="change_reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. typed into the wrong person" />
+            <Input
+              name="change_reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="e.g. typed into the wrong person"
+            />
           </Field>
           <Footer pending={save.isPending} disabled={reason.trim() === ""} onCancel={onClose} label="Delete" />
         </form>
@@ -270,8 +401,9 @@ function PersonForm({ person, onClose }: { person: CasePerson | null; onClose: (
   const [isMinor, setIsMinor] = useState(person?.is_minor ?? false);
   const [reason, setReason] = useState("");
   const edit = useCaseSave(
-    (fields: Record<string, string | null>, key: string, mode: MatterMode) => editPerson(person!.id, { fields, change_reason: reason }, key, mode),
-    onClose,
+    (fields: Record<string, string | null>, key: string, mode: MatterMode) =>
+      editPerson(person!.id, { fields, change_reason: reason }, key, mode),
+    onClose
   );
   const add = useCaseSave(
     (_: null, key: string, mode: MatterMode) =>
@@ -286,9 +418,9 @@ function PersonForm({ person, onClose }: { person: CasePerson | null; onClose: (
           change_reason: reason,
         },
         key,
-        mode,
+        mode
       ),
-    onClose,
+    onClose
   );
   const changed = useMemo(() => {
     if (!person) return {};
@@ -337,7 +469,11 @@ function PersonForm({ person, onClose }: { person: CasePerson | null; onClose: (
       </div>
       <div className="grid grid-cols-[1fr_auto] items-end gap-3">
         <Field label="Relationship">
-          <Input value={relationship} onChange={(event) => setRelationship(event.target.value)} placeholder="e.g. mother of the child" />
+          <Input
+            value={relationship}
+            onChange={(event) => setRelationship(event.target.value)}
+            placeholder="e.g. mother of the child"
+          />
         </Field>
         <label className="flex h-9 items-center gap-2 text-sm">
           <input type="checkbox" checked={isMinor} onChange={(event) => setIsMinor(event.target.checked)} /> Minor
@@ -367,7 +503,17 @@ const COURT_FIELDS: { key: keyof CaseCourtCase; label: string; date?: boolean }[
   { key: "filed_on", label: "Filed on", date: true },
 ];
 
-export function HeaderDialog({ mode, matter, courtCase, onClose }: { mode: MatterMode; matter: CaseMatter; courtCase: CaseCourtCase; onClose: () => void }) {
+export function HeaderDialog({
+  mode,
+  matter,
+  courtCase,
+  onClose,
+}: {
+  mode: MatterMode;
+  matter: CaseMatter;
+  courtCase: CaseCourtCase;
+  onClose: () => void;
+}) {
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent className="sm:max-w-xl">
@@ -377,9 +523,19 @@ export function HeaderDialog({ mode, matter, courtCase, onClose }: { mode: Matte
   );
 }
 
-function HeaderForm({ mode, matter, courtCase, onClose }: { mode: MatterMode; matter: CaseMatter; courtCase: CaseCourtCase; onClose: () => void }) {
+function HeaderForm({
+  mode,
+  matter,
+  courtCase,
+  onClose,
+}: {
+  mode: MatterMode;
+  matter: CaseMatter;
+  courtCase: CaseCourtCase;
+  onClose: () => void;
+}) {
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(COURT_FIELDS.map((field) => [field.key, String(courtCase[field.key] ?? "")])),
+    Object.fromEntries(COURT_FIELDS.map((field) => [field.key, String(courtCase[field.key] ?? "")]))
   );
   const [title, setTitle] = useState(matter.title);
   const [reason, setReason] = useState("");
@@ -398,15 +554,41 @@ function HeaderForm({ mode, matter, courtCase, onClose }: { mode: MatterMode; ma
     mutationFn: async () => {
       const receipts: CaseReceipt[] = [];
       if (Object.keys(changed).length) {
-        receipts.push(await editCaseHeader(mode, { target: "court_case", id: courtCase.id, fields: changed, change_reason: reason, expected_updated_at: courtCase.updated_at }, courtKey));
+        receipts.push(
+          await editCaseHeader(
+            mode,
+            {
+              target: "court_case",
+              id: courtCase.id,
+              fields: changed,
+              change_reason: reason,
+              expected_updated_at: courtCase.updated_at,
+            },
+            courtKey
+          )
+        );
       }
       if (title !== matter.title) {
-        receipts.push(await editCaseHeader(mode, { target: "matter", id: matter.id, fields: { title }, change_reason: reason, expected_updated_at: matter.updated_at }, matterKey));
+        receipts.push(
+          await editCaseHeader(
+            mode,
+            {
+              target: "matter",
+              id: matter.id,
+              fields: { title },
+              change_reason: reason,
+              expected_updated_at: matter.updated_at,
+            },
+            matterKey
+          )
+        );
       }
       return receipts;
     },
     onSuccess: async (receipts) => {
-      toast.success(`Saved ${receipts.length} change${receipts.length === 1 ? "" : "s"}; the earlier values are in the change log`);
+      toast.success(
+        `Saved ${receipts.length} change${receipts.length === 1 ? "" : "s"}; the earlier values are in the change log`
+      );
       await queryClient.invalidateQueries({ queryKey: ["case-identity"] });
       onClose();
     },
@@ -424,7 +606,9 @@ function HeaderForm({ mode, matter, courtCase, onClose }: { mode: MatterMode; ma
     >
       <DialogHeader>
         <DialogTitle>Edit the case header</DialogTitle>
-        <DialogDescription>The registry row is updated; its previous values are logged with you and the time.</DialogDescription>
+        <DialogDescription>
+          The registry row is updated; its previous values are logged with you and the time.
+        </DialogDescription>
       </DialogHeader>
       <Field label="Matter">
         <Input value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -433,7 +617,11 @@ function HeaderForm({ mode, matter, courtCase, onClose }: { mode: MatterMode; ma
         {COURT_FIELDS.map((field) => (
           <Field key={field.key} label={field.label}>
             {field.key === "status" ? (
-              <Select value={values.status} onChange={(v) => setValues((prev) => ({ ...prev, status: v }))} options={["pre_filing", "active", "stayed", "closed", "appealed", "archived"]} />
+              <Select
+                value={values.status}
+                onChange={(v) => setValues((prev) => ({ ...prev, status: v }))}
+                options={["pre_filing", "active", "stayed", "closed", "appealed", "archived"]}
+              />
             ) : (
               <Input
                 type={field.date ? "date" : "text"}
@@ -456,7 +644,11 @@ function HeaderForm({ mode, matter, courtCase, onClose }: { mode: MatterMode; ma
 
 export function DismissDialog({ raw, onClose }: { raw: string; onClose: () => void }) {
   const [basis, setBasis] = useState("");
-  const save = useCaseSave((body: { raw_value: string; decision: "dismissed"; basis: string }, key: string, mode: MatterMode) => triageIdentifier(body, key, mode), onClose);
+  const save = useCaseSave(
+    (body: { raw_value: string; decision: "dismissed"; basis: string }, key: string, mode: MatterMode) =>
+      triageIdentifier(body, key, mode),
+    onClose
+  );
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent className="sm:max-w-md">
@@ -469,10 +661,16 @@ export function DismissDialog({ raw, onClose }: { raw: string; onClose: () => vo
         >
           <DialogHeader>
             <DialogTitle>Set aside {raw}</DialogTitle>
-            <DialogDescription>It leaves the unknowns queue. The decision is a row with you and the time; reopening is another row.</DialogDescription>
+            <DialogDescription>
+              It leaves the unknowns queue. The decision is a row with you and the time; reopening is another row.
+            </DialogDescription>
           </DialogHeader>
           <Field label="Why">
-            <Input value={basis} onChange={(event) => setBasis(event.target.value)} placeholder="e.g. carrier short code, not a person" />
+            <Input
+              value={basis}
+              onChange={(event) => setBasis(event.target.value)}
+              placeholder="e.g. carrier short code, not a person"
+            />
           </Field>
           <Footer pending={save.isPending} disabled={basis.trim() === ""} onCancel={onClose} label="Set aside" />
         </form>

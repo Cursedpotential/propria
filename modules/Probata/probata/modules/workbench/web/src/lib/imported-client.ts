@@ -8,7 +8,8 @@ export const IMPORTED_MESSAGE_PAGE_SIZE = 40;
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
-export type SourceStatus = "committed" | "awaiting_review" | "parked" | "failed" | "running" | "not_finished" | "skipped";
+export type SourceStatus =
+  "committed" | "awaiting_review" | "parked" | "failed" | "running" | "not_finished" | "skipped";
 
 export interface ImportedSource {
   id: string;
@@ -34,7 +35,6 @@ export interface ImportedSource {
   /** Failed attempts on files that later published (or are still open); detail only. */
   failed_attempts: number;
 }
-
 
 /** Each entry is an exact recorded source version, not an inferred duplicate. */
 export interface ImportedSourceVersion {
@@ -121,7 +121,10 @@ export interface RecordSource {
 export type NumberRecord =
   | { type: "message"; id: string; at: string | null; source: RecordSource; message: ImportedMessage }
   | {
-      type: "call"; id: string; at: string | null; source: RecordSource;
+      type: "call";
+      id: string;
+      at: string | null;
+      source: RecordSource;
       call: { kind: string; direction: string | null; missed: boolean; duration_s: number | null; with: Participant };
     };
 
@@ -168,11 +171,21 @@ export interface ImportedMessage {
   sender: Participant;
   outgoing: boolean;
   attribution?: {
-    raw_sender: string | null; raw_recipients: string[]; raw_participants: Record<string, unknown>[];
-    direction?: "sent" | "received" | "unknown"; source_owner: string | null;
-    source_owner_basis: string; acquisition_basis: string; authorship_kind: string;
-    basis: string; status: string; scope: string; source_version_id: string | null;
-    generation_id: string | null; record_ordinal?: number | null; preview_handle: string | null;
+    raw_sender: string | null;
+    raw_recipients: string[];
+    raw_participants: Record<string, unknown>[];
+    direction?: "sent" | "received" | "unknown";
+    source_owner: string | null;
+    source_owner_basis: string;
+    acquisition_basis: string;
+    authorship_kind: string;
+    basis: string;
+    status: string;
+    scope: string;
+    source_version_id: string | null;
+    generation_id: string | null;
+    record_ordinal?: number | null;
+    preview_handle: string | null;
   };
   party: "first_party" | "third_party" | null;
   attachments: number;
@@ -203,7 +216,14 @@ export interface ImportedCall {
 export interface CallsPage {
   items: ImportedCall[];
   next_cursor: string | null;
-  summary: { total: number; missed: number; incoming: number; outgoing: number; first_at: string | null; last_at: string | null } | null;
+  summary: {
+    total: number;
+    missed: number;
+    incoming: number;
+    outgoing: number;
+    first_at: string | null;
+    last_at: string | null;
+  } | null;
   read_from: string;
 }
 
@@ -244,7 +264,15 @@ export interface SearchPage {
 
 export interface ImportedSummary {
   matter_id: string;
-  totals: { sources: number; files: number; raw: number; normalized: number; committed: number; messages: number; calls: number };
+  totals: {
+    sources: number;
+    files: number;
+    raw: number;
+    normalized: number;
+    committed: number;
+    messages: number;
+    calls: number;
+  };
   files_by_status: Partial<Record<SourceStatus, number>>;
   run_state_available: boolean;
   generated_at: string;
@@ -261,7 +289,11 @@ export interface ReviewQueueItem {
   waiting_since: string | null;
 }
 
-async function getJson<T>(path: string, params: Record<string, string | number | undefined | null> = {}, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(
+  path: string,
+  params: Record<string, string | number | undefined | null> = {},
+  signal?: AbortSignal
+): Promise<T> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
@@ -276,7 +308,11 @@ async function getJson<T>(path: string, params: Record<string, string | number |
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new ApiError(typeof body.detail === "string" ? body.detail : `Request failed (${response.status})`, response.status, body);
+    throw new ApiError(
+      typeof body.detail === "string" ? body.detail : `Request failed (${response.status})`,
+      response.status,
+      body
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -289,62 +325,151 @@ function validMessageAttribution(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (typeof value !== "object" || Array.isArray(value)) return false;
   const a = value as Record<string, unknown>;
-  if (!(a.raw_sender === null || typeof a.raw_sender === "string")
-    || !Array.isArray(a.raw_recipients) || !a.raw_recipients.every(item => typeof item === "string")) return false;
-  const textFields = ["source_owner", "source_owner_basis", "acquisition_basis", "authorship_kind",
-    "basis", "status", "scope", "source_version_id", "generation_id", "preview_handle"];
-  if (!textFields.every(key => a[key] === undefined || a[key] === null || typeof a[key] === "string")) return false;
-  return (a.direction === undefined || a.direction === null || ["sent", "received", "unknown"].includes(a.direction as string))
-    && (a.record_ordinal === undefined || a.record_ordinal === null || (Number.isSafeInteger(a.record_ordinal) && (a.record_ordinal as number) >= 0));
+  if (
+    !(a.raw_sender === null || typeof a.raw_sender === "string") ||
+    !Array.isArray(a.raw_recipients) ||
+    !a.raw_recipients.every((item) => typeof item === "string")
+  )
+    return false;
+  const textFields = [
+    "source_owner",
+    "source_owner_basis",
+    "acquisition_basis",
+    "authorship_kind",
+    "basis",
+    "status",
+    "scope",
+    "source_version_id",
+    "generation_id",
+    "preview_handle",
+  ];
+  if (!textFields.every((key) => a[key] === undefined || a[key] === null || typeof a[key] === "string")) return false;
+  return (
+    (a.direction === undefined ||
+      a.direction === null ||
+      ["sent", "received", "unknown"].includes(a.direction as string)) &&
+    (a.record_ordinal === undefined ||
+      a.record_ordinal === null ||
+      (Number.isSafeInteger(a.record_ordinal) && (a.record_ordinal as number) >= 0))
+  );
 }
 
 export const importedApi = {
   /** Read server-resolved unit membership, not a filename grouping performed in the UI. */
   unit: (sourceId: string, threadId?: string | null, signal?: AbortSignal) =>
-    getJson<ImportedUnit>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit`, { thread_id: threadId }, signal),
+    getJson<ImportedUnit>(
+      `/api/imported/sources/${encodeURIComponent(sourceId)}/unit`,
+      { thread_id: threadId },
+      signal
+    ),
   /** Search all selected generation records before keyset pagination. Read-only. */
-  unitMessages: (sourceId: string, params: { threadId?: string | null; memberId?: string | null; q?: string; cursor?: string | null }, signal?: AbortSignal) =>
-    getJson<UnitMessagePage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/messages`, {
-      thread_id: params.threadId, member_id: params.memberId, q: params.q, cursor: params.cursor, limit: 50,
-    }, signal),
+  unitMessages: (
+    sourceId: string,
+    params: { threadId?: string | null; memberId?: string | null; q?: string; cursor?: string | null },
+    signal?: AbortSignal
+  ) =>
+    getJson<UnitMessagePage>(
+      `/api/imported/sources/${encodeURIComponent(sourceId)}/unit/messages`,
+      {
+        thread_id: params.threadId,
+        member_id: params.memberId,
+        q: params.q,
+        cursor: params.cursor,
+        limit: 50,
+      },
+      signal
+    ),
   /** Inspect the actual stored current or historical normalized record within this unit. */
   unitRecord: (sourceId: string, recordId: string, signal?: AbortSignal) =>
-    getJson<UnitRecord>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}`, {}, signal),
+    getJson<UnitRecord>(
+      `/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}`,
+      {},
+      signal
+    ),
   summary: (signal?: AbortSignal) => getJson<ImportedSummary>("/api/imported/summary", {}, signal),
-  sources: (offset: number, format?: string, signal?: AbortSignal, filters?: { q?: string; status?: string; owner?: string }) =>
-    getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format, ...filters }, signal),
+  sources: (
+    offset: number,
+    format?: string,
+    signal?: AbortSignal,
+    filters?: { q?: string; status?: string; owner?: string }
+  ) => getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format, ...filters }, signal),
   sourceHistory: (sourceId: string, offset: number, signal?: AbortSignal) =>
-    getJson<ImportedSourceHistory>(`/api/imported/sources/${encodeURIComponent(sourceId)}/history`, { limit: 30, offset }, signal),
+    getJson<ImportedSourceHistory>(
+      `/api/imported/sources/${encodeURIComponent(sourceId)}/history`,
+      { limit: 30, offset },
+      signal
+    ),
   threads: (sourceId: string, offset: number, signal?: AbortSignal) =>
-    getJson<ThreadsPage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/threads`, { limit: 25, offset }, signal),
-  messages: (threadId: string, params: { cursor?: string | null; around?: string | null; direction?: "before" | "after" }, signal?: AbortSignal) =>
-    getJson<MessagesPage>(`/api/imported/threads/${encodeURIComponent(threadId)}/messages`, {
-      limit: IMPORTED_MESSAGE_PAGE_SIZE, direction: params.direction ?? "before", cursor: params.cursor, around: params.around,
-    }, signal).then((page) => {
+    getJson<ThreadsPage>(
+      `/api/imported/sources/${encodeURIComponent(sourceId)}/threads`,
+      { limit: 25, offset },
+      signal
+    ),
+  messages: (
+    threadId: string,
+    params: { cursor?: string | null; around?: string | null; direction?: "before" | "after" },
+    signal?: AbortSignal
+  ) =>
+    getJson<MessagesPage>(
+      `/api/imported/threads/${encodeURIComponent(threadId)}/messages`,
+      {
+        limit: IMPORTED_MESSAGE_PAGE_SIZE,
+        direction: params.direction ?? "before",
+        cursor: params.cursor,
+        around: params.around,
+      },
+      signal
+    ).then((page) => {
       // Reject malformed or miscorrelated windows before the reader renders arbitrary rows.
-      if (!page || page.thread_id !== threadId || typeof page.source?.id !== "string"
-        || typeof page.source?.file_name !== "string" || !Array.isArray(page.items) || page.items.length > IMPORTED_MESSAGE_PAGE_SIZE
-        || ![page.older_cursor, page.newer_cursor].every(cursor => cursor === null || typeof cursor === "string")
-        || page.items.some(message => !message || typeof message.id !== "string" || typeof message.body !== "string"
-          || typeof message.sender?.label !== "string" || !Number.isInteger(message.attachments)
-          || !validMessageAttribution(message.attribution))) {
+      if (
+        !page ||
+        page.thread_id !== threadId ||
+        typeof page.source?.id !== "string" ||
+        typeof page.source?.file_name !== "string" ||
+        !Array.isArray(page.items) ||
+        page.items.length > IMPORTED_MESSAGE_PAGE_SIZE ||
+        ![page.older_cursor, page.newer_cursor].every((cursor) => cursor === null || typeof cursor === "string") ||
+        page.items.some(
+          (message) =>
+            !message ||
+            typeof message.id !== "string" ||
+            typeof message.body !== "string" ||
+            typeof message.sender?.label !== "string" ||
+            !Number.isInteger(message.attachments) ||
+            !validMessageAttribution(message.attribution)
+        )
+      ) {
         throw new ApiError("The conversation response is incomplete or belongs to another thread.", 502);
       }
-      if (params.around && !params.cursor && !page.items.some(message => message.id.toLowerCase() === params.around!.toLowerCase())) {
+      if (
+        params.around &&
+        !params.cursor &&
+        !page.items.some((message) => message.id.toLowerCase() === params.around!.toLowerCase())
+      ) {
         throw new ApiError("The requested message was not returned by this conversation.", 404);
       }
       return page;
     }),
-  calls: (cursor: string | null, signal?: AbortSignal) => getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
+  calls: (cursor: string | null, signal?: AbortSignal) =>
+    getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
   identity: (signal?: AbortSignal) => getJson<{ people: KnownPerson[] }>("/api/imported/identity", {}, signal),
   unknownNumbers: (offset: number, q?: string, kind?: string, signal?: AbortSignal) =>
-    getJson<{ items: UnknownNumber[]; total: number; next_offset: number | null }>("/api/imported/unknown-numbers", { limit: 30, offset, q, kind }, signal),
+    getJson<{ items: UnknownNumber[]; total: number; next_offset: number | null }>(
+      "/api/imported/unknown-numbers",
+      { limit: 30, offset, q, kind },
+      signal
+    ),
   numberStatus: (numbers: string[], signal?: AbortSignal) => {
     const query = new URLSearchParams();
     numbers.forEach((value) => query.append("numbers", value));
-    return getJson<{ items: Record<string, NumberStatus> }>(`/api/imported/number-status?${query.toString()}`, {}, signal);
+    return getJson<{ items: Record<string, NumberStatus> }>(
+      `/api/imported/number-status?${query.toString()}`,
+      {},
+      signal
+    );
   },
   numberRecords: (number: string, cursor: string | null, signal?: AbortSignal) =>
     getJson<NumberRecordsPage>("/api/imported/number-records", { number, cursor, limit: 25 }, signal),
-  reviewQueue: (signal?: AbortSignal) => getJson<{ items: ReviewQueueItem[]; total: number }>("/api/imported/review-queue", {}, signal),
+  reviewQueue: (signal?: AbortSignal) =>
+    getJson<{ items: ReviewQueueItem[]; total: number }>("/api/imported/review-queue", {}, signal),
 };

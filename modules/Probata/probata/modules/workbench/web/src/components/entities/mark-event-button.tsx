@@ -44,7 +44,13 @@ export function MarkEventButton({
   }
   if (!open) {
     return (
-      <Button type="button" variant="outline" size={compact ? "xs" : "sm"} onClick={() => setOpen(true)} data-testid="mark-event-button">
+      <Button
+        type="button"
+        variant="outline"
+        size={compact ? "xs" : "sm"}
+        onClick={() => setOpen(true)}
+        data-testid="mark-event-button"
+      >
         <CalendarPlus /> Mark as event worth recalling
       </Button>
     );
@@ -76,9 +82,17 @@ export function MarkEventButton({
         onChange={(event) => setTitle(event.target.value)}
         autoFocus
       />
-      <Button type="submit" size="xs" disabled={actions.mark.isPending}>Propose event</Button>
-      <Button type="button" size="xs" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-      {error && <span className="basis-full text-xs text-pw-danger" role="alert">{error}</span>}
+      <Button type="submit" size="xs" disabled={actions.mark.isPending}>
+        Propose event
+      </Button>
+      <Button type="button" size="xs" variant="ghost" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+      {error && (
+        <span className="basis-full text-xs text-pw-danger" role="alert">
+          {error}
+        </span>
+      )}
     </form>
   );
 }

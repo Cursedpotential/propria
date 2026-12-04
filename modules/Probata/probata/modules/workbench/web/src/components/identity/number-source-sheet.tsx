@@ -25,7 +25,9 @@ function SourceCaption({ record }: { record: NumberRecord }) {
       <p className="break-all font-semibold">{source.file_name}</p>
       <p className="break-all text-pw-text-muted">{source.casevault_key}</p>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-pw-text-muted">
-        <Badge variant="outline" className="text-[11px]">{source.format}</Badge>
+        <Badge variant="outline" className="text-[11px]">
+          {source.format}
+        </Badge>
         {source.device ? <span>phone {source.device}</span> : null}
         {source.owner ? <span>· {source.owner}</span> : null}
         <span>· conversation {source.conversation}</span>
@@ -34,8 +36,16 @@ function SourceCaption({ record }: { record: NumberRecord }) {
   );
 }
 
-export function NumberSourceSheet({ open, onOpenChange, number, onNavigate }: {
-  open: boolean; onOpenChange: (open: boolean) => void; number: string; onNavigate?: () => void;
+export function NumberSourceSheet({
+  open,
+  onOpenChange,
+  number,
+  onNavigate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  number: string;
+  onNavigate?: () => void;
 }) {
   const query = useInfiniteQuery({
     queryKey: ["number-records", number],
@@ -48,33 +58,64 @@ export function NumberSourceSheet({ open, onOpenChange, number, onNavigate }: {
   const counts = query.data?.pages[0]?.counts;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-pw-card pb-[env(safe-area-inset-bottom)]">
+      <SheetContent
+        side="bottom"
+        className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-pw-card pb-[env(safe-area-inset-bottom)]"
+      >
         <SheetHeader>
           <SheetTitle className="text-lg">Where {prettyNumber(number)} appears</SheetTitle>
           <SheetDescription>
-            {counts ? `${formatCount(counts.messages)} messages · ${formatCount(counts.calls)} calls, newest first.` : "Every imported message and call that carries this number."}
+            {counts
+              ? `${formatCount(counts.messages)} messages · ${formatCount(counts.calls)} calls, newest first.`
+              : "Every imported message and call that carries this number."}
           </SheetDescription>
         </SheetHeader>
-        {query.isPending ? <Loading /> : query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : (
+        {query.isPending ? (
+          <Loading />
+        ) : query.isError ? (
+          <ErrorBox error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
           <div className="space-y-4 px-4 pb-6">
-            {items.length === 0 ? <p className="py-8 text-center text-sm text-pw-text-muted">No imported record carries this number.</p> : null}
+            {items.length === 0 ? (
+              <p className="py-8 text-center text-sm text-pw-text-muted">No imported record carries this number.</p>
+            ) : null}
             {items.map((record, index) => (
               <div key={record.id} data-testid="number-record">
                 <SourceCaption record={record} />
                 {record.type === "message" ? (
                   <>
-                    <MessageBubble row={toMessageRow(record.message, index)} previewHandle="" mode="LIVE" showSenderLabel />
+                    <MessageBubble
+                      row={toMessageRow(record.message, index)}
+                      previewHandle=""
+                      mode="LIVE"
+                      showSenderLabel
+                    />
                     <Button asChild variant="outline" size="sm" className="mt-1 h-10">
-                      <AppLink href={`/m/thread/${record.source.thread_id}?focus=${record.id}`} onClick={() => onNavigate?.()}>Open this conversation at this message</AppLink>
+                      <AppLink
+                        href={`/m/thread/${record.source.thread_id}?focus=${record.id}`}
+                        onClick={() => onNavigate?.()}
+                      >
+                        Open this conversation at this message
+                      </AppLink>
                     </Button>
                   </>
                 ) : (
-                  <CallsTable rows={[toCallRow({ id: record.id, at: record.at, device: record.source.device, ...record.call }, index)]} />
+                  <CallsTable
+                    rows={[
+                      toCallRow({ id: record.id, at: record.at, device: record.source.device, ...record.call }, index),
+                    ]}
+                  />
                 )}
               </div>
             ))}
             {query.hasNextPage ? (
-              <Button type="button" variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage} className="h-12 w-full">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+                className="h-12 w-full"
+              >
                 {query.isFetchingNextPage ? "Loading" : "Load more"}
               </Button>
             ) : null}

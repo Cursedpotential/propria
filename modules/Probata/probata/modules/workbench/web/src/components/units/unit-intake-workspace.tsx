@@ -9,7 +9,15 @@ import { contextSelectionFromParams } from "@/lib/context-reader-client";
  */
 export function UnitIntakeWorkspace() {
   const selection = contextSelectionFromParams(useBrowserSearchParams());
-  return <div className="min-h-0 bg-pw-canvas text-pw-text-primary" data-intake-workspace="canonical">
-    <main className="p-4">{selection ? <ContextMessageReader selection={selection} /> : <p role="status">Choose an exact source version in Sources.</p>}</main>
-  </div>;
+  return (
+    <div className="min-h-0 bg-pw-canvas text-pw-text-primary" data-intake-workspace="canonical">
+      <main className="p-4">
+        {selection ? (
+          <ContextMessageReader selection={selection} />
+        ) : (
+          <p role="status">Choose an exact source version in Sources.</p>
+        )}
+      </main>
+    </div>
+  );
 }

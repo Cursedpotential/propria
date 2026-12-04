@@ -26,16 +26,25 @@ export interface SearchRow {
   twin_of?: string | null;
 }
 
-export interface SearchResponse { backend: string; items: SearchRow[] }
+export interface SearchResponse {
+  backend: string;
+  items: SearchRow[];
+}
 /** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. ``intact_twin``: a scrambled content's
  * intact twin and its copies (never in ``items``). Both absent from an API deployed before 2026-11-24. */
 export interface CopiesResponse {
-  items: SearchRow[]; count: number; omitted_bad?: number; copy_quality?: string | null;
+  items: SearchRow[];
+  count: number;
+  omitted_bad?: number;
+  copy_quality?: string | null;
   intact_twin?: { sha1: string; items: SearchRow[] } | null;
 }
 
 /** A meaning row after rows for the same file are collapsed into it. */
-export interface MeaningGroup { row: SearchRow; chunks: number }
+export interface MeaningGroup {
+  row: SearchRow;
+  chunks: number;
+}
 
 export const B2_PREFIX = "b2:salem-data/";
 export const B2_ROOT_ID = "b2-salem-data";
@@ -80,8 +89,12 @@ export function formatSize(value: number | null | undefined): string {
   if (value === null || value === undefined) return "size not recorded";
   if (value < 1024) return `${value} B`;
   const units = ["KB", "MB", "GB", "TB"];
-  let n = value / 1024, i = 0;
-  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  let n = value / 1024,
+    i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
 }
 
@@ -96,7 +109,9 @@ export type LaneKind = "names" | "vectors";
  * (the default), bad shows only them, all shows everything. Which qualities count as bad is the server's registry. */
 export type QualityView = "good" | "bad" | "all";
 export const QUALITY_VIEWS: { value: QualityView; label: string }[] = [
-  { value: "good", label: "Good copies" }, { value: "bad", label: "Bad copies only" }, { value: "all", label: "Everything" },
+  { value: "good", label: "Good copies" },
+  { value: "bad", label: "Bad copies only" },
+  { value: "all", label: "Everything" },
 ];
 export function qualityView(value: string | null): QualityView {
   return value === "bad" || value === "all" ? value : "good";

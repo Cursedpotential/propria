@@ -9,11 +9,19 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { AppLink, useCurrentPath } from "@/lib/router-compat";
 import { queryClient } from "@/lib/query-client";
+import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import {
-  proposalApi,
-  type StudioProposal,
-} from "@/lib/studio-membership-client";
-import { KIND_LABELS, STATE_LABELS, proposalHref, proposalIdFromPath, proposalSummary, proposerLabel, sortProposals, waitingCount, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
+  KIND_LABELS,
+  STATE_LABELS,
+  proposalHref,
+  proposalIdFromPath,
+  proposalSummary,
+  proposerLabel,
+  sortProposals,
+  waitingCount,
+  PROPOSALS_KEY,
+  formatWhen,
+} from "@/lib/studio-proposals";
 import { ProposalDetail } from "./proposal-detail";
 import { ReadError, StatePill } from "./proposal-parts";
 import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
@@ -35,13 +43,19 @@ function ProposalsScreen() {
   return (
     <WorkspaceFrame
       current="proposals"
-      crumbs={id ? (
-        <>
-          <AppLink href="/proposals">Proposals</AppLink>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page" className="pp-crumb-id" title={id}>{id}</span>
-        </>
-      ) : <span aria-current="page">Proposals</span>}
+      crumbs={
+        id ? (
+          <>
+            <AppLink href="/proposals">Proposals</AppLink>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="pp-crumb-id" title={id}>
+              {id}
+            </span>
+          </>
+        ) : (
+          <span aria-current="page">Proposals</span>
+        )
+      }
     >
       <div className="pp-shell pp-shell--framed">
         <div className="pp-main">
@@ -79,8 +93,7 @@ function ProposalList() {
           Proposals
         </h1>
         <p>
-          Agents propose; nothing they propose happens until you approve it.
-          Open one to see exactly what it would do.
+          Agents propose; nothing they propose happens until you approve it. Open one to see exactly what it would do.
         </p>
       </div>
       {proposals.isPending && (
@@ -88,18 +101,13 @@ function ProposalList() {
           Reading proposals…
         </p>
       )}
-      {proposals.isError && (
-        <ReadError what="the proposal list" error={proposals.error} />
-      )}
+      {proposals.isError && <ReadError what="the proposal list" error={proposals.error} />}
       {proposals.data && (
         <p className="pp-note" role="status">
-          {waiting ? `${waiting} waiting for you` : "Nothing waiting for you"} ·{" "}
-          {rows.length} in all
+          {waiting ? `${waiting} waiting for you` : "Nothing waiting for you"} · {rows.length} in all
         </p>
       )}
-      {proposals.data && rows.length === 0 && (
-        <p className="pp-empty">No proposals yet.</p>
-      )}
+      {proposals.data && rows.length === 0 && <p className="pp-empty">No proposals yet.</p>}
       <ul className="pp-list">
         {rows.map((proposal) => (
           <li key={proposal.proposal_id}>
@@ -115,14 +123,10 @@ function ProposalRow({ proposal }: { proposal: StudioProposal }) {
   return (
     <AppLink
       href={proposalHref(proposal.proposal_id)}
-      className={
-        "pp-row" + (proposal.state === "pending" ? " pp-row--waiting" : "")
-      }
+      className={"pp-row" + (proposal.state === "pending" ? " pp-row--waiting" : "")}
     >
       <span className="pp-row-top">
-        <span className="pw-pill pw-pill--neutral">
-          {KIND_LABELS[proposal.kind] ?? proposal.kind}
-        </span>
+        <span className="pw-pill pw-pill--neutral">{KIND_LABELS[proposal.kind] ?? proposal.kind}</span>
         <StatePill state={proposal.state} />
       </span>
       <span className="pp-row-summary">{proposalSummary(proposal)}</span>

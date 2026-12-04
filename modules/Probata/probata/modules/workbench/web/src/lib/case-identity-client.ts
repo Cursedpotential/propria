@@ -163,7 +163,9 @@ export interface CaseReceipt {
 }
 
 export interface IdentifierImpact {
-  scope: string; alias: CaseIdentifier; history: CaseChange[];
+  scope: string;
+  alias: CaseIdentifier;
+  history: CaseChange[];
   imported: { available: boolean; reason?: string; records?: number; source_versions?: number; conversations?: number };
   catalog: { available: boolean; reason?: string; unique_records?: number; overlap?: number; basis?: string };
 }
@@ -173,7 +175,9 @@ export interface IdentifierImpact {
  * Effects: GET only; use for identifier correction, never message-local overrides.
  */
 export function getIdentifierImpact(aliasId: string, mode: MatterMode) {
-  return caseFetch<IdentifierImpact>(`/api/case-identity/identifiers/${encodeURIComponent(aliasId)}/impact?mode=${mode}`);
+  return caseFetch<IdentifierImpact>(
+    `/api/case-identity/identifiers/${encodeURIComponent(aliasId)}/impact?mode=${mode}`
+  );
 }
 
 export interface IdentifierAdd {
@@ -223,7 +227,12 @@ export function addIdentifier(body: IdentifierAdd, key: string, mode: MatterMode
   return write<CaseReceipt>("/api/case-identity/identifiers", body, key, mode);
 }
 
-export function editIdentifier(id: string, body: { fields: Record<string, string | null>; change_reason: string }, key: string, mode: MatterMode) {
+export function editIdentifier(
+  id: string,
+  body: { fields: Record<string, string | null>; change_reason: string },
+  key: string,
+  mode: MatterMode
+) {
   return write<CaseReceipt>(`/api/case-identity/identifiers/${encodeURIComponent(id)}`, body, key, mode);
 }
 
@@ -233,20 +242,39 @@ export function deleteIdentifier(id: string, body: { change_reason: string }, ke
 
 export function editCaseHeader(
   mode: MatterMode,
-  body: { target: "matter" | "court_case"; id: string; fields: Record<string, string | null>; change_reason: string; expected_updated_at?: string },
-  key: string,
+  body: {
+    target: "matter" | "court_case";
+    id: string;
+    fields: Record<string, string | null>;
+    change_reason: string;
+    expected_updated_at?: string;
+  },
+  key: string
 ) {
   return write<CaseReceipt>("/api/case-identity/header", body, key, mode);
 }
 
-export function editPerson(personId: string, body: { fields: Record<string, string | null>; change_reason: string }, key: string, mode: MatterMode) {
+export function editPerson(
+  personId: string,
+  body: { fields: Record<string, string | null>; change_reason: string },
+  key: string,
+  mode: MatterMode
+) {
   return write<CaseReceipt>(`/api/case-identity/people/${encodeURIComponent(personId)}`, body, key, mode);
 }
 
 export function addPerson(
-  body: { display_name: string; short_name: string | null; role_in_case: string; connection_to: string; is_minor: boolean; notes: string | null; change_reason: string },
+  body: {
+    display_name: string;
+    short_name: string | null;
+    role_in_case: string;
+    connection_to: string;
+    is_minor: boolean;
+    notes: string | null;
+    change_reason: string;
+  },
   key: string,
-  mode: MatterMode,
+  mode: MatterMode
 ) {
   return write<CaseReceipt>("/api/case-identity/people", body, key, mode);
 }
@@ -263,16 +291,29 @@ export interface PlaceholderReceipt extends CaseReceipt {
 }
 
 /** One placeholder person per unidentified number; the engine links every NULL row for it. */
-export function addPlaceholders(body: { numbers: string[]; change_reason: string; dry_run?: boolean }, key: string, mode: MatterMode) {
+export function addPlaceholders(
+  body: { numbers: string[]; change_reason: string; dry_run?: boolean },
+  key: string,
+  mode: MatterMode
+) {
   return write<PlaceholderReceipt>("/api/case-identity/placeholders", body, key, mode);
 }
 
 /** Merge a placeholder into an existing person: identifiers and linked rows move, nothing is deleted. */
-export function mergePerson(fromId: string, body: { into_id: string; change_reason: string }, key: string, mode: MatterMode) {
+export function mergePerson(
+  fromId: string,
+  body: { into_id: string; change_reason: string },
+  key: string,
+  mode: MatterMode
+) {
   return write<CaseReceipt>(`/api/case-identity/people/${encodeURIComponent(fromId)}/merge`, body, key, mode);
 }
 
-export function triageIdentifier(body: { raw_value: string; decision: "dismissed" | "reopened"; basis: string }, key: string, mode: MatterMode) {
+export function triageIdentifier(
+  body: { raw_value: string; decision: "dismissed" | "reopened"; basis: string },
+  key: string,
+  mode: MatterMode
+) {
   return write<CaseReceipt>("/api/case-identity/triage", body, key, mode);
 }
 

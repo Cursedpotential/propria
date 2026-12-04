@@ -66,7 +66,7 @@ export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsT
       const text = cellText(rows[row], column);
       return { kind: GridCellKind.Text, data: text, displayData: text, allowOverlay: true, readonly: true };
     },
-    [rows],
+    [rows]
   );
 
   return (
@@ -82,7 +82,11 @@ export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsT
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4">
           {events.isError && <p className="text-sm text-pw-danger">{(events.error as Error).message}</p>}
-          <div ref={setHost} className="min-h-0 flex-1 rounded-pw-control border" data-testid="case-catalog-events-grid">
+          <div
+            ref={setHost}
+            className="min-h-0 flex-1 rounded-pw-control border"
+            data-testid="case-catalog-events-grid"
+          >
             {theme && (
               <DataEditor
                 width="100%"

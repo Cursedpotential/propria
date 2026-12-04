@@ -6,13 +6,7 @@ import { FileText, Fingerprint, Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { KnowledgeChunk, KnowledgeItemDetail, KnowledgeRecord } from "@/lib/shared/types";
 
 interface KnowledgeItemDrawerProps {
@@ -29,9 +23,7 @@ function optionalText(value: unknown): string | null {
 function recordLabel(record: KnowledgeRecord, index: number) {
   const attrs = record.attrs ?? {};
   const chunkIndex = attrs.chunk_index ?? attrs.chunk_idx ?? attrs.index;
-  return chunkIndex !== undefined && chunkIndex !== null
-    ? `Chunk ${String(chunkIndex)}`
-    : `Record ${index + 1}`;
+  return chunkIndex !== undefined && chunkIndex !== null ? `Chunk ${String(chunkIndex)}` : `Record ${index + 1}`;
 }
 
 function RecordCard({ record, index }: { record: KnowledgeRecord; index: number }) {
@@ -86,9 +78,7 @@ function RecordCard({ record, index }: { record: KnowledgeRecord; index: number 
       </pre>
 
       <details>
-        <summary className="cursor-pointer text-xs font-medium text-pw-text-muted">
-          Raw metadata and provenance
-        </summary>
+        <summary className="cursor-pointer text-xs font-medium text-pw-text-muted">Raw metadata and provenance</summary>
         <pre className="mt-2 max-h-72 overflow-auto rounded-pw-control border bg-pw-surface-tile/30 p-3 text-xs">
           {JSON.stringify(
             {
@@ -102,7 +92,7 @@ function RecordCard({ record, index }: { record: KnowledgeRecord; index: number 
               attrs,
             },
             null,
-            2,
+            2
           )}
         </pre>
       </details>
@@ -117,8 +107,12 @@ function ChunkCard({ chunk }: { chunk: KnowledgeChunk }) {
         <Badge variant="secondary">derived chunk {chunk.chunk_index}</Badge>
         <span className="font-mono text-xs text-pw-text-muted">lineage: {chunk.normalized_record_id}</span>
       </div>
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-pw-control bg-pw-surface-tile/30 p-3 text-xs">{chunk.content}</pre>
-      <p className="text-xs text-pw-text-muted">Read-only · {chunk.chunker_id} · {chunk.content_sha256}</p>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-pw-control bg-pw-surface-tile/30 p-3 text-xs">
+        {chunk.content}
+      </pre>
+      <p className="text-xs text-pw-text-muted">
+        Read-only · {chunk.chunker_id} · {chunk.content_sha256}
+      </p>
     </article>
   );
 }
@@ -167,9 +161,7 @@ export function KnowledgeItemDrawer({ detail, loading, open, onOpenChange }: Kno
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="font-medium">Source path / custody reference</dt>
-                  <dd className="break-all font-mono text-pw-text-muted">
-                    {detail.source_path || detail.source_ref}
-                  </dd>
+                  <dd className="break-all font-mono text-pw-text-muted">{detail.source_path || detail.source_ref}</dd>
                 </div>
               </dl>
             </section>
@@ -199,10 +191,14 @@ export function KnowledgeItemDrawer({ detail, loading, open, onOpenChange }: Kno
 
             <section className="space-y-3">
               <h3 className="font-semibold">Derived chunks</h3>
-              <p className="text-xs text-pw-text-muted">Rebuildable, read-only retrieval material linked to its normalized source record.</p>
+              <p className="text-xs text-pw-text-muted">
+                Rebuildable, read-only retrieval material linked to its normalized source record.
+              </p>
               {detail.chunks.length === 0 ? (
                 <p className="rounded-pw-inset border p-4 text-sm text-pw-text-muted">No derived chunks returned.</p>
-              ) : detail.chunks.map((chunk) => <ChunkCard key={chunk.chunk_id} chunk={chunk} />)}
+              ) : (
+                detail.chunks.map((chunk) => <ChunkCard key={chunk.chunk_id} chunk={chunk} />)
+              )}
             </section>
           </div>
         )}

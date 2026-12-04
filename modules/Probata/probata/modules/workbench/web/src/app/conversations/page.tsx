@@ -27,7 +27,13 @@ const SOURCE_COLUMNS: ImportedColumn<ImportedSource>[] = [
   { id: "format", title: "Format", width: 80, text: (s) => s.format },
   { id: "device", title: "Phone", width: 130, text: (s) => s.device ?? "" },
   { id: "normalized", title: "Records", width: 90, text: (s) => formatCount(s.normalized), sort: (s) => s.normalized },
-  { id: "imported", title: "Imported", width: 110, text: (s) => formatDate(s.imported_at), sort: (s) => s.imported_at ?? "" },
+  {
+    id: "imported",
+    title: "Imported",
+    width: 110,
+    text: (s) => formatDate(s.imported_at),
+    sort: (s) => s.imported_at ?? "",
+  },
 ];
 
 function SourcePicker({ onPick }: { onPick: (source: ImportedSource) => void }) {
@@ -48,7 +54,9 @@ function SourcePicker({ onPick }: { onPick: (source: ImportedSource) => void }) 
       filterLabel="Filter files, phones, status"
       empty="Nothing imported yet."
       onRowClick={onPick}
-      onReachEnd={() => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); }}
+      onReachEnd={() => {
+        if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+      }}
     />
   );
 }
@@ -61,25 +69,35 @@ function SourceConversations({ sourceId }: { sourceId: string }) {
     getNextPageParam: (last) => last.next_offset ?? undefined,
   });
   const items = useMemo<SelectableItem[]>(
-    () => (query.data?.pages.flatMap((page) => page.items) ?? []).map((thread) => ({
-      id: thread.id,
-      href: `/conversations?source=${encodeURIComponent(sourceId)}&thread=${encodeURIComponent(thread.id)}`,
-      contactName: thread.title,
-      address: thread.participants.find((p) => !p.mine)?.id ?? null,
-      type: thread.calls && !thread.messages ? "call" : "message",
-      lastMessage: thread.last_message,
-      lastDate: thread.last_at,
-      count: thread.messages || thread.records,
-      tag: thread.party === "first_party" ? "First-party" : thread.party === "third_party" ? "Third-party" : thread.party === "mixed" ? "First + third" : null,
-    })),
-    [query.data, sourceId],
+    () =>
+      (query.data?.pages.flatMap((page) => page.items) ?? []).map((thread) => ({
+        id: thread.id,
+        href: `/conversations?source=${encodeURIComponent(sourceId)}&thread=${encodeURIComponent(thread.id)}`,
+        contactName: thread.title,
+        address: thread.participants.find((p) => !p.mine)?.id ?? null,
+        type: thread.calls && !thread.messages ? "call" : "message",
+        lastMessage: thread.last_message,
+        lastDate: thread.last_at,
+        count: thread.messages || thread.records,
+        tag:
+          thread.party === "first_party"
+            ? "First-party"
+            : thread.party === "third_party"
+              ? "Third-party"
+              : thread.party === "mixed"
+                ? "First + third"
+                : null,
+      })),
+    [query.data, sourceId]
   );
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorBox error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
       <SelectableConversations items={items} placement="desktop" />
-      {query.hasNextPage ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} /> : null}
+      {query.hasNextPage ? (
+        <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} />
+      ) : null}
     </>
   );
 }
@@ -96,11 +114,24 @@ function Messages({ threadId }: { threadId: string }) {
   if (query.isError) return <ErrorBox error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <div className="space-y-1.5 px-3 py-3" aria-label="Conversation">
-      {query.hasNextPage
-        ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} label="Load earlier messages" />
-        : <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>}
+      {query.hasNextPage ? (
+        <LoadMore
+          onClick={() => void query.fetchNextPage()}
+          loading={query.isFetchingNextPage}
+          label="Load earlier messages"
+        />
+      ) : (
+        <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>
+      )}
       {messages.map((message, index) => (
-        <MessageBubble key={message.id} row={toMessageRow(message, index)} previewHandle="" mode="LIVE" showSenderLabel={!message.outgoing} highlighted={false} />
+        <MessageBubble
+          key={message.id}
+          row={toMessageRow(message, index)}
+          previewHandle=""
+          mode="LIVE"
+          showSenderLabel={!message.outgoing}
+          highlighted={false}
+        />
       ))}
     </div>
   );
@@ -121,9 +152,19 @@ export default function ConversationsPage() {
             Pick a file, check whole conversations, then extract entities and events or send them to Surreal.
           </p>
         </header>
-        <section aria-label="Source files"><SourcePicker onPick={(source) => void router.navigate({ href: `/conversations?source=${encodeURIComponent(source.id)}` })} /></section>
+        <section aria-label="Source files">
+          <SourcePicker
+            onPick={(source) =>
+              void router.navigate({ href: `/conversations?source=${encodeURIComponent(source.id)}` })
+            }
+          />
+        </section>
         <section aria-label="Conversations" className="rounded-pw-inset border border-pw-border-subtle">
-          {sourceId ? <SourceConversations sourceId={sourceId} /> : <Empty>Choose a file above to list its conversations.</Empty>}
+          {sourceId ? (
+            <SourceConversations sourceId={sourceId} />
+          ) : (
+            <Empty>Choose a file above to list its conversations.</Empty>
+          )}
         </section>
       </div>
       <section aria-label="Conversation" className="min-w-0 rounded-pw-inset border border-pw-border-subtle">
@@ -131,8 +172,22 @@ export default function ConversationsPage() {
           <>
             <ConversationToolbar threadId={threadId} placement="desktop" />
             <div className="flex gap-2 px-3 pt-3" role="group" aria-label="View">
-              <Button type="button" variant={view === "messages" ? "default" : "outline"} className="h-10" onClick={() => setView("messages")}>Messages</Button>
-              <Button type="button" variant={view === "extractions" ? "default" : "outline"} className="h-10" onClick={() => setView("extractions")}>Extractions</Button>
+              <Button
+                type="button"
+                variant={view === "messages" ? "default" : "outline"}
+                className="h-10"
+                onClick={() => setView("messages")}
+              >
+                Messages
+              </Button>
+              <Button
+                type="button"
+                variant={view === "extractions" ? "default" : "outline"}
+                className="h-10"
+                onClick={() => setView("extractions")}
+              >
+                Extractions
+              </Button>
             </div>
             {view === "messages" ? <Messages threadId={threadId} /> : <ExtractionsView threadId={threadId} />}
           </>

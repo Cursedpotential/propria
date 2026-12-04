@@ -17,14 +17,26 @@ export const PartialMaster: Story = {
   args: {
     package: aiMasterFixture(),
     readAssetBytes: readCompleteDocument,
-    renderSource: (source, pin) => <div data-testid="opened-source" className="space-y-3"><p>Synthetic exact-source adapter</p><p>{pin.master_id} · generation {pin.generation}</p><p className="break-words [overflow-wrap:anywhere]">{source.source_id} · {source.locator}</p></div>,
-    results: <section className="space-y-3" aria-label="Extractor results">
-      <h3 className="font-semibold">Partial extraction fixture</h3>
-      <p>go-kimi-k3: 2 of 7 retained units covered.</p>
-      <p>semantica: failed before returning findings.</p>
-      <p>langextract: not run.</p>
-      <p className="text-sm text-pw-text-muted">Recorded synthetic states only. Run/retry is not connected.</p>
-    </section>,
+    renderSource: (source, pin) => (
+      <div data-testid="opened-source" className="space-y-3">
+        <p>Synthetic exact-source adapter</p>
+        <p>
+          {pin.master_id} · generation {pin.generation}
+        </p>
+        <p className="break-words [overflow-wrap:anywhere]">
+          {source.source_id} · {source.locator}
+        </p>
+      </div>
+    ),
+    results: (
+      <section className="space-y-3" aria-label="Extractor results">
+        <h3 className="font-semibold">Partial extraction fixture</h3>
+        <p>go-kimi-k3: 2 of 7 retained units covered.</p>
+        <p>semantica: failed before returning findings.</p>
+        <p>langextract: not run.</p>
+        <p className="text-sm text-pw-text-muted">Recorded synthetic states only. Run/retry is not connected.</p>
+      </section>
+    ),
   },
 };
 export const NoExtraction: Story = { args: { package: aiMasterFixture() } };

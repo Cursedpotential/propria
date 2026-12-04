@@ -2,7 +2,13 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { FixedCaseProvider } from "@/lib/fixed-case-context";
 import ReadPage from "@/app/read/page";
 
@@ -15,18 +21,34 @@ function DocumentRoute({ scenario }: { scenario: string }) {
     const root = createRootRoute();
     const read = createRoute({ getParentRoute: () => root, path: "/read", component: ReadPage });
     const params = new URLSearchParams({ document_workflow: "context-source:" + scenario, mode: "LIVE" });
-    params.set("document_body_ref", scenario === "wrong-body" ? "file:///wrong/body.txt" : "file:///synthetic/document/body.txt");
+    params.set(
+      "document_body_ref",
+      scenario === "wrong-body" ? "file:///wrong/body.txt" : "file:///synthetic/document/body.txt"
+    );
     if (scenario === "passage") params.set("return_to", "/m/search?search_corpus=document&document_q=first");
     if (["passage", "wrong-version", "invalid-range"].includes(scenario)) {
       params.set("document_version", scenario === "wrong-version" ? "different-version" : "document-version-1");
       params.set("document_start", scenario === "invalid-range" ? "-1" : "3");
       params.set("document_end", "8");
     }
-    return createRouter({ routeTree: root.addChildren([read]), history: createMemoryHistory({ initialEntries: ["/read?" + params] }) });
+    return createRouter({
+      routeTree: root.addChildren([read]),
+      history: createMemoryHistory({ initialEntries: ["/read?" + params] }),
+    });
   });
-  return <QueryClientProvider client={client}><FixedCaseProvider><RouterProvider router={router} /></FixedCaseProvider></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <FixedCaseProvider>
+        <RouterProvider router={router} />
+      </FixedCaseProvider>
+    </QueryClientProvider>
+  );
 }
-const meta = { title: "Packages/Document reader routing", component: DocumentRoute, parameters: { layout: "fullscreen" } } satisfies Meta<typeof DocumentRoute>;
+const meta = {
+  title: "Packages/Document reader routing",
+  component: DocumentRoute,
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof DocumentRoute>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Full: Story = { args: { scenario: "full" } };

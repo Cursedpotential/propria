@@ -35,27 +35,18 @@ export function UploadProgress({ items }: UploadProgressProps) {
   return (
     <div className="space-y-3">
       {items.map((item) => (
-        <div
-          key={item.id}
-          className="flex items-center gap-3 rounded-pw-inset border p-3"
-        >
+        <div key={item.id} className="flex items-center gap-3 rounded-pw-inset border p-3">
           <FileIcon className="h-8 w-8 shrink-0 text-pw-text-muted" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium truncate">{item.file.name}</p>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-pw-text-muted">
-                  {humanizeBytes(item.file.size)}
-                </span>
+                <span className="text-xs text-pw-text-muted">{humanizeBytes(item.file.size)}</span>
                 <StatusIcon status={item.status} />
               </div>
             </div>
-            {item.status === "uploading" && (
-              <Progress value={item.progress} className="mt-2 h-1.5" />
-            )}
-            {item.error && (
-              <p className="text-xs text-pw-danger mt-1">{item.error}</p>
-            )}
+            {item.status === "uploading" && <Progress value={item.progress} className="mt-2 h-1.5" />}
+            {item.error && <p className="text-xs text-pw-danger mt-1">{item.error}</p>}
           </div>
         </div>
       ))}

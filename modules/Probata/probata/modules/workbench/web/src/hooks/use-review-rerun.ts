@@ -29,7 +29,11 @@ export const ENGINE_HANDLER_SELECTION = "pending-handler-selection/v1";
 export interface RerunRequest {
   declaredFormat: string;
   /** Context carried into the new run as its first revision; null starts it without context. */
-  context: { assertions: ProfferHumanSourceAssertions; observedSource: ProfferObservedSource; changeReason: string } | null;
+  context: {
+    assertions: ProfferHumanSourceAssertions;
+    observedSource: ProfferObservedSource;
+    changeReason: string;
+  } | null;
   /** A candidate to record at the new run's parser step, "choose" to stop there, null to let the engine choose. */
   parser: ProfferParserCandidate | "choose" | null;
   /** "original": if the new run's repair check stops it, continue with the retained original. */
@@ -42,9 +46,16 @@ export interface PendingGateAnswers {
 }
 
 /** The new run's own offer of the chosen parser (same id and path; its version may have moved on). */
-export function offeredCandidate(preview: ProfferPreviewResponse, choice: ProfferParserCandidate): ProfferParserCandidate | null {
-  const offered = preview.recommended_handler ? [preview.recommended_handler, ...(preview.alternative_handlers ?? [])] : [];
-  const sameRoute = offered.filter((candidate) => candidate.handler_id === choice.handler_id && candidate.execution_path === choice.execution_path);
+export function offeredCandidate(
+  preview: ProfferPreviewResponse,
+  choice: ProfferParserCandidate
+): ProfferParserCandidate | null {
+  const offered = preview.recommended_handler
+    ? [preview.recommended_handler, ...(preview.alternative_handlers ?? [])]
+    : [];
+  const sameRoute = offered.filter(
+    (candidate) => candidate.handler_id === choice.handler_id && candidate.execution_path === choice.execution_path
+  );
   return sameRoute.find((candidate) => candidate.handler_version === choice.handler_version) ?? sameRoute[0] ?? null;
 }
 
@@ -74,50 +85,53 @@ export function useReviewRerun({
   // stop (after a failed parse) is always left to the operator.
   const answeredRef = useRef(new Set<string>());
 
-  const rerun = useCallback(async (request: RerunRequest) => {
-    if (!snapshot || starting) return;
-    setStarting(true);
-    try {
-      const requestId = `proffer-${snapshot.matter_id}-${crypto.randomUUID()}`;
-      let sourceContextRef: string | null = null;
-      if (request.context) {
-        const receipt = await createProfferSourceContext({
+  const rerun = useCallback(
+    async (request: RerunRequest) => {
+      if (!snapshot || starting) return;
+      setStarting(true);
+      try {
+        const requestId = `proffer-${snapshot.matter_id}-${crypto.randomUUID()}`;
+        let sourceContextRef: string | null = null;
+        if (request.context) {
+          const receipt = await createProfferSourceContext({
+            request_id: requestId,
+            matter_id: snapshot.matter_id,
+            court_case_id: snapshot.court_case_id,
+            source_ref: snapshot.source_ref,
+            observed_source: request.context.observedSource,
+            assertions: request.context.assertions,
+            change_reason: request.context.changeReason,
+            matter_mode: mode,
+          });
+          sourceContextRef = receipt.source_context_ref;
+        }
+        const started = await startProffer({
           request_id: requestId,
+          source_ref: snapshot.source_ref,
+          declared_format: request.declaredFormat,
+          parser_options_ref: request.parser ? OPERATOR_HANDLER_SELECTION : ENGINE_HANDLER_SELECTION,
           matter_id: snapshot.matter_id,
           court_case_id: snapshot.court_case_id,
-          source_ref: snapshot.source_ref,
-          observed_source: request.context.observedSource,
-          assertions: request.context.assertions,
-          change_reason: request.context.changeReason,
+          source_context_ref: sourceContextRef,
           matter_mode: mode,
         });
-        sourceContextRef = receipt.source_context_ref;
+        const answers: PendingGateAnswers = {};
+        if (request.parser && request.parser !== "choose") answers.handler = request.parser;
+        if (request.repair) answers.repair = request.repair;
+        if (answers.handler || answers.repair) {
+          setPending((current) => ({ ...current, [started.preview_handle]: answers }));
+        }
+        setStartedHandles((current) => [...current, started.preview_handle]);
+        toast.success("Started a new run of this source");
+        onStarted(started.preview_handle);
+      } catch (error) {
+        toast.error(message(error, "The new run could not be started"));
+      } finally {
+        setStarting(false);
       }
-      const started = await startProffer({
-        request_id: requestId,
-        source_ref: snapshot.source_ref,
-        declared_format: request.declaredFormat,
-        parser_options_ref: request.parser ? OPERATOR_HANDLER_SELECTION : ENGINE_HANDLER_SELECTION,
-        matter_id: snapshot.matter_id,
-        court_case_id: snapshot.court_case_id,
-        source_context_ref: sourceContextRef,
-        matter_mode: mode,
-      });
-      const answers: PendingGateAnswers = {};
-      if (request.parser && request.parser !== "choose") answers.handler = request.parser;
-      if (request.repair) answers.repair = request.repair;
-      if (answers.handler || answers.repair) {
-        setPending((current) => ({ ...current, [started.preview_handle]: answers }));
-      }
-      setStartedHandles((current) => [...current, started.preview_handle]);
-      toast.success("Started a new run of this source");
-      onStarted(started.preview_handle);
-    } catch (error) {
-      toast.error(message(error, "The new run could not be started"));
-    } finally {
-      setStarting(false);
-    }
-  }, [mode, onStarted, snapshot, starting]);
+    },
+    [mode, onStarted, snapshot, starting]
+  );
 
   const pendingForRun = previewHandle ? pending[previewHandle] : undefined;
 
@@ -162,10 +176,13 @@ export function useReviewRerun({
   // preview decision and at the end of the run.
   const ownRun = Boolean(previewHandle) && startedHandles.includes(previewHandle);
   const current = snapshot?.preview_handle === previewHandle ? snapshot : null;
-  const watching = Boolean(previewHandle) && (current
-    ? !current.terminal && current.lifecycle !== "awaiting_preview_decision"
-      && (current.lifecycle === "running" || (ownRun && Boolean(pendingForRun)))
-    : ownRun);
+  const watching =
+    Boolean(previewHandle) &&
+    (current
+      ? !current.terminal &&
+        current.lifecycle !== "awaiting_preview_decision" &&
+        (current.lifecycle === "running" || (ownRun && Boolean(pendingForRun)))
+      : ownRun);
   useEffect(() => {
     if (!watching) return;
     const timer = window.setInterval(() => void loadSnapshot(), 4000);

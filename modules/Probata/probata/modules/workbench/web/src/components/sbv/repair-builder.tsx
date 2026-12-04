@@ -56,20 +56,37 @@ export function RepairProposalList({
 }) {
   return (
     <div className="space-y-1.5" data-testid="repair-proposals">
-      {noStepsProposed(response.proposals) && <p className="text-xs" role="status">{noRepairLine(response.signature)}</p>}
+      {noStepsProposed(response.proposals) && (
+        <p className="text-xs" role="status">
+          {noRepairLine(response.signature)}
+        </p>
+      )}
       {response.proposals.length > 0 && (
         <ol className="space-y-1" aria-label="Proposed repairs">
           {response.proposals.map((proposal, index) => (
-            <li key={`${index}:${proposal.steps.map((step) => step.activity).join(",")}`} className="space-y-1 border p-1.5">
+            <li
+              key={`${index}:${proposal.steps.map((step) => step.activity).join(",")}`}
+              className="space-y-1 border p-1.5"
+            >
               <p className="text-[11px] leading-4">{proposal.rationale}</p>
               {proposal.steps.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1">
                   {proposal.steps.map((step) => (
-                    <span key={step.step_id} className="rounded-pw-control border px-1 text-[10px]" title={step.activity}>
+                    <span
+                      key={step.step_id}
+                      className="rounded-pw-control border px-1 text-[10px]"
+                      title={step.activity}
+                    >
                       {toolLabel(step.activity)}
                     </span>
                   ))}
-                  <Button type="button" variant="secondary" size="xs" className="ml-auto" onClick={() => onUse(proposal)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    className="ml-auto"
+                    onClick={() => onUse(proposal)}
+                  >
                     Use this plan
                   </Button>
                 </div>
@@ -104,7 +121,8 @@ export function RepairBuilder({
     mutationFn: (candidate: ProfferRepairPlan) => runProfferRepairPlan(candidate),
     onSuccess: (response) => setWorkflowId(response.workflow_id),
     onError: (error, candidate) => {
-      if (error instanceof RepairRunRefusedError) setRefusal({ key: planKey(candidate), detail: error.message, checks: error.checks });
+      if (error instanceof RepairRunRefusedError)
+        setRefusal({ key: planKey(candidate), detail: error.message, checks: error.checks });
     },
   });
   const run = useQuery({
@@ -114,7 +132,9 @@ export function RepairBuilder({
     retry: 2,
     // Poll while the run is in flight; stop once it ends or cannot be read.
     refetchInterval: (current) =>
-      current.state.status === "error" || (current.state.data && current.state.data.status !== "running") ? false : 2_000,
+      current.state.status === "error" || (current.state.data && current.state.data.status !== "running")
+        ? false
+        : 2_000,
   });
 
   function openDraft(steps: RepairDraftStep[]) {
@@ -128,7 +148,8 @@ export function RepairBuilder({
   }
 
   const propose = useMutation({
-    mutationFn: () => proposeProfferRepairs(mode, { source_ref: snapshot.source_ref, preview_handle: snapshot.preview_handle }),
+    mutationFn: () =>
+      proposeProfferRepairs(mode, { source_ref: snapshot.source_ref, preview_handle: snapshot.preview_handle }),
     // Nothing to run: open the step builder on the full tool list straight away.
     onSuccess: (response) => {
       if (noStepsProposed(response.proposals)) openDraft([]);
@@ -143,7 +164,13 @@ export function RepairBuilder({
   });
 
   const plan = draft
-    ? planFromDraft({ planId, sourceRef: snapshot.source_ref, previewHandle: snapshot.preview_handle, mode, steps: draft })
+    ? planFromDraft({
+        planId,
+        sourceRef: snapshot.source_ref,
+        previewHandle: snapshot.preview_handle,
+        mode,
+        steps: draft,
+      })
     : null;
   const key = plan ? planKey(plan) : "";
   // A result belongs to the exact plan it judged; any edit makes it stale and hides it.
@@ -156,11 +183,18 @@ export function RepairBuilder({
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-semibold">Repair plan</h4>
         <Button type="button" variant="outline" size="xs" disabled={propose.isPending} onClick={() => propose.mutate()}>
-          {propose.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Wand2 />} Propose repairs
+          {propose.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Wand2 />} Propose
+          repairs
         </Button>
       </div>
-      {propose.error && <p className="text-[11px] text-pw-danger" role="status">{propose.error.message}</p>}
-      {propose.data && <RepairProposalList response={propose.data} onUse={(proposal) => openDraft(draftFromProposal(proposal))} />}
+      {propose.error && (
+        <p className="text-[11px] text-pw-danger" role="status">
+          {propose.error.message}
+        </p>
+      )}
+      {propose.data && (
+        <RepairProposalList response={propose.data} onUse={(proposal) => openDraft(draftFromProposal(proposal))} />
+      )}
 
       {draft && !workflowId && (
         <div className="space-y-1.5">
@@ -181,7 +215,8 @@ export function RepairBuilder({
                 disabled={!plan || validate.isPending || start.isPending}
                 onClick={() => plan && validate.mutate(plan)}
               >
-                {validate.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <ShieldCheck />} Validate
+                {validate.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <ShieldCheck />}{" "}
+                Validate
               </Button>
               <Button
                 type="button"
@@ -195,16 +230,24 @@ export function RepairBuilder({
               </Button>
             </div>
           )}
-          {validate.error && <p className="text-[11px] text-pw-danger" role="status">{validate.error.message}</p>}
+          {validate.error && (
+            <p className="text-[11px] text-pw-danger" role="status">
+              {validate.error.message}
+            </p>
+          )}
           {checked && <RepairCheckList checks={checked.checks} />}
           {refused && (
             <>
-              <p className="break-words text-[11px] text-pw-danger" role="status">{refused.detail}</p>
+              <p className="break-words text-[11px] text-pw-danger" role="status">
+                {refused.detail}
+              </p>
               <RepairCheckList checks={refused.checks} />
             </>
           )}
           {start.error && !(start.error instanceof RepairRunRefusedError) && (
-            <p className="text-[11px] text-pw-danger" role="status">{start.error.message}</p>
+            <p className="text-[11px] text-pw-danger" role="status">
+              {start.error.message}
+            </p>
           )}
         </div>
       )}
@@ -223,7 +266,8 @@ export function RepairBuilder({
               </>
             ) : (
               <>
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Starting the repair run…
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Starting the
+                repair run…
               </>
             )}
           </p>

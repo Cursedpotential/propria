@@ -7,12 +7,29 @@ import { studioApi, studioKeys } from "@/lib/studio-client";
  * file count, plus the read error. Effects: `GET /api/studio/api/containers` (shared cache with the Intake mode). Read-only.
  * The retired intake unit catalog (`/api/unit-catalog`) is no longer read (owner, 2026-11-09: containers and packages replace it).
  */
-export function useSourcesCounts(): { containers: number | null | undefined; files: number | null | undefined; error: Error | null } {
-  const containers = useQuery({ queryKey: studioKeys.containers(), queryFn: ({ signal }) => studioApi.containers(signal), staleTime: 30_000, retry: false });
-  const fileCounts = containers.data?.map(container => container.member_count).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+export function useSourcesCounts(): {
+  containers: number | null | undefined;
+  files: number | null | undefined;
+  error: Error | null;
+} {
+  const containers = useQuery({
+    queryKey: studioKeys.containers(),
+    queryFn: ({ signal }) => studioApi.containers(signal),
+    staleTime: 30_000,
+    retry: false,
+  });
+  const fileCounts = containers.data
+    ?.map((container) => container.member_count)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   return {
     containers: containers.isError ? null : containers.data?.length,
-    files: containers.isError ? null : fileCounts === undefined ? undefined : fileCounts.length ? fileCounts.reduce((sum, value) => sum + value, 0) : null,
+    files: containers.isError
+      ? null
+      : fileCounts === undefined
+        ? undefined
+        : fileCounts.length
+          ? fileCounts.reduce((sum, value) => sum + value, 0)
+          : null,
     error: containers.error,
   };
 }

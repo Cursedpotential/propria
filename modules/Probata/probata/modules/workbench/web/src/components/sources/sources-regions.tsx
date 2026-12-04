@@ -60,41 +60,102 @@ export function SourcesScreen() {
       setOpenKey(key);
       toCreate();
     },
-    add: open ? (item) => setDrafts((current) => current.map((d) => d.key === open.key && !d.items.some((i) => i.root_id === item.root_id && i.path === item.path)
-      ? { ...d, items: [...d.items, item] } : d)) : null,
+    add: open
+      ? (item) =>
+          setDrafts((current) =>
+            current.map((d) =>
+              d.key === open.key && !d.items.some((i) => i.root_id === item.root_id && i.path === item.path)
+                ? { ...d, items: [...d.items, item] }
+                : d
+            )
+          )
+      : null,
     openName: open?.label || open?.items[0]?.path.split("/").at(-1) || "",
   };
-  return <div className="src-screen dremio-ui" data-sources-mode="regions">
-    <header className="src-header"><h1>Sources</h1></header>
-    <section className="src-region" aria-labelledby="src-data-title">
-      <div className="src-region__bar">
-        <h2 id="src-data-title">Data</h2>
-        <div className="pw-tabs" role="group" aria-label="Data view">
-          {(["search", "browse"] as const).map((entry) => <button key={entry} type="button" aria-pressed={mode === entry} onClick={() => go({ [DATA_MODE_PARAM]: entry === "search" ? null : entry })}>{entry === "search" ? "Search" : "Browse"}</button>)}
+  return (
+    <div className="src-screen dremio-ui" data-sources-mode="regions">
+      <header className="src-header">
+        <h1>Sources</h1>
+      </header>
+      <section className="src-region" aria-labelledby="src-data-title">
+        <div className="src-region__bar">
+          <h2 id="src-data-title">Data</h2>
+          <div className="pw-tabs" role="group" aria-label="Data view">
+            {(["search", "browse"] as const).map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                aria-pressed={mode === entry}
+                onClick={() => go({ [DATA_MODE_PARAM]: entry === "search" ? null : entry })}
+              >
+                {entry === "search" ? "Search" : "Browse"}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      {mode === "search" ? <DataSearch actions={actions} /> : <DataBrowse actions={actions} />}
-    </section>
-    <section className="src-region" aria-labelledby="src-create-title">
-      <div className="src-region__bar"><h2 id="src-create-title">Create cell</h2></div>
-      <CreateBlocks target={target} onTarget={setTarget} drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
-    </section>
-    <section className="src-region" aria-label="Cells">
-      <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
-    </section>
-    {containerId && <section className="src-region" aria-label="Cell">
-      <ContainerDetail key={containerId} id={containerId} onClose={() => go({ [INTAKE_PARAMS.container]: null })}
-        onAddPackages={() => { setTarget(containerId); toCreate(); }} />
-    </section>}
-  </div>;
+        {mode === "search" ? <DataSearch actions={actions} /> : <DataBrowse actions={actions} />}
+      </section>
+      <section className="src-region" aria-labelledby="src-create-title">
+        <div className="src-region__bar">
+          <h2 id="src-create-title">Create cell</h2>
+        </div>
+        <CreateBlocks
+          target={target}
+          onTarget={setTarget}
+          drafts={drafts}
+          onDrafts={setDrafts}
+          openKey={openKey}
+          onOpen={setOpenKey}
+        />
+      </section>
+      <section className="src-region" aria-label="Cells">
+        <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
+      </section>
+      {containerId && (
+        <section className="src-region" aria-label="Cell">
+          <ContainerDetail
+            key={containerId}
+            id={containerId}
+            onClose={() => go({ [INTAKE_PARAMS.container]: null })}
+            onAddPackages={() => {
+              setTarget(containerId);
+              toCreate();
+            }}
+          />
+        </section>
+      )}
+    </div>
+  );
 }
 
 /** The buttons on a selected row: Create package, and Add to the open package block. */
 function RowActions({ item, actions }: { item: SelectedItem; actions: PackageActions }) {
-  return <span className="src-row-actions">
-    <button type="button" className="pw-button pw-primary" onClick={(event) => { event.stopPropagation(); actions.create(item); }}>Create package</button>
-    {actions.add && <button type="button" className="pw-button" onClick={(event) => { event.stopPropagation(); actions.add?.(item); }}>Add to {actions.openName || "package"}</button>}
-  </span>;
+  return (
+    <span className="src-row-actions">
+      <button
+        type="button"
+        className="pw-button pw-primary"
+        onClick={(event) => {
+          event.stopPropagation();
+          actions.create(item);
+        }}
+      >
+        Create package
+      </button>
+      {actions.add && (
+        <button
+          type="button"
+          className="pw-button"
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.add?.(item);
+          }}
+        >
+          Add to {actions.openName || "package"}
+        </button>
+      )}
+    </span>
+  );
 }
 
 /** Region B, Search: file names and paths through the search tool (`GET /api/intake/discovery/search`, names lane).
@@ -107,64 +168,192 @@ function DataSearch({ actions }: { actions: PackageActions }) {
   const result = useQuery({
     queryKey: ["sources-search", submitted],
     queryFn: ({ signal }) => searchLane(submitted, "names", 100, signal),
-    enabled: !!submitted, retry: false, staleTime: 30_000,
+    enabled: !!submitted,
+    retry: false,
+    staleTime: 30_000,
   });
   const rows = result.data?.items ?? [];
   const [selected, setSelected] = useState<SearchRow | null>(null);
   const located = useQuery({
     queryKey: ["studio", "locate", selected?.path ?? ""],
     queryFn: ({ signal }) => proposalApi.locate(selected?.path ?? "", signal),
-    enabled: !!selected, retry: false, staleTime: 60_000,
+    enabled: !!selected,
+    retry: false,
+    staleTime: 60_000,
   });
-  return <div className={selected ? "src-data src-data--preview" : "src-data"}>
-    <form className="src-search" role="search" onSubmit={(event) => { event.preventDefault(); setSubmitted(text.trim()); setSelected(null); }}>
-      <input type="search" aria-label="Search" placeholder="Search" value={text} onChange={(event) => setText(event.target.value)} />
-      <button type="submit" className="pw-button" disabled={!text.trim()}>Search</button>
-    </form>
-    {result.isFetching && <p role="status" className="studio-muted">Searching…</p>}
-    {result.isError && <p role="alert" className="studio-error">{result.error instanceof Error ? result.error.message : "Search failed"}</p>}
-    {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
-    {rows.length > 0 && <div className="src-split">
-      <div className="src-table-wrap"><table className="studio-browser__files src-table">
-        <thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
-        <tbody>{rows.map((row) => {
-          const isSelected = selected?.path === row.path;
-          return <tr key={row.id ?? row.path} aria-selected={isSelected} className="src-row" onClick={() => setSelected(row)}>
-            <td className="studio-ellipsis" title={row.filename}>
-              <button type="button" className="studio-link" onClick={(event) => { event.stopPropagation(); setSelected(row); }}>{row.filename || row.name}</button>
-              {isSelected && located.data && <RowActions item={{ root_id: located.data.root_id, path: located.data.path }} actions={actions} />}
-              {isSelected && located.isPending && <small role="status" className="studio-muted"> Locating…</small>}
-              {isSelected && located.isError && <small role="alert" className="studio-error"> {located.error instanceof Error ? located.error.message : "Not found under a source root"}</small>}
-            </td>
-            <td className="studio-ellipsis studio-mono" title={row.path}>{row.path}</td>
-            <td>{row.kind === "directory" ? "Folder" : row.media_type ?? "File"}</td>
-            <td>{row.size === null ? "—" : formatSize(row.size)}</td>
-          </tr>;
-        })}</tbody>
-      </table></div>
-      {selected && <aside className="src-preview" aria-label="Preview">
-        {located.data?.kind === "file" && <StudioVaultFile key={`${located.data.root_id}:${located.data.path}`} root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />}
-        {located.data?.kind === "directory" && <FolderPreview root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />}
-        {located.isError && <SearchInspector key={selected.path} entry={{ row: selected, chunks: 1 }} lane="names" onClose={() => setSelected(null)} />}
-      </aside>}
-    </div>}
-  </div>;
+  return (
+    <div className={selected ? "src-data src-data--preview" : "src-data"}>
+      <form
+        className="src-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSubmitted(text.trim());
+          setSelected(null);
+        }}
+      >
+        <input
+          type="search"
+          aria-label="Search"
+          placeholder="Search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" className="pw-button" disabled={!text.trim()}>
+          Search
+        </button>
+      </form>
+      {result.isFetching && (
+        <p role="status" className="studio-muted">
+          Searching…
+        </p>
+      )}
+      {result.isError && (
+        <p role="alert" className="studio-error">
+          {result.error instanceof Error ? result.error.message : "Search failed"}
+        </p>
+      )}
+      {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
+      {rows.length > 0 && (
+        <div className="src-split">
+          <div className="src-table-wrap">
+            <table className="studio-browser__files src-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Path</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Size</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const isSelected = selected?.path === row.path;
+                  return (
+                    <tr
+                      key={row.id ?? row.path}
+                      aria-selected={isSelected}
+                      className="src-row"
+                      onClick={() => setSelected(row)}
+                    >
+                      <td className="studio-ellipsis" title={row.filename}>
+                        <button
+                          type="button"
+                          className="studio-link"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelected(row);
+                          }}
+                        >
+                          {row.filename || row.name}
+                        </button>
+                        {isSelected && located.data && (
+                          <RowActions
+                            item={{ root_id: located.data.root_id, path: located.data.path }}
+                            actions={actions}
+                          />
+                        )}
+                        {isSelected && located.isPending && (
+                          <small role="status" className="studio-muted">
+                            {" "}
+                            Locating…
+                          </small>
+                        )}
+                        {isSelected && located.isError && (
+                          <small role="alert" className="studio-error">
+                            {" "}
+                            {located.error instanceof Error ? located.error.message : "Not found under a source root"}
+                          </small>
+                        )}
+                      </td>
+                      <td className="studio-ellipsis studio-mono" title={row.path}>
+                        {row.path}
+                      </td>
+                      <td>{row.kind === "directory" ? "Folder" : (row.media_type ?? "File")}</td>
+                      <td>{row.size === null ? "—" : formatSize(row.size)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {selected && (
+            <aside className="src-preview" aria-label="Preview">
+              {located.data?.kind === "file" && (
+                <StudioVaultFile
+                  key={`${located.data.root_id}:${located.data.path}`}
+                  root={located.data.root_id}
+                  path={located.data.path}
+                  onClose={() => setSelected(null)}
+                />
+              )}
+              {located.data?.kind === "directory" && (
+                <FolderPreview root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />
+              )}
+              {located.isError && (
+                <SearchInspector
+                  key={selected.path}
+                  entry={{ row: selected, chunks: 1 }}
+                  lane="names"
+                  onClose={() => setSelected(null)}
+                />
+              )}
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** A folder's listing in the preview pane: names, kinds and sizes of its direct entries (`GET /tree`; read-only). */
 function FolderPreview({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
   const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: () => studioApi.tree(root, path) });
-  return <div className="src-folder-preview">
-    <div className="studio-toolbar"><strong className="studio-ellipsis" title={`${root}/${path}`}>{path.split("/").at(-1) || root}</strong>
-      <button type="button" className="pw-button" onClick={onClose}>Close</button></div>
-    {listing.isPending && <p role="status">Loading…</p>}
-    {listing.error && <p role="alert" className="studio-error">{listing.error.message}</p>}
-    {listing.data && <table className="studio-browser__files">
-      <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
-      <tbody>{listing.data.entries.map((e) => <tr key={e.path}><td className="studio-ellipsis" title={e.path}>{e.name}</td><td>{e.kind === "dir" ? "Folder" : "File"}</td><td>{e.size === null ? "—" : formatSize(e.size)}</td></tr>)}</tbody>
-    </table>}
-    {listing.data?.truncated && <p role="status" className="studio-muted">Listing truncated.</p>}
-  </div>;
+  return (
+    <div className="src-folder-preview">
+      <div className="studio-toolbar">
+        <strong className="studio-ellipsis" title={`${root}/${path}`}>
+          {path.split("/").at(-1) || root}
+        </strong>
+        <button type="button" className="pw-button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {listing.isPending && <p role="status">Loading…</p>}
+      {listing.error && (
+        <p role="alert" className="studio-error">
+          {listing.error.message}
+        </p>
+      )}
+      {listing.data && (
+        <table className="studio-browser__files">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {listing.data.entries.map((e) => (
+              <tr key={e.path}>
+                <td className="studio-ellipsis" title={e.path}>
+                  {e.name}
+                </td>
+                <td>{e.kind === "dir" ? "Folder" : "File"}</td>
+                <td>{e.size === null ? "—" : formatSize(e.size)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {listing.data?.truncated && (
+        <p role="status" className="studio-muted">
+          Listing truncated.
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Region B, Browse: the authorized roots as the ported Dremio tree beside the open folder's listing, with one filter and one
@@ -185,49 +374,92 @@ function DataBrowse({ actions }: { actions: PackageActions }) {
   const path = params.get(INTAKE_PARAMS.path) ?? "";
   const file = params.get(INTAKE_PARAMS.file);
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
-  const openFolder = (root: string, folder: string) => { setFolderPreview(null); go({ [INTAKE_PARAMS.root]: root, [INTAKE_PARAMS.path]: folder, [INTAKE_PARAMS.file]: null }); };
+  const openFolder = (root: string, folder: string) => {
+    setFolderPreview(null);
+    go({ [INTAKE_PARAMS.root]: root, [INTAKE_PARAMS.path]: folder, [INTAKE_PARAMS.file]: null });
+  };
   const previewing = !!rootId && (!!file || folderPreview !== null);
-  return <div className={previewing ? "src-browse src-browse--preview" : "src-browse"}>
-    <div className="src-browse__tree">
-      <ResourceTree
-        heading="Folders"
-        resourceTree={tree.tree}
-        isLoading={roots.isLoading}
-        loadError={roots.isError ? (roots.error instanceof Error ? roots.error.message : "Request failed") : undefined}
-        onRetry={() => void roots.refetch()}
-        emptyText="No folders."
-        isNodeExpanded={tree.isExpanded}
-        isNodeExpandable={(node) => node.meta?.kind !== "file"}
-        formatIdFromNode={(node) => node.id}
-        selectedNodeId={rootId ? studioNodeId(rootId, path) : undefined}
-        handleSelectedNodeChange={(node: DremioNode, wasExpanded: boolean) => {
-          if (node.meta?.exists === false) return;
-          if (node.meta?.kind === "file") return;
-          openFolder(String(node.meta?.root ?? ""), String(node.meta?.path ?? ""));
-          tree.toggle(node, wasExpanded);
-        }}
-        loadingItems={tree.loading}
-        onRetryLoad={tree.retry}
-        shouldAllowAdd={false}
-      />
+  return (
+    <div className={previewing ? "src-browse src-browse--preview" : "src-browse"}>
+      <div className="src-browse__tree">
+        <ResourceTree
+          heading="Folders"
+          resourceTree={tree.tree}
+          isLoading={roots.isLoading}
+          loadError={
+            roots.isError ? (roots.error instanceof Error ? roots.error.message : "Request failed") : undefined
+          }
+          onRetry={() => void roots.refetch()}
+          emptyText="No folders."
+          isNodeExpanded={tree.isExpanded}
+          isNodeExpandable={(node) => node.meta?.kind !== "file"}
+          formatIdFromNode={(node) => node.id}
+          selectedNodeId={rootId ? studioNodeId(rootId, path) : undefined}
+          handleSelectedNodeChange={(node: DremioNode, wasExpanded: boolean) => {
+            if (node.meta?.exists === false) return;
+            if (node.meta?.kind === "file") return;
+            openFolder(String(node.meta?.root ?? ""), String(node.meta?.path ?? ""));
+            tree.toggle(node, wasExpanded);
+          }}
+          loadingItems={tree.loading}
+          onRetryLoad={tree.retry}
+          shouldAllowAdd={false}
+        />
+      </div>
+      <div className="src-browse__list">
+        {rootId ? (
+          <>
+            <div className="studio-toolbar">
+              <input
+                type="search"
+                aria-label="Filter"
+                placeholder="Filter"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
+              <label>
+                <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden
+                files
+              </label>
+              <DetectFolder key={`${rootId}:${path}`} root={rootId} folder={path} />
+            </div>
+            <AssemblyBrowser
+              root={rootId}
+              path={path}
+              filter={filter}
+              hidden={hidden}
+              selected={file ?? folderPreview}
+              onSelect={(entryPath, isFile) => {
+                if (isFile) {
+                  setFolderPreview(null);
+                  go({ [INTAKE_PARAMS.file]: entryPath });
+                } else {
+                  go({ [INTAKE_PARAMS.file]: null });
+                  setFolderPreview(entryPath);
+                }
+              }}
+              actions={(entryPath) => <RowActions item={{ root_id: rootId, path: entryPath }} actions={actions} />}
+              onOpen={(entryPath) => openFolder(rootId, entryPath)}
+            />
+          </>
+        ) : (
+          <p className="studio-muted">No folder open.</p>
+        )}
+      </div>
+      {previewing && (
+        <aside className="src-preview" aria-label="Preview">
+          {file ? (
+            <StudioVaultFile
+              key={`${rootId}:${file}`}
+              root={rootId}
+              path={file}
+              onClose={() => go({ [INTAKE_PARAMS.file]: null })}
+            />
+          ) : (
+            <FolderPreview root={rootId} path={folderPreview ?? ""} onClose={() => setFolderPreview(null)} />
+          )}
+        </aside>
+      )}
     </div>
-    <div className="src-browse__list">
-      {rootId ? <>
-        <div className="studio-toolbar">
-          <input type="search" aria-label="Filter" placeholder="Filter" value={filter} onChange={(event) => setFilter(event.target.value)} />
-          <label><input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden files</label>
-          <DetectFolder key={`${rootId}:${path}`} root={rootId} folder={path} />
-        </div>
-        <AssemblyBrowser root={rootId} path={path} filter={filter} hidden={hidden}
-          selected={file ?? folderPreview}
-          onSelect={(entryPath, isFile) => { if (isFile) { setFolderPreview(null); go({ [INTAKE_PARAMS.file]: entryPath }); } else { go({ [INTAKE_PARAMS.file]: null }); setFolderPreview(entryPath); } }}
-          actions={(entryPath) => <RowActions item={{ root_id: rootId, path: entryPath }} actions={actions} />}
-          onOpen={(entryPath) => openFolder(rootId, entryPath)} />
-      </> : <p className="studio-muted">No folder open.</p>}
-    </div>
-    {previewing && <aside className="src-preview" aria-label="Preview">
-      {file ? <StudioVaultFile key={`${rootId}:${file}`} root={rootId} path={file} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
-        : <FolderPreview root={rootId} path={folderPreview ?? ""} onClose={() => setFolderPreview(null)} />}
-    </aside>}
-  </div>;
+  );
 }

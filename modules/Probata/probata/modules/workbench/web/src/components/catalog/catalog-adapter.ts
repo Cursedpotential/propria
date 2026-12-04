@@ -48,10 +48,14 @@ export function fileType(path: string): string {
 export function homeKey(unit: CatalogUnit): string {
   const home = unit.declaration?.home;
   if (!home) return "";
-  return typeof home === "string" ? home : home.key ?? "";
+  return typeof home === "string" ? home : (home.key ?? "");
 }
 
-export interface VaultPlace { space: string; container: string; prefix: string }
+export interface VaultPlace {
+  space: string;
+  container: string;
+  prefix: string;
+}
 /** Read the type folder and cell folder from a Case Vault key (`.../containers/<type>[/<subtype>]/<container>/...`).
  * Inputs: a key or URI. Output: the place, or null when the key is not under `containers/`. Effects: none. */
 export function vaultPlace(key: string): VaultPlace | null {
@@ -62,7 +66,11 @@ export function vaultPlace(key: string): VaultPlace | null {
   const depth = TWO_LEVEL_TYPES.has(parts[at + 1]) ? 2 : 1;
   const container = parts[at + 1 + depth];
   if (!container) return null;
-  return { space: parts.slice(at + 1, at + 1 + depth).join("/"), container, prefix: parts.slice(0, at + 2 + depth).join("/") + "/" };
+  return {
+    space: parts.slice(at + 1, at + 1 + depth).join("/"),
+    container,
+    prefix: parts.slice(0, at + 2 + depth).join("/") + "/",
+  };
 }
 
 /** The version to open a package with: the newest enriched one (has a generation), else the first registered one. */
@@ -75,13 +83,26 @@ export function preferredVersion(unit: CatalogUnit): CatalogUnitVersion | undefi
  * Inputs: the unit. Output: the params, with null for a coordinate the catalog does not hold so the caller removes it. Effects: none. */
 export function packageWorkspaceParams(unit: CatalogUnit): Record<string, string | null> {
   const selection = preferredVersion(unit)?.selection;
-  return { context_unit: unit.unit_id, occurrence: selection?.occurrence_id ?? null, version: selection?.version_id ?? null, generation: selection?.generation_id ?? null };
+  return {
+    context_unit: unit.unit_id,
+    occurrence: selection?.occurrence_id ?? null,
+    version: selection?.version_id ?? null,
+    generation: selection?.generation_id ?? null,
+  };
 }
 
-function packageName(unit: CatalogUnit): string { return unit.declaration?.unit_slug || unit.unit_id; }
-function members(unit: CatalogUnit): CatalogDeclaredMember[] { return unit.declaration?.members ?? []; }
-function memberCount(unit: CatalogUnit): number { return unit.declaration?.member_count ?? members(unit).length; }
-function containerIdOf(unit: CatalogUnit): string { return unit.declaration?.container_id || (typeof unit.container_id === "string" ? unit.container_id : "") || ""; }
+function packageName(unit: CatalogUnit): string {
+  return unit.declaration?.unit_slug || unit.unit_id;
+}
+function members(unit: CatalogUnit): CatalogDeclaredMember[] {
+  return unit.declaration?.members ?? [];
+}
+function memberCount(unit: CatalogUnit): number {
+  return unit.declaration?.member_count ?? members(unit).length;
+}
+function containerIdOf(unit: CatalogUnit): string {
+  return unit.declaration?.container_id || (typeof unit.container_id === "string" ? unit.container_id : "") || "";
+}
 
 /** The Type column for a package: its members' type when they share one, `Package (mixed)` otherwise, `Package` when members are not listed inline. */
 export function packageType(unit: CatalogUnit): string {
@@ -101,7 +122,10 @@ export function packageStatus(unit: CatalogUnit): string {
  * Inputs: every listed unit. Output: sorted space nodes with all children loaded. Effects: none.
  * Units without a Case Vault home go under the `Not in the Case Vault yet` space; units naming no cell under `No cell recorded`. */
 export function buildCatalogTree(units: CatalogUnit[]): DremioNode[] {
-  const spaces = new Map<string, Map<string, { name: string; containerId: string; prefix: string; units: CatalogUnit[] }>>();
+  const spaces = new Map<
+    string,
+    Map<string, { name: string; containerId: string; prefix: string; units: CatalogUnit[] }>
+  >();
   for (const unit of units) {
     const place = vaultPlace(homeKey(unit));
     const containerId = containerIdOf(unit);
@@ -109,30 +133,68 @@ export function buildCatalogTree(units: CatalogUnit[]): DremioNode[] {
     const folderKey = containerId || place?.container || NO_CONTAINER;
     const folders = spaces.get(space) ?? new Map();
     spaces.set(space, folders);
-    const folder = folders.get(folderKey) ?? { name: place?.container || containerId || NO_CONTAINER, containerId, prefix: place?.prefix ?? "", units: [] };
+    const folder = folders.get(folderKey) ?? {
+      name: place?.container || containerId || NO_CONTAINER,
+      containerId,
+      prefix: place?.prefix ?? "",
+      units: [],
+    };
     folder.units.push(unit);
     folders.set(folderKey, folder);
   }
   const byName = (a: DremioNode, b: DremioNode) => a.name.localeCompare(b.name);
-  return [...spaces.entries()].map(([space, folders]) => {
-    const containers = [...folders.entries()].map(([key, folder]) => {
-      const packages = folder.units.map((unit) => ({
-        id: `package::${unit.unit_id}`, name: packageName(unit), type: "VIRTUAL_DATASET" as const, fullPath: [space, folder.name, packageName(unit)],
-        tags: [`${memberCount(unit)} member${memberCount(unit) === 1 ? "" : "s"}`],
-        meta: { kind: "package", unitId: unit.unit_id, containerKey: key, space, typeLabel: packageType(unit), status: packageStatus(unit), modified: unit.date_end ?? undefined },
-      })).sort(byName);
+  return [...spaces.entries()]
+    .map(([space, folders]) => {
+      const containers = [...folders.entries()]
+        .map(([key, folder]) => {
+          const packages = folder.units
+            .map((unit) => ({
+              id: `package::${unit.unit_id}`,
+              name: packageName(unit),
+              type: "VIRTUAL_DATASET" as const,
+              fullPath: [space, folder.name, packageName(unit)],
+              tags: [`${memberCount(unit)} member${memberCount(unit) === 1 ? "" : "s"}`],
+              meta: {
+                kind: "package",
+                unitId: unit.unit_id,
+                containerKey: key,
+                space,
+                typeLabel: packageType(unit),
+                status: packageStatus(unit),
+                modified: unit.date_end ?? undefined,
+              },
+            }))
+            .sort(byName);
+          return {
+            id: `container::${space}::${key}`,
+            name: folder.name,
+            type: "FOLDER" as const,
+            fullPath: [space, folder.name],
+            resources: packages,
+            tags: [`${packages.length} package${packages.length === 1 ? "" : "s"}`],
+            meta: {
+              kind: "container",
+              containerId: folder.containerId,
+              containerKey: key,
+              space,
+              prefix: folder.prefix,
+              typeLabel: folder.prefix ? "Folder" : "Cell",
+              unitIds: folder.units.map((unit) => unit.unit_id),
+            },
+          } satisfies DremioNode;
+        })
+        .sort(byName);
       return {
-        id: `container::${space}::${key}`, name: folder.name, type: "FOLDER" as const, fullPath: [space, folder.name], resources: packages,
-        tags: [`${packages.length} package${packages.length === 1 ? "" : "s"}`],
-        meta: { kind: "container", containerId: folder.containerId, containerKey: key, space, prefix: folder.prefix, typeLabel: folder.prefix ? "Folder" : "Cell", unitIds: folder.units.map((unit) => unit.unit_id) },
+        id: `space::${space}`,
+        name: space,
+        type: "SPACE" as const,
+        fullPath: [space],
+        resources: containers,
+        tags: [`${containers.length} container${containers.length === 1 ? "" : "s"}`],
+        meta: { kind: "space", space, typeLabel: "Type folder" },
       } satisfies DremioNode;
-    }).sort(byName);
-    return {
-      id: `space::${space}`, name: space, type: "SPACE" as const, fullPath: [space], resources: containers,
-      tags: [`${containers.length} container${containers.length === 1 ? "" : "s"}`],
-      meta: { kind: "space", space, typeLabel: "Type folder" },
-    } satisfies DremioNode;
-  }).sort((a, b) => (a.name === UNPLACED_SPACE ? 1 : b.name === UNPLACED_SPACE ? -1 : a.name.localeCompare(b.name)));
+    })
+    .sort((a, b) => (a.name === UNPLACED_SPACE ? 1 : b.name === UNPLACED_SPACE ? -1 : a.name.localeCompare(b.name)));
 }
 
 /** Find a node by id anywhere in the tree. */
@@ -151,13 +213,25 @@ function code(value: string): string {
   const fence = "`".repeat(longest + 1);
   return `${fence}${value.includes("`") ? ` ${value} ` : value}${fence}`;
 }
-function text(value: unknown): string { return typeof value === "string" && value ? value : NOT_RECORDED; }
+function text(value: unknown): string {
+  return typeof value === "string" && value ? value : NOT_RECORDED;
+}
 
 /** One member's lineage: its original vault/v1 path and version (C4 fields `original_v1_path`, `original_version_id`),
  * its Case Vault key and pinned B2 version. A field the catalog does not carry reads `Not recorded`. */
-export function memberLineage(member: CatalogDeclaredMember): { originalPath: string; originalVersion: string; vaultRef: string; b2Version: string } {
+export function memberLineage(member: CatalogDeclaredMember): {
+  originalPath: string;
+  originalVersion: string;
+  vaultRef: string;
+  b2Version: string;
+} {
   const meta = member.metadata ?? {};
-  return { originalPath: text(meta.original_v1_path), originalVersion: text(meta.original_version_id), vaultRef: text(member.source?.source_ref), b2Version: text(member.source?.provider_version_id) };
+  return {
+    originalPath: text(meta.original_v1_path),
+    originalVersion: text(meta.original_version_id),
+    vaultRef: text(member.source?.source_ref),
+    b2Version: text(member.source?.provider_version_id),
+  };
 }
 
 /** The processing lineage of a unit: one line per registered version with its parser generation and metadata state. */
@@ -181,28 +255,55 @@ export function packageEntity(unit: CatalogUnit, node?: DremioNode): CatalogEnti
     { label: "Type", value: packageType(unit) },
     { label: "Category", value: text(declaration.category ?? unit.classification?.category) },
     { label: "Members", value: String(memberCount(unit)) },
-    { label: "Declaration revision", value: declaration.revision !== undefined ? String(declaration.revision) : NOT_RECORDED },
+    {
+      label: "Declaration revision",
+      value: declaration.revision !== undefined ? String(declaration.revision) : NOT_RECORDED,
+    },
     { label: "Dates", value: unit.date_start ? `${unit.date_start} to ${unit.date_end ?? ""}` : NOT_RECORDED },
   ];
-  if (unit.missing_required_members?.length) overview.push({ label: "Missing members", value: unit.missing_required_members.join(", "), tone: "bad" });
-  if (unit.missing_metadata?.length) overview.push({ label: "Missing metadata", value: unit.missing_metadata.join(", "), tone: "warn" });
+  if (unit.missing_required_members?.length)
+    overview.push({ label: "Missing members", value: unit.missing_required_members.join(", "), tone: "bad" });
+  if (unit.missing_metadata?.length)
+    overview.push({ label: "Missing metadata", value: unit.missing_metadata.join(", "), tone: "warn" });
   const columns: DetailColumn[] = members(unit).map((member) => {
     const lineage = memberLineage(member);
-    return { name: member.native_path, type: fileType(member.native_path), detail: `from ${lineage.originalPath} · B2 ${lineage.b2Version}`, status: member.source ? "ok" : "missing" };
+    return {
+      name: member.native_path,
+      type: fileType(member.native_path),
+      detail: `from ${lineage.originalPath} · B2 ${lineage.b2Version}`,
+      status: member.source ? "ok" : "missing",
+    };
   });
   const lines = [`**${packageName(unit)}**${declaration.source_root ? ` from ${code(declaration.source_root)}` : ""}`];
   if (members(unit).length) {
-    lines.push("", "### Lineage", "| Member | Type | Original (vault/v1) | Original version | Case Vault | B2 version |", "|---|---|---|---|---|---|");
+    lines.push(
+      "",
+      "### Lineage",
+      "| Member | Type | Original (vault/v1) | Original version | Case Vault | B2 version |",
+      "|---|---|---|---|---|---|"
+    );
     for (const member of members(unit)) {
       const l = memberLineage(member);
-      lines.push(`| ${code(member.native_path)} | ${fileType(member.native_path)} | ${code(l.originalPath)} | ${code(l.originalVersion)} | ${code(l.vaultRef)} | ${code(l.b2Version)} |`);
+      lines.push(
+        `| ${code(member.native_path)} | ${fileType(member.native_path)} | ${code(l.originalPath)} | ${code(l.originalVersion)} | ${code(l.vaultRef)} | ${code(l.b2Version)} |`
+      );
     }
-  } else if (memberCount(unit)) lines.push("", `${memberCount(unit)} members are recorded by reference in the cell; they are not listed inline in the catalog row.`);
+  } else if (memberCount(unit))
+    lines.push(
+      "",
+      `${memberCount(unit)} members are recorded by reference in the cell; they are not listed inline in the catalog row.`
+    );
   const runs = processingLines(unit);
   lines.push("", "### Processing", ...(runs.length ? runs : ["No processing recorded."]));
   return {
-    id: node?.id ?? `package::${unit.unit_id}`, name: packageName(unit), fullPath: node?.fullPath ?? [packageName(unit)], iconName: "entities/dataset-view",
-    tags: [`Type: ${packageType(unit)}`, ...(declaration.category ? [`Category: ${declaration.category}`] : [])], overview, columns, wiki: lines.join("\n"),
+    id: node?.id ?? `package::${unit.unit_id}`,
+    name: packageName(unit),
+    fullPath: node?.fullPath ?? [packageName(unit)],
+    iconName: "entities/dataset-view",
+    tags: [`Type: ${packageType(unit)}`, ...(declaration.category ? [`Category: ${declaration.category}`] : [])],
+    overview,
+    columns,
+    wiki: lines.join("\n"),
   };
 }
 
@@ -218,11 +319,28 @@ export function containerEntity(node: DremioNode, units: CatalogUnit[]): Catalog
     { label: "Packages", value: String(own.length) },
     { label: "Members", value: String(total) },
   ];
-  const lines = [`Cell ${code(node.name)}${meta.prefix ? ` at ${code(String(meta.prefix))}` : ""}.`, "", "### Packages",
-    ...own.map((unit) => `- ${code(packageName(unit))}: ${packageType(unit)}, ${memberCount(unit)} member${memberCount(unit) === 1 ? "" : "s"}, ${packageStatus(unit).replace(/_/g, " ")}`)];
+  const lines = [
+    `Cell ${code(node.name)}${meta.prefix ? ` at ${code(String(meta.prefix))}` : ""}.`,
+    "",
+    "### Packages",
+    ...own.map(
+      (unit) =>
+        `- ${code(packageName(unit))}: ${packageType(unit)}, ${memberCount(unit)} member${memberCount(unit) === 1 ? "" : "s"}, ${packageStatus(unit).replace(/_/g, " ")}`
+    ),
+  ];
   return {
-    id: node.id, name: node.name, fullPath: node.fullPath, iconName: "entities/blue-folder", tags: node.tags ?? [], overview, wiki: lines.join("\n"),
-    columns: own.map((unit) => ({ name: packageName(unit), type: packageType(unit), detail: `${memberCount(unit)} members · ${unit.unit_id}` })),
+    id: node.id,
+    name: node.name,
+    fullPath: node.fullPath,
+    iconName: "entities/blue-folder",
+    tags: node.tags ?? [],
+    overview,
+    wiki: lines.join("\n"),
+    columns: own.map((unit) => ({
+      name: packageName(unit),
+      type: packageType(unit),
+      detail: `${memberCount(unit)} members · ${unit.unit_id}`,
+    })),
   };
 }
 
@@ -231,9 +349,24 @@ export function spaceEntity(node: DremioNode): CatalogEntity {
   const containers = node.resources ?? [];
   const packages = containers.reduce((sum, container) => sum + (container.resources?.length ?? 0), 0);
   return {
-    id: node.id, name: node.name, fullPath: node.fullPath, iconName: "entities/space", tags: node.tags ?? [],
-    overview: [{ label: "Type folder", value: node.name }, { label: "Cells", value: String(containers.length) }, { label: "Packages", value: String(packages) }],
-    columns: containers.map((container) => ({ name: container.name, type: String(container.meta?.typeLabel ?? "Folder"), detail: `${container.resources?.length ?? 0} packages` })),
-    wiki: node.name === UNPLACED_SPACE ? "These packages have no Case Vault home in their declaration yet." : `Type folder ${code(`casevault/containers/${node.name}/`)}.`,
+    id: node.id,
+    name: node.name,
+    fullPath: node.fullPath,
+    iconName: "entities/space",
+    tags: node.tags ?? [],
+    overview: [
+      { label: "Type folder", value: node.name },
+      { label: "Cells", value: String(containers.length) },
+      { label: "Packages", value: String(packages) },
+    ],
+    columns: containers.map((container) => ({
+      name: container.name,
+      type: String(container.meta?.typeLabel ?? "Folder"),
+      detail: `${container.resources?.length ?? 0} packages`,
+    })),
+    wiki:
+      node.name === UNPLACED_SPACE
+        ? "These packages have no Case Vault home in their declaration yet."
+        : `Type folder ${code(`casevault/containers/${node.name}/`)}.`,
   };
 }

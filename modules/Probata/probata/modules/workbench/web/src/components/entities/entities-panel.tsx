@@ -10,7 +10,12 @@ import { formatWhen } from "@/components/entities/format";
 import { ValidationChecklist, WorkflowSteps } from "@/components/entities/workflow-steps";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useEntityActions, useEntityProposals, useEntityWritesPending, useWorkflowProgress } from "@/hooks/use-entity-extraction";
+import {
+  useEntityActions,
+  useEntityProposals,
+  useEntityWritesPending,
+  useWorkflowProgress,
+} from "@/hooks/use-entity-extraction";
 import {
   newIdempotencyKey,
   type ExtractionRunSummary,
@@ -50,7 +55,15 @@ function inFlight(workflowId: string | null, progress: { data?: WorkflowProgress
  * A validation belongs to the proposals it read: any change hides it and the
  * workflow needs a fresh one (the engine also refuses a stale digest).
  */
-export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason }: { previewHandle: string; mode: MatterMode; extractionUnavailableReason?: string | null }) {
+export function EntitiesPanel({
+  previewHandle,
+  mode,
+  extractionUnavailableReason,
+}: {
+  previewHandle: string;
+  mode: MatterMode;
+  extractionUnavailableReason?: string | null;
+}) {
   const proposals = useEntityProposals(previewHandle, mode);
   const actions = useEntityActions(previewHandle, mode);
   const writing = useEntityWritesPending(previewHandle, mode);
@@ -60,7 +73,10 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
   const commit = useWorkflowProgress("commit", commitId, previewHandle, mode);
   const [view, setView] = useState<"entities" | "events">("entities");
   const [useModel, setUseModel] = useState(true);
-  const [validation, setValidation] = useState<{ report: ValidationReport; basis: ProposalsResponse | undefined } | null>(null);
+  const [validation, setValidation] = useState<{
+    report: ValidationReport;
+    basis: ProposalsResponse | undefined;
+  } | null>(null);
   const [selectedEntities, setSelectedEntities] = useState<string[]>([]);
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [mergeName, setMergeName] = useState("");
@@ -68,10 +84,24 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
   const data = proposals.data;
   const report = validation && validation.basis === data && !writing ? validation.report : undefined;
 
-  const entities = useMemo(() => [...(data?.entities ?? [])].sort((left, right) =>
-    (STATE_ORDER[left.review_state] ?? 3) - (STATE_ORDER[right.review_state] ?? 3) || right.mention_count - left.mention_count), [data]);
-  const events = useMemo(() => [...(data?.events ?? [])].sort((left, right) =>
-    (STATE_ORDER[left.review_state] ?? 3) - (STATE_ORDER[right.review_state] ?? 3) || (left.occurred_at ?? "").localeCompare(right.occurred_at ?? "")), [data]);
+  const entities = useMemo(
+    () =>
+      [...(data?.entities ?? [])].sort(
+        (left, right) =>
+          (STATE_ORDER[left.review_state] ?? 3) - (STATE_ORDER[right.review_state] ?? 3) ||
+          right.mention_count - left.mention_count
+      ),
+    [data]
+  );
+  const events = useMemo(
+    () =>
+      [...(data?.events ?? [])].sort(
+        (left, right) =>
+          (STATE_ORDER[left.review_state] ?? 3) - (STATE_ORDER[right.review_state] ?? 3) ||
+          (left.occurred_at ?? "").localeCompare(right.occurred_at ?? "")
+      ),
+    [data]
+  );
   const runs = useMemo(() => latestRuns(data?.extractions ?? []), [data]);
   const pendingEntities = entities.filter((entity) => entity.review_state === "pending").length;
   const pendingEvents = events.filter((event) => event.review_state === "pending").length;
@@ -88,33 +118,37 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
     }
   };
 
-  const extract = () => run(async () => {
-    if (extractionUnavailableReason) throw new Error(extractionUnavailableReason);
-    const started = await actions.extract.mutateAsync({ useModel, key: newIdempotencyKey("extract") });
-    setExtractionId(started.workflow_id);
-  });
-  const validate = () => run(async () => {
-    const basis = data;
-    setValidation({ report: await actions.validate.mutateAsync(), basis });
-  });
-  const commitNow = () => run(async () => {
-    if (extractionUnavailableReason) throw new Error(extractionUnavailableReason);
-    if (!report?.ok) return;
-    const started = await actions.commit.mutateAsync({ digest: report.digest, key: newIdempotencyKey("commit") });
-    setCommitId(started.workflow_id);
-    setValidation(null);
-  });
-  const merge = () => run(async () => {
-    const name = mergeName.trim() || undefined;
-    if (view === "entities") {
-      await actions.correctEntity({ op: "merge", candidate_ids: selectedEntities, name });
-      setSelectedEntities([]);
-    } else {
-      await actions.correctEvent({ op: "merge", candidate_ids: selectedEvents, title: name });
-      setSelectedEvents([]);
-    }
-    setMergeName("");
-  });
+  const extract = () =>
+    run(async () => {
+      if (extractionUnavailableReason) throw new Error(extractionUnavailableReason);
+      const started = await actions.extract.mutateAsync({ useModel, key: newIdempotencyKey("extract") });
+      setExtractionId(started.workflow_id);
+    });
+  const validate = () =>
+    run(async () => {
+      const basis = data;
+      setValidation({ report: await actions.validate.mutateAsync(), basis });
+    });
+  const commitNow = () =>
+    run(async () => {
+      if (extractionUnavailableReason) throw new Error(extractionUnavailableReason);
+      if (!report?.ok) return;
+      const started = await actions.commit.mutateAsync({ digest: report.digest, key: newIdempotencyKey("commit") });
+      setCommitId(started.workflow_id);
+      setValidation(null);
+    });
+  const merge = () =>
+    run(async () => {
+      const name = mergeName.trim() || undefined;
+      if (view === "entities") {
+        await actions.correctEntity({ op: "merge", candidate_ids: selectedEntities, name });
+        setSelectedEntities([]);
+      } else {
+        await actions.correctEvent({ op: "merge", candidate_ids: selectedEvents, title: name });
+        setSelectedEvents([]);
+      }
+      setMergeName("");
+    });
   const toggle = (setter: typeof setSelectedEntities, id: string) => (on: boolean) =>
     setter((current) => (on ? [...current, id] : current.filter((value) => value !== id)));
 
@@ -122,13 +156,35 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
     <div className="space-y-2" data-testid="entities-panel">
       <header className="flex flex-wrap items-center gap-2 border bg-pw-surface px-3 py-2">
         <h2 className="text-sm font-semibold">Entities and events</h2>
-        <label className="ml-auto inline-flex items-center gap-1 text-xs" title="Also read message text with the extraction model: names, places, organizations and events">
-          <input type="checkbox" checked={useModel} disabled={Boolean(extractionUnavailableReason)} onChange={(change) => setUseModel(change.target.checked)} /> Read message text
+        <label
+          className="ml-auto inline-flex items-center gap-1 text-xs"
+          title="Also read message text with the extraction model: names, places, organizations and events"
+        >
+          <input
+            type="checkbox"
+            checked={useModel}
+            disabled={Boolean(extractionUnavailableReason)}
+            onChange={(change) => setUseModel(change.target.checked)}
+          />{" "}
+          Read message text
         </label>
-        <Button type="button" size="sm" onClick={() => void extract()} disabled={Boolean(extractionUnavailableReason) || extracting || committing} title={extractionUnavailableReason ?? undefined} data-testid="extract-entities-button">
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => void extract()}
+          disabled={Boolean(extractionUnavailableReason) || extracting || committing}
+          title={extractionUnavailableReason ?? undefined}
+          data-testid="extract-entities-button"
+        >
           <ScanSearch /> {extracting ? "Extracting…" : "Extract entities"}
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => void validate()} disabled={!data || writing || actions.validate.isPending || committing}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void validate()}
+          disabled={!data || writing || actions.validate.isPending || committing}
+        >
           <ShieldCheck /> Validate
         </Button>
         <Button
@@ -137,23 +193,34 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
           variant="outline"
           onClick={() => void commitNow()}
           disabled={Boolean(extractionUnavailableReason) || !report?.ok || writing || committing}
-          title={report?.ok ? "Commit these proposals to the registry and the timeline" : "Validate first; every check must pass"}
+          title={
+            report?.ok
+              ? "Commit these proposals to the registry and the timeline"
+              : "Validate first; every check must pass"
+          }
           data-testid="run-entity-workflow-button"
         >
           <Play /> Run workflow
         </Button>
       </header>
-      {extractionUnavailableReason && <p className="border bg-pw-surface p-3 text-sm text-pw-text-muted" role="status">{extractionUnavailableReason}</p>}
+      {extractionUnavailableReason && (
+        <p className="border bg-pw-surface p-3 text-sm text-pw-text-muted" role="status">
+          {extractionUnavailableReason}
+        </p>
+      )}
 
       {runs.length > 0 && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-pw-text-muted">
           {runs.map((extractionRun) => (
             <span key={extractionRun.id} className="inline-flex items-center gap-1">
-              {extractionRun.extractor.replace("probata.", "")} · {extractionRun.status} · {formatWhen(extractionRun.finished_at ?? extractionRun.started_at)}
+              {extractionRun.extractor.replace("probata.", "")} · {extractionRun.status} ·{" "}
+              {formatWhen(extractionRun.finished_at ?? extractionRun.started_at)}
               {invalidBatches(extractionRun).length > 0 && (
                 <span
                   className=" text-pw-attention"
-                  title={invalidBatches(extractionRun).map((batch) => `messages #${batch.first_ordinal}–#${batch.last_ordinal}: ${batch.reason}`).join("\n")}
+                  title={invalidBatches(extractionRun)
+                    .map((batch) => `messages #${batch.first_ordinal}–#${batch.last_ordinal}: ${batch.reason}`)
+                    .join("\n")}
                 >
                   <Flag className="inline size-3" aria-label="some model output failed validation and was not used" />
                 </span>
@@ -178,14 +245,22 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
       )}
 
       <nav className="flex gap-1 border-b" role="tablist" aria-label="Proposal views">
-        {([["entities", `People, places and organizations (${pendingEntities})`], ["events", `Events (${pendingEvents})`]] as const).map(([id, label]) => (
+        {(
+          [
+            ["entities", `People, places and organizations (${pendingEntities})`],
+            ["events", `Events (${pendingEvents})`],
+          ] as const
+        ).map(([id, label]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={cn("border-b-2 px-3 py-1.5 text-xs font-semibold", view === id ? "border-pw-accent text-pw-accent" : "border-transparent text-pw-text-muted")}
+            className={cn(
+              "border-b-2 px-3 py-1.5 text-xs font-semibold",
+              view === id ? "border-pw-accent text-pw-accent" : "border-transparent text-pw-text-muted"
+            )}
           >
             {label}
           </button>
@@ -204,50 +279,68 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
             value={mergeName}
             onChange={(change) => setMergeName(change.target.value)}
           />
-          <Button type="button" size="xs" onClick={() => void merge()} disabled={writing}>Merge</Button>
-          <Button type="button" size="xs" variant="ghost" onClick={() => (view === "entities" ? setSelectedEntities([]) : setSelectedEvents([]))}>Clear</Button>
+          <Button type="button" size="xs" onClick={() => void merge()} disabled={writing}>
+            Merge
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => (view === "entities" ? setSelectedEntities([]) : setSelectedEvents([]))}
+          >
+            Clear
+          </Button>
         </div>
       )}
 
       {proposals.isLoading && <p className="text-xs text-pw-text-muted">Loading proposals…</p>}
-      {data && view === "entities" && (entities.length === 0 ? (
-        <p className="border p-4 text-center text-xs text-pw-text-muted">No proposals yet. Extract entities to propose the people, places and organizations in this run.</p>
-      ) : (
-        <ul className="space-y-1">
-          {entities.map((proposal) => (
-            <EntityCard
-              key={proposal.candidate_id}
-              proposal={proposal}
-              previewHandle={previewHandle}
-              mode={mode}
-              entityTypes={data.entity_types}
-              aliasKinds={data.alias_kinds}
-              selected={selectedEntities.includes(proposal.candidate_id)}
-              onSelect={toggle(setSelectedEntities, proposal.candidate_id)}
-              actions={actions}
-            />
-          ))}
-        </ul>
-      ))}
-      {data && view === "events" && (events.length === 0 ? (
-        <p className="border p-4 text-center text-xs text-pw-text-muted">No events proposed. Extraction proposes them from message text; open any message to mark one worth recalling.</p>
-      ) : (
-        <ul className="space-y-1">
-          {events.map((event) => (
-            <EventCard
-              key={event.candidate_id}
-              event={event}
-              previewHandle={previewHandle}
-              mode={mode}
-              eventTypes={data.event_types}
-              entities={entities}
-              selected={selectedEvents.includes(event.candidate_id)}
-              onSelect={toggle(setSelectedEvents, event.candidate_id)}
-              actions={actions}
-            />
-          ))}
-        </ul>
-      ))}
+      {data &&
+        view === "entities" &&
+        (entities.length === 0 ? (
+          <p className="border p-4 text-center text-xs text-pw-text-muted">
+            No proposals yet. Extract entities to propose the people, places and organizations in this run.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {entities.map((proposal) => (
+              <EntityCard
+                key={proposal.candidate_id}
+                proposal={proposal}
+                previewHandle={previewHandle}
+                mode={mode}
+                entityTypes={data.entity_types}
+                aliasKinds={data.alias_kinds}
+                selected={selectedEntities.includes(proposal.candidate_id)}
+                onSelect={toggle(setSelectedEntities, proposal.candidate_id)}
+                actions={actions}
+              />
+            ))}
+          </ul>
+        ))}
+      {data &&
+        view === "events" &&
+        (events.length === 0 ? (
+          <p className="border p-4 text-center text-xs text-pw-text-muted">
+            No events proposed. Extraction proposes them from message text; open any message to mark one worth
+            recalling.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {events.map((event) => (
+              <EventCard
+                key={event.candidate_id}
+                event={event}
+                previewHandle={previewHandle}
+                mode={mode}
+                eventTypes={data.event_types}
+                entities={entities}
+                selected={selectedEvents.includes(event.candidate_id)}
+                onSelect={toggle(setSelectedEvents, event.candidate_id)}
+                actions={actions}
+              />
+            ))}
+          </ul>
+        ))}
     </div>
   );
 }

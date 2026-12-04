@@ -22,18 +22,16 @@ import {
   ReviewSourceReference,
 } from "@/platform-ui/review-workspace-controls";
 import { InspectionDialog } from "@/platform-ui/donors/shadcnio/inspection-dialog";
-import {
-  Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent,
-} from "@/platform-ui/donors/shadcn/empty";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from "@/platform-ui/donors/shadcn/empty";
 ```
 
-| Component | Supported behavior | Caller responsibility |
-|---|---|---|
-| `ReviewSourceReference` | Collision-aware popup, selectable exact text, copy success/error, optional open action | Supply the real exact-version locator and existing router callback |
+| Component                | Supported behavior                                                                         | Caller responsibility                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `ReviewSourceReference`  | Collision-aware popup, selectable exact text, copy success/error, optional open action     | Supply the real exact-version locator and existing router callback                |
 | `ReviewSelectionActions` | Joined action controls, exact known count or explicitly unavailable count, wrapping region | Exact selected membership, per-action enabled rationale, handlers and persistence |
-| `ReviewComparison` | Keyboard/pointer-resizable desktop panels; one readable active account tab on phone | Actual SBV/native reader nodes, labels, active phone side, drafts and selection |
-| `InspectionDialog` | Scrollable long content with visible footer actions, modal keyboard/focus behavior | Existing attachment/viewer content and source-opening action |
-| Donor `Empty` slots | Bounded explanation and recovery action | Distinguish no selection/no result from query failure or incomplete coverage |
+| `ReviewComparison`       | Keyboard/pointer-resizable desktop panels; one readable active account tab on phone        | Actual SBV/native reader nodes, labels, active phone side, drafts and selection   |
+| `InspectionDialog`       | Scrollable long content with visible footer actions, modal keyboard/focus behavior         | Existing attachment/viewer content and source-opening action                      |
+| Donor `Empty` slots      | Bounded explanation and recovery action                                                    | Distinguish no selection/no result from query failure or incomplete coverage      |
 
 ## Reader composition
 

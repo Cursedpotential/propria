@@ -30,15 +30,18 @@ function sameMember(entry: MembershipEntry, packageId: string, path: string): bo
 
 export function useContainerPaths(containerIds: string[]) {
   const ids = [...new Set(containerIds.filter(Boolean))];
-  const reads = useQueries({ queries: ids.map(id => ({
-    queryKey: ["studio", "membership-paths", id],
-    queryFn: ({ signal }: { signal: AbortSignal }) => allEntries(id, signal),
-    staleTime: 60_000, retry: false,
-  })) });
-  const entries = reads.flatMap(read => read.data ?? []);
+  const reads = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["studio", "membership-paths", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => allEntries(id, signal),
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  const entries = reads.flatMap((read) => read.data ?? []);
   /** The member's path inside its cell; the file name until membership answers. */
   return (packageId: string, path: string): string => {
-    const entry = entries.find(item => sameMember(item, packageId, path));
+    const entry = entries.find((item) => sameMember(item, packageId, path));
     return entry?.container_relative_path || fileName(path);
   };
 }

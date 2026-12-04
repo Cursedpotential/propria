@@ -39,9 +39,7 @@ function safeAttributes(value: unknown): Record<string, SafeRunEventScalar> | nu
   if (
     entries.some(
       ([key, item]) =>
-        UNSAFE_ATTRIBUTE_SEGMENT.test(key) ||
-        !isSafeScalar(item) ||
-        (typeof item === "string" && item.length > 1024),
+        UNSAFE_ATTRIBUTE_SEGMENT.test(key) || !isSafeScalar(item) || (typeof item === "string" && item.length > 1024)
     )
   ) {
     return null;

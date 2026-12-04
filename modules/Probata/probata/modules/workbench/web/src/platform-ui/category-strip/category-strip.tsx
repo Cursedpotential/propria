@@ -41,8 +41,19 @@ export function CategoryStrip({
   onSelectRow,
 }: CategoryStripProps) {
   const bySize = categoryTotals(rows);
-  const totals = categoryTotals(rows, order ?? schemeOrder(bySize.map(([c]) => c), scheme));
-  const color = schemeColors(totals.map(([c]) => c), scheme, colors);
+  const totals = categoryTotals(
+    rows,
+    order ??
+      schemeOrder(
+        bySize.map(([c]) => c),
+        scheme
+      )
+  );
+  const color = schemeColors(
+    totals.map(([c]) => c),
+    scheme,
+    colors
+  );
   const offScale = (c: string) => scheme.kind !== "categorical" && !colors?.[c] && schemeValue(scheme, c) === undefined;
 
   return (
@@ -50,8 +61,11 @@ export function CategoryStrip({
       {showLegend ? (
         <div className="category-strip-legend" aria-label="Categories">
           {totals.map(([category, weight]) => (
-            <span key={category} className={offScale(category) ? "off-scale" : undefined}
-                  title={offScale(category) ? `Not on the ${scheme.label} scale` : undefined}>
+            <span
+              key={category}
+              className={offScale(category) ? "off-scale" : undefined}
+              title={offScale(category) ? `Not on the ${scheme.label} scale` : undefined}
+            >
               <i style={{ background: color[category] }} />
               {category} · {weight.toLocaleString()}
               {unit ? ` ${unit}` : ""}
@@ -71,7 +85,8 @@ export function CategoryStrip({
                 }
               }
             : undefined;
-          const total = row.total ?? row.blocks.reduce((sum, b) => sum + b.segments.reduce((s, x) => s + x.weight, 0), 0);
+          const total =
+            row.total ?? row.blocks.reduce((sum, b) => sum + b.segments.reduce((s, x) => s + x.weight, 0), 0);
           return (
             <div
               key={row.id}

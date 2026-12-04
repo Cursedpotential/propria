@@ -34,8 +34,13 @@ export function filterImportedLibrary(rows: readonly ImportedSource[], filters: 
     if (filters.status !== "all" && source.status !== filters.status) return false;
     if (!text) return true;
     return [
-      source.file_name, source.casevault_key, source.device, source.owner_name,
-      source.owner, source.format, source.status,
+      source.file_name,
+      source.casevault_key,
+      source.device,
+      source.owner_name,
+      source.owner,
+      source.format,
+      source.status,
     ].some((value) => (value ?? "").toLocaleLowerCase().includes(text));
   });
 }

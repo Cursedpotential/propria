@@ -201,7 +201,8 @@ export interface KnowledgeOutput {
   [key: string]: unknown;
 }
 
-export type StageOutput = RawSourceVerificationOutput | ParseOutput | StoreOutput | KnowledgeOutput | Record<string, unknown>;
+export type StageOutput =
+  RawSourceVerificationOutput | ParseOutput | StoreOutput | KnowledgeOutput | Record<string, unknown>;
 
 /** A stage as returned by `GET /v1/runs/{run_id}` (the detail view) —
  * `SELECT *` off `analysis.workflow_run_stage`, so `stage_id`/`run_id` also
@@ -399,13 +400,7 @@ export interface ToolServerGroup {
 // ---------------------------------------------------------------------------
 
 export type MonitoredActionStatus =
-  | "accepted"
-  | "scheduled"
-  | "running"
-  | "waiting"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "accepted" | "scheduled" | "running" | "waiting" | "completed" | "failed" | "cancelled";
 
 export interface MonitoredActionCapability {
   available: boolean;
@@ -608,14 +603,7 @@ export interface ParseDryrunResponse {
 export type FlagStatus = "open" | "partial" | "corroborated" | "unobtainable";
 
 /** The evidence types the owner asked the multiselect to cover verbatim. */
-export const EVIDENCE_WANTED_OPTIONS = [
-  "sms",
-  "photo",
-  "call-log",
-  "financial",
-  "witness",
-  "other",
-] as const;
+export const EVIDENCE_WANTED_OPTIONS = ["sms", "photo", "call-log", "financial", "witness", "other"] as const;
 export type EvidenceWantedType = (typeof EVIDENCE_WANTED_OPTIONS)[number];
 
 /** The kinds of things a flag can target — a record (a specific turn) or a
@@ -814,9 +802,7 @@ export interface ThirdPartyApprovalResponse {
       source_available_from: Record<string, string>;
     };
   };
-  reprojection:
-    | { status: "completed"; record_count: number }
-    | { status: "replay_pending"; reason: string };
+  reprojection: { status: "completed"; record_count: number } | { status: "replay_pending"; reason: string };
 }
 
 /** Rebuildable derived chunk; never an authored record or editing target. */
@@ -858,21 +844,9 @@ export interface KnowledgeItemDetail {
 // ---------------------------------------------------------------------------
 
 export type MatterStatus = "active" | "closed" | "archived";
-export type CourtCaseStatus =
-  | "pre_filing"
-  | "active"
-  | "stayed"
-  | "closed"
-  | "appealed"
-  | "archived";
+export type CourtCaseStatus = "pre_filing" | "active" | "stayed" | "closed" | "appealed" | "archived";
 export type ReviewState = "unreviewed" | "in_review" | "approved" | "rejected" | "needs_more_evidence";
-export type EvidenceReviewDecision =
-  | "approved"
-  | "rejected"
-  | "needs_changes"
-  | "needs_context"
-  | "escalated"
-  | "hold";
+export type EvidenceReviewDecision = "approved" | "rejected" | "needs_changes" | "needs_context" | "escalated" | "hold";
 export type KnowledgeLane = "platform" | "legal" | "personal_history" | "context" | "evidence";
 export type RecordSourceKind = "first_party" | "third_party_acquired" | "unclassified";
 export type RecordProjectionKind = "authored_normalized" | "derived_third_party";
@@ -1024,8 +998,10 @@ export interface ProfferHumanSourceAssertions {
   source_principal: string;
   other_party: string;
   acquired_at: string | null;
-  acquisition_method: "" | "own_device" | "household_device" | "voluntary_third_party" | "legal_process" | "public_source" | "unknown";
-  acquisition_authority: "" | "device_owner" | "parent_guardian" | "account_holder" | "consent_given" | "court_order" | "unclear";
+  acquisition_method:
+    "" | "own_device" | "household_device" | "voluntary_third_party" | "legal_process" | "public_source" | "unknown";
+  acquisition_authority:
+    "" | "device_owner" | "parent_guardian" | "account_holder" | "consent_given" | "court_order" | "unclear";
   source_device: string;
   device_custodian: string;
   occurred_start: string;
@@ -1280,10 +1256,14 @@ export interface ProfferOperatorSnapshot {
     current_node_or_stage?: string | null;
     detail: string;
   }>;
-  surfaces: Record<"source" | "records" | "chunks" | "entities" | "graph" | "workflow" | "duckdb", ProfferOperatorAvailability>;
+  surfaces: Record<
+    "source" | "records" | "chunks" | "entities" | "graph" | "workflow" | "duckdb",
+    ProfferOperatorAvailability
+  >;
   stages: ProfferOperationStage[];
   valid_actions: Array<{
-    action: "select_handler" | "retain_original" | "approve_preview" | "reject_preview" | "refresh" | "restart_new_operation";
+    action:
+      "select_handler" | "retain_original" | "approve_preview" | "reject_preview" | "refresh" | "restart_new_operation";
     label: string;
     detail: string;
     requires_reason: boolean;
@@ -1296,7 +1276,8 @@ export interface ProfferOperatorSnapshot {
 }
 
 export interface ProfferPreviewReceipt {
-  receipt_type: "raw_source_verification" | "parser_selection" | "parser_execution" | "normalization" | "storage" | "completeness";
+  receipt_type:
+    "raw_source_verification" | "parser_selection" | "parser_execution" | "normalization" | "storage" | "completeness";
   receipt_ref: string;
   status: "pending" | "running" | "completed" | "failed" | "skipped";
   digest?: string | null;
@@ -1554,7 +1535,14 @@ export interface ProfferPotentialPromotionFlagList {
 
 export interface ProfferPreviewEvent {
   event_id: number;
-  event_type: "phase_changed" | "receipt_recorded" | "messages_available" | "decision_requested" | "decision_recorded" | "completed" | "failed";
+  event_type:
+    | "phase_changed"
+    | "receipt_recorded"
+    | "messages_available"
+    | "decision_requested"
+    | "decision_recorded"
+    | "completed"
+    | "failed";
   occurred_at: string;
   preview_handle: string;
   matter_mode: MatterMode;
@@ -1823,7 +1811,12 @@ export interface CourtReadiness {
     authentication: { authenticated: boolean; method?: string | null };
     confidence: { value?: number | null; tier: string; export_band: boolean };
     assertion: { not_hypothesis: boolean };
-    redaction: { privacy_sensitivity: string; source_privacy_sensitivity: string; status: string; clear_for_export: boolean };
+    redaction: {
+      privacy_sensitivity: string;
+      source_privacy_sensitivity: string;
+      status: string;
+      clear_for_export: boolean;
+    };
     sensitivity: { evidence_tier: string; source_tier: string; sealed: boolean };
     court_export: { view_member: boolean };
   };
@@ -1866,13 +1859,7 @@ export interface EvidenceItemListResponse {
 // app/types/source_unit_marks.py.
 // ---------------------------------------------------------------------------
 
-export type ProfferBatchItemStatus =
-  | "queued"
-  | "running"
-  | "waiting_on_gate"
-  | "done"
-  | "failed"
-  | "skipped";
+export type ProfferBatchItemStatus = "queued" | "running" | "waiting_on_gate" | "done" | "failed" | "skipped";
 
 export interface ProfferBatchStartRequest {
   batch_id: string;
@@ -1933,14 +1920,17 @@ export type ProfferRepairParamValue = string | number | boolean;
 /** The JSON Schema subset repair tools declare: an object of scalar properties. */
 export interface ProfferRepairParamsSchema {
   type?: "object";
-  properties?: Record<string, {
-    type: "integer" | "number" | "boolean" | "string";
-    description?: string;
-    minimum?: number;
-    maximum?: number;
-    enum?: ProfferRepairParamValue[];
-    default?: ProfferRepairParamValue;
-  }>;
+  properties?: Record<
+    string,
+    {
+      type: "integer" | "number" | "boolean" | "string";
+      description?: string;
+      minimum?: number;
+      maximum?: number;
+      enum?: ProfferRepairParamValue[];
+      default?: ProfferRepairParamValue;
+    }
+  >;
   required?: string[];
   additionalProperties?: boolean;
 }
@@ -2049,14 +2039,7 @@ export interface DecodedExistsResponse {
 }
 
 export type SourceUnitKind =
-  | "takeout"
-  | "takeout_zip"
-  | "facebook"
-  | "snapchat"
-  | "cube_acr"
-  | "git_repo"
-  | "obsidian_vault"
-  | "other";
+  "takeout" | "takeout_zip" | "facebook" | "snapchat" | "cube_acr" | "git_repo" | "obsidian_vault" | "other";
 
 export interface SourceUnitMark {
   root_id: string | null;
@@ -2107,7 +2090,13 @@ export interface CatalogUnitLookup {
     members_without_sha1: number;
     parent_unit_id: number | null;
   }>;
-  members: Array<{ key: string; unit_id: number; unit_type: string; unit_root: string; parent_unit_id?: number | null }>;
+  members: Array<{
+    key: string;
+    unit_id: number;
+    unit_type: string;
+    unit_root: string;
+    parent_unit_id?: number | null;
+  }>;
   members_truncated?: boolean;
   backend: string;
   source_links_verified: boolean;

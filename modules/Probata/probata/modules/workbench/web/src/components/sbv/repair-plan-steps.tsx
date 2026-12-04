@@ -60,7 +60,9 @@ function ParamField({
     const checked = typeof value === "boolean" ? value : field.defaultValue === true;
     return (
       <div className={row} title={field.description || undefined}>
-        <Label htmlFor={id} className="text-[11px] font-normal">{label}</Label>
+        <Label htmlFor={id} className="text-[11px] font-normal">
+          {label}
+        </Label>
         <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={(next) => onChange(next)} />
       </div>
     );
@@ -82,7 +84,9 @@ function ParamField({
               onValueChange={(next) => onChange(field.choices?.find((choice) => String(choice) === next))}
             >
               {field.choices?.map((choice) => (
-                <DropdownMenuRadioItem key={String(choice)} value={String(choice)}>{String(choice)}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem key={String(choice)} value={String(choice)}>
+                  {String(choice)}
+                </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
@@ -93,7 +97,9 @@ function ParamField({
   const numeric = field.kind === "integer" || field.kind === "number";
   return (
     <div className={row} title={field.description || undefined}>
-      <Label htmlFor={id} className="text-[11px] font-normal">{label}</Label>
+      <Label htmlFor={id} className="text-[11px] font-normal">
+        {label}
+      </Label>
       <Input
         id={id}
         type={numeric ? "number" : "text"}
@@ -140,14 +146,39 @@ function StepRow({
         <span className="min-w-0 flex-1 truncate text-xs font-medium" title={tool?.description || step.activity}>
           {toolLabel(step.activity)}
         </span>
-        {tool?.needs_n8n && <Badge variant="outline" className="px-1 py-0 text-[9px]">n8n</Badge>}
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${id} up`} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
+        {tool?.needs_n8n && (
+          <Badge variant="outline" className="px-1 py-0 text-[9px]">
+            n8n
+          </Badge>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Move ${id} up`}
+          disabled={disabled || index === 0}
+          onClick={() => onMove(-1)}
+        >
           <ArrowUp />
         </Button>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${id} down`} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Move ${id} down`}
+          disabled={disabled || index === count - 1}
+          onClick={() => onMove(1)}
+        >
           <ArrowDown />
         </Button>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${id}`} disabled={disabled} onClick={onRemove}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Remove ${id}`}
+          disabled={disabled}
+          onClick={onRemove}
+        >
           <Trash2 />
         </Button>
       </div>
@@ -172,14 +203,28 @@ function StepRow({
 }
 
 /** The tool list, shown in full while the plan is empty: every tool with what it does. */
-function ToolList({ tools, disabled, onAdd }: { tools: readonly ProfferRepairTool[]; disabled: boolean; onAdd: (activity: string) => void }) {
+function ToolList({
+  tools,
+  disabled,
+  onAdd,
+}: {
+  tools: readonly ProfferRepairTool[];
+  disabled: boolean;
+  onAdd: (activity: string) => void;
+}) {
   return (
     <ul className="space-y-1" aria-label="Repair tools" data-testid="repair-tool-list">
       {tools.map((tool) => (
         <li key={tool.id} className="space-y-0.5 border p-1.5">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="min-w-0 flex-1 truncate text-xs font-medium" title={tool.id}>{toolLabel(tool.id)}</span>
-            {tool.needs_n8n && <Badge variant="outline" className="px-1 py-0 text-[9px]">n8n</Badge>}
+            <span className="min-w-0 flex-1 truncate text-xs font-medium" title={tool.id}>
+              {toolLabel(tool.id)}
+            </span>
+            {tool.needs_n8n && (
+              <Badge variant="outline" className="px-1 py-0 text-[9px]">
+                n8n
+              </Badge>
+            )}
             <Button type="button" variant="outline" size="xs" disabled={disabled} onClick={() => onAdd(tool.id)}>
               <Plus /> Add
             </Button>
@@ -230,9 +275,19 @@ export function RepairStepEditor({
           ))}
         </ol>
       )}
-      {toolsLoading && <p className="text-[11px] text-pw-text-muted" role="status">Reading the tool list…</p>}
-      {toolsError && <p className="text-[11px] text-pw-danger" role="status">{toolsError}</p>}
-      {toolsLoaded && steps.length === 0 && <ToolList tools={tools} disabled={disabled} onAdd={(activity) => onChange(addStep(steps, activity))} />}
+      {toolsLoading && (
+        <p className="text-[11px] text-pw-text-muted" role="status">
+          Reading the tool list…
+        </p>
+      )}
+      {toolsError && (
+        <p className="text-[11px] text-pw-danger" role="status">
+          {toolsError}
+        </p>
+      )}
+      {toolsLoaded && steps.length === 0 && (
+        <ToolList tools={tools} disabled={disabled} onAdd={(activity) => onChange(addStep(steps, activity))} />
+      )}
       {toolsLoaded && steps.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -248,7 +303,11 @@ export function RepairStepEditor({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-w-[20rem]">
             {tools.map((tool) => (
-              <DropdownMenuItem key={tool.id} className="flex-col items-start gap-0.5" onSelect={() => onChange(addStep(steps, tool.id))}>
+              <DropdownMenuItem
+                key={tool.id}
+                className="flex-col items-start gap-0.5"
+                onSelect={() => onChange(addStep(steps, tool.id))}
+              >
                 <span className="font-medium">{toolLabel(tool.id)}</span>
                 <span className="font-mono text-[10px] text-pw-text-muted">{types(tool)}</span>
               </DropdownMenuItem>

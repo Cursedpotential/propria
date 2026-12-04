@@ -8,7 +8,9 @@ import { pollIntervalMs } from "@/lib/intake-selection";
  */
 export function usePollInterval(keyText: string, isOpen: (data: unknown) => boolean) {
   const startedAt = useRef<number | null>(null);
-  useEffect(() => { startedAt.current = null; }, [keyText]);
+  useEffect(() => {
+    startedAt.current = null;
+  }, [keyText]);
   return (query: { state: { data: unknown; error: unknown } }): number | false => {
     if (query.state.error || !isOpen(query.state.data)) return false;
     if (startedAt.current === null) startedAt.current = Date.now();
@@ -20,9 +22,26 @@ export function usePollInterval(keyText: string, isOpen: (data: unknown) => bool
  * Inputs: a query key, the read, whether to run, and a predicate saying the run is still open. Output: the TanStack query result.
  * Effects: GETs on the `usePollInterval` schedule. Temporal is the source of truth: the caller passes the stored workflow id, so a reload resumes the same run and posts nothing.
  */
-export function usePolledRun<T>({ queryKey, queryFn, enabled, isOpen }: { queryKey: QueryKey; queryFn: (signal: AbortSignal) => Promise<T>; enabled: boolean; isOpen: (data: T | undefined) => boolean }) {
+export function usePolledRun<T>({
+  queryKey,
+  queryFn,
+  enabled,
+  isOpen,
+}: {
+  queryKey: QueryKey;
+  queryFn: (signal: AbortSignal) => Promise<T>;
+  enabled: boolean;
+  isOpen: (data: T | undefined) => boolean;
+}) {
   const refetchInterval = usePollInterval(JSON.stringify(queryKey), (data) => isOpen(data as T | undefined));
-  return useQuery({ queryKey, enabled, retry: false, staleTime: 0, queryFn: ({ signal }) => queryFn(signal), refetchInterval });
+  return useQuery({
+    queryKey,
+    enabled,
+    retry: false,
+    staleTime: 0,
+    queryFn: ({ signal }) => queryFn(signal),
+    refetchInterval,
+  });
 }
 
 /** Return `value`, updated at most once per `ms` (leading edge immediately), so a live region announces at most one step change per interval. */
@@ -31,7 +50,13 @@ export function useThrottled<T>(value: T, ms: number): T {
   const last = useRef(0);
   useEffect(() => {
     const elapsed = Date.now() - last.current;
-    const timer = window.setTimeout(() => { last.current = Date.now(); setShown(value); }, elapsed >= ms ? 0 : ms - elapsed);
+    const timer = window.setTimeout(
+      () => {
+        last.current = Date.now();
+        setShown(value);
+      },
+      elapsed >= ms ? 0 : ms - elapsed
+    );
     return () => window.clearTimeout(timer);
   }, [value, ms]);
   return shown;

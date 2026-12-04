@@ -12,7 +12,13 @@ export function useCopy(duration = 1500) {
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const request = useRef(0);
-  useEffect(() => () => { request.current++; clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      request.current++;
+      clearTimeout(timer.current);
+    },
+    []
+  );
 
   const copy = async (text: string) => {
     const current = ++request.current;

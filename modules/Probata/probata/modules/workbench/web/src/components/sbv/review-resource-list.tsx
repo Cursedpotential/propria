@@ -74,7 +74,13 @@ const DOT: Record<string, string> = {
   cancelled: "bg-pw-text-muted",
 };
 
-export function ReviewResourceList({ resources, unboundCount = 0, loading, selectedHandle, onSelect }: ReviewResourceListProps) {
+export function ReviewResourceList({
+  resources,
+  unboundCount = 0,
+  loading,
+  selectedHandle,
+  onSelect,
+}: ReviewResourceListProps) {
   const [filter, setFilter] = useState<Filter>("reviewable");
   const [query, setQuery] = useState("");
 
@@ -107,8 +113,14 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
       <div className="px-5 py-10 text-center">
         <CircleDot className="mx-auto size-5 text-pw-text-muted" />
         <p className="mt-3 text-sm font-semibold">No context proposals are available</p>
-        <p className="mt-1 text-xs text-pw-text-muted">Start intake to select source material and create the first reviewable attempt.</p>
-        {unboundCount > 0 && <p className="mt-2"><UnboundFlag count={unboundCount} /></p>}
+        <p className="mt-1 text-xs text-pw-text-muted">
+          Start intake to select source material and create the first reviewable attempt.
+        </p>
+        {unboundCount > 0 && (
+          <p className="mt-2">
+            <UnboundFlag count={unboundCount} />
+          </p>
+        )}
       </div>
     );
   }
@@ -133,13 +145,21 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
         <label className="relative ml-auto w-full max-w-xs">
           <span className="sr-only">Find a source by name</span>
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-pw-text-muted" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find by file name" className="h-8 pl-7 text-xs" />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find by file name"
+            className="h-8 pl-7 text-xs"
+          />
         </label>
       </div>
       {visible.length === 0 ? (
         <p className="px-4 py-4 text-xs text-pw-text-muted">No runs match this filter.</p>
       ) : (
-        <ul className="max-h-56 divide-y overflow-y-auto lg:max-h-[calc(100vh-15rem)]" aria-label="Sources and proposals">
+        <ul
+          className="max-h-56 divide-y overflow-y-auto lg:max-h-[calc(100vh-15rem)]"
+          aria-label="Sources and proposals"
+        >
           {visible.map((resource) => {
             const { name, context } = resourceName(resource.source_ref);
             const selected = resource.preview_handle === selectedHandle;
@@ -155,12 +175,16 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
                   {/* Name gets the full row width (was squeezed to one letter by a
                       long no-wrap status column); status drops to a second line.
                       Owner 2026-09-24: run names showed as "sms-…", "s…", "b2…". */}
-                  <span aria-hidden className={`mt-1.5 size-2 rounded-full ${DOT[resource.lifecycle] ?? "bg-pw-attention"}`} />
+                  <span
+                    aria-hidden
+                    className={`mt-1.5 size-2 rounded-full ${DOT[resource.lifecycle] ?? "bg-pw-attention"}`}
+                  />
                   <span className="min-w-0">
                     <strong className="block truncate text-sm font-medium">{name}</strong>
                     {context && <span className="block truncate text-[11px] text-pw-text-muted">{context}</span>}
                     <span className="block truncate text-[11px] capitalize text-pw-text-muted">
-                      {resource.lifecycle.replaceAll("_", " ")} · {resource.completed_stage_count} stages · {when(resource.created_at)}
+                      {resource.lifecycle.replaceAll("_", " ")} · {resource.completed_stage_count} stages ·{" "}
+                      {when(resource.created_at)}
                     </span>
                   </span>
                 </button>

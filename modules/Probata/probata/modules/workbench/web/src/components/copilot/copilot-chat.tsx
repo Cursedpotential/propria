@@ -10,11 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CopilotMessageList, type CopilotMessage } from "./copilot-message-list";
 import { CopilotComposer } from "./copilot-composer";
-import {
-  copilotPresets,
-  type CopilotContext,
-  type CopilotPreset,
-} from "@/lib/copilot-client";
+import { copilotPresets, type CopilotContext, type CopilotPreset } from "@/lib/copilot-client";
 import { listFiles, listRuns } from "@/lib/api-client";
 import type { RunSummary, StagedFile } from "@/lib/shared/types";
 
@@ -34,7 +30,7 @@ export function CopilotChat() {
         api: `${API_BASE}/v1/chat`,
         credentials: "same-origin",
       }),
-    [],
+    []
   );
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
   const [model, setModel] = useState("");
@@ -48,7 +44,7 @@ export function CopilotChat() {
   const displayMessages: CopilotMessage[] = messages
     .filter(
       (message): message is UIMessage & { role: "user" | "assistant" } =>
-        message.role === "user" || message.role === "assistant",
+        message.role === "user" || message.role === "assistant"
     )
     .map((message) => ({ role: message.role, text: messageText(message) }));
 
@@ -82,7 +78,7 @@ export function CopilotChat() {
           model: model.trim() || null,
           context: buildContext() ?? null,
         },
-      },
+      }
     );
   };
 
@@ -116,23 +112,13 @@ export function CopilotChat() {
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-              Model
-            </label>
-            <Input
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder="LiteLLM default route"
-            />
-            <p className="text-[10px] text-pw-text-muted">
-              Leave blank to use the LiteLLM default route.
-            </p>
+            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">Model</label>
+            <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="LiteLLM default route" />
+            <p className="text-[10px] text-pw-text-muted">Leave blank to use the LiteLLM default route.</p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-              Attach context
-            </label>
+            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">Attach context</label>
             <select
               className="w-full rounded-pw-control border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
               value={attachPage}

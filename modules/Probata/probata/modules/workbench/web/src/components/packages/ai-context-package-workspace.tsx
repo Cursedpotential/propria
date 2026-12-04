@@ -8,7 +8,10 @@ import { AiMasterReaderHost } from "./ai-master-reader-host";
 import { ContextPackageWorkspace } from "./context-package-workspace";
 
 /** Host-owned read binding; a package handle is never guessed into a master identity. */
-export interface AiPackageReadBinding extends Omit<AiMasterReaderHostProps, "onReturn" | "returnLabel" | "source" | "location"> {
+export interface AiPackageReadBinding extends Omit<
+  AiMasterReaderHostProps,
+  "onReturn" | "returnLabel" | "source" | "location"
+> {
   /** Return an exact U09 source only when the result retains its authoritative mapping. */
   sourceForItem?: (item: ContextPackageItem) => AiMasterSource | undefined;
 }
@@ -45,23 +48,56 @@ function PackageReadSession({ handle, binding }: { handle: string; binding: AiPa
     }
   }, [opening]);
   const open = (source?: AiMasterSource) => {
-    origin.current = { element: document.activeElement instanceof HTMLElement ? document.activeElement : null, x: window.scrollX, y: window.scrollY };
+    origin.current = {
+      element: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      x: window.scrollX,
+      y: window.scrollY,
+    };
     setOpening(source ? { source } : {});
   };
-  return <section aria-label="AI package workspace">
-    <div hidden={Boolean(opening)}>
-      <ContextPackageWorkspace handle={handle}
-        headerActions={<Button variant="outline" className="min-h-11 self-start" onClick={() => open()}>Read retained source</Button>}
-        renderSourceAction={item => {
-          let source: AiMasterSource | undefined;
-          try { source = sourceForItem?.(item); } catch { /* An unmappable result never blocks raw opening. */ }
-          return <div className="space-y-2 border-b p-3">
-            {source ? <Button variant="outline" className="min-h-11" onClick={() => open(source)}>Read this result in source</Button>
-              : <p className="text-sm text-pw-text-muted">No exact retained source mapping supplied for this result. Read retained source remains available.</p>}
-          </div>;
-        }} />
-    </div>
-    {opening && <div ref={reader} className="p-3"><AiMasterReaderHost {...readProps} source={opening.source}
-      onReturn={() => setOpening(null)} returnLabel="Back to package results" /></div>}
-  </section>;
+  return (
+    <section aria-label="AI package workspace">
+      <div hidden={Boolean(opening)}>
+        <ContextPackageWorkspace
+          handle={handle}
+          headerActions={
+            <Button variant="outline" className="min-h-11 self-start" onClick={() => open()}>
+              Read retained source
+            </Button>
+          }
+          renderSourceAction={(item) => {
+            let source: AiMasterSource | undefined;
+            try {
+              source = sourceForItem?.(item);
+            } catch {
+              /* An unmappable result never blocks raw opening. */
+            }
+            return (
+              <div className="space-y-2 border-b p-3">
+                {source ? (
+                  <Button variant="outline" className="min-h-11" onClick={() => open(source)}>
+                    Read this result in source
+                  </Button>
+                ) : (
+                  <p className="text-sm text-pw-text-muted">
+                    No exact retained source mapping supplied for this result. Read retained source remains available.
+                  </p>
+                )}
+              </div>
+            );
+          }}
+        />
+      </div>
+      {opening && (
+        <div ref={reader} className="p-3">
+          <AiMasterReaderHost
+            {...readProps}
+            source={opening.source}
+            onReturn={() => setOpening(null)}
+            returnLabel="Back to package results"
+          />
+        </div>
+      )}
+    </section>
+  );
 }

@@ -4,5 +4,9 @@ import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import ProcessingPage from "./page";
 
 export default function FramedProcessingPage() {
-  return <WorkspaceFrame current="workflow" crumbs={<span aria-current="page">Processing</span>}><ProcessingPage /></WorkspaceFrame>;
+  return (
+    <WorkspaceFrame current="workflow" crumbs={<span aria-current="page">Processing</span>}>
+      <ProcessingPage />
+    </WorkspaceFrame>
+  );
 }

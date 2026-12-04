@@ -43,7 +43,10 @@ export interface ContextPackageSummary {
 }
 
 /** Opaque cursor page; every fetch loads one bounded server page. */
-export interface ContextPage<T> { items: T[]; next_cursor?: string | null }
+export interface ContextPage<T> {
+  items: T[];
+  next_cursor?: string | null;
+}
 
 /** Source coordinates are preserved as returned, including unrecognized native fields. */
 export type PackageSourceRef = string | Record<string, unknown>;
@@ -88,7 +91,13 @@ export interface ContextPackageItem {
 }
 
 /** Dynamic section inventory includes unavailable sections and their actual reasons. */
-export interface ContextPackageSection { id: string; label: string; count: number | null; available: boolean; reason?: string | null }
+export interface ContextPackageSection {
+  id: string;
+  label: string;
+  count: number | null;
+  available: boolean;
+  reason?: string | null;
+}
 
 /** A bounded package snapshot, independent of legacy normalized-message identifiers. */
 export interface ContextPackageSnapshot {
@@ -129,8 +138,11 @@ const API_BASE = import.meta.env.VITE_API_URL || "";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, { credentials: "same-origin", ...init });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { detail?: unknown };
-    throw new ApiError(typeof body.detail === "string" ? body.detail : `Context review request failed (${response.status})`, response.status);
+    const body = (await response.json().catch(() => ({}))) as { detail?: unknown };
+    throw new ApiError(
+      typeof body.detail === "string" ? body.detail : `Context review request failed (${response.status})`,
+      response.status
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -149,7 +161,12 @@ export function getContextCategories(cursor: string, signal?: AbortSignal): Prom
  * Inputs: exact category identity, domain, cursor and signal. Output: whole-package summaries.
  * Effects: bounded GET. Pick beneath a category header; no physical source movement.
  */
-export function getContextPackages(category: string, domain: string, cursor: string, signal?: AbortSignal): Promise<ContextPage<ContextPackageSummary>> {
+export function getContextPackages(
+  category: string,
+  domain: string,
+  cursor: string,
+  signal?: AbortSignal
+): Promise<ContextPage<ContextPackageSummary>> {
   const query = new URLSearchParams({ category });
   if (domain) query.set("domain", domain);
   if (cursor) query.set("cursor", cursor);
@@ -160,7 +177,12 @@ export function getContextPackages(category: string, domain: string, cursor: str
  * Inputs: native handle, section, cursor and signal. Output: inventory and source-linked items.
  * Effects: bounded GET. Pick instead of normalizing a native source into legacy messages.
  */
-export function getContextPackage(handle: string, section: string, cursor: string, signal?: AbortSignal): Promise<ContextPackageSnapshot> {
+export function getContextPackage(
+  handle: string,
+  section: string,
+  cursor: string,
+  signal?: AbortSignal
+): Promise<ContextPackageSnapshot> {
   const query = new URLSearchParams();
   if (section) query.set("section", section);
   if (cursor) query.set("cursor", cursor);
@@ -171,8 +193,13 @@ export function getContextPackage(handle: string, section: string, cursor: strin
  * Inputs: server capabilities and operation name. Output: enabled descriptor or undefined.
  * Effects: none. Pick before rendering any write button; absence means no operation.
  */
-export function packageCapability(capabilities: Array<string | PackageCapability> | undefined, operation: string): PackageCapability | undefined {
-  const found = capabilities?.find((entry) => typeof entry === "string" ? entry === operation : entry.operation === operation && entry.available !== false);
+export function packageCapability(
+  capabilities: Array<string | PackageCapability> | undefined,
+  operation: string
+): PackageCapability | undefined {
+  const found = capabilities?.find((entry) =>
+    typeof entry === "string" ? entry === operation : entry.operation === operation && entry.available !== false
+  );
   return typeof found === "string" ? { operation: found } : found;
 }
 
@@ -180,9 +207,15 @@ export function packageCapability(capabilities: Array<string | PackageCapability
  * Inputs: native handle, human input and one stable idempotency key. Output: durable receipt.
  * Effects: explicit POST. Pick only for a backend-advertised operation; never mutate source bytes.
  */
-export function reviewContextPackage(handle: string, input: PackageReviewInput, idempotencyKey: string): Promise<Record<string, unknown>> {
+export function reviewContextPackage(
+  handle: string,
+  input: PackageReviewInput,
+  idempotencyKey: string
+): Promise<Record<string, unknown>> {
   return request(`/api/context/packages/${encodeURIComponent(handle)}/review`, {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }, body: JSON.stringify(input),
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(input),
   });
 }
 
@@ -191,12 +224,28 @@ export function reviewContextPackage(handle: string, input: PackageReviewInput, 
  * Effects: clicked POST only. Pick for model retry when backend provides a working path/body;
  * unavailable or cross-origin capabilities never become executable controls.
  */
-export function retryContextPackage(capability: PackageCapability, fields: Record<string, unknown>, key: string): Promise<Record<string, unknown>> {
-  if (capability.available === false || capability.method?.toUpperCase() !== "POST" || !capability.path?.startsWith("/api/") || capability.path.includes("\\")) throw new Error("No usable extraction retry capability was returned.");
+export function retryContextPackage(
+  capability: PackageCapability,
+  fields: Record<string, unknown>,
+  key: string
+): Promise<Record<string, unknown>> {
+  if (
+    capability.available === false ||
+    capability.method?.toUpperCase() !== "POST" ||
+    !capability.path?.startsWith("/api/") ||
+    capability.path.includes("\\")
+  )
+    throw new Error("No usable extraction retry capability was returned.");
   const target = new URL(capability.path, "https://context.invalid");
-  if (target.origin !== "https://context.invalid" || !target.pathname.startsWith("/api/")) throw new Error("Invalid extraction retry API path.");
-  const defaults = capability.body && typeof capability.body === "object" && !Array.isArray(capability.body) ? capability.body : {};
-  return request(`${target.pathname}${target.search}`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify({ ...defaults, ...fields }) });
+  if (target.origin !== "https://context.invalid" || !target.pathname.startsWith("/api/"))
+    throw new Error("Invalid extraction retry API path.");
+  const defaults =
+    capability.body && typeof capability.body === "object" && !Array.isArray(capability.body) ? capability.body : {};
+  return request(`${target.pathname}${target.search}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify({ ...defaults, ...fields }),
+  });
 }
 
 /** Read the actual retry attempt's business status from its server-issued package endpoint.
@@ -205,6 +254,12 @@ export function retryContextPackage(capability: PackageCapability, fields: Recor
  */
 export function getPackageRetryStatus(path: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const target = new URL(path, "https://context.invalid");
-  if (!path.startsWith("/api/context/packages/") || path.includes("\\") || target.origin !== "https://context.invalid" || !/^\/api\/context\/packages\/[^/]+\/attempts\/[^/]+$/.test(target.pathname)) throw new Error("Invalid package attempt status path.");
+  if (
+    !path.startsWith("/api/context/packages/") ||
+    path.includes("\\") ||
+    target.origin !== "https://context.invalid" ||
+    !/^\/api\/context\/packages\/[^/]+\/attempts\/[^/]+$/.test(target.pathname)
+  )
+    throw new Error("Invalid package attempt status path.");
   return request(`${target.pathname}${target.search}`, { signal });
 }

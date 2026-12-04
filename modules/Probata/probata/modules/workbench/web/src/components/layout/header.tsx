@@ -24,7 +24,9 @@ export function Header() {
     <header className="relative z-20 grid h-[74px] shrink-0 grid-cols-[14.5rem_minmax(0,1fr)_auto] items-stretch bg-pw-chrome text-pw-text-primary">
       <div className="flex items-center gap-3 border-r border-pw-border-subtle px-4">
         <SidebarTrigger className="text-pw-text-primary/70 hover:bg-pw-text-primary/10 hover:text-pw-text-primary" />
-        <div className="grid h-9 w-9 place-items-center border border-pw-border-control bg-pw-surface-raised font-mono text-lg font-semibold">P</div>
+        <div className="grid h-9 w-9 place-items-center border border-pw-border-control bg-pw-surface-raised font-mono text-lg font-semibold">
+          P
+        </div>
         <div className="min-w-0">
           <strong className="block truncate text-sm">Probata</strong>
           <span className="block truncate text-[10px] text-pw-text-muted">Workbench</span>
@@ -32,7 +34,9 @@ export function Header() {
       </div>
       <div className="flex min-w-0 flex-col justify-center border-r border-pw-border-subtle px-5">
         {loading ? (
-          <span className="flex items-center gap-2 text-xs text-pw-text-muted"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading fixed case</span>
+          <span className="flex items-center gap-2 text-xs text-pw-text-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading fixed case
+          </span>
         ) : matter ? (
           <>
             <strong className="truncate text-sm">{matter.title}</strong>
@@ -42,13 +46,20 @@ export function Header() {
             </span>
           </>
         ) : (
-          <span role="alert" className="flex items-center gap-2 text-xs text-pw-danger"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> <span className="truncate" title={error ?? undefined}>Fixed case unavailable{error ? `: ${error}` : ""}</span></span>
+          <span role="alert" className="flex items-center gap-2 text-xs text-pw-danger">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />{" "}
+            <span className="truncate" title={error ?? undefined}>
+              Fixed case unavailable{error ? `: ${error}` : ""}
+            </span>
+          </span>
         )}
       </div>
       <div className="flex items-center gap-4 px-5">
         <div className="hidden min-w-0 text-right lg:block">
           <strong className="block truncate text-xs">{pageTitle}</strong>
-          <span className="flex items-center justify-end gap-1 text-[10px] text-pw-positive"><ShieldCheck className="h-3 w-3" /> Fixed scope</span>
+          <span className="flex items-center justify-end gap-1 text-[10px] text-pw-positive">
+            <ShieldCheck className="h-3 w-3" /> Fixed scope
+          </span>
         </div>
       </div>
     </header>

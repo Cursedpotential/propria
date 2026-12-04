@@ -42,7 +42,13 @@ export function relativeDate(value: string | null | undefined) {
   const then = new Date(value).getTime();
   if (Number.isNaN(then)) return "";
   const seconds = Math.round((then - Date.now()) / 1000);
-  const steps: [Intl.RelativeTimeFormatUnit, number][] = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
   for (const [unit, size] of steps) {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
   }
@@ -51,19 +57,26 @@ export function relativeDate(value: string | null | undefined) {
 
 function formatSingleNumber(number: string) {
   const cleaned = number.replace(/\D/g, "");
-  if (cleaned.length === 11 && cleaned.startsWith("1")) return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`;
+  if (cleaned.length === 11 && cleaned.startsWith("1"))
+    return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`;
   if (cleaned.length === 10) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
   return number;
 }
 
 function formatPhoneNumber(number: string | null | undefined) {
   if (!number) return "Unknown";
-  return number.includes(",") ? number.split(",").map((part) => formatSingleNumber(part.trim())).join(", ") : formatSingleNumber(number);
+  return number.includes(",")
+    ? number
+        .split(",")
+        .map((part) => formatSingleNumber(part.trim()))
+        .join(", ")
+    : formatSingleNumber(number);
 }
 
 export function displayName(item: ConversationListItem) {
   const subject = item.subject && !item.subject.startsWith("proto:") ? item.subject : null;
-  if (subject && (!item.contactName || item.contactName === "(Unknown)" || /^\d{8}$/.test(item.contactName))) return subject;
+  if (subject && (!item.contactName || item.contactName === "(Unknown)" || /^\d{8}$/.test(item.contactName)))
+    return subject;
   if (!item.contactName || item.contactName === "(Unknown)") return formatPhoneNumber(item.address);
   return item.contactName;
 }
@@ -78,7 +91,15 @@ export interface ConversationSelection {
   onToggle: (id: string) => void;
 }
 
-export function ConversationList({ items, className, selection }: { items: ConversationListItem[]; className?: string; selection?: ConversationSelection }) {
+export function ConversationList({
+  items,
+  className,
+  selection,
+}: {
+  items: ConversationListItem[];
+  className?: string;
+  selection?: ConversationSelection;
+}) {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-pw-text-muted">
@@ -90,9 +111,18 @@ export function ConversationList({ items, className, selection }: { items: Conve
   return (
     <ul className={cn("divide-y divide-pw-border-subtle", className)} data-testid="conversation-list">
       {items.map((item) => (
-        <li key={item.href} className={cn(selection && item.id && "flex items-stretch", selection && item.id && selection.selected.has(item.id) && "bg-pw-accent-fill/5")}>
+        <li
+          key={item.href}
+          className={cn(
+            selection && item.id && "flex items-stretch",
+            selection && item.id && selection.selected.has(item.id) && "bg-pw-accent-fill/5"
+          )}
+        >
           {selection && item.id ? (
-            <label className="flex min-h-16 w-14 shrink-0 cursor-pointer items-center justify-center" aria-label={`Select ${displayName(item)}`}>
+            <label
+              className="flex min-h-16 w-14 shrink-0 cursor-pointer items-center justify-center"
+              aria-label={`Select ${displayName(item)}`}
+            >
               <Checkbox
                 checked={selection.selected.has(item.id)}
                 onCheckedChange={() => selection.onToggle(item.id as string)}
@@ -101,9 +131,19 @@ export function ConversationList({ items, className, selection }: { items: Conve
               />
             </label>
           ) : null}
-          <AppLink href={item.href} className={cn("flex min-h-16 items-start gap-3 py-3 hover:bg-pw-surface-tile/60 active:bg-pw-surface-tile", selection && item.id ? "min-w-0 flex-1 pr-4" : "px-4")}>
+          <AppLink
+            href={item.href}
+            className={cn(
+              "flex min-h-16 items-start gap-3 py-3 hover:bg-pw-surface-tile/60 active:bg-pw-surface-tile",
+              selection && item.id ? "min-w-0 flex-1 pr-4" : "px-4"
+            )}
+          >
             <span className="mt-1 shrink-0 rounded-full bg-pw-surface-tile p-2 shadow-sm">
-              {item.type === "call" ? <Phone className="size-5 text-pw-positive" aria-hidden="true" /> : <MessageSquareText className="size-5 text-pw-accent" aria-hidden="true" />}
+              {item.type === "call" ? (
+                <Phone className="size-5 text-pw-positive" aria-hidden="true" />
+              ) : (
+                <MessageSquareText className="size-5 text-pw-accent" aria-hidden="true" />
+              )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-2">
@@ -113,9 +153,14 @@ export function ConversationList({ items, className, selection }: { items: Conve
               <span className="block truncate text-[13px] text-pw-text-muted">{truncate(item.lastMessage)}</span>
               <span className="mt-1 flex items-center gap-1">
                 <Badge variant="secondary" className="text-[11px]">
-                  {item.count.toLocaleString("en-US")} {item.type === "call" ? "call" : "message"}{item.count === 1 ? "" : "s"}
+                  {item.count.toLocaleString("en-US")} {item.type === "call" ? "call" : "message"}
+                  {item.count === 1 ? "" : "s"}
                 </Badge>
-                {item.tag ? <Badge variant="outline" className="text-[11px]">{item.tag}</Badge> : null}
+                {item.tag ? (
+                  <Badge variant="outline" className="text-[11px]">
+                    {item.tag}
+                  </Badge>
+                ) : null}
               </span>
             </span>
           </AppLink>

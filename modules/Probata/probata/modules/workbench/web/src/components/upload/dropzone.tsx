@@ -32,22 +32,19 @@ export function Dropzone({ onFilesSelected, onFilesRejected, disabled, multiple 
     [onFilesRejected]
   );
 
-  const { getRootProps, getInputProps, isDragActive } =
-    useDropzone({
-      onDrop,
-      onDropRejected,
-      maxSize: MAX_SIZE,
-      disabled,
-      multiple,
-    });
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    onDropRejected,
+    maxSize: MAX_SIZE,
+    disabled,
+    multiple,
+  });
 
   return (
     <div
       {...getRootProps()}
       className={`flex flex-col items-center justify-center rounded-pw-inset border-2 border-dashed p-12 text-center transition-colors cursor-pointer ${
-        isDragActive
-          ? "border-pw-accent bg-pw-accent-fill/5"
-          : "border-pw-border-control/25 hover:border-pw-accent/50"
+        isDragActive ? "border-pw-accent bg-pw-accent-fill/5" : "border-pw-border-control/25 hover:border-pw-accent/50"
       } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
     >
       <input {...getInputProps()} />
@@ -61,12 +58,8 @@ export function Dropzone({ onFilesSelected, onFilesRejected, disabled, multiple 
           <>
             <Upload className="h-10 w-10 text-pw-text-muted" />
             <div>
-              <p className="text-lg font-medium">
-                Drag & drop files here, or click to browse
-              </p>
-              <p className="text-sm text-pw-text-muted mt-1">
-                Max file size: 100MB
-              </p>
+              <p className="text-lg font-medium">Drag & drop files here, or click to browse</p>
+              <p className="text-sm text-pw-text-muted mt-1">Max file size: 100MB</p>
             </div>
           </>
         )}

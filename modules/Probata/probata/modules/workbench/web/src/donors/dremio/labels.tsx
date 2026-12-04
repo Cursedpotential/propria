@@ -44,14 +44,26 @@ interface LabelsProps {
  * pills, Escape closes, labels are unique case-insensitively and capped at 128 characters; "No Label" when empty.
  * Effects: calls the handlers only. Choose it in the details panel overview; until the BFF has a label write route no handler is passed and it is read-only.
  */
-export default function Labels({ tags, className, onAddTag, onRemoveTag, onTagClick, onChange, isEditAllowed, tagsSaving }: LabelsProps) {
+export default function Labels({
+  tags,
+  className,
+  onAddTag,
+  onRemoveTag,
+  onTagClick,
+  onChange,
+  isEditAllowed,
+  tagsSaving,
+}: LabelsProps) {
   const [value, setValue] = useState("");
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1);
   const [hasError, setHasError] = useState(false);
   const [editEnabled, setEditEnabled] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const tagsContainerRef = useRef<HTMLDivElement | null>(null);
-  const ref = useClickOutside<HTMLDivElement>(() => { setEditEnabled(false); setHasError(false); });
+  const ref = useClickOutside<HTMLDivElement>(() => {
+    setEditEnabled(false);
+    setHasError(false);
+  });
 
   const showInputField = () => !!onAddTag;
   const areTagsFocused = () => selectedTagIndex >= 0;
@@ -60,7 +72,10 @@ export default function Labels({ tags, className, onAddTag, onRemoveTag, onTagCl
   const addTag = (newTag: string) => {
     if (!newTag.trim()) return;
     const isDuplicateTag = tags.find((tag) => tag.toLowerCase() === newTag.toLowerCase());
-    if (!isDuplicateTag) { onAddTag?.(newTag); notifyChange(); }
+    if (!isDuplicateTag) {
+      onAddTag?.(newTag);
+      notifyChange();
+    }
     setValue("");
     setHasError(Boolean(isDuplicateTag));
     setEditEnabled(false);
@@ -98,11 +113,23 @@ export default function Labels({ tags, className, onAddTag, onRemoveTag, onTagCl
     const tagsFocused = areTagsFocused();
     let preventDefault = false;
     switch (event.key) {
-      case "Escape": setEditEnabled(false); setHasError(false); break;
-      case "Enter": addTag(value); break;
-      case "Tab": if (value) { preventDefault = true; addTag(value); } break;
+      case "Escape":
+        setEditEnabled(false);
+        setHasError(false);
+        break;
+      case "Enter":
+        addTag(value);
+        break;
+      case "Tab":
+        if (value) {
+          preventDefault = true;
+          addTag(value);
+        }
+        break;
       case "Home":
-      case "ArrowUp": moveCursorToTags(0); break;
+      case "ArrowUp":
+        moveCursorToTags(0);
+        break;
       case "End":
       case "ArrowDown":
         if (showInputField()) setInputPosition(inputRef.current?.value.length ?? 0);
@@ -112,13 +139,19 @@ export default function Labels({ tags, className, onAddTag, onRemoveTag, onTagCl
         if (tagsFocused) moveCursorToTags(-1, { isRelative: true });
         else if (showInputField() && inputRef.current?.selectionStart === 0) moveCursorToTags(tags.length - 1);
         break;
-      case "ArrowRight": if (tagsFocused) moveCursorToTags(1, { isRelative: true }); break;
+      case "ArrowRight":
+        if (tagsFocused) moveCursorToTags(1, { isRelative: true });
+        break;
       case "Backspace":
         if (tagsFocused) void removeTag(selectedTagIndex);
-        else if (showInputField() && inputRef.current?.selectionStart === 0 && inputRef.current?.selectionEnd === 0) moveCursorToTags(tags.length - 1);
+        else if (showInputField() && inputRef.current?.selectionStart === 0 && inputRef.current?.selectionEnd === 0)
+          moveCursorToTags(tags.length - 1);
         break;
-      case "Delete": if (tagsFocused) void removeTag(selectedTagIndex, true); break;
-      default: break;
+      case "Delete":
+        if (tagsFocused) void removeTag(selectedTagIndex, true);
+        break;
+      default:
+        break;
     }
     if (preventDefault) event.preventDefault();
   };
@@ -130,30 +163,81 @@ export default function Labels({ tags, className, onAddTag, onRemoveTag, onTagCl
 
   return (
     <div aria-label="Dataset labels" className={!editEnabled && tags.length === 0 ? "flex --alignCenter" : ""}>
-      {(!isEditAllowed || !editEnabled) && tags.length > 0 ? <TagList tags={tags} className="tagSearch" onTagClick={onTagClick} />
-        : !editEnabled && <div className="noTags">{formatMessage("Wiki.NoLabel")}</div>}
-      <div className={cx(editEnabled && "labels-container", className)} tabIndex={showInputField() && editEnabled ? 0 : -1} onKeyDown={onKeyDown} ref={tagsContainerRef} data-qa="tagsContainer">
+      {(!isEditAllowed || !editEnabled) && tags.length > 0 ? (
+        <TagList tags={tags} className="tagSearch" onTagClick={onTagClick} />
+      ) : (
+        !editEnabled && <div className="noTags">{formatMessage("Wiki.NoLabel")}</div>
+      )}
+      <div
+        className={cx(editEnabled && "labels-container", className)}
+        tabIndex={showInputField() && editEnabled ? 0 : -1}
+        onKeyDown={onKeyDown}
+        ref={tagsContainerRef}
+        data-qa="tagsContainer"
+      >
         <div ref={ref} className="color-faded">
-          {isEditAllowed && editEnabled && tags.map((tag, index) => (
-            <span key={`w_${index}`} className="tagWrapper">
-              <Tag key={`tag_${index}`} className={cx("tagElement", selectedTagIndex === index && "tagElementFocused")} text={tag} daqa={`tag-pill-${tag}`}
-                deleteHandler={onRemoveTag && editEnabled ? () => { void removeTag(index); } : null} onClick={() => onTagClick?.(tag)} />
-            </span>
-          ))}
+          {isEditAllowed &&
+            editEnabled &&
+            tags.map((tag, index) => (
+              <span key={`w_${index}`} className="tagWrapper">
+                <Tag
+                  key={`tag_${index}`}
+                  className={cx("tagElement", selectedTagIndex === index && "tagElementFocused")}
+                  text={tag}
+                  daqa={`tag-pill-${tag}`}
+                  deleteHandler={
+                    onRemoveTag && editEnabled
+                      ? () => {
+                          void removeTag(index);
+                        }
+                      : null
+                  }
+                  onClick={() => onTagClick?.(tag)}
+                />
+              </span>
+            ))}
           {isEditAllowed && !editEnabled && (
             <div className="flex">
               {!tagsSaving ? (
-                <IconButton tooltip={formatMessage("Common.Edit")} onClick={onEditClick} className="gutter-left editTag" data-qa="edit-labels"><Icon name="interface/edit" className="editTagsIcon" size={24} /></IconButton>
-              ) : <div className="h-full flex items-center"><Spinner style={{ width: 26, height: 26 }} /></div>}
+                <IconButton
+                  tooltip={formatMessage("Common.Edit")}
+                  onClick={onEditClick}
+                  className="gutter-left editTag"
+                  data-qa="edit-labels"
+                >
+                  <Icon name="interface/edit" className="editTagsIcon" size={24} />
+                </IconButton>
+              ) : (
+                <div className="h-full flex items-center">
+                  <Spinner style={{ width: 26, height: 26 }} />
+                </div>
+              )}
             </div>
           )}
           {showInputField() && editEnabled && (
-            <input disabled={tagsSaving} type="text" tabIndex={0} ref={inputRef} className="labels-input" aria-label="New label" value={value} maxLength={128}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => { event.stopPropagation(); setValue(event.target.value); }} onFocus={() => setSelectedTagIndex(-1)} />
+            <input
+              disabled={tagsSaving}
+              type="text"
+              tabIndex={0}
+              ref={inputRef}
+              className="labels-input"
+              aria-label="New label"
+              value={value}
+              maxLength={128}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                event.stopPropagation();
+                setValue(event.target.value);
+              }}
+              onFocus={() => setSelectedTagIndex(-1)}
+            />
           )}
         </div>
       </div>
-      {showInputField() && hasError && <p className="uniqueTagsError" role="alert">{formatMessage("Catalog.Tags.UniqueTags")}</p>}
+      {showInputField() && hasError && (
+        <p className="uniqueTagsError" role="alert">
+          {formatMessage("Catalog.Tags.UniqueTags")}
+        </p>
+      )}
     </div>
   );
 }

@@ -2,11 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  createRunEventSource,
-  parseRunEvent,
-  type RunEvent,
-} from "@/lib/run-events-client";
+import { createRunEventSource, parseRunEvent, type RunEvent } from "@/lib/run-events-client";
 
 export type RunEventConnectionState = "connecting" | "live" | "reconnecting" | "unavailable";
 

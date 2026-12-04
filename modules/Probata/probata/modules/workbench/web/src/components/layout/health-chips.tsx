@@ -27,10 +27,7 @@ const DEP_KEYS = Object.keys(DEP_LABELS) as Array<keyof typeof DEP_LABELS>;
 function Dot({ status }: { status: DepStatus["status"] }) {
   return (
     <span
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        status === "ok" ? "bg-pw-positive" : "bg-pw-danger",
-      )}
+      className={cn("inline-block size-2 shrink-0 rounded-full", status === "ok" ? "bg-pw-positive" : "bg-pw-danger")}
     />
   );
 }

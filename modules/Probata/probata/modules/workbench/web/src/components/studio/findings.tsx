@@ -10,7 +10,11 @@ const MISSING_SHOWN = 300;
  * Output: the list; a row opens to the missing parts or candidates it names, scoped to what was inspected. Effects: none.
  * Choose it wherever Cell Studio findings are shown; "unresolved" never means lost.
  */
-export function StudioFindingList({ findings, emptyText = "No unresolved findings.", renderExtra }: {
+export function StudioFindingList({
+  findings,
+  emptyText = "No unresolved findings.",
+  renderExtra,
+}: {
   findings: Array<{ code: string; payload: Record<string, unknown>; key?: string }>;
   emptyText?: string;
   renderExtra?: (index: number) => ReactNode;
@@ -30,8 +34,14 @@ export function StudioFindingList({ findings, emptyText = "No unresolved finding
             </summary>
             {missing.length > 0 && (
               <ul className="studio-missing">
-                {missing.slice(0, MISSING_SHOWN).map((line) => <li key={line}><code>{line}</code></li>)}
-                {missing.length > MISSING_SHOWN && <li className="studio-muted">…{missing.length - MISSING_SHOWN} more</li>}
+                {missing.slice(0, MISSING_SHOWN).map((line) => (
+                  <li key={line}>
+                    <code>{line}</code>
+                  </li>
+                ))}
+                {missing.length > MISSING_SHOWN && (
+                  <li className="studio-muted">…{missing.length - MISSING_SHOWN} more</li>
+                )}
               </ul>
             )}
           </details>

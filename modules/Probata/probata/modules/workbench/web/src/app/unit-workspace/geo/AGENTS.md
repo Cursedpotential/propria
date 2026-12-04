@@ -8,31 +8,31 @@ Read the web module `AGENTS.md` and the server side, `server/geo/AGENTS.md`, fir
 
 ## Libraries in use
 
-| Library | Where |
-|---|---|
-| TanStack Router | `geo-view-state.ts`: validated URL search for source, scope, tabs, map state (`g_play` for playback), selection and parent navigation. |
-| TanStack Query | `src/lib/geo-client.ts`: source-, scope- and basis-keyed queries, typed errors, report-run polling. The QueryClient is a session cache, never storage. |
-| Glide Data Grid | `geo-grid.tsx` (`GeoGrid`): large tables, sorting, configurable columns, selection, copy, Open actions and CSV; theme from `useWorkspaceGridTheme`. |
-| MapLibre GL | `geo-map.tsx` (main map) and `geo-location-explorer.tsx` (map beside a location report). |
+| Library          | Where                                                                                                                                                                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TanStack Router  | `geo-view-state.ts`: validated URL search for source, scope, tabs, map state (`g_play` for playback), selection and parent navigation.                                                                                                                                                 |
+| TanStack Query   | `src/lib/geo-client.ts`: source-, scope- and basis-keyed queries, typed errors, report-run polling. The QueryClient is a session cache, never storage.                                                                                                                                 |
+| Glide Data Grid  | `geo-grid.tsx` (`GeoGrid`): large tables, sorting, configurable columns, selection, copy, Open actions and CSV; theme from `useWorkspaceGridTheme`.                                                                                                                                    |
+| MapLibre GL      | `geo-map.tsx` (main map) and `geo-location-explorer.tsx` (map beside a location report).                                                                                                                                                                                               |
 | MapLibre plugins | Loaded by `geo-map.tsx`: `@maplibre/maplibre-gl-geocoder` (searches loaded visited places, no remote provider), `@watergis/maplibre-gl-export`, `@nazka/map-gl-js-spiderfy`, `maplibre-gl-temporal-control` (its active frame resets when the control is recreated), `maplibre-theme`. |
-| ApexCharts | `geo-scope-charts.tsx`, `geo-anomaly-charts.tsx` (`ANOMALY_CHARTS` registry), `geo-patterns.tsx`. |
-| Tooltip | `Hint` in `geo-hint.tsx` brings its own `TooltipProvider`, because `/workspace` is outside `AppShell`. |
-| Styling | `--pw-*` workspace tokens and the component CSS files beside each view. |
+| ApexCharts       | `geo-scope-charts.tsx`, `geo-anomaly-charts.tsx` (`ANOMALY_CHARTS` registry), `geo-patterns.tsx`.                                                                                                                                                                                      |
+| Tooltip          | `Hint` in `geo-hint.tsx` brings its own `TooltipProvider`, because `/workspace` is outside `AppShell`.                                                                                                                                                                                 |
+| Styling          | `--pw-*` workspace tokens and the component CSS files beside each view.                                                                                                                                                                                                                |
 
 ## Domain components
 
-| File | Owns |
-|---|---|
-| `geo-module.tsx` | Source and basis context, view composition, drill-down and parent navigation; passes `useGeoLocationChoices(sha)` to the map search. |
-| `geo-scope.ts`, `geo-scope-bar.tsx` | Eastern date scope, draft versus applied filters, Home/Away/unknown, Apply/Discard. |
-| `geo-view-specs.ts`, `geo-spec-table.tsx` | Registered view definitions and their tables. |
-| `geo-records.tsx` | Record detail, a path's ordered points, provider detail entry and back links. |
-| `geo-provider-details.tsx` | Retained source/provider comparison; provider claims stay apart from Verified assignments. |
-| `geo-verified-location.tsx` | Verified assignment: selected record by default, bulk preview, destination choice, history and undo. |
-| `geo-analysis.tsx` | `GeoAnalysisView`: runs analyses on demand (`POST /api/geo/analyses/run`) and shows results in `ResultGrid`. Results live only in the QueryClient for the session; the run API takes dates and ratio, so results cover all exports. |
-| `geo-reports.tsx` | Report templates and saved report runs; a report renders its stored result. |
-| `geo-review.tsx`, `geo-accuracy.tsx` | Findings, and provider-accuracy diagnostics (verdicts are not location assignments). |
-| `geo-colors.ts` | Shared geometry/selection types and colours. |
+| File                                      | Owns                                                                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `geo-module.tsx`                          | Source and basis context, view composition, drill-down and parent navigation; passes `useGeoLocationChoices(sha)` to the map search.                                                                                                |
+| `geo-scope.ts`, `geo-scope-bar.tsx`       | Eastern date scope, draft versus applied filters, Home/Away/unknown, Apply/Discard.                                                                                                                                                 |
+| `geo-view-specs.ts`, `geo-spec-table.tsx` | Registered view definitions and their tables.                                                                                                                                                                                       |
+| `geo-records.tsx`                         | Record detail, a path's ordered points, provider detail entry and back links.                                                                                                                                                       |
+| `geo-provider-details.tsx`                | Retained source/provider comparison; provider claims stay apart from Verified assignments.                                                                                                                                          |
+| `geo-verified-location.tsx`               | Verified assignment: selected record by default, bulk preview, destination choice, history and undo.                                                                                                                                |
+| `geo-analysis.tsx`                        | `GeoAnalysisView`: runs analyses on demand (`POST /api/geo/analyses/run`) and shows results in `ResultGrid`. Results live only in the QueryClient for the session; the run API takes dates and ratio, so results cover all exports. |
+| `geo-reports.tsx`                         | Report templates and saved report runs; a report renders its stored result.                                                                                                                                                         |
+| `geo-review.tsx`, `geo-accuracy.tsx`      | Findings, and provider-accuracy diagnostics (verdicts are not location assignments).                                                                                                                                                |
+| `geo-colors.ts`                           | Shared geometry/selection types and colours.                                                                                                                                                                                        |
 
 ## State today
 

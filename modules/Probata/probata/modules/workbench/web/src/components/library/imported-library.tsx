@@ -11,10 +11,7 @@ import { ErrorBox, Loading } from "@/components/mobile/mobile-ui";
 import { formatCount, statusLabel } from "@/components/mobile/mobile-format";
 import { readHref } from "@/components/read/read-location";
 import { importedApi, type SourceStatus } from "@/lib/imported-client";
-import {
-  libraryFormat, possibleSameNameImports,
-  type LibraryFormat, type LibraryOwnerFilter,
-} from "./library-facets";
+import { libraryFormat, possibleSameNameImports, type LibraryFormat, type LibraryOwnerFilter } from "./library-facets";
 
 const FORMATS = [
   { id: "all", label: "All imports", icon: Layers },
@@ -42,8 +39,12 @@ const STATUSES: Array<{ id: "all" | SourceStatus; label: string }> = [
  * Effects: read-only paged GETs and navigation; never rewrites canonical sources.
  * Choose for the imported-library section of Read/Review, including phone widths.
  */
-export function ImportedLibrary({ params, selectedSourceId }: {
-  params: URLSearchParams; selectedSourceId: string | null;
+export function ImportedLibrary({
+  params,
+  selectedSourceId,
+}: {
+  params: URLSearchParams;
+  selectedSourceId: string | null;
 }) {
   const router = useRouter();
   const [format, setFormat] = useState<LibraryFormat>(() => libraryFormat(params.get("lib_format")));
@@ -61,13 +62,12 @@ export function ImportedLibrary({ params, selectedSourceId }: {
 
   const query = useInfiniteQuery({
     queryKey: ["m-sources", "library", format, status, ownerFilter, appliedSearch],
-    queryFn: ({ pageParam, signal }) => importedApi.sources(
-      pageParam, format === "all" ? undefined : format, signal, {
+    queryFn: ({ pageParam, signal }) =>
+      importedApi.sources(pageParam, format === "all" ? undefined : format, signal, {
         status: status === "all" ? undefined : status,
         owner: ownerFilter === "all" ? undefined : ownerFilter,
         q: appliedSearch || undefined,
-      }
-    ),
+      }),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
   });
@@ -108,7 +108,11 @@ export function ImportedLibrary({ params, selectedSourceId }: {
   }
 
   return (
-    <section className="overflow-hidden rounded-pw-inset border bg-pw-surface" aria-label="Imported library" data-testid="imported-library">
+    <section
+      className="overflow-hidden rounded-pw-inset border bg-pw-surface"
+      aria-label="Imported library"
+      data-testid="imported-library"
+    >
       <header className="border-b px-3 py-3">
         <div className="flex items-center gap-2">
           <Archive className="size-4 text-pw-accent" aria-hidden="true" />
@@ -124,14 +128,20 @@ export function ImportedLibrary({ params, selectedSourceId }: {
           const Icon = category.icon;
           const chosen = format === category.id;
           return (
-            <button key={category.id} type="button" aria-pressed={chosen}
-              className={chosen
-                ? "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-accent bg-pw-accent-fill/10 px-3 py-2 text-left text-xs font-semibold text-pw-text-primary"
-                : "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface-tile/30 px-3 py-2 text-left text-xs text-pw-text-muted hover:bg-pw-surface-hover hover:text-pw-text-primary"}
+            <button
+              key={category.id}
+              type="button"
+              aria-pressed={chosen}
+              className={
+                chosen
+                  ? "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-accent bg-pw-accent-fill/10 px-3 py-2 text-left text-xs font-semibold text-pw-text-primary"
+                  : "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface-tile/30 px-3 py-2 text-left text-xs text-pw-text-muted hover:bg-pw-surface-hover hover:text-pw-text-primary"
+              }
               onClick={() => {
                 setFormat(category.id);
                 preserve({ lib_format: category.id });
-              }}>
+              }}
+            >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span>{category.label}</span>
             </button>
@@ -140,12 +150,26 @@ export function ImportedLibrary({ params, selectedSourceId }: {
       </div>
 
       <div className="space-y-2 border-b p-3">
-        <form role="search" onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); preserve({ lib_q: search.trim() }); }}>
-          <label className="mb-1 block text-xs font-medium" htmlFor="imported-library-filter">Find across imported sources</label>
+        <form
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setAppliedSearch(search.trim());
+            preserve({ lib_q: search.trim() });
+          }}
+        >
+          <label className="mb-1 block text-xs font-medium" htmlFor="imported-library-filter">
+            Find across imported sources
+          </label>
           <div className="flex items-center gap-2">
-            <Input id="imported-library-filter" type="search" value={search}
+            <Input
+              id="imported-library-filter"
+              type="search"
+              value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Filename, path, owner, device…" className="h-9 min-w-0 flex-1 text-sm" />
+              placeholder="Filename, path, owner, device…"
+              className="h-9 min-w-0 flex-1 text-sm"
+            />
             <Button type="submit" size="sm" variant="outline" aria-label="Keep import filter in the URL">
               <Search className="size-4" aria-hidden="true" />
             </Button>
@@ -154,23 +178,33 @@ export function ImportedLibrary({ params, selectedSourceId }: {
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Processing state</span>
-            <select className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
-              value={status} onChange={(event) => {
+            <select
+              className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
+              value={status}
+              onChange={(event) => {
                 const value = event.target.value as "all" | SourceStatus;
                 setStatus(value);
                 preserve({ lib_status: value });
-              }}>
-              {STATUSES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              }}
+            >
+              {STATUSES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Recorded source owner</span>
-            <select className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
-              value={ownerFilter} onChange={(event) => {
+            <select
+              className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
+              value={ownerFilter}
+              onChange={(event) => {
                 const value = event.target.value as LibraryOwnerFilter;
                 setOwnerFilter(value);
                 preserve({ lib_owner: value });
-              }}>
+              }}
+            >
               <option value="all">Any owner</option>
               <option value="recorded">Owner recorded</option>
               <option value="unrecorded">Owner not recorded</option>
@@ -196,11 +230,20 @@ export function ImportedLibrary({ params, selectedSourceId }: {
               const owner = source.owner_name || source.owner || "not recorded";
               return (
                 <li key={source.id + ":" + index}>
-                  <button type="button" aria-current={active ? "true" : undefined}
-                    className={active ? "w-full border-l-2 border-pw-accent bg-pw-accent-fill/5 px-3 py-2.5 text-left" : "w-full border-l-2 border-transparent px-3 py-2.5 text-left hover:bg-pw-surface-hover/60"}
-                    onClick={() => preserve({ source: source.id, thread: null, around: null })}>
+                  <button
+                    type="button"
+                    aria-current={active ? "true" : undefined}
+                    className={
+                      active
+                        ? "w-full border-l-2 border-pw-accent bg-pw-accent-fill/5 px-3 py-2.5 text-left"
+                        : "w-full border-l-2 border-transparent px-3 py-2.5 text-left hover:bg-pw-surface-hover/60"
+                    }
+                    onClick={() => preserve({ source: source.id, thread: null, around: null })}
+                  >
                     <span className="block break-all text-sm font-medium text-pw-text-primary">{source.file_name}</span>
-                    <span className="mt-1 block break-all text-[11px] text-pw-text-muted">{source.casevault_key || "No source path recorded"}</span>
+                    <span className="mt-1 block break-all text-[11px] text-pw-text-muted">
+                      {source.casevault_key || "No source path recorded"}
+                    </span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-pw-text-muted">
                       <span>{source.format}</span>
                       <span>{statusLabel(source.status)}</span>
@@ -213,15 +256,17 @@ export function ImportedLibrary({ params, selectedSourceId }: {
             })}
           </ul>
           {!shown.length ? (
-            <p className="px-3 py-7 text-sm text-pw-text-muted">
-              No recorded imported sources match these filters.
-            </p>
+            <p className="px-3 py-7 text-sm text-pw-text-muted">No recorded imported sources match these filters.</p>
           ) : null}
           {query.hasNextPage ? (
             <div className="border-t p-3">
-              <Button type="button" variant="outline" className="w-full"
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
                 disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}>
+                onClick={() => void query.fetchNextPage()}
+              >
                 {query.isFetchingNextPage ? "Loading…" : "Load more recorded imports"}
               </Button>
             </div>
@@ -237,7 +282,9 @@ export function ImportedLibrary({ params, selectedSourceId }: {
             {" " + formatCount(selected.normalized)} extracted · {formatCount(selected.committed)} committed
           </p>
           {selected.failed_attempts > 0 ? (
-            <p className="text-xs text-pw-text-muted">{formatCount(selected.failed_attempts)} historical failed attempts recorded</p>
+            <p className="text-xs text-pw-text-muted">
+              {formatCount(selected.failed_attempts)} historical failed attempts recorded
+            </p>
           ) : null}
           {selected.split ? (
             <p className="text-xs text-pw-text-muted">
@@ -246,56 +293,84 @@ export function ImportedLibrary({ params, selectedSourceId }: {
             </p>
           ) : null}
           <div className="space-y-2 rounded-pw-control border bg-pw-surface p-2">
-            <button type="button" className="flex w-full items-center justify-between text-left text-xs font-semibold text-pw-text-primary"
-              aria-expanded={showHistory} onClick={() => setShowHistory((open) => !open)}>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between text-left text-xs font-semibold text-pw-text-primary"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory((open) => !open)}
+            >
               <span>View recorded source versions</span>
               <span className="text-pw-text-muted">{showHistory ? "Hide" : "Open"}</span>
             </button>
-            {showHistory ? <>
-              <p className="text-[11px] text-pw-text-muted">
-                Exact export-key association, not proof that two files or generated versions are duplicates.
-              </p>
-              {history.isPending ? <Loading /> : null}
-              {history.isError ? <ErrorBox error={history.error} onRetry={() => void history.refetch()} /> : null}
-              {history.data ? <>
+            {showHistory ? (
+              <>
                 <p className="text-[11px] text-pw-text-muted">
-                  {formatCount(historyRows.length)} of {formatCount(history.data.pages[0].total)} recorded versions
+                  Exact export-key association, not proof that two files or generated versions are duplicates.
                 </p>
-                <ul className="max-h-72 divide-y overflow-y-auto" aria-label="Recorded source versions">
-                  {historyRows.map((entry) => (
-                    <li key={entry.source_version_id} className="space-y-1 py-2 text-xs">
-                      <p className="break-all font-medium text-pw-text-primary">{entry.source_key}</p>
-                      <p className="text-[11px] text-pw-text-muted">
-                        {entry.relation === "export_root" ? "Export root" : "Member of recorded export"}
-                        {" · version " + entry.version_ordinal}
-                        {" · " + (entry.published ? "published" : entry.approved ? "approved" : entry.rejected ? "rejected" : "not yet approved")}
-                      </p>
-                      <p className="text-[11px] text-pw-text-muted">
-                        {formatCount(entry.raw)} raw · {formatCount(entry.normalized)} extracted
-                        {" · " + (entry.acquired_at || "acquisition time unknown")}
-                      </p>
-                      <p className="break-all font-mono text-[10px] text-pw-text-muted">Source version: {entry.source_version_id}</p>
-                    </li>
-                  ))}
-                </ul>
-                {history.hasNextPage ? (
-                  <Button type="button" size="sm" variant="outline" className="w-full"
-                    disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
-                    {history.isFetchingNextPage ? "Loading…" : "Load more versions"}
-                  </Button>
+                {history.isPending ? <Loading /> : null}
+                {history.isError ? <ErrorBox error={history.error} onRetry={() => void history.refetch()} /> : null}
+                {history.data ? (
+                  <>
+                    <p className="text-[11px] text-pw-text-muted">
+                      {formatCount(historyRows.length)} of {formatCount(history.data.pages[0].total)} recorded versions
+                    </p>
+                    <ul className="max-h-72 divide-y overflow-y-auto" aria-label="Recorded source versions">
+                      {historyRows.map((entry) => (
+                        <li key={entry.source_version_id} className="space-y-1 py-2 text-xs">
+                          <p className="break-all font-medium text-pw-text-primary">{entry.source_key}</p>
+                          <p className="text-[11px] text-pw-text-muted">
+                            {entry.relation === "export_root" ? "Export root" : "Member of recorded export"}
+                            {" · version " + entry.version_ordinal}
+                            {" · " +
+                              (entry.published
+                                ? "published"
+                                : entry.approved
+                                  ? "approved"
+                                  : entry.rejected
+                                    ? "rejected"
+                                    : "not yet approved")}
+                          </p>
+                          <p className="text-[11px] text-pw-text-muted">
+                            {formatCount(entry.raw)} raw · {formatCount(entry.normalized)} extracted
+                            {" · " + (entry.acquired_at || "acquisition time unknown")}
+                          </p>
+                          <p className="break-all font-mono text-[10px] text-pw-text-muted">
+                            Source version: {entry.source_version_id}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    {history.hasNextPage ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        disabled={history.isFetchingNextPage}
+                        onClick={() => void history.fetchNextPage()}
+                      >
+                        {history.isFetchingNextPage ? "Loading…" : "Load more versions"}
+                      </Button>
+                    ) : null}
+                  </>
                 ) : null}
-              </> : null}
-            </> : null}
+              </>
+            ) : null}
           </div>
           {candidateNames.length ? (
             <details className="text-xs">
-              <summary className="cursor-pointer font-medium">Same-name imports in loaded results ({candidateNames.length})</summary>
+              <summary className="cursor-pointer font-medium">
+                Same-name imports in loaded results ({candidateNames.length})
+              </summary>
               <p className="mt-1 text-pw-text-muted">Name match only; bytes and derivation are not verified.</p>
               <ul className="mt-2 space-y-2">
                 {candidateNames.map((candidate) => (
                   <li key={candidate.id} className="break-all">
-                    <button type="button" className="text-left text-pw-accent underline underline-offset-4"
-                      onClick={() => preserve({ source: candidate.id, thread: null, around: null })}>
+                    <button
+                      type="button"
+                      className="text-left text-pw-accent underline underline-offset-4"
+                      onClick={() => preserve({ source: candidate.id, thread: null, around: null })}
+                    >
                       {candidate.casevault_key || candidate.id}
                     </button>
                   </li>
@@ -308,7 +383,9 @@ export function ImportedLibrary({ params, selectedSourceId }: {
             <p className="mt-2 break-all">Import ID: {selected.id}</p>
             <p className="mt-1 break-all">Recorded location: {selected.casevault_key || "unavailable"}</p>
             <p className="mt-1">Device: {selected.device || "not recorded"}</p>
-            <p className="mt-1">Source ownership is not the same as message authorship or first-/third-party classification.</p>
+            <p className="mt-1">
+              Source ownership is not the same as message authorship or first-/third-party classification.
+            </p>
           </details>
         </div>
       ) : null}

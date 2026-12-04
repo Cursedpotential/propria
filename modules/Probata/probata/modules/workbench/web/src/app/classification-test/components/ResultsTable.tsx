@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { ComparisonResponse, ComparisonResult } from '@/lib/classification-api';
+import React, { useState } from "react";
+import { ComparisonResponse, ComparisonResult } from "@/lib/classification-api";
 
 interface ResultsTableProps {
   results: ComparisonResponse | null;
@@ -9,17 +9,17 @@ interface ResultsTableProps {
 }
 
 const SENTIMENT_COLORS: Record<string, string> = {
-  positive: 'bg-pw-positive/10 text-pw-positive',
-  negative: 'bg-pw-danger/10 text-pw-danger',
-  neutral: 'bg-pw-surface-tile text-pw-text-secondary',
-  mixed: 'bg-pw-attention/10 text-pw-attention',
+  positive: "bg-pw-positive/10 text-pw-positive",
+  negative: "bg-pw-danger/10 text-pw-danger",
+  neutral: "bg-pw-surface-tile text-pw-text-secondary",
+  mixed: "bg-pw-attention/10 text-pw-attention",
 };
 
 const SENTIMENT_ICONS: Record<string, string> = {
-  positive: '���',
-  negative: '���',
-  neutral: '→',
-  mixed: '���',
+  positive: "���",
+  negative: "���",
+  neutral: "→",
+  mixed: "���",
 };
 
 function formatLatency(ms: number): string {
@@ -28,7 +28,7 @@ function formatLatency(ms: number): string {
 }
 
 function ConfidenceBar({ confidence }: { confidence: number }) {
-  const color = confidence >= 0.8 ? 'bg-pw-positive' : confidence >= 0.6 ? 'bg-pw-attention' : 'bg-pw-danger';
+  const color = confidence >= 0.8 ? "bg-pw-positive" : confidence >= 0.6 ? "bg-pw-attention" : "bg-pw-danger";
   return (
     <div className="w-24 h-2 bg-pw-surface-tile rounded-full overflow-hidden">
       <div className={`${color} h-full rounded-full transition-all`} style={{ width: `${confidence * 100}%` }} />
@@ -75,7 +75,7 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
 
   // Group results by text index
   const textGroups = new Map<number, ComparisonResult[]>();
-  results.results.forEach(r => {
+  results.results.forEach((r) => {
     const group = textGroups.get(r.text_index) || [];
     group.push(r);
     textGroups.set(r.text_index, group);
@@ -100,7 +100,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
           <div className="text-xs text-pw-text-muted">Avg Latency</div>
         </div>
         <div className="text-center">
-          <div className="text-2xl font-bold text-pw-attention">{results.summary.category_agreement_rate.toFixed(0)}%</div>
+          <div className="text-2xl font-bold text-pw-attention">
+            {results.summary.category_agreement_rate.toFixed(0)}%
+          </div>
           <div className="text-xs text-pw-text-muted">Category Agreement</div>
         </div>
       </div>
@@ -110,13 +112,27 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
         <table className="w-full">
           <thead className="bg-pw-surface-tile">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider w-8">#</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Text Preview</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Provider / Model</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Category</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Confidence</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Sentiment</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">Latency</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider w-8">
+                #
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Text Preview
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Provider / Model
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Category
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Confidence
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Sentiment
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider">
+                Latency
+              </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-pw-text-muted uppercase tracking-wider w-12"></th>
             </tr>
           </thead>
@@ -130,7 +146,10 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                   {/* Main row - first provider result */}
                   <tr className="hover:bg-pw-surface-tile">
                     <td className="px-4 py-3 text-sm font-medium text-pw-text-primary">{textIndex + 1}</td>
-                    <td className="px-4 py-3 text-sm text-pw-text-muted max-w-xs truncate" title={firstResult.text_preview}>
+                    <td
+                      className="px-4 py-3 text-sm text-pw-text-muted max-w-xs truncate"
+                      title={firstResult.text_preview}
+                    >
                       {firstResult.text_preview}
                     </td>
                     <td className="px-4 py-3 text-sm">
@@ -151,7 +170,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                     </td>
                     <td className="px-4 py-3">
                       {firstResult.sentiment && (
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[firstResult.sentiment.sentiment]}`}>
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[firstResult.sentiment.sentiment]}`}
+                        >
                           {SENTIMENT_ICONS[firstResult.sentiment.sentiment]} {firstResult.sentiment.sentiment}
                           <span className="ml-1 text-xs opacity-75">({firstResult.sentiment.score.toFixed(2)})</span>
                         </span>
@@ -161,7 +182,7 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => {
-                          setExpandedRows(prev => {
+                          setExpandedRows((prev) => {
                             const next = new Set(prev);
                             if (next.has(textIndex)) next.delete(textIndex);
                             else next.add(textIndex);
@@ -170,7 +191,7 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                         }}
                         className="text-pw-text-muted hover:text-pw-text-muted"
                       >
-                        {expandedRows.has(textIndex) ? '��' : '��'}
+                        {expandedRows.has(textIndex) ? "��" : "��"}
                       </button>
                     </td>
                   </tr>
@@ -192,13 +213,13 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        {result.classification && (
-                          <ConfidenceBar confidence={result.classification.confidence} />
-                        )}
+                        {result.classification && <ConfidenceBar confidence={result.classification.confidence} />}
                       </td>
                       <td className="px-4 py-3">
                         {result.sentiment && (
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[result.sentiment.sentiment]}`}>
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[result.sentiment.sentiment]}`}
+                          >
                             {SENTIMENT_ICONS[result.sentiment.sentiment]} {result.sentiment.sentiment}
                             <span className="ml-1 text-xs opacity-75">({result.sentiment.score.toFixed(2)})</span>
                           </span>
@@ -217,7 +238,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                           {group.map((result, i) => (
                             <div key={i} className="border border-pw-border-subtle rounded-pw-inset p-4 bg-pw-surface">
                               <div className="flex items-center justify-between mb-3">
-                                <div className="font-medium text-pw-text-primary capitalize">{result.provider} / {result.model_id}</div>
+                                <div className="font-medium text-pw-text-primary capitalize">
+                                  {result.provider} / {result.model_id}
+                                </div>
                                 <span className="text-xs text-pw-text-muted">{formatLatency(result.latency_ms)}</span>
                               </div>
 
@@ -231,7 +254,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                                           {result.classification.category}
                                         </span>
                                         <ConfidenceBar confidence={result.classification.confidence} />
-                                        <span className="text-xs text-pw-text-muted">{result.classification.confidence.toFixed(2)}</span>
+                                        <span className="text-xs text-pw-text-muted">
+                                          {result.classification.confidence.toFixed(2)}
+                                        </span>
                                       </div>
                                       <div className="text-sm text-pw-text-muted bg-pw-surface-tile p-2 rounded-pw-control">
                                         {result.classification.reasoning}
@@ -245,7 +270,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                                     <div className="text-xs font-medium text-pw-text-muted mb-1">Sentiment</div>
                                     <div className="space-y-2">
                                       <div className="flex items-center gap-3">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[result.sentiment.sentiment]} min-w-[120px]`}>
+                                        <span
+                                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SENTIMENT_COLORS[result.sentiment.sentiment]} min-w-[120px]`}
+                                        >
                                           {SENTIMENT_ICONS[result.sentiment.sentiment]} {result.sentiment.sentiment}
                                         </span>
                                         <div className="w-24 h-2 bg-pw-surface-tile rounded-full overflow-hidden">
@@ -254,7 +281,9 @@ export function ResultsTable({ results, isLoading }: ResultsTableProps) {
                                             style={{ width: `${((result.sentiment.score + 1) / 2) * 100}%` }}
                                           />
                                         </div>
-                                        <span className="text-xs text-pw-text-muted">{result.sentiment.score.toFixed(2)}</span>
+                                        <span className="text-xs text-pw-text-muted">
+                                          {result.sentiment.score.toFixed(2)}
+                                        </span>
                                       </div>
                                       <div className="text-sm text-pw-text-muted bg-pw-surface-tile p-2 rounded-pw-control">
                                         {result.sentiment.reasoning}

@@ -11,24 +11,13 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddToCaseDialog } from "@/components/matters/add-to-case-dialog";
 import { KnowledgeItemDrawer } from "@/components/knowledge/knowledge-item-drawer";
-import {
-  ApiError,
-  getKnowledgeContent,
-  listKnowledgeContents,
-  searchKnowledge,
-} from "@/lib/api-client";
+import { ApiError, getKnowledgeContent, listKnowledgeContents, searchKnowledge } from "@/lib/api-client";
 import type {
   EvidencePromotionResult,
   KnowledgeContentRow,
@@ -78,7 +67,7 @@ function optionalString(value: unknown) {
 function sourceRefForHit(
   hit: KnowledgeSearchHit,
   fallbackLane: string,
-  partitionKey: string,
+  partitionKey: string
 ): KnowledgeSourceRef | null {
   const metadata = hit.meta_data ?? {};
   const laneValue = optionalString(metadata.knowledge_lane) || optionalString(metadata.lane) || fallbackLane;
@@ -214,34 +203,37 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
 
   return (
     <div className="space-y-4">
-      {!matterContext && <div className="flex flex-wrap gap-2" role="tablist" aria-label="Knowledge views">
-        <Button
-          id="knowledge-search-tab"
-          type="button"
-          role="tab"
-          aria-controls="knowledge-search-panel"
-          aria-selected={view === "search"}
-          variant={view === "search" ? "default" : "outline"}
-          onClick={() => setView("search")}
-        >
-          <Search /> Projection search
-        </Button>
-        <Button
-          id="knowledge-contents-tab"
-          type="button"
-          role="tab"
-          aria-controls="knowledge-contents-panel"
-          aria-selected={view === "contents"}
-          variant={view === "contents" ? "default" : "outline"}
-          onClick={() => setView("contents")}
-        >
-          <Database /> Sources
-        </Button>
-      </div>}
+      {!matterContext && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Knowledge views">
+          <Button
+            id="knowledge-search-tab"
+            type="button"
+            role="tab"
+            aria-controls="knowledge-search-panel"
+            aria-selected={view === "search"}
+            variant={view === "search" ? "default" : "outline"}
+            onClick={() => setView("search")}
+          >
+            <Search /> Projection search
+          </Button>
+          <Button
+            id="knowledge-contents-tab"
+            type="button"
+            role="tab"
+            aria-controls="knowledge-contents-panel"
+            aria-selected={view === "contents"}
+            variant={view === "contents" ? "default" : "outline"}
+            onClick={() => setView("contents")}
+          >
+            <Database /> Sources
+          </Button>
+        </div>
+      )}
 
       {matterContext && (
         <aside className="rounded-pw-control border border-pw-accent/40 bg-pw-accent/10 p-3 text-sm text-pw-accent">
-          <strong>Matter-bound knowledge projection.</strong> Searches are prefiltered to partition <code>{activePartition}</code> before vector ranking.
+          <strong>Matter-bound knowledge projection.</strong> Searches are prefiltered to partition{" "}
+          <code>{activePartition}</code> before vector ranking.
         </aside>
       )}
 
@@ -261,7 +253,10 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            <form className={`grid gap-3 lg:items-end ${matterContext ? "lg:grid-cols-[13rem_13rem_1fr_auto]" : "lg:grid-cols-[12rem_13rem_1fr_auto]"}`} onSubmit={runProjectionSearch}>
+            <form
+              className={`grid gap-3 lg:items-end ${matterContext ? "lg:grid-cols-[13rem_13rem_1fr_auto]" : "lg:grid-cols-[12rem_13rem_1fr_auto]"}`}
+              onSubmit={runProjectionSearch}
+            >
               {matterContext ? (
                 <div className="space-y-1">
                   <Label>Knowledge scope</Label>
@@ -270,10 +265,12 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                     <span className="block font-mono text-xs text-pw-text-muted">partition: {activePartition}</span>
                   </div>
                 </div>
-              ) : <div className="space-y-1">
-                <Label htmlFor="knowledge-case">Case ID</Label>
-                <Input id="knowledge-case" value={caseId} onChange={(e) => setCaseId(e.target.value)} />
-              </div>}
+              ) : (
+                <div className="space-y-1">
+                  <Label htmlFor="knowledge-case">Case ID</Label>
+                  <Input id="knowledge-case" value={caseId} onChange={(e) => setCaseId(e.target.value)} />
+                </div>
+              )}
               <div className="space-y-1">
                 <Label htmlFor="knowledge-lane">Knowledge lane</Label>
                 <select
@@ -295,14 +292,21 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                 />
               </div>
               <Button type="submit" disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Search aria-hidden="true" />} Search
+                {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Search aria-hidden="true" />}{" "}
+                Search
               </Button>
             </form>
 
             {loading && searchHits.length === 0 ? (
-              <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+              <div className="space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-28" />
+                ))}
+              </div>
             ) : searchCount === null ? (
-              <p className="py-10 text-center text-sm text-pw-text-muted">Search the selected case to inspect grounded knowledge.</p>
+              <p className="py-10 text-center text-sm text-pw-text-muted">
+                Search the selected case to inspect grounded knowledge.
+              </p>
             ) : searchHits.length === 0 ? (
               <p className="py-10 text-center text-sm text-pw-text-muted">No matching knowledge found.</p>
             ) : (
@@ -312,16 +316,16 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                   {searchScope && ` · scope ${searchScope.partitionKey} / ${searchScope.lane}`}
                 </p>
                 {searchHits.map((hit, index) => {
-                  const source = searchScope
-                    ? sourceRefForHit(hit, searchScope.lane, searchScope.partitionKey)
-                    : null;
+                  const source = searchScope ? sourceRefForHit(hit, searchScope.lane, searchScope.partitionKey) : null;
                   return (
                     <article key={hit.id || `${hit.content_id}-${index}`} className="rounded-pw-inset border p-4">
                       <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <BookOpen className="h-4 w-4 text-pw-text-muted" />
                           <span className="font-medium">{hit.name || hit.content_origin || "Knowledge result"}</span>
-                          {hit.reranking_score !== null && hit.reranking_score !== undefined && <Badge variant="secondary">score {hit.reranking_score.toFixed(3)}</Badge>}
+                          {hit.reranking_score !== null && hit.reranking_score !== undefined && (
+                            <Badge variant="secondary">score {hit.reranking_score.toFixed(3)}</Badge>
+                          )}
                           {metadataBadges(hit.meta_data)}
                         </div>
                         {source ? (
@@ -356,7 +360,8 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
           <CardHeader>
             <CardTitle>Knowledge sources</CardTitle>
             <CardDescription>
-              Authored normalized sources with separately labeled, rebuildable derived chunks. Open a source to inspect lineage and acquisition context.
+              Authored normalized sources with separately labeled, rebuildable derived chunks. Open a source to inspect
+              lineage and acquisition context.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -398,7 +403,9 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                 >
                   <option value="">Select a lane</option>
                   {LANES.map((item) => (
-                    <option key={item} value={item}>{item}</option>
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -408,7 +415,11 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
               </Button>
             </form>
             {loading && contents.length === 0 ? (
-              <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16" />
+                ))}
+              </div>
             ) : contents.length === 0 ? (
               <p className="py-10 text-center text-sm text-pw-text-muted">No knowledge sources found.</p>
             ) : (
@@ -419,7 +430,9 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{row.name || row.id}</span>
                         {row.type && <Badge variant="outline">{row.type}</Badge>}
-                        {row.status && <Badge variant={row.status === "completed" ? "secondary" : "outline"}>{row.status}</Badge>}
+                        {row.status && (
+                          <Badge variant={row.status === "completed" ? "secondary" : "outline"}>{row.status}</Badge>
+                        )}
                       </div>
                       <Button type="button" size="sm" variant="outline" onClick={() => void openContent(row)}>
                         <Eye className="size-4" aria-hidden="true" /> Inspect source
@@ -428,10 +441,18 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                     {row.description && <p className="text-sm text-pw-text-muted">{row.description}</p>}
                     <div className="flex flex-wrap gap-2">
                       {metadataBadges(row.metadata)}
-                      {row.metadata?.parser_id !== undefined && row.metadata.parser_id !== null && <Badge variant="secondary">parser: {String(row.metadata.parser_id)}</Badge>}
-                      {row.metadata?.chunker_id !== undefined && row.metadata.chunker_id !== null && <Badge variant="secondary">chunker: {String(row.metadata.chunker_id)}</Badge>}
-                      {row.metadata?.record_count !== undefined && <Badge variant="outline">{String(row.metadata.record_count)} authored records</Badge>}
-                      {row.metadata?.chunk_count !== undefined && <Badge variant="outline">{String(row.metadata.chunk_count)} derived chunks</Badge>}
+                      {row.metadata?.parser_id !== undefined && row.metadata.parser_id !== null && (
+                        <Badge variant="secondary">parser: {String(row.metadata.parser_id)}</Badge>
+                      )}
+                      {row.metadata?.chunker_id !== undefined && row.metadata.chunker_id !== null && (
+                        <Badge variant="secondary">chunker: {String(row.metadata.chunker_id)}</Badge>
+                      )}
+                      {row.metadata?.record_count !== undefined && (
+                        <Badge variant="outline">{String(row.metadata.record_count)} authored records</Badge>
+                      )}
+                      {row.metadata?.chunk_count !== undefined && (
+                        <Badge variant="outline">{String(row.metadata.chunk_count)} derived chunks</Badge>
+                      )}
                     </div>
                     {row.metadata?.source_sha256 !== undefined && row.metadata.source_sha256 !== null && (
                       <p className="break-all font-mono text-xs text-pw-text-muted">
@@ -444,11 +465,27 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
             )}
             <div className="flex items-center justify-between">
               <span className="text-xs text-pw-text-muted">
-                {contentTotal ? `${contentOffset + 1}–${Math.min(contentOffset + PAGE_SIZE, contentTotal)} of ${contentTotal}` : "0 sources"}
+                {contentTotal
+                  ? `${contentOffset + 1}–${Math.min(contentOffset + PAGE_SIZE, contentTotal)} of ${contentTotal}`
+                  : "0 sources"}
               </span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={contentOffset === 0 || loading} onClick={() => void loadContents(Math.max(0, contentOffset - PAGE_SIZE))}>Previous</Button>
-                <Button variant="outline" size="sm" disabled={contentOffset + PAGE_SIZE >= contentTotal || loading} onClick={() => void loadContents(contentOffset + PAGE_SIZE)}>Next</Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={contentOffset === 0 || loading}
+                  onClick={() => void loadContents(Math.max(0, contentOffset - PAGE_SIZE))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={contentOffset + PAGE_SIZE >= contentTotal || loading}
+                  onClick={() => void loadContents(contentOffset + PAGE_SIZE)}
+                >
+                  Next
+                </Button>
               </div>
             </div>
           </CardContent>

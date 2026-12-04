@@ -67,7 +67,12 @@ function range(first: string | null | undefined, last: string | null | undefined
 }
 
 const MATCH_LABEL: Record<string, string> = { counterparty_phone: "as the other party", sender: "as sender" };
-const KIND_LABEL: Record<string, string> = { message: "messages", call: "calls", ai_chat_turn: "AI chat turns", document: "documents" };
+const KIND_LABEL: Record<string, string> = {
+  message: "messages",
+  call: "calls",
+  ai_chat_turn: "AI chat turns",
+  document: "documents",
+};
 
 function statusVariant(status: string) {
   return status === "confirmed" ? "default" : status === "candidate" ? "secondary" : "outline";
@@ -84,16 +89,29 @@ function CatalogChips({
   onOpen: (target: CatalogEventsTarget) => void;
 }) {
   const mine = counts.filter((count) => count.identifier === identifier.normalized);
-  if (!mine.length) return <div className="text-xs text-pw-text-muted">Case Bible: nothing in the catalog for this identifier</div>;
+  if (!mine.length)
+    return <div className="text-xs text-pw-text-muted">Case Bible: nothing in the catalog for this identifier</div>;
   const byMatch = new Map<string, CatalogCount[]>();
   for (const count of mine) byMatch.set(count.match_on, [...(byMatch.get(count.match_on) ?? []), count]);
   return (
     <div className="flex flex-wrap gap-1.5">
-      <p className="w-full text-xs text-pw-text-muted">Sender and other-party filters can include the same record. These counts are non-additive. Open Edit to preview unique provenance keys and overlap.</p>
+      <p className="w-full text-xs text-pw-text-muted">
+        Sender and other-party filters can include the same record. These counts are non-additive. Open Edit to preview
+        unique provenance keys and overlap.
+      </p>
       {[...byMatch.entries()].map(([matchOn, rows]) => {
-        const first = rows.map((row) => row.first_at).filter(Boolean).sort()[0];
-        const last = rows.map((row) => row.last_at).filter(Boolean).sort().at(-1);
-        const text = rows.map((row) => `${row.events.toLocaleString()} ${KIND_LABEL[row.event_kind] ?? row.event_kind}`).join(" · ");
+        const first = rows
+          .map((row) => row.first_at)
+          .filter(Boolean)
+          .sort()[0];
+        const last = rows
+          .map((row) => row.last_at)
+          .filter(Boolean)
+          .sort()
+          .at(-1);
+        const text = rows
+          .map((row) => `${row.events.toLocaleString()} ${KIND_LABEL[row.event_kind] ?? row.event_kind}`)
+          .join(" · ");
         return (
           <button
             key={matchOn}
@@ -108,7 +126,10 @@ function CatalogChips({
               })
             }
           >
-            <span className="font-semibold">{text}</span> <span className="text-pw-text-muted">{MATCH_LABEL[matchOn]} · {range(first, last)}</span>
+            <span className="font-semibold">{text}</span>{" "}
+            <span className="text-pw-text-muted">
+              {MATCH_LABEL[matchOn]} · {range(first, last)}
+            </span>
           </button>
         );
       })}
@@ -122,7 +143,12 @@ function ProbataChips({ view, keyValue }: { view: CaseIdentityView; keyValue: st
   return (
     <span className="text-xs">
       Probata:{" "}
-      {rows.map((row) => `${row.events.toLocaleString()} ${row.source.replaceAll("_", " ")} (${range(row.first_at, row.last_at)})`).join(" · ")}
+      {rows
+        .map(
+          (row) =>
+            `${row.events.toLocaleString()} ${row.source.replaceAll("_", " ")} (${range(row.first_at, row.last_at)})`
+        )
+        .join(" · ")}
     </span>
   );
 }
@@ -175,22 +201,50 @@ function IdentifierRow({
       </div>
       <div className="flex items-start gap-1">
         {identifier.status === "candidate" && (
-          <Button size="xs" variant="secondary" onClick={() => onEdit({ mode: "edit", person, people, identifier, status: "confirmed" })}>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => onEdit({ mode: "edit", person, people, identifier, status: "confirmed" })}
+          >
             <Check /> Confirm
           </Button>
         )}
         {!retired && (
-          <Button size="icon-xs" variant="ghost" aria-label="Retire" title="Retire (kept, marked no longer believed)" onClick={() => onEdit({ mode: "edit", person, people, identifier, status: "retired" })}>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label="Retire"
+            title="Retire (kept, marked no longer believed)"
+            onClick={() => onEdit({ mode: "edit", person, people, identifier, status: "retired" })}
+          >
             <X />
           </Button>
         )}
-        <Button size="icon-xs" variant="ghost" aria-label="Edit" title="Edit in place (logged)" onClick={() => onEdit({ mode: "edit", person, people, identifier })}>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Edit"
+          title="Edit in place (logged)"
+          onClick={() => onEdit({ mode: "edit", person, people, identifier })}
+        >
           <Pencil />
         </Button>
-        <Button size="icon-xs" variant="ghost" aria-label="Delete" title="Delete (logged)" onClick={() => onDelete(identifier)}>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Delete"
+          title="Delete (logged)"
+          onClick={() => onDelete(identifier)}
+        >
           <Trash2 />
         </Button>
-        <Button size="icon-xs" variant="ghost" aria-label="History" title={`${changes} logged change(s)`} onClick={() => onHistory(identifier)}>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="History"
+          title={`${changes} logged change(s)`}
+          onClick={() => onHistory(identifier)}
+        >
           <History />
         </Button>
       </div>
@@ -219,7 +273,11 @@ function PersonCard({
   const names = person.identifiers.length - phones;
   const legalResponseUrl = buildAdvocatioEntityUrl(person.id, import.meta.env.VITE_ADVOCATIO_WEB_ORIGIN);
   return (
-    <section className="rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" data-testid="case-person" data-person-id={person.id}>
+    <section
+      className="rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4"
+      data-testid="case-person"
+      data-person-id={person.id}
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{person.display_name}</h2>
@@ -230,7 +288,8 @@ function PersonCard({
             {person.is_minor ? " · minor" : ""}
           </p>
           <p className="mt-1 text-xs text-pw-text-muted">
-            {phones} phone{phones === 1 ? "" : "s"} · {names} name{names === 1 ? "" : "s"} and accounts · <ProbataChips view={view} keyValue={person.id} />
+            {phones} phone{phones === 1 ? "" : "s"} · {names} name{names === 1 ? "" : "s"} and accounts ·{" "}
+            <ProbataChips view={view} keyValue={person.id} />
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -244,7 +303,11 @@ function PersonCard({
               Open legal response
             </a>
           )}
-          <Button size="sm" variant="outline" onClick={() => onEditIdentifier({ mode: "add", person, people: view.people })}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onEditIdentifier({ mode: "add", person, people: view.people })}
+          >
             <Plus /> Identifier
           </Button>
           <Button size="sm" variant="ghost" onClick={() => onEditPerson(person)}>
@@ -344,30 +407,47 @@ function UnknownList({
 
 function ChangeItem({ change }: { change: CaseIdentityView["history"][number] }) {
   const keys = [...new Set([...Object.keys(change.before), ...Object.keys(change.after)])];
-  const verb = Object.keys(change.before).length === 0 ? "added" : Object.keys(change.after).length === 0 ? "deleted" : "edited";
+  const verb =
+    Object.keys(change.before).length === 0 ? "added" : Object.keys(change.after).length === 0 ? "deleted" : "edited";
   return (
     <li className="rounded-pw-control border border-pw-border-subtle p-2" data-testid="case-change">
       <p>
-        <span className="font-semibold">{change.subject_table}</span> {verb} · {change.recorded_by} · {change.recorded_at.replace("T", " ").slice(0, 19)} UTC
+        <span className="font-semibold">{change.subject_table}</span> {verb} · {change.recorded_by} ·{" "}
+        {change.recorded_at.replace("T", " ").slice(0, 19)} UTC
       </p>
       <p>{change.change_reason}</p>
       <pre className="mt-1 overflow-auto whitespace-pre-wrap text-[10px] text-pw-text-muted">
         {keys
           .filter((key) => JSON.stringify(change.before[key]) !== JSON.stringify(change.after[key]))
-          .map((key) => `${key}: ${JSON.stringify(change.before[key] ?? null)} → ${JSON.stringify(change.after[key] ?? null)}`)
+          .map(
+            (key) =>
+              `${key}: ${JSON.stringify(change.before[key] ?? null)} → ${JSON.stringify(change.after[key] ?? null)}`
+          )
           .join(String.fromCharCode(10))}
       </pre>
     </li>
   );
 }
 
-function RecordDrawer({ view, open, onClose, focus }: { view: CaseIdentityView; open: boolean; onClose: () => void; focus: CaseIdentifier | null }) {
+function RecordDrawer({
+  view,
+  open,
+  onClose,
+  focus,
+}: {
+  view: CaseIdentityView;
+  open: boolean;
+  onClose: () => void;
+  focus: CaseIdentifier | null;
+}) {
   return (
     <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <SheetContent side="right" className="w-[min(720px,96vw)] sm:max-w-none">
         <SheetHeader>
           <SheetTitle>{focus ? `History of ${focus.raw_value}` : "Record"}</SheetTitle>
-          <SheetDescription>Registry rows behind this page. Every add, edit and delete is a row in registry.identity_change.</SheetDescription>
+          <SheetDescription>
+            Registry rows behind this page. Every add, edit and delete is a row in registry.identity_change.
+          </SheetDescription>
         </SheetHeader>
         <div className="space-y-5 overflow-auto px-4 pb-6 text-xs">
           {focus && (
@@ -403,9 +483,13 @@ function RecordDrawer({ view, open, onClose, focus }: { view: CaseIdentityView; 
               </section>
               <section>
                 <h3 className="platform-kicker mb-1">Stores</h3>
-                <p>Identities: Probata registry (registry.entity / person / entity_alias). Counts labeled Probata: working.message_participant, third_party_message_participant, call_log, entity_mention.</p>
                 <p>
-                  Counts labeled Case Bible: {view.catalog.table} over {view.catalog.events} ({view.catalog.available ? "available" : `unavailable: ${view.catalog.error}`}).
+                  Identities: Probata registry (registry.entity / person / entity_alias). Counts labeled Probata:
+                  working.message_participant, third_party_message_participant, call_log, entity_mention.
+                </p>
+                <p>
+                  Counts labeled Case Bible: {view.catalog.table} over {view.catalog.events} (
+                  {view.catalog.available ? "available" : `unavailable: ${view.catalog.error}`}).
                 </p>
               </section>
               <section>
@@ -462,14 +546,22 @@ function ModeScopedCaseIdentityScreen() {
 
   if (query.isLoading) {
     return (
-      <div className="grid h-full place-content-center text-sm text-pw-text-muted" role="status" aria-label="Reading case identity">
+      <div
+        className="grid h-full place-content-center text-sm text-pw-text-muted"
+        role="status"
+        aria-label="Reading case identity"
+      >
         <Loader2 className="mx-auto h-5 w-5 animate-spin" /> Reading the registry…
       </div>
     );
   }
   if (query.isError || !view) {
     return (
-      <div className="grid h-full place-content-center gap-2 text-center text-sm" role="alert" aria-label="Case identity unavailable">
+      <div
+        className="grid h-full place-content-center gap-2 text-center text-sm"
+        role="alert"
+        aria-label="Case identity unavailable"
+      >
         <AlertTriangle className="mx-auto h-5 w-5 text-pw-danger" />
         <p>{(query.error as Error | null)?.message ?? "The case identity could not be read"}</p>
         <Button type="button" variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
@@ -481,10 +573,15 @@ function ModeScopedCaseIdentityScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="case-identity-screen">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-pw-border-subtle px-6 py-4" data-testid="case-header">
+      <header
+        className="flex flex-wrap items-start justify-between gap-3 border-b border-pw-border-subtle px-6 py-4"
+        data-testid="case-header"
+      >
         <div className="min-w-0">
           <p className="platform-kicker">Case · {view.mode}</p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight">{caption ?? "No case has been recorded for this mode"}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">
+            {caption ?? "No case has been recorded for this mode"}
+          </h1>
           {view.court_case && (
             <p className="mt-1 text-sm text-pw-text-muted">
               {[
@@ -498,7 +595,9 @@ function ModeScopedCaseIdentityScreen() {
                 .join(" · ")}
             </p>
           )}
-          {!view.matter && <p className="mt-1 text-sm text-pw-text-muted">The registry holds no {view.mode} matter yet.</p>}
+          {!view.matter && (
+            <p className="mt-1 text-sm text-pw-text-muted">The registry holds no {view.mode} matter yet.</p>
+          )}
         </div>
         <div className="flex gap-2">
           {view.matter && view.court_case && (
@@ -509,7 +608,14 @@ function ModeScopedCaseIdentityScreen() {
           <Button size="sm" variant="outline" onClick={() => setPersonTarget(null)}>
             <UserPlus /> Person
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => { setHistoryFocus(null); setRecordOpen(true); }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setHistoryFocus(null);
+              setRecordOpen(true);
+            }}
+          >
             <BookOpen /> Record
           </Button>
         </div>
@@ -517,7 +623,9 @@ function ModeScopedCaseIdentityScreen() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-h-0 space-y-4 overflow-auto pr-1" data-testid="case-people">
-          {people.length === 0 && <p className="text-sm text-pw-text-muted">No people are recorded in the registry yet.</p>}
+          {people.length === 0 && (
+            <p className="text-sm text-pw-text-muted">No people are recorded in the registry yet.</p>
+          )}
           {people.map((person) => (
             <PersonCard
               key={person.id}
@@ -527,7 +635,10 @@ function ModeScopedCaseIdentityScreen() {
               onEditIdentifier={setIdentifierTarget}
               onDeleteIdentifier={setDeleteTarget}
               onEvents={setEventsTarget}
-              onHistory={(identifier) => { setHistoryFocus(identifier); setRecordOpen(true); }}
+              onHistory={(identifier) => {
+                setHistoryFocus(identifier);
+                setRecordOpen(true);
+              }}
             />
           ))}
           {!view.catalog.available && (
@@ -536,10 +647,16 @@ function ModeScopedCaseIdentityScreen() {
             </p>
           )}
         </div>
-        <aside className="min-h-0 space-y-4 overflow-auto rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" data-testid="case-unknowns">
+        <aside
+          className="min-h-0 space-y-4 overflow-auto rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4"
+          data-testid="case-unknowns"
+        >
           <div>
             <h2 className="text-sm font-semibold">Tied to nobody</h2>
-            <p className="text-[11px] text-pw-text-muted">Most frequent identifiers in the Case Bible catalog that no person carries. Assign one to a person or set it aside.</p>
+            <p className="text-[11px] text-pw-text-muted">
+              Most frequent identifiers in the Case Bible catalog that no person carries. Assign one to a person or set
+              it aside.
+            </p>
           </div>
           {view.probata_unknowns.length > 0 && (
             <div>
@@ -549,7 +666,19 @@ function ModeScopedCaseIdentityScreen() {
                   <li key={item.normalized} className="flex items-center gap-2 py-1.5 text-xs">
                     <span className="min-w-0 flex-1 truncate font-mono">{item.raw_value}</span>
                     <span className="text-pw-text-muted">{item.events}</span>
-                    <Button size="xs" variant="outline" onClick={() => setIdentifierTarget({ mode: "add", person: null, people, raw: item.raw_value, kind: /^[0-9]+$/.test(item.normalized) ? "phone" : "name" })}>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() =>
+                        setIdentifierTarget({
+                          mode: "add",
+                          person: null,
+                          people,
+                          raw: item.raw_value,
+                          kind: /^[0-9]+$/.test(item.normalized) ? "phone" : "name",
+                        })
+                      }
+                    >
                       Assign
                     </Button>
                   </li>
@@ -557,15 +686,34 @@ function ModeScopedCaseIdentityScreen() {
               </ul>
             </div>
           )}
-          <UnknownList title="Phone numbers" items={view.catalog.unknowns.phone.slice(0, 25)} people={people} onAssign={setIdentifierTarget} onDismiss={setDismissRaw} onEvents={setEventsTarget} />
-          <UnknownList title="Names and labels" items={view.catalog.unknowns.name.slice(0, 25)} people={people} onAssign={setIdentifierTarget} onDismiss={setDismissRaw} onEvents={setEventsTarget} />
+          <UnknownList
+            title="Phone numbers"
+            items={view.catalog.unknowns.phone.slice(0, 25)}
+            people={people}
+            onAssign={setIdentifierTarget}
+            onDismiss={setDismissRaw}
+            onEvents={setEventsTarget}
+          />
+          <UnknownList
+            title="Names and labels"
+            items={view.catalog.unknowns.name.slice(0, 25)}
+            people={people}
+            onAssign={setIdentifierTarget}
+            onDismiss={setDismissRaw}
+            onEvents={setEventsTarget}
+          />
         </aside>
       </div>
 
       {identifierTarget && <IdentifierDialog target={identifierTarget} onClose={() => setIdentifierTarget(null)} />}
       {personTarget !== undefined && <PersonDialog person={personTarget} onClose={() => setPersonTarget(undefined)} />}
       {headerOpen && view.matter && view.court_case && (
-        <HeaderDialog mode={mode} matter={view.matter} courtCase={view.court_case} onClose={() => setHeaderOpen(false)} />
+        <HeaderDialog
+          mode={mode}
+          matter={view.matter}
+          courtCase={view.court_case}
+          onClose={() => setHeaderOpen(false)}
+        />
       )}
       {dismissRaw && <DismissDialog raw={dismissRaw} onClose={() => setDismissRaw(null)} />}
       {deleteTarget && <DeleteIdentifierDialog identifier={deleteTarget} onClose={() => setDeleteTarget(null)} />}

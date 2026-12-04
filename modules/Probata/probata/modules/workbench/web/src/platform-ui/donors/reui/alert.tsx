@@ -1,10 +1,10 @@
 // Forked from keenthemes/reui @ 067aa0dc7f8bbfec1cd76fc5ad31f842be5f569a.
 // Upstream: registry-reui/bases/radix/reui/alert.tsx. MIT; see LICENSE.md and UPSTREAM.md.
 // Adapted by Codex · GPT-6 · 2026-10-20; only existing Probata semantic tokens.
-import type * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import type * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
   [
@@ -21,33 +21,21 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "bg-pw-surface text-pw-text-primary",
-        destructive:
-          "border-pw-danger/30 bg-pw-danger/4 [&>svg]:text-pw-danger",
+        destructive: "border-pw-danger/30 bg-pw-danger/4 [&>svg]:text-pw-danger",
       },
     },
     defaultVariants: {
       variant: "default",
     },
   }
-)
+);
 
 /** Render ReUI's responsive alert container with existing default/destructive tokens.
  * Inputs: div props and variant. Output: alert, or caller-specified status role.
  * Side effects: assistive announcement. Use for result feedback, not approval state.
  */
-function Alert({
-  className,
-  variant,
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  return (
-    <div
-      data-slot="alert"
-      role="alert"
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
-    />
-  )
+function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
 }
 
 /** Render a wrapping alert title; accepts div props, has no side effects.
@@ -57,22 +45,16 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn(
-        "col-start-2 min-w-0 break-words min-h-4 font-medium tracking-tight",
-        className
-      )}
+      className={cn("col-start-2 min-w-0 break-words min-h-4 font-medium tracking-tight", className)}
       {...props}
     />
-  )
+  );
 }
 
 /** Render ReUI's explanatory content slot; accepts div props, has no side effects.
  * Use for the reason and recovery guidance below AlertTitle.
  */
-function AlertDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-description"
@@ -82,7 +64,7 @@ function AlertDescription({
       )}
       {...props}
     />
-  )
+  );
 }
 
 /** Place a supplied recovery action below content on phones and alongside on desktop.
@@ -99,7 +81,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
       )}
       {...props}
     />
-  )
+  );
 }
 
-export { Alert, AlertTitle, AlertDescription, AlertAction }
+export { Alert, AlertTitle, AlertDescription, AlertAction };

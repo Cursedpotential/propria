@@ -19,18 +19,29 @@ export const S = {
   memberMissing: "missing from B2",
   searchLabel: "Search intake catalog",
   hitOutsideRoots: "Not selectable: this catalog key is not under any configured B2 root, so it cannot be marked.",
-  catalogEntry: "Not selectable here: catalog entries are bucket keys. Open the same folder under a B2 root to select it.",
+  catalogEntry:
+    "Not selectable here: catalog entries are bucket keys. Open the same folder under a B2 root to select it.",
 } as const;
 
 /** Text for a manifest status exactly as the spec words it. `reason` and `revision` come from the API. */
-export function manifestText(status: "pending" | "written" | "credential_missing" | "failed", revision?: number | string, reason?: string): string {
+export function manifestText(
+  status: "pending" | "written" | "credential_missing" | "failed",
+  revision?: number | string,
+  reason?: string
+): string {
   switch (status) {
-    case "pending": return S.manifestPending;
-    case "written": return `Manifest rev ${revision ?? "?"}`;
-    case "credential_missing": return S.manifestCredentialMissing;
-    case "failed": return `Manifest write failed${reason ? `: ${reason}` : ""}`;
+    case "pending":
+      return S.manifestPending;
+    case "written":
+      return `Manifest rev ${revision ?? "?"}`;
+    case "credential_missing":
+      return S.manifestCredentialMissing;
+    case "failed":
+      return `Manifest write failed${reason ? `: ${reason}` : ""}`;
   }
 }
 
 /** "No route for <format>" for a member the orchestrator could not route; never a picker. */
-export function noRouteText(detectedFormat: string): string { return `No route for ${detectedFormat || "unknown format"}`; }
+export function noRouteText(detectedFormat: string): string {
+  return `No route for ${detectedFormat || "unknown format"}`;
+}

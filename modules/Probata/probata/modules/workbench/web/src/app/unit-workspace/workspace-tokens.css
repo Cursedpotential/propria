@@ -11,26 +11,26 @@
 }
 
 .propria-workspace-v1 {
-  --pw-color-canvas: #0D0E0F;
+  --pw-color-canvas: #0d0e0f;
   --pw-color-chrome: #101113;
   --pw-color-surface: #111316;
-  --pw-color-surface-raised: #15181B;
-  --pw-color-surface-tile: #1C1F23;
-  --pw-color-surface-hover: #1B2026;
-  --pw-color-surface-selected: #1A2432;
-  --pw-color-border-subtle: #1E2126;
+  --pw-color-surface-raised: #15181b;
+  --pw-color-surface-tile: #1c1f23;
+  --pw-color-surface-hover: #1b2026;
+  --pw-color-surface-selected: #1a2432;
+  --pw-color-border-subtle: #1e2126;
   --pw-color-border-control: #697580;
-  --pw-color-text-primary: #F2F3F5;
-  --pw-color-text-secondary: #C3C8CE;
-  --pw-color-text-muted: #9AA1A9;
-  --pw-color-accent: #5AA8F7;
-  --pw-color-accent-hover: #80C1FF;
-  --pw-color-accent-fill: #2F7FF0;
-  --pw-color-on-accent: #07121C;
-  --pw-color-on-accent-fill: #FFFFFF;
-  --pw-color-positive: #58D7AF;
-  --pw-color-attention: #C6A0FF;
-  --pw-color-danger: #FF8793;
+  --pw-color-text-primary: #f2f3f5;
+  --pw-color-text-secondary: #c3c8ce;
+  --pw-color-text-muted: #9aa1a9;
+  --pw-color-accent: #5aa8f7;
+  --pw-color-accent-hover: #80c1ff;
+  --pw-color-accent-fill: #2f7ff0;
+  --pw-color-on-accent: #07121c;
+  --pw-color-on-accent-fill: #ffffff;
+  --pw-color-positive: #58d7af;
+  --pw-color-attention: #c6a0ff;
+  --pw-color-danger: #ff8793;
   --pw-font-ui: Inter, "Segoe UI", system-ui, sans-serif;
   --pw-font-mono: ui-monospace, "Cascadia Code", monospace;
   --pw-radius-card: 12px;

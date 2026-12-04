@@ -23,12 +23,23 @@ const BOUTS = herPhone2024 as unknown as Bout[];
 // One flat record per tone stretch: the shape any query can return.
 const STRETCHES = BOUTS.flatMap((b) =>
   b.stretches.map(([tone, n, driver]) => ({
-    day: b.start.slice(0, 10), bout: b.id, time: `${b.start.slice(11)}–${b.end.slice(11)}`, tone, n, driver,
-  })),
+    day: b.start.slice(0, 10),
+    bout: b.id,
+    time: `${b.start.slice(11)}–${b.end.slice(11)}`,
+    tone,
+    n,
+    driver,
+  }))
 );
 type Stretch = (typeof STRETCHES)[number];
 const rowsBy = (records: Stretch[], category: (r: Stretch) => string) =>
-  rowsFromRecords(records, { row: (r) => r.day, block: (r) => r.bout, category, weight: (r) => r.n, blockTitle: (r) => r.time });
+  rowsFromRecords(records, {
+    row: (r) => r.day,
+    block: (r) => r.bout,
+    category,
+    weight: (r) => r.n,
+    blockTitle: (r) => r.time,
+  });
 
 const SHIFT_FACTS = [
   { label: "Tone shifts", value: BOUTS.reduce((n, b) => n + b.shifts, 0) },
@@ -63,8 +74,10 @@ export const Tones: Story = {
     rows: rowsBy(STRETCHES, (r) => r.tone),
     scheme: SCHEMES.tone,
     title: "Tone by day",
-    summary: "Texts from her phone, June to December 2024, cut into bouts. Each bout's tone stretches are colored from hostile (red) through neutral (grey) to affectionate (blue).",
-    description: "Each row is a day; each block is a bout, split into its tone stretches. Click a row to pick that day.",
+    summary:
+      "Texts from her phone, June to December 2024, cut into bouts. Each bout's tone stretches are colored from hostile (red) through neutral (grey) to affectionate (blue).",
+    description:
+      "Each row is a day; each block is a bout, split into its tone stretches. Click a row to pick that day.",
     facts: SHIFT_FACTS,
   },
 };
@@ -82,11 +95,19 @@ export const WhoDrove: Story = {
 /** The bout review page's own tone colors, pinned over the tone scheme with `colors`. */
 export const ArtifactColors: Story = {
   args: {
-    rows: rowsBy(STRETCHES.filter((r) => r.day.startsWith("2024-10")), (r) => r.tone),
+    rows: rowsBy(
+      STRETCHES.filter((r) => r.day.startsWith("2024-10")),
+      (r) => r.tone
+    ),
     scheme: SCHEMES.tone,
     colors: {
-      affectionate: "#c2477a", friendly: "#3d8b5a", neutral: "#9aa1ab", tense: "#c98a1c",
-      hostile: "#c0392b", distressed: "#7a4bb5", conciliatory: "#1f8a8a",
+      affectionate: "#c2477a",
+      friendly: "#3d8b5a",
+      neutral: "#9aa1ab",
+      tense: "#c98a1c",
+      hostile: "#c0392b",
+      distressed: "#7a4bb5",
+      conciliatory: "#1f8a8a",
     },
     title: "October 2024, original colors",
     facts: SHIFT_FACTS,
@@ -95,8 +116,13 @@ export const ArtifactColors: Story = {
 
 function SchemeRow({ scheme }: { scheme: Scheme }) {
   const ramp = scheme.ramp as Record<number, string>;
-  const steps = Object.keys(ramp).map(Number).sort((a, b) => a - b);
-  const wordsAt = (v: number) => Object.entries(scheme.values).filter(([, x]) => x === v).map(([w]) => w);
+  const steps = Object.keys(ramp)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const wordsAt = (v: number) =>
+    Object.entries(scheme.values)
+      .filter(([, x]) => x === v)
+      .map(([w]) => w);
   return (
     <section className="grid gap-2 rounded-pw-control border bg-pw-surface p-4">
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -116,7 +142,9 @@ function SchemeRow({ scheme }: { scheme: Scheme }) {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-pw-text-muted">No order: each category takes the next palette color, in order of appearance.</p>
+        <p className="text-sm text-pw-text-muted">
+          No order: each category takes the next palette color, in order of appearance.
+        </p>
       )}
     </section>
   );
@@ -130,8 +158,8 @@ export const Schemes: Story = {
         <SchemeRow key={s.id} scheme={s} />
       ))}
       <p className="text-sm text-pw-text-muted">
-        Ramps: red–blue {Object.keys(RAMPS.redBlue).length} steps (sentiment, tone), orange–purple (conflict ↔ cooperation),
-        blues and oranges (low → high), status (yes / no / unknown).
+        Ramps: red–blue {Object.keys(RAMPS.redBlue).length} steps (sentiment, tone), orange–purple (conflict ↔
+        cooperation), blues and oranges (low → high), status (yes / no / unknown).
       </p>
     </div>
   ),

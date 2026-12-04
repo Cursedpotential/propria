@@ -132,7 +132,12 @@ function FlagCard({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
           rows={1}
           className="text-xs"
         />
-        <Button size="sm" variant="outline" disabled={saving || notesDraft === (flag.notes ?? "")} onClick={handleSaveNotes}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={saving || notesDraft === (flag.notes ?? "")}
+          onClick={handleSaveNotes}
+        >
           Save
         </Button>
       </div>

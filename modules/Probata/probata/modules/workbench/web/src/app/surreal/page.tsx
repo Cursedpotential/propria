@@ -4,13 +4,7 @@
 import { ArrowUpRight, Database, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const connectionProfile = {
   application: "data-surreal-phase1-t0-r1",
@@ -31,9 +25,8 @@ export default function SurrealProjectionPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Surreal projection</h1>
           <p className="mt-1 max-w-3xl text-sm text-pw-text-muted">
-            Inspect the isolated Horizon T0 projection and open the official SurrealDB Studio
-            operator surface. PostgreSQL remains canonical; this pane never promotes evidence or
-            replaces Graphiti.
+            Inspect the isolated Horizon T0 projection and open the official SurrealDB Studio operator surface.
+            PostgreSQL remains canonical; this pane never promotes evidence or replaces Graphiti.
           </p>
         </div>
       </section>
@@ -69,8 +62,8 @@ export default function SurrealProjectionPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <p className="text-pw-text-muted">
-              The database has no public port. Studio access requires a separately authenticated,
-              temporary operator tunnel; Workbench does not reveal or persist that credential.
+              The database has no public port. Studio access requires a separately authenticated, temporary operator
+              tunnel; Workbench does not reveal or persist that credential.
             </p>
             <a
               href="https://studio.surrealdb.com"

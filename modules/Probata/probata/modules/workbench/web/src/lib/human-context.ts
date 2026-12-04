@@ -26,8 +26,15 @@ export interface HumanContextSourceRequest {
  * Effects: throws if no confirmed current choice exists. Choose for native SMS; optional owner is included only
  * when the registry identifies exactly one confirmed owner, with no synthetic or global default.
  */
-export function humanContextAttribution(people: CasePerson[], scope: string, choice: { scope: string; personId: string } | null) {
-  const person = choice?.scope === scope ? people.find((entry) => entry.id === choice.personId && entry.verification_state === "confirmed") : undefined;
+export function humanContextAttribution(
+  people: CasePerson[],
+  scope: string,
+  choice: { scope: string; personId: string } | null
+) {
+  const person =
+    choice?.scope === scope
+      ? people.find((entry) => entry.id === choice.personId && entry.verification_state === "confirmed")
+      : undefined;
   if (!person) throw new Error("Choose whose phone/export these selected messages came from.");
   const owners = people.filter((entry) => entry.role_in_case === "user" && entry.verification_state === "confirmed");
   return {
@@ -79,7 +86,15 @@ export interface HumanContextSnapshot {
   source_ref: string;
   workflow_id: string;
   manifest_ref?: string;
-  stages: Array<{ stage: string; status: string; manifest_ref: string; records: number; pending: number; published: number; verified: number }>;
+  stages: Array<{
+    stage: string;
+    status: string;
+    manifest_ref: string;
+    records: number;
+    pending: number;
+    published: number;
+    verified: number;
+  }>;
 }
 
 /** Recognize supported SMS selections using the existing format choice and backup filename convention.
@@ -88,7 +103,11 @@ export interface HumanContextSnapshot {
  */
 export function isSMSContextSource(name: string, format: string): boolean {
   // smsbackuprestore_xml is the registry ID before the 2026-11-22 rename, still carried by older registrations.
-  return format === "smsbackuprestore_sms_xml" || format === "smsbackuprestore_xml" || (format === "xml" && /^sms(?:[-_ .]|backup)/i.test(name));
+  return (
+    format === "smsbackuprestore_sms_xml" ||
+    format === "smsbackuprestore_xml" ||
+    (format === "xml" && /^sms(?:[-_ .]|backup)/i.test(name))
+  );
 }
 
 /** Construct a native reader handle only from a real returned source-version UUID.
@@ -97,7 +116,8 @@ export function isSMSContextSource(name: string, format: string): boolean {
  */
 export function humanPreviewHandle(sourceVersionRef: string | undefined): string | null {
   return sourceVersionRef && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(sourceVersionRef)
-    ? `human-${sourceVersionRef}` : null;
+    ? `human-${sourceVersionRef}`
+    : null;
 }
 
 /** Recognize the native reader branch without reinterpreting legacy opaque handles.
@@ -112,14 +132,25 @@ export function isHumanPreviewHandle(handle: string): boolean {
  * Inputs: exact native page, real handle and display mode. Outputs: presentation rows with original envelopes attached.
  * Effects: none. Choose for human bundles; no AI normalization, identity resolution, hashing or retained-media lookup occurs.
  */
-export function humanMessagePage(page: HumanContextPage, handle: string, mode: MatterMode): ProfferPreviewMessagesResponse {
+export function humanMessagePage(
+  page: HumanContextPage,
+  handle: string,
+  mode: MatterMode
+): ProfferPreviewMessagesResponse {
   const directory = new Map<string, ProfferPreviewParticipant>();
   const messages = page.records.map((record) => {
     const native = record.native;
-    const addresses = Array.isArray(native.participants) ? native.participants.flatMap((entry) => {
-      const value = typeof entry === "string" ? entry : entry && typeof entry === "object" && "address" in entry ? entry.address : null;
-      return typeof value === "string" && value ? [value] : [];
-    }) : [];
+    const addresses = Array.isArray(native.participants)
+      ? native.participants.flatMap((entry) => {
+          const value =
+            typeof entry === "string"
+              ? entry
+              : entry && typeof entry === "object" && "address" in entry
+                ? entry.address
+                : null;
+          return typeof value === "string" && value ? [value] : [];
+        })
+      : [];
     const sender = typeof native.sender_address === "string" ? native.sender_address : null;
     for (const address of [...addresses, ...(sender ? [sender] : [])]) {
       directory.set(address, { participant_id: address, display_name: address, canonical_address: address });
@@ -132,10 +163,20 @@ export function humanMessagePage(page: HumanContextPage, handle: string, mode: M
       body: typeof native.body === "string" ? native.body : "",
       participant_ids: addresses,
       attachments: [],
-      source_locator_ref: typeof native.source_locator === "string" ? native.source_locator : JSON.stringify(native.source_locator ?? null),
+      source_locator_ref:
+        typeof native.source_locator === "string"
+          ? native.source_locator
+          : JSON.stringify(native.source_locator ?? null),
       native_record: record,
     };
   });
-  return { preview_handle: handle, matter_mode: mode, participants: [...directory.values()], messages,
-    next_cursor: (page.next_offset === null || page.next_offset === undefined) ? null : String(page.next_offset), total_messages: page.total, total_matches: page.total };
+  return {
+    preview_handle: handle,
+    matter_mode: mode,
+    participants: [...directory.values()],
+    messages,
+    next_cursor: page.next_offset === null || page.next_offset === undefined ? null : String(page.next_offset),
+    total_messages: page.total,
+    total_matches: page.total,
+  };
 }

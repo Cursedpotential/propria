@@ -11,7 +11,13 @@ import { useSelection } from "@/hooks/use-conversation-actions";
 export type SelectableItem = ConversationListItem & { id: string };
 
 /** Conversations the owner can check: whole conversations, to extract from or to send to Surreal. Only message conversations are listed here, never AI chats. */
-export function SelectableConversations({ items, placement = "desktop" }: { items: SelectableItem[]; placement?: "mobile" | "desktop" }) {
+export function SelectableConversations({
+  items,
+  placement = "desktop",
+}: {
+  items: SelectableItem[];
+  placement?: "mobile" | "desktop";
+}) {
   const { selected, toggle, clear, setAll } = useSelection();
   const ids = items.map((item) => item.id);
   const all = ids.length > 0 && ids.every((id) => selected.has(id));
@@ -19,14 +25,20 @@ export function SelectableConversations({ items, placement = "desktop" }: { item
     <>
       {items.length > 1 ? (
         <div className="flex items-center justify-between px-4 py-2">
-          <p className="text-xs text-pw-text-muted">Check conversations to extract from them or send them to Surreal.</p>
+          <p className="text-xs text-pw-text-muted">
+            Check conversations to extract from them or send them to Surreal.
+          </p>
           <Button type="button" variant="ghost" className="h-10 shrink-0" onClick={() => (all ? clear() : setAll(ids))}>
             {all ? "Clear" : `Select all ${items.length}`}
           </Button>
         </div>
       ) : null}
       <ConversationList items={items} selection={{ selected, onToggle: toggle }} />
-      <ConversationSelectionBar threadIds={ids.filter((id) => selected.has(id))} onClear={clear} placement={placement} />
+      <ConversationSelectionBar
+        threadIds={ids.filter((id) => selected.has(id))}
+        onClear={clear}
+        placement={placement}
+      />
     </>
   );
 }

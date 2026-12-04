@@ -13,7 +13,8 @@ export type ProfferContextCheckpointType = (typeof PROFFER_CONTEXT_CHECKPOINTS)[
 export type ProfferContextCheckpointStatus = "waiting" | "running" | "completed" | "failed";
 
 export const PROFFER_CHECKPOINT_WAITING_COPY = "Waiting for this checkpoint.";
-export const PROFFER_CHECKPOINT_FAILED_COPY = "Stopped at this checkpoint. Saved upstream artifacts may still be inspected.";
+export const PROFFER_CHECKPOINT_FAILED_COPY =
+  "Stopped at this checkpoint. Saved upstream artifacts may still be inspected.";
 
 export function checkpointLabel(type: ProfferContextCheckpointType) {
   return PROFFER_CONTEXT_CHECKPOINTS.find((checkpoint) => checkpoint.type === type)?.label ?? type;
@@ -38,23 +39,29 @@ export function profferCheckpointStatuses({
   checkpoints?: ProfferPreviewCheckpoint[] | null;
   events?: ProfferPreviewEvent[];
 }): Record<ProfferContextCheckpointType, ProfferContextCheckpointStatus> {
-  const statuses = Object.fromEntries(
-    PROFFER_CONTEXT_CHECKPOINTS.map(({ type }) => [type, "waiting"]),
-  ) as Record<ProfferContextCheckpointType, ProfferContextCheckpointStatus>;
+  const statuses = Object.fromEntries(PROFFER_CONTEXT_CHECKPOINTS.map(({ type }) => [type, "waiting"])) as Record<
+    ProfferContextCheckpointType,
+    ProfferContextCheckpointStatus
+  >;
 
   for (const receipt of receipts ?? []) {
-    statuses[receipt.receipt_type] = receipt.status === "completed" || receipt.status === "skipped"
-      ? "completed"
-      : receipt.status === "failed"
-        ? "failed"
-        : receipt.status === "running" ? "running" : "waiting";
+    statuses[receipt.receipt_type] =
+      receipt.status === "completed" || receipt.status === "skipped"
+        ? "completed"
+        : receipt.status === "failed"
+          ? "failed"
+          : receipt.status === "running"
+            ? "running"
+            : "waiting";
   }
 
   for (const checkpoint of checkpoints ?? []) {
     statuses[checkpoint.checkpoint] = checkpoint.status === "pending" ? "waiting" : checkpoint.status;
   }
 
-  const stopped = terminal || ["failed", "cancelled", "completed", "rerun_required", "unavailable"].includes(lifecycle ?? phase ?? "");
+  const stopped =
+    terminal ||
+    ["failed", "cancelled", "completed", "rerun_required", "unavailable"].includes(lifecycle ?? phase ?? "");
   if (stopped) {
     for (const { type } of PROFFER_CONTEXT_CHECKPOINTS) {
       if (statuses[type] === "running") statuses[type] = "waiting";
@@ -65,15 +72,15 @@ export function profferCheckpointStatuses({
 
 export function profferContextFlowComplete(
   receipts: ProfferPreviewReceipt[] | null | undefined,
-  checkpoints?: ProfferPreviewCheckpoint[] | null,
+  checkpoints?: ProfferPreviewCheckpoint[] | null
 ) {
   return PROFFER_CONTEXT_CHECKPOINTS.every(({ type }) => {
     const durableReceiptComplete = receipts?.some(
-      (receipt) => receipt.receipt_type === type && receipt.status === "completed",
+      (receipt) => receipt.receipt_type === type && receipt.status === "completed"
     );
-    const liveCheckpointComplete = !checkpoints?.length || checkpoints.some(
-      (checkpoint) => checkpoint.checkpoint === type && checkpoint.status === "completed",
-    );
+    const liveCheckpointComplete =
+      !checkpoints?.length ||
+      checkpoints.some((checkpoint) => checkpoint.checkpoint === type && checkpoint.status === "completed");
     return Boolean(durableReceiptComplete && liveCheckpointComplete);
   });
 }

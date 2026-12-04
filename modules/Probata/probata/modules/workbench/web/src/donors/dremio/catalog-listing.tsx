@@ -52,12 +52,18 @@ function statusOf(node: DremioNode): string {
 function sortValue(node: DremioNode, column: ListingColumnId): string | number {
   const meta = node.meta ?? {};
   switch (column) {
-    case "name": return node.name.toLowerCase();
-    case "size": return typeof meta.size === "number" ? meta.size : -1;
-    case "modified": return typeof meta.modified === "string" ? meta.modified : "";
-    case "status": return statusOf(node);
-    case "type": return String(node.meta?.typeLabel ?? "").toLowerCase();
-    default: return "";
+    case "name":
+      return node.name.toLowerCase();
+    case "size":
+      return typeof meta.size === "number" ? meta.size : -1;
+    case "modified":
+      return typeof meta.modified === "string" ? meta.modified : "";
+    case "status":
+      return statusOf(node);
+    case "type":
+      return String(node.meta?.typeLabel ?? "").toLowerCase();
+    default:
+      return "";
   }
 }
 
@@ -78,7 +84,13 @@ export function sortRows(rows: DremioNode[], sort: SortState): DremioNode[] {
 function UploadedCell({ value }: { value: unknown }) {
   if (typeof value !== "string" || !value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? <>{value}</> : <time dateTime={date.toISOString()} title={date.toISOString()}>{date.toLocaleString()}</time>;
+  return Number.isNaN(date.getTime()) ? (
+    <>{value}</>
+  ) : (
+    <time dateTime={date.toISOString()} title={date.toISOString()}>
+      {date.toLocaleString()}
+    </time>
+  );
 }
 
 /** IEC size with one decimal and the exact byte count (thousands separators) on hover. */
@@ -87,30 +99,90 @@ function SizeCell({ value }: { value: unknown }) {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let size = value;
   let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
-  return <span title={`${value.toLocaleString("en-US")} bytes`}>{unit === 0 ? `${value} B` : `${size.toFixed(1)} ${units[unit]}`}</span>;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return (
+    <span title={`${value.toLocaleString("en-US")} bytes`}>
+      {unit === 0 ? `${value} B` : `${size.toFixed(1)} ${units[unit]}`}
+    </span>
+  );
 }
 
 /** Empty state with icon and title (Dremio `EmptyStateContainer`). */
-export function EmptyStateContainer({ icon = "interface/empty-content", title, children }: { icon?: string; title: string; children?: ReactNode }) {
-  return <div className="empty-state-container"><Icon name={icon} size={64} className="empty-state-container__icon" /><span className="empty-state-container__title">{title}</span>{children}</div>;
+export function EmptyStateContainer({
+  icon = "interface/empty-content",
+  title,
+  children,
+}: {
+  icon?: string;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="empty-state-container">
+      <Icon name={icon} size={64} className="empty-state-container__icon" />
+      <span className="empty-state-container__title">{title}</span>
+      {children}
+    </div>
+  );
 }
 
-export interface ListingSelection { isChecked: (node: DremioNode) => boolean; isCheckable: (node: DremioNode) => boolean; onToggle: (node: DremioNode) => void }
+export interface ListingSelection {
+  isChecked: (node: DremioNode) => boolean;
+  isCheckable: (node: DremioNode) => boolean;
+  onToggle: (node: DremioNode) => void;
+}
 
 /** The folder/space contents view: header (icon, breadcrumbs, filter, buttons), sortable table, loading rows, empty and error states (Dremio `CatalogListingView` + `MainInfo`).
  * Inputs: header `title` node (icon and breadcrumbs), the rows, selection and callbacks (`onOpen`, `onDetails`, `onTagClick`, `onFilter`, `onLoadMore`).
  * Output: the listing. Effects: callbacks only; Ctrl+F inside the listing focuses the filter. Choose it for the center pane of the Source Package card.
  */
-export default function CatalogListingView({ title, rows, isLoading = false, error, onRetry, onFilter, rightHeaderButtons, leftHeaderButtons, showButtonDivider, selectedId, onOpen, onDetails, onTagClick, selection, emptyTitle = formatMessage("Common.NoResults"), hasMore, loadingMore, onLoadMore, renderStatus, typeOf }: {
+export default function CatalogListingView({
+  title,
+  rows,
+  isLoading = false,
+  error,
+  onRetry,
+  onFilter,
+  rightHeaderButtons,
+  leftHeaderButtons,
+  showButtonDivider,
+  selectedId,
+  onOpen,
+  onDetails,
+  onTagClick,
+  selection,
+  emptyTitle = formatMessage("Common.NoResults"),
+  hasMore,
+  loadingMore,
+  onLoadMore,
+  renderStatus,
+  typeOf,
+}: {
   /** Native status cell (icon plus text) supplied by the Workbench; Dremio's listing has no status column. */
   renderStatus?: (node: DremioNode) => ReactNode;
   /** Type cell text; when given, a sortable Type column follows Name and sorts on `meta.typeLabel`. */
   typeOf?: (node: DremioNode) => string;
-  title: ReactNode; rows: DremioNode[]; isLoading?: boolean; error?: string; onRetry?: () => void; onFilter?: (filter: string) => void;
-  rightHeaderButtons?: ReactNode; leftHeaderButtons?: ReactNode; showButtonDivider?: boolean; selectedId?: string;
-  onOpen: (node: DremioNode) => void; onDetails?: (node: DremioNode) => void; onTagClick?: (tag: string, node: DremioNode) => void; selection?: ListingSelection;
-  emptyTitle?: string; hasMore?: boolean; loadingMore?: boolean; onLoadMore?: () => void;
+  title: ReactNode;
+  rows: DremioNode[];
+  isLoading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  onFilter?: (filter: string) => void;
+  rightHeaderButtons?: ReactNode;
+  leftHeaderButtons?: ReactNode;
+  showButtonDivider?: boolean;
+  selectedId?: string;
+  onOpen: (node: DremioNode) => void;
+  onDetails?: (node: DremioNode) => void;
+  onTagClick?: (tag: string, node: DremioNode) => void;
+  selection?: ListingSelection;
+  emptyTitle?: string;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }) {
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [filter, setFilter] = useState("");
@@ -118,19 +190,35 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
   const searchRef = useRef<HTMLInputElement>(null);
   const debounce = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(debounce.current), []);
-  useEffect(() => { if (searchExpanded) searchRef.current?.focus(); }, [searchExpanded]);
+  useEffect(() => {
+    if (searchExpanded) searchRef.current?.focus();
+  }, [searchExpanded]);
 
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
-  const columns = useMemo(() => (typeOf ? [LISTING_COLUMNS[0], TYPE_COLUMN, ...LISTING_COLUMNS.slice(1)] : LISTING_COLUMNS), [typeOf]);
+  const columns = useMemo(
+    () => (typeOf ? [LISTING_COLUMNS[0], TYPE_COLUMN, ...LISTING_COLUMNS.slice(1)] : LISTING_COLUMNS),
+    [typeOf]
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (onFilter && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); setSearchExpanded(true); searchRef.current?.focus(); }
+    if (onFilter && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      setSearchExpanded(true);
+      searchRef.current?.focus();
+    }
   };
   const changeFilter = (value: string) => {
     setFilter(value);
     window.clearTimeout(debounce.current);
     debounce.current = window.setTimeout(() => onFilter?.(value), 250);
   };
-  const toggleSort = (column: ListingColumnId) => setSort((current) => (!current || current.column !== column ? { column, direction: "asc" } : current.direction === "asc" ? { column, direction: "desc" } : null));
+  const toggleSort = (column: ListingColumnId) =>
+    setSort((current) =>
+      !current || current.column !== column
+        ? { column, direction: "asc" }
+        : current.direction === "asc"
+          ? { column, direction: "desc" }
+          : null
+    );
 
   return (
     <div className="catalog-listing-view" id="main" role="main" onKeyDown={onKeyDown}>
@@ -138,12 +226,36 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
         <div className="catalog-listing-view__header-left">{title}</div>
         <div className="catalog-listing-view__header-right">
           {leftHeaderButtons && <div className="flex items-center flex-row">{leftHeaderButtons}</div>}
-          {onFilter && !searchExpanded && <IconButton tooltip={formatMessage("Dataset.FilterEllipsis")} onClick={() => setSearchExpanded(true)}><Icon name="interface/search" size={24} /></IconButton>}
+          {onFilter && !searchExpanded && (
+            <IconButton tooltip={formatMessage("Dataset.FilterEllipsis")} onClick={() => setSearchExpanded(true)}>
+              <Icon name="interface/search" size={24} />
+            </IconButton>
+          )}
           {onFilter && searchExpanded && (
             <div className="catalog-listing-view__search-field">
-              <input ref={searchRef} type="search" value={filter} placeholder={formatMessage("Dataset.FilterEllipsis")} aria-label={formatMessage("Dataset.FilterEllipsis")}
-                onChange={(event) => changeFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { changeFilter(""); setSearchExpanded(false); } }} />
-              <IconButton tooltip={formatMessage("Common.Close")} onClick={() => { changeFilter(""); setSearchExpanded(false); }}><Icon name="interface/close-small" size={22} /></IconButton>
+              <input
+                ref={searchRef}
+                type="search"
+                value={filter}
+                placeholder={formatMessage("Dataset.FilterEllipsis")}
+                aria-label={formatMessage("Dataset.FilterEllipsis")}
+                onChange={(event) => changeFilter(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    changeFilter("");
+                    setSearchExpanded(false);
+                  }
+                }}
+              />
+              <IconButton
+                tooltip={formatMessage("Common.Close")}
+                onClick={() => {
+                  changeFilter("");
+                  setSearchExpanded(false);
+                }}
+              >
+                <Icon name="interface/close-small" size={22} />
+              </IconButton>
             </div>
           )}
           {showButtonDivider && <div className="catalog-listing-view__divider" />}
@@ -152,21 +264,45 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
       </div>
       <div className="catalog-listing-view__table">
         {error ? (
-          <div role="alert" className="dremio-message dremio-message--error">{error}{onRetry && <button type="button" className="dremio-link-button" onClick={onRetry}>{formatMessage("Common.Retry")}</button>}</div>
+          <div role="alert" className="dremio-message dremio-message--error">
+            {error}
+            {onRetry && (
+              <button type="button" className="dremio-link-button" onClick={onRetry}>
+                {formatMessage("Common.Retry")}
+              </button>
+            )}
+          </div>
         ) : !isLoading && rows.length === 0 ? (
-          <div className="catalog-listing-view__empty"><EmptyStateContainer title={emptyTitle} /></div>
+          <div className="catalog-listing-view__empty">
+            <EmptyStateContainer title={emptyTitle} />
+          </div>
         ) : (
           <table className="leantable leantable--fixed-header" aria-busy={isLoading}>
             <thead>
               <tr>
                 {selection && <th className="select-column" scope="col" />}
                 {columns.map((column) => (
-                  <th key={column.id} scope="col" className={column.className} aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}>
+                  <th
+                    key={column.id}
+                    scope="col"
+                    className={column.className}
+                    aria-sort={
+                      sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : undefined
+                    }
+                  >
                     {column.sortable ? (
                       <button type="button" className="sortable-header" onClick={() => toggleSort(column.id)}>
-                        {column.label}{sort?.column === column.id && <Icon name={sort.direction === "asc" ? "interface/sort-up" : "interface/sort-down"} size={16} />}
+                        {column.label}
+                        {sort?.column === column.id && (
+                          <Icon
+                            name={sort.direction === "asc" ? "interface/sort-up" : "interface/sort-down"}
+                            size={16}
+                          />
+                        )}
                       </button>
-                    ) : column.label}
+                    ) : (
+                      column.label
+                    )}
                   </th>
                 ))}
               </tr>
@@ -174,45 +310,104 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
             <tbody>
               {isLoading && rows.length === 0
                 ? Array.from({ length: 6 }, (_, index) => (
-                  <tr key={`skeleton-${index}`} className="leantable__body-row skeleton-row" aria-hidden>
-                    {selection && <td />}
-                    {columns.map((column) => <td key={column.id}><span className="skeleton" style={{ width: column.id === "name" ? "20ch" : "8ch" }} /></td>)}
-                  </tr>
-                ))
-                : sorted.map((node) => {
-                  const status = statusOf(node);
-                  const checkable = selection?.isCheckable(node) ?? false;
-                  return (
-                    <tr key={node.id} className={cx("leantable__body-row", node.id === selectedId && "is-selected", selection?.isChecked(node) && "is-checked")} aria-current={node.id === selectedId ? "true" : undefined}>
-                      {selection && (
-                        <td className="select-column">
-                          <input type="checkbox" aria-label={`Select ${node.name}`} checked={selection.isChecked(node)} disabled={!checkable} onChange={() => selection.onToggle(node)} />
+                    <tr key={`skeleton-${index}`} className="leantable__body-row skeleton-row" aria-hidden>
+                      {selection && <td />}
+                      {columns.map((column) => (
+                        <td key={column.id}>
+                          <span className="skeleton" style={{ width: column.id === "name" ? "20ch" : "8ch" }} />
                         </td>
-                      )}
-                      <td className="name-column">
-                        <div className="listing-name">
-                          <button type="button" className="listing-name__link" onClick={() => onOpen(node)} title={node.name}>
-                            <PureEntityIcon entityType={node.type} style={{ width: 24, height: 24 }} />
-                            <span className="TextHighlight last-File">{node.name}</span>
-                          </button>
-                          <CopyPathButton text={fullPathText(node.fullPath)} />
-                          {node.tags && node.tags.length > 0 && <TagList tags={node.tags} style={{ flex: 1, minWidth: 0, marginLeft: "1%", position: "relative" }} onTagClick={onTagClick ? (tag) => onTagClick(tag, node) : undefined} />}
-                        </div>
-                      </td>
-                      {typeOf && <td className="type-column">{typeOf(node)}</td>}
-                      <td className="size-column"><SizeCell value={node.meta?.size} /></td>
-                      <td className="modified-column"><UploadedCell value={node.meta?.modified} /></td>
-                      <td className="status-column">{status && (renderStatus ? renderStatus(node) : <span className={cx("status-badge", `status-badge--${status}`)}>{status.replace(/_/g, " ")}</span>)}</td>
-                      <td className="actions-column">
-                        {onDetails && <IconButton tooltip={formatMessage("Wiki.OpenDetails")} className="main-settings-btn min-btn catalog-btn" onClick={() => onDetails(node)}><Icon name="interface/meta" size={24} /></IconButton>}
-                      </td>
+                      ))}
                     </tr>
-                  );
-                })}
+                  ))
+                : sorted.map((node) => {
+                    const status = statusOf(node);
+                    const checkable = selection?.isCheckable(node) ?? false;
+                    return (
+                      <tr
+                        key={node.id}
+                        className={cx(
+                          "leantable__body-row",
+                          node.id === selectedId && "is-selected",
+                          selection?.isChecked(node) && "is-checked"
+                        )}
+                        aria-current={node.id === selectedId ? "true" : undefined}
+                      >
+                        {selection && (
+                          <td className="select-column">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${node.name}`}
+                              checked={selection.isChecked(node)}
+                              disabled={!checkable}
+                              onChange={() => selection.onToggle(node)}
+                            />
+                          </td>
+                        )}
+                        <td className="name-column">
+                          <div className="listing-name">
+                            <button
+                              type="button"
+                              className="listing-name__link"
+                              onClick={() => onOpen(node)}
+                              title={node.name}
+                            >
+                              <PureEntityIcon entityType={node.type} style={{ width: 24, height: 24 }} />
+                              <span className="TextHighlight last-File">{node.name}</span>
+                            </button>
+                            <CopyPathButton text={fullPathText(node.fullPath)} />
+                            {node.tags && node.tags.length > 0 && (
+                              <TagList
+                                tags={node.tags}
+                                style={{ flex: 1, minWidth: 0, marginLeft: "1%", position: "relative" }}
+                                onTagClick={onTagClick ? (tag) => onTagClick(tag, node) : undefined}
+                              />
+                            )}
+                          </div>
+                        </td>
+                        {typeOf && <td className="type-column">{typeOf(node)}</td>}
+                        <td className="size-column">
+                          <SizeCell value={node.meta?.size} />
+                        </td>
+                        <td className="modified-column">
+                          <UploadedCell value={node.meta?.modified} />
+                        </td>
+                        <td className="status-column">
+                          {status &&
+                            (renderStatus ? (
+                              renderStatus(node)
+                            ) : (
+                              <span className={cx("status-badge", `status-badge--${status}`)}>
+                                {status.replace(/_/g, " ")}
+                              </span>
+                            ))}
+                        </td>
+                        <td className="actions-column">
+                          {onDetails && (
+                            <IconButton
+                              tooltip={formatMessage("Wiki.OpenDetails")}
+                              className="main-settings-btn min-btn catalog-btn"
+                              onClick={() => onDetails(node)}
+                            >
+                              <Icon name="interface/meta" size={24} />
+                            </IconButton>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
             </tbody>
           </table>
         )}
-        {hasMore && <button type="button" className="resourceTreeNode-loadMore listing-load-more" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? "Loading more…" : "Load more"}</button>}
+        {hasMore && (
+          <button
+            type="button"
+            className="resourceTreeNode-loadMore listing-load-more"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+          >
+            {loadingMore ? "Loading more…" : "Load more"}
+          </button>
+        )}
       </div>
     </div>
   );

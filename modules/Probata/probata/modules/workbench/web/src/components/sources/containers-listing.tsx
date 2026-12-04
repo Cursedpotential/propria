@@ -19,11 +19,15 @@ export function ContainersListing({ onOpenContainer }: { onOpenContainer: (id: s
   const rows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     return (listing.data?.containers ?? [])
-      .filter((container) => !needle || `${container.label ?? ""} ${container.container_id}`.toLowerCase().includes(needle))
+      .filter(
+        (container) => !needle || `${container.label ?? ""} ${container.container_id}`.toLowerCase().includes(needle)
+      )
       .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
       .map(listedContainerRow);
   }, [listing.data, filter]);
-  const error = listing.isError ? `Couldn't list containers: ${listing.error instanceof Error ? listing.error.message : "request failed"}` : undefined;
+  const error = listing.isError
+    ? `Couldn't list containers: ${listing.error instanceof Error ? listing.error.message : "request failed"}`
+    : undefined;
   const title = (
     <div className="flex items-center gap-1 min-w-0">
       <PureEntityIcon entityType="HOME" style={{ width: 24, height: 24 }} />
@@ -46,4 +50,3 @@ export function ContainersListing({ onOpenContainer }: { onOpenContainer: (id: s
     </div>
   );
 }
-

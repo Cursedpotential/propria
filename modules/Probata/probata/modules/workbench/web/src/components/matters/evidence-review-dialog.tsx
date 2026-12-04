@@ -24,10 +24,7 @@ import type {
   EvidenceReviewRecord,
   EvidenceReviewResult,
 } from "@/lib/shared/types";
-import {
-  EvidenceDetailContent,
-  loadValidatedEvidenceDetail,
-} from "./evidence-detail-dialog";
+import { EvidenceDetailContent, loadValidatedEvidenceDetail } from "./evidence-detail-dialog";
 
 interface EvidenceReviewDialogProps {
   item: EvidenceItem;
@@ -107,10 +104,15 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
     setSaving(true);
     setError(null);
     try {
-      const result = await reviewEvidenceItem(item.matter_id, item.id, {
-        decision,
-        rationale: rationale.trim(),
-      }, mode);
+      const result = await reviewEvidenceItem(
+        item.matter_id,
+        item.id,
+        {
+          decision,
+          rationale: rationale.trim(),
+        },
+        mode
+      );
       if (result.item.safe_for_legal_use || result.item.is_authenticated) {
         throw new Error("Review unexpectedly granted authentication or legal safety");
       }
@@ -135,16 +137,21 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
           <DialogHeader>
             <DialogTitle>Record reviewer decision</DialogTitle>
             <DialogDescription>
-              This records an append-only human decision for the exact promoted record. Approval does not authenticate the source or make it safe for legal use.
+              This records an append-only human decision for the exact promoted record. Approval does not authenticate
+              the source or make it safe for legal use.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {detailLoading ? (
               <p className="flex items-center gap-2 py-8 text-sm text-pw-text-muted" role="status">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading exact evidence provenance before review
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading exact evidence provenance before
+                review
               </p>
             ) : detailError ? (
-              <div role="alert" className="space-y-3 rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">
+              <div
+                role="alert"
+                className="space-y-3 rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger"
+              >
                 <p>Review is locked: {detailError}</p>
                 <Button type="button" size="sm" variant="outline" onClick={() => void loadDetail()}>
                   <RefreshCw aria-hidden="true" /> Retry provenance inspection
@@ -153,7 +160,11 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
             ) : detail ? (
               <EvidenceDetailContent detail={detail} />
             ) : null}
-            {error && <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>}
+            {error && (
+              <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">
+                {error}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline">{item.review_status}</Badge>
               <Badge variant="destructive">Unsafe for legal use</Badge>
@@ -168,7 +179,11 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
                 disabled={saving || detailLoading || !detail}
                 onChange={(event) => setDecision(event.target.value as EvidenceReviewDecision)}
               >
-                {DECISIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {DECISIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="space-y-1">
@@ -184,12 +199,21 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
             </div>
             <div className="flex gap-2 rounded-pw-control border border-pw-attention bg-pw-attention/5 p-3 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-pw-attention" aria-hidden="true" />
-              <p>Even an approved review remains unauthenticated and unsafe for legal use until a separate authentication gate is completed.</p>
+              <p>
+                Even an approved review remains unauthenticated and unsafe for legal use until a separate authentication
+                gate is completed.
+              </p>
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => changeOpen(false)}>Cancel</Button>
-            <Button type="button" disabled={saving || detailLoading || !detail || !rationale.trim()} onClick={() => void submit()}>
+            <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={saving || detailLoading || !detail || !rationale.trim()}
+              onClick={() => void submit()}
+            >
               {saving && <Loader2 className="animate-spin" aria-hidden="true" />} Record decision
             </Button>
           </DialogFooter>
@@ -250,7 +274,8 @@ export function EvidenceReviewHistoryDialog({ item }: EvidenceReviewHistoryDialo
           <DialogHeader>
             <DialogTitle>Review history</DialogTitle>
             <DialogDescription>
-              Append-only reviewer decisions for this exact evidence item. These decisions do not authenticate the source or grant legal safety.
+              Append-only reviewer decisions for this exact evidence item. These decisions do not authenticate the
+              source or grant legal safety.
             </DialogDescription>
           </DialogHeader>
           {loading ? (
@@ -258,7 +283,9 @@ export function EvidenceReviewHistoryDialog({ item }: EvidenceReviewHistoryDialo
               <Loader2 className="animate-spin" aria-hidden="true" /> Loading review history
             </div>
           ) : error ? (
-            <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>
+            <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">
+              {error}
+            </p>
           ) : history.length === 0 ? (
             <p className="py-6 text-sm text-pw-text-muted">No reviewer decision has been recorded.</p>
           ) : (
@@ -268,9 +295,7 @@ export function EvidenceReviewHistoryDialog({ item }: EvidenceReviewHistoryDialo
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{record.decision.replaceAll("_", " ")}</Badge>
                     <Badge variant="outline">{record.court_readiness.replaceAll("_", " ")}</Badge>
-                    <span className="text-xs text-pw-text-muted">
-                      {new Date(record.decided_at).toLocaleString()}
-                    </span>
+                    <span className="text-xs text-pw-text-muted">{new Date(record.decided_at).toLocaleString()}</span>
                   </div>
                   <p className="mt-2 text-sm">{record.rationale}</p>
                   <p className="mt-2 text-xs text-pw-text-muted">Reviewer: {record.reviewer}</p>

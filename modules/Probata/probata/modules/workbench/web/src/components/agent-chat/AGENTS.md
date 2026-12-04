@@ -4,16 +4,16 @@ Owner selection: TanStack AI and Ant Design X, 2026-11-13, chat
 `01a1d764-0e25-7de1-92e6-1b57078cbaf9`. The previous Vercel chat was planned source,
 not a deployed integration. React/Vite remains the application framework.
 
-| Component / library | Current responsibility |
-|---|---|
-| `agent-chat-controller.tsx` | One durable session, TanStack stream, drafts, model mutation and recovery above both presentation hosts. |
+| Component / library                 | Current responsibility                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-chat-controller.tsx`         | One durable session, TanStack stream, drafts, model mutation and recovery above both presentation hosts.                                                                            |
 | `agent-chat.tsx` / `agent-chat.css` | One surface moved between the right-side dock (`docked`) and the full Agent Chat page (`expanded`); full messages, composer, model/history controls, actual tool events and errors. |
-| `@ant-design/x` | `Bubble.List` and controlled `Sender` presentation. |
-| `@ant-design/x-markdown` | Message markdown with raw HTML escaped. |
-| `antd` | Local `ConfigProvider` reads inherited workspace tokens; searchable session/model `Select` controls. No global reset. |
-| `@tanstack/ai-react` | Stream lifecycle, message/tool state, client action execution and WebMCP registration. |
-| `@tanstack/react-query` | Session list/detail/config reads, session creation and invalidation. |
-| TanStack Router | Shareable `view=chat` and `chat=<session-id>` state; source coordinates survive navigation. |
+| `@ant-design/x`                     | `Bubble.List` and controlled `Sender` presentation.                                                                                                                                 |
+| `@ant-design/x-markdown`            | Message markdown with raw HTML escaped.                                                                                                                                             |
+| `antd`                              | Local `ConfigProvider` reads inherited workspace tokens; searchable session/model `Select` controls. No global reset.                                                               |
+| `@tanstack/ai-react`                | Stream lifecycle, message/tool state, client action execution and WebMCP registration.                                                                                              |
+| `@tanstack/react-query`             | Session list/detail/config reads, session creation and invalidation.                                                                                                                |
+| TanStack Router                     | Shareable `view=chat` and `chat=<session-id>` state; source coordinates survive navigation.                                                                                         |
 
 Versions and integrity are pinned in the Workbench `package-lock.json`.
 Owner correction, November14 at03:12–03:15EST: the compact card must contain a

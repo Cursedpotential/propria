@@ -11,29 +11,11 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, getSchemas, getTableDetail } from "@/lib/api-client";
-import type {
-  PgSchemaName,
-  SchemaTable,
-  SchemasResponse,
-  TableDetail,
-} from "@/lib/shared/types";
+import type { PgSchemaName, SchemaTable, SchemasResponse, TableDetail } from "@/lib/shared/types";
 
 const PG_SCHEMAS: PgSchemaName[] = ["evidence", "working", "analysis", "reference", "ops"];
 
@@ -73,9 +55,12 @@ function PgTableRow({ schema, table, onInspect }: PgTableRowProps) {
           </Button>
         </TableCell>
         <TableCell className="font-mono text-sm">{table.table}</TableCell>
-        <TableCell><Badge variant={table.authority === "authored" ? "secondary" : "outline"}>{table.authority}</Badge></TableCell>
+        <TableCell>
+          <Badge variant={table.authority === "authored" ? "secondary" : "outline"}>{table.authority}</Badge>
+        </TableCell>
         <TableCell className="text-right text-sm text-pw-text-muted">
-          {table.row_count_is_estimate ? "≈" : ""}{table.row_count.toLocaleString()} rows
+          {table.row_count_is_estimate ? "≈" : ""}
+          {table.row_count.toLocaleString()} rows
         </TableCell>
         <TableCell className="text-right text-xs text-pw-text-muted">{table.columns.length} columns</TableCell>
         <TableCell className="text-right">
@@ -136,50 +121,85 @@ function PgSection({ pg, onInspect }: { pg?: SchemasResponse["pg"]; onInspect: P
   );
 }
 
-function TableDrawer({ detail, open, onOpenChange }: { detail: TableDetail | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+function TableDrawer({
+  detail,
+  open,
+  onOpenChange,
+}: {
+  detail: TableDetail | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const rowColumns = detail?.rows[0] ? Object.keys(detail.rows[0]) : [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-5xl">
         <SheetHeader>
-          <SheetTitle className="font-mono">{detail ? `${detail.schema}.${detail.table}` : "PostgreSQL table"}</SheetTitle>
-          <SheetDescription>Read-only bounded row and field preview. Authority is classified per table.</SheetDescription>
+          <SheetTitle className="font-mono">
+            {detail ? `${detail.schema}.${detail.table}` : "PostgreSQL table"}
+          </SheetTitle>
+          <SheetDescription>
+            Read-only bounded row and field preview. Authority is classified per table.
+          </SheetDescription>
         </SheetHeader>
         {detail && (
           <div className="space-y-5 px-4 pb-6">
-            <div><Badge variant={detail.authority === "authored" ? "secondary" : "outline"}>{detail.authority}</Badge></div>
+            <div>
+              <Badge variant={detail.authority === "authored" ? "secondary" : "outline"}>{detail.authority}</Badge>
+            </div>
             <section>
               <h3 className="mb-2 text-sm font-semibold">Columns</h3>
               <div className="flex flex-wrap gap-2">
                 {detail.columns.map((column) => (
                   <Badge key={column.name} variant="outline" className="font-mono text-xs">
-                    {column.name}: {column.database_type}{column.nullable ? " · nullable" : " · required"}
+                    {column.name}: {column.database_type}
+                    {column.nullable ? " · nullable" : " · required"}
                   </Badge>
                 ))}
               </div>
             </section>
             <section>
               <h3 className="mb-2 text-sm font-semibold">Indexes</h3>
-              {detail.indexes.length === 0 ? <p className="text-sm text-pw-text-muted">No indexes reported.</p> : detail.indexes.map((index) => (
-                <details key={index.name} className="rounded-pw-control border p-3">
-                  <summary className="cursor-pointer font-mono text-xs">{index.name}</summary>
-                  <pre className="mt-2 overflow-auto whitespace-pre-wrap text-xs">{index.definition}</pre>
-                </details>
-              ))}
+              {detail.indexes.length === 0 ? (
+                <p className="text-sm text-pw-text-muted">No indexes reported.</p>
+              ) : (
+                detail.indexes.map((index) => (
+                  <details key={index.name} className="rounded-pw-control border p-3">
+                    <summary className="cursor-pointer font-mono text-xs">{index.name}</summary>
+                    <pre className="mt-2 overflow-auto whitespace-pre-wrap text-xs">{index.definition}</pre>
+                  </details>
+                ))
+              )}
             </section>
             <section>
               <h3 className="mb-2 text-sm font-semibold">Row samples</h3>
-              {detail.rows.length === 0 ? <p className="text-sm text-pw-text-muted">No rows returned.</p> : (
+              {detail.rows.length === 0 ? (
+                <p className="text-sm text-pw-text-muted">No rows returned.</p>
+              ) : (
                 <div className="overflow-auto rounded-pw-control border">
                   <Table>
-                    <TableHeader><TableRow>{rowColumns.map((column) => <TableHead key={column} className="font-mono text-xs">{column}</TableHead>)}</TableRow></TableHeader>
-                    <TableBody>{detail.rows.map((row, index) => (
-                      <TableRow key={index}>{rowColumns.map((column) => (
-                        <TableCell key={column} className="max-w-80 align-top font-mono text-xs">
-                          <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words">{jsonCell(row[column])}</pre>
-                        </TableCell>
-                      ))}</TableRow>
-                    ))}</TableBody>
+                    <TableHeader>
+                      <TableRow>
+                        {rowColumns.map((column) => (
+                          <TableHead key={column} className="font-mono text-xs">
+                            {column}
+                          </TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detail.rows.map((row, index) => (
+                        <TableRow key={index}>
+                          {rowColumns.map((column) => (
+                            <TableCell key={column} className="max-w-80 align-top font-mono text-xs">
+                              <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words">
+                                {jsonCell(row[column])}
+                              </pre>
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
                   </Table>
                 </div>
               )}
@@ -228,21 +248,35 @@ export function SchemasView() {
           <Badge>PostgreSQL · mixed authority</Badge>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="outline" size="sm"><Link href="/knowledge">Open sources and chunks</Link></Button>
-          <Button variant="outline" size="sm" onClick={fetchSchemas}><RefreshCw className="size-4" /> Refresh</Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/knowledge">Open sources and chunks</Link>
+          </Button>
+          <Button variant="outline" size="sm" onClick={fetchSchemas}>
+            <RefreshCw className="size-4" /> Refresh
+          </Button>
         </div>
       </div>
 
       {loading && !data ? (
-        <div className="space-y-2">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}</div>
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Skeleton key={index} className="h-10 w-full" />
+          ))}
+        </div>
       ) : (
         <>
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Database className="size-5" /> PostgreSQL tables</CardTitle>
-              <CardDescription>Authored, derived, and audit/control tables with columns, indexes, and bounded read-only row previews.</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <Database className="size-5" /> PostgreSQL tables
+              </CardTitle>
+              <CardDescription>
+                Authored, derived, and audit/control tables with columns, indexes, and bounded read-only row previews.
+              </CardDescription>
             </CardHeader>
-            <CardContent><PgSection pg={data?.pg} onInspect={(schema, table) => void inspectTable(schema, table)} /></CardContent>
+            <CardContent>
+              <PgSection pg={data?.pg} onInspect={(schema, table) => void inspectTable(schema, table)} />
+            </CardContent>
           </Card>
         </>
       )}

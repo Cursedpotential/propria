@@ -36,17 +36,34 @@ export interface DremioNode {
 
 /** Entity types, as in Dremio's `ENTITY_TYPES`/`DATASET_ENTITY_TYPES`. ARCHIVE is a Propria addition for zip/tar.gz entries. */
 export type DremioNodeType =
-  | "HOME" | "SPACE" | "SOURCE" | "FOLDER" | "FILE" | "ARCHIVE"
-  | "VIRTUAL_DATASET" | "PHYSICAL_DATASET" | "PHYSICAL_DATASET_SOURCE_FILE" | "PHYSICAL_DATASET_SOURCE_FOLDER" | "OTHERS";
+  | "HOME"
+  | "SPACE"
+  | "SOURCE"
+  | "FOLDER"
+  | "FILE"
+  | "ARCHIVE"
+  | "VIRTUAL_DATASET"
+  | "PHYSICAL_DATASET"
+  | "PHYSICAL_DATASET_SOURCE_FILE"
+  | "PHYSICAL_DATASET_SOURCE_FOLDER"
+  | "OTHERS";
 
 /** Types whose nodes can be expanded (Dremio `CONTAINER_ENTITY_TYPES`). */
 export const CONTAINER_ENTITY_TYPES: ReadonlySet<string> = new Set(["HOME", "FOLDER", "SPACE", "SOURCE"]);
 /** Types that are datasets (Dremio `DATASET_ENTITY_TYPES`, reduced to the types the adapter emits). */
 export const DATASET_ENTITY_TYPES: ReadonlySet<string> = new Set([
-  "PHYSICAL_DATASET", "PHYSICAL_DATASET_SOURCE_FILE", "VIRTUAL_DATASET", "PHYSICAL_DATASET_SOURCE_FOLDER", "OTHERS",
+  "PHYSICAL_DATASET",
+  "PHYSICAL_DATASET_SOURCE_FILE",
+  "VIRTUAL_DATASET",
+  "PHYSICAL_DATASET_SOURCE_FOLDER",
+  "OTHERS",
 ]);
 
-export interface SortOption { category: string; dir: "asc" | "desc"; compare: (a: { name: string }, b: { name: string }) => number }
+export interface SortOption {
+  category: string;
+  dir: "asc" | "desc";
+  compare: (a: { name: string }, b: { name: string }) => number;
+}
 
 /** Compare two nodes by lower-cased name in the given direction (Dremio `sortByName`). */
 export function sortByName(direction: "asc" | "desc") {

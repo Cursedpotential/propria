@@ -16,15 +16,32 @@ type Loaded = Record<LaneKind, LaneEntry[] | null>;
 /** The query box; it restarts from the URL's words whenever they change (the `key`), so back and reload restore it. */
 function SearchBox({ initial, onSubmit }: { initial: string; onSubmit: (words: string) => void }) {
   const [text, setText] = useState(initial);
-  const send = (event: FormEvent) => { event.preventDefault(); onSubmit(text.trim()); };
-  return <form role="search" aria-label="Search files" className="flex gap-2" onSubmit={send}>
-    <div className="relative flex-1">
-      <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pw-text-muted" aria-hidden="true" />
-      <input type="search" value={text} onChange={event => setText(event.target.value)} aria-label="Words to search for" placeholder="File names, paths or what the file is about…"
-        className="h-9 w-full rounded-pw-control border border-pw-border-control bg-pw-surface pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-pw-accent" />
-    </div>
-    <Button type="submit" disabled={!text.trim()}>Search</Button>
-  </form>;
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    onSubmit(text.trim());
+  };
+  return (
+    <form role="search" aria-label="Search files" className="flex gap-2" onSubmit={send}>
+      <div className="relative flex-1">
+        <Search
+          size={16}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pw-text-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          aria-label="Words to search for"
+          placeholder="File names, paths or what the file is about…"
+          className="h-9 w-full rounded-pw-control border border-pw-border-control bg-pw-surface pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-pw-accent"
+        />
+      </div>
+      <Button type="submit" disabled={!text.trim()}>
+        Search
+      </Button>
+    </form>
+  );
 }
 
 export default function SearchPage() {
@@ -32,48 +49,96 @@ export default function SearchPage() {
   const navigate = useAppNavigate();
   const q = (params.get("q") ?? "").trim();
   const selPath = params.get("sel");
-  const selLane: LaneKind | null = params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
+  const selLane: LaneKind | null =
+    params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
   const quality = qualityView(params.get("quality"));
   const [loaded, setLoaded] = useState<Loaded>({ names: null, vectors: null });
-  const onRows = useCallback((lane: LaneKind, entries: LaneEntry[]) => setLoaded(prev => prev[lane] === entries ? prev : { ...prev, [lane]: entries }), []);
+  const onRows = useCallback(
+    (lane: LaneKind, entries: LaneEntry[]) =>
+      setLoaded((prev) => (prev[lane] === entries ? prev : { ...prev, [lane]: entries })),
+    []
+  );
 
   const go = (changes: Record<string, string | null>, replace: boolean) => {
     const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(changes)) { if (value === null) next.delete(key); else next.set(key, value); }
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
     const href = `/search${next.size ? `?${next}` : ""}`;
     void (replace ? navigate.replace(href) : navigate.push(href));
   };
   const submit = (words: string) => go({ q: words || null, sel: null, lane: null }, false);
   const select = (entry: LaneEntry, lane: LaneKind) => go({ sel: entry.row.path, lane }, true);
 
-  const found = selPath && selLane ? loaded[selLane]?.find(entry => entry.row.path === selPath) : undefined;
+  const found = selPath && selLane ? loaded[selLane]?.find((entry) => entry.row.path === selPath) : undefined;
   const settled = selLane ? loaded[selLane] !== null : false;
 
-  return <div className="mx-auto max-w-[96rem] space-y-4 p-4">
-    <div>
-      <h1 className="text-xl font-semibold">Search</h1>
-      <p className="text-sm text-pw-text-muted">Find files by what they are called and by what they are about. Search only reads; it changes nothing.</p>
-    </div>
-    <SearchBox key={q} initial={q} onSubmit={submit} />
-    <div role="radiogroup" aria-label="Copy quality" className="flex flex-wrap gap-2 text-sm">
-      {QUALITY_VIEWS.map(view => <label key={view.value} className="flex items-center gap-1.5">
-        <input type="radio" name="copy-quality" value={view.value} checked={quality === view.value}
-          onChange={() => go({ quality: view.value === "good" ? null : view.value, sel: null, lane: null }, false)} />
-        {view.label}
-      </label>)}
-    </div>
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-2">
-        <SearchLane kind="names" q={q} quality={quality} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
-        <SearchLane kind="vectors" q={q} quality={quality} selectedPath={selPath} selectedLane={selLane} onSelect={select} onRows={onRows} />
+  return (
+    <div className="mx-auto max-w-[96rem] space-y-4 p-4">
+      <div>
+        <h1 className="text-xl font-semibold">Search</h1>
+        <p className="text-sm text-pw-text-muted">
+          Find files by what they are called and by what they are about. Search only reads; it changes nothing.
+        </p>
       </div>
-      {selPath && selLane && (found
-        ? <SearchInspector entry={found} lane={selLane} onClose={() => go({ sel: null, lane: null }, true)} />
-        : settled && <aside className="w-full space-y-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface p-4 lg:w-[26rem]" aria-label="Selected file">
-          <p className="break-all text-sm">{selPath}</p>
-          <p className="text-xs text-pw-text-muted">This file is not in the rows loaded now. Search again or use Load more to see its details.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => go({ sel: null, lane: null }, true)}>Clear selection</Button>
-        </aside>)}
+      <SearchBox key={q} initial={q} onSubmit={submit} />
+      <div role="radiogroup" aria-label="Copy quality" className="flex flex-wrap gap-2 text-sm">
+        {QUALITY_VIEWS.map((view) => (
+          <label key={view.value} className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              name="copy-quality"
+              value={view.value}
+              checked={quality === view.value}
+              onChange={() => go({ quality: view.value === "good" ? null : view.value, sel: null, lane: null }, false)}
+            />
+            {view.label}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-2">
+          <SearchLane
+            kind="names"
+            q={q}
+            quality={quality}
+            selectedPath={selPath}
+            selectedLane={selLane}
+            onSelect={select}
+            onRows={onRows}
+          />
+          <SearchLane
+            kind="vectors"
+            q={q}
+            quality={quality}
+            selectedPath={selPath}
+            selectedLane={selLane}
+            onSelect={select}
+            onRows={onRows}
+          />
+        </div>
+        {selPath &&
+          selLane &&
+          (found ? (
+            <SearchInspector entry={found} lane={selLane} onClose={() => go({ sel: null, lane: null }, true)} />
+          ) : (
+            settled && (
+              <aside
+                className="w-full space-y-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface p-4 lg:w-[26rem]"
+                aria-label="Selected file"
+              >
+                <p className="break-all text-sm">{selPath}</p>
+                <p className="text-xs text-pw-text-muted">
+                  This file is not in the rows loaded now. Search again or use Load more to see its details.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => go({ sel: null, lane: null }, true)}>
+                  Clear selection
+                </Button>
+              </aside>
+            )
+          ))}
+      </div>
     </div>
-  </div>;
+  );
 }

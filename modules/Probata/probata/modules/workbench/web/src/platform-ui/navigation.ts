@@ -18,8 +18,6 @@ export const workbenchNavigation: readonly WorkbenchNavigationItem[] = [
 ];
 
 export function navigationTitle(pathname: string): string | undefined {
-  const item = workbenchNavigation.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
+  const item = workbenchNavigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   return item?.pageTitle ?? item?.title;
 }

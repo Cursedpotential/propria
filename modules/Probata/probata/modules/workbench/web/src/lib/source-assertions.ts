@@ -38,7 +38,9 @@ function localInputFromIso(value: string | null | undefined): string | null {
 }
 
 /** A stored revision as editable form state. */
-export function assertionsForForm(stored: ProfferHumanSourceAssertions | null | undefined): ProfferHumanSourceAssertions {
+export function assertionsForForm(
+  stored: ProfferHumanSourceAssertions | null | undefined
+): ProfferHumanSourceAssertions {
   if (!stored) return { ...EMPTY_ASSERTIONS };
   return { ...EMPTY_ASSERTIONS, ...stored, acquired_at: localInputFromIso(stored.acquired_at) };
 }
@@ -50,13 +52,14 @@ export function assertionsForForm(stored: ProfferHumanSourceAssertions | null | 
  */
 export function assertionsForSubmit(
   form: ProfferHumanSourceAssertions,
-  stored?: ProfferHumanSourceAssertions | null,
+  stored?: ProfferHumanSourceAssertions | null
 ): ProfferHumanSourceAssertions {
   let acquiredAt: string | null = null;
   if (form.acquired_at) {
-    acquiredAt = stored?.acquired_at && localInputFromIso(stored.acquired_at) === form.acquired_at
-      ? stored.acquired_at
-      : new Date(form.acquired_at).toISOString();
+    acquiredAt =
+      stored?.acquired_at && localInputFromIso(stored.acquired_at) === form.acquired_at
+        ? stored.acquired_at
+        : new Date(form.acquired_at).toISOString();
   }
   return { ...form, acquired_at: acquiredAt };
 }
@@ -70,7 +73,9 @@ const SOURCE_CLASS_LABEL: Record<ProfferHumanSourceAssertions["source_class"], s
 /** The filled-in assertions as short label/value rows for a read-only summary. */
 export function assertionSummary(assertions: ProfferHumanSourceAssertions | null | undefined): Array<[string, string]> {
   if (!assertions) return [];
-  const rows: Array<[string, string]> = [["Relationship", SOURCE_CLASS_LABEL[assertions.source_class] ?? assertions.source_class]];
+  const rows: Array<[string, string]> = [
+    ["Relationship", SOURCE_CLASS_LABEL[assertions.source_class] ?? assertions.source_class],
+  ];
   const text: Array<[string, string | null | undefined]> = [
     ["Other party", assertions.other_party],
     ["Came from", assertions.source_principal],
@@ -108,7 +113,7 @@ function sourceKey(sourceRef: string): string | null {
  */
 export function observationFromRegistration(
   sourceRef: string,
-  registration: ProfferSourceRegistration | null | undefined,
+  registration: ProfferSourceRegistration | null | undefined
 ): ProfferObservedSource | null {
   const sha = registration?.original_sha256?.toLowerCase();
   const length = registration?.original_bytes;

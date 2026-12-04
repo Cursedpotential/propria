@@ -22,8 +22,15 @@ declare module "@nazka/map-gl-js-spiderfy" {
 
 declare module "maplibre-gl-temporal-control" {
   import type { IControl, LayerSpecification } from "maplibre-gl";
-  export interface TemporalFrame { title: string; layers: Array<LayerSpecification | Record<string, unknown>> }
-  export interface TemporalOptions { interval?: number; position?: "top-left" | "top-right" | "bottom-left" | "bottom-right"; performance?: boolean }
+  export interface TemporalFrame {
+    title: string;
+    layers: Array<LayerSpecification | Record<string, unknown>>;
+  }
+  export interface TemporalOptions {
+    interval?: number;
+    position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+    performance?: boolean;
+  }
   export default class TemporalControl implements IControl {
     constructor(frames: TemporalFrame[], options?: TemporalOptions);
     onAdd(map: import("maplibre-gl").Map): HTMLElement;

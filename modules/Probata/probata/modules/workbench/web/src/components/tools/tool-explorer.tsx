@@ -37,9 +37,7 @@ interface FlatTool {
 
 function matchesSearch(tool: McpTool, q: string): boolean {
   if (!q) return true;
-  return (
-    tool.name.toLowerCase().includes(q) || (tool.description ?? "").toLowerCase().includes(q)
-  );
+  return tool.name.toLowerCase().includes(q) || (tool.description ?? "").toLowerCase().includes(q);
 }
 
 /** Browse governed MCP contracts without offering the retired monitor route.
@@ -57,7 +55,10 @@ export function ToolExplorer() {
 
   const fetchServers = () => {
     return listTools()
-      .then((next) => { setServers(next); setCatalogError(null); })
+      .then((next) => {
+        setServers(next);
+        setCatalogError(null);
+      })
       .catch(() => {
         setServers([]);
         setSelected(null);
@@ -77,40 +78,34 @@ export function ToolExplorer() {
   const q = search.trim().toLowerCase();
 
   const allTools: FlatTool[] = useMemo(
-    () =>
-      servers.flatMap((s) =>
-        (s.tools ?? []).map((tool) => ({ serverKey: s.key, serverLabel: s.label, tool })),
-      ),
-    [servers],
+    () => servers.flatMap((s) => (s.tools ?? []).map((tool) => ({ serverKey: s.key, serverLabel: s.label, tool }))),
+    [servers]
   );
 
   const essentialFlat = useMemo(
     () => allTools.filter((f) => isEssential(f.serverKey, f.tool.name) && matchesSearch(f.tool, q)),
-    [allTools, q],
+    [allTools, q]
   );
 
   const essentialKeySet = useMemo(
     () => new Set(essentialFlat.map((f) => `${f.serverKey}::${f.tool.name}`)),
-    [essentialFlat],
+    [essentialFlat]
   );
 
   const groupedServers = useMemo(
     () =>
       servers.map((s) => ({
         ...s,
-        tools: (s.tools ?? []).filter(
-          (t) => !essentialKeySet.has(`${s.key}::${t.name}`) && matchesSearch(t, q),
-        ),
+        tools: (s.tools ?? []).filter((t) => !essentialKeySet.has(`${s.key}::${t.name}`) && matchesSearch(t, q)),
       })),
-    [servers, essentialKeySet, q],
+    [servers, essentialKeySet, q]
   );
 
   const handleSelect = (serverKey: string, tool: McpTool) => {
     setSelected({ serverKey, tool });
   };
 
-  const toggleExpanded = (key: string) =>
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleExpanded = (key: string) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const isExpanded = (key: string) => (q ? true : !!expanded[key]);
 
@@ -123,7 +118,7 @@ export function ToolExplorer() {
           "w-full rounded-pw-control px-2 py-1.5 text-left text-xs hover:bg-pw-surface-hover",
           selected?.serverKey === f.serverKey &&
             selected?.tool.name === f.tool.name &&
-            "bg-pw-surface-hover font-medium",
+            "bg-pw-surface-hover font-medium"
         )}
       >
         <div className="flex items-center gap-1.5">
@@ -134,9 +129,7 @@ export function ToolExplorer() {
             </Badge>
           )}
         </div>
-        {f.tool.description && (
-          <p className="line-clamp-1 text-[11px] text-pw-text-muted">{f.tool.description}</p>
-        )}
+        {f.tool.description && <p className="line-clamp-1 text-[11px] text-pw-text-muted">{f.tool.description}</p>}
       </button>
     </li>
   );
@@ -157,7 +150,14 @@ export function ToolExplorer() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {catalogError && <div role="alert" className="flex items-center gap-2 text-xs text-pw-danger"><span>{catalogError}</span><Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>Retry</Button></div>}
+          {catalogError && (
+            <div role="alert" className="flex items-center gap-2 text-xs text-pw-danger">
+              <span>{catalogError}</span>
+              <Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>
+                Retry
+              </Button>
+            </div>
+          )}
           {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -226,7 +226,7 @@ export function ToolExplorer() {
                       ) : (
                         <ul className="space-y-0.5">
                           {server.tools.map((tool) =>
-                            renderToolButton({ serverKey: server.key, serverLabel: server.label, tool }, false),
+                            renderToolButton({ serverKey: server.key, serverLabel: server.label, tool }, false)
                           )}
                         </ul>
                       )
@@ -243,24 +243,32 @@ export function ToolExplorer() {
         <CardHeader>
           <CardTitle>{selected ? selected.tool.name : "Select a tool"}</CardTitle>
           {selected?.tool.description && (
-            <p className="text-sm text-pw-text-muted whitespace-pre-wrap">
-              {selected.tool.description}
-            </p>
+            <p className="text-sm text-pw-text-muted whitespace-pre-wrap">{selected.tool.description}</p>
           )}
         </CardHeader>
         <CardContent className="space-y-6">
           {selected ? (
             <>
               <div className="space-y-4 text-sm">
-                <p>This catalog describes published tools. To run one of the approved source-file actions, use the reviewed source and hash form.</p>
-                <AppLink href="/tools#source-pinned-action" className="inline-flex rounded-pw-control border px-3 py-2 font-medium hover:bg-pw-surface-hover">Run an approved source action</AppLink>
-                {selected.tool.inputSchema?.required?.length ? <p className="text-xs text-pw-text-muted">Catalog inputs: {selected.tool.inputSchema.required.join(", ")}</p> : null}
+                <p>
+                  This catalog describes published tools. To run one of the approved source-file actions, use the
+                  reviewed source and hash form.
+                </p>
+                <AppLink
+                  href="/tools#source-pinned-action"
+                  className="inline-flex rounded-pw-control border px-3 py-2 font-medium hover:bg-pw-surface-hover"
+                >
+                  Run an approved source action
+                </AppLink>
+                {selected.tool.inputSchema?.required?.length ? (
+                  <p className="text-xs text-pw-text-muted">
+                    Catalog inputs: {selected.tool.inputSchema.required.join(", ")}
+                  </p>
+                ) : null}
               </div>
             </>
           ) : (
-            <p className="text-sm text-pw-text-muted">
-              Pick a tool from the left to see its parameters.
-            </p>
+            <p className="text-sm text-pw-text-muted">Pick a tool from the left to see its parameters.</p>
           )}
         </CardContent>
       </Card>

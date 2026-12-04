@@ -19,11 +19,23 @@ interface StudioTreeState {
  * the kit lists a folder in one response, so there is no paging. Choose it once per Intake mode.
  */
 export function useStudioTree(roots: StudioScanRoot[] | undefined) {
-  const [state, setState] = useState<StudioTreeState>({ expanded: new Set(), children: {}, truncated: {}, loading: {} });
+  const [state, setState] = useState<StudioTreeState>({
+    expanded: new Set(),
+    children: {},
+    truncated: {},
+    loading: {},
+  });
   const stateRef = useRef(state);
-  useEffect(() => { stateRef.current = state; });
+  useEffect(() => {
+    stateRef.current = state;
+  });
   const aborts = useRef(new Map<string, AbortController>());
-  useEffect(() => { const controllers = aborts.current; return () => { for (const controller of controllers.values()) controller.abort(); }; }, []);
+  useEffect(() => {
+    const controllers = aborts.current;
+    return () => {
+      for (const controller of controllers.values()) controller.abort();
+    };
+  }, []);
 
   /** Read one folder's listing and store it as that node's children. */
   const load = useCallback(async (node: DremioNode) => {
@@ -39,29 +51,43 @@ export function useStudioTree(roots: StudioScanRoot[] | undefined) {
       setState((previous) => ({
         ...previous,
         children: { ...previous.children, [node.id]: children },
-        truncated: listing.truncated ? { ...previous.truncated, [node.id]: `Showing ${listing.entries.length} of ${listing.count} entries` } : previous.truncated,
+        truncated: listing.truncated
+          ? { ...previous.truncated, [node.id]: `Showing ${listing.entries.length} of ${listing.count} entries` }
+          : previous.truncated,
         loading: { ...previous.loading, [node.id]: { isInProgress: false } },
       }));
     } catch (error) {
       if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : "Request failed";
-      setState((previous) => ({ ...previous, loading: { ...previous.loading, [node.id]: { isInProgress: false, isFailed: true, error: message } } }));
+      setState((previous) => ({
+        ...previous,
+        loading: { ...previous.loading, [node.id]: { isInProgress: false, isFailed: true, error: message } },
+      }));
     }
   }, []);
 
   /** Open or close a folder; its listing loads the first time it opens. Files are leaves and do nothing. */
-  const toggle = useCallback((node: DremioNode, isExpanded: boolean) => {
-    if (node.meta?.kind === "file") return;
-    setState((previous) => {
-      const expanded = new Set(previous.expanded);
-      if (isExpanded) expanded.delete(node.id); else expanded.add(node.id);
-      return { ...previous, expanded };
-    });
-    if (!isExpanded && stateRef.current.children[node.id] === undefined) void load(node);
-  }, [load]);
+  const toggle = useCallback(
+    (node: DremioNode, isExpanded: boolean) => {
+      if (node.meta?.kind === "file") return;
+      setState((previous) => {
+        const expanded = new Set(previous.expanded);
+        if (isExpanded) expanded.delete(node.id);
+        else expanded.add(node.id);
+        return { ...previous, expanded };
+      });
+      if (!isExpanded && stateRef.current.children[node.id] === undefined) void load(node);
+    },
+    [load]
+  );
 
   /** Read a folder again after a failed listing. */
-  const retry = useCallback((node: DremioNode) => { void load(node); }, [load]);
+  const retry = useCallback(
+    (node: DremioNode) => {
+      void load(node);
+    },
+    [load]
+  );
 
   const tree = useMemo(() => {
     const attach = (node: DremioNode): DremioNode => {

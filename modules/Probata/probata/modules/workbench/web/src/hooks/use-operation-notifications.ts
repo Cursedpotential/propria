@@ -20,7 +20,13 @@ export function operationState(status: unknown): string {
  * Output: none. Effects: deduplicated Sonner notifications only; no external message or execution.
  * Pick alongside detailed status panels for independent and composed Temporal operations.
  */
-export function useOperationNotifications(workflowId: string | undefined, runId: string | undefined, status: string | undefined, label: string, detail?: string) {
+export function useOperationNotifications(
+  workflowId: string | undefined,
+  runId: string | undefined,
+  status: string | undefined,
+  label: string,
+  detail?: string
+) {
   const observed = useRef({ events: new Set<string>(), failed: false });
   useEffect(() => {
     if (!workflowId || !status) return;
@@ -28,11 +34,22 @@ export function useOperationNotifications(workflowId: string | undefined, runId:
     if (!["failed", "partial", "completed"].includes(state)) return;
     const event = `${workflowId}:${runId ?? ""}:${state}`;
     if (observed.current.events.has(event)) return;
-    if (observed.current.events.size >= 64) observed.current.events.delete(observed.current.events.values().next().value!);
+    if (observed.current.events.size >= 64)
+      observed.current.events.delete(observed.current.events.values().next().value!);
     observed.current.events.add(event);
-    const options = { id: event, description: [detail, `Workflow ${workflowId}`, runId ? `Run ${runId}` : undefined].filter(Boolean).join(" · ") };
-    if (state === "failed") { observed.current.failed = true; toast.error(`${label} failed`, options); }
-    else if (state === "partial") { observed.current.failed = true; toast.warning(`${label} partially completed`, options); }
-    else { toast.success(`${label} ${observed.current.failed ? "recovered" : "completed"}`, options); observed.current.failed = false; }
+    const options = {
+      id: event,
+      description: [detail, `Workflow ${workflowId}`, runId ? `Run ${runId}` : undefined].filter(Boolean).join(" · "),
+    };
+    if (state === "failed") {
+      observed.current.failed = true;
+      toast.error(`${label} failed`, options);
+    } else if (state === "partial") {
+      observed.current.failed = true;
+      toast.warning(`${label} partially completed`, options);
+    } else {
+      toast.success(`${label} ${observed.current.failed ? "recovered" : "completed"}`, options);
+      observed.current.failed = false;
+    }
   }, [workflowId, runId, status, label, detail]);
 }

@@ -98,6 +98,8 @@ export function readAgentChatModels(): Promise<AgentChatModels> {
 /** Save this owner's selected model on an idle session without replacing its history. */
 export function setAgentChatModel(id: string, model: string): Promise<AgentChatSessionDetail> {
   return chatRequest(`/sessions/${encodeURIComponent(id)}/model`, {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }),
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
   });
 }

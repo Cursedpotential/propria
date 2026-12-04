@@ -47,23 +47,38 @@ export interface AiMasterManifest extends NativeFields {
 export interface AiMasterPackage {
   manifest: AiMasterManifest;
   units: MasterUnit[];
-  inventory: Array<NativeFields & { id: string; source_ref: MasterSourceRef; component_kind: string; expectation: string }>;
-  coverage: Array<NativeFields & { inventory_id: string; disposition: string; explanation: string; targets: Array<{ type: string; id: string }> }>;
+  inventory: Array<
+    NativeFields & { id: string; source_ref: MasterSourceRef; component_kind: string; expectation: string }
+  >;
+  coverage: Array<
+    NativeFields & {
+      inventory_id: string;
+      disposition: string;
+      explanation: string;
+      targets: Array<{ type: string; id: string }>;
+    }
+  >;
   /** Loader-supplied omissions, including unread shards; never inferred from extraction state. */
   readIssues?: string[];
   /** Retained U03 record families, available in details without inventing review state. */
   relations?: NativeFields[];
   annotations?: NativeFields[];
 }
-export interface MasterPin { master_id: string; generation: number }
-export interface MasterUnitPin extends MasterPin { unit_id: string; branch_id?: string }
+export interface MasterPin {
+  master_id: string;
+  generation: number;
+}
+export interface MasterUnitPin extends MasterPin {
+  unit_id: string;
+  branch_id?: string;
+}
 
 /** List observed branch identities without inventing a default or merging repeated text.
  * Inputs: retained units. Output: distinct branch IDs in encounter order.
  * Side effects: none. Pick for the branch selector; an empty selection means all branches.
  */
 export function masterBranches(units: readonly MasterUnit[]): string[] {
-  return [...new Set(units.flatMap(unit => unit.branch_id ? [unit.branch_id] : []))];
+  return [...new Set(units.flatMap((unit) => (unit.branch_id ? [unit.branch_id] : [])))];
 }
 
 /** Select an observed branch and its explicit ancestors without including sibling continuations.
@@ -79,12 +94,15 @@ export function masterBranch(units: readonly MasterUnit[], branch: string): { un
     else byId.set(unit.id, unit);
   }
   const selected = new Set<string>();
-  const roots = branch ? units.filter(unit => unit.branch_id === branch) : units;
+  const roots = branch ? units.filter((unit) => unit.branch_id === branch) : units;
   for (const root of roots) {
     const visited = new Set<string>();
     let unit: MasterUnit | undefined = root;
     while (unit) {
-      if (visited.has(unit.id)) { issues.push("Parent cycle at " + unit.id); break; }
+      if (visited.has(unit.id)) {
+        issues.push("Parent cycle at " + unit.id);
+        break;
+      }
       if (selected.has(unit.id)) break;
       visited.add(unit.id);
       selected.add(unit.id);
@@ -94,8 +112,8 @@ export function masterBranch(units: readonly MasterUnit[], branch: string): { un
       unit = parent;
     }
   }
-  const visible = units.filter(unit => selected.has(unit.id));
-  const allOrdered = visible.every(unit => Number.isSafeInteger(unit.order) && unit.order! >= 0);
+  const visible = units.filter((unit) => selected.has(unit.id));
+  const allOrdered = visible.every((unit) => Number.isSafeInteger(unit.order) && unit.order! >= 0);
   if (!allOrdered && visible.length) issues.push("Some ordering is unknown; retained file order is shown.");
   return {
     units: allOrdered ? [...visible].sort((a, b) => a.order! - b.order!) : visible,
@@ -108,5 +126,10 @@ export function masterBranch(units: readonly MasterUnit[], branch: string): { un
  * Pick for source/search/review adapters; never substitute a normalized message identifier.
  */
 export function masterUnitPin(manifest: AiMasterManifest, unit: MasterUnit): MasterUnitPin {
-  return { master_id: manifest.master_id, generation: manifest.generation, unit_id: unit.id, ...(unit.branch_id ? { branch_id: unit.branch_id } : {}) };
+  return {
+    master_id: manifest.master_id,
+    generation: manifest.generation,
+    unit_id: unit.id,
+    ...(unit.branch_id ? { branch_id: unit.branch_id } : {}),
+  };
 }

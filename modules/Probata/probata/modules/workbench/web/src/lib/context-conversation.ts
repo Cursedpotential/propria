@@ -14,21 +14,39 @@ export function matchesContextConversation(record: ContextRecord, conversationId
 export function orderedContextConversation(records: ContextRecord[], conversationId?: string): ContextRecord[] {
   if (!conversationId) return records;
   const metadata = (row: ContextRecord) => (row.locator.native_metadata ?? {}) as NativeFields;
-  const first = records.find(row => matchesContextConversation(row, conversationId));
+  const first = records.find((row) => matchesContextConversation(row, conversationId));
   const index = first ? metadata(first).conversation_index : undefined;
-  const selected = records.filter(row => matchesContextConversation(row, conversationId) || index !== undefined && metadata(row).conversation_index === index);
+  const selected = records.filter(
+    (row) =>
+      matchesContextConversation(row, conversationId) ||
+      (index !== undefined && metadata(row).conversation_index === index)
+  );
   const nodes = new Map<string, { row: ContextRecord; parent?: string; children: string[] }>();
   for (const row of selected) {
-    const meta = metadata(row), native = (meta.source_row ?? {}) as NativeFields;
+    const meta = metadata(row),
+      native = (meta.source_row ?? {}) as NativeFields;
     const key = meta.mapping_key;
     if (typeof key !== "string" || nodes.has(key)) continue;
-    nodes.set(key, { row, parent: typeof native.parent === "string" ? native.parent : undefined,
-      children: Array.isArray(native.children) ? native.children.filter((child): child is string => typeof child === "string") : [] });
+    nodes.set(key, {
+      row,
+      parent: typeof native.parent === "string" ? native.parent : undefined,
+      children: Array.isArray(native.children)
+        ? native.children.filter((child): child is string => typeof child === "string")
+        : [],
+    });
   }
   const fallback = new Map<string, string[]>();
-  for (const [key, node] of nodes) if (node.parent) fallback.set(node.parent, [...(fallback.get(node.parent) ?? []), key]);
-  const result: ContextRecord[] = [], rows = new Set<ContextRecord>(), visited = new Set<string>();
-  const add = (row: ContextRecord) => { if (!rows.has(row)) { rows.add(row); result.push(row); } };
+  for (const [key, node] of nodes)
+    if (node.parent) fallback.set(node.parent, [...(fallback.get(node.parent) ?? []), key]);
+  const result: ContextRecord[] = [],
+    rows = new Set<ContextRecord>(),
+    visited = new Set<string>();
+  const add = (row: ContextRecord) => {
+    if (!rows.has(row)) {
+      rows.add(row);
+      result.push(row);
+    }
+  };
   for (const row of selected) if (typeof metadata(row).mapping_key !== "string") add(row);
   const walk = (root: string) => {
     const pending = [root];
@@ -39,7 +57,10 @@ export function orderedContextConversation(records: ContextRecord[], conversatio
       const node = nodes.get(key);
       if (!node) continue;
       add(node.row);
-      const children = [...node.children, ...(fallback.get(key) ?? []).filter(child => !node.children.includes(child))];
+      const children = [
+        ...node.children,
+        ...(fallback.get(key) ?? []).filter((child) => !node.children.includes(child)),
+      ];
       for (let i = children.length - 1; i >= 0; i--) if (nodes.has(children[i])) pending.push(children[i]);
     }
   };

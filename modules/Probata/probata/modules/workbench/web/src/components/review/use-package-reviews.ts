@@ -6,9 +6,17 @@ import { readPendingReviews, type PendingReview } from "@/lib/review-client";
 import { packageLabel, useStudioContainerView } from "@/app/unit-workspace/container-data";
 
 export const PENDING_REVIEW_KEY = ["review", "pending"] as const;
-export interface PackageRunReference { packageId: string; packageLabel: string; workflowId: string; runId?: string | null }
+export interface PackageRunReference {
+  packageId: string;
+  packageLabel: string;
+  workflowId: string;
+  runId?: string | null;
+}
 export interface PackageReviewFile extends PackageRunReference {
-  fileKey: string; path: string; review?: PendingReview; member?: PackageProcessMember;
+  fileKey: string;
+  path: string;
+  review?: PendingReview;
+  member?: PackageProcessMember;
 }
 
 /** Identify a draft by its owning package and file, independently from the delivery workflow.
@@ -37,29 +45,56 @@ export function usePackageReviews(containerId: string, rememberedRuns: PackageRu
   const membership = useStudioContainerView(containerId);
   const packages = membership.data?.packages ?? [];
   const pending = useQuery({
-    queryKey: PENDING_REVIEW_KEY, queryFn: ({ signal }) => readPendingReviews(undefined, signal),
-    enabled: !!containerId && membership.isSuccess, retry: false, staleTime: 5_000,
-    refetchOnWindowFocus: "always", refetchInterval: 15_000,
+    queryKey: PENDING_REVIEW_KEY,
+    queryFn: ({ signal }) => readPendingReviews(undefined, signal),
+    enabled: !!containerId && membership.isSuccess,
+    retry: false,
+    staleTime: 5_000,
+    refetchOnWindowFocus: "always",
+    refetchInterval: 15_000,
   });
-  const byPackage = new Map(packages.map(pkg => [pkg.unit_id, pkg]));
+  const byPackage = new Map(packages.map((pkg) => [pkg.unit_id, pkg]));
   const references = new Map<string, PackageRunReference>();
-  for (const run of rememberedRuns) if (byPackage.has(run.packageId)) references.set(JSON.stringify([run.packageId, run.workflowId]), { ...run, packageLabel: packageLabel(byPackage.get(run.packageId)!) });
+  for (const run of rememberedRuns)
+    if (byPackage.has(run.packageId))
+      references.set(JSON.stringify([run.packageId, run.workflowId]), {
+        ...run,
+        packageLabel: packageLabel(byPackage.get(run.packageId)!),
+      });
   for (const pkg of packages) {
     const workflowId = params.get(packageProcessParam(pkg.unit_id));
-    if (workflowId) references.set(JSON.stringify([pkg.unit_id, workflowId]), { packageId: pkg.unit_id, packageLabel: packageLabel(pkg), workflowId });
+    if (workflowId)
+      references.set(JSON.stringify([pkg.unit_id, workflowId]), {
+        packageId: pkg.unit_id,
+        packageLabel: packageLabel(pkg),
+        workflowId,
+      });
   }
-  const waiting = pending.data?.runs.filter(run => run.pending && run.pending.workflow_id === run.workflow_id && byPackage.has(run.pending.package_id)) ?? [];
+  const waiting =
+    pending.data?.runs.filter(
+      (run) => run.pending && run.pending.workflow_id === run.workflow_id && byPackage.has(run.pending.package_id)
+    ) ?? [];
   for (const run of waiting) {
     const pkg = byPackage.get(run.pending!.package_id)!;
-    references.set(JSON.stringify([pkg.unit_id, run.workflow_id]), { packageId: pkg.unit_id, packageLabel: packageLabel(pkg), workflowId: run.workflow_id, runId: run.run_id });
+    references.set(JSON.stringify([pkg.unit_id, run.workflow_id]), {
+      packageId: pkg.unit_id,
+      packageLabel: packageLabel(pkg),
+      workflowId: run.workflow_id,
+      runId: run.run_id,
+    });
   }
   const runs = [...references.values()];
-  const progress = useQueries({ queries: runs.map(run => ({
-    queryKey: ["intake-package-process", run.packageId, run.workflowId],
-    queryFn: ({ signal }: { signal: AbortSignal }) => readPackageProcess(run.packageId, run.workflowId, signal),
-    retry: false, staleTime: 5_000, refetchOnWindowFocus: "always" as const,
-    refetchInterval: (query: { state: { data?: { state: string } } }) => runIsOpen(query.state.data?.state) ? 15_000 : false as const,
-  })) });
+  const progress = useQueries({
+    queries: runs.map((run) => ({
+      queryKey: ["intake-package-process", run.packageId, run.workflowId],
+      queryFn: ({ signal }: { signal: AbortSignal }) => readPackageProcess(run.packageId, run.workflowId, signal),
+      retry: false,
+      staleTime: 5_000,
+      refetchOnWindowFocus: "always" as const,
+      refetchInterval: (query: { state: { data?: { state: string } } }) =>
+        runIsOpen(query.state.data?.state) ? 15_000 : (false as const),
+    })),
+  });
   const files = new Map<string, PackageReviewFile>();
   runs.forEach((run, index) => {
     const data = progress[index].data;
@@ -70,13 +105,30 @@ export function usePackageReviews(containerId: string, rememberedRuns: PackageRu
       files.set(packageReviewFileKey(file), file);
     }
   });
-  for (const run of waiting) for (const review of run.pending!.reviews) {
-    const pkg = byPackage.get(run.pending!.package_id)!;
-    const file: PackageReviewFile = { packageId: pkg.unit_id, packageLabel: packageLabel(pkg), workflowId: run.workflow_id, runId: run.run_id, fileKey: review.file_key, path: review.path, review };
-    const key = packageReviewFileKey(file);
-    files.set(key, { ...files.get(key), ...file });
-  }
-  return { membership, pending, runs, progress, files: [...files.values()],
-    unresolvedRuns: pending.data?.runs.filter(run => !!run.error || (!!run.pending && run.pending.workflow_id !== run.workflow_id)) ?? [],
+  for (const run of waiting)
+    for (const review of run.pending!.reviews) {
+      const pkg = byPackage.get(run.pending!.package_id)!;
+      const file: PackageReviewFile = {
+        packageId: pkg.unit_id,
+        packageLabel: packageLabel(pkg),
+        workflowId: run.workflow_id,
+        runId: run.run_id,
+        fileKey: review.file_key,
+        path: review.path,
+        review,
+      };
+      const key = packageReviewFileKey(file);
+      files.set(key, { ...files.get(key), ...file });
+    }
+  return {
+    membership,
+    pending,
+    runs,
+    progress,
+    files: [...files.values()],
+    unresolvedRuns:
+      pending.data?.runs.filter(
+        (run) => !!run.error || (!!run.pending && run.pending.workflow_id !== run.workflow_id)
+      ) ?? [],
   };
 }

@@ -110,9 +110,13 @@ export function AddToCaseDialog({
         if (operation !== operationRef.current) return;
         setCandidates(resolution.candidates);
         if (resolution.candidates.length === 0) {
-          setError("No canonical normalized record with matching custody metadata was found. This hit is not promotable.");
+          setError(
+            "No canonical normalized record with matching custody metadata was found. This hit is not promotable."
+          );
         } else if (!defaultCourtCaseId) {
-          setError("This Matter has no primary court proceeding. Source resolution is visible, but promotion is disabled.");
+          setError(
+            "This Matter has no primary court proceeding. Source resolution is visible, but promotion is disabled."
+          );
         }
       } catch (requestError) {
         if (operation !== operationRef.current) return;
@@ -155,7 +159,9 @@ export function AddToCaseDialog({
       const primaryCase = detail.court_cases.find((item) => item.is_primary);
       setCourtCaseId(primaryCase?.id || detail.court_cases[0]?.id || "");
       if (resolution.candidates.length === 0) {
-        setError("No canonical normalized record with matching custody metadata was found. This hit is not promotable.");
+        setError(
+          "No canonical normalized record with matching custody metadata was found. This hit is not promotable."
+        );
       }
     } catch (requestError) {
       if (operation !== operationRef.current) return;
@@ -175,18 +181,22 @@ export function AddToCaseDialog({
     setError(null);
     try {
       const exactQuote = candidate.content.slice(0, 50_000);
-      const promotion = await createEvidenceItem(selectedMatterId, {
-        court_case_id: courtCaseId,
-        source: {
-          ...source,
-          normalized_record_id: candidate.normalized_record_id,
+      const promotion = await createEvidenceItem(
+        selectedMatterId,
+        {
+          court_case_id: courtCaseId,
+          source: {
+            ...source,
+            normalized_record_id: candidate.normalized_record_id,
+            quote: exactQuote,
+          },
+          title: title.trim(),
+          description: description.trim() || undefined,
           quote: exactQuote,
+          evidence_type: "communication",
         },
-        title: title.trim(),
-        description: description.trim() || undefined,
-        quote: exactQuote,
-        evidence_type: "communication",
-      }, mode);
+        mode
+      );
       if (operation !== operationRef.current) return;
       if (
         promotion.created &&
@@ -222,7 +232,9 @@ export function AddToCaseDialog({
       >
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto" aria-busy={loading}>
           <DialogHeader>
-            <DialogTitle>{boundMatter ? `Add Knowledge to ${boundMatter.title}` : "Add Knowledge to a Matter"}</DialogTitle>
+            <DialogTitle>
+              {boundMatter ? `Add Knowledge to ${boundMatter.title}` : "Add Knowledge to a Matter"}
+            </DialogTitle>
             <DialogDescription>
               {boundMatter
                 ? "The Matter and primary court proceeding are fixed from this workspace. Choose one exact canonical record; retrieval text alone cannot become evidence."
@@ -230,11 +242,27 @@ export function AddToCaseDialog({
             </DialogDescription>
           </DialogHeader>
 
-          {loading && <p className="flex items-center text-sm" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Checking canonical provenance…</p>}
-          {error && <div role="alert" className="rounded-pw-control border border-pw-danger bg-pw-danger/5 p-3 text-sm text-pw-danger">{error}</div>}
+          {loading && (
+            <p className="flex items-center text-sm" role="status">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              Checking canonical provenance…
+            </p>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="rounded-pw-control border border-pw-danger bg-pw-danger/5 p-3 text-sm text-pw-danger"
+            >
+              {error}
+            </div>
+          )}
 
           {result ? (
-            <div className="space-y-3 rounded-pw-inset border border-pw-attention bg-pw-attention/5 p-4" role="status" aria-live="polite">
+            <div
+              className="space-y-3 rounded-pw-inset border border-pw-attention bg-pw-attention/5 p-4"
+              role="status"
+              aria-live="polite"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-pw-attention" aria-hidden="true" />
                 <span className="font-semibold">Evidence {result.created ? "draft created" : "already existed"}</span>
@@ -255,34 +283,41 @@ export function AddToCaseDialog({
               {boundMatter ? (
                 <div className="rounded-pw-control border bg-pw-surface-tile/40 p-3 text-sm">
                   <span className="font-medium">Fixed scope:</span> {boundMatter.title}
-                  <span className="mx-2 text-pw-text-muted" aria-hidden="true">/</span>
-                  {boundMatter.court_cases.find((item) => item.id === defaultCourtCaseId)?.caption || "No primary court proceeding"}
+                  <span className="mx-2 text-pw-text-muted" aria-hidden="true">
+                    /
+                  </span>
+                  {boundMatter.court_cases.find((item) => item.id === defaultCourtCaseId)?.caption ||
+                    "No primary court proceeding"}
                   <div className="mt-1 font-mono text-xs text-pw-text-muted">Partition {source.partition_key}</div>
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-                <div className="space-y-1">
-                  <Label htmlFor="promotion-matter">Matter</Label>
-                  <select
-                    id="promotion-matter"
-                    className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
-                    value={selectedMatterId}
-                    disabled={loading}
-                    onChange={(event) => {
-                      setSelectedMatterId(event.target.value);
-                      setMatter(null);
-                      setCandidates([]);
-                      setSelectedRecordId("");
-                      setCourtCaseId("");
-                    }}
-                  >
-                    <option value="">Select a Matter</option>
-                    {matters.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                  </select>
-                </div>
-                <Button type="button" disabled={loading || !selectedMatterId} onClick={() => void resolveSource()}>
-                  <SearchCheck aria-hidden="true" /> Resolve exact source
-                </Button>
+                  <div className="space-y-1">
+                    <Label htmlFor="promotion-matter">Matter</Label>
+                    <select
+                      id="promotion-matter"
+                      className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
+                      value={selectedMatterId}
+                      disabled={loading}
+                      onChange={(event) => {
+                        setSelectedMatterId(event.target.value);
+                        setMatter(null);
+                        setCandidates([]);
+                        setSelectedRecordId("");
+                        setCourtCaseId("");
+                      }}
+                    >
+                      <option value="">Select a Matter</option>
+                      {matters.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button type="button" disabled={loading || !selectedMatterId} onClick={() => void resolveSource()}>
+                    <SearchCheck aria-hidden="true" /> Resolve exact source
+                  </Button>
                 </div>
               )}
 
@@ -290,7 +325,10 @@ export function AddToCaseDialog({
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium">Choose one exact normalized record</legend>
                   {candidates.map((candidate) => (
-                    <label key={candidate.normalized_record_id} className="flex cursor-pointer gap-3 rounded-pw-inset border p-3 has-[:checked]:border-pw-accent">
+                    <label
+                      key={candidate.normalized_record_id}
+                      className="flex cursor-pointer gap-3 rounded-pw-inset border p-3 has-[:checked]:border-pw-accent"
+                    >
                       <input
                         type="radio"
                         name="normalized-record"
@@ -306,7 +344,9 @@ export function AddToCaseDialog({
                           <Badge variant="outline">{candidate.review_status}</Badge>
                         </span>
                         <span className="block whitespace-pre-wrap text-sm">{candidate.content}</span>
-                        <span className="block break-all font-mono text-xs text-pw-text-muted">Record {candidate.normalized_record_id}</span>
+                        <span className="block break-all font-mono text-xs text-pw-text-muted">
+                          Record {candidate.normalized_record_id}
+                        </span>
                       </span>
                     </label>
                   ))}
@@ -319,7 +359,8 @@ export function AddToCaseDialog({
                     <div className="space-y-1">
                       <Label>Court proceeding</Label>
                       <div className="rounded-pw-control border bg-pw-surface-tile/40 px-3 py-2 text-sm">
-                        {matter.court_cases.find((item) => item.id === courtCaseId)?.caption || "No primary court proceeding"}
+                        {matter.court_cases.find((item) => item.id === courtCaseId)?.caption ||
+                          "No primary court proceeding"}
                       </div>
                     </div>
                   ) : (
@@ -332,20 +373,35 @@ export function AddToCaseDialog({
                         onChange={(event) => setCourtCaseId(event.target.value)}
                       >
                         <option value="">Select a court proceeding</option>
-                        {matter.court_cases.map((item) => <option key={item.id} value={item.id}>{item.caption}</option>)}
+                        {matter.court_cases.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.caption}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   )}
                   <div className="space-y-1">
                     <Label htmlFor="promotion-title">Draft evidence title</Label>
-                    <Input id="promotion-title" maxLength={500} value={title} onChange={(event) => setTitle(event.target.value)} />
+                    <Input
+                      id="promotion-title"
+                      maxLength={500}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="promotion-description">Operator note (optional)</Label>
-                    <Textarea id="promotion-description" maxLength={20000} value={description} onChange={(event) => setDescription(event.target.value)} />
+                    <Textarea
+                      id="promotion-description"
+                      maxLength={20000}
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                    />
                   </div>
                   <div className="rounded-pw-control border border-pw-attention bg-pw-attention/5 p-3 text-sm">
-                    <strong>Human review gate:</strong> creation produces an unreviewed, HITL-required, unauthenticated draft that is unsafe for legal use.
+                    <strong>Human review gate:</strong> creation produces an unreviewed, HITL-required, unauthenticated
+                    draft that is unsafe for legal use.
                   </div>
                 </div>
               )}
@@ -353,7 +409,9 @@ export function AddToCaseDialog({
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Close</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Close
+            </Button>
             {!result && (
               <Button
                 type="button"

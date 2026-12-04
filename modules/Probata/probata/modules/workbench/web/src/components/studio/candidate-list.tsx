@@ -18,7 +18,11 @@ export function candidateName(candidate: StudioCandidateSummary): string {
 export function useCandidatePages(enabled: boolean, candidateContainerId = "") {
   const query = useInfiniteQuery({
     queryKey: studioKeys.candidates(candidateContainerId),
-    queryFn: ({ pageParam, signal }) => studioApi.candidatePackages({ after: pageParam, limit: PAGE, candidateContainerId: candidateContainerId || undefined }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      studioApi.candidatePackages(
+        { after: pageParam, limit: PAGE, candidateContainerId: candidateContainerId || undefined },
+        signal
+      ),
     initialPageParam: "",
     getNextPageParam: (page) => page.next_cursor ?? undefined,
     enabled,
@@ -32,35 +36,118 @@ export function useCandidatePages(enabled: boolean, candidateContainerId = "") {
  * Inputs: `enabled`; optional `isChecked`/`onToggleRow` add a checkbox column; `isDisabled` locks a row's checkbox. Output:
  * the table. Effects: the paged candidate read only. Detectors' suggestions only: nothing here adopts or writes.
  */
-export function CandidateList({ enabled, isChecked, onToggleRow, isDisabled }: {
-  enabled: boolean; isChecked?: (id: string) => boolean; onToggleRow?: (row: StudioCandidateSummary) => void; isDisabled?: (row: StudioCandidateSummary) => boolean;
+export function CandidateList({
+  enabled,
+  isChecked,
+  onToggleRow,
+  isDisabled,
+}: {
+  enabled: boolean;
+  isChecked?: (id: string) => boolean;
+  onToggleRow?: (row: StudioCandidateSummary) => void;
+  isDisabled?: (row: StudioCandidateSummary) => boolean;
 }) {
   const { query, rows } = useCandidatePages(enabled);
   const [preview, setPreview] = useState<{ id: string; title: string } | null>(null);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const close = () => { setPreview(null); trigger.current?.focus(); };
+  const close = () => {
+    setPreview(null);
+    trigger.current?.focus();
+  };
   if (!enabled) return null;
-  if (query.isPending) return <p role="status" className="studio-muted">Loading…</p>;
-  if (query.isError) return <div role="alert"><p className="studio-error">{query.error instanceof Error ? query.error.message : "Request failed"}</p><button type="button" className="pw-button" onClick={() => void query.refetch()}>Retry</button></div>;
+  if (query.isPending)
+    return (
+      <p role="status" className="studio-muted">
+        Loading…
+      </p>
+    );
+  if (query.isError)
+    return (
+      <div role="alert">
+        <p className="studio-error">{query.error instanceof Error ? query.error.message : "Request failed"}</p>
+        <button type="button" className="pw-button" onClick={() => void query.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
   if (!rows.length) return <p className="studio-muted">No candidates.</p>;
-  return <><div className="studio-candidates">
-    <table className="studio-browser__files">
-      <thead><tr>{onToggleRow && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Files</th><th scope="col">Adopted into</th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={row.candidate_package_id}>
-        {onToggleRow && <td><input type="checkbox" aria-label={`Add ${candidateName(row)}`} disabled={isDisabled?.(row) ?? false} checked={isChecked?.(row.candidate_package_id) ?? false} onChange={() => onToggleRow(row)} /></td>}
-        <td className="studio-ellipsis" title={row.source_uri ?? candidateName(row)}><button type="button" className="studio-link"
-          aria-label={`Preview ${candidateName(row)}`} aria-expanded={preview?.id === row.candidate_package_id}
-          aria-controls={preview?.id === row.candidate_package_id ? panelId : undefined}
-          onClick={(event) => { trigger.current = event.currentTarget; if (preview?.id === row.candidate_package_id) close(); else setPreview({ id: row.candidate_package_id, title: candidateName(row) }); }}>
-          {candidateName(row)}</button></td>
-        <td>{row.kind ?? "—"}</td>
-        <td>{row.members_total.toLocaleString("en-US")}</td>
-        <td className="studio-mono studio-ellipsis" title={row.adopted_into ?? undefined}>{row.adopted_into ?? "—"}</td>
-      </tr>)}</tbody>
-    </table>
-    {query.hasNextPage && <button type="button" className="pw-button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "More"}</button>}
-  </div>
-    {preview && <CandidatePreview id={preview.id} title={preview.title} panelId={panelId} onClose={close} onPreview={(id, title) => setPreview({ id, title })} />}
-  </>;
+  return (
+    <>
+      <div className="studio-candidates">
+        <table className="studio-browser__files">
+          <thead>
+            <tr>
+              {onToggleRow && (
+                <th scope="col">
+                  <span className="sr-only">Select</span>
+                </th>
+              )}
+              <th scope="col">Name</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Files</th>
+              <th scope="col">Adopted into</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.candidate_package_id}>
+                {onToggleRow && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Add ${candidateName(row)}`}
+                      disabled={isDisabled?.(row) ?? false}
+                      checked={isChecked?.(row.candidate_package_id) ?? false}
+                      onChange={() => onToggleRow(row)}
+                    />
+                  </td>
+                )}
+                <td className="studio-ellipsis" title={row.source_uri ?? candidateName(row)}>
+                  <button
+                    type="button"
+                    className="studio-link"
+                    aria-label={`Preview ${candidateName(row)}`}
+                    aria-expanded={preview?.id === row.candidate_package_id}
+                    aria-controls={preview?.id === row.candidate_package_id ? panelId : undefined}
+                    onClick={(event) => {
+                      trigger.current = event.currentTarget;
+                      if (preview?.id === row.candidate_package_id) close();
+                      else setPreview({ id: row.candidate_package_id, title: candidateName(row) });
+                    }}
+                  >
+                    {candidateName(row)}
+                  </button>
+                </td>
+                <td>{row.kind ?? "—"}</td>
+                <td>{row.members_total.toLocaleString("en-US")}</td>
+                <td className="studio-mono studio-ellipsis" title={row.adopted_into ?? undefined}>
+                  {row.adopted_into ?? "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {query.hasNextPage && (
+          <button
+            type="button"
+            className="pw-button"
+            disabled={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            {query.isFetchingNextPage ? "Loading…" : "More"}
+          </button>
+        )}
+      </div>
+      {preview && (
+        <CandidatePreview
+          id={preview.id}
+          title={preview.title}
+          panelId={panelId}
+          onClose={close}
+          onPreview={(id, title) => setPreview({ id, title })}
+        />
+      )}
+    </>
+  );
 }

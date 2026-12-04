@@ -1,25 +1,23 @@
-'use client';
+"use client";
 
 // Byline: Codex · GPT-5 · 2026-08-16
 
-import { useState, useCallback } from 'react';
-import { ModelSelector } from './components/ModelSelector';
-import { InputEditor } from './components/InputEditor';
-import { ResultsTable } from './components/ResultsTable';
-import { ExportButton } from './components/ExportButton';
-import { comparisonApi, ComparisonResponse, ProviderConfig } from '@/lib/classification-api';
+import { useState, useCallback } from "react";
+import { ModelSelector } from "./components/ModelSelector";
+import { InputEditor } from "./components/InputEditor";
+import { ResultsTable } from "./components/ResultsTable";
+import { ExportButton } from "./components/ExportButton";
+import { comparisonApi, ComparisonResponse, ProviderConfig } from "@/lib/classification-api";
 
-const DEFAULT_CATEGORIES = ['platform', 'legal', 'personal_history', 'context'];
-const DEFAULT_PROVIDERS: ProviderConfig[] = [
-  { provider: 'nvidia', temperature: 0, max_tokens: 1024 },
-];
+const DEFAULT_CATEGORIES = ["platform", "legal", "personal_history", "context"];
+const DEFAULT_PROVIDERS: ProviderConfig[] = [{ provider: "nvidia", temperature: 0, max_tokens: 1024 }];
 
 export default function ClassificationTestPage() {
   const [providers, setProviders] = useState<ProviderConfig[]>(DEFAULT_PROVIDERS);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
-  const [texts, setTexts] = useState<string[]>(['']);
+  const [texts, setTexts] = useState<string[]>([""]);
   const [includeSentiment, setIncludeSentiment] = useState(true);
-  const [systemPrompt, setSystemPrompt] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState("");
   const [results, setResults] = useState<ComparisonResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -44,15 +42,15 @@ export default function ClassificationTestPage() {
   const handleRun = useCallback(async () => {
     const runnableTexts = texts.map((text) => text.trim()).filter(Boolean);
     if (runnableTexts.length === 0) {
-      setRunError('Add at least one non-empty text before running the comparison.');
+      setRunError("Add at least one non-empty text before running the comparison.");
       return;
     }
     if (categories.length === 0) {
-      setRunError('Add at least one classification category.');
+      setRunError("Add at least one classification category.");
       return;
     }
     if (providers.length === 0) {
-      setRunError('Select at least one provider.');
+      setRunError("Select at least one provider.");
       return;
     }
 
@@ -68,7 +66,7 @@ export default function ClassificationTestPage() {
       });
       setResults(response);
     } catch (error) {
-      setRunError(error instanceof Error ? error.message : 'Comparison failed');
+      setRunError(error instanceof Error ? error.message : "Comparison failed");
     } finally {
       setIsLoading(false);
     }
@@ -85,27 +83,23 @@ export default function ClassificationTestPage() {
               Compare classification and sentiment analysis across multiple LLM providers
             </p>
           </div>
-          <ExportButton
-            results={results}
-            onClear={handleClear}
-            disabled={!results}
-          />
+          <ExportButton results={results} onClear={handleClear} disabled={!results} />
         </div>
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Panel - Configuration */}
           <div className="lg:col-span-1 space-y-6">
-            <ModelSelector
-              providers={providers}
-              onChange={handleProvidersChange}
-            />
+            <ModelSelector providers={providers} onChange={handleProvidersChange} />
 
             <div className="bg-pw-surface rounded-pw-inset shadow p-4">
               <h3 className="font-semibold text-pw-text-primary mb-3">Categories</h3>
               <div className="flex flex-wrap gap-2">
                 {categories.map((cat, i) => (
-                  <span key={cat} className="bg-pw-accent/10 text-pw-accent px-3 py-1 rounded-full text-sm flex items-center gap-1">
+                  <span
+                    key={cat}
+                    className="bg-pw-accent/10 text-pw-accent px-3 py-1 rounded-full text-sm flex items-center gap-1"
+                  >
                     {cat}
                     <button
                       onClick={() => handleCategoriesChange(categories.filter((_, idx) => idx !== i))}
@@ -120,9 +114,7 @@ export default function ClassificationTestPage() {
             </div>
 
             <div className="bg-pw-surface rounded-pw-inset shadow p-4">
-              <label className="block text-sm font-medium text-pw-text-secondary mb-2">
-                System Prompt (optional)
-              </label>
+              <label className="block text-sm font-medium text-pw-text-secondary mb-2">System Prompt (optional)</label>
               <textarea
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
@@ -154,16 +146,16 @@ export default function ClassificationTestPage() {
 
           {/* Right Panel - Results */}
           <div className="lg:col-span-1">
-            <ResultsTable
-              results={results}
-              isLoading={isLoading}
-            />
+            <ResultsTable results={results} isLoading={isLoading} />
           </div>
         </div>
 
         <div className="flex flex-col items-end gap-2">
           {runError && (
-            <div role="alert" className="w-full rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm text-pw-danger">
+            <div
+              role="alert"
+              className="w-full rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm text-pw-danger"
+            >
               {runError}
             </div>
           )}
@@ -174,8 +166,8 @@ export default function ClassificationTestPage() {
             className="rounded-pw-control bg-pw-accent-fill px-5 py-2.5 font-medium text-pw-on-accent-fill hover:bg-pw-accent-fill disabled:cursor-not-allowed disabled:bg-pw-border-control"
           >
             {isLoading
-              ? 'Running comparison…'
-              : `Run ${providers.length} model${providers.length === 1 ? '' : 's'} across ${texts.filter((text) => text.trim()).length} text${texts.filter((text) => text.trim()).length === 1 ? '' : 's'}`}
+              ? "Running comparison…"
+              : `Run ${providers.length} model${providers.length === 1 ? "" : "s"} across ${texts.filter((text) => text.trim()).length} text${texts.filter((text) => text.trim()).length === 1 ? "" : "s"}`}
           </button>
         </div>
 
@@ -183,10 +175,7 @@ export default function ClassificationTestPage() {
         {results && (
           <div className="mt-6">
             <h2 className="text-xl font-semibold text-pw-text-primary mb-4">Detailed Comparison</h2>
-            <ResultsTable
-              results={results}
-              isLoading={false}
-            />
+            <ResultsTable results={results} isLoading={false} />
           </div>
         )}
       </div>
@@ -195,14 +184,14 @@ export default function ClassificationTestPage() {
 }
 
 function CategoryInput({ onAdd, existing }: { onAdd: (cats: string[]) => void; existing: string[] }) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = value.trim().toLowerCase();
     if (trimmed && !existing.includes(trimmed)) {
       onAdd([...existing, trimmed]);
-      setValue('');
+      setValue("");
     }
   };
 

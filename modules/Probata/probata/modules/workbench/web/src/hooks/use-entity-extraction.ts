@@ -18,7 +18,8 @@ import {
 } from "@/lib/entity-extraction-client";
 import type { MatterMode } from "@/lib/shared/types";
 
-const proposalsKey = (mode: MatterMode, previewHandle: string) => ["entities", "proposals", mode, previewHandle] as const;
+const proposalsKey = (mode: MatterMode, previewHandle: string) =>
+  ["entities", "proposals", mode, previewHandle] as const;
 /** Every owner write to a run's proposals, from any component, shares this key. */
 const writesKey = (mode: MatterMode, previewHandle: string) => ["entities", "write", mode, previewHandle] as const;
 
@@ -36,7 +37,12 @@ export function useEntityProposals(previewHandle: string, mode: MatterMode) {
 }
 
 /** Polls a workflow while it runs; stops once it has an outcome. */
-export function useWorkflowProgress(kind: "extraction" | "commit", workflowId: string | null, previewHandle: string, mode: MatterMode) {
+export function useWorkflowProgress(
+  kind: "extraction" | "commit",
+  workflowId: string | null,
+  previewHandle: string,
+  mode: MatterMode
+) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["entities", kind, mode, previewHandle, workflowId] as const,
@@ -60,17 +66,20 @@ export function useEntityActions(previewHandle: string, mode: MatterMode) {
   const mutationKey = writesKey(mode, previewHandle);
   const extract = useMutation({
     mutationKey,
-    mutationFn: ({ useModel, key }: { useModel: boolean; key: string }) => startEntityExtraction(previewHandle, mode, useModel, key),
+    mutationFn: ({ useModel, key }: { useModel: boolean; key: string }) =>
+      startEntityExtraction(previewHandle, mode, useModel, key),
     onSuccess: refresh,
   });
   const entity = useMutation({
     mutationKey,
-    mutationFn: ({ correction, key }: { correction: EntityCorrection; key: string }) => correctEntity(previewHandle, mode, correction, key),
+    mutationFn: ({ correction, key }: { correction: EntityCorrection; key: string }) =>
+      correctEntity(previewHandle, mode, correction, key),
     onSuccess: refresh,
   });
   const event = useMutation({
     mutationKey,
-    mutationFn: ({ correction, key }: { correction: EventCorrection; key: string }) => correctEvent(previewHandle, mode, correction, key),
+    mutationFn: ({ correction, key }: { correction: EventCorrection; key: string }) =>
+      correctEvent(previewHandle, mode, correction, key),
     onSuccess: refresh,
   });
   const mark = useMutation({
@@ -86,9 +95,17 @@ export function useEntityActions(previewHandle: string, mode: MatterMode) {
     onSuccess: refresh,
   });
   return {
-    extract, entity, event, mark, validate, commit,
-    correctEntity: (correction: EntityCorrection) => entity.mutateAsync({ correction, key: newIdempotencyKey(`entity-${correction.op}`) }),
-    correctEvent: (correction: EventCorrection) => event.mutateAsync({ correction, key: newIdempotencyKey(`event-${correction.op}`) }),
-    markEvent: (recordId: string, title?: string) => mark.mutateAsync({ recordId, title, key: newIdempotencyKey("mark") }),
+    extract,
+    entity,
+    event,
+    mark,
+    validate,
+    commit,
+    correctEntity: (correction: EntityCorrection) =>
+      entity.mutateAsync({ correction, key: newIdempotencyKey(`entity-${correction.op}`) }),
+    correctEvent: (correction: EventCorrection) =>
+      event.mutateAsync({ correction, key: newIdempotencyKey(`event-${correction.op}`) }),
+    markEvent: (recordId: string, title?: string) =>
+      mark.mutateAsync({ recordId, title, key: newIdempotencyKey("mark") }),
   };
 }

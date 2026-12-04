@@ -43,12 +43,20 @@ export function useSourcesLive(enabled: boolean): void {
       }
     };
     const onChange = (message: MessageEvent<string>) => {
-      try { pending.push(JSON.parse(message.data) as Record<string, unknown>); } catch { return; }
+      try {
+        pending.push(JSON.parse(message.data) as Record<string, unknown>);
+      } catch {
+        return;
+      }
       if (timer === undefined) timer = window.setTimeout(flush, LIVE_SETTLE_MS);
     };
     const onStatus = (message: MessageEvent<string>) => {
       let resync = false;
-      try { resync = (JSON.parse(message.data) as { resync?: unknown }).resync === true; } catch { resync = false; }
+      try {
+        resync = (JSON.parse(message.data) as { resync?: unknown }).resync === true;
+      } catch {
+        resync = false;
+      }
       if (!resync) return;
       refresh();
     };

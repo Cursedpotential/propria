@@ -135,7 +135,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status: number,
     /** The parsed error body, when the server sent JSON (e.g. a refused repair run's checks). */
-    public readonly body: unknown = undefined,
+    public readonly body: unknown = undefined
   ) {
     super(message);
     this.name = "ApiError";
@@ -172,11 +172,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(
-      body.detail || `API error: ${res.status}`,
-      res.status,
-      body,
-    );
+    throw new ApiError(body.detail || `API error: ${res.status}`, res.status, body);
   }
   return res.json();
 }
@@ -185,9 +181,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
  * Inputs: context-v1 source fields and stable retry key. Outputs: real Temporal execution IDs.
  * Effects: one POST. Choose for SMS Process instead of the legacy handler/retention route.
  */
-export function startHumanContextSource(body: import("@/lib/human-context").HumanContextSourceRequest, idempotencyKey: string) {
+export function startHumanContextSource(
+  body: import("@/lib/human-context").HumanContextSourceRequest,
+  idempotencyKey: string
+) {
   return apiFetch<import("@/lib/human-context").HumanContextProgress>("/api/context/sources", {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body),
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
   });
 }
 
@@ -196,7 +197,10 @@ export function startHumanContextSource(body: import("@/lib/human-context").Huma
  * Effects: one GET. Choose for Process tracking before a native preview handle exists.
  */
 export function getHumanContextSourceStatus(workflowID: string, signal?: AbortSignal) {
-  return apiFetch<import("@/lib/human-context").HumanContextProgress>(`/api/context/sources/workflows/${encodeURIComponent(workflowID)}`, { signal });
+  return apiFetch<import("@/lib/human-context").HumanContextProgress>(
+    `/api/context/sources/workflows/${encodeURIComponent(workflowID)}`,
+    { signal }
+  );
 }
 
 /** Read native source/stage metadata through the same-origin BFF relay.
@@ -204,7 +208,10 @@ export function getHumanContextSourceStatus(workflowID: string, signal?: AbortSi
  * Effects: one GET. Choose instead of legacy preview/handler status for human bundles.
  */
 export function getHumanContextPreview(handle: string, signal?: AbortSignal) {
-  return apiFetch<import("@/lib/human-context").HumanContextSnapshot>(`/api/context/previews/${encodeURIComponent(handle)}`, { signal });
+  return apiFetch<import("@/lib/human-context").HumanContextSnapshot>(
+    `/api/context/previews/${encodeURIComponent(handle)}`,
+    { signal }
+  );
 }
 
 /** Read one explicit page of native human records through the BFF relay.
@@ -213,16 +220,23 @@ export function getHumanContextPreview(handle: string, signal?: AbortSignal) {
  */
 export function getHumanContextContent(handle: string, offset = 0, limit = 25, signal?: AbortSignal) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
-  return apiFetch<import("@/lib/human-context").HumanContextPage>(`/api/context/previews/${encodeURIComponent(handle)}/content?${query}`, { signal });
+  return apiFetch<import("@/lib/human-context").HumanContextPage>(
+    `/api/context/previews/${encodeURIComponent(handle)}/content?${query}`,
+    { signal }
+  );
 }
 
 /** Start one source-pinned, read-only Temporal tool action via the Workbench BFF.
  * Input: reviewed locator/digest, catalog tool/options and stable click key.
  * Output: actual workflow/run IDs. Effect: schedules one governed Activity.
  */
-export async function startSourcePinnedToolAction(body: { tool_id: string; source_ref: string; source_sha256: string; args: Record<string, unknown> }, idempotencyKey: string): Promise<{ workflow_id: string; run_id: string }> {
+export async function startSourcePinnedToolAction(
+  body: { tool_id: string; source_ref: string; source_sha256: string; args: Record<string, unknown> },
+  idempotencyKey: string
+): Promise<{ workflow_id: string; run_id: string }> {
   return apiFetch("/api/atomic-tool-actions", {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(body),
   });
 }
@@ -231,7 +245,21 @@ export async function startSourcePinnedToolAction(body: { tool_id: string; sourc
  * Input: a workflow ID returned by start. Output: bounded progress metadata.
  * Effect: read only; choose this over polling an unimplemented monitor route.
  */
-export async function getSourcePinnedToolStatus(workflowID: string): Promise<{ workflow_id: string; outcome: string; error?: string; result?: { tool_id: string; operation_id: string; audit_chain_head: string; result_ref: string; result_size: number; source_sha256: string } }> {
+export async function getSourcePinnedToolStatus(
+  workflowID: string
+): Promise<{
+  workflow_id: string;
+  outcome: string;
+  error?: string;
+  result?: {
+    tool_id: string;
+    operation_id: string;
+    audit_chain_head: string;
+    result_ref: string;
+    result_size: number;
+    source_sha256: string;
+  };
+}> {
   return apiFetch(`/api/atomic-tool-actions/${encodeURIComponent(workflowID)}`);
 }
 
@@ -240,15 +268,19 @@ export async function getSourcePinnedToolStatus(workflowID: string): Promise<{ w
  * Output: real Temporal IDs. Effect: Go start only, never browser-side extraction.
  * Choose for supported AI exports, not generic JSON or SMS processing.
  */
-export function startAIContextSource(body: {
-  source_ref: string;
-  provider_version_id: string;
-  package_ref?: string;
-  source_kind: "ai_chat";
-  declared_format: "chatgpt" | "claude" | "chat_gemini_md";
-}, idempotencyKey: string): Promise<{ workflow_id: string; run_id: string }> {
+export function startAIContextSource(
+  body: {
+    source_ref: string;
+    provider_version_id: string;
+    package_ref?: string;
+    source_kind: "ai_chat";
+    declared_format: "chatgpt" | "claude" | "chat_gemini_md";
+  },
+  idempotencyKey: string
+): Promise<{ workflow_id: string; run_id: string }> {
   return apiFetch("/api/context/sources", {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(body),
   });
 }
@@ -332,11 +364,7 @@ export async function runAutomaticRepairAssessment(path: string, format?: string
   });
 }
 
-export async function executeRepairTool(
-  toolId: string,
-  payload: Record<string, unknown>,
-  approved = false,
-) {
+export async function executeRepairTool(toolId: string, payload: Record<string, unknown>, approved = false) {
   return apiFetch<Record<string, unknown>>("/api/repairs/execute", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -514,17 +542,14 @@ export async function getSchemas() {
   return apiFetch<SchemasResponse>("/api/schemas");
 }
 
-export async function approveThirdPartyConversation(
-  conversationId: string,
-  review: ThirdPartyApprovalRequest,
-) {
+export async function approveThirdPartyConversation(conversationId: string, review: ThirdPartyApprovalRequest) {
   return apiFetch<ThirdPartyApprovalResponse>(
     `/api/third-party-conversations/${encodeURIComponent(conversationId)}/approve`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(review),
-    },
+    }
   );
 }
 
@@ -545,7 +570,7 @@ export async function createGovernedEntity(payload: { display_name: string; enti
 export async function getTableDetail(schema: PgSchemaName, table: string, limit = 5) {
   const qs = new URLSearchParams({ limit: String(limit) });
   return apiFetch<TableDetail>(
-    `/api/schemas/postgresql/${encodeURIComponent(schema)}/${encodeURIComponent(table)}?${qs.toString()}`,
+    `/api/schemas/postgresql/${encodeURIComponent(schema)}/${encodeURIComponent(table)}?${qs.toString()}`
   );
 }
 
@@ -653,9 +678,7 @@ export async function listKnowledgeContents(params: ListKnowledgeContentsParams)
 
 export async function getKnowledgeContent(artifactId: string, caseId: string) {
   const qs = new URLSearchParams({ case_id: caseId });
-  return apiFetch<KnowledgeItemDetail>(
-    `/api/knowledge/contents/${encodeURIComponent(artifactId)}?${qs.toString()}`,
-  );
+  return apiFetch<KnowledgeItemDetail>(`/api/knowledge/contents/${encodeURIComponent(artifactId)}?${qs.toString()}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -668,12 +691,15 @@ export async function listMatters(limit = 50, offset = 0, mode?: MatterMode) {
   return apiFetch<MatterListResponse>(`/api/matters?${qs.toString()}`);
 }
 
-export async function createMatter(payload: {
-  title: string;
-  description?: string;
-  partition_key?: string;
-  created_by?: "owner";
-}, mode: MatterMode) {
+export async function createMatter(
+  payload: {
+    title: string;
+    description?: string;
+    partition_key?: string;
+    created_by?: "owner";
+  },
+  mode: MatterMode
+) {
   const query = new URLSearchParams({ mode });
   return apiFetch<Matter>(`/api/matters?${query.toString()}`, {
     method: "POST",
@@ -711,7 +737,7 @@ export async function getCaseManagementCapabilities() {
 export function uploadProfferSource(
   file: File,
   mode: MatterMode,
-  onProgress?: (percent: number) => void,
+  onProgress?: (percent: number) => void
 ): Promise<ProfferUploadResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -726,9 +752,12 @@ export function uploadProfferSource(
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           const result: ProfferUploadResponse = JSON.parse(xhr.responseText);
-          if (result.matter_mode !== mode || !/^[a-f0-9]{64}$/.test(result.sha256)
-              || result.acquisition_ref !== `upload://${result.sha256}`
-              || result.byte_length !== file.size) {
+          if (
+            result.matter_mode !== mode ||
+            !/^[a-f0-9]{64}$/.test(result.sha256) ||
+            result.acquisition_ref !== `upload://${result.sha256}` ||
+            result.byte_length !== file.size
+          ) {
             reject(new ApiError("Upload receipt did not confirm the exact bytes and selected operating policy", 502));
             return;
           }
@@ -746,12 +775,8 @@ export function uploadProfferSource(
       }
     });
 
-    xhr.addEventListener("error", () =>
-      reject(new ApiError("Network error — check your connection", 0)),
-    );
-    xhr.addEventListener("abort", () =>
-      reject(new ApiError("Upload aborted", 0)),
-    );
+    xhr.addEventListener("error", () => reject(new ApiError("Network error — check your connection", 0)));
+    xhr.addEventListener("abort", () => reject(new ApiError("Upload aborted", 0)));
 
     xhr.open("POST", `${API_BASE}/api/proffer/upload?mode=${encodeURIComponent(mode)}`);
     xhr.withCredentials = true;
@@ -761,9 +786,12 @@ export function uploadProfferSource(
 }
 
 export function acquireStagedProfferSource(stagedId: string, mode: MatterMode) {
-  return apiFetch<ProfferUploadResponse>(`/api/proffer/staged/${encodeURIComponent(stagedId)}/acquisition?mode=${mode}`, {
-    method: "POST",
-  }).then((result) => {
+  return apiFetch<ProfferUploadResponse>(
+    `/api/proffer/staged/${encodeURIComponent(stagedId)}/acquisition?mode=${mode}`,
+    {
+      method: "POST",
+    }
+  ).then((result) => {
     if (result.matter_mode !== mode) throw new ApiError("Staged acquisition did not confirm DEV/LIVE mode", 502);
     return result;
   });
@@ -789,23 +817,39 @@ export function listProfferSources(params: {
   if (params.filter) query.set("filter", params.filter);
   if (params.pageSize) query.set("page_size", String(params.pageSize));
   const suffix = query.size ? `?${query.toString()}` : "";
-  return apiFetch<ProfferSourceBrowserResponse>(`/api/proffer/sources${suffix}`, { signal: params.signal }).then((response) => {
-    if (response.matter_mode !== params.mode) throw new ApiError("The source browser did not confirm the active DEV/LIVE mode", 502);
-    if (params.rootId && response.active_root_id !== params.rootId) throw new ApiError("The source browser returned a different source location", 502);
-    if ((params.filter?.trim() ?? "") && (response.filter !== params.filter?.trim() || !response.filter_applied || response.filter_scope !== "root")) {
-      throw new ApiError("The source browser did not confirm a complete backing-source search", 502);
+  return apiFetch<ProfferSourceBrowserResponse>(`/api/proffer/sources${suffix}`, { signal: params.signal }).then(
+    (response) => {
+      if (response.matter_mode !== params.mode)
+        throw new ApiError("The source browser did not confirm the active DEV/LIVE mode", 502);
+      if (params.rootId && response.active_root_id !== params.rootId)
+        throw new ApiError("The source browser returned a different source location", 502);
+      if (
+        (params.filter?.trim() ?? "") &&
+        (response.filter !== params.filter?.trim() || !response.filter_applied || response.filter_scope !== "root")
+      ) {
+        throw new ApiError("The source browser did not confirm a complete backing-source search", 502);
+      }
+      return response;
     }
-    return response;
-  });
+  );
 }
 
 /** Describe one selected file without downloading or hashing its body.
  * Inputs: listed source, root ID and mode label. Output: ETag-pinned reader URL.
  * Effect: metadata GET; use for selection, leaving processing to its own action.
  */
-export function previewProfferSource(source: ProfferSourceObject, mode: MatterMode, rootId: string, signal?: AbortSignal, expectedVersion?: string | null) {
+export function previewProfferSource(
+  source: ProfferSourceObject,
+  mode: MatterMode,
+  rootId: string,
+  signal?: AbortSignal,
+  expectedVersion?: string | null
+) {
   const query = new URLSearchParams({
-    mode, root_id: rootId, key: source.key, source_ref: source.source_ref,
+    mode,
+    root_id: rootId,
+    key: source.key,
+    source_ref: source.source_ref,
     expected_byte_length: String(source.byte_length),
   });
   if (source.etag) query.set("expected_etag", source.etag);
@@ -813,8 +857,10 @@ export function previewProfferSource(source: ProfferSourceObject, mode: MatterMo
   return apiFetch<ProfferSourcePreview>(`/api/proffer/source-inspection?${query.toString()}`, {
     signal,
   }).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The source inspection did not confirm the active DEV/LIVE mode", 502);
-    if (response.active_root_id !== rootId || response.source_ref !== source.source_ref) throw new ApiError("The source inspection did not confirm the selected source location", 502);
+    if (response.matter_mode !== mode)
+      throw new ApiError("The source inspection did not confirm the active DEV/LIVE mode", 502);
+    if (response.active_root_id !== rootId || response.source_ref !== source.source_ref)
+      throw new ApiError("The source inspection did not confirm the selected source location", 502);
     return response;
   });
 }
@@ -829,19 +875,29 @@ export async function getProfferSourceText(inspection: ProfferSourcePreview, sig
   if (inspection.byte_length === 0) return { text: "", truncated: false };
   const end = Math.min(inspection.byte_length, limit) - 1;
   const response = await fetch(`${API_BASE}${inspection.preview_url}`, {
-    signal, headers: { Range: `bytes=0-${end}` },
+    signal,
+    headers: { Range: `bytes=0-${end}` },
   });
-  if (response.status !== 206 || response.headers.get("ETag") !== inspection.etag
-      || (inspection.provider_version_id && response.headers.get("X-Source-Version-Id") !== inspection.provider_version_id)
-      || response.headers.get("Content-Range") !== `bytes 0-${end}/${inspection.byte_length}`
-      || response.headers.get("Content-Length") !== String(end + 1)) {
+  if (
+    response.status !== 206 ||
+    response.headers.get("ETag") !== inspection.etag ||
+    (inspection.provider_version_id &&
+      response.headers.get("X-Source-Version-Id") !== inspection.provider_version_id) ||
+    response.headers.get("Content-Range") !== `bytes 0-${end}/${inspection.byte_length}` ||
+    response.headers.get("Content-Length") !== String(end + 1)
+  ) {
     await response.body?.cancel();
     throw new ApiError("The source reader did not confirm the selected byte range and ETag", response.status);
   }
   return { text: await response.text(), truncated: inspection.byte_length > limit };
 }
 
-export function inspectProfferSource(source: ProfferSourceObject, mode: MatterMode, rootId: string, signal?: AbortSignal) {
+export function inspectProfferSource(
+  source: ProfferSourceObject,
+  mode: MatterMode,
+  rootId: string,
+  signal?: AbortSignal
+) {
   const query = new URLSearchParams({ mode, root_id: rootId });
   return apiFetch<ProfferSourceInspection>(`/api/proffer/source-inspection?${query.toString()}`, {
     method: "POST",
@@ -855,8 +911,10 @@ export function inspectProfferSource(source: ProfferSourceObject, mode: MatterMo
       expected_etag: source.etag ?? null,
     }),
   }).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The source inspection did not confirm the active DEV/LIVE mode", 502);
-    if (response.active_root_id !== rootId || response.source_ref !== source.source_ref) throw new ApiError("The source inspection did not confirm the selected R2 source location", 502);
+    if (response.matter_mode !== mode)
+      throw new ApiError("The source inspection did not confirm the active DEV/LIVE mode", 502);
+    if (response.active_root_id !== rootId || response.source_ref !== source.source_ref)
+      throw new ApiError("The source inspection did not confirm the selected R2 source location", 502);
     return response;
   });
 }
@@ -865,16 +923,34 @@ export function inspectProfferSource(source: ProfferSourceObject, mode: MatterMo
  * Inputs: listed source and root ID. Output: source/version/size/ETag metadata.
  * Effect: one B2 HEAD through the BFF, no body read; use before AI context start.
  */
-export function getProfferSourceVersion(source: Pick<ProfferSourceObject, "source_ref" | "key" | "etag" | "byte_length">, rootId: string, signal?: AbortSignal, expectedVersion?: string | null) {
-  return apiFetch<{ source_ref: string; provider_version_id: string; byte_length: number; etag: string }>("/api/proffer/source-version", {
-    method: "POST", signal, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      key: source.key, source_ref: source.source_ref, root_id: rootId,
-      expected_byte_length: source.byte_length, expected_etag: source.etag ?? null,
-      expected_provider_version_id: expectedVersion ?? null,
-    }),
-  }).then((response) => {
-    if (response.source_ref !== source.source_ref || response.byte_length !== source.byte_length || !response.provider_version_id || (expectedVersion && response.provider_version_id !== expectedVersion)) {
+export function getProfferSourceVersion(
+  source: Pick<ProfferSourceObject, "source_ref" | "key" | "etag" | "byte_length">,
+  rootId: string,
+  signal?: AbortSignal,
+  expectedVersion?: string | null
+) {
+  return apiFetch<{ source_ref: string; provider_version_id: string; byte_length: number; etag: string }>(
+    "/api/proffer/source-version",
+    {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        key: source.key,
+        source_ref: source.source_ref,
+        root_id: rootId,
+        expected_byte_length: source.byte_length,
+        expected_etag: source.etag ?? null,
+        expected_provider_version_id: expectedVersion ?? null,
+      }),
+    }
+  ).then((response) => {
+    if (
+      response.source_ref !== source.source_ref ||
+      response.byte_length !== source.byte_length ||
+      !response.provider_version_id ||
+      (expectedVersion && response.provider_version_id !== expectedVersion)
+    ) {
       throw new ApiError("The source version did not confirm the selected B2 object", 502);
     }
     return response;
@@ -898,7 +974,8 @@ export function createProfferSourceContext(payload: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   }).then((response) => {
-    if (response.matter_mode !== payload.matter_mode) throw new ApiError("The source-context receipt did not confirm the active DEV/LIVE mode", 502);
+    if (response.matter_mode !== payload.matter_mode)
+      throw new ApiError("The source-context receipt did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
 }
@@ -911,7 +988,7 @@ export function getProfferRunSourceContext(previewHandle: string, mode: MatterMo
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferRunSourceContext>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/source-context?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
     if (response.preview_handle !== previewHandle || response.matter_mode !== mode) {
       throw new ApiError("The run source context crossed its preview or DEV/LIVE boundary", 502);
@@ -927,7 +1004,8 @@ export function startProffer(payload: ProfferStartRequest) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   }).then((response) => {
-    if (response.matter_mode !== payload.matter_mode) throw new ApiError("The started preview did not confirm the active DEV/LIVE mode", 502);
+    if (response.matter_mode !== payload.matter_mode)
+      throw new ApiError("The started preview did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
 }
@@ -935,7 +1013,7 @@ export function startProffer(payload: ProfferStartRequest) {
 export function decideProfferHandler(
   previewHandle: string,
   mode: MatterMode,
-  payload: ProfferHandlerSelectionDecisionRequest,
+  payload: ProfferHandlerSelectionDecisionRequest
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferHandlerSelectionDecisionResponse>(
@@ -944,7 +1022,7 @@ export function decideProfferHandler(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   ).then((response) => {
     if (response.matter_mode !== mode || response.preview_handle !== previewHandle) {
       throw new ApiError("The handler-selection decision did not confirm this mode and preview", 502);
@@ -953,11 +1031,14 @@ export function decideProfferHandler(
   });
 }
 
-export function listProfferOperations(params: {
-  status?: ProfferOperationLifecycle;
-  cursor?: string;
-  limit?: number;
-} = {}, signal?: AbortSignal) {
+export function listProfferOperations(
+  params: {
+    status?: ProfferOperationLifecycle;
+    cursor?: string;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal
+) {
   const query = new URLSearchParams();
   if (params.status) query.set("status", params.status);
   if (params.cursor) query.set("cursor", params.cursor);
@@ -967,15 +1048,15 @@ export function listProfferOperations(params: {
 }
 
 export function getProfferOperation(previewHandle: string, signal?: AbortSignal) {
-  return apiFetch<ProfferOperationDetail>(
-    `/api/proffer/operations/${encodeURIComponent(previewHandle)}`,
-    { signal },
-  );
+  return apiFetch<ProfferOperationDetail>(`/api/proffer/operations/${encodeURIComponent(previewHandle)}`, { signal });
 }
 
 export function getProfferPreview(previewHandle: string, mode: MatterMode, signal?: AbortSignal) {
   const query = new URLSearchParams({ mode });
-  return apiFetch<ProfferPreviewResponse>(`/api/proffer/previews/${encodeURIComponent(previewHandle)}?${query.toString()}`, { signal }).then((response) => {
+  return apiFetch<ProfferPreviewResponse>(
+    `/api/proffer/previews/${encodeURIComponent(previewHandle)}?${query.toString()}`,
+    { signal }
+  ).then((response) => {
     if (response.matter_mode !== mode) throw new ApiError("The preview did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
@@ -985,7 +1066,7 @@ export function getProfferOperatorSnapshot(previewHandle: string, mode: MatterMo
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferOperatorSnapshot>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/operator?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
     if (response.preview_handle !== previewHandle || response.matter_mode !== mode) {
       throw new ApiError("The operator snapshot crossed its preview or DEV/LIVE boundary", 502);
@@ -1002,25 +1083,26 @@ export function decideProfferRepair(previewHandle: string, mode: MatterMode, pay
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   ).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The repair decision did not confirm the active DEV/LIVE mode", 502);
+    if (response.matter_mode !== mode)
+      throw new ApiError("The repair decision did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
 }
 
-export function decideProffer(
-  previewHandle: string,
-  mode: MatterMode,
-  payload: { approved: boolean; reason: string },
-) {
+export function decideProffer(previewHandle: string, mode: MatterMode, payload: { approved: boolean; reason: string }) {
   const query = new URLSearchParams({ mode });
-  return apiFetch<ProfferDecisionResponse>(`/api/proffer/previews/${encodeURIComponent(previewHandle)}/decision?${query.toString()}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  }).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The decision response did not confirm the active DEV/LIVE mode", 502);
+  return apiFetch<ProfferDecisionResponse>(
+    `/api/proffer/previews/${encodeURIComponent(previewHandle)}/decision?${query.toString()}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  ).then((response) => {
+    if (response.matter_mode !== mode)
+      throw new ApiError("The decision response did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
 }
@@ -1034,7 +1116,7 @@ export function cancelProfferRun(previewHandle: string, mode: MatterMode, reason
   const query = new URLSearchParams({ mode });
   return apiFetch<{ preview_handle: string; status: "cancel_requested"; matter_mode: MatterMode }>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/cancel?${query.toString()}`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) },
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) }
   ).then((response) => {
     if (response.preview_handle !== previewHandle || response.matter_mode !== mode) {
       throw new ApiError("The cancel response crossed its preview or DEV/LIVE boundary", 502);
@@ -1063,7 +1145,7 @@ export function getProfferPreviewMessages(
   cursor?: string,
   limit = 100,
   signal?: AbortSignal,
-  filters?: ProfferPreviewMessageFilters,
+  filters?: ProfferPreviewMessageFilters
 ) {
   const query = new URLSearchParams({ limit: String(limit), mode });
   if (cursor) query.set("cursor", cursor);
@@ -1074,9 +1156,10 @@ export function getProfferPreviewMessages(
   if (filters?.to) query.set("to", filters.to);
   return apiFetch<ProfferPreviewMessagesResponse>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/messages?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The preview messages did not confirm the active DEV/LIVE mode", 502);
+    if (response.matter_mode !== mode)
+      throw new ApiError("The preview messages did not confirm the active DEV/LIVE mode", 502);
     return response;
   });
 }
@@ -1105,14 +1188,14 @@ export function getProfferPreviewContent(
   recordCursor?: string,
   chunkCursor?: string,
   limit = 100,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ) {
   const query = new URLSearchParams({ limit: String(limit), mode });
   if (recordCursor) query.set("record_cursor", recordCursor);
   if (chunkCursor) query.set("chunk_cursor", chunkCursor);
   return apiFetch<ProfferContentResponse>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/content?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
     if (response.preview_handle !== previewHandle || response.matter_mode !== mode) {
       throw new ApiError("The preview content crossed its preview or DEV/LIVE boundary", 502);
@@ -1124,13 +1207,15 @@ export function getProfferPreviewContent(
 export function listProfferProposalResources(
   mode: MatterMode,
   params: { status?: ProfferOperationLifecycle; cursor?: string; limit?: number } = {},
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ) {
   const query = new URLSearchParams({ mode });
   if (params.status) query.set("status", params.status);
   if (params.cursor) query.set("cursor", params.cursor);
   if (params.limit) query.set("limit", String(params.limit));
-  return apiFetch<ProfferProposalResourceCatalog>(`/api/proffer/proposal-resources?${query.toString()}`, { signal }).then((response) => {
+  return apiFetch<ProfferProposalResourceCatalog>(`/api/proffer/proposal-resources?${query.toString()}`, {
+    signal,
+  }).then((response) => {
     if (response.scope !== "context_review_resources" || response.matter_mode !== mode) {
       throw new ApiError("The Review catalog crossed its Context scope or DEV/LIVE boundary", 502);
     }
@@ -1138,15 +1223,11 @@ export function listProfferProposalResources(
   });
 }
 
-export function listProfferPotentialPromotionFlags(
-  previewHandle: string,
-  mode: MatterMode,
-  signal?: AbortSignal,
-) {
+export function listProfferPotentialPromotionFlags(previewHandle: string, mode: MatterMode, signal?: AbortSignal) {
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferPotentialPromotionFlagList>(
     `/api/proffer/previews/${encodeURIComponent(previewHandle)}/potential-promotion-flags?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
     if (response.flags.some((flag) => flag.preview_handle !== previewHandle || flag.matter_mode !== mode)) {
       throw new ApiError("A potential-promotion flag crossed its preview or DEV/LIVE boundary", 502);
@@ -1158,7 +1239,7 @@ export function listProfferPotentialPromotionFlags(
 export function createProfferPotentialPromotionFlag(
   previewHandle: string,
   mode: MatterMode,
-  payload: ProfferPotentialPromotionFlagRequest,
+  payload: ProfferPotentialPromotionFlagRequest
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferPotentialPromotionFlag>(
@@ -1167,7 +1248,7 @@ export function createProfferPotentialPromotionFlag(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   ).then((response) => {
     if (response.preview_handle !== previewHandle || response.matter_mode !== mode) {
       throw new ApiError("The potential-promotion flag crossed its preview or DEV/LIVE boundary", 502);
@@ -1180,7 +1261,7 @@ export function createProfferPreviewEventSource(previewHandle: string, mode: Mat
   const query = new URLSearchParams({ mode });
   return new EventSource(
     `${API_BASE}/api/proffer/previews/${encodeURIComponent(previewHandle)}/events?${query.toString()}`,
-    { withCredentials: true },
+    { withCredentials: true }
   );
 }
 
@@ -1198,7 +1279,7 @@ export async function createCourtCase(
     is_primary?: boolean;
     created_by?: "owner";
   },
-  mode: MatterMode,
+  mode: MatterMode
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<CourtCase>(`/api/matters/${encodeURIComponent(matterId)}/court-cases?${query.toString()}`, {
@@ -1216,7 +1297,7 @@ export async function resolveKnowledgeSource(matterId: string, source: Knowledge
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(source),
-    },
+    }
   );
 }
 
@@ -1231,7 +1312,7 @@ export async function createEvidenceItem(
     evidence_type?: string;
     created_by?: "owner";
   },
-  mode: MatterMode,
+  mode: MatterMode
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<EvidencePromotionResult>(
@@ -1240,42 +1321,42 @@ export async function createEvidenceItem(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   );
 }
 
 export async function listEvidenceItems(matterId: string, mode: MatterMode, limit = 50, offset = 0) {
   const qs = new URLSearchParams({ limit: String(limit), offset: String(offset), mode });
   return apiFetch<EvidenceItemListResponse>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items?${qs.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items?${qs.toString()}`
   );
 }
 
 export async function getEvidenceDetail(matterId: string, evidenceItemId: string, mode: MatterMode) {
   const query = new URLSearchParams({ mode });
   return apiFetch<EvidenceDetail>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}?${query.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}?${query.toString()}`
   );
 }
 
 export async function getEvidenceSourceContent(matterId: string, evidenceItemId: string, mode: MatterMode) {
   const query = new URLSearchParams({ mode });
   return apiFetch<EvidenceSourceContent>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/source-content?${query.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/source-content?${query.toString()}`
   );
 }
 
 export async function getEvidenceConversationContext(matterId: string, evidenceItemId: string, mode: MatterMode) {
   const query = new URLSearchParams({ before: "25", after: "25", mode });
   return apiFetch<EvidenceConversationContext>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/conversation-context?${query.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/conversation-context?${query.toString()}`
   );
 }
 
 export async function getCourtReadiness(matterId: string, evidenceItemId: string, mode: MatterMode) {
   const query = new URLSearchParams({ mode });
   return apiFetch<CourtReadiness>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/court-readiness?${query.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/court-readiness?${query.toString()}`
   );
 }
 
@@ -1287,7 +1368,7 @@ export async function reviewEvidenceItem(
     rationale: string;
     reviewer?: "owner";
   },
-  mode: MatterMode,
+  mode: MatterMode
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<EvidenceReviewResult>(
@@ -1296,14 +1377,14 @@ export async function reviewEvidenceItem(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    },
+    }
   );
 }
 
 export async function listEvidenceReviews(matterId: string, evidenceItemId: string, mode: MatterMode) {
   const query = new URLSearchParams({ mode });
   return apiFetch<EvidenceReviewListResponse>(
-    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/reviews?${query.toString()}`,
+    `/api/matters/${encodeURIComponent(matterId)}/evidence-items/${encodeURIComponent(evidenceItemId)}/reviews?${query.toString()}`
   );
 }
 
@@ -1359,7 +1440,13 @@ export function listDiscoveryTree(parent = "", cursor?: string, signal?: AbortSi
   if (cursor) query.set("cursor", cursor);
   return apiFetch<import("./discovery-types").DiscoveryPage>(`/api/intake/discovery/tree?${query}`, { signal });
 }
-export function searchDiscovery(q: string, parent = "", mode = "filename_substring", cursor?: string, signal?: AbortSignal) {
+export function searchDiscovery(
+  q: string,
+  parent = "",
+  mode = "filename_substring",
+  cursor?: string,
+  signal?: AbortSignal
+) {
   const query = new URLSearchParams({ q, parent, mode, limit: "100" });
   if (cursor) query.set("cursor", cursor);
   return apiFetch<import("./discovery-types").DiscoveryPage>(`/api/intake/discovery/search?${query}`, { signal });
@@ -1380,7 +1467,10 @@ export function getDiscoveryUnit(unitId: number, signal?: AbortSignal) {
 export function getDiscoveryUnitMembers(unitId: number, signal?: AbortSignal, cursor?: string) {
   const query = new URLSearchParams({ limit: "100" });
   if (cursor) query.set("cursor", cursor);
-  return apiFetch<import("./discovery-types").DiscoveryUnitMembers>(`/api/intake/discovery/units/${unitId}/members?${query}`, { signal });
+  return apiFetch<import("./discovery-types").DiscoveryUnitMembers>(
+    `/api/intake/discovery/units/${unitId}/members?${query}`,
+    { signal }
+  );
 }
 
 // Byline: Claude Code · Opus 5 · 2026-09-22. Sources screen: folder batches,
@@ -1408,7 +1498,9 @@ export function startProfferBatch(payload: ProfferBatchStartRequest) {
 /** Per-item status and counts for one running batch. */
 export function getProfferBatch(batchId: string, mode: MatterMode, signal?: AbortSignal) {
   const query = new URLSearchParams({ mode });
-  return apiFetch<ProfferBatchStatus>(`/api/proffer/batches/${encodeURIComponent(batchId)}?${query.toString()}`, { signal }).then((response) => {
+  return apiFetch<ProfferBatchStatus>(`/api/proffer/batches/${encodeURIComponent(batchId)}?${query.toString()}`, {
+    signal,
+  }).then((response) => {
     if (response.matter_mode !== mode || response.batch_id !== batchId) {
       throw new ApiError("The batch status did not confirm this batch and Dev/Live mode", 502);
     }
@@ -1426,7 +1518,7 @@ export function getProfferBatch(batchId: string, mode: MatterMode, signal?: Abor
 export class RepairRunRefusedError extends ApiError {
   constructor(
     message: string,
-    public readonly checks: ProfferRepairCheck[],
+    public readonly checks: ProfferRepairCheck[]
   ) {
     super(message, 422);
     this.name = "RepairRunRefusedError";
@@ -1436,17 +1528,20 @@ export class RepairRunRefusedError extends ApiError {
 /** Every repair-capable Activity, for the step picker. */
 export function listProfferRepairTools(mode: MatterMode, signal?: AbortSignal) {
   const query = new URLSearchParams({ mode });
-  return apiFetch<ProfferRepairToolsResponse>(`/api/proffer/repair/tools?${query.toString()}`, { signal }).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The repair tool list did not confirm the active Dev/Live mode", 502);
-    return response;
-  });
+  return apiFetch<ProfferRepairToolsResponse>(`/api/proffer/repair/tools?${query.toString()}`, { signal }).then(
+    (response) => {
+      if (response.matter_mode !== mode)
+        throw new ApiError("The repair tool list did not confirm the active Dev/Live mode", 502);
+      return response;
+    }
+  );
 }
 
 /** The engine's candidate plans for one Review run's source (its own repair report decides). */
 export function proposeProfferRepairs(
   mode: MatterMode,
   body: { source_ref: string; preview_handle: string },
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ) {
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferRepairProposeResponse>(`/api/proffer/repair/propose?${query.toString()}`, {
@@ -1455,7 +1550,8 @@ export function proposeProfferRepairs(
     body: JSON.stringify(body),
     signal,
   }).then((response) => {
-    if (response.matter_mode !== mode) throw new ApiError("The repair proposals did not confirm the active Dev/Live mode", 502);
+    if (response.matter_mode !== mode)
+      throw new ApiError("The repair proposals did not confirm the active Dev/Live mode", 502);
     return response;
   });
 }
@@ -1469,7 +1565,8 @@ export function validateProfferRepairPlan(plan: ProfferRepairPlan, signal?: Abor
     body: JSON.stringify(plan),
     signal,
   }).then((response) => {
-    if (response.matter_mode !== plan.matter_mode) throw new ApiError("The plan validation did not confirm the active Dev/Live mode", 502);
+    if (response.matter_mode !== plan.matter_mode)
+      throw new ApiError("The plan validation did not confirm the active Dev/Live mode", 502);
     return response;
   });
 }
@@ -1483,17 +1580,20 @@ export function runProfferRepairPlan(plan: ProfferRepairPlan) {
     body: JSON.stringify(plan),
   }).then(
     (response) => {
-      if (response.matter_mode !== plan.matter_mode) throw new ApiError("The repair run did not confirm the active Dev/Live mode", 502);
+      if (response.matter_mode !== plan.matter_mode)
+        throw new ApiError("The repair run did not confirm the active Dev/Live mode", 502);
       return response;
     },
     (error: unknown) => {
       const body = error instanceof ApiError ? error.body : undefined;
-      const checks = body && typeof body === "object" && Array.isArray((body as { checks?: unknown }).checks)
-        ? (body as { checks: ProfferRepairCheck[] }).checks
-        : null;
-      if (error instanceof ApiError && error.status === 422 && checks) throw new RepairRunRefusedError(error.message, checks);
+      const checks =
+        body && typeof body === "object" && Array.isArray((body as { checks?: unknown }).checks)
+          ? (body as { checks: ProfferRepairCheck[] }).checks
+          : null;
+      if (error instanceof ApiError && error.status === 422 && checks)
+        throw new RepairRunRefusedError(error.message, checks);
       throw error;
-    },
+    }
   );
 }
 
@@ -1502,7 +1602,7 @@ export function getProfferRepairRun(workflowId: string, mode: MatterMode, signal
   const query = new URLSearchParams({ mode });
   return apiFetch<ProfferRepairRunStatus>(
     `/api/proffer/repair/runs/${encodeURIComponent(workflowId)}?${query.toString()}`,
-    { signal },
+    { signal }
   ).then((response) => {
     if (response.workflow_id !== workflowId || response.matter_mode !== mode) {
       throw new ApiError("The repair run status crossed its run or Dev/Live boundary", 502);
@@ -1533,14 +1633,18 @@ export async function getDecodedExists(sourceRefs: string[], signal?: AbortSigna
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source_refs: batch }),
         signal,
-      }),
-    ),
+      })
+    )
   );
   return { items: pages.flatMap((page) => page.items) };
 }
 
 /** Catalog units for the listed rows: folders that are units, keys that are members. */
-export async function lookupCatalogUnits(roots: string[], keys: string[], signal?: AbortSignal): Promise<CatalogUnitLookup> {
+export async function lookupCatalogUnits(
+  roots: string[],
+  keys: string[],
+  signal?: AbortSignal
+): Promise<CatalogUnitLookup> {
   const rootBatches = chunks(roots, UNIT_LOOKUP_MAX_ROOTS);
   const keyBatches = chunks(keys, UNIT_LOOKUP_MAX_KEYS);
   const requests = Array.from({ length: Math.max(rootBatches.length, keyBatches.length, 1) }, (_, index) => ({
@@ -1554,8 +1658,8 @@ export async function lookupCatalogUnits(roots: string[], keys: string[], signal
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal,
-      }),
-    ),
+      })
+    )
   );
   const units = new Map(pages.flatMap((page) => page.units).map((unit) => [unit.unit_id, unit]));
   return {
@@ -1610,7 +1714,7 @@ export function getDiscoveryNeighbors(table: string, key: string, signal?: Abort
   const query = new URLSearchParams({ limit: "50" });
   return apiFetch<{ [key: string]: unknown }>(
     `/api/intake/discovery/neighbors/${encodeURIComponent(table)}/${encodeURIComponent(key)}?${query.toString()}`,
-    { signal },
+    { signal }
   );
 }
 

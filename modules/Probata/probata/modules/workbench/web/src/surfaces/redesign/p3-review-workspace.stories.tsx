@@ -29,12 +29,20 @@ const data: P3ReviewData = {
   },
 };
 
-const meta = { title: "Workbench redesign/P3 review", component: P3ReviewWorkspace } satisfies Meta<typeof P3ReviewWorkspace>;
+const meta = { title: "Workbench redesign/P3 review", component: P3ReviewWorkspace } satisfies Meta<
+  typeof P3ReviewWorkspace
+>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Disconnected: Story = {};
 export const Example: Story = { args: { data } };
-export const Failure: Story = { args: {
-  data: { queue: { items: [] }, candidates: {}, error: { error: "queue_unavailable", detail: "The review queue is unavailable." } },
-} };
+export const Failure: Story = {
+  args: {
+    data: {
+      queue: { items: [] },
+      candidates: {},
+      error: { error: "queue_unavailable", detail: "The review queue is unavailable." },
+    },
+  },
+};

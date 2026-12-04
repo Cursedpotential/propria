@@ -44,20 +44,28 @@ function PlatformPalette() {
         <p className="platform-kicker mb-2">Shared visual contract</p>
         <h1 className="text-2xl font-semibold tracking-tight">Platform palette</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-pw-text-muted">
-          Graphite shell, warm-paper workspace, and one restrained indigo interaction accent.
-          Status colors carry meaning and are not decorative accents.
+          Graphite shell, warm-paper workspace, and one restrained indigo interaction accent. Status colors carry
+          meaning and are not decorative accents.
         </p>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           {paletteGroups.map((group) => (
-            <section key={group.label} className="platform-panel p-5" aria-labelledby={`${group.label.replaceAll(" ", "-")}-palette`}>
+            <section
+              key={group.label}
+              className="platform-panel p-5"
+              aria-labelledby={`${group.label.replaceAll(" ", "-")}-palette`}
+            >
               <h2 id={`${group.label.replaceAll(" ", "-")}-palette`} className="platform-rule-title mb-4">
                 {group.label}
               </h2>
               <ul className="space-y-3">
                 {group.colors.map(([name, value]) => (
                   <li key={name} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 text-xs">
-                    <span className="h-8 w-10 border border-pw-border-subtle" style={{ backgroundColor: value }} aria-hidden="true" />
+                    <span
+                      className="h-8 w-10 border border-pw-border-subtle"
+                      style={{ backgroundColor: value }}
+                      aria-hidden="true"
+                    />
                     <span className="font-medium">{name}</span>
                     <code className="text-pw-text-muted">{value.toUpperCase()}</code>
                   </li>

@@ -653,82 +653,63 @@
       "upstream": "components/Tree/TreeNode.jsx, ResourceTree.jsx",
       "gap": "Rows are divs with onClick: no tree/treeitem roles, no aria-level/setsize/posinset/expanded/checked/busy, no roving tabindex, no keyboard beyond Tab.",
       "patch": "role=tree with aria-multiselectable; treeitem rows with aria-level, aria-setsize, aria-posinset, aria-expanded, aria-checked (true/false/mixed), aria-busy and a name-plus-marks label; roving tabindex; Up/Down/Home/End/Left/Right, type-ahead, Space toggles the check, Shift+Space checks the range, Enter opens (WAI-ARIA APG tree).",
-      "files": [
-        "tree-node.tsx",
-        "resource-tree.tsx"
-      ]
+      "files": ["tree-node.tsx", "resource-tree.tsx"]
     },
     {
       "id": "tree-load-error",
       "upstream": "components/Tree/TreeNode.jsx#renderResources",
       "gap": "A failed load shows the raw server errorMessage in a Message with no named subject and no retry.",
       "patch": "Inline role=alert text \"Couldn't list <prefix>: <reason>\" with a Retry button.",
-      "files": [
-        "tree-node.tsx"
-      ]
+      "files": ["tree-node.tsx"]
     },
     {
       "id": "search-label",
       "upstream": "components/DatasetList/SearchDatasetsPopover.jsx",
       "gap": "Search box has no landmark and is labelled Search Datasets, which is wrong on this surface; results appear after a 1000 ms delay.",
       "patch": "role=search, accessible name and placeholder \"Search intake catalog\", 400 ms delay; / focuses it when focus is not in a text field.",
-      "files": [
-        "resource-tree.tsx"
-      ]
+      "files": ["resource-tree.tsx"]
     },
     {
       "id": "breadcrumb-landmark",
       "upstream": "components/BreadCrumbs.tsx",
       "gap": "Crumbs are in a plain div with no landmark and the current page is not marked.",
       "patch": "nav aria-label=Path and aria-current=page on the last crumb.",
-      "files": [
-        "bread-crumbs.tsx"
-      ]
+      "files": ["bread-crumbs.tsx"]
     },
     {
       "id": "collapsible-controls",
       "upstream": "pages/ExplorePage/components/Wiki/Collapsible/Collapsible.tsx",
       "gap": "aria-controls points at the title text, which is not an element id and can repeat.",
       "patch": "aria-controls uses a generated unique id on the body.",
-      "files": [
-        "wiki.tsx"
-      ]
+      "files": ["wiki.tsx"]
     },
     {
       "id": "listing-table",
       "upstream": "ui-common CatalogListingTable (leantable)",
       "gap": "Div-based table: no th scope, no aria-sort, row actions only by hover.",
       "patch": "Native table with th scope=col, aria-sort on the active column and a labelled checkbox per row; the copy button also shows on focus.",
-      "files": [
-        "catalog-listing.tsx"
-      ]
+      "files": ["catalog-listing.tsx"]
     },
     {
       "id": "tag-delete",
       "upstream": "pages/ExplorePage/components/TagsEditor/Tag.jsx",
       "gap": "The delete icon is a dremio-icon with an onClick and no role or name.",
       "patch": "role=button with aria-label Delete; keyboard removal stays in Labels (Backspace/Delete on a focused pill).",
-      "files": [
-        "tag-list.tsx"
-      ]
+      "files": ["tag-list.tsx"]
     },
     {
       "id": "theme-contrast",
       "upstream": "DataColumn.less, Tag.less, FinderNav.less",
       "gap": "Highlight and link colours use Dremio brand teal (--color--brand--300); control edges use a border that is 1.26:1 on the card.",
       "patch": "Highlights and links use the workspace primary #57b2ff; controls use --ctl #646f7c (3.52:1 on the card); a checked row has a 2 px left bar plus the checkbox.",
-      "files": [
-        "dremio.css"
-      ]
+      "files": ["dremio.css"]
     },
     {
       "id": "reduced-motion",
       "upstream": "all ported .less",
       "gap": "Transitions and animations ignore prefers-reduced-motion.",
       "patch": "All transitions and animations become 0 ms under prefers-reduced-motion.",
-      "files": [
-        "dremio.css"
-      ]
+      "files": ["dremio.css"]
     }
   ],
   "adapter": "adapter.ts maps /api/intake responses to the Dremio tree-node and catalog-entity shapes the ports expect."

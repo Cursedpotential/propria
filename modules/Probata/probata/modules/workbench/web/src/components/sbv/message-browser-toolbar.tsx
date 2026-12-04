@@ -76,17 +76,25 @@ export function MessageBrowserToolbar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftQuery]);
 
-  const matchLabel = totalMatches !== null && totalMessages !== null
-    ? `${totalMatches.toLocaleString()} of ${totalMessages.toLocaleString()}`
-    : totalMatches !== null
-      ? `${totalMatches.toLocaleString()} matches`
-      : `${loadedCount.toLocaleString()} loaded`;
+  const matchLabel =
+    totalMatches !== null && totalMessages !== null
+      ? `${totalMatches.toLocaleString()} of ${totalMessages.toLocaleString()}`
+      : totalMatches !== null
+        ? `${totalMatches.toLocaleString()} matches`
+        : `${loadedCount.toLocaleString()} loaded`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2" role="toolbar" aria-label="Message list controls">
+    <div
+      className="flex flex-wrap items-center gap-2 border-b px-3 py-2"
+      role="toolbar"
+      aria-label="Message list controls"
+    >
       <label className="relative min-w-52 flex-1">
         <span className="sr-only">Search messages</span>
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-pw-text-muted" aria-hidden="true" />
+        <Search
+          className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-pw-text-muted"
+          aria-hidden="true"
+        />
         <Input
           className="pl-9"
           value={draftQuery}
@@ -110,7 +118,11 @@ export function MessageBrowserToolbar({
 
       <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={onDateFromChange} onToChange={onDateToChange} />
 
-      <Badge variant="outline" className={cn("font-mono text-[11px]", hasMore && "border-dashed")} data-testid="message-browser-match-count">
+      <Badge
+        variant="outline"
+        className={cn("font-mono text-[11px]", hasMore && "border-dashed")}
+        data-testid="message-browser-match-count"
+      >
         {matchLabel}
         {hasMore ? " · more pages available" : " · thread complete"}
       </Badge>

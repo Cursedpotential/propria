@@ -46,28 +46,23 @@ export const STATE_LABELS: Record<StudioProposalState, string> = {
   rejected: "Rejected",
 };
 
-const text = (value: unknown): string =>
-  typeof value === "string" ? value : "";
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** Pending first, then failed (approvable again), approved, rejected; newest first within each. Does not mutate the input. */
-export function sortProposals(
-  proposals: readonly StudioProposal[],
-): StudioProposal[] {
+export function sortProposals(proposals: readonly StudioProposal[]): StudioProposal[] {
   return [...proposals].sort(
     (a, b) =>
       (STATE_ORDER[a.state] ?? 9) - (STATE_ORDER[b.state] ?? 9) ||
       text(b.proposed_at).localeCompare(text(a.proposed_at)) ||
-      a.proposal_id.localeCompare(b.proposal_id),
+      a.proposal_id.localeCompare(b.proposal_id)
   );
 }
 
 /** How many proposals still wait on Matt (pending or failed). */
 export function waitingCount(proposals: readonly StudioProposal[]): number {
-  return proposals.filter((p) => p.state === "pending" || p.state === "failed")
-    .length;
+  return proposals.filter((p) => p.state === "pending" || p.state === "failed").length;
 }
 
 /** One sentence saying what approving would do, from the proposal's own request. */
@@ -90,7 +85,8 @@ export function proposalSummary(proposal: StudioProposal): string {
       const blocks = list(request.blocks) as Array<Record<string, unknown>>;
       const head = blocks[0] ?? {};
       const packages = blocks.length - 1;
-      const where = head.mode === "create" ? `a new cell “${text(head.label) || "(no name)"}”` : `cell ${text(head.container_id)}`;
+      const where =
+        head.mode === "create" ? `a new cell “${text(head.label) || "(no name)"}”` : `cell ${text(head.container_id)}`;
       return packages
         ? `Adopt ${plural(packages, "package")} into ${where}. Files stay where they are.`
         : `Create ${where}. No files are adopted or moved.`;
@@ -129,8 +125,7 @@ export function decisionText(decision: unknown): string {
 /** One layout edit in words. */
 export function editText(edit: unknown): string {
   const e = (edit ?? {}) as Record<string, unknown>;
-  if (e.operation === "remove_package")
-    return `Remove package ${text(e.package_id)} from the cell`;
+  if (e.operation === "remove_package") return `Remove package ${text(e.package_id)} from the cell`;
   if (e.operation === "set_relative_path")
     return e.path === null || e.path === undefined
       ? `Clear the folder path of association ${text(e.association_id)}`
@@ -143,8 +138,7 @@ export function editText(edit: unknown): string {
 /** Who proposed it, by the identity prefix the Workbench sign-in assigns. */
 export function proposerLabel(subject: string): string {
   if (subject.startsWith("keycloak-sa:")) return "Agent (service account)";
-  if (subject.startsWith("authentik-sa:"))
-    return "Agent (Authentik service account)";
+  if (subject.startsWith("authentik-sa:")) return "Agent (Authentik service account)";
   if (subject.startsWith("tailscale-device:")) return "Tailnet device";
   if (subject.startsWith("keycloak:")) return "Owner sign-in";
   if (subject.startsWith("tailscale:")) return "Tailnet sign-in";
@@ -154,7 +148,7 @@ export function proposerLabel(subject: string): string {
 
 /** The best message count the detector recorded for a package, labelled for what it actually counts; null when none. */
 export function messageCount(
-  stats: Record<string, unknown> | null | undefined,
+  stats: Record<string, unknown> | null | undefined
 ): { label: string; value: number } | null {
   const s = stats ?? {};
   const pick: Array<[string, string]> = [
@@ -163,8 +157,7 @@ export function messageCount(
     ["mapping_nodes", "Message nodes"],
   ];
   for (const [key, label] of pick)
-    if (typeof s[key] === "number" && Number.isFinite(s[key]))
-      return { label, value: s[key] as number };
+    if (typeof s[key] === "number" && Number.isFinite(s[key])) return { label, value: s[key] as number };
   return null;
 }
 
@@ -176,8 +169,7 @@ export function proposalErrorText(error: unknown): string {
   const details = e.details ?? {};
   if (e.status === 403)
     return "Only Matt can approve or reject proposals. This sign-in is not Matt's, so nothing was changed.";
-  if (e.code === "proposal_decided")
-    return `Already decided: ${message}. Nothing was changed.`;
+  if (e.code === "proposal_decided") return `Already decided: ${message}. Nothing was changed.`;
   if (e.status === 404) return "This proposal no longer exists.";
   if (e.code === "create_step_failed") {
     const undone = list(details.rolled_back).map(String).join(", ");
@@ -186,20 +178,15 @@ export function proposalErrorText(error: unknown): string {
   if (e.status === 409)
     return `Approval was refused because something changed since it was proposed: ${message}. The proposal is marked failed; you can approve it again or reject it.`;
   if (e.status === 422) return `The proposal's request is invalid: ${message}.`;
-  return e.status
-    ? `Cell Studio returned ${e.status}: ${message}`
-    : message;
+  return e.status ? `Cell Studio returned ${e.status}: ${message}` : message;
 }
 
 /** What an approval produced, in words: the created cell, the committed revision, the receipt. */
-export function approvalResultText(
-  result: Record<string, unknown> | null | undefined,
-): string {
+export function approvalResultText(result: Record<string, unknown> | null | undefined): string {
   const r = result ?? {};
   const parts = [];
   if (text(r.container_id)) parts.push(`cell ${text(r.container_id)}`);
-  if (typeof r.membership_revision === "number")
-    parts.push(`membership revision ${r.membership_revision}`);
+  if (typeof r.membership_revision === "number") parts.push(`membership revision ${r.membership_revision}`);
   if (text(r.receipt_id)) parts.push(`receipt ${text(r.receipt_id)}`);
   return parts.length ? parts.join(", ") : "no result recorded";
 }
@@ -227,20 +214,26 @@ export const PROPOSALS_KEY = ["studio", "proposals"] as const;
 export function formatWhen(value: string | null | undefined): string {
   if (!value) return "time not recorded";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** A failed read in plain words, with the server's own reason (any error carrying a numeric `status`). */
 export function readErrorText(error: unknown): string {
   const e = (error ?? {}) as ProposalErrorLike;
-  if (typeof e.status === "number" && e.status > 0) return `Cell Studio returned ${e.status}: ${text(e.message) || "no reason given"}`;
+  if (typeof e.status === "number" && e.status > 0)
+    return `Cell Studio returned ${e.status}: ${text(e.message) || "no reason given"}`;
   return text(e.message) ? `Cell Studio could not be reached: ${text(e.message)}` : "Cell Studio could not be reached.";
 }
 
 /** What Approve sends for an adoption Matt narrowed: the pinned packages he kept, in proposal order; undefined when he
  * kept them all (approve as proposed). Owner, 2026-11-13 02:17: "the point in the check boxes is to be able to modify
  * and approve". The server only narrows: it refuses a package the proposal does not pin, and an empty subset. */
-export function approveSelection(pinned: readonly string[], unticked: readonly string[]): { packages: string[] } | undefined {
+export function approveSelection(
+  pinned: readonly string[],
+  unticked: readonly string[]
+): { packages: string[] } | undefined {
   if (!unticked.length) return undefined;
   const dropped = new Set(unticked);
   return { packages: pinned.filter((id) => !dropped.has(id)) };
@@ -264,7 +257,17 @@ export const NO_EDITS: BlockEdits = { packages: {} };
  * `membership.DEPENDENT_FOLDERS`. Generic content names (photos, media, files ...) are not here (S5b). */
 const DEPENDENT_FOLDERS = new Set(["attachments", ".derived"]);
 /** Media folders inside a thread folder: they bind only to the message files beside them (`membership.THREAD_MEDIA_FOLDERS`). */
-const THREAD_MEDIA_FOLDERS = new Set(["photos", "videos", "audio", "gifs", "files", "images", "stickers", "media", "voice_messages"]);
+const THREAD_MEDIA_FOLDERS = new Set([
+  "photos",
+  "videos",
+  "audio",
+  "gifs",
+  "files",
+  "images",
+  "stickers",
+  "media",
+  "voice_messages",
+]);
 const MESSAGE_FILE = /^messages?[_-]?\d*\.(?:json|html?)$/i;
 const ARCHIVE_SUFFIXES = [".tar.gz", ".tgz", ".zip", ".tar", ".7z", ".rar"];
 
@@ -284,8 +287,17 @@ function archiveStem(name: string): string | null {
 export function dependencyGroups(paths: readonly string[]): string[][] {
   const files = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))].sort();
   const parent = new Map(files.map((p) => [p, p]));
-  const find = (p: string): string => { let r = p; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(p, r); return r; };
-  const union = (a: string, b: string) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  const find = (p: string): string => {
+    let r = p;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(p, r);
+    return r;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a),
+      rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
   const byDir = new Map<string, string[]>();
   const under = new Map<string, { dir: string; folder: string; files: string[] }>();
   for (const path of files) {
@@ -306,10 +318,13 @@ export function dependencyGroups(paths: readonly string[]): string[][] {
     for (const path of beside) {
       const name = path.split("/").at(-1) ?? "";
       const stem = name.startsWith(".") ? name : name.split(".")[0];
-      const bound = DEPENDENT_FOLDERS.has(low) ? true
-        : THREAD_MEDIA_FOLDERS.has(low) ? MESSAGE_FILE.test(name)
-        : archiveStem(name) === folder ? false
-        : !!stem && (folder === stem || [".", "_", " ", "-"].some((sep) => folder.startsWith(stem + sep)));
+      const bound = DEPENDENT_FOLDERS.has(low)
+        ? true
+        : THREAD_MEDIA_FOLDERS.has(low)
+          ? MESSAGE_FILE.test(name)
+          : archiveStem(name) === folder
+            ? false
+            : !!stem && (folder === stem || [".", "_", " ", "-"].some((sep) => folder.startsWith(stem + sep)));
       if (bound) for (const other of below) union(path, other);
     }
   }
@@ -320,7 +335,10 @@ export function dependencyGroups(paths: readonly string[]): string[][] {
 
 /** Where every file of the proposal ends up under Matt's edits: package name (candidate or new) or null (not
  * adopted). Keyed by file key. Pure. */
-export function fileHomes(blocks: readonly ProposalBlock[], edits: BlockEdits): Map<string, { home: string | null; path: string; uri: string }> {
+export function fileHomes(
+  blocks: readonly ProposalBlock[],
+  edits: BlockEdits
+): Map<string, { home: string | null; path: string; uri: string }> {
   const composes = new Map((edits.composes ?? []).map((c, i) => [c.key, c.label || `new package ${i + 1}`]));
   const out = new Map<string, { home: string | null; path: string; uri: string }>();
   for (const b of blocks) {
@@ -331,7 +349,12 @@ export function fileHomes(blocks: readonly ProposalBlock[], edits: BlockEdits): 
     for (const f of b.files ?? []) {
       if (!f.member_id) continue;
       const to = edits.moved?.[f.member_id];
-      const home = to && composes.has(to) ? `new:${composes.get(to)}` : e.adopt === false || e.excluded?.includes(f.member_id) ? null : `pkg:${name}`;
+      const home =
+        to && composes.has(to)
+          ? `new:${composes.get(to)}`
+          : e.adopt === false || e.excluded?.includes(f.member_id)
+            ? null
+            : `pkg:${name}`;
       out.set(f.member_id, { home, path: f.source_path ?? "", uri: f.source_uri ?? f.member_id });
     }
   }
@@ -392,13 +415,30 @@ export function proposalBlocks(proposal: StudioProposal): ProposalBlock[] {
   if (Array.isArray(proposal.blocks) && proposal.blocks.length) return proposal.blocks;
   const r = proposal.request ?? {};
   if (proposal.kind === "create_container")
-    return [{ block: "container", mode: "create", label: text(r.label), basis_enumeration_id: text(r.basis_enumeration_id) || null }];
+    return [
+      {
+        block: "container",
+        mode: "create",
+        label: text(r.label),
+        basis_enumeration_id: text(r.basis_enumeration_id) || null,
+      },
+    ];
   if (proposal.kind === "adopt_packages")
     return [
-      { block: "container", mode: "existing", container_id: proposal.target, expected_membership_revision: typeof r.expected_membership_revision === "number" ? r.expected_membership_revision : null },
+      {
+        block: "container",
+        mode: "existing",
+        container_id: proposal.target,
+        expected_membership_revision:
+          typeof r.expected_membership_revision === "number" ? r.expected_membership_revision : null,
+      },
       ...list(r.packages).map((pin) => {
         const p = (pin ?? {}) as Record<string, unknown>;
-        return { block: "package" as const, proposal_id: text(p.proposal_id), proposal_revision: text(p.proposal_revision) };
+        return {
+          block: "package" as const,
+          proposal_id: text(p.proposal_id),
+          proposal_revision: text(p.proposal_revision),
+        };
       }),
     ];
   return [{ block: "change", kind: proposal.kind, target: proposal.target, request: r }];
@@ -418,12 +458,20 @@ export function keptPackages(blocks: readonly ProposalBlock[], edits: BlockEdits
 
 /** What Approve sends: for a block proposal only what Matt changed (names typed, packages and files unticked); for an
  * older adoption the packages he kept; undefined when nothing changed (approve as proposed). Pure. */
-export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { packages: string[] } | { blocks: BlockApproval[] } | undefined {
+export function approvalBody(
+  proposal: StudioProposal,
+  edits: BlockEdits
+): { packages: string[] } | { blocks: BlockApproval[] } | undefined {
   const blocks = proposalBlocks(proposal);
   if (proposal.kind === "adopt_packages") {
     const { kept, total } = keptPackages(blocks, edits);
     const pinned = blocks.filter((b): b is PackageBlock => b.block === "package").map((b) => b.proposal_id);
-    return kept.length === total ? undefined : approveSelection(pinned, pinned.filter((id) => !kept.includes(id)));
+    return kept.length === total
+      ? undefined
+      : approveSelection(
+          pinned,
+          pinned.filter((id) => !kept.includes(id))
+        );
   }
   if (proposal.kind === "rename") {
     // The names Matt typed over the proposed ones (`proposals.approve_rename`); nothing else changes on a rename.
@@ -441,7 +489,12 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
   if (proposal.kind !== "blocks") return undefined;
   const out: BlockApproval[] = [];
   const head = blocks[0];
-  if (head?.block === "container" && head.mode === "create" && edits.container !== undefined && edits.container !== (head.label ?? ""))
+  if (
+    head?.block === "container" &&
+    head.mode === "create" &&
+    edits.container !== undefined &&
+    edits.container !== (head.label ?? "")
+  )
     out.push({ block: "container", label: edits.container });
   for (const b of blocks) {
     if (b.block !== "package") continue;
@@ -451,7 +504,8 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
     if (e.label !== undefined && e.label !== (b.label ?? "")) item.label = e.label;
     if (e.adopt === false) item.adopt = false;
     if (e.excluded?.length) item.exclude_member_ids = [...e.excluded].sort();
-    if (e.package_format && e.package_format !== (b.package_format ?? b.sniffed_format ?? "")) item.package_format = e.package_format;
+    if (e.package_format && e.package_format !== (b.package_format ?? b.sniffed_format ?? ""))
+      item.package_format = e.package_format;
     if (Object.keys(item).length > 2) out.push(item);
   }
   for (const b of blocks) {
@@ -466,7 +520,10 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
     if (Object.keys(item).length > 2) out.push(item);
   }
   for (const c of edits.composes ?? []) {
-    const ids = Object.entries(edits.moved ?? {}).filter(([, to]) => to === c.key).map(([id]) => id).sort();
+    const ids = Object.entries(edits.moved ?? {})
+      .filter(([, to]) => to === c.key)
+      .map(([id]) => id)
+      .sort();
     if (ids.length) out.push({ block: "compose", label: c.label, member_ids: ids });
   }
   return out.length ? { blocks: out } : undefined;
@@ -474,7 +531,11 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
 
 /** Where a file lands once Matt renames its package: the server computed `path` with the proposed name as the first
  * folder; a typed name replaces that folder. Pure. */
-export function landingPath(path: string | null | undefined, proposedName: string | null | undefined, typedName: string | undefined): string | null {
+export function landingPath(
+  path: string | null | undefined,
+  proposedName: string | null | undefined,
+  typedName: string | undefined
+): string | null {
   if (!path) return null;
   if (typedName === undefined || !proposedName || typedName === proposedName) return path;
   return path.startsWith(proposedName + "/") ? `${typedName}/${path.slice(proposedName.length + 1)}` : path;
@@ -495,7 +556,9 @@ export function nameProblem(name: string | undefined, kind: "container" | "packa
   if (!n) return "Type a name.";
   if (n.length > NAME_MAX_LENGTH) return `Up to ${NAME_MAX_LENGTH} characters (this one has ${n.length}).`;
   const bad = [...new Set(n.replace(/[A-Za-z0-9_-]/g, ""))].map((c) => (c === " " ? "space" : `'${c}'`));
-  return bad.length ? `Only letters, digits, '_' and '-' are allowed; not ${bad.join(", ")}. Use '_' in place of '.'.` : null;
+  return bad.length
+    ? `Only letters, digits, '_' and '-' are allowed; not ${bad.join(", ")}. Use '_' in place of '.'.`
+    : null;
 }
 
 /** Export-app resource files, by name (the same table as the kit's `resource_files.json`): never bound to a folder
@@ -516,11 +579,23 @@ export function approveLabel(kept: number, total: number): string {
 
 /** The name of the file a cell entry stands for: the last segment of its current container path, else of its
  * source locator's path (decoded). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
-export function sourceFileName(containerPath: string | null | undefined, sourceLocator: string | null | undefined): string {
-  const from = (p: string) => p.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").at(-1) ?? "";
+export function sourceFileName(
+  containerPath: string | null | undefined,
+  sourceLocator: string | null | undefined
+): string {
+  const from = (p: string) =>
+    p
+      .replace(/[?#].*$/, "")
+      .replace(/\/+$/, "")
+      .split("/")
+      .at(-1) ?? "";
   if (containerPath) return from(containerPath);
   const raw = from(sourceLocator ?? "");
-  try { return decodeURIComponent(raw); } catch { return raw; }
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 /** Why a typed cell path would rename the file, or null when only its folder part changes (an empty path keeps

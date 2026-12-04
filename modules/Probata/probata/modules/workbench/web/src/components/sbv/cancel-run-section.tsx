@@ -45,13 +45,23 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
   }
 
   return (
-    <section aria-labelledby="review-cancel-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-cancel">
-      <h3 id="review-cancel-heading" className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">Cancel</h3>
+    <section
+      aria-labelledby="review-cancel-heading"
+      className="space-y-1.5 border-t pt-3"
+      data-testid="review-actions-cancel"
+    >
+      <h3 id="review-cancel-heading" className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">
+        Cancel
+      </h3>
       {requested ? (
-        <p className="text-xs" role="status">Cancel requested. The run stops and is listed as cancelled.</p>
+        <p className="text-xs" role="status">
+          Cancel requested. The run stops and is listed as cancelled.
+        </p>
       ) : open ? (
         <div className="space-y-1.5">
-          <label className="block text-xs" htmlFor="review-cancel-reason">Why cancel this run?</label>
+          <label className="block text-xs" htmlFor="review-cancel-reason">
+            Why cancel this run?
+          </label>
           <input
             id="review-cancel-reason"
             className="h-8 w-full rounded-pw-control border border-pw-border-control bg-transparent px-2 text-xs"
@@ -61,18 +71,42 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
             placeholder="Required"
           />
           <div className="flex gap-2">
-            <Button type="button" size="sm" variant="destructive" disabled={pending || !reason.trim()} onClick={() => void confirm()}>
-              {pending ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <XCircle className="size-3.5" />} Cancel run
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={pending || !reason.trim()}
+              onClick={() => void confirm()}
+            >
+              {pending ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <XCircle className="size-3.5" />
+              )}{" "}
+              Cancel run
             </Button>
-            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>Keep it</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
+              Keep it
+            </Button>
           </div>
         </div>
       ) : (
-        <Button type="button" size="sm" variant="outline" className="w-full" onClick={() => setOpen(true)} data-testid="review-cancel-open">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="w-full"
+          onClick={() => setOpen(true)}
+          data-testid="review-cancel-open"
+        >
           <XCircle className="size-3.5" /> Cancel this run
         </Button>
       )}
-      {error && <p className="text-xs text-pw-danger" role="alert">{error}</p>}
+      {error && (
+        <p className="text-xs text-pw-danger" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

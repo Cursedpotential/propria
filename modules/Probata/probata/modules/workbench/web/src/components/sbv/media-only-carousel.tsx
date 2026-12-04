@@ -35,7 +35,14 @@ interface MediaOnlyCarouselProps {
   onClose: () => void;
 }
 
-export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexChange, onClose }: MediaOnlyCarouselProps) {
+export function MediaOnlyCarousel({
+  items,
+  index,
+  previewHandle,
+  mode,
+  onIndexChange,
+  onClose,
+}: MediaOnlyCarouselProps) {
   const current = items[index];
   // The failed item is tracked by index rather than reset from an effect, so
   // moving to the next slide clears the error during render instead of
@@ -115,7 +122,10 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
       )}
 
       {showRealMedia ? (
-        <div className="flex max-h-[90vh] max-w-[90vw] flex-col items-center gap-2" onClick={(event) => event.stopPropagation()}>
+        <div
+          className="flex max-h-[90vh] max-w-[90vw] flex-col items-center gap-2"
+          onClick={(event) => event.stopPropagation()}
+        >
           {kind === "image" ? (
             <img
               src={url ?? undefined}
@@ -161,8 +171,8 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
             </div>
           </dl>
           <p className="mt-4 rounded-pw-control bg-pw-surface-tile px-2 py-1.5 text-[11px] text-pw-text-muted">
-            Preview unavailable — the derived media file for this attachment was not found
-            (commonly: this source version predates ingest).
+            Preview unavailable — the derived media file for this attachment was not found (commonly: this source
+            version predates ingest).
           </p>
         </div>
       )}

@@ -1,24 +1,24 @@
-'use client';
+"use client";
 
 // Byline: Codex · GPT-5 · 2026-08-16
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   comparisonApi,
   ProviderConfig,
   ProviderInfo,
   ProviderName,
   ProvidersListResponse,
-} from '@/lib/classification-api';
+} from "@/lib/classification-api";
 
 const PROVIDER_LABELS: Record<ProviderName, string> = {
-  ollama: 'Ollama',
-  nvidia: 'NVIDIA NIM',
-  openrouter: 'OpenRouter',
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  google: 'Google',
-  groq: 'Groq',
+  ollama: "Ollama",
+  nvidia: "NVIDIA NIM",
+  openrouter: "OpenRouter",
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  google: "Google",
+  groq: "Groq",
 };
 
 interface ModelSelectorProps {
@@ -32,10 +32,7 @@ function modelForProvider(info: ProviderInfo | undefined): string | undefined {
   return info.models[0] ?? info.default_model;
 }
 
-export function reconcileProviderSelections(
-  providers: ProviderConfig[],
-  catalog: ProviderInfo[],
-): ProviderConfig[] {
+export function reconcileProviderSelections(providers: ProviderConfig[], catalog: ProviderInfo[]): ProviderConfig[] {
   const byProvider = new Map(catalog.map((info) => [info.provider, info]));
   return providers.map((config) => {
     const info = byProvider.get(config.provider);
@@ -51,10 +48,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const catalog = useMemo(() => catalogResponse?.providers ?? [], [catalogResponse]);
-  const byProvider = useMemo(
-    () => new Map(catalog.map((info) => [info.provider, info])),
-    [catalog],
-  );
+  const byProvider = useMemo(() => new Map(catalog.map((info) => [info.provider, info])), [catalog]);
 
   const loadCatalog = useCallback(async (refresh: boolean) => {
     setIsRefreshing(true);
@@ -62,7 +56,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
     try {
       setCatalogResponse(await comparisonApi.getProviders(refresh));
     } catch (error) {
-      setCatalogError(error instanceof Error ? error.message : 'Model catalog refresh failed');
+      setCatalogError(error instanceof Error ? error.message : "Model catalog refresh failed");
     } finally {
       setIsRefreshing(false);
     }
@@ -70,13 +64,14 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
 
   useEffect(() => {
     let active = true;
-    comparisonApi.getProviders(false)
+    comparisonApi
+      .getProviders(false)
       .then((response) => {
         if (active) setCatalogResponse(response);
       })
       .catch((error: unknown) => {
         if (active) {
-          setCatalogError(error instanceof Error ? error.message : 'Model catalog load failed');
+          setCatalogError(error instanceof Error ? error.message : "Model catalog load failed");
         }
       })
       .finally(() => {
@@ -111,10 +106,11 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
   const addProvider = () => {
     if (providers.length >= 5) return;
     const selected = new Set(providers.map((config) => config.provider));
-    const candidate = catalog.find((info) => info.available && !selected.has(info.provider))
-      ?? catalog.find((info) => info.available)
-      ?? catalog[0];
-    const provider = candidate?.provider ?? 'nvidia';
+    const candidate =
+      catalog.find((info) => info.available && !selected.has(info.provider)) ??
+      catalog.find((info) => info.available) ??
+      catalog[0];
+    const provider = candidate?.provider ?? "nvidia";
     onChange([
       ...providers,
       {
@@ -136,9 +132,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold text-pw-text-primary">Model providers</h3>
-          <p className="mt-1 text-xs text-pw-text-muted">
-            Every provider is called through LiteLLM.
-          </p>
+          <p className="mt-1 text-xs text-pw-text-muted">Every provider is called through LiteLLM.</p>
         </div>
         <div className="flex gap-3 text-sm font-medium">
           <button
@@ -147,7 +141,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
             disabled={isRefreshing}
             className="text-pw-accent hover:text-pw-accent disabled:text-pw-text-muted"
           >
-            {isRefreshing ? 'Refreshing…' : 'Refresh models'}
+            {isRefreshing ? "Refreshing…" : "Refresh models"}
           </button>
           <button
             type="button"
@@ -161,7 +155,10 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
       </div>
 
       {catalogError && (
-        <div role="alert" className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-2 text-sm text-pw-danger">
+        <div
+          role="alert"
+          className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-2 text-sm text-pw-danger"
+        >
           {catalogError}
         </div>
       )}
@@ -169,7 +166,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
       {catalogResponse && (
         <p className="text-xs text-pw-text-muted">
           Catalog refreshed {new Date(catalogResponse.refreshed_at).toLocaleString()}
-          {catalogResponse.cache_hit ? ' (cached)' : ''}.
+          {catalogResponse.cache_hit ? " (cached)" : ""}.
         </p>
       )}
 
@@ -177,7 +174,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
         {providers.map((providerConfig, index) => {
           const info = byProvider.get(providerConfig.provider);
           const modelListId = `model-options-${index}`;
-          const routeLabel = 'Through LiteLLM';
+          const routeLabel = "Through LiteLLM";
 
           return (
             <div key={index} className="space-y-3 rounded-pw-inset border border-pw-border-subtle p-4">
@@ -188,15 +185,18 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                   onChange={(event) => handleProviderChange(index, event.target.value as ProviderName)}
                   className="rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                 >
-                  {(catalog.length > 0 ? catalog : Object.keys(PROVIDER_LABELS).map((provider) => ({ provider }))).map((entry) => {
-                    const provider = entry.provider as ProviderName;
-                    const providerInfo = byProvider.get(provider);
-                    return (
-                      <option key={provider} value={provider}>
-                        {PROVIDER_LABELS[provider]}{providerInfo && !providerInfo.available ? ' — unavailable' : ''}
-                      </option>
-                    );
-                  })}
+                  {(catalog.length > 0 ? catalog : Object.keys(PROVIDER_LABELS).map((provider) => ({ provider }))).map(
+                    (entry) => {
+                      const provider = entry.provider as ProviderName;
+                      const providerInfo = byProvider.get(provider);
+                      return (
+                        <option key={provider} value={provider}>
+                          {PROVIDER_LABELS[provider]}
+                          {providerInfo && !providerInfo.available ? " — unavailable" : ""}
+                        </option>
+                      );
+                    }
+                  )}
                 </select>
 
                 {providers.length > 1 && (
@@ -211,11 +211,10 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
               </div>
 
               <div className="text-xs">
-                <span className="text-pw-positive">
-                  {routeLabel}
-                </span>
+                <span className="text-pw-positive">{routeLabel}</span>
                 <span className="text-pw-text-muted">
-                  {' · '}{info?.models.length ?? 0} live models
+                  {" · "}
+                  {info?.models.length ?? 0} live models
                 </span>
               </div>
 
@@ -231,13 +230,15 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                   <input
                     id={`model-${index}`}
                     list={modelListId}
-                    value={providerConfig.model_id ?? ''}
+                    value={providerConfig.model_id ?? ""}
                     onChange={(event) => updateProvider(index, { model_id: event.target.value })}
-                    placeholder={info?.default_model ?? 'Refresh or enter a model ID'}
+                    placeholder={info?.default_model ?? "Refresh or enter a model ID"}
                     className="w-full rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                   />
                   <datalist id={modelListId}>
-                    {info?.models.map((model) => <option key={model} value={model} />)}
+                    {info?.models.map((model) => (
+                      <option key={model} value={model} />
+                    ))}
                   </datalist>
                 </div>
 

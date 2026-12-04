@@ -2,13 +2,7 @@
 // Byline: Codex · GPT-5 · 2026-08-13 (structured outcome reasons)
 "use client";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { StageOutputView } from "./stage-output-view";
@@ -66,7 +60,9 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
               {(stage.outcome_reason_code || stage.outcome_reason_detail) && (
                 <div className="rounded-pw-control border bg-pw-surface-tile/20 p-3 text-xs">
                   <p className="font-medium">Outcome reason: {stage.outcome_reason_code ?? "unspecified"}</p>
-                  {stage.outcome_reason_detail && <p className="mt-1 text-pw-text-muted">{stage.outcome_reason_detail}</p>}
+                  {stage.outcome_reason_detail && (
+                    <p className="mt-1 text-pw-text-muted">{stage.outcome_reason_detail}</p>
+                  )}
                 </div>
               )}
 
@@ -74,9 +70,7 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
                 <>
                   <Separator />
                   <div>
-                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-                      Content
-                    </p>
+                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Content</p>
                     <div
                       className={
                         "rounded-pw-control border p-3 text-xs whitespace-pre-wrap max-h-40 overflow-y-auto " +
@@ -93,9 +87,7 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
 
               <Separator />
               <div>
-                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-                  Output
-                </p>
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Output</p>
                 <StageOutputView stageName={stage.name} output={stage.output} />
               </div>
 
@@ -109,7 +101,9 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
                       Raw-source fingerprint
                     </p>
                     <p className="break-all font-mono text-xs">{sha256 || "No source fingerprint recorded."}</p>
-                    <p className="mt-2 text-xs text-pw-text-muted">Recorded source SHA-256 only; not a custody seal or a new verification result.</p>
+                    <p className="mt-2 text-xs text-pw-text-muted">
+                      Recorded source SHA-256 only; not a custody seal or a new verification result.
+                    </p>
                   </div>
                 </>
               )}

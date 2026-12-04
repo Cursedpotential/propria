@@ -42,9 +42,15 @@ export function RecordPeek({
             .filter((participant) => participant.role === "sender")
             .map((participant) => ` · from ${participant.display_name || participant.identifier}`)}
         </p>
-        <Button type="button" size="icon-xs" variant="ghost" aria-label="Close message" onClick={onClose}><X /></Button>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label="Close message" onClick={onClose}>
+          <X />
+        </Button>
       </div>
-      {record.error && <p className="text-pw-danger" role="alert">{(record.error as Error).message}</p>}
+      {record.error && (
+        <p className="text-pw-danger" role="alert">
+          {(record.error as Error).message}
+        </p>
+      )}
       {record.data && (
         <p className="mt-1 whitespace-pre-wrap break-words leading-5">
           {marked ? (
@@ -53,7 +59,9 @@ export function RecordPeek({
               <mark className=" px-0.5 bg-pw-attention/10">{runes.slice(start, end).join("")}</mark>
               {runes.slice(end).join("")}
             </>
-          ) : body || "(no message body)"}
+          ) : (
+            body || "(no message body)"
+          )}
         </p>
       )}
     </div>

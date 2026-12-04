@@ -7,7 +7,11 @@
  */
 import { STUDIO_API_BASE, StudioApiError, type StudioPackage } from "./studio-client";
 
-export interface MembershipFinding { code: string; message?: string; [key: string]: unknown }
+export interface MembershipFinding {
+  code: string;
+  message?: string;
+  [key: string]: unknown;
+}
 export interface MembershipSourceRef {
   source_occurrence_id: string;
   identity_basis: "upstream" | "studio_observation";
@@ -29,8 +33,17 @@ export interface MembershipEntry {
   decision_origin: string;
   container_relative_path: string | null;
 }
-export interface MembershipPackageSummary { package_id: string; package_revision: number; label: string | null }
-export interface MembershipCounts { packages: number; included_associations: number; included_objects: number; excluded: number }
+export interface MembershipPackageSummary {
+  package_id: string;
+  package_revision: number;
+  label: string | null;
+}
+export interface MembershipCounts {
+  packages: number;
+  included_associations: number;
+  included_objects: number;
+  excluded: number;
+}
 export interface MembershipPage {
   container_id: string;
   membership_revision: number;
@@ -58,7 +71,14 @@ export interface MembershipEnumerationEntry {
   role: string;
   kind: "file" | "directory" | "symlink";
   selectable: boolean;
-  payload: { uri: string; path: string; kind: string; size: number; version_id: null; metadata: { modified_ns: number } };
+  payload: {
+    uri: string;
+    path: string;
+    kind: string;
+    size: number;
+    version_id: null;
+    metadata: { modified_ns: number };
+  };
 }
 export interface MembershipEnumerationPage {
   enumeration_id: string;
@@ -94,7 +114,9 @@ export interface MembershipProposal {
   package: StudioPackage & { owner_container_id?: string | null; package_revision?: number };
   owner_container_id: string | null;
 }
-export type MembershipDecision = ({ association_id: string; entry_id?: never } | { entry_id: string; association_id?: never }) & {
+export type MembershipDecision = (
+  { association_id: string; entry_id?: never } | { entry_id: string; association_id?: never }
+) & {
   decision: "include" | "exclude";
 };
 export type MembershipEdit =
@@ -107,7 +129,11 @@ export interface MembershipCommand {
   member_decisions?: MembershipDecision[];
   edits?: MembershipEdit[];
 }
-export interface MembershipCreateCommand { request_key: string; label: string; basis_enumeration_id?: string }
+export interface MembershipCreateCommand {
+  request_key: string;
+  label: string;
+  basis_enumeration_id?: string;
+}
 export interface MembershipReassignCommand {
   request_key: string;
   source_container_id: string;
@@ -132,7 +158,13 @@ export interface MembershipBundle {
   findings: MembershipFinding[];
   source_files_modified: false;
 }
-export interface MembershipErrorDetails { code: string; message: string; current_revision?: number; expected_revision?: number; [key: string]: unknown }
+export interface MembershipErrorDetails {
+  code: string;
+  message: string;
+  current_revision?: number;
+  expected_revision?: number;
+  [key: string]: unknown;
+}
 
 /** Preserve the backend's structured conflict so the UI can retain pending work and offer review.
  * Input: HTTP status and domain detail. Output: typed error. No effects or automatic retries.
@@ -148,7 +180,8 @@ export class MembershipApiError extends StudioApiError {
   }
 }
 
-const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const object = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
 const invalid = (message: string) => new MembershipApiError(502, { code: "invalid_membership_response", message });
 const pathId = (id: string) => encodeURIComponent(id);
 
@@ -161,23 +194,39 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
   const response = await fetch(`${STUDIO_API_BASE}${path}`, {
     method: body === undefined ? "GET" : "POST",
     credentials: "same-origin",
-    headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
+    headers:
+      body === undefined
+        ? { Accept: "application/json" }
+        : { Accept: "application/json", "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
   const raw = await response.text();
   signal?.throwIfAborted();
   let data: unknown;
-  try { data = JSON.parse(raw); } catch { data = undefined; }
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    data = undefined;
+  }
   if (!response.ok) {
     const domain = object(data) && object(data.error) ? data.error : undefined;
     if (domain && typeof domain.code === "string" && typeof domain.message === "string") {
       throw new MembershipApiError(response.status, domain as MembershipErrorDetails);
     }
     const detail = object(data) ? data.detail : undefined;
-    const message = typeof detail === "string" ? detail : Array.isArray(detail)
-      ? detail.map((item) => object(item) && typeof item.msg === "string" ? `${Array.isArray(item.loc) ? item.loc.join(".") : "Request"}: ${item.msg}` : "Invalid request").join("; ")
-      : `Membership request failed (${response.status})`;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail
+              .map((item) =>
+                object(item) && typeof item.msg === "string"
+                  ? `${Array.isArray(item.loc) ? item.loc.join(".") : "Request"}: ${item.msg}`
+                  : "Invalid request"
+              )
+              .join("; ")
+          : `Membership request failed (${response.status})`;
     throw new MembershipApiError(response.status, { code: "http_error", message, detail });
   }
   if (!object(data)) throw invalid("Membership endpoint did not return a JSON object.");
@@ -193,49 +242,88 @@ function query(options: { revision?: number; after?: string; limit?: number }): 
 
 /** Compare the exact saved scope, including its request identity, without depending on object key order. */
 function sameScope(left: MembershipEnumerationRequest, right: MembershipEnumerationRequest): boolean {
-  return left.request_key === right.request_key && left.root_id === right.root_id && left.subpath === right.subpath
-    && left.scope === right.scope && left.include_hidden === right.include_hidden;
+  return (
+    left.request_key === right.request_key &&
+    left.root_id === right.root_id &&
+    left.subpath === right.subpath &&
+    left.scope === right.scope &&
+    left.include_hidden === right.include_hidden
+  );
 }
 
 /** Reject a scope or status change between pages before exposing a supposedly complete selection. */
 function checkEnumeration(first: MembershipEnumerationPage, page: MembershipEnumerationPage): void {
-  if (!object(page) || !Array.isArray(page.entries) || !object(page.scope) || typeof page.enumeration_id !== "string"
-    || !Number.isSafeInteger(page.count) || page.count < 0 || !(page.next_cursor === null || typeof page.next_cursor === "string")) {
+  if (
+    !object(page) ||
+    !Array.isArray(page.entries) ||
+    !object(page.scope) ||
+    typeof page.enumeration_id !== "string" ||
+    !Number.isSafeInteger(page.count) ||
+    page.count < 0 ||
+    !(page.next_cursor === null || typeof page.next_cursor === "string")
+  ) {
     throw invalid("Enumeration page is missing its saved scope, entries, count or cursor.");
   }
-  if (page.enumeration_id !== first.enumeration_id || !sameScope(first.scope, page.scope) || page.count !== first.count
-    || page.coverage !== first.coverage || page.state !== first.state || page.observation_basis !== first.observation_basis) {
+  if (
+    page.enumeration_id !== first.enumeration_id ||
+    !sameScope(first.scope, page.scope) ||
+    page.count !== first.count ||
+    page.coverage !== first.coverage ||
+    page.state !== first.state ||
+    page.observation_basis !== first.observation_basis
+  ) {
     throw invalid("Enumeration changed while reading its saved pages. Review a new enumeration.");
   }
 }
 
 /** Reject a membership page from another head, container, or count. No source reads or writes. */
 function checkMembership(first: MembershipPage, page: MembershipPage): void {
-  if (!object(page) || !Array.isArray(page.entries) || !Array.isArray(page.packages) || !object(page.counts)
-    || typeof page.container_id !== "string" || typeof page.membership_revision_id !== "string"
-    || !Number.isSafeInteger(page.membership_revision) || page.membership_revision < 1
-    || !(page.next_cursor === null || typeof page.next_cursor === "string")) throw invalid("Membership page is missing its revision, entries, counts or cursor.");
-  if (page.container_id !== first.container_id || page.membership_revision !== first.membership_revision
-    || page.membership_revision_id !== first.membership_revision_id
-    || Object.keys(first.counts).some((key) => first.counts[key as keyof MembershipCounts] !== page.counts[key as keyof MembershipCounts])) {
+  if (
+    !object(page) ||
+    !Array.isArray(page.entries) ||
+    !Array.isArray(page.packages) ||
+    !object(page.counts) ||
+    typeof page.container_id !== "string" ||
+    typeof page.membership_revision_id !== "string" ||
+    !Number.isSafeInteger(page.membership_revision) ||
+    page.membership_revision < 1 ||
+    !(page.next_cursor === null || typeof page.next_cursor === "string")
+  )
+    throw invalid("Membership page is missing its revision, entries, counts or cursor.");
+  if (
+    page.container_id !== first.container_id ||
+    page.membership_revision !== first.membership_revision ||
+    page.membership_revision_id !== first.membership_revision_id ||
+    Object.keys(first.counts).some(
+      (key) => first.counts[key as keyof MembershipCounts] !== page.counts[key as keyof MembershipCounts]
+    )
+  ) {
     throw invalid("Membership revision changed between pages. Pending selections have not been altered.");
   }
 }
 
 /** Validate terminal paging and unique record IDs; never silently deduplicate an incomplete selection. */
-function mergedEntries<T>(pages: Array<{ entries: T[]; next_cursor: string | null }>, identity: (entry: T) => string): T[] {
-  const result: T[] = [], ids = new Set<string>(), cursors = new Set<string>();
+function mergedEntries<T>(
+  pages: Array<{ entries: T[]; next_cursor: string | null }>,
+  identity: (entry: T) => string
+): T[] {
+  const result: T[] = [],
+    ids = new Set<string>(),
+    cursors = new Set<string>();
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i];
-    if ((i === pages.length - 1) !== (page.next_cursor === null)) throw invalid("Saved pages do not end at a terminal cursor.");
+    if ((i === pages.length - 1) !== (page.next_cursor === null))
+      throw invalid("Saved pages do not end at a terminal cursor.");
     if (page.next_cursor !== null) {
-      if (!page.next_cursor || cursors.has(page.next_cursor)) throw invalid("Saved paging cursor repeated; selection is incomplete.");
+      if (!page.next_cursor || cursors.has(page.next_cursor))
+        throw invalid("Saved paging cursor repeated; selection is incomplete.");
       cursors.add(page.next_cursor);
     }
     for (const entry of page.entries) {
       const id = identity(entry);
       if (!id || ids.has(id)) throw invalid("Saved pages contain a missing or repeated record identity.");
-      ids.add(id); result.push(entry);
+      ids.add(id);
+      result.push(entry);
     }
   }
   return result;
@@ -261,17 +349,24 @@ export function mergeMembershipPages(pages: MembershipPage[]): MembershipPage {
   if (!first) throw invalid("No membership pages were supplied.");
   for (const page of pages) checkMembership(first, page);
   const entries = mergedEntries(pages, (entry) => entry.association_id);
-  if (entries.length !== first.counts.included_associations + first.counts.excluded) throw invalid("Membership row count does not match its revision.");
+  if (entries.length !== first.counts.included_associations + first.counts.excluded)
+    throw invalid("Membership row count does not match its revision.");
   return { ...first, entries, next_cursor: null };
 }
 
 /** Read cursor pages to completion, preserving cancellation and rejecting cycles before another request.
  * Inputs: first saved page, reader and validator. Output: validated pages. Effects: GET reads only.
  */
-async function collect<T extends { next_cursor: string | null }>(first: T, read: (cursor: string) => Promise<T>, validate: (page: T) => void, signal?: AbortSignal): Promise<T[]> {
+async function collect<T extends { next_cursor: string | null }>(
+  first: T,
+  read: (cursor: string) => Promise<T>,
+  validate: (page: T) => void,
+  signal?: AbortSignal
+): Promise<T[]> {
   signal?.throwIfAborted();
   validate(first);
-  const pages = [first], seen = new Set<string>();
+  const pages = [first],
+    seen = new Set<string>();
   let cursor = first.next_cursor;
   while (cursor !== null) {
     signal?.throwIfAborted();
@@ -280,7 +375,8 @@ async function collect<T extends { next_cursor: string | null }>(first: T, read:
     const page = await read(cursor);
     signal?.throwIfAborted();
     validate(page);
-    pages.push(page); cursor = page.next_cursor;
+    pages.push(page);
+    cursor = page.next_cursor;
   }
   return pages;
 }
@@ -288,41 +384,66 @@ async function collect<T extends { next_cursor: string | null }>(first: T, read:
 /** Explicit Studio membership operations; request keys and conflict review stay with the caller. */
 export const membershipApi = {
   /** Save an authorized directory enumeration; no discovery, acceptance or file mutation. */
-  enumerate: (body: MembershipEnumerationRequest, signal?: AbortSignal) => request<MembershipEnumerationPage>("/membership/enumerations", body, signal),
+  enumerate: (body: MembershipEnumerationRequest, signal?: AbortSignal) =>
+    request<MembershipEnumerationPage>("/membership/enumerations", body, signal),
   /** Read one saved enumeration page; no live relisting. */
   enumerationPage: (id: string, options: { after?: string; limit?: number } = {}, signal?: AbortSignal) =>
     request<MembershipEnumerationPage>(`/membership/enumerations/${pathId(id)}${query(options)}`, undefined, signal),
   /** Complete a saved enumeration without accepting any entry or claiming partial coverage is complete. */
   allEnumeration: async (first: MembershipEnumerationPage, signal?: AbortSignal): Promise<MembershipEnumerationPage> =>
-    mergeEnumerationPages(await collect(first, (after) => membershipApi.enumerationPage(first.enumeration_id, { after, limit: 1000 }, signal), (page) => checkEnumeration(first, page), signal)),
+    mergeEnumerationPages(
+      await collect(
+        first,
+        (after) => membershipApi.enumerationPage(first.enumeration_id, { after, limit: 1000 }, signal),
+        (page) => checkEnumeration(first, page),
+        signal
+      )
+    ),
   /** Create an empty working cell; an optional enumeration basis never implies membership. */
-  create: (body: MembershipCreateCommand, signal?: AbortSignal) => request<MembershipWriteResult>("/containers", body, signal),
+  create: (body: MembershipCreateCommand, signal?: AbortSignal) =>
+    request<MembershipWriteResult>("/containers", body, signal),
   /** Read the exact saved proposal fingerprint, which remains a string in acceptance requests. */
-  proposal: (id: string, signal?: AbortSignal) => request<MembershipProposal>(`/membership/proposals/${pathId(id)}`, undefined, signal),
+  proposal: (id: string, signal?: AbortSignal) =>
+    request<MembershipProposal>(`/membership/proposals/${pathId(id)}`, undefined, signal),
   /** Read one exact membership page; an omitted revision resolves the head on this request only. */
   membership: (id: string, options: { revision?: number; after?: string; limit?: number } = {}, signal?: AbortSignal) =>
     request<MembershipPage>(`/containers/${pathId(id)}/membership${query(options)}`, undefined, signal),
   /** Freeze the first returned revision and read every remaining page, including exclusions. */
   allMembership: async (id: string, signal?: AbortSignal, revision?: number): Promise<MembershipPage> => {
     const first = await membershipApi.membership(id, { revision, limit: 1000 }, signal);
-    return mergeMembershipPages(await collect(first, (after) => membershipApi.membership(id, { revision: first.membership_revision, after, limit: 1000 }, signal), (page) => checkMembership(first, page), signal));
+    return mergeMembershipPages(
+      await collect(
+        first,
+        (after) => membershipApi.membership(id, { revision: first.membership_revision, after, limit: 1000 }, signal),
+        (page) => checkMembership(first, page),
+        signal
+      )
+    );
   },
   /** Save individual membership/layout edits against the caller's reviewed head. */
-  edit: (id: string, body: MembershipCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/containers/${pathId(id)}/membership`, body, signal),
+  edit: (id: string, body: MembershipCommand, signal?: AbortSignal) =>
+    request<MembershipWriteResult>(`/containers/${pathId(id)}/membership`, body, signal),
   /** Atomically transfer one package owner using both reviewed cell heads and its package revision. */
-  reassign: (id: string, body: MembershipReassignCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/packages/${pathId(id)}/reassign`, body, signal),
+  reassign: (id: string, body: MembershipReassignCommand, signal?: AbortSignal) =>
+    request<MembershipWriteResult>(`/packages/${pathId(id)}/reassign`, body, signal),
   /** Read one frozen revision's complete manifest; does not dispatch processing or placement. */
-  bundle: (id: string, revision: number, signal?: AbortSignal) => request<MembershipBundle>(`/containers/${pathId(id)}/membership/${revision}/bundle`, undefined, signal),
+  bundle: (id: string, revision: number, signal?: AbortSignal) =>
+    request<MembershipBundle>(`/containers/${pathId(id)}/membership/${revision}/bundle`, undefined, signal),
 };
 
 /** What an agent (or Matt) asked Cell Studio to do; it runs only when Matt approves it (`cs_proposal`).
  * `blocks` (2026-11-16, owner C1): one cell block plus any number of package blocks, approved together. */
-export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks" | "rename";
+export type StudioProposalKind =
+  "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks" | "rename";
 /** `approving`: Matt's decision is stored and the approval workflow is carrying it out (2026-11-16). */
 export type StudioProposalState = "pending" | "approving" | "approved" | "rejected" | "failed";
 /** What Matt's naming template made of a block (`naming.suggest_names`): the name, or the inputs it is missing
  * (`gaps`), never a guess. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
-export interface NameSuggestion { value: string | null; gaps: string[]; inputs?: Record<string, unknown> }
+export interface NameSuggestion {
+  value: string | null;
+  gaps: string[];
+  inputs?: Record<string, unknown>;
+}
 /** The cell block: create a new cell (named) or use an existing one. Byline: Claude Code · Opus 5.5 · 2026-11-16. */
 export interface ContainerBlock {
   block: "container";
@@ -363,7 +484,10 @@ export interface SelectionBlock {
   files?: Array<ProposalPlacement & { dependent?: boolean; size?: number | null }>;
 }
 /** One file or folder Matt selected: an authorized root and the path inside it. */
-export interface SelectedItem { root_id: string; path: string }
+export interface SelectedItem {
+  root_id: string;
+  path: string;
+}
 /** What a package made from items holds (`POST /selections/expand`, read-only): files capped for display, counts complete. */
 export interface SelectionExpansion {
   root_id: string;
@@ -383,7 +507,12 @@ export interface PackageTypeList {
   error?: string;
 }
 /** An older edit or move proposal, shown as text inside the one template. */
-export interface ChangeBlock { block: "change"; kind: StudioProposalKind; target: string; request: Record<string, unknown> }
+export interface ChangeBlock {
+  block: "change";
+  kind: StudioProposalKind;
+  target: string;
+  request: Record<string, unknown>;
+}
 /** A rename proposal's block (`proposals.blocks_of`): the new name of the cell (`target` "container") or of one
  * adopted package and its folder (`target` "package", `proposal_id` = the package ID). File names never change.
  * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
@@ -399,9 +528,23 @@ export type ProposalBlock = ContainerBlock | PackageBlock | SelectionBlock | Cha
 /** What Approve sends for a block proposal: only the names Matt changed and what he unticked. */
 export type BlockApproval =
   | { block: "container"; label: string }
-  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[]; package_format?: string }
+  | {
+      block: "package";
+      proposal_id: string;
+      label?: string;
+      adopt?: boolean;
+      exclude_member_ids?: string[];
+      package_format?: string;
+    }
   /** A package made from Matt's selection: its name, its type, unticked files. */
-  | { block: "selection"; selection_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[]; package_format?: string }
+  | {
+      block: "selection";
+      selection_id: string;
+      label?: string;
+      adopt?: boolean;
+      exclude_member_ids?: string[];
+      package_format?: string;
+    }
   /** A new package Matt makes from files of the proposal: a split, a merge, the whole export or a higher folder. */
   | { block: "compose"; label: string; member_ids: string[] };
 export interface StudioProposal {
@@ -449,10 +592,18 @@ export interface ProposalPlacement {
   container_relative_path: string | null;
   source_path: string | null;
   source_uri: string | null;
-  collisions: Array<{ package_id: string | null; source_path: string | null; source_uri: string | null; already_in_container: boolean | null }>;
+  collisions: Array<{
+    package_id: string | null;
+    source_path: string | null;
+    source_uri: string | null;
+    already_in_container: boolean | null;
+  }>;
   error?: string;
 }
-export interface StudioProposalPage { proposals: StudioProposal[]; next_cursor: string | null }
+export interface StudioProposalPage {
+  proposals: StudioProposal[];
+  next_cursor: string | null;
+}
 /** Approve's answer: the command's own result (the created cell or the committed revision) plus the decided proposal. */
 export interface StudioProposalApproval {
   proposal: StudioProposal;
@@ -463,7 +614,12 @@ export interface StudioProposalApproval {
   [key: string]: unknown;
 }
 /** A member file or record range of a package (`/candidates/...` and `/documents/...` reads). */
-export interface StudioDocumentMember { uri: string; role: string; path: string; record_pointer?: string | null }
+export interface StudioDocumentMember {
+  uri: string;
+  role: string;
+  path: string;
+  record_pointer?: string | null;
+}
 export interface CoverageCounts {
   expected_count?: number | null;
   present_count?: number | null;
@@ -473,7 +629,9 @@ export interface CoverageCounts {
 export interface ExportCoverage {
   state: "not_verified" | "checked" | "limited" | "unresolved";
   basis: "catalog_only" | "stored_detector_scan";
-  checks: Array<CoverageCounts & { section: "root_sections" | "chat_history" | "snap_history" | "memories" | "takeout_index" }>;
+  checks: Array<
+    CoverageCounts & { section: "root_sections" | "chat_history" | "snap_history" | "memories" | "takeout_index" }
+  >;
   findings: Array<CoverageCounts & { code: string }>;
   findings_truncated: boolean;
 }
@@ -513,7 +671,13 @@ export interface StudioAdoptedPackage extends Omit<StudioCandidatePackage, "cand
 }
 /** A cell Matt created (`GET /documents/containers/{id}`), packages cut to what was asked for. */
 export interface StudioCreatedContainer {
-  container: { container_id: string; label: string; membership_revision: number | null; package_count: number; tags: string[] };
+  container: {
+    container_id: string;
+    label: string;
+    membership_revision: number | null;
+    package_count: number;
+    tags: string[];
+  };
   packages_truncated: boolean;
 }
 
@@ -525,19 +689,22 @@ export const proposalApi = {
   /** One page of proposals, ordered by ID; optionally one state. */
   page: (options: { state?: StudioProposalState; after?: string; limit?: number } = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(options)) if (value !== undefined && value !== "") params.set(key, String(value));
+    for (const [key, value] of Object.entries(options))
+      if (value !== undefined && value !== "") params.set(key, String(value));
     return request<StudioProposalPage>(`/proposals${params.size ? `?${params}` : ""}`, undefined, signal);
   },
   /** Every proposal, following cursors; stops on a repeated cursor instead of looping. */
   all: async (signal?: AbortSignal): Promise<StudioProposal[]> => {
-    const items: StudioProposal[] = [], seen = new Set<string>();
+    const items: StudioProposal[] = [],
+      seen = new Set<string>();
     let after: string | null = "";
     while (after !== null) {
       const page: StudioProposalPage = await proposalApi.page({ after, limit: 500 }, signal);
       if (!Array.isArray(page.proposals)) throw invalid("Proposal list did not return proposals.");
       items.push(...page.proposals);
       after = page.next_cursor;
-      if (after !== null && (!after || seen.has(after))) throw invalid("Proposal paging cursor repeated; the list is incomplete.");
+      if (after !== null && (!after || seen.has(after)))
+        throw invalid("Proposal paging cursor repeated; the list is incomplete.");
       if (after !== null) seen.add(after);
     }
     return items;
@@ -546,22 +713,34 @@ export const proposalApi = {
   get: (id: string, signal?: AbortSignal) => request<StudioProposal>(`/proposals/${pathId(id)}`, undefined, signal),
   /** Matt approves: his decision is stored, then the approval workflow carries it out. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
    * `selection` approves an older adoption in part (`packages`), or a block proposal with the names he typed and what he unticked (`blocks`); the server only narrows, never widens. */
-  approve: (id: string, selection?: { packages?: string[] } | { blocks: BlockApproval[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
+  approve: (id: string, selection?: { packages?: string[] } | { blocks: BlockApproval[] }) =>
+    request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
   /** Propose a cell block and its package blocks (`POST /proposals/blocks`); nothing changes until Matt approves.
    * Package blocks name candidate packages by their membership proposal (`proposal_id`, `proposal_revision`); a block without a
    * `label` takes Matt's naming template on the server. Sources region C, Claude Code · Opus 5.5 · 2026-11-21. */
-  proposeBlocks: (body: { request_key: string; blocks: Array<Record<string, unknown>> }) => request<StudioProposal>("/proposals/blocks", body),
+  proposeBlocks: (body: { request_key: string; blocks: Array<Record<string, unknown>> }) =>
+    request<StudioProposal>("/proposals/blocks", body),
   /** The package types Matt can assign (the format registry's IDs). Read-only. */
   packageTypes: (signal?: AbortSignal) => request<PackageTypeList>("/package-types", undefined, signal),
   /** Where a search hit's B2 key sits under the authorized roots (`{root_id, path, kind}`); 404 when no root shows it. */
-  locate: (key: string, signal?: AbortSignal) => request<{ root_id: string; path: string; kind: "file" | "directory" }>(`/vault/locate?${new URLSearchParams({ key })}`, undefined, signal),
+  locate: (key: string, signal?: AbortSignal) =>
+    request<{ root_id: string; path: string; kind: "file" | "directory" }>(
+      `/vault/locate?${new URLSearchParams({ key })}`,
+      undefined,
+      signal
+    ),
   /** What a package made from these items holds, dependents included. Read-only (names and sizes). */
-  expandSelection: (items: SelectedItem[], signal?: AbortSignal) => request<SelectionExpansion>("/selections/expand", { items }, signal),
+  expandSelection: (items: SelectedItem[], signal?: AbortSignal) =>
+    request<SelectionExpansion>("/selections/expand", { items }, signal),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */
   candidatePackage: (id: string, memberLimit = 50, signal?: AbortSignal) =>
-    request<StudioCandidatePackage>(`/candidates/candidate_packages/${pathId(id)}?member_limit=${memberLimit}`, undefined, signal),
+    request<StudioCandidatePackage>(
+      `/candidates/candidate_packages/${pathId(id)}?member_limit=${memberLimit}`,
+      undefined,
+      signal
+    ),
   /** A package Matt adopted, with up to `memberLimit` members. */
   adoptedPackage: (id: string, memberLimit = 50, signal?: AbortSignal) =>
     request<StudioAdoptedPackage>(`/documents/packages/${pathId(id)}?member_limit=${memberLimit}`, undefined, signal),

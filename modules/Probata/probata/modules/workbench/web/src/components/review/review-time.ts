@@ -5,26 +5,30 @@
  * Pick for package metadata/activity views; keep the original timestamp on their time element.
  */
 /** A file's name for a person: the last part of its path. */
-export function fileName(path: string): string { return path.split("/").filter(Boolean).at(-1) || path; }
+export function fileName(path: string): string {
+  return path.split("/").filter(Boolean).at(-1) || path;
+}
 
 /** Who decided, in plain words: the sign-in name without the provider prefix or mail domain. */
 export function deciderName(subject: string | null | undefined): string {
   const local = (subject ?? "").replace(/^[a-z-]+:/i, "").split("@")[0];
-  return local ? local.replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Someone";
+  return local ? local.replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Someone";
 }
 
 /** A stored time as a person reads it: "Nov 23, 2026, 7:25 AM" in their own time zone. */
 export function readableTime(value: string | null | undefined): string {
   if (!value) return "at an unrecorded time";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** A run's stage in plain words; never the machine name (Matt 2026-11-23 17:03: the labels read as junk). */
 export function plainStage(stage: string | null | undefined): string {
   const value = (stage ?? "").toLowerCase();
   if (value.startsWith("awaiting")) return "Waiting for you";
-  if (["completed", "succeeded", "done", "published"].some(word => value.startsWith(word))) return "Done";
+  if (["completed", "succeeded", "done", "published"].some((word) => value.startsWith(word))) return "Done";
   if (value.includes("fail") || value.includes("error")) return "Failed";
   return value ? "In progress" : "";
 }
@@ -32,5 +36,11 @@ export function plainStage(stage: string | null | undefined): string {
 export function formatReviewWait(since: string, readAt: number): string {
   const minutes = Math.floor((readAt - Date.parse(since)) / 60_000);
   if (!Number.isFinite(minutes) || minutes < 0) return `since ${since}`;
-  return minutes < 1 ? "less than a minute" : minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 1440)} d ${Math.floor(minutes % 1440 / 60)} h`;
+  return minutes < 1
+    ? "less than a minute"
+    : minutes < 60
+      ? `${minutes} min`
+      : minutes < 1440
+        ? `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+        : `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`;
 }

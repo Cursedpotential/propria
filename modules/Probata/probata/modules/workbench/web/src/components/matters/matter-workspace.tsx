@@ -8,13 +8,7 @@ import { AlertTriangle, BriefcaseBusiness, Loader2, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KnowledgeBrowser } from "@/components/knowledge/knowledge-browser";
-import {
-  ApiError,
-  getCaseManagementCapabilities,
-  getMatter,
-  listEvidenceItems,
-  listMatters,
-} from "@/lib/api-client";
+import { ApiError, getCaseManagementCapabilities, getMatter, listEvidenceItems, listMatters } from "@/lib/api-client";
 import type { CaseManagementCapabilities } from "@/lib/api-client";
 import type { EvidenceItem, Matter, MatterDetail } from "@/lib/shared/types";
 import { EvidenceDetailDialog } from "./evidence-detail-dialog";
@@ -45,14 +39,14 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
   useEffect(() => {
     let cancelled = false;
     const request = matterId
-      ? Promise.all([getMatter(matterId, mode), getCaseManagementCapabilities()]).then(async ([detail, capability]) => ({
-          detail,
-          capability,
-          items: capability.advanced_evidence_available
-            ? (await listEvidenceItems(matterId, mode)).data
-            : [],
-          matters: [] as Matter[],
-        }))
+      ? Promise.all([getMatter(matterId, mode), getCaseManagementCapabilities()]).then(
+          async ([detail, capability]) => ({
+            detail,
+            capability,
+            items: capability.advanced_evidence_available ? (await listEvidenceItems(matterId, mode)).data : [],
+            matters: [] as Matter[],
+          })
+        )
       : listMatters(50, 0, mode).then((response) => ({
           detail: null,
           capability: null,
@@ -97,7 +91,9 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
   if (error) {
     return (
       <Card className="border-pw-danger">
-        <CardHeader><CardTitle>Workspace unavailable</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Workspace unavailable</CardTitle>
+        </CardHeader>
         <CardContent className="text-sm text-pw-danger">{error}</CardContent>
       </Card>
     );
@@ -115,19 +111,30 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
           </div>
         </div>
         {matters.length === 0 ? (
-          <Card><CardContent className="py-10 text-center text-sm text-pw-text-muted">No Matter workspace is available.</CardContent></Card>
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-pw-text-muted">
+              No Matter workspace is available.
+            </CardContent>
+          </Card>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {matters.map((item) => (
               <Link key={item.id} href={`/matter?matter_id=${encodeURIComponent(item.id)}`}>
                 <Card className="h-full transition-colors hover:border-pw-accent">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><BriefcaseBusiness className="h-5 w-5" />{item.title}</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                      <BriefcaseBusiness className="h-5 w-5" />
+                      {item.title}
+                    </CardTitle>
                     <CardDescription>{item.description || "No description"}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-wrap gap-2">
                     <Badge>{item.status}</Badge>
-                    {item.partition_keys.map((key) => <Badge key={key} variant="outline">Partition: {key}</Badge>)}
+                    {item.partition_keys.map((key) => (
+                      <Badge key={key} variant="outline">
+                        Partition: {key}
+                      </Badge>
+                    ))}
                   </CardContent>
                 </Card>
               </Link>
@@ -156,40 +163,60 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader><CardTitle className="text-base">Knowledge partitions</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">Knowledge partitions</CardTitle>
+          </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {matter.partition_keys.map((key) => <Badge key={key} variant="outline">{key}</Badge>)}
+            {matter.partition_keys.map((key) => (
+              <Badge key={key} variant="outline">
+                {key}
+              </Badge>
+            ))}
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div className="space-y-1.5">
               <CardTitle className="text-base">Court proceedings</CardTitle>
-              <CardDescription>Proceedings are scoped within this Matter; they are not Knowledge partition keys.</CardDescription>
+              <CardDescription>
+                Proceedings are scoped within this Matter; they are not Knowledge partition keys.
+              </CardDescription>
             </div>
             <CreateCourtCaseDialog
               matterId={matter.id}
-              onCreated={(created) => setMatter((current) => current ? {
-                ...current,
-                court_cases: [
-                  ...current.court_cases.map((item) => created.is_primary ? { ...item, is_primary: false } : item),
-                  created,
-                ],
-              } : current)}
+              onCreated={(created) =>
+                setMatter((current) =>
+                  current
+                    ? {
+                        ...current,
+                        court_cases: [
+                          ...current.court_cases.map((item) =>
+                            created.is_primary ? { ...item, is_primary: false } : item
+                          ),
+                          created,
+                        ],
+                      }
+                    : current
+                )
+              }
             />
           </CardHeader>
           <CardContent className="space-y-2">
             {matter.court_cases.length === 0 ? (
               <p className="text-sm text-pw-text-muted">No court proceeding is configured.</p>
-            ) : matter.court_cases.map((courtCase) => (
-              <div key={courtCase.id} className="flex flex-wrap items-center gap-2 rounded-pw-control border p-3">
-                <Scale className="h-4 w-4" aria-hidden="true" />
-                <span className="font-medium">{courtCase.caption}</span>
-                {courtCase.is_primary && <Badge>Primary</Badge>}
-                <Badge variant="outline">{courtCase.status}</Badge>
-                {courtCase.docket_number && <span className="text-xs text-pw-text-muted">Docket {courtCase.docket_number}</span>}
-              </div>
-            ))}
+            ) : (
+              matter.court_cases.map((courtCase) => (
+                <div key={courtCase.id} className="flex flex-wrap items-center gap-2 rounded-pw-control border p-3">
+                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  <span className="font-medium">{courtCase.caption}</span>
+                  {courtCase.is_primary && <Badge>Primary</Badge>}
+                  <Badge variant="outline">{courtCase.status}</Badge>
+                  {courtCase.docket_number && (
+                    <span className="text-xs text-pw-text-muted">Docket {courtCase.docket_number}</span>
+                  )}
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
@@ -210,10 +237,8 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
               matter,
               partitionKey,
               defaultCourtCaseId: primaryCourtCase?.id,
-              onEvidencePromoted: (promotion) => setEvidence((current) => [
-                promotion.item,
-                ...current.filter((item) => item.id !== promotion.item.id),
-              ]),
+              onEvidencePromoted: (promotion) =>
+                setEvidence((current) => [promotion.item, ...current.filter((item) => item.id !== promotion.item.id)]),
             }}
           />
         </section>
@@ -245,40 +270,50 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
         </Card>
       )}
 
-      {advancedEvidenceAvailable && <Card>
-        <CardHeader>
-          <CardTitle>Draft evidence</CardTitle>
-          <CardDescription>Knowledge-derived items enter a human review queue; they are never legal-ready on creation.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {evidence.length === 0 ? (
-            <p className="py-8 text-center text-sm text-pw-text-muted">No draft evidence has been added.</p>
-          ) : evidence.map((item) => (
-            <article key={item.id} className="rounded-pw-inset border border-pw-attention/60 bg-pw-attention/5 p-4">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
-                <span className="font-medium">{item.title}</span>
-                <Badge variant="outline">{item.review_status}</Badge>
-                {item.hitl_required && <Badge variant="outline">HITL required</Badge>}
-                {!item.safe_for_legal_use && <Badge variant="destructive">Unsafe for legal use</Badge>}
-                <EvidenceDetailDialog item={item} />
-                <CourtReadinessDialog item={item} />
-                {item.hitl_required && (
-                  <EvidenceReviewDialog
-                    item={item}
-                    onReviewed={(result) => setEvidence((current) => current.map((candidate) => (
-                      candidate.id === result.item.id ? result.item : candidate
-                    )))}
-                  />
-                )}
-                <EvidenceReviewHistoryDialog item={item} />
-              </div>
-              {item.quote && <blockquote className="border-l-2 pl-3 text-sm text-pw-text-muted">{item.quote}</blockquote>}
-              <p className="mt-2 font-mono text-xs text-pw-text-muted">Record {item.normalized_record_id}</p>
-            </article>
-          ))}
-        </CardContent>
-      </Card>}
+      {advancedEvidenceAvailable && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Draft evidence</CardTitle>
+            <CardDescription>
+              Knowledge-derived items enter a human review queue; they are never legal-ready on creation.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {evidence.length === 0 ? (
+              <p className="py-8 text-center text-sm text-pw-text-muted">No draft evidence has been added.</p>
+            ) : (
+              evidence.map((item) => (
+                <article key={item.id} className="rounded-pw-inset border border-pw-attention/60 bg-pw-attention/5 p-4">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
+                    <span className="font-medium">{item.title}</span>
+                    <Badge variant="outline">{item.review_status}</Badge>
+                    {item.hitl_required && <Badge variant="outline">HITL required</Badge>}
+                    {!item.safe_for_legal_use && <Badge variant="destructive">Unsafe for legal use</Badge>}
+                    <EvidenceDetailDialog item={item} />
+                    <CourtReadinessDialog item={item} />
+                    {item.hitl_required && (
+                      <EvidenceReviewDialog
+                        item={item}
+                        onReviewed={(result) =>
+                          setEvidence((current) =>
+                            current.map((candidate) => (candidate.id === result.item.id ? result.item : candidate))
+                          )
+                        }
+                      />
+                    )}
+                    <EvidenceReviewHistoryDialog item={item} />
+                  </div>
+                  {item.quote && (
+                    <blockquote className="border-l-2 pl-3 text-sm text-pw-text-muted">{item.quote}</blockquote>
+                  )}
+                  <p className="mt-2 font-mono text-xs text-pw-text-muted">Record {item.normalized_record_id}</p>
+                </article>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

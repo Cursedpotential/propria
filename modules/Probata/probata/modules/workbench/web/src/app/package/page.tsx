@@ -17,7 +17,17 @@ function packageIdFromPath(path: string): string {
 
 export default function PackagePage() {
   const packageId = packageIdFromPath(useCurrentPath());
-  return <WorkspaceFrame current="package" waiting={false} crumbs={<span aria-current="page" title={packageId}>Package</span>}>
-    <PackageNextStep packageId={packageId} />
-  </WorkspaceFrame>;
+  return (
+    <WorkspaceFrame
+      current="package"
+      waiting={false}
+      crumbs={
+        <span aria-current="page" title={packageId}>
+          Package
+        </span>
+      }
+    >
+      <PackageNextStep packageId={packageId} />
+    </WorkspaceFrame>
+  );
 }

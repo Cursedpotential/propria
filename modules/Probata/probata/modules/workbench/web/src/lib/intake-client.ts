@@ -9,57 +9,130 @@ import type { Relevance, ReviewPause } from "./review-client";
 
 /** Root kinds the tree can browse: a B2 bucket or the Superindex catalog. */
 export type IntakeRootKind = "b2" | "catalog";
-export interface IntakeRoot { id: string; label: string; kind: IntakeRootKind }
+export interface IntakeRoot {
+  id: string;
+  label: string;
+  kind: IntakeRootKind;
+}
 
 /** What a tree row is: a folder (B2 prefix), a file, or an archive (zip/tar.gz) that can become a cell. */
 export type IntakeEntryKind = "folder" | "file" | "archive";
 export type IntakeMarkKind = "container" | "package";
-export interface IntakeMark { kind: IntakeMarkKind; id: string; name: string }
+export interface IntakeMark {
+  kind: IntakeMarkKind;
+  id: string;
+  name: string;
+}
 export interface IntakeEntry {
-  name: string; path: string; kind: IntakeEntryKind; size?: number; modified?: string; b2_version?: string; marks: IntakeMark[];
+  name: string;
+  path: string;
+  kind: IntakeEntryKind;
+  size?: number;
+  modified?: string;
+  b2_version?: string;
+  marks: IntakeMark[];
 }
 export type ManifestStatus = "pending" | "written" | "credential_missing" | "failed";
 export type MemberStatus = "ok" | "changed" | "missing";
-export interface IntakeContainerSummary { container_id: string; label: string; root: string; path: string; member_count: number; package_count: number; manifest_status: ManifestStatus }
-export interface IntakeManifest { status: ManifestStatus; path?: string; revision?: number | string; mismatches: unknown[] }
-export interface IntakeContainerMember { path: string; size: number; b2_version: string; archive_entry?: string; status: MemberStatus }
-export interface IntakePackageSummary { package_id: string; name: string; member_count: number }
+export interface IntakeContainerSummary {
+  container_id: string;
+  label: string;
+  root: string;
+  path: string;
+  member_count: number;
+  package_count: number;
+  manifest_status: ManifestStatus;
+}
+export interface IntakeManifest {
+  status: ManifestStatus;
+  path?: string;
+  revision?: number | string;
+  mismatches: unknown[];
+}
+export interface IntakeContainerMember {
+  path: string;
+  size: number;
+  b2_version: string;
+  archive_entry?: string;
+  status: MemberStatus;
+}
+export interface IntakePackageSummary {
+  package_id: string;
+  name: string;
+  member_count: number;
+}
 export interface IntakeContainerDetail {
   container: IntakeContainerSummary | Record<string, unknown>;
-  packages: IntakePackageSummary[]; manifest: IntakeManifest; members: IntakeContainerMember[]; members_next_cursor: string | null;
+  packages: IntakePackageSummary[];
+  manifest: IntakeManifest;
+  members: IntakeContainerMember[];
+  members_next_cursor: string | null;
 }
 
-export interface ProcessReceipt { workflow_id: string }
+export interface ProcessReceipt {
+  workflow_id: string;
+}
 
 /** The orchestrator's routing decision for one member; `needs_parser` means no parser is registered for it yet. */
 export type ProcessRoute = "sbv" | "duckdb" | "deferred_embedded_material" | "needs_parser";
 export interface PackageProcessMember {
-  path: string; b2_version: string; detected_format: string; route: ProcessRoute; step: string;
+  path: string;
+  b2_version: string;
+  detected_format: string;
+  route: ProcessRoute;
+  step: string;
   /** Unit-catalog occurrence and version ids: the reader selects by these, not by path or B2 version. */
-  occurrence_id?: string; version_id?: string;
-  record_count?: number; generation_id?: string; error?: string;
+  occurrence_id?: string;
+  version_id?: string;
+  record_count?: number;
+  generation_id?: string;
+  error?: string;
   /** The count the source itself declares (e.g. the SMS XML root `count=`), when the format has one. */
   native_count?: number;
   verify_result?: "verified" | "partial" | "mismatch";
   verify_message?: string;
   /** E1 per-file state from engine/packageprocess/types.go:164; absent on legacy runs. */
-  file_key?: string; stage?: string; pause?: ReviewPause; revision?: number; waiting_since?: string;
-  source_type?: string; plan_ref?: string; batch_key?: string; relevance?: Relevance; decisions?: string[]; stage_error?: string;
+  file_key?: string;
+  stage?: string;
+  pause?: ReviewPause;
+  revision?: number;
+  waiting_since?: string;
+  source_type?: string;
+  plan_ref?: string;
+  batch_key?: string;
+  relevance?: Relevance;
+  decisions?: string[];
+  stage_error?: string;
   /** Separately retained context products; canonical extraction stays readable if this later step fails. */
-  context_products?: { status: string; container_id: string; publication_ids: string[]; counts: Record<string, number> };
+  context_products?: {
+    status: string;
+    container_id: string;
+    publication_ids: string[];
+    counts: Record<string, number>;
+  };
   context_products_error?: string;
 }
 /** Package process run. `pollers` is the live worker count on the run's task queue, or null when the lookup failed. */
 export interface PackageProcessStatus {
-  package_id: string; state: string; temporal_status: string; members: PackageProcessMember[]; pollers?: number | null; error?: string;
-  platform_store?: string; registry_version?: string; brain_stages_enabled?: boolean; reminder_error?: string;
+  package_id: string;
+  state: string;
+  temporal_status: string;
+  members: PackageProcessMember[];
+  pollers?: number | null;
+  error?: string;
+  platform_store?: string;
+  registry_version?: string;
+  brain_stages_enabled?: boolean;
+  reminder_error?: string;
 }
 
 /** Text for a run that is open while no worker polls its queue, or null when workers are present or the count is unknown.
  * Inputs: the run's open flag and its `pollers` count. Output: the owner-facing warning or null. Effects: none.
  */
 export function noWorkerWarning(open: boolean, pollers: number | null | undefined): string | null {
-  return open && pollers === 0 ? "Queued: no worker is polling this run's task queue. It will not progress until a worker starts." : null;
+  return open && pollers === 0
+    ? "Queued: no worker is polling this run's task queue. It will not progress until a worker starts."
+    : null;
 }
 
 /** Record count text with the source's declared count, flagging a difference.
@@ -75,7 +148,14 @@ export function recordCountText(member: PackageProcessMember): { text: string; m
 
 /** Error from the intake BFF that keeps the HTTP status and the parsed upstream body. */
 export class IntakeError extends Error {
-  constructor(message: string, public readonly status: number, public readonly body: unknown = undefined) { super(message); this.name = "IntakeError"; }
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly body: unknown = undefined
+  ) {
+    super(message);
+    this.name = "IntakeError";
+  }
 }
 
 /** Pull a readable message out of a FastAPI-style error body without hiding the upstream detail. */
@@ -90,15 +170,24 @@ function detailText(body: unknown, status: number): string {
 }
 
 /** Send one JSON request to the intake BFF; non-2xx raises IntakeError with status and body. */
-async function intakeCall<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<T> {
+async function intakeCall<T>(
+  path: string,
+  init: { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal } = {}
+): Promise<T> {
   const response = await fetch(`/api/intake${path}`, {
-    method: init.method ?? "GET", credentials: "same-origin", signal: init.signal,
+    method: init.method ?? "GET",
+    credentials: "same-origin",
+    signal: init.signal,
     headers: { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const text = await response.text();
   let body: unknown = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = { detail: text.slice(0, 500) }; }
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = { detail: text.slice(0, 500) };
+  }
   if (!response.ok) throw new IntakeError(detailText(body, response.status), response.status, body);
   return body as T;
 }
@@ -107,8 +196,17 @@ async function intakeCall<T>(path: string, init: { method?: string; body?: unkno
  * Inputs: the package id and the request key. Output: the workflow receipt, or the server's refusal as an `IntakeError`.
  * Effects: POST with `Idempotency-Key` = `request_key`; starts a Temporal workflow. The body carries no format: the orchestrator picks parsers.
  */
-export function startPackageProcess(packageId: string, requestKey: string, signal?: AbortSignal): Promise<ProcessReceipt> {
-  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, { method: "POST", body: { request_key: requestKey }, headers: { "Idempotency-Key": requestKey }, signal });
+export function startPackageProcess(
+  packageId: string,
+  requestKey: string,
+  signal?: AbortSignal
+): Promise<ProcessReceipt> {
+  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, {
+    method: "POST",
+    body: { request_key: requestKey },
+    headers: { "Idempotency-Key": requestKey },
+    signal,
+  });
 }
 
 /** The newest processing run of a package, or null when it has none. Read only; the run is the saved state. */
@@ -117,7 +215,11 @@ export function readLatestPackageRun(packageId: string, signal?: AbortSignal): P
 }
 
 /** Read one package process run with per-member format, route, step, record count and error. Read only. */
-export function readPackageProcess(packageId: string, workflowId: string, signal?: AbortSignal): Promise<PackageProcessStatus> {
+export function readPackageProcess(
+  packageId: string,
+  workflowId: string,
+  signal?: AbortSignal
+): Promise<PackageProcessStatus> {
   return intakeCall(`/packages/${encodeURIComponent(packageId)}/process/${encodeURIComponent(workflowId)}`, { signal });
 }
 
@@ -134,10 +236,14 @@ export function runIsOpen(state: string | undefined): boolean {
 }
 
 /** Name the URL parameter that remembers the last process workflow for one package. */
-export function packageProcessParam(packageId: string): string { return `wf_${packageId}`; }
+export function packageProcessParam(packageId: string): string {
+  return `wf_${packageId}`;
+}
 
 /** Mint a request key for an idempotent write. */
-export function newRequestKey(): string { return crypto.randomUUID(); }
+export function newRequestKey(): string {
+  return crypto.randomUUID();
+}
 
 /** Link a member into the workspace reader with the exact package/member/version/generation pins.
  * Inputs: the package id and one process member. Output: reader params, or null until the member has a generation, occurrence and version id.
@@ -145,18 +251,32 @@ export function newRequestKey(): string { return crypto.randomUUID(); }
  * The package id is the reader's `context_unit`; the catalog `occurrence_id` and `version_id` are its `occurrence` and `version`
  * (the reader resolves by these, so a member without them gets no link rather than a broken one).
  */
-export function memberReaderParams(packageId: string, member: PackageProcessMember, workflowId?: string): Record<string, string> | null {
+export function memberReaderParams(
+  packageId: string,
+  member: PackageProcessMember,
+  workflowId?: string
+): Record<string, string> | null {
   if (!member.generation_id || !member.occurrence_id || !member.version_id) return null;
-  return { view: "reader", context_unit: packageId, occurrence: member.occurrence_id, version: member.version_id,
-    generation: member.generation_id, ...(workflowId && member.pause === "P2" ? { p2_workflow_id: workflowId } : {}) };
+  return {
+    view: "reader",
+    context_unit: packageId,
+    occurrence: member.occurrence_id,
+    version: member.version_id,
+    generation: member.generation_id,
+    ...(workflowId && member.pause === "P2" ? { p2_workflow_id: workflowId } : {}),
+  };
 }
 
 /** Human label for a route; `needs_parser` is a state, not a choice. */
 export function routeLabel(route: ProcessRoute): string {
   switch (route) {
-    case "sbv": return "SBV parser";
-    case "duckdb": return "DuckDB template";
-    case "deferred_embedded_material": return "Embedded material (deferred)";
-    case "needs_parser": return "Needs a parser";
+    case "sbv":
+      return "SBV parser";
+    case "duckdb":
+      return "DuckDB template";
+    case "deferred_embedded_material":
+      return "Embedded material (deferred)";
+    case "needs_parser":
+      return "Needs a parser";
   }
 }

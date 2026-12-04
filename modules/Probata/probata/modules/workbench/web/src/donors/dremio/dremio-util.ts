@@ -19,7 +19,10 @@
  */
 import { useEffect, useRef } from "react";
 
-const icons = import.meta.glob("./icons/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const icons = import.meta.glob("./icons/*.svg", { query: "?raw", import: "default", eager: true }) as Record<
+  string,
+  string
+>;
 
 /** Join class names, skipping falsy values (the role `clsx` plays in dac/ui). */
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -35,12 +38,19 @@ export function iconSvg(name: string): string | null {
 export function useClickOutside<T extends HTMLElement>(handler: () => void) {
   const ref = useRef<T>(null);
   const latest = useRef(handler);
-  useEffect(() => { latest.current = handler; });
   useEffect(() => {
-    const listener = (event: MouseEvent | TouchEvent) => { if (ref.current && event.target instanceof Node && !ref.current.contains(event.target)) latest.current(); };
+    latest.current = handler;
+  });
+  useEffect(() => {
+    const listener = (event: MouseEvent | TouchEvent) => {
+      if (ref.current && event.target instanceof Node && !ref.current.contains(event.target)) latest.current();
+    };
     document.addEventListener("mousedown", listener);
     document.addEventListener("touchstart", listener);
-    return () => { document.removeEventListener("mousedown", listener); document.removeEventListener("touchstart", listener); };
+    return () => {
+      document.removeEventListener("mousedown", listener);
+      document.removeEventListener("touchstart", listener);
+    };
   }, []);
   return ref;
 }

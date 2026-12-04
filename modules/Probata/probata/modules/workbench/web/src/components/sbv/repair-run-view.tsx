@@ -28,7 +28,11 @@ export function RepairCheckList({ checks }: { checks: readonly ProfferRepairChec
   return (
     <ul className="space-y-1" aria-label="Plan checks" data-testid="repair-checks">
       {checks.map((check) => (
-        <li key={check.rule} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 text-xs" data-status={check.status}>
+        <li
+          key={check.rule}
+          className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 text-xs"
+          data-status={check.status}
+        >
           {check.status === "pass" ? (
             <CheckCircle2 className="mt-0.5 size-3.5 text-pw-positive" aria-hidden="true" />
           ) : (
@@ -38,7 +42,12 @@ export function RepairCheckList({ checks }: { checks: readonly ProfferRepairChec
             <span className="font-medium">{ruleLabel(check.rule)}</span>
             <span className="sr-only"> {check.status === "pass" ? "passed" : "failed"}</span>
             {check.reason && (
-              <span className={cn("block break-words text-[11px]", check.status === "pass" ? "text-pw-text-muted" : "text-pw-danger")}>
+              <span
+                className={cn(
+                  "block break-words text-[11px]",
+                  check.status === "pass" ? "text-pw-text-muted" : "text-pw-danger"
+                )}
+              >
                 {check.reason}
               </span>
             )}
@@ -84,23 +93,32 @@ export function RepairRunView({ status, onOpenRun }: { status: ProfferRepairRunS
           const Icon = STEP_ICON[step.status];
           const counts = summaryLine(step.summary);
           return (
-            <li key={step.step_id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 text-xs" data-status={step.status}>
+            <li
+              key={step.step_id}
+              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 text-xs"
+              data-status={step.status}
+            >
               <Icon className={cn("mt-0.5 size-3.5", STEP_TONE[step.status])} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate" title={step.activity}>
-                  <span className="font-mono text-[10px] text-pw-text-muted">{step.step_id}</span> {toolLabel(step.activity)}
+                  <span className="font-mono text-[10px] text-pw-text-muted">{step.step_id}</span>{" "}
+                  {toolLabel(step.activity)}
                   <span className="text-pw-text-muted"> · {step.status}</span>
                 </p>
                 {step.reason && <p className="break-words text-[11px] text-pw-danger">{step.reason}</p>}
                 {step.output_ref && (
                   <p className="truncate font-mono text-[10px]" title={step.output_ref}>
                     → {refName(step.output_ref)}
-                    {step.output_sha256 && <span className="text-pw-text-muted"> · sha256 {step.output_sha256.slice(0, 12)}</span>}
+                    {step.output_sha256 && (
+                      <span className="text-pw-text-muted"> · sha256 {step.output_sha256.slice(0, 12)}</span>
+                    )}
                   </p>
                 )}
                 {counts && <p className="text-[11px] text-pw-text-muted">{counts}</p>}
                 {step.receipt_ref && (
-                  <p className="truncate font-mono text-[10px] text-pw-text-muted" title={step.receipt_ref}>receipt {step.receipt_ref}</p>
+                  <p className="truncate font-mono text-[10px] text-pw-text-muted" title={step.receipt_ref}>
+                    receipt {step.receipt_ref}
+                  </p>
                 )}
               </div>
             </li>
@@ -109,10 +127,20 @@ export function RepairRunView({ status, onOpenRun }: { status: ProfferRepairRunS
       </ol>
       {status.checks.length > 0 && <RepairCheckList checks={status.checks} />}
       {status.reentry_preview_handle && (
-        <RepairedRunLine lead="Re-entered →" handle={status.reentry_preview_handle} name={lastOutputName(status)} onOpenRun={onOpenRun} />
+        <RepairedRunLine
+          lead="Re-entered →"
+          handle={status.reentry_preview_handle}
+          name={lastOutputName(status)}
+          onOpenRun={onOpenRun}
+        />
       )}
       {status.reentry_batch_id && (
-        <RepairBatchRuns mode={status.matter_mode} batchId={status.reentry_batch_id} lead="Re-entered →" onOpenRun={onOpenRun} />
+        <RepairBatchRuns
+          mode={status.matter_mode}
+          batchId={status.reentry_batch_id}
+          lead="Re-entered →"
+          onOpenRun={onOpenRun}
+        />
       )}
       {status.reentry_receipt_ref && (
         <p className="truncate font-mono text-[10px] text-pw-text-muted" title={status.reentry_receipt_ref}>
@@ -166,7 +194,15 @@ export function RepairedRunLine({
 }
 
 /** One batch's runs, each opening in Review once it is bound. */
-export function BatchRunList({ batch, lead, onOpenRun }: { batch: ProfferBatchStatus; lead: string; onOpenRun: OpenRun }) {
+export function BatchRunList({
+  batch,
+  lead,
+  onOpenRun,
+}: {
+  batch: ProfferBatchStatus;
+  lead: string;
+  onOpenRun: OpenRun;
+}) {
   const shown = batch.items.slice(0, 20);
   const { counts } = batch;
   return (
@@ -174,7 +210,9 @@ export function BatchRunList({ batch, lead, onOpenRun }: { batch: ProfferBatchSt
       <p>
         <span className="font-medium">{lead}</span> {counts.total} run{counts.total === 1 ? "" : "s"}
         <span className="text-pw-text-muted">
-          {" "}· {counts.done} done · {counts.queued + counts.running} in progress · {counts.waiting_on_gate} waiting · {counts.failed} failed
+          {" "}
+          · {counts.done} done · {counts.queued + counts.running} in progress · {counts.waiting_on_gate} waiting ·{" "}
+          {counts.failed} failed
         </span>
       </p>
       <ul className="space-y-0.5">
@@ -198,12 +236,24 @@ export function BatchRunList({ batch, lead, onOpenRun }: { batch: ProfferBatchSt
           </li>
         ))}
       </ul>
-      {batch.items.length > shown.length && <p className="text-[11px] text-pw-text-muted">+{batch.items.length - shown.length} more</p>}
+      {batch.items.length > shown.length && (
+        <p className="text-[11px] text-pw-text-muted">+{batch.items.length - shown.length} more</p>
+      )}
     </div>
   );
 }
 
-export function RepairBatchRuns({ mode, batchId, lead, onOpenRun }: { mode: MatterMode; batchId: string; lead: string; onOpenRun: OpenRun }) {
+export function RepairBatchRuns({
+  mode,
+  batchId,
+  lead,
+  onOpenRun,
+}: {
+  mode: MatterMode;
+  batchId: string;
+  lead: string;
+  onOpenRun: OpenRun;
+}) {
   const query = useQuery({
     queryKey: ["proffer-batch", mode, batchId],
     queryFn: ({ signal }) => getProfferBatch(batchId, mode, signal),
@@ -221,7 +271,15 @@ export function RepairBatchRuns({ mode, batchId, lead, onOpenRun }: { mode: Matt
   return <BatchRunList batch={query.data} lead={lead} onOpenRun={onOpenRun} />;
 }
 
-function RepairedRun({ mode, repairWorkflowId, onOpenRun }: { mode: MatterMode; repairWorkflowId: string; onOpenRun: OpenRun }) {
+function RepairedRun({
+  mode,
+  repairWorkflowId,
+  onOpenRun,
+}: {
+  mode: MatterMode;
+  repairWorkflowId: string;
+  onOpenRun: OpenRun;
+}) {
   const query = useQuery({
     queryKey: ["proffer-repair-run", mode, repairWorkflowId],
     queryFn: ({ signal }) => getProfferRepairRun(repairWorkflowId, mode, signal),
@@ -245,7 +303,15 @@ function RepairedRun({ mode, repairWorkflowId, onOpenRun }: { mode: MatterMode; 
  * own operation history (the engine's `repair.reentry` receipt); nothing renders without one.
  * The run's repair gate is not closed by this: the owner still answers it (decision 4A).
  */
-export function RepairedLink({ stages, mode, onOpenRun }: { stages: readonly ProfferOperationStage[]; mode: MatterMode; onOpenRun: OpenRun }) {
+export function RepairedLink({
+  stages,
+  mode,
+  onOpenRun,
+}: {
+  stages: readonly ProfferOperationStage[];
+  mode: MatterMode;
+  onOpenRun: OpenRun;
+}) {
   const link = useMemo(() => repairReentryFromStages(stages), [stages]);
   if (!link) return null;
   return link.kind === "run" ? (

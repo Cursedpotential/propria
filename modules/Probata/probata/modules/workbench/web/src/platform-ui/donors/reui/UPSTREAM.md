@@ -11,10 +11,10 @@ Pinned revision: `067aa0dc7f8bbfec1cd76fc5ad31f842be5f569a`.
 The GitHub commits API resolved that revision before retrieval. Raw files were
 downloaded using that exact SHA, never a floating branch for the copied bytes.
 
-| Adapted file | Exact upstream path | Retained original SHA-256 |
-|---|---|---|
-| `tabs.tsx` | `registry/bases/radix/ui/tabs.tsx` | `96ad5bec050c42dc755c8254c9d7408a04969df29ce5230d29196d1c64bff497` |
-| `alert.tsx` | `registry-reui/bases/radix/reui/alert.tsx` | `feebd86218ef90c8a6d98056ba52db7529859a20fe79ff3e9c179c1794f9148c` |
+| Adapted file | Exact upstream path                        | Retained original SHA-256                                          |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------ |
+| `tabs.tsx`   | `registry/bases/radix/ui/tabs.tsx`         | `96ad5bec050c42dc755c8254c9d7408a04969df29ce5230d29196d1c64bff497` |
+| `alert.tsx`  | `registry-reui/bases/radix/reui/alert.tsx` | `feebd86218ef90c8a6d98056ba52db7529859a20fe79ff3e9c179c1794f9148c` |
 
 Unmodified originals are retained in `upstream/*.tsx.txt`. The exact upstream
 MIT notice is retained in `LICENSE.md` (Copyright 2025 Keenthemes Inc).

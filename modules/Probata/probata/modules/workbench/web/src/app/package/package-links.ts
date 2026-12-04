@@ -10,10 +10,13 @@ export const STEPS = [
   { id: "review", name: "Review" },
   { id: "results", name: "Results" },
 ] as const;
-export type StepId = typeof STEPS[number]["id"];
+export type StepId = (typeof STEPS)[number]["id"];
 
 /** The package's address: `/package/<id>?container=&proposal=&workflow=&step=`. Unset values are dropped. */
-export function packageHref(packageId: string, extra: { container?: string; proposal?: string; workflow?: string; step?: StepId } = {}): string {
+export function packageHref(
+  packageId: string,
+  extra: { container?: string; proposal?: string; workflow?: string; step?: StepId } = {}
+): string {
   const params = new URLSearchParams(Object.entries(extra).filter(([, value]) => !!value) as [string, string][]);
   return `/package/${encodeURIComponent(packageId)}${params.size ? `?${params}` : ""}`;
 }

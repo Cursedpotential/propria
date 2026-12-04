@@ -7,16 +7,33 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { searchLane } from "@/lib/search-client";
-import { LANE_STEPS, formatDistance, formatSize, groupMeaningRows, type LaneKind, type QualityView, type SearchRow } from "@/lib/search-model";
+import {
+  LANE_STEPS,
+  formatDistance,
+  formatSize,
+  groupMeaningRows,
+  type LaneKind,
+  type QualityView,
+  type SearchRow,
+} from "@/lib/search-model";
 
-const MEANING_NOTE = "Meaning search covers the 5,797 files that have vectors today; name search covers all 2,454,452 files.";
+const MEANING_NOTE =
+  "Meaning search covers the 5,797 files that have vectors today; name search covers all 2,454,452 files.";
 
-export interface LaneEntry { row: SearchRow; chunks: number }
+export interface LaneEntry {
+  row: SearchRow;
+  chunks: number;
+}
 
 /** The selected row's lane entries, for the page to show in the inspector. */
 export function SearchLane(props: {
-  kind: LaneKind; q: string; selectedPath: string | null; selectedLane: LaneKind | null; quality: QualityView;
-  onSelect: (entry: LaneEntry, lane: LaneKind) => void; onRows: (lane: LaneKind, entries: LaneEntry[]) => void;
+  kind: LaneKind;
+  q: string;
+  selectedPath: string | null;
+  selectedLane: LaneKind | null;
+  quality: QualityView;
+  onSelect: (entry: LaneEntry, lane: LaneKind) => void;
+  onRows: (lane: LaneKind, entries: LaneEntry[]) => void;
 }) {
   const { kind, q, selectedPath, selectedLane, quality, onSelect, onRows } = props;
   const meaning = kind === "vectors";
@@ -25,12 +42,20 @@ export function SearchLane(props: {
   const result = useQuery({
     queryKey: ["find7-search", kind, q, limit, quality],
     queryFn: ({ signal }) => searchLane(q, kind, limit, signal, quality),
-    enabled: q.length > 0, retry: false, staleTime: 30_000, placeholderData: keepPreviousData,
+    enabled: q.length > 0,
+    retry: false,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
   const items = useMemo(() => result.data?.items ?? [], [result.data]);
-  const entries: LaneEntry[] = useMemo(() => meaning ? groupMeaningRows(items) : items.map(row => ({ row, chunks: 1 })), [items, meaning]);
+  const entries: LaneEntry[] = useMemo(
+    () => (meaning ? groupMeaningRows(items) : items.map((row) => ({ row, chunks: 1 }))),
+    [items, meaning]
+  );
   // Hand the loaded entries up so a reload can find the selected row again.
-  useEffect(() => { if (result.data) onRows(kind, entries); }, [result.data, entries, kind, onRows]);
+  useEffect(() => {
+    if (result.data) onRows(kind, entries);
+  }, [result.data, entries, kind, onRows]);
   const total = meaning ? items.length : entries.length;
   const canMore = !!result.data && items.length >= limit && step < LANE_STEPS.length - 1;
   const atCap = !!result.data && items.length >= limit && step === LANE_STEPS.length - 1;
@@ -39,50 +64,101 @@ export function SearchLane(props: {
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const at = selectedLane === kind ? entries.findIndex(entry => entry.row.path === selectedPath) : -1;
+    const at = selectedLane === kind ? entries.findIndex((entry) => entry.row.path === selectedPath) : -1;
     const next = event.key === "ArrowDown" ? Math.min(entries.length - 1, at + 1) : Math.max(0, at < 0 ? 0 : at - 1);
     if (!entries[next]) return;
     onSelect(entries[next], kind);
     event.currentTarget.querySelectorAll<HTMLElement>("[role=option]")[next]?.focus();
   };
 
-  return <section className="min-w-0 rounded-pw-control border border-pw-border-subtle bg-pw-surface" aria-label={`${title} results`}>
-    <header className="border-b border-pw-border-subtle px-3 py-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-xs text-pw-text-muted" role="status">
-          {!q ? "Type words to search" : result.isPending ? "Searching…" : result.isError ? "Unavailable"
-            : meaning ? `${entries.length.toLocaleString()} files from ${total.toLocaleString()} matching chunks` : `${total.toLocaleString()} shown`}
+  return (
+    <section
+      className="min-w-0 rounded-pw-control border border-pw-border-subtle bg-pw-surface"
+      aria-label={`${title} results`}
+    >
+      <header className="border-b border-pw-border-subtle px-3 py-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          <span className="text-xs text-pw-text-muted" role="status">
+            {!q
+              ? "Type words to search"
+              : result.isPending
+                ? "Searching…"
+                : result.isError
+                  ? "Unavailable"
+                  : meaning
+                    ? `${entries.length.toLocaleString()} files from ${total.toLocaleString()} matching chunks`
+                    : `${total.toLocaleString()} shown`}
+          </span>
+        </div>
+        {meaning && <p className="mt-1 text-xs text-pw-text-muted">{MEANING_NOTE}</p>}
+      </header>
+      {result.isError && (
+        <p className="px-3 py-3 text-sm text-pw-danger" role="alert">
+          {meaning ? "Meaning search" : "Name search"} unavailable:{" "}
+          {result.error instanceof Error ? result.error.message : "the search did not answer."}
+        </p>
+      )}
+      {result.data && !entries.length && (
+        <p className="px-3 py-3 text-sm text-pw-text-muted">
+          {meaning ? "No file with vectors matched these words." : "No file name or path matched these words."}
+        </p>
+      )}
+      {entries.length > 0 && (
+        <ul
+          role="listbox"
+          aria-label={`${title} rows`}
+          className="max-h-[60vh] divide-y divide-pw-border-subtle overflow-auto"
+          onKeyDown={move}
+        >
+          {entries.map(({ row, chunks }, index) => {
+            const selected = selectedLane === kind && selectedPath === row.path;
+            return (
+              <li
+                key={`${row.path}:${index}`}
+                role="option"
+                aria-selected={selected}
+                tabIndex={selected || (!selectedPath && index === 0) ? 0 : -1}
+                onClick={() => onSelect({ row, chunks }, kind)}
+                className={`cursor-pointer px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-pw-accent ${selected ? "bg-pw-surface-hover" : "hover:bg-pw-surface-hover/50"}`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate font-medium" title={row.filename}>
+                    {row.filename || row.path}
+                  </span>
+                  <span className="shrink-0 text-xs text-pw-text-muted">
+                    {meaning
+                      ? `distance ${formatDistance(row.score)}${chunks > 1 ? ` · x${chunks} chunks` : ""}`
+                      : `${formatSize(row.size)}${row.media_type ? ` · ${row.media_type}` : ""}`}
+                  </span>
+                </div>
+                <div className="truncate text-xs text-pw-text-muted" dir="rtl" title={row.path}>
+                  <bdi>{row.path}</bdi>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {meaning && entries.length > 0 && (
+        <p className="px-3 pt-2 text-xs text-pw-text-muted">Distance is the raw value: lower is closer.</p>
+      )}
+      <footer className="flex items-center justify-between gap-2 px-3 py-2">
+        <span className="text-xs text-pw-text-muted">
+          {atCap ? "This is the most the server returns for one search (100)." : ""}
         </span>
-      </div>
-      {meaning && <p className="mt-1 text-xs text-pw-text-muted">{MEANING_NOTE}</p>}
-    </header>
-    {result.isError && <p className="px-3 py-3 text-sm text-pw-danger" role="alert">
-      {meaning ? "Meaning search" : "Name search"} unavailable: {result.error instanceof Error ? result.error.message : "the search did not answer."}
-    </p>}
-    {result.data && !entries.length && <p className="px-3 py-3 text-sm text-pw-text-muted">
-      {meaning ? "No file with vectors matched these words." : "No file name or path matched these words."}</p>}
-    {entries.length > 0 && <ul role="listbox" aria-label={`${title} rows`} className="max-h-[60vh] divide-y divide-pw-border-subtle overflow-auto" onKeyDown={move}>
-      {entries.map(({ row, chunks }, index) => {
-        const selected = selectedLane === kind && selectedPath === row.path;
-        return <li key={`${row.path}:${index}`} role="option" aria-selected={selected} tabIndex={selected || (!selectedPath && index === 0) ? 0 : -1}
-          onClick={() => onSelect({ row, chunks }, kind)}
-          className={`cursor-pointer px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-pw-accent ${selected ? "bg-pw-surface-hover" : "hover:bg-pw-surface-hover/50"}`}>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate font-medium" title={row.filename}>{row.filename || row.path}</span>
-            <span className="shrink-0 text-xs text-pw-text-muted">
-              {meaning ? `distance ${formatDistance(row.score)}${chunks > 1 ? ` · x${chunks} chunks` : ""}` : `${formatSize(row.size)}${row.media_type ? ` · ${row.media_type}` : ""}`}
-            </span>
-          </div>
-          <div className="truncate text-xs text-pw-text-muted" dir="rtl" title={row.path}><bdi>{row.path}</bdi></div>
-        </li>;
-      })}
-    </ul>}
-    {meaning && entries.length > 0 && <p className="px-3 pt-2 text-xs text-pw-text-muted">Distance is the raw value: lower is closer.</p>}
-    <footer className="flex items-center justify-between gap-2 px-3 py-2">
-      <span className="text-xs text-pw-text-muted">{atCap ? "This is the most the server returns for one search (100)." : ""}</span>
-      {canMore && <Button type="button" variant="outline" size="sm" disabled={result.isFetching} onClick={() => setStep(step + 1)}>
-        {result.isFetching ? "Loading…" : `Load more (up to ${LANE_STEPS[step + 1]})`}</Button>}
-    </footer>
-  </section>;
+        {canMore && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={result.isFetching}
+            onClick={() => setStep(step + 1)}
+          >
+            {result.isFetching ? "Loading…" : `Load more (up to ${LANE_STEPS[step + 1]})`}
+          </Button>
+        )}
+      </footer>
+    </section>
+  );
 }

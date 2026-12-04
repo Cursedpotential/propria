@@ -37,15 +37,10 @@
     "formal_evidence": "not_admitted",
     "generation": 1,
     "master_id": "master:synthetic",
-    "profiles": [
-      "synthetic.ai-chat:0.1"
-    ],
+    "profiles": ["synthetic.ai-chat:0.1"],
     "quarantine": {
       "policy": "redundant_ai_exports_only",
-      "source_ids": [
-        "source:native",
-        "source:browser"
-      ],
+      "source_ids": ["source:native", "source:browser"],
       "state": "blocked"
     },
     "record_sets": [
@@ -139,11 +134,7 @@
       "extensions": {
         "synthetic.native": {
           "node_id": "n0",
-          "unknown_field": [
-            false,
-            null,
-            7
-          ]
+          "unknown_field": [false, null, 7]
         }
       },
       "id": "unit:0",
@@ -169,11 +160,7 @@
       "extensions": {
         "synthetic.native": {
           "node_id": "n1",
-          "unknown_field": [
-            false,
-            null,
-            7
-          ]
+          "unknown_field": [false, null, 7]
         }
       },
       "id": "unit:1",
@@ -204,11 +191,7 @@
             "code": 0,
             "text": "Done"
           },
-          "unknown_field": [
-            false,
-            null,
-            7
-          ]
+          "unknown_field": [false, null, 7]
         }
       },
       "id": "unit:2",
@@ -236,11 +219,7 @@
       "extensions": {
         "synthetic.native": {
           "node_id": "n3",
-          "unknown_field": [
-            false,
-            null,
-            7
-          ]
+          "unknown_field": [false, null, 7]
         }
       },
       "id": "unit:3",

@@ -2,16 +2,16 @@
  * Byline: Codex · GPT-5 · 2026-08-16
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE || '/api';
+const API_BASE = import.meta.env.VITE_API_BASE || "/api";
 
-export type ProviderName = 'ollama' | 'nvidia' | 'openrouter' | 'anthropic' | 'openai' | 'google' | 'groq';
+export type ProviderName = "ollama" | "nvidia" | "openrouter" | "anthropic" | "openai" | "google" | "groq";
 
 export interface ProviderInfo {
   provider: ProviderName;
   available: boolean;
   default_model: string;
   models: string[];
-  source: 'live' | 'unconfigured' | 'error';
+  source: "live" | "unconfigured" | "error";
   error?: string;
 }
 
@@ -69,7 +69,7 @@ export interface SentimentRequest {
 }
 
 export interface SentimentResponse {
-  sentiment: 'positive' | 'negative' | 'neutral' | 'mixed';
+  sentiment: "positive" | "negative" | "neutral" | "mixed";
   score: number;
   emotions: Record<string, number>;
   reasoning: string;
@@ -138,14 +138,14 @@ export interface ComparisonResponse {
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${url}`, {
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
       ...options?.headers,
     },
     ...options,
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+    const error = await response.json().catch(() => ({ detail: "Unknown error" }));
     throw new Error(error.detail || `HTTP ${response.status}`);
   }
 
@@ -154,56 +154,51 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const classificationApi = {
   classify: (request: ClassificationRequest) =>
-    fetchJson<ClassificationResponse>('/classification/classify', {
-      method: 'POST',
+    fetchJson<ClassificationResponse>("/classification/classify", {
+      method: "POST",
       body: JSON.stringify(request),
     }),
 
   batchClassify: (request: BatchClassificationRequest) =>
-    fetchJson<BatchClassificationResponse>('/classification/batch', {
-      method: 'POST',
+    fetchJson<BatchClassificationResponse>("/classification/batch", {
+      method: "POST",
       body: JSON.stringify(request),
     }),
 
-  getCategories: () =>
-    fetchJson<{ categories: string[] }>('/classification/categories'),
+  getCategories: () => fetchJson<{ categories: string[] }>("/classification/categories"),
 
-  getProviders: (refresh = false) =>
-    fetchJson<ProvidersListResponse>(`/classification/providers?refresh=${refresh}`),
+  getProviders: (refresh = false) => fetchJson<ProvidersListResponse>(`/classification/providers?refresh=${refresh}`),
 };
 
 export const sentimentApi = {
   analyze: (request: SentimentRequest) =>
-    fetchJson<SentimentResponse>('/sentiment/analyze', {
-      method: 'POST',
+    fetchJson<SentimentResponse>("/sentiment/analyze", {
+      method: "POST",
       body: JSON.stringify(request),
     }),
 
   batchAnalyze: (request: BatchSentimentRequest) =>
-    fetchJson<BatchSentimentResponse>('/sentiment/batch', {
-      method: 'POST',
+    fetchJson<BatchSentimentResponse>("/sentiment/batch", {
+      method: "POST",
       body: JSON.stringify(request),
     }),
 };
 
 export const comparisonApi = {
   run: (request: ComparisonRequest) =>
-    fetchJson<ComparisonResponse>('/comparison/run', {
-      method: 'POST',
+    fetchJson<ComparisonResponse>("/comparison/run", {
+      method: "POST",
       body: JSON.stringify(request),
     }),
 
-  getProviders: (refresh = false) =>
-    fetchJson<ProvidersListResponse>(`/comparison/providers?refresh=${refresh}`),
+  getProviders: (refresh = false) => fetchJson<ProvidersListResponse>(`/comparison/providers?refresh=${refresh}`),
 
-  export: (runId: string, format: 'json' | 'csv', includeRaw = false) =>
+  export: (runId: string, format: "json" | "csv", includeRaw = false) =>
     fetch(`${API_BASE}/comparison/export?format=${format}&include_raw=${includeRaw}&comparison_id=${runId}`, {
-      method: 'POST',
-    }).then(res => res.blob()),
+      method: "POST",
+    }).then((res) => res.blob()),
 
-  listRuns: () =>
-    fetchJson<{ runs: string[] }>('/comparison/runs'),
+  listRuns: () => fetchJson<{ runs: string[] }>("/comparison/runs"),
 
-  getRun: (runId: string) =>
-    fetchJson<ComparisonResponse>(`/comparison/runs/${runId}`),
+  getRun: (runId: string) => fetchJson<ComparisonResponse>(`/comparison/runs/${runId}`),
 };

@@ -14,8 +14,13 @@ type NativeLocation =
   | { kind: "selected"; selection: NativeChatGPTSelection; returnTo?: string };
 
 const nativeKeys = new Set([
-  "native_unit", "native_member", "native_generation", "native_conversation",
-  "native_branch", "native_node", "native_mode",
+  "native_unit",
+  "native_member",
+  "native_generation",
+  "native_conversation",
+  "native_branch",
+  "native_node",
+  "native_mode",
 ]);
 const returnPaths = new Set(["/sources", "/search", "/m/search", "/workspace"]);
 const generationPattern = /^[a-f0-9]{64}$/;
@@ -31,12 +36,13 @@ function validId(value: string | null): value is string {
 
 /** Parse the exact native source and turn without allowing invalid pins into another reader. */
 export function parseNativeChatGPTLocation(params: URLSearchParams): NativeLocation {
-  const keys = [...params.keys()].filter(key => key.startsWith("native_"));
+  const keys = [...params.keys()].filter((key) => key.startsWith("native_"));
   if (!keys.length) return { kind: "none" };
   const invalid: NativeLocation = {
-    kind: "invalid", message: "Open a native ChatGPT export with its exact unit, member and generation.",
+    kind: "invalid",
+    message: "Open a native ChatGPT export with its exact unit, member and generation.",
   };
-  if (new Set(keys).size !== keys.length || keys.some(key => !nativeKeys.has(key))) return invalid;
+  if (new Set(keys).size !== keys.length || keys.some((key) => !nativeKeys.has(key))) return invalid;
 
   const unitId = params.get("native_unit");
   const memberId = params.get("native_member");
@@ -50,13 +56,16 @@ export function parseNativeChatGPTLocation(params: URLSearchParams): NativeLocat
   const messageNode = params.get("native_node");
   const mode = params.get("native_mode");
   if ((branchHead !== null || messageNode !== null) && conversationIndex === undefined) return invalid;
-  if (messageNode === "" || (mode !== null && mode !== "original" && mode !== "ingested" && mode !== "side-by-side")) return invalid;
+  if (messageNode === "" || (mode !== null && mode !== "original" && mode !== "ingested" && mode !== "side-by-side"))
+    return invalid;
 
   const returns = params.getAll("return_to");
   return {
     kind: "selected",
     selection: {
-      unitId, memberId, generationId,
+      unitId,
+      memberId,
+      generationId,
       ...(conversationIndex !== undefined && { conversationIndex }),
       ...(branchHead !== null && { branchHead }),
       ...(messageNode !== null && { messageNode }),
@@ -69,7 +78,9 @@ export function parseNativeChatGPTLocation(params: URLSearchParams): NativeLocat
 /** Build the native Context location with its generation, turn and safe return destination. */
 export function nativeChatGPTHref(selection: NativeChatGPTSelection, returnTo?: string): string {
   const params = new URLSearchParams({
-    native_unit: selection.unitId, native_member: selection.memberId, native_generation: selection.generationId,
+    native_unit: selection.unitId,
+    native_member: selection.memberId,
+    native_generation: selection.generationId,
   });
   if (selection.conversationIndex !== undefined) params.set("native_conversation", String(selection.conversationIndex));
   if (selection.branchHead !== undefined) params.set("native_branch", selection.branchHead);

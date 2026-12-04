@@ -16,7 +16,9 @@ export default function ToolsPage() {
       <SourcePinnedAction />
       <details className="border bg-pw-surface p-4">
         <summary className="cursor-pointer text-sm font-semibold">Browse published tools</summary>
-        <div className="mt-4"><ToolExplorer /></div>
+        <div className="mt-4">
+          <ToolExplorer />
+        </div>
       </details>
     </div>
   );

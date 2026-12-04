@@ -73,8 +73,7 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
     });
   }, [tool.name, serverKey]);
 
-  const setValue = (key: string, value: FieldValue) =>
-    setValues((prev) => ({ ...prev, [key]: value }));
+  const setValue = (key: string, value: FieldValue) => setValues((prev) => ({ ...prev, [key]: value }));
 
   function buildArguments(): Record<string, unknown> | null {
     if (useRawFallback) {
@@ -203,9 +202,7 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
               {key}
               {required.has(key) && <span className="text-pw-danger"> *</span>}
             </Label>
-            {propSchema.description && (
-              <p className="text-xs text-pw-text-muted">{propSchema.description}</p>
-            )}
+            {propSchema.description && <p className="text-xs text-pw-text-muted">{propSchema.description}</p>}
             {propSchema.enum ? (
               <select
                 id={`tool-field-${key}`}
@@ -249,7 +246,11 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
       {fieldError && <p className="text-xs text-pw-danger">{fieldError}</p>}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={handleInvoke} disabled={busy || disabled || !onStart} title={disabled ? disabledReason : undefined}>
+        <Button
+          onClick={handleInvoke}
+          disabled={busy || disabled || !onStart}
+          title={disabled ? disabledReason : undefined}
+        >
           {busy ? "Starting…" : "Start monitored run"}
         </Button>
         <Button type="button" variant="outline" onClick={handleFillExample} disabled={busy}>

@@ -74,9 +74,8 @@ export function parseCallRecord(record: ProfferGenericRecord): CallRow | null {
   const content = isRecord(payload.content) ? payload.content : {};
   const participants = Array.isArray(payload.participants) ? payload.participants : [];
   const firstParticipant = participants.find(isRecord);
-  const identifier = firstParticipant && typeof firstParticipant.identifier === "string"
-    ? firstParticipant.identifier
-    : "";
+  const identifier =
+    firstParticipant && typeof firstParticipant.identifier === "string" ? firstParticipant.identifier : "";
 
   const occurredAt = typeof payload.occurred_at === "string" ? payload.occurred_at : record.occurred_at;
   const missed = content.missed === true;
@@ -137,7 +136,13 @@ export function CallsTable({ rows }: CallsTableProps) {
           >
             <div className="flex min-w-0 items-center gap-3">
               <div className={`shrink-0 rounded-full bg-pw-surface-tile p-2 ${tone}`}>
-                {row.missed ? <PhoneOff className="size-4" /> : row.direction === "unknown" ? <PhoneCall className="size-4" /> : <Icon className="size-4" />}
+                {row.missed ? (
+                  <PhoneOff className="size-4" />
+                ) : row.direction === "unknown" ? (
+                  <PhoneCall className="size-4" />
+                ) : (
+                  <Icon className="size-4" />
+                )}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{row.number}</p>
@@ -147,7 +152,8 @@ export function CallsTable({ rows }: CallsTableProps) {
             </div>
             <div className="shrink-0 text-right">
               <Badge variant={row.missed ? "destructive" : "outline"} className="text-[11px]">
-                {label}{row.disposition !== "—" ? ` · ${row.disposition}` : ""}
+                {label}
+                {row.disposition !== "—" ? ` · ${row.disposition}` : ""}
               </Badge>
               <p className="mt-1 text-xs text-pw-text-muted">{row.whenLabel}</p>
             </div>

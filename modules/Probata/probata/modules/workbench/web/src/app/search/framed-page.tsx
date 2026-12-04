@@ -4,5 +4,9 @@ import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import SearchPage from "./page";
 
 export default function FramedSearchPage() {
-  return <WorkspaceFrame current="search" crumbs={<span aria-current="page">Search</span>}><SearchPage /></WorkspaceFrame>;
+  return (
+    <WorkspaceFrame current="search" crumbs={<span aria-current="page">Search</span>}>
+      <SearchPage />
+    </WorkspaceFrame>
+  );
 }

@@ -9,7 +9,11 @@ import { conversationApi, newIdempotencyKey } from "@/lib/conversation-actions-c
 
 /** The registry changes with a deploy, not with a click. */
 export function useExtractors() {
-  return useQuery({ queryKey: ["extractors"], queryFn: ({ signal }) => conversationApi.extractors(signal), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: ["extractors"],
+    queryFn: ({ signal }) => conversationApi.extractors(signal),
+    staleTime: 5 * 60_000,
+  });
 }
 
 /** Read the current exact target and extractor admission without starting work.
@@ -17,7 +21,13 @@ export function useExtractors() {
  * Effects: preflight POST; use before the independently guarded dispatch.
  */
 export function useExtractionPreflight(threadIds: readonly string[], extractors: readonly string[], enabled = true) {
-  return useQuery({ queryKey: ["extraction-preflight", threadIds, extractors], queryFn: ({ signal }) => conversationApi.preflight(threadIds, extractors, signal), enabled: enabled && threadIds.length > 0 && extractors.length > 0, retry: false, staleTime: 0 });
+  return useQuery({
+    queryKey: ["extraction-preflight", threadIds, extractors],
+    queryFn: ({ signal }) => conversationApi.preflight(threadIds, extractors, signal),
+    enabled: enabled && threadIds.length > 0 && extractors.length > 0,
+    retry: false,
+    staleTime: 0,
+  });
 }
 
 /** A set of checked conversation ids. */
@@ -77,7 +87,12 @@ export function useActionStatus(workflowId: string | null, threadIds: readonly s
       for (const id of threadIds) void queryClient.invalidateQueries({ queryKey: ["thread-extractions", id] });
       return status;
     },
-    refetchInterval: (query) => query.state.error ? false : query.state.data && !["pending", "queued", "running", "retrying"].includes(query.state.data.outcome) ? false : 2500,
+    refetchInterval: (query) =>
+      query.state.error
+        ? false
+        : query.state.data && !["pending", "queued", "running", "retrying"].includes(query.state.data.outcome)
+          ? false
+          : 2500,
   });
 }
 
@@ -87,6 +102,7 @@ export function useThreadExtractions(threadId: string, enabled = true) {
     queryKey: ["thread-extractions", threadId] as const,
     enabled,
     queryFn: ({ signal }) => conversationApi.extractions(threadId, signal),
-    refetchInterval: (query) => (query.state.data?.extractors.some((group) => group.status === "running") ? 4000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.extractors.some((group) => group.status === "running") ? 4000 : false,
   });
 }

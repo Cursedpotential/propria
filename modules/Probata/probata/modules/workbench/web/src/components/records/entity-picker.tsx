@@ -61,7 +61,9 @@ export function EntityPicker({ label, rawIdentity, value, disabled, onChange }: 
 
   return (
     <div className="space-y-1.5 rounded-pw-control border p-2">
-      <p className="text-xs font-medium">{label}: {rawIdentity || "missing raw identity"}</p>
+      <p className="text-xs font-medium">
+        {label}: {rawIdentity || "missing raw identity"}
+      </p>
       <div className="flex gap-2">
         <Input
           value={query}
@@ -102,11 +104,23 @@ export function EntityPicker({ label, rawIdentity, value, disabled, onChange }: 
           aria-label={`New entity type for ${label}`}
           disabled={disabled}
         >
-          <option value="person">Person</option><option value="phone">Phone</option><option value="email">Email</option>
-          <option value="handle">Handle</option><option value="account">Account</option><option value="device">Device</option>
-          <option value="org">Organization</option><option value="institution">Institution</option><option value="platform">Platform</option>
+          <option value="person">Person</option>
+          <option value="phone">Phone</option>
+          <option value="email">Email</option>
+          <option value="handle">Handle</option>
+          <option value="account">Account</option>
+          <option value="device">Device</option>
+          <option value="org">Organization</option>
+          <option value="institution">Institution</option>
+          <option value="platform">Platform</option>
         </select>
-        <Button type="button" size="sm" variant="secondary" onClick={create} disabled={disabled || loading || !query.trim()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={create}
+          disabled={disabled || loading || !query.trim()}
+        >
           Create “{query.trim() || "new entity"}”
         </Button>
       </div>

@@ -44,13 +44,11 @@ export function FixedCaseProvider({ children }: { children: React.ReactNode }) {
     listMatters(50, 0)
       .then((response) => {
         if (response.total === 0) {
-          throw new Error(
-            "The Platform has no case. Restore the single canonical case before intake continues.",
-          );
+          throw new Error("The Platform has no case. Restore the single canonical case before intake continues.");
         }
         if (response.total !== 1 || response.data.length !== 1) {
           throw new Error(
-            `The Platform returned ${response.total} Matters. This is split or duplicated case data, not a choice for the operator.`,
+            `The Platform returned ${response.total} Matters. This is split or duplicated case data, not a choice for the operator.`
           );
         }
         return getMatter(response.data[0].id);
@@ -75,7 +73,7 @@ export function FixedCaseProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<FixedCaseContextValue>(
     () => ({ matter, primaryCourtCase: selectAdmittedCourtCase(matter), loading, error }),
-    [matter, loading, error],
+    [matter, loading, error]
   );
 
   return <FixedCaseContext.Provider value={value}>{children}</FixedCaseContext.Provider>;

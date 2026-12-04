@@ -14,40 +14,39 @@ Import the small Probata adapters from `@/platform-ui/review-controls`.
 The donor's compositional Tabs and Alert exports are also directly available
 under `@/platform-ui/donors/reui/` when an adapter does not fit.
 
-| Control | Owned by this component | Owned by the consuming module |
-|---|---|---|
-| `ReviewSourceHeader` | Wrapping title/summary/status/action layout | Exact source identity and navigation action |
-| `ReviewStatusChip` | Existing Badge presentation | Truthful label; no implicit success or promotion |
-| `ReviewSelection` | Checkbox label, mixed state, disabled explanation | Selected identities, eligibility, save state and persistence |
-| `ReviewDetailsDrawer` | Existing Sheet modal, focus trap/return, full phone width | Version/locator/details content |
-| `ReviewResultTabs` | Forked ReUI tabs, disabled explanations | Stable unique tab IDs, active enabled ID, result content |
-| `ReviewResultNotice` | Forked ReUI alert/title/action slots | Actual failure/empty/loading state and retry operation |
-| `ReviewReadingSurface` | Readable width and wrapping controls | Reader content, paging, editor drafts and scroll restoration |
+| Control                | Owned by this component                                   | Owned by the consuming module                                |
+| ---------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `ReviewSourceHeader`   | Wrapping title/summary/status/action layout               | Exact source identity and navigation action                  |
+| `ReviewStatusChip`     | Existing Badge presentation                               | Truthful label; no implicit success or promotion             |
+| `ReviewSelection`      | Checkbox label, mixed state, disabled explanation         | Selected identities, eligibility, save state and persistence |
+| `ReviewDetailsDrawer`  | Existing Sheet modal, focus trap/return, full phone width | Version/locator/details content                              |
+| `ReviewResultTabs`     | Forked ReUI tabs, disabled explanations                   | Stable unique tab IDs, active enabled ID, result content     |
+| `ReviewResultNotice`   | Forked ReUI alert/title/action slots                      | Actual failure/empty/loading state and retry operation       |
+| `ReviewReadingSurface` | Readable width and wrapping controls                      | Reader content, paging, editor drafts and scroll restoration |
 
 ```tsx
 <ReviewReadingSurface
-  header={<ReviewSourceHeader
-    title={source.title}
-    summary={source.sourceLabel}
-    status={{ label: source.originLabel }}
-    actions={<ReviewDetailsDrawer
-      title="Source details"
-      description="The exact source version supporting this result.">
-      {sourceDetails}
-    </ReviewDetailsDrawer>}
-  />}
-  controls={<ReviewSelection
-    label="Select this source"
-    checked={selection.has(source.id)}
-    onCheckedChange={(checked) => onSelect(source.id, checked)}
-  />}
+  header={
+    <ReviewSourceHeader
+      title={source.title}
+      summary={source.sourceLabel}
+      status={{ label: source.originLabel }}
+      actions={
+        <ReviewDetailsDrawer title="Source details" description="The exact source version supporting this result.">
+          {sourceDetails}
+        </ReviewDetailsDrawer>
+      }
+    />
+  }
+  controls={
+    <ReviewSelection
+      label="Select this source"
+      checked={selection.has(source.id)}
+      onCheckedChange={(checked) => onSelect(source.id, checked)}
+    />
+  }
 >
-  <ReviewResultTabs
-    label="Source and results"
-    value={activeTab}
-    onValueChange={setActiveTab}
-    tabs={resultTabs}
-  />
+  <ReviewResultTabs label="Source and results" value={activeTab} onValueChange={setActiveTab} tabs={resultTabs} />
 </ReviewReadingSurface>
 ```
 

@@ -24,20 +24,60 @@ import { cx, iconSvg } from "./dremio-util";
  * Inputs: `name` like `entities/space`, optional size in px and `alt` for assistive text. Output: an inline SVG that
  * inherits `currentColor` for the monochrome interface icons. Effects: none. Choose it wherever dac/ui used `<dremio-icon>`.
  */
-export function Icon({ name, size = 24, alt, className, style }: { name: string; size?: number; alt?: string; className?: string; style?: CSSProperties }) {
+export function Icon({
+  name,
+  size = 24,
+  alt,
+  className,
+  style,
+}: {
+  name: string;
+  size?: number;
+  alt?: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
   const svg = iconSvg(name);
-  return <span className={cx("dremio-icon", className)} role={alt ? "img" : undefined} aria-label={alt} aria-hidden={alt ? undefined : true}
-    style={{ inlineSize: size, blockSize: size, ...style }} data-icon={name} dangerouslySetInnerHTML={{ __html: svg ?? "" }} />;
+  return (
+    <span
+      className={cx("dremio-icon", className)}
+      role={alt ? "img" : undefined}
+      aria-label={alt}
+      aria-hidden={alt ? undefined : true}
+      style={{ inlineSize: size, blockSize: size, ...style }}
+      data-icon={name}
+      dangerouslySetInnerHTML={{ __html: svg ?? "" }}
+    />
+  );
 }
 
 /** Icon-only button with a title tooltip (the dremio-ui-lib `IconButton` contract: `tooltip`, `onClick`, `className`).
  * Inputs: a tooltip string, which is also the accessible name, and the icon as children. Effects: none beyond onClick.
  */
-export function IconButton({ tooltip, className, children, ...rest }: { tooltip?: string; className?: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" title={tooltip} aria-label={rest["aria-label"] ?? tooltip} className={cx("dremio-icon-button", className)} {...rest}>{children}</button>;
+export function IconButton({
+  tooltip,
+  className,
+  children,
+  ...rest
+}: { tooltip?: string; className?: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      title={tooltip}
+      aria-label={rest["aria-label"] ?? tooltip}
+      className={cx("dremio-icon-button", className)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
 }
 
 /** Loading spinner using the transplanted `interface/spinner` icon. */
 export function Spinner({ style }: { style?: CSSProperties }) {
-  return <span className="dremio-spinner" role="status" aria-label="Loading" style={style}><Icon name="interface/spinner" size={24} /></span>;
+  return (
+    <span className="dremio-spinner" role="status" aria-label="Loading" style={style}>
+      <Icon name="interface/spinner" size={24} />
+    </span>
+  );
 }

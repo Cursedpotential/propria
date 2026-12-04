@@ -11,7 +11,13 @@ export interface AnalysisProjection {
   projection_hash: string;
   claim_count: number;
   completed_at?: string;
-  source_pins?: { source_id: string; source_version_id: string; source_object_id: string; source_object_sha256: string; source_object_uri: string }[];
+  source_pins?: {
+    source_id: string;
+    source_version_id: string;
+    source_object_id: string;
+    source_object_sha256: string;
+    source_object_uri: string;
+  }[];
 }
 
 export interface AnalysisQuery {
@@ -76,7 +82,10 @@ const API_BASE = import.meta.env.VITE_API_URL || "";
  * Pick for snapshot selection; never manufacture pins from candidate rows.
  */
 export function getAnalysisProjections(cursor?: string, signal?: AbortSignal) {
-  return request<{ available?: boolean; reason?: string; items: AnalysisProjection[]; next_cursor?: string }>(`/projections${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { signal });
+  return request<{ available?: boolean; reason?: string; items: AnalysisProjection[]; next_cursor?: string }>(
+    `/projections${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    { signal }
+  );
 }
 
 /** Call the existing Workbench boundary without sending service credentials to the browser.
@@ -87,7 +96,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}/api/analysis${path}`, init);
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
-    throw new ApiError(typeof payload.detail === "string" ? payload.detail : `Analysis request failed (${response.status})`, response.status);
+    throw new ApiError(
+      typeof payload.detail === "string" ? payload.detail : `Analysis request failed (${response.status})`,
+      response.status
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -98,7 +110,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
  */
 export function startAnalysisQuery(query: AnalysisQuery, key: string) {
   return request<{ workflow_id: string; run_id: string }>("/queries", {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(query),
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify(query),
   });
 }
 
@@ -122,13 +136,26 @@ export function getAnalysisContent(workflowId: string, signal?: AbortSignal) {
  * Inputs: recorded projection and chosen read controls. Output: query contract.
  * Effects: none; never infer a revision from whichever candidate is newest.
  */
-export function analysisQuery(projection: Pick<AnalysisProjection, "access_policy_id" | "approved_revision_id" | "approval_digest" | "projection_generation_id" | "projection_hash">, perspective: AnalysisQuery["perspective"], cutoff: string, cursor?: string): AnalysisQuery {
-  if (perspective === "as_lived" && (!cutoff || !Number.isFinite(new Date(cutoff).getTime()))) throw new Error("Choose the as-lived cutoff date and time.");
+export function analysisQuery(
+  projection: Pick<
+    AnalysisProjection,
+    "access_policy_id" | "approved_revision_id" | "approval_digest" | "projection_generation_id" | "projection_hash"
+  >,
+  perspective: AnalysisQuery["perspective"],
+  cutoff: string,
+  cursor?: string
+): AnalysisQuery {
+  if (perspective === "as_lived" && (!cutoff || !Number.isFinite(new Date(cutoff).getTime())))
+    throw new Error("Choose the as-lived cutoff date and time.");
   return {
-    access_policy_id: projection.access_policy_id, approved_revision_id: projection.approved_revision_id,
-    approval_digest: projection.approval_digest, projection_generation_id: projection.projection_generation_id,
-    projection_hash: projection.projection_hash, perspective,
-    ...(perspective === "as_lived" ? { horizon: new Date(cutoff).toISOString() } : {}), limit: 25,
+    access_policy_id: projection.access_policy_id,
+    approved_revision_id: projection.approved_revision_id,
+    approval_digest: projection.approval_digest,
+    projection_generation_id: projection.projection_generation_id,
+    projection_hash: projection.projection_hash,
+    perspective,
+    ...(perspective === "as_lived" ? { horizon: new Date(cutoff).toISOString() } : {}),
+    limit: 25,
     ...(cursor ? { cursor } : {}),
   };
 }

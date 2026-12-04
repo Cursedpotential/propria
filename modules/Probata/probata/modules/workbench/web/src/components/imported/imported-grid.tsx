@@ -21,7 +21,12 @@ import { useCallback, useMemo, useState } from "react";
 
 import { useWorkspaceGridTheme } from "@/components/shared/workspace-grid-theme";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -56,7 +61,15 @@ interface ImportedGridProps<Row> {
 
 const PREFETCH_ROW_MARGIN = 20;
 
-export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filterLabel = "Filter", empty = "Nothing to show.", className }: ImportedGridProps<Row>) {
+export function ImportedGrid<Row>({
+  rows,
+  columns,
+  onRowClick,
+  onReachEnd,
+  filterLabel = "Filter",
+  empty = "Nothing to show.",
+  className,
+}: ImportedGridProps<Row>) {
   const phone = useIsMobile();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const theme = useWorkspaceGridTheme(host);
@@ -66,7 +79,10 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
 
   const visible = useMemo(() => {
     const defaults = new Set(columns.filter((column) => (phone ? column.phone : true)).map((column) => column.id));
-    const chosen = hidden === null ? defaults : new Set(columns.filter((column) => !hidden.has(column.id)).map((column) => column.id));
+    const chosen =
+      hidden === null
+        ? defaults
+        : new Set(columns.filter((column) => !hidden.has(column.id)).map((column) => column.id));
     return columns.filter((column) => chosen.has(column.id));
   }, [columns, hidden, phone]);
 
@@ -82,7 +98,11 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
         out = out.sort((a, b) => {
           const left = key(a);
           const right = key(b);
-          return (typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right), undefined, { numeric: true })) * sort.dir;
+          return (
+            (typeof left === "number" && typeof right === "number"
+              ? left - right
+              : String(left).localeCompare(String(right), undefined, { numeric: true })) * sort.dir
+          );
         });
       }
     }
@@ -90,8 +110,14 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
   }, [columns, filter, rows, sort]);
 
   const gridColumns = useMemo<GridColumn[]>(
-    () => visible.map((column) => ({ id: column.id, title: column.title + (sort?.id === column.id ? (sort.dir === 1 ? " ▲" : " ▼") : ""), width: column.width, grow: column.grow })),
-    [sort, visible],
+    () =>
+      visible.map((column) => ({
+        id: column.id,
+        title: column.title + (sort?.id === column.id ? (sort.dir === 1 ? " ▲" : " ▼") : ""),
+        width: column.width,
+        grow: column.grow,
+      })),
+    [sort, visible]
   );
 
   const getCellContent = useCallback(
@@ -101,14 +127,21 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
       const text = entry && column ? column.text(entry) : "";
       const color = entry && column?.color ? column.color(entry) : undefined;
       return {
-        kind: GridCellKind.Text, data: text, displayData: text, allowOverlay: false, readonly: true,
+        kind: GridCellKind.Text,
+        data: text,
+        displayData: text,
+        allowOverlay: false,
+        readonly: true,
         themeOverride: color ? { textDark: color } : undefined,
       };
     },
-    [shown, visible],
+    [shown, visible]
   );
 
-  const selection = useMemo<GridSelection>(() => ({ columns: CompactSelection.empty(), rows: CompactSelection.empty(), current: undefined }), []);
+  const selection = useMemo<GridSelection>(
+    () => ({ columns: CompactSelection.empty(), rows: CompactSelection.empty(), current: undefined }),
+    []
+  );
   const rowHeight = phone ? 48 : 34;
 
   function toggleColumn(id: string) {
@@ -121,7 +154,13 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div className="flex items-center gap-2 px-4 py-2">
-        <Input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={filterLabel} aria-label={filterLabel} className="h-11 flex-1 text-base" />
+        <Input
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder={filterLabel}
+          aria-label={filterLabel}
+          className="h-11 flex-1 text-base"
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline" className="h-11 shrink-0 gap-2" aria-label="Choose columns">
@@ -130,8 +169,18 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {columns.map((column) => (
-              <DropdownMenuItem key={column.id} onSelect={(event) => { event.preventDefault(); toggleColumn(column.id); }} className="min-h-10 gap-2">
-                <Check className={cn("size-4", visible.some((v) => v.id === column.id) ? "opacity-100" : "opacity-0")} /> {column.title}
+              <DropdownMenuItem
+                key={column.id}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  toggleColumn(column.id);
+                }}
+                className="min-h-10 gap-2"
+              >
+                <Check
+                  className={cn("size-4", visible.some((v) => v.id === column.id) ? "opacity-100" : "opacity-0")}
+                />{" "}
+                {column.title}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -139,7 +188,15 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
       </div>
       <p className="px-4 pb-1 text-xs text-pw-text-muted" aria-live="polite">
         {shown.length} {shown.length === 1 ? "row" : "rows"}
-        {sort ? <> · sorted by {columns.find((c) => c.id === sort.id)?.title} {sort.dir === 1 ? <ArrowUp className="inline size-3" /> : <ArrowDown className="inline size-3" />}</> : " · tap a column title to sort"}
+        {sort ? (
+          <>
+            {" "}
+            · sorted by {columns.find((c) => c.id === sort.id)?.title}{" "}
+            {sort.dir === 1 ? <ArrowUp className="inline size-3" /> : <ArrowDown className="inline size-3" />}
+          </>
+        ) : (
+          " · tap a column title to sort"
+        )}
       </p>
       <div ref={setHost} className="min-h-0 flex-1" data-testid="imported-grid">
         {shown.length === 0 ? (
@@ -156,7 +213,10 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
             getCellContent={getCellContent}
             gridSelection={selection}
             onGridSelectionChange={() => undefined}
-            onCellClicked={([, row]) => { const entry = shown[row]; if (entry) onRowClick(entry); }}
+            onCellClicked={([, row]) => {
+              const entry = shown[row];
+              if (entry) onRowClick(entry);
+            }}
             onHeaderClicked={(col) => {
               const id = visible[col]?.id;
               if (id) setSort((prev) => (prev?.id === id ? (prev.dir === 1 ? { id, dir: -1 } : null) : { id, dir: 1 }));
@@ -164,7 +224,9 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
             smoothScrollY
             smoothScrollX
             keybindings={{ search: false }}
-            onVisibleRegionChanged={(range) => { if (onReachEnd && range.y + range.height + PREFETCH_ROW_MARGIN >= shown.length) onReachEnd(); }}
+            onVisibleRegionChanged={(range) => {
+              if (onReachEnd && range.y + range.height + PREFETCH_ROW_MARGIN >= shown.length) onReachEnd();
+            }}
           />
         ) : null}
       </div>

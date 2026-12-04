@@ -24,11 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, createFlag } from "@/lib/api-client";
-import {
-  EVIDENCE_WANTED_OPTIONS,
-  type EvidenceWantedType,
-  type FlagTargetKind,
-} from "@/lib/shared/types";
+import { EVIDENCE_WANTED_OPTIONS, type EvidenceWantedType, type FlagTargetKind } from "@/lib/shared/types";
 
 interface FlagDialogProps {
   open: boolean;
@@ -40,14 +36,7 @@ interface FlagDialogProps {
   onCreated?: () => void;
 }
 
-export function FlagDialog({
-  open,
-  onOpenChange,
-  targetKind,
-  targetId,
-  claimPrefill,
-  onCreated,
-}: FlagDialogProps) {
+export function FlagDialog({ open, onOpenChange, targetKind, targetId, claimPrefill, onCreated }: FlagDialogProps) {
   const [claim, setClaim] = useState("");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
@@ -102,8 +91,8 @@ export function FlagDialog({
         <DialogHeader>
           <DialogTitle>Flag for evidence</DialogTitle>
           <DialogDescription>
-            The AI chats are the owner&apos;s story, not evidence — this operationalizes the
-            story-&gt;evidence map. Feeds the Evidence Queue.
+            The AI chats are the owner&apos;s story, not evidence — this operationalizes the story-&gt;evidence map.
+            Feeds the Evidence Queue.
           </DialogDescription>
         </DialogHeader>
 

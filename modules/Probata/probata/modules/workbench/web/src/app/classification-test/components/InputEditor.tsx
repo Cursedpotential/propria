@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 
 interface InputEditorProps {
   texts: string[];
@@ -9,36 +9,42 @@ interface InputEditorProps {
 }
 
 function extractText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? String(value);
+  if (typeof value === "string") return value;
+  if (typeof value !== "object" || value === null) return JSON.stringify(value) ?? String(value);
   const record = value as Record<string, unknown>;
   const candidate = record.content ?? record.text ?? record.message ?? record.body;
-  return typeof candidate === 'string' ? candidate : JSON.stringify(value) ?? String(value);
+  return typeof candidate === "string" ? candidate : (JSON.stringify(value) ?? String(value));
 }
 
-export function InputEditor({ texts, onChange, placeholder = 'Enter text to analyze...' }: InputEditorProps) {
+export function InputEditor({ texts, onChange, placeholder = "Enter text to analyze..." }: InputEditorProps) {
   const [localTexts, setLocalTexts] = useState<string[]>(texts);
 
   // Sync with parent
-  const handleChange = useCallback((index: number, value: string) => {
-    const newTexts = [...localTexts];
-    newTexts[index] = value;
-    setLocalTexts(newTexts);
-    onChange(newTexts);
-  }, [localTexts, onChange]);
+  const handleChange = useCallback(
+    (index: number, value: string) => {
+      const newTexts = [...localTexts];
+      newTexts[index] = value;
+      setLocalTexts(newTexts);
+      onChange(newTexts);
+    },
+    [localTexts, onChange]
+  );
 
   const addText = useCallback(() => {
-    const newTexts = [...localTexts, ''];
+    const newTexts = [...localTexts, ""];
     setLocalTexts(newTexts);
     onChange(newTexts);
   }, [localTexts, onChange]);
 
-  const removeText = useCallback((index: number) => {
-    if (localTexts.length <= 1) return;
-    const newTexts = localTexts.filter((_, i) => i !== index);
-    setLocalTexts(newTexts);
-    onChange(newTexts);
-  }, [localTexts, onChange]);
+  const removeText = useCallback(
+    (index: number) => {
+      if (localTexts.length <= 1) return;
+      const newTexts = localTexts.filter((_, i) => i !== index);
+      setLocalTexts(newTexts);
+      onChange(newTexts);
+    },
+    [localTexts, onChange]
+  );
 
   return (
     <div className="bg-pw-surface rounded-pw-inset shadow h-full flex flex-col">
@@ -71,9 +77,7 @@ export function InputEditor({ texts, onChange, placeholder = 'Enter text to anal
                 </button>
               )}
             </div>
-            <div className="text-right text-xs text-pw-text-muted mt-1">
-              {text.length} characters
-            </div>
+            <div className="text-right text-xs text-pw-text-muted mt-1">{text.length} characters</div>
           </div>
         ))}
 
@@ -105,20 +109,19 @@ export function InputEditor({ texts, onChange, placeholder = 'Enter text to anal
               if (!file) return;
               const text = await file.text();
               try {
-                if (file.name.endsWith('.jsonl')) {
-                  const lines = text.trim().split('\n').filter(Boolean);
-                  const parsed: unknown[] = lines.map(l => JSON.parse(l));
+                if (file.name.endsWith(".jsonl")) {
+                  const lines = text.trim().split("\n").filter(Boolean);
+                  const parsed: unknown[] = lines.map((l) => JSON.parse(l));
                   // Try to extract text content from common formats
                   const extracted = parsed.map(extractText);
                   const newTexts = [...localTexts, ...extracted];
                   setLocalTexts(newTexts);
                   onChange(newTexts);
-                } else if (file.name.endsWith('.json')) {
+                } else if (file.name.endsWith(".json")) {
                   const parsed: unknown = JSON.parse(text);
                   // Handle arrays or objects with messages
-                  const parsedRecord = typeof parsed === 'object' && parsed !== null
-                    ? parsed as Record<string, unknown>
-                    : null;
+                  const parsedRecord =
+                    typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : null;
                   const nestedMessages = parsedRecord?.messages ?? parsedRecord?.chat_messages;
                   const messages: unknown[] = Array.isArray(parsed)
                     ? parsed

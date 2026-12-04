@@ -8,7 +8,7 @@
 export function intakeWorkspaceHref(
   current: URLSearchParams,
   changes: Record<string, string | null | undefined> = {},
-  pathname: string = typeof window === "undefined" ? "" : window.location.pathname,
+  pathname: string = typeof window === "undefined" ? "" : window.location.pathname
 ): string {
   const next = new URLSearchParams(current);
   for (const [key, value] of Object.entries(changes)) {

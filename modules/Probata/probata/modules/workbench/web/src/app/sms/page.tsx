@@ -6,7 +6,7 @@ import { SmsWorkspace } from "@/surfaces/redesign/sms-workspace";
 
 function readError(error: Error | null): PlatformError | undefined {
   if (!error) return undefined;
-  const body = error instanceof ApiError ? error.body as Partial<PlatformError> | undefined : undefined;
+  const body = error instanceof ApiError ? (error.body as Partial<PlatformError> | undefined) : undefined;
   return {
     error: typeof body?.error === "string" ? body.error : "sms_read_failed",
     detail: typeof body?.detail === "string" ? body.detail : error.message,
@@ -38,7 +38,7 @@ export default function SmsPage() {
     queryKey: ["platform-sms", "run", runId],
     queryFn: ({ signal }) => smsReads.run(runId, signal),
     enabled: Boolean(runId),
-    refetchInterval: (query) => query.state.data?.status === "running" ? 3000 : false,
+    refetchInterval: (query) => (query.state.data?.status === "running" ? 3000 : false),
   });
   const readable = run.data?.status === "completed";
   const messages = useInfiniteQuery({
@@ -53,14 +53,22 @@ export default function SmsPage() {
     queryFn: ({ signal }) => smsReads.attachments(runId, signal),
     enabled: readable,
   });
-  const error = readError(sources.error ?? threads.error ?? runs.error ?? run.error ?? messages.error ?? attachments.error);
-  const status = sources.isLoading ? "Loading SMS backups…"
-    : threads.isLoading ? "Reading threads from the selected backup…"
-    : runs.isLoading ? "Loading runs for this backup…"
-    : run.isLoading ? "Loading the selected run…"
-    : run.data?.status === "running" ? "The selected run is copying messages…"
-    : messages.isLoading || attachments.isLoading ? "Loading messages and attachments…"
-    : undefined;
+  const error = readError(
+    sources.error ?? threads.error ?? runs.error ?? run.error ?? messages.error ?? attachments.error
+  );
+  const status = sources.isLoading
+    ? "Loading SMS backups…"
+    : threads.isLoading
+      ? "Reading threads from the selected backup…"
+      : runs.isLoading
+        ? "Loading runs for this backup…"
+        : run.isLoading
+          ? "Loading the selected run…"
+          : run.data?.status === "running"
+            ? "The selected run is copying messages…"
+            : messages.isLoading || attachments.isLoading
+              ? "Loading messages and attachments…"
+              : undefined;
   return (
     <SmsWorkspace
       data={{
@@ -71,18 +79,27 @@ export default function SmsPage() {
       }}
       live={{
         runs: runs.data?.items ?? [],
-        view: run.data ? {
-          run: run.data,
-          messages: {
-            items: messages.data?.pages.flatMap((page) => page.items) ?? [],
-            next_cursor: messages.data?.pages.at(-1)?.next_cursor,
-          },
-          attachments: attachments.data ?? { items: [] },
-        } : undefined,
+        view: run.data
+          ? {
+              run: run.data,
+              messages: {
+                items: messages.data?.pages.flatMap((page) => page.items) ?? [],
+                next_cursor: messages.data?.pages.at(-1)?.next_cursor,
+              },
+              attachments: attachments.data ?? { items: [] },
+            }
+          : undefined,
         status,
-        selectSource: (id) => { setSourceId(id); setRunId(""); },
+        selectSource: (id) => {
+          setSourceId(id);
+          setRunId("");
+        },
         selectRun: setRunId,
-        loadMore: messages.hasNextPage ? () => { void messages.fetchNextPage(); } : undefined,
+        loadMore: messages.hasNextPage
+          ? () => {
+              void messages.fetchNextPage();
+            }
+          : undefined,
         loadingMore: messages.isFetchingNextPage,
       }}
     />

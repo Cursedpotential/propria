@@ -36,11 +36,7 @@ import { MessageSourcePanel } from "@/components/sbv/message-source-panel";
 import { MediaOnlyGrid } from "@/components/sbv/media-only-grid";
 import { MessageThreadView } from "@/components/sbv/message-thread-view";
 import { Button } from "@/components/ui/button";
-import {
-  MESSAGE_PAGE_SIZE,
-  usePreviewMessageRows,
-  usePreviewMessageTotals,
-} from "@/hooks/use-preview-messages";
+import { MESSAGE_PAGE_SIZE, usePreviewMessageRows, usePreviewMessageTotals } from "@/hooks/use-preview-messages";
 import type { MatterMode, ProfferPackageProjection } from "@/lib/shared/types";
 import { cn } from "@/lib/utils";
 import { getHumanContextContent, getProfferPreviewMessages } from "@/lib/api-client";
@@ -82,21 +78,35 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
       from: dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).toISOString() : undefined,
       to: dateTo ? new Date(`${dateTo}T23:59:59.999Z`).toISOString() : undefined,
     }),
-    [attachmentsOnly, dateFrom, dateTo, filter],
+    [attachmentsOnly, dateFrom, dateTo, filter]
   );
 
   const filterKey = JSON.stringify([previewHandle, mode, filters]);
-  const [paging, setPaging] = useState<{ filterKey: string; cursors: (string | undefined)[]; index: number; first: number }>({ filterKey: "", cursors: [undefined], index: 0, first: 1 });
-  const activePaging = paging.filterKey === filterKey ? paging : { filterKey, cursors: [undefined], index: 0, first: 1 };
+  const [paging, setPaging] = useState<{
+    filterKey: string;
+    cursors: (string | undefined)[];
+    index: number;
+    first: number;
+  }>({ filterKey: "", cursors: [undefined], index: 0, first: 1 });
+  const activePaging =
+    paging.filterKey === filterKey ? paging : { filterKey, cursors: [undefined], index: 0, first: 1 };
   const cursor = activePaging.cursors[activePaging.index];
   const query = useQuery({
     queryKey: ["proffer", "single-message-page", filterKey, cursor, nativeManifestRef],
-    queryFn: async ({ signal }) => nativeHuman
-      ? humanMessagePage(await getHumanContextContent(previewHandle, cursor === undefined ? 0 : Number(cursor), 25, signal), previewHandle, mode)
-      : getProfferPreviewMessages(previewHandle, mode, cursor, MESSAGE_PAGE_SIZE, signal, filters),
-    enabled: Boolean(previewHandle), gcTime: 0, retry: false, staleTime: Infinity,
+    queryFn: async ({ signal }) =>
+      nativeHuman
+        ? humanMessagePage(
+            await getHumanContextContent(previewHandle, cursor === undefined ? 0 : Number(cursor), 25, signal),
+            previewHandle,
+            mode
+          )
+        : getProfferPreviewMessages(previewHandle, mode, cursor, MESSAGE_PAGE_SIZE, signal, filters),
+    enabled: Boolean(previewHandle),
+    gcTime: 0,
+    retry: false,
+    staleTime: Infinity,
   });
-  const pages = useMemo(() => query.data ? [query.data] : undefined, [query.data]);
+  const pages = useMemo(() => (query.data ? [query.data] : undefined), [query.data]);
   const { rows, participants } = usePreviewMessageRows(pages);
   const missingPayloads = useMemo(() => rows.reduce((total, row) => total + row.missingPayloadCount, 0), [rows]);
   const { totalMatches, totalMessages } = usePreviewMessageTotals(pages);
@@ -108,14 +118,14 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
     return index === -1 ? (rows.length ? 0 : -1) : index;
   }, [selectedMessageId, rows]);
 
-  const selectedRow = selectedIndex >= 0 ? rows[selectedIndex] ?? null : null;
+  const selectedRow = selectedIndex >= 0 ? (rows[selectedIndex] ?? null) : null;
 
   const selectIndex = useCallback(
     (index: number) => {
       const row = rows[index];
       if (row) setSelectedMessageId(row.message.message_id);
     },
-    [rows],
+    [rows]
   );
 
   const hasNextPage = Boolean(query.data?.next_cursor);
@@ -123,7 +133,12 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
     if (!query.data?.next_cursor || query.isFetching) return;
     const cursors = [...activePaging.cursors.slice(0, activePaging.index + 1), query.data.next_cursor];
     const dropped = Math.max(0, cursors.length - 64);
-    setPaging({ filterKey, cursors: cursors.slice(dropped), index: cursors.length - dropped - 1, first: activePaging.first + dropped });
+    setPaging({
+      filterKey,
+      cursors: cursors.slice(dropped),
+      index: cursors.length - dropped - 1,
+      first: activePaging.first + dropped,
+    });
   };
 
   /** Release page coordinates when server-side filters change; retain no old result rows. */
@@ -139,8 +154,12 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
       <div className="border border-pw-danger/40 bg-pw-danger/5 p-4 text-sm text-pw-danger" role="alert">
         Message rows are unavailable: {query.error instanceof Error ? query.error.message : "unknown error"}
         <div className="mt-2 flex gap-2">
-          <Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry messages</Button>
-          <Button size="sm" variant="outline" onClick={resetPages}>First page</Button>
+          <Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            Retry messages
+          </Button>
+          <Button size="sm" variant="outline" onClick={resetPages}>
+            First page
+          </Button>
         </div>
       </div>
     );
@@ -198,18 +217,20 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
             >
               Table
             </Button>
-            {!nativeHuman && <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-pressed={viewMode === "media"}
-              className={cn("h-7 px-3", viewMode === "media" && "bg-pw-surface-hover text-pw-text-primary")}
-              onClick={() => setViewMode("media")}
-              data-testid="message-browser-mode-media"
-              title="Photos and videos in the loaded messages; a missing one keeps its slot"
-            >
-              Media
-            </Button>}
+            {!nativeHuman && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-pressed={viewMode === "media"}
+                className={cn("h-7 px-3", viewMode === "media" && "bg-pw-surface-hover text-pw-text-primary")}
+                onClick={() => setViewMode("media")}
+                data-testid="message-browser-mode-media"
+                title="Photos and videos in the loaded messages; a missing one keeps its slot"
+              >
+                Media
+              </Button>
+            )}
           </div>
           {missingPayloads > 0 && (
             <span
@@ -223,32 +244,64 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
         </div>
       </header>
 
-      {nativeHuman ? <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-xs">
-        <span>{rows.length} records on this page{totalMessages === null ? "" : ` · ${totalMessages.toLocaleString()} total`}</span>
-        <Button size="sm" variant="ghost" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh messages</Button>
-      </div> : <MessageBrowserToolbar
-        query={filter}
-        onQueryChange={(value) => { setFilter(value); resetPages(); }}
-        attachmentsOnly={attachmentsOnly}
-        onAttachmentsOnlyChange={(value) => { setAttachmentsOnly(value); resetPages(); }}
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        onDateFromChange={(value) => { setDateFrom(value); resetPages(); }}
-        onDateToChange={(value) => { setDateTo(value); resetPages(); }}
-        loadedCount={rows.length}
-        totalMatches={totalMatches}
-        totalMessages={totalMessages}
-        hasMore={Boolean(hasNextPage)}
-        loadingAll={false}
-        fetching={query.isFetching}
-        onLoadAll={() => {}}
-        paged
-      />}
+      {nativeHuman ? (
+        <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-xs">
+          <span>
+            {rows.length} records on this page
+            {totalMessages === null ? "" : ` · ${totalMessages.toLocaleString()} total`}
+          </span>
+          <Button size="sm" variant="ghost" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            Refresh messages
+          </Button>
+        </div>
+      ) : (
+        <MessageBrowserToolbar
+          query={filter}
+          onQueryChange={(value) => {
+            setFilter(value);
+            resetPages();
+          }}
+          attachmentsOnly={attachmentsOnly}
+          onAttachmentsOnlyChange={(value) => {
+            setAttachmentsOnly(value);
+            resetPages();
+          }}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onDateFromChange={(value) => {
+            setDateFrom(value);
+            resetPages();
+          }}
+          onDateToChange={(value) => {
+            setDateTo(value);
+            resetPages();
+          }}
+          loadedCount={rows.length}
+          totalMatches={totalMatches}
+          totalMessages={totalMessages}
+          hasMore={Boolean(hasNextPage)}
+          loadingAll={false}
+          fetching={query.isFetching}
+          onLoadAll={() => {}}
+          paged
+        />
+      )}
 
       <nav className="flex items-center justify-between gap-2 border-b px-3 py-2" aria-label="Processed message pages">
-        <Button size="sm" variant="outline" disabled={activePaging.index === 0 || query.isFetching} onClick={() => setPaging({ ...activePaging, index: activePaging.index - 1 })}>Previous messages</Button>
-        <span className="text-xs" role="status">Page {activePaging.first + activePaging.index} · {rows.length} messages on this page</span>
-        <Button size="sm" variant="outline" disabled={!hasNextPage || query.isFetching} onClick={requestNextPage}>Next messages</Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={activePaging.index === 0 || query.isFetching}
+          onClick={() => setPaging({ ...activePaging, index: activePaging.index - 1 })}
+        >
+          Previous messages
+        </Button>
+        <span className="text-xs" role="status">
+          Page {activePaging.first + activePaging.index} · {rows.length} messages on this page
+        </span>
+        <Button size="sm" variant="outline" disabled={!hasNextPage || query.isFetching} onClick={requestNextPage}>
+          Next messages
+        </Button>
       </nav>
 
       {viewMode === "media" ? (
@@ -273,10 +326,14 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
           <Panel id="message-list" order={1} defaultSize={52} minSize={30}>
             <div className="min-h-0 h-full flex-1">
               {query.isPending ? (
-                <p className="p-4 text-sm text-pw-text-muted" role="status">Loading message rows…</p>
+                <p className="p-4 text-sm text-pw-text-muted" role="status">
+                  Loading message rows…
+                </p>
               ) : rows.length === 0 ? (
                 <p className="p-4 text-sm text-pw-text-muted">
-                  {nativeHuman ? "No native message records are available on this page." : "No message rows are projected for this attempt with the current filters."}
+                  {nativeHuman
+                    ? "No native message records are available on this page."
+                    : "No message rows are projected for this attempt with the current filters."}
                 </p>
               ) : (
                 <MessageBrowserGrid
@@ -292,13 +349,23 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
           <PanelResizeHandle className={HANDLE_CLASS} />
 
           <Panel id="message-detail" order={2} defaultSize={28} minSize={18}>
-            <MessageDetailPanel row={selectedRow} participants={participants} previewHandle={previewHandle} mode={mode} />
+            <MessageDetailPanel
+              row={selectedRow}
+              participants={participants}
+              previewHandle={previewHandle}
+              mode={mode}
+            />
           </Panel>
 
           <PanelResizeHandle className={HANDLE_CLASS} />
 
           <Panel id="message-source" order={3} defaultSize={20} minSize={16}>
-            <MessageSourcePanel row={selectedRow} packageProjection={packageProjection} previewHandle={previewHandle} mode={mode} />
+            <MessageSourcePanel
+              row={selectedRow}
+              packageProjection={packageProjection}
+              previewHandle={previewHandle}
+              mode={mode}
+            />
           </Panel>
         </PanelGroup>
       )}

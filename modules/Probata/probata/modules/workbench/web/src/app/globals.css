@@ -45,7 +45,9 @@
   * {
     @apply border-pw-border-subtle outline-pw-accent/50;
   }
-  html, body, #root {
+  html,
+  body,
+  #root {
     height: 100%;
   }
   html {
@@ -54,15 +56,22 @@
   body {
     margin: 0;
   }
-  html, body {
+  html,
+  body {
     @apply bg-pw-canvas text-pw-text-primary;
     font-family: var(--pw-font-ui);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+    font-feature-settings:
+      "kern" 1,
+      "liga" 1,
+      "calt" 1;
   }
-  table, pre, code, [data-slot="table"] {
+  table,
+  pre,
+  code,
+  [data-slot="table"] {
     text-rendering: optimizeSpeed;
   }
 }

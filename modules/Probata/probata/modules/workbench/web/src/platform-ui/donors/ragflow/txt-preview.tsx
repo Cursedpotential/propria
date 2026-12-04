@@ -42,17 +42,49 @@ function TextSession({ load, encoding, className }: TxtPreviewerProps) {
         const text = await decodeBlobText(blob, encoding);
         if (!cancelled) setState({ data: text, reader: load });
       } catch (error: unknown) {
-        if (!cancelled) setState({ error: error instanceof Error ? error.message : "Failed to load retained text.", reader: load });
+        if (!cancelled)
+          setState({ error: error instanceof Error ? error.message : "Failed to load retained text.", reader: load });
       }
     };
     void fetchTxt();
-    return () => { cancelled = true; controller.abort(); };
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [load, encoding, attempt]);
   const ready = state.reader === load;
-  return <div data-testid="retained-text-preview" className={cn("relative h-full w-full overflow-auto rounded-pw-control border border-pw-border-subtle bg-pw-canvas p-4", className)}>
-    {ready && state.error ? <ReviewResultNotice state="error" message={state.error}
-      action={<Button variant="outline" className="min-h-11" onClick={() => { setState({}); setAttempt(attempt + 1); }}>Retry file read</Button>} />
-      : ready && state.data !== undefined ? <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-2 text-base leading-6">{state.data}</pre>
-        : <ReviewResultNotice state="loading" message="Reading the retained text file…" />}
-  </div>;
+  return (
+    <div
+      data-testid="retained-text-preview"
+      className={cn(
+        "relative h-full w-full overflow-auto rounded-pw-control border border-pw-border-subtle bg-pw-canvas p-4",
+        className
+      )}
+    >
+      {ready && state.error ? (
+        <ReviewResultNotice
+          state="error"
+          message={state.error}
+          action={
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                setState({});
+                setAttempt(attempt + 1);
+              }}
+            >
+              Retry file read
+            </Button>
+          }
+        />
+      ) : ready && state.data !== undefined ? (
+        <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-2 text-base leading-6">
+          {state.data}
+        </pre>
+      ) : (
+        <ReviewResultNotice state="loading" message="Reading the retained text file…" />
+      )}
+    </div>
+  );
 }

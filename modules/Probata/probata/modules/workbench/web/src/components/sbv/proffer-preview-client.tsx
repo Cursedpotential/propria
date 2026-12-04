@@ -45,7 +45,8 @@ import type {
 } from "@/lib/shared/types";
 
 // Shown as one small line inside the Decision block while Approve is locked.
-const APPROVAL_LOCK_REASON = "Approval remains locked until this exact attempt has normalized records, source locators, and every required completed receipt.";
+const APPROVAL_LOCK_REASON =
+  "Approval remains locked until this exact attempt has normalized records, source locators, and every required completed receipt.";
 
 type ContentCoordinates = { record?: string; chunk?: string };
 
@@ -64,10 +65,18 @@ export function ProfferPreviewClient() {
   const mode = "LIVE";
   const params = useBrowserSearchParams();
   const handle = (params.get("resource") ?? params.get("preview_handle") ?? params.get("attempt"))?.trim() ?? "";
-  if (isHumanPreviewHandle(handle)) return <div className="space-y-3">
-    <AppLink className="inline-block text-sm underline underline-offset-4" href={`/read?${new URLSearchParams({ package: handle })}`}>Open full package</AppLink>
-    <HumanContextPreview key={`${mode}:${handle}`} handle={handle} mode={mode} />
-  </div>;
+  if (isHumanPreviewHandle(handle))
+    return (
+      <div className="space-y-3">
+        <AppLink
+          className="inline-block text-sm underline underline-offset-4"
+          href={`/read?${new URLSearchParams({ package: handle })}`}
+        >
+          Open full package
+        </AppLink>
+        <HumanContextPreview key={`${mode}:${handle}`} handle={handle} mode={mode} />
+      </div>
+    );
   return <ModeScopedPreviewClient key={mode} mode={mode} />;
 }
 
@@ -92,8 +101,16 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
   const [flagError, setFlagError] = useState<string | null>(null);
   const [flagPendingTarget, setFlagPendingTarget] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [messagePages, setMessagePages] = useState<{ cursors: (string | undefined)[]; index: number; first: number }>({ cursors: [undefined], index: 0, first: 1 });
-  const [contentPages, setContentPages] = useState<{ cursors: ContentCoordinates[]; index: number; first: number }>({ cursors: [{}], index: 0, first: 1 });
+  const [messagePages, setMessagePages] = useState<{ cursors: (string | undefined)[]; index: number; first: number }>({
+    cursors: [undefined],
+    index: 0,
+    first: 1,
+  });
+  const [contentPages, setContentPages] = useState<{ cursors: ContentCoordinates[]; index: number; first: number }>({
+    cursors: [{}],
+    index: 0,
+    first: 1,
+  });
   const contentCoordinatesRef = useRef<ContentCoordinates>({});
   const [events, setEvents] = useState<ProfferPreviewEvent[]>([]);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
@@ -146,15 +163,19 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     setPreviewHandle(handle);
   }, []);
 
-  const selectResource = useCallback((handle: string) => {
-    activateHandle(handle);
-    void router.navigate({ href: previewSelectionHref(window.location.search, handle, mode), replace: true });
-  }, [activateHandle, mode, router]);
+  const selectResource = useCallback(
+    (handle: string) => {
+      activateHandle(handle);
+      void router.navigate({ href: previewSelectionHref(window.location.search, handle, mode), replace: true });
+    },
+    [activateHandle, mode, router]
+  );
 
   // Byline: Codex · GPT-6 · 2026-10-06. External links update the attempt without
   // remounting pending repair answers when this component initiates navigation.
   useEffect(() => {
-    const handle = (routeParams.get("resource") ?? routeParams.get("preview_handle") ?? routeParams.get("attempt"))?.trim() ?? "";
+    const handle =
+      (routeParams.get("resource") ?? routeParams.get("preview_handle") ?? routeParams.get("attempt"))?.trim() ?? "";
     if (!handle || handle === activeHandleRef.current) return;
     const timer = window.setTimeout(() => activateHandle(handle), 0);
     return () => window.clearTimeout(timer);
@@ -226,63 +247,73 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     }
   }, [previewHandle, mode]);
 
-  const loadMessages = useCallback(async (cursor?: string) => {
-    const handle = previewHandle;
-    if (!handle) return;
-    const generation = generationRef.current;
-    const cursorKey = cursor ?? "__first__";
-    if (requestedCursorsRef.current.has(cursorKey)) return;
-    requestedCursorsRef.current.add(cursorKey);
-    const controller = new AbortController();
-    messageControllersRef.current.forEach((pending) => pending.abort());
-    messageControllersRef.current.set(cursorKey, controller);
-    setMessagesLoading(true);
-    try {
-      const page = await getProfferPreviewMessages(handle, mode, cursor, 100, controller.signal);
-      if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle) return;
-      if (page.preview_handle !== handle) throw new Error("Preview message correlation failed");
-      setParticipants(page.participants);
-      setMessages([...page.messages].sort((left, right) => left.ordinal - right.ordinal));
-      setNextCursor(page.next_cursor ?? null);
-      setMessageError(null);
-    } catch (error) {
-      if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle) return;
-      setMessageError(error instanceof Error ? error.message : "Preview messages are unavailable");
-    } finally {
-      if (messageControllersRef.current.get(cursorKey) === controller) {
-        requestedCursorsRef.current.delete(cursorKey);
-        messageControllersRef.current.delete(cursorKey);
+  const loadMessages = useCallback(
+    async (cursor?: string) => {
+      const handle = previewHandle;
+      if (!handle) return;
+      const generation = generationRef.current;
+      const cursorKey = cursor ?? "__first__";
+      if (requestedCursorsRef.current.has(cursorKey)) return;
+      requestedCursorsRef.current.add(cursorKey);
+      const controller = new AbortController();
+      messageControllersRef.current.forEach((pending) => pending.abort());
+      messageControllersRef.current.set(cursorKey, controller);
+      setMessagesLoading(true);
+      try {
+        const page = await getProfferPreviewMessages(handle, mode, cursor, 100, controller.signal);
+        if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle)
+          return;
+        if (page.preview_handle !== handle) throw new Error("Preview message correlation failed");
+        setParticipants(page.participants);
+        setMessages([...page.messages].sort((left, right) => left.ordinal - right.ordinal));
+        setNextCursor(page.next_cursor ?? null);
+        setMessageError(null);
+      } catch (error) {
+        if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle)
+          return;
+        setMessageError(error instanceof Error ? error.message : "Preview messages are unavailable");
+      } finally {
+        if (messageControllersRef.current.get(cursorKey) === controller) {
+          requestedCursorsRef.current.delete(cursorKey);
+          messageControllersRef.current.delete(cursorKey);
+        }
+        if (generation === generationRef.current && activeHandleRef.current === handle) {
+          setMessagesLoading(messageControllersRef.current.size > 0);
+        }
       }
-      if (generation === generationRef.current && activeHandleRef.current === handle) {
-        setMessagesLoading(messageControllersRef.current.size > 0);
-      }
-    }
-  }, [previewHandle, mode]);
+    },
+    [previewHandle, mode]
+  );
 
-  const loadContent = useCallback(async (recordCursor?: string, chunkCursor?: string) => {
-    const handle = previewHandle;
-    if (!handle) return;
-    const generation = generationRef.current;
-    contentControllerRef.current?.abort();
-    const controller = new AbortController();
-    contentControllerRef.current = controller;
-    setContentLoading(true);
-    try {
-      const page = await getProfferPreviewContent(handle, mode, recordCursor, chunkCursor, 100, controller.signal);
-      if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle) return;
-      contentCoordinatesRef.current = { record: recordCursor, chunk: chunkCursor };
-      setContent(page);
-      setContentError(null);
-    } catch (error) {
-      if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle) return;
-      setContentError(error instanceof Error ? error.message : "Package, record, and chunk preview is unavailable");
-    } finally {
-      if (contentControllerRef.current === controller) {
-        contentControllerRef.current = null;
-        if (generation === generationRef.current && activeHandleRef.current === handle) setContentLoading(false);
+  const loadContent = useCallback(
+    async (recordCursor?: string, chunkCursor?: string) => {
+      const handle = previewHandle;
+      if (!handle) return;
+      const generation = generationRef.current;
+      contentControllerRef.current?.abort();
+      const controller = new AbortController();
+      contentControllerRef.current = controller;
+      setContentLoading(true);
+      try {
+        const page = await getProfferPreviewContent(handle, mode, recordCursor, chunkCursor, 100, controller.signal);
+        if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle)
+          return;
+        contentCoordinatesRef.current = { record: recordCursor, chunk: chunkCursor };
+        setContent(page);
+        setContentError(null);
+      } catch (error) {
+        if (controller.signal.aborted || generation !== generationRef.current || activeHandleRef.current !== handle)
+          return;
+        setContentError(error instanceof Error ? error.message : "Package, record, and chunk preview is unavailable");
+      } finally {
+        if (contentControllerRef.current === controller) {
+          contentControllerRef.current = null;
+          if (generation === generationRef.current && activeHandleRef.current === handle) setContentLoading(false);
+        }
       }
-    }
-  }, [previewHandle, mode]);
+    },
+    [previewHandle, mode]
+  );
 
   /** Change fallback message pages without retaining message bodies from previous pages.
    * Input: server-minted cursor. Output: current page and at most sixty-four cursors.
@@ -292,7 +323,11 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     if (!nextCursor || messagesLoading) return;
     const cursors = [...messagePages.cursors.slice(0, messagePages.index + 1), nextCursor];
     const dropped = Math.max(0, cursors.length - 64);
-    setMessagePages({ cursors: cursors.slice(dropped), index: cursors.length - dropped - 1, first: messagePages.first + dropped });
+    setMessagePages({
+      cursors: cursors.slice(dropped),
+      index: cursors.length - dropped - 1,
+      first: messagePages.first + dropped,
+    });
     void loadMessages(nextCursor);
   }
 
@@ -302,10 +337,17 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
    */
   function advanceContentPage(record?: string, chunk?: string) {
     if (contentLoading) return;
-    const coordinates = { record: record ?? contentCoordinatesRef.current.record, chunk: chunk ?? contentCoordinatesRef.current.chunk };
+    const coordinates = {
+      record: record ?? contentCoordinatesRef.current.record,
+      chunk: chunk ?? contentCoordinatesRef.current.chunk,
+    };
     const cursors = [...contentPages.cursors.slice(0, contentPages.index + 1), coordinates];
     const dropped = Math.max(0, cursors.length - 64);
-    setContentPages({ cursors: cursors.slice(dropped), index: cursors.length - dropped - 1, first: contentPages.first + dropped });
+    setContentPages({
+      cursors: cursors.slice(dropped),
+      index: cursors.length - dropped - 1,
+      first: contentPages.first + dropped,
+    });
     void loadContent(coordinates.record, coordinates.chunk);
   }
 
@@ -348,9 +390,11 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
         const event = JSON.parse(raw.data) as ProfferPreviewEvent;
         if (event.preview_handle !== previewHandle) throw new Error("Preview event correlation failed");
         if (event.matter_mode !== mode) throw new Error("Preview event crossed the active DEV/LIVE boundary");
-        setEvents((current) => [...current.filter((item) => item.event_id !== event.event_id), event]
-          .sort((left, right) => left.event_id - right.event_id)
-          .slice(-100));
+        setEvents((current) =>
+          [...current.filter((item) => item.event_id !== event.event_id), event]
+            .sort((left, right) => left.event_id - right.event_id)
+            .slice(-100)
+        );
         setEventError(null);
         void loadSnapshot();
       } catch (error) {
@@ -387,7 +431,9 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
   }, [loadSnapshot, mode, previewHandle]);
 
   const contextFlowComplete = profferContextFlowComplete(preview?.receipts, preview?.checkpoints);
-  const artifactsAvailable = Boolean(preview?.correlation && (preview.results?.status === "available" || contextFlowComplete));
+  const artifactsAvailable = Boolean(
+    preview?.correlation && (preview.results?.status === "available" || contextFlowComplete)
+  );
   const messagesAvailable = artifactsAvailable && preview?.results?.preview_available !== false;
 
   useEffect(() => {
@@ -404,7 +450,7 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     scope: ProfferPotentialPromotionScope,
     targetId: string,
     attemptId: string,
-    reason: string,
+    reason: string
   ) {
     const handle = previewHandle;
     const generation = generationRef.current;
@@ -419,10 +465,7 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
         reason: reason.trim(),
       });
       if (generation !== generationRef.current || activeHandleRef.current !== handle) return;
-      setPotentialFlags((current) => [
-        ...current.filter((flag) => flag.flag_id !== created.flag_id),
-        created,
-      ]);
+      setPotentialFlags((current) => [...current.filter((flag) => flag.flag_id !== created.flag_id), created]);
       setFlagError(null);
       toast.success("Potential-promotion classification recorded");
     } catch (error) {
@@ -479,7 +522,8 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
   }
 
   async function selectHandler(candidate: ProfferParserCandidate) {
-    if (!previewHandle || preview?.phase !== "awaiting_handler_selection" || !preview.handler_recommendation_ref) return;
+    if (!previewHandle || preview?.phase !== "awaiting_handler_selection" || !preview.handler_recommendation_ref)
+      return;
     setDecisionPending(true);
     try {
       await decideProfferHandler(previewHandle, mode, {
@@ -498,16 +542,17 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     }
   }
 
-  const awaitingDecision = preview?.phase === "awaiting_decision" && !preview.terminal && !operatorSnapshot?.terminal && preview.results?.preview_available !== false;
-  const requiredReceiptTypes = useMemo(
-    () => PROFFER_CONTEXT_CHECKPOINTS.map(({ type }) => type),
-    [],
+  const awaitingDecision =
+    preview?.phase === "awaiting_decision" &&
+    !preview.terminal &&
+    !operatorSnapshot?.terminal &&
+    preview.results?.preview_available !== false;
+  const requiredReceiptTypes = useMemo(() => PROFFER_CONTEXT_CHECKPOINTS.map(({ type }) => type), []);
+  const provenanceLoaded = Boolean(
+    content && content.records.length > 0 && content.records.every((record) => Boolean(record.source_locator_ref))
   );
-  const provenanceLoaded = Boolean(content && content.records.length > 0 && content.records.every((record) =>
-    Boolean(record.source_locator_ref),
-  ));
   const receiptsComplete = requiredReceiptTypes.every((receiptType) =>
-    preview?.receipts?.some((receipt) => receipt.receipt_type === receiptType && receipt.status === "completed"),
+    preview?.receipts?.some((receipt) => receipt.receipt_type === receiptType && receipt.status === "completed")
   );
   const decisionEligible = Boolean(
     awaitingDecision &&
@@ -516,16 +561,23 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     !snapshotError &&
     !contentError &&
     provenanceLoaded &&
-    receiptsComplete,
+    receiptsComplete
   );
 
   // A new run of the same source is selected as soon as it starts, so its progress and any
   // stop it reaches are on screen at once.
-  const openStartedRun = useCallback((handle: string) => {
-    selectResource(handle);
-    void loadResources();
-  }, [loadResources, selectResource]);
-  const { rerun, starting: rerunStarting, pendingForRun } = useReviewRerun({
+  const openStartedRun = useCallback(
+    (handle: string) => {
+      selectResource(handle);
+      void loadResources();
+    },
+    [loadResources, selectResource]
+  );
+  const {
+    rerun,
+    starting: rerunStarting,
+    pendingForRun,
+  } = useReviewRerun({
     mode,
     previewHandle,
     snapshot: operatorSnapshot,
@@ -540,11 +592,21 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
     <div className="mx-auto w-full max-w-[1680px] space-y-2 p-2 md:p-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
-          <Button asChild variant="outline" size="sm"><AppLink data-testid="back-to-proffer-intake" href="/intake"><ChevronLeft className="size-4" /> Back to intake</AppLink></Button>
-          <h1 className="truncate text-base font-semibold tracking-tight" title="Select a source proposal, inspect every available context artifact, and control the exact processing attempt.">Context Review workspace</h1>
+          <Button asChild variant="outline" size="sm">
+            <AppLink data-testid="back-to-proffer-intake" href="/intake">
+              <ChevronLeft className="size-4" /> Back to intake
+            </AppLink>
+          </Button>
+          <h1
+            className="truncate text-base font-semibold tracking-tight"
+            title="Select a source proposal, inspect every available context artifact, and control the exact processing attempt."
+          >
+            Context Review workspace
+          </h1>
           <p className="sr-only">Unified operator surface · bounded client</p>
           <p className="sr-only">
-            Select a source proposal, inspect every available context artifact, and control the exact processing attempt.
+            Select a source proposal, inspect every available context artifact, and control the exact processing
+            attempt.
           </p>
         </div>
         {/* No Test / Live switch and no mode chip here: the top bar holds the only switch and the
@@ -552,98 +614,181 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
       </header>
 
       <div className="grid gap-2 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start">
-      <section className="platform-panel overflow-hidden lg:sticky lg:top-0" aria-labelledby="review-resources-heading">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <div>
-            <h2 id="review-resources-heading" className="text-sm font-semibold">Sources and proposals</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm"><AppLink href={`/intake`}>Start intake</AppLink></Button>
-            <Button variant="ghost" size="sm" onClick={() => void loadResources()} disabled={resourcesLoading}>
-              {resourcesLoading ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="size-4" />} Refresh list
-            </Button>
-          </div>
-        </header>
-        {resourcesError && <div className="border-b border-pw-danger/40 bg-pw-danger/5 px-4 py-3 text-sm text-pw-danger" role="alert"><strong>Resource list unavailable.</strong> {resourcesError}</div>}
-        <ReviewResourceList resources={resources} unboundCount={unboundCount} loading={resourcesLoading} selectedHandle={previewHandle} onSelect={selectResource} />
-      </section>
-
-      <div className="min-w-0 space-y-2">
-      {previewHandle && <ContextFlowRail
-        started
-        phase={preview?.phase}
-        lifecycle={operatorSnapshot?.lifecycle ?? preview?.lifecycle}
-        terminal={Boolean(operatorSnapshot?.terminal ?? preview?.terminal)}
-        receipts={preview?.receipts}
-        checkpoints={preview?.checkpoints}
-        events={events}
-      />}
-
-      {!previewHandle ? (
-        <div className="platform-panel rounded-pw-control px-5 py-8 text-center">
-          <CircleDot className="mx-auto size-9 text-pw-text-muted" />
-          <p className="mt-3 text-sm font-medium">Choose a source proposal or start intake.</p>
-        </div>
-      ) : snapshotError ? (
-        <div className="platform-panel border-pw-danger/50 p-5 text-sm text-pw-danger" role="alert">{snapshotError}</div>
-      ) : !preview || !operatorSnapshot ? (
-        <section className="platform-panel flex items-center justify-center p-6 text-sm text-pw-text-muted" aria-label="Review loading"><Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> Loading the {mode} review workspace…</section>
-      ) : (
-        <>
-          {eventError && <p className="truncate px-1 text-[11px] text-pw-text-muted" role="status" title={eventError}>Live updates paused: {eventError}</p>}
-          {content && <nav className="flex flex-wrap items-center gap-2 border px-3 py-2" aria-label="Record and chunk pages">
-            <Button size="sm" variant="outline" disabled={contentPages.index === 0 || contentLoading} onClick={() => {
-              const index = contentPages.index - 1;
-              const previous = contentPages.cursors[index];
-              if (previous) { setContentPages({ ...contentPages, index }); void loadContent(previous.record, previous.chunk); }
-            }}>Previous content page</Button>
-            <span className="text-xs" role="status">Content page {contentPages.first + contentPages.index}</span>
-            <Button size="sm" variant="outline" disabled={!content.next_record_cursor || contentLoading} onClick={() => advanceContentPage(content.next_record_cursor ?? undefined)}>Next records</Button>
-            <Button size="sm" variant="outline" disabled={!content.next_chunk_cursor || contentLoading} onClick={() => advanceContentPage(undefined, content.next_chunk_cursor ?? undefined)}>Next chunks</Button>
-          </nav>}
-          {messages.length > 0 && <nav className="flex flex-wrap items-center gap-2 border px-3 py-2" aria-label="Fallback message pages">
-            <Button size="sm" variant="outline" disabled={messagePages.index === 0 || messagesLoading} onClick={() => {
-              const index = messagePages.index - 1;
-              setMessagePages({ ...messagePages, index }); void loadMessages(messagePages.cursors[index]);
-            }}>Previous message page</Button>
-            <span className="text-xs">Message page {messagePages.first + messagePages.index}</span>
-            <Button size="sm" variant="outline" disabled={!nextCursor || messagesLoading} onClick={advanceMessagePage}>Next message page</Button>
-          </nav>}
-          <ProfferOperatorPreview
-            key={`${mode}:${previewHandle}`}
-            snapshot={operatorSnapshot}
-            preview={preview}
-            messages={messages}
-            participants={participants}
-            events={events}
-            content={content}
-            contentLoading={contentLoading}
-            contentError={contentError}
-            potentialFlags={potentialFlags}
-            flagError={flagError}
-            flagPendingTarget={flagPendingTarget}
-            messagesLoading={messagesLoading}
-            messageError={messageError}
-            hasMore={false}
-            onLoadMore={advanceMessagePage}
-            onLoadMoreContent={advanceContentPage}
-            onFlagPotentialPromotion={(scope, targetId, attemptId, reason) => void flagPotentialPromotion(scope, targetId, attemptId, reason)}
-            onRefresh={() => void loadSnapshot()}
-            onApprove={() => decisionEligible && void decide(true)}
-            onReject={(reason) => decisionEligible && void decide(false, reason)}
-            onRetainOriginal={() => void retainOriginal()}
-            onSelectHandler={(candidate) => void selectHandler(candidate)}
-            onRerun={(request) => void rerun(request)}
-            rerunPending={rerunStarting}
-            pendingAnswers={pendingForRun}
-            onOpenRun={openStartedRun}
-            decisionLockReason={APPROVAL_LOCK_REASON}
-            actionPending={decisionPending}
-            decisionReady={decisionEligible}
+        <section
+          className="platform-panel overflow-hidden lg:sticky lg:top-0"
+          aria-labelledby="review-resources-heading"
+        >
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+            <div>
+              <h2 id="review-resources-heading" className="text-sm font-semibold">
+                Sources and proposals
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <AppLink href={`/intake`}>Start intake</AppLink>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => void loadResources()} disabled={resourcesLoading}>
+                {resourcesLoading ? (
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <RefreshCw className="size-4" />
+                )}{" "}
+                Refresh list
+              </Button>
+            </div>
+          </header>
+          {resourcesError && (
+            <div className="border-b border-pw-danger/40 bg-pw-danger/5 px-4 py-3 text-sm text-pw-danger" role="alert">
+              <strong>Resource list unavailable.</strong> {resourcesError}
+            </div>
+          )}
+          <ReviewResourceList
+            resources={resources}
+            unboundCount={unboundCount}
+            loading={resourcesLoading}
+            selectedHandle={previewHandle}
+            onSelect={selectResource}
           />
-        </>
-      )}
-      </div>
+        </section>
+
+        <div className="min-w-0 space-y-2">
+          {previewHandle && (
+            <ContextFlowRail
+              started
+              phase={preview?.phase}
+              lifecycle={operatorSnapshot?.lifecycle ?? preview?.lifecycle}
+              terminal={Boolean(operatorSnapshot?.terminal ?? preview?.terminal)}
+              receipts={preview?.receipts}
+              checkpoints={preview?.checkpoints}
+              events={events}
+            />
+          )}
+
+          {!previewHandle ? (
+            <div className="platform-panel rounded-pw-control px-5 py-8 text-center">
+              <CircleDot className="mx-auto size-9 text-pw-text-muted" />
+              <p className="mt-3 text-sm font-medium">Choose a source proposal or start intake.</p>
+            </div>
+          ) : snapshotError ? (
+            <div className="platform-panel border-pw-danger/50 p-5 text-sm text-pw-danger" role="alert">
+              {snapshotError}
+            </div>
+          ) : !preview || !operatorSnapshot ? (
+            <section
+              className="platform-panel flex items-center justify-center p-6 text-sm text-pw-text-muted"
+              aria-label="Review loading"
+            >
+              <Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> Loading the {mode} review
+              workspace…
+            </section>
+          ) : (
+            <>
+              {eventError && (
+                <p className="truncate px-1 text-[11px] text-pw-text-muted" role="status" title={eventError}>
+                  Live updates paused: {eventError}
+                </p>
+              )}
+              {content && (
+                <nav className="flex flex-wrap items-center gap-2 border px-3 py-2" aria-label="Record and chunk pages">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={contentPages.index === 0 || contentLoading}
+                    onClick={() => {
+                      const index = contentPages.index - 1;
+                      const previous = contentPages.cursors[index];
+                      if (previous) {
+                        setContentPages({ ...contentPages, index });
+                        void loadContent(previous.record, previous.chunk);
+                      }
+                    }}
+                  >
+                    Previous content page
+                  </Button>
+                  <span className="text-xs" role="status">
+                    Content page {contentPages.first + contentPages.index}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!content.next_record_cursor || contentLoading}
+                    onClick={() => advanceContentPage(content.next_record_cursor ?? undefined)}
+                  >
+                    Next records
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!content.next_chunk_cursor || contentLoading}
+                    onClick={() => advanceContentPage(undefined, content.next_chunk_cursor ?? undefined)}
+                  >
+                    Next chunks
+                  </Button>
+                </nav>
+              )}
+              {messages.length > 0 && (
+                <nav className="flex flex-wrap items-center gap-2 border px-3 py-2" aria-label="Fallback message pages">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={messagePages.index === 0 || messagesLoading}
+                    onClick={() => {
+                      const index = messagePages.index - 1;
+                      setMessagePages({ ...messagePages, index });
+                      void loadMessages(messagePages.cursors[index]);
+                    }}
+                  >
+                    Previous message page
+                  </Button>
+                  <span className="text-xs">Message page {messagePages.first + messagePages.index}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!nextCursor || messagesLoading}
+                    onClick={advanceMessagePage}
+                  >
+                    Next message page
+                  </Button>
+                </nav>
+              )}
+              <ProfferOperatorPreview
+                key={`${mode}:${previewHandle}`}
+                snapshot={operatorSnapshot}
+                preview={preview}
+                messages={messages}
+                participants={participants}
+                events={events}
+                content={content}
+                contentLoading={contentLoading}
+                contentError={contentError}
+                potentialFlags={potentialFlags}
+                flagError={flagError}
+                flagPendingTarget={flagPendingTarget}
+                messagesLoading={messagesLoading}
+                messageError={messageError}
+                hasMore={false}
+                onLoadMore={advanceMessagePage}
+                onLoadMoreContent={advanceContentPage}
+                onFlagPotentialPromotion={(scope, targetId, attemptId, reason) =>
+                  void flagPotentialPromotion(scope, targetId, attemptId, reason)
+                }
+                onRefresh={() => void loadSnapshot()}
+                onApprove={() => decisionEligible && void decide(true)}
+                onReject={(reason) => decisionEligible && void decide(false, reason)}
+                onRetainOriginal={() => void retainOriginal()}
+                onSelectHandler={(candidate) => void selectHandler(candidate)}
+                onRerun={(request) => void rerun(request)}
+                rerunPending={rerunStarting}
+                pendingAnswers={pendingForRun}
+                onOpenRun={openStartedRun}
+                decisionLockReason={APPROVAL_LOCK_REASON}
+                actionPending={decisionPending}
+                decisionReady={decisionEligible}
+              />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -24,13 +24,7 @@
 import { useEffect, useState } from "react";
 import { AlignLeft, ChevronLeft, ChevronRight, Flag as FlagIcon, Type, WrapText } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,14 +95,14 @@ export function RecordDetailDrawer({
     queueMicrotask(() => {
       setReviewReason("");
       setSenderEntityIds(
-        Object.fromEntries((review?.messages ?? []).map((message) => [message.id, message.sender_entity_id ?? ""])),
+        Object.fromEntries((review?.messages ?? []).map((message) => [message.id, message.sender_entity_id ?? ""]))
       );
       setParticipantEntityIds(
         Object.fromEntries(
           (review?.messages ?? []).flatMap((message) =>
-            message.participants.map((participant) => [participant.id, participant.entity_id ?? ""]),
-          ),
-        ),
+            message.participants.map((participant) => [participant.id, participant.entity_id ?? ""])
+          )
+        )
       );
     });
   }, [record]);
@@ -120,14 +114,14 @@ export function RecordDetailDrawer({
   const pendingReview = record.third_party_review;
   const reviewComplete = Boolean(
     pendingReview &&
-      reviewReason.trim() &&
-      pendingReview.messages.length &&
-      pendingReview.messages.every(
-        (message) =>
-          senderEntityIds[message.id]?.trim() &&
-          message.participants.length &&
-          message.participants.every((participant) => participantEntityIds[participant.id]?.trim()),
-      ),
+    reviewReason.trim() &&
+    pendingReview.messages.length &&
+    pendingReview.messages.every(
+      (message) =>
+        senderEntityIds[message.id]?.trim() &&
+        message.participants.length &&
+        message.participants.every((participant) => participantEntityIds[participant.id]?.trim())
+    )
   );
 
   const handleSaveTitle = async () => {
@@ -178,11 +172,9 @@ export function RecordDetailDrawer({
     setReviewing(true);
     try {
       const result = await approveThirdPartyConversation(pendingReview.conversation_id, {
-        sender_entity_ids: Object.fromEntries(
-          Object.entries(senderEntityIds).map(([id, value]) => [id, value.trim()]),
-        ),
+        sender_entity_ids: Object.fromEntries(Object.entries(senderEntityIds).map(([id, value]) => [id, value.trim()])),
         participant_entity_ids: Object.fromEntries(
-          Object.entries(participantEntityIds).map(([id, value]) => [id, value.trim()]),
+          Object.entries(participantEntityIds).map(([id, value]) => [id, value.trim()])
         ),
         reason: reviewReason.trim(),
       });
@@ -219,24 +211,14 @@ export function RecordDetailDrawer({
           <div className="space-y-4 px-4 pb-4">
             {/* Split-boundary nav: walk idx order within the loaded set */}
             <div className="flex items-center justify-between rounded-pw-control border p-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!prev}
-                onClick={() => prev && onSelect(prev.id)}
-              >
+              <Button size="sm" variant="outline" disabled={!prev} onClick={() => prev && onSelect(prev.id)}>
                 <ChevronLeft className="size-4" />
                 Prev
               </Button>
               <span className="text-xs text-pw-text-muted">
                 {index + 1} of {records.length}
               </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!next}
-                onClick={() => next && onSelect(next.id)}
-              >
+              <Button size="sm" variant="outline" disabled={!next} onClick={() => next && onSelect(next.id)}>
                 Next
                 <ChevronRight className="size-4" />
               </Button>
@@ -251,13 +233,23 @@ export function RecordDetailDrawer({
 
             <div className="space-y-2 rounded-pw-control border p-3 text-xs">
               <p className="font-medium uppercase tracking-wide text-pw-text-muted">Source authority</p>
-              <p>Normalized record: <span className="font-mono">{record.normalized_lineage.normalized_record_id}</span></p>
-              <p>Source available: {record.source_available_from ? formatDate(record.source_available_from) : "not approved / unavailable"}</p>
+              <p>
+                Normalized record: <span className="font-mono">{record.normalized_lineage.normalized_record_id}</span>
+              </p>
+              <p>
+                Source available:{" "}
+                {record.source_available_from ? formatDate(record.source_available_from) : "not approved / unavailable"}
+              </p>
               {record.third_party_conversation && (
                 <>
                   <p>Actual sender: {record.third_party_conversation.actual_sender || "not established"}</p>
-                  <p>Actual recipients: {record.third_party_conversation.actual_recipients.join(", ") || "not established"}</p>
-                  <p className="text-pw-text-muted">The owner is not inferred as a participant. Acquisition authority controls visibility.</p>
+                  <p>
+                    Actual recipients:{" "}
+                    {record.third_party_conversation.actual_recipients.join(", ") || "not established"}
+                  </p>
+                  <p className="text-pw-text-muted">
+                    The owner is not inferred as a participant. Acquisition authority controls visibility.
+                  </p>
                 </>
               )}
             </div>
@@ -267,13 +259,16 @@ export function RecordDetailDrawer({
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide">Pending third-party review</p>
                   <p className="text-xs text-pw-text-muted">
-                    Raw projection rows are read-only. Resolve every row to an existing entity UUID; the owner is never inferred or allowed as a participant.
+                    Raw projection rows are read-only. Resolve every row to an existing entity UUID; the owner is never
+                    inferred or allowed as a participant.
                   </p>
                 </div>
                 {pendingReview.messages.map((message) => (
                   <div key={message.id} className="space-y-2 rounded-pw-control border bg-pw-canvas p-2 text-xs">
                     <p className="font-mono text-pw-text-muted">Message {message.id}</p>
-                    <p>Raw sender: <span className="font-medium">{message.sender_raw || "missing"}</span></p>
+                    <p>
+                      Raw sender: <span className="font-medium">{message.sender_raw || "missing"}</span>
+                    </p>
                     <EntityPicker
                       label="Sender"
                       rawIdentity={message.sender_raw}
@@ -284,13 +279,16 @@ export function RecordDetailDrawer({
                     {message.participants.map((participant) => (
                       <div key={participant.id} className="space-y-1 border-l-2 pl-2">
                         <p>
-                          Raw {participant.role}: <span className="font-medium">{participant.participant_raw || "missing"}</span>
+                          Raw {participant.role}:{" "}
+                          <span className="font-medium">{participant.participant_raw || "missing"}</span>
                         </p>
                         <EntityPicker
                           label={participant.role}
                           rawIdentity={participant.participant_raw}
                           value={participantEntityIds[participant.id] ?? ""}
-                          onChange={(entityId) => setParticipantEntityIds((current) => ({ ...current, [participant.id]: entityId }))}
+                          onChange={(entityId) =>
+                            setParticipantEntityIds((current) => ({ ...current, [participant.id]: entityId }))
+                          }
                           disabled={reviewing}
                         />
                       </div>
@@ -313,11 +311,15 @@ export function RecordDetailDrawer({
 
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">Realization links</p>
-              {record.realization_events.length ? record.realization_events.map((event) => (
-                <div key={event.id} className="rounded-pw-control border p-2 text-xs">
-                  {event.kind.replaceAll("_", " ")} · {event.approval_state} · {formatDate(event.realized_at)}
-                </div>
-              )) : <p className="text-xs text-pw-text-muted">No linked realization events.</p>}
+              {record.realization_events.length ? (
+                record.realization_events.map((event) => (
+                  <div key={event.id} className="rounded-pw-control border p-2 text-xs">
+                    {event.kind.replaceAll("_", " ")} · {event.approval_state} · {formatDate(event.realized_at)}
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-pw-text-muted">No linked realization events.</p>
+              )}
             </div>
 
             <Separator />
@@ -326,7 +328,10 @@ export function RecordDetailDrawer({
             <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">Curation</p>
               {derivedProjection && (
-                <p className="text-xs text-pw-text-muted">This third-party row is a read-only derived projection. Correct acquisition authority at its governed source.</p>
+                <p className="text-xs text-pw-text-muted">
+                  This third-party row is a read-only derived projection. Correct acquisition authority at its governed
+                  source.
+                </p>
               )}
               <div className="flex gap-2">
                 <Input
@@ -335,7 +340,11 @@ export function RecordDetailDrawer({
                   placeholder="Title this record…"
                   disabled={saving || derivedProjection}
                 />
-                <Button size="sm" onClick={handleSaveTitle} disabled={saving || derivedProjection || titleDraft === titleOf(record)}>
+                <Button
+                  size="sm"
+                  onClick={handleSaveTitle}
+                  disabled={saving || derivedProjection || titleDraft === titleOf(record)}
+                >
                   Save
                 </Button>
               </div>
@@ -398,9 +407,7 @@ export function RecordDetailDrawer({
 
             {/* Attrs */}
             <div>
-              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-                Attrs
-              </p>
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Attrs</p>
               <pre className="max-h-64 overflow-auto rounded-pw-control border bg-pw-surface-tile/30 p-3 text-xs">
                 {JSON.stringify(record.attrs, null, 2)}
               </pre>
@@ -410,9 +417,7 @@ export function RecordDetailDrawer({
 
             {/* Verify (C3 addendum 2) — only meaningful when scoped to a run */}
             <div>
-              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-                Custody — Verify
-              </p>
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Custody — Verify</p>
               <VerifyPanel sha256={sha256} />
             </div>
           </div>

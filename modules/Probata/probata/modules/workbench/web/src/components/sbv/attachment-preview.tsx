@@ -98,7 +98,10 @@ function MetadataCard({
       data-testid="attachment-preview-metadata"
       data-kind={kind}
     >
-      <Icon className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"} aria-hidden="true" />
+      <Icon
+        className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"}
+        aria-hidden="true"
+      />
       <span className={isTile ? "min-w-0" : "min-w-0 flex-1"}>
         <span className="block truncate text-xs font-medium">{attachment.filename ?? KIND_LABEL[kind]}</span>
         <span className="block truncate text-[10px] text-pw-text-muted">
@@ -122,7 +125,15 @@ function MetadataCard({
  * wrong for a PDF the media route does serve. No inline viewer is loaded until the reader
  * opens the file.
  */
-function PdfLinkCard({ attachment, url, variant }: { attachment: ProfferPreviewAttachment; url: string; variant: "compact" | "tile" }) {
+function PdfLinkCard({
+  attachment,
+  url,
+  variant,
+}: {
+  attachment: ProfferPreviewAttachment;
+  url: string;
+  variant: "compact" | "tile";
+}) {
   const isTile = variant === "tile";
   return (
     <div
@@ -134,9 +145,14 @@ function PdfLinkCard({ attachment, url, variant }: { attachment: ProfferPreviewA
       data-testid="attachment-preview-pdf"
       data-kind="pdf"
     >
-      <FileText className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"} aria-hidden="true" />
+      <FileText
+        className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"}
+        aria-hidden="true"
+      />
       <span className={isTile ? "min-w-0" : "min-w-0 flex-1"}>
-        <span className="block truncate text-xs font-medium text-pw-text-primary">{attachment.filename ?? KIND_LABEL.pdf}</span>
+        <span className="block truncate text-xs font-medium text-pw-text-primary">
+          {attachment.filename ?? KIND_LABEL.pdf}
+        </span>
         <span className="block truncate text-[10px] text-pw-text-muted">
           {KIND_LABEL.pdf} · {byteLabel(attachment.byte_length)}
         </span>
@@ -160,7 +176,13 @@ interface AttachmentPreviewProps {
 }
 
 /** Real post-ingest media (image/video/audio) with a metadata-card fallback. Never fakes a URL. */
-export function AttachmentPreview({ attachment, previewHandle, mode, variant = "compact", onOpen }: AttachmentPreviewProps) {
+export function AttachmentPreview({
+  attachment,
+  previewHandle,
+  mode,
+  variant = "compact",
+  onOpen,
+}: AttachmentPreviewProps) {
   const kind = attachmentKind(attachment.media_type);
   const [broken, setBroken] = useState(false);
   const url = attachment.sha256 ? getProfferPreviewMediaUrl(previewHandle, mode, attachment.sha256) : null;
@@ -171,9 +193,11 @@ export function AttachmentPreview({ attachment, previewHandle, mode, variant = "
   if (attachment.payload_missing) {
     return (
       <div
-        className={isTile
-          ? "grid aspect-square w-full place-content-center rounded-pw-control border border-dashed border-pw-danger/60 p-2 text-center"
-          : "rounded-pw-control border border-dashed border-pw-danger/60 px-3 py-2"}
+        className={
+          isTile
+            ? "grid aspect-square w-full place-content-center rounded-pw-control border border-dashed border-pw-danger/60 p-2 text-center"
+            : "rounded-pw-control border border-dashed border-pw-danger/60 px-3 py-2"
+        }
         data-testid="attachment-payload-missing"
         title={`${attachment.filename ?? "Attachment"} is named in this backup, but the backup holds no bytes for it.`}
       >
@@ -228,9 +252,7 @@ export function AttachmentPreview({ attachment, previewHandle, mode, variant = "
           onError={() => setBroken(true)}
         />
       )}
-      {kind === "audio" && !isTile && (
-        <audio src={url} controls className="w-full" onError={() => setBroken(true)} />
-      )}
+      {kind === "audio" && !isTile && <audio src={url} controls className="w-full" onError={() => setBroken(true)} />}
       {kind === "audio" && isTile && (
         <div className="flex size-full items-center justify-center">
           <AudioLines className="size-6 text-pw-text-muted" aria-hidden="true" />

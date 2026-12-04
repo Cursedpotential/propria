@@ -44,7 +44,9 @@ import type {
 import { cn } from "@/lib/utils";
 
 function candidateKey(candidate: ProfferParserCandidate) {
-  return [candidate.handler_id, candidate.handler_version, candidate.execution_path, candidate.compatibility_ref].join("\u0000");
+  return [candidate.handler_id, candidate.handler_version, candidate.execution_path, candidate.compatibility_ref].join(
+    "\u0000"
+  );
 }
 
 /** One line for a stopped run: where it stopped and the part of the reason a person needs. */
@@ -65,7 +67,8 @@ function failureSummary(snapshot: ProfferOperatorSnapshot) {
 }
 
 function StatusLine({ label, value }: { label: string; value: ProfferOperatorAvailability }) {
-  const text = value.status === "available" ? (value.ref ?? "ready") : value.status === "pending" ? "not run yet" : "not reported";
+  const text =
+    value.status === "available" ? (value.ref ?? "ready") : value.status === "pending" ? "not run yet" : "not reported";
   return (
     <p className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 text-xs" title={value.reason || undefined}>
       <span className="text-pw-text-muted">{label}</span>
@@ -75,7 +78,11 @@ function StatusLine({ label, value }: { label: string; value: ProfferOperatorAva
 }
 
 function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
-  return <h3 id={id} className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">{children}</h3>;
+  return (
+    <h3 id={id} className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">
+      {children}
+    </h3>
+  );
 }
 
 export function ReviewActionsPanel({
@@ -120,7 +127,9 @@ export function ReviewActionsPanel({
   const runContext = runContextQuery.data ?? null;
   const current = runContext?.current ?? null;
 
-  const candidates = preview.recommended_handler ? [preview.recommended_handler, ...(preview.alternative_handlers ?? [])] : [];
+  const candidates = preview.recommended_handler
+    ? [preview.recommended_handler, ...(preview.alternative_handlers ?? [])]
+    : [];
   // The recommended parser is picked until the operator picks another, so its buttons work at once
   // (owner 2026-10-02 21:53: every button sat grey until a radio was ticked first).
   const shownKey = selectedKey || (preview.recommended_handler ? candidateKey(preview.recommended_handler) : "");
@@ -130,11 +139,16 @@ export function ReviewActionsPanel({
   const atRepairStop = !snapshot.terminal && actionNames.has("retain_original");
   const failure = failureSummary(snapshot);
   const sourceName = snapshot.source_ref.split("/").filter(Boolean).at(-1) ?? snapshot.source_ref;
-  const format = runContext?.registration?.declared_format || content?.package.declared_format || declaredFormat({ name: sourceName });
+  const format =
+    runContext?.registration?.declared_format ||
+    content?.package.declared_format ||
+    declaredFormat({ name: sourceName });
   const blockedReason = runContextQuery.isPending ? "Reading how this run was registered…" : null;
   const blocked = rerunPending || Boolean(blockedReason);
   const plannedParser = atHandlerStop ? null : selectedCandidate;
-  const handlerNotOffered = Boolean(atHandlerStop && pendingAnswers?.handler && !offeredCandidate(preview, pendingAnswers.handler));
+  const handlerNotOffered = Boolean(
+    atHandlerStop && pendingAnswers?.handler && !offeredCandidate(preview, pendingAnswers.handler)
+  );
 
   function request(overrides: Partial<Pick<RerunRequest, "parser" | "repair">> = {}): RerunRequest {
     return {
@@ -158,16 +172,28 @@ export function ReviewActionsPanel({
     repairChoice === "original" ? "skip repair if asked" : "stop if repair is needed",
   ].join(" · ");
 
-  if (preview.results?.source_kind === "ai_chat") return (
-    <aside aria-label="Actions" className={cn("space-y-3 border bg-pw-surface p-3", className)} data-testid="review-actions-panel">
-      <h2 className="text-sm font-semibold">AI context</h2>
-      <p className="text-xs">AI chat content uses the native AI context workflow. Human-message extraction and legacy parser, repair, or approval controls do not apply to this operation.</p>
-      <p className="text-xs text-pw-text-muted">{preview.results.reason}</p>
-    </aside>
-  );
+  if (preview.results?.source_kind === "ai_chat")
+    return (
+      <aside
+        aria-label="Actions"
+        className={cn("space-y-3 border bg-pw-surface p-3", className)}
+        data-testid="review-actions-panel"
+      >
+        <h2 className="text-sm font-semibold">AI context</h2>
+        <p className="text-xs">
+          AI chat content uses the native AI context workflow. Human-message extraction and legacy parser, repair, or
+          approval controls do not apply to this operation.
+        </p>
+        <p className="text-xs text-pw-text-muted">{preview.results.reason}</p>
+      </aside>
+    );
 
   return (
-    <aside aria-label="Actions" className={cn("space-y-3 border bg-pw-surface p-3", className)} data-testid="review-actions-panel">
+    <aside
+      aria-label="Actions"
+      className={cn("space-y-3 border bg-pw-surface p-3", className)}
+      data-testid="review-actions-panel"
+    >
       <h2 className="text-sm font-semibold">Actions</h2>
 
       {decision && (
@@ -188,10 +214,16 @@ export function ReviewActionsPanel({
         onRerunWithContext={() => onRerun(request())}
       />
 
-      <section aria-labelledby="review-parser-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-parser">
+      <section
+        aria-labelledby="review-parser-heading"
+        className="space-y-1.5 border-t pt-3"
+        data-testid="review-actions-parser"
+      >
         <SectionTitle id="review-parser-heading">Parser</SectionTitle>
         {handlerNotOffered && pendingAnswers?.handler && (
-          <p className="text-xs text-pw-danger" role="status">{pendingAnswers.handler.handler_id} is not offered for this run. Choose one below.</p>
+          <p className="text-xs text-pw-danger" role="status">
+            {pendingAnswers.handler.handler_id} is not offered for this run. Choose one below.
+          </p>
         )}
         <ParserSelectionPanel
           inspection={null}
@@ -201,17 +233,25 @@ export function ReviewActionsPanel({
           submitting={actionPending}
           onSelect={(candidate) => setSelectedKey(candidateKey(candidate))}
           onRecordDecision={() => shownCandidate && onSelectHandler(shownCandidate)}
-          rerun={atHandlerStop ? undefined : {
-            pending: blocked,
-            disabledReason: blockedReason,
-            onRerun: (candidate) => onRerun(request({ parser: candidate ?? "choose" })),
-          }}
+          rerun={
+            atHandlerStop
+              ? undefined
+              : {
+                  pending: blocked,
+                  disabledReason: blockedReason,
+                  onRerun: (candidate) => onRerun(request({ parser: candidate ?? "choose" })),
+                }
+          }
           compact
           decisionAllowed={atHandlerStop}
         />
       </section>
 
-      <section aria-labelledby="review-repair-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-repair">
+      <section
+        aria-labelledby="review-repair-heading"
+        className="space-y-1.5 border-t pt-3"
+        data-testid="review-actions-repair"
+      >
         <SectionTitle id="review-repair-heading">Repair</SectionTitle>
         {/* Read from this run's own history (the engine's repair.reentry receipt); the gate
             controls below stay, because the owner still answers this run's gate (decision 4A). */}
@@ -219,8 +259,17 @@ export function ReviewActionsPanel({
         {failure?.repairCheck && (
           <div className="flex items-center gap-2 text-xs">
             <AlertTriangle className="size-3.5 shrink-0 text-pw-danger" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate" title={snapshot.reason || failure.text}>Repair check failed: {failure.text}</span>
-            <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={blocked} onClick={() => onRerun(request())}>
+            <span className="min-w-0 flex-1 truncate" title={snapshot.reason || failure.text}>
+              Repair check failed: {failure.text}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              disabled={blocked}
+              onClick={() => onRerun(request())}
+            >
               <RotateCcw className="size-3.5" /> Retry
             </Button>
           </div>
@@ -228,7 +277,12 @@ export function ReviewActionsPanel({
         <StatusLine label="Assessment" value={snapshot.repair_state.assessment_report} />
         <StatusLine label="Affected parts" value={snapshot.repair_state.affected_units} />
         <label className="flex items-start gap-2 text-xs">
-          <input type="checkbox" className="mt-0.5" checked={repairChoice === "original"} onChange={(event) => setRepairChoice(event.target.checked ? "original" : null)} />
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={repairChoice === "original"}
+            onChange={(event) => setRepairChoice(event.target.checked ? "original" : null)}
+          />
           <span>Every re-run from here skips repair and uses the kept original</span>
         </label>
         {atRepairStop ? (
@@ -236,29 +290,61 @@ export function ReviewActionsPanel({
             <ShieldCheck className="size-3.5" /> Retain sealed original and continue
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" className="w-full" disabled={blocked} onClick={() => onRerun(request({ repair: "original" }))}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-full"
+            disabled={blocked}
+            onClick={() => onRerun(request({ repair: "original" }))}
+          >
             <RotateCcw className="size-3.5" /> Re-run without repair (use the kept original)
           </Button>
         )}
         <RepairBuilder snapshot={snapshot} onOpenRun={onOpenRun} />
       </section>
 
-      <section aria-labelledby="review-process-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-process">
+      <section
+        aria-labelledby="review-process-heading"
+        className="space-y-1.5 border-t pt-3"
+        data-testid="review-actions-process"
+      >
         <SectionTitle id="review-process-heading">Process</SectionTitle>
         {failure && !failure.repairCheck && (
           <p className="flex items-center gap-2 text-xs" title={snapshot.reason || failure.text}>
             <AlertTriangle className="size-3.5 shrink-0 text-pw-danger" aria-hidden="true" />
-            <span className="min-w-0 truncate">Stopped at {failure.stage || "an unreported stage"}: {failure.text}</span>
+            <span className="min-w-0 truncate">
+              Stopped at {failure.stage || "an unreported stage"}: {failure.text}
+            </span>
           </p>
         )}
         {(pendingAnswers?.handler || pendingAnswers?.repair) && (
           <p className="text-[11px] text-pw-text-muted">
-            This run will answer its own stops: {[pendingAnswers.handler ? `parser ${pendingAnswers.handler.handler_id}` : null, pendingAnswers.repair ? "continue without repair" : null].filter(Boolean).join(" · ")}
+            This run will answer its own stops:{" "}
+            {[
+              pendingAnswers.handler ? `parser ${pendingAnswers.handler.handler_id}` : null,
+              pendingAnswers.repair ? "continue without repair" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         )}
-        <p className="text-[11px] text-pw-text-muted" title="What a re-run carries">Carries: {carries}</p>
-        <Button type="button" className="w-full" disabled={blocked} onClick={() => onRerun(request())} data-testid="review-rerun">
-          {rerunPending ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> : <RotateCcw className="size-4" />} Re-run this source
+        <p className="text-[11px] text-pw-text-muted" title="What a re-run carries">
+          Carries: {carries}
+        </p>
+        <Button
+          type="button"
+          className="w-full"
+          disabled={blocked}
+          onClick={() => onRerun(request())}
+          data-testid="review-rerun"
+        >
+          {rerunPending ? (
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+          ) : (
+            <RotateCcw className="size-4" />
+          )}{" "}
+          Re-run this source
         </Button>
         {blockedReason && <p className="text-[11px] text-pw-text-muted">{blockedReason}</p>}
       </section>

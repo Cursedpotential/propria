@@ -1,5 +1,8 @@
 // Literal field comparison only: no timestamp conversion, alias guessing or normalization.
-export interface FieldValue { exists: boolean; value: unknown }
+export interface FieldValue {
+  exists: boolean;
+  value: unknown;
+}
 
 /** Resolve an explicit JSON pointer, retaining the distinction between missing and null.
  * Input: a stored JSON value and pointer. Output: existence and exact value.
@@ -11,7 +14,8 @@ export function pointerValue(root: unknown, pointer: string): FieldValue {
   let value = root;
   for (const encoded of pointer.slice(1).split("/")) {
     const key = encoded.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) return { exists: false, value: undefined };
+    if (value === null || typeof value !== "object" || !Object.hasOwn(value, key))
+      return { exists: false, value: undefined };
     value = (value as Record<string, unknown>)[key];
   }
   return { exists: true, value };
@@ -28,10 +32,11 @@ export function pointerOptions(root: unknown): string[] {
     const { value, path } = pending.pop()!;
     options.push(path);
     if (value !== null && typeof value === "object") {
-      for (const key of Object.keys(value).sort().reverse()) pending.push({
-        value: (value as Record<string, unknown>)[key],
-        path: `${path}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`,
-      });
+      for (const key of Object.keys(value).sort().reverse())
+        pending.push({
+          value: (value as Record<string, unknown>)[key],
+          path: `${path}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`,
+        });
     }
   }
   return options;
@@ -62,6 +67,11 @@ export function sameJson(left: unknown, right: unknown): boolean {
  * Pure; this result is not a normalization-correctness or original-byte attestation.
  */
 export function compareFields(raw: unknown, rawPath: string, normalized: unknown, normalizedPath: string) {
-  const left = pointerValue(raw, rawPath), right = pointerValue(normalized, normalizedPath);
-  return { left, right, status: !left.exists || !right.exists ? "missing" : sameJson(left.value, right.value) ? "equal" : "different" } as const;
+  const left = pointerValue(raw, rawPath),
+    right = pointerValue(normalized, normalizedPath);
+  return {
+    left,
+    right,
+    status: !left.exists || !right.exists ? "missing" : sameJson(left.value, right.value) ? "equal" : "different",
+  } as const;
 }

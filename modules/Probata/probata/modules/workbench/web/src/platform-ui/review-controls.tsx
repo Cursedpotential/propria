@@ -6,8 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader,
-  SheetTitle, SheetTrigger,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
 } from "@/components/ui/sheet";
 
 export type ReviewStatus = {
@@ -21,8 +26,10 @@ export type ReviewStatus = {
  */
 export function ReviewStatusChip({ label, tone = "neutral" }: ReviewStatus) {
   return (
-    <Badge variant={tone === "error" ? "destructive" : tone === "attention" ? "secondary" : "outline"}
-      className="max-w-full whitespace-normal break-words">
+    <Badge
+      variant={tone === "error" ? "destructive" : tone === "attention" ? "secondary" : "outline"}
+      className="max-w-full whitespace-normal break-words"
+    >
       {label}
     </Badge>
   );
@@ -33,7 +40,12 @@ export function ReviewStatusChip({ label, tone = "neutral" }: ReviewStatus) {
  * Output: wrapping source header. Side effects: only caller-provided actions.
  * Use inside a reader; it does not replace application navigation or a source resolver.
  */
-export function ReviewSourceHeader({ title, summary, status, actions }: {
+export function ReviewSourceHeader({
+  title,
+  summary,
+  status,
+  actions,
+}: {
   title: string;
   summary: string;
   status?: ReviewStatus;
@@ -56,7 +68,12 @@ export function ReviewSourceHeader({ title, summary, status, actions }: {
  * Output: labelled checkbox. Side effects: calls onCheckedChange only on user input.
  * Use for transient selection or adapter-owned marks; it does not save or imply saved state.
  */
-export function ReviewSelection({ label, checked, onCheckedChange, disabledReason }: {
+export function ReviewSelection({
+  label,
+  checked,
+  onCheckedChange,
+  disabledReason,
+}: {
   label: string;
   checked: boolean | "indeterminate";
   onCheckedChange: (checked: boolean) => void;
@@ -66,13 +83,21 @@ export function ReviewSelection({ label, checked, onCheckedChange, disabledReaso
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <Checkbox id={id} checked={checked} disabled={Boolean(disabledReason)}
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={Boolean(disabledReason)}
           aria-describedby={disabledReason ? `${id}-reason` : undefined}
           className="data-[state=indeterminate]:bg-pw-accent-fill data-[state=indeterminate]:text-pw-on-accent-fill"
-          onCheckedChange={(next) => onCheckedChange(next === true)} />
+          onCheckedChange={(next) => onCheckedChange(next === true)}
+        />
         <span className="break-words">{label}</span>
       </label>
-      {disabledReason && <p id={`${id}-reason`} className="max-w-prose text-sm text-pw-text-muted">{disabledReason}</p>}
+      {disabledReason && (
+        <p id={`${id}-reason`} className="max-w-prose text-sm text-pw-text-muted">
+          {disabledReason}
+        </p>
+      )}
     </div>
   );
 }
@@ -82,7 +107,12 @@ export function ReviewSelection({ label, checked, onCheckedChange, disabledReaso
  * Output: full-width phone / bounded desktop drawer. Side effects: modal focus and scroll lock.
  * Use for secondary details; keep primary reading and persistent writers outside.
  */
-export function ReviewDetailsDrawer({ triggerLabel = "Source details", title, description, children }: {
+export function ReviewDetailsDrawer({
+  triggerLabel = "Source details",
+  title,
+  description,
+  children,
+}: {
   triggerLabel?: string;
   title: string;
   description: string;
@@ -91,15 +121,21 @@ export function ReviewDetailsDrawer({ triggerLabel = "Source details", title, de
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11">{triggerLabel}</Button>
+        <Button type="button" variant="outline" className="min-h-11">
+          {triggerLabel}
+        </Button>
       </SheetTrigger>
-      <SheetContent showCloseButton={false}
-        className="w-full max-w-full overflow-y-auto sm:max-w-lg motion-reduce:animate-none motion-reduce:transition-none">
+      <SheetContent
+        showCloseButton={false}
+        className="w-full max-w-full overflow-y-auto sm:max-w-lg motion-reduce:animate-none motion-reduce:transition-none"
+      >
         <SheetHeader>
           <SheetTitle className="break-words">{title}</SheetTitle>
           <SheetDescription className="break-words">{description}</SheetDescription>
           <SheetClose asChild>
-            <Button type="button" variant="outline" className="mt-2 min-h-11 self-start">Close details</Button>
+            <Button type="button" variant="outline" className="mt-2 min-h-11 self-start">
+              Close details
+            </Button>
           </SheetClose>
         </SheetHeader>
         <div className="min-w-0 break-words px-4 pb-6">{children}</div>
@@ -120,7 +156,12 @@ export type ReviewResultTab = {
  * Output: wrapping tab list and one active panel. Side effects: callback on explicit activation.
  * Use for local results; use TanStack navigation for application routes.
  */
-export function ReviewResultTabs({ label, tabs, value, onValueChange }: {
+export function ReviewResultTabs({
+  label,
+  tabs,
+  value,
+  onValueChange,
+}: {
   label: string;
   tabs: readonly ReviewResultTab[];
   value: string;
@@ -129,20 +170,32 @@ export function ReviewResultTabs({ label, tabs, value, onValueChange }: {
   const reasonId = useId();
   return (
     <Tabs value={value} onValueChange={onValueChange} activationMode="manual">
-      <TabsList aria-label={label} variant="line" className="w-full flex-wrap justify-start border-b border-pw-border-subtle p-2">
+      <TabsList
+        aria-label={label}
+        variant="line"
+        className="w-full flex-wrap justify-start border-b border-pw-border-subtle p-2"
+      >
         {tabs.map((tab, index) => (
-          <TabsTrigger key={tab.id} value={tab.id} disabled={Boolean(tab.disabledReason)}
+          <TabsTrigger
+            key={tab.id}
+            value={tab.id}
+            disabled={Boolean(tab.disabledReason)}
             aria-describedby={tab.disabledReason ? `${reasonId}-${index}` : undefined}
-            className="max-w-full flex-none break-words">
+            className="max-w-full flex-none break-words"
+          >
             {tab.label}
           </TabsTrigger>
         ))}
       </TabsList>
       {tabs.some((tab) => tab.disabledReason) && (
         <ul className="space-y-1 px-4 pt-3 text-sm text-pw-text-muted">
-          {tabs.map((tab, index) => tab.disabledReason
-            ? <li id={`${reasonId}-${index}`} key={tab.id}>{tab.label}: {tab.disabledReason}</li>
-            : null)}
+          {tabs.map((tab, index) =>
+            tab.disabledReason ? (
+              <li id={`${reasonId}-${index}`} key={tab.id}>
+                {tab.label}: {tab.disabledReason}
+              </li>
+            ) : null
+          )}
         </ul>
       )}
       {tabs.map((tab) => (
@@ -158,7 +211,11 @@ export function ReviewResultTabs({ label, tabs, value, onValueChange }: {
  * Inputs: header, optional controls and primary reader. Output: bounded-width composition.
  * Side effects: none. Use as an embeddable module surface, not a global application shell.
  */
-export function ReviewReadingSurface({ header, controls, children }: {
+export function ReviewReadingSurface({
+  header,
+  controls,
+  children,
+}: {
   header: ReactNode;
   controls?: ReactNode;
   children: ReactNode;
@@ -166,7 +223,11 @@ export function ReviewReadingSurface({ header, controls, children }: {
   return (
     <section aria-label="Source review" className="mx-auto w-full min-w-0 max-w-5xl bg-pw-surface text-pw-text-primary">
       {header}
-      {controls && <div className="flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-pw-border-subtle px-4 py-2">{controls}</div>}
+      {controls && (
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-pw-border-subtle px-4 py-2">
+          {controls}
+        </div>
+      )}
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -177,14 +238,20 @@ export function ReviewReadingSurface({ header, controls, children }: {
  * Output: accessible result notice. Side effects: only the supplied action.
  * Use inside a result panel; ReviewStatusChip is for compact noninteractive status.
  */
-export function ReviewResultNotice({ state, message, action }: {
+export function ReviewResultNotice({
+  state,
+  message,
+  action,
+}: {
   state: "loading" | "empty" | "error";
   message: string;
   action?: ReactNode;
 }) {
   return (
     <Alert role={state === "error" ? "alert" : "status"} variant={state === "error" ? "destructive" : "default"}>
-      <AlertTitle>{state === "error" ? "Result unavailable" : state === "empty" ? "No findings" : "Loading result"}</AlertTitle>
+      <AlertTitle>
+        {state === "error" ? "Result unavailable" : state === "empty" ? "No findings" : "Loading result"}
+      </AlertTitle>
       <AlertDescription>{message}</AlertDescription>
       {action && <AlertAction>{action}</AlertAction>}
     </Alert>

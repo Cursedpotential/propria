@@ -36,12 +36,7 @@ interface MessageBrowserGridProps {
   onReachEnd: () => void;
 }
 
-export function MessageBrowserGrid({
-  rows,
-  selectedIndex,
-  onSelectIndex,
-  onReachEnd,
-}: MessageBrowserGridProps) {
+export function MessageBrowserGrid({ rows, selectedIndex, onSelectIndex, onReachEnd }: MessageBrowserGridProps) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const theme = useWorkspaceGridTheme(host);
 
@@ -67,7 +62,7 @@ export function MessageBrowserGrid({
         readonly: true,
       };
     },
-    [rows],
+    [rows]
   );
 
   const selection = useMemo<GridSelection>(
@@ -83,7 +78,7 @@ export function MessageBrowserGrid({
             }
           : undefined,
     }),
-    [rows.length, selectedIndex],
+    [rows.length, selectedIndex]
   );
 
   const handleSelectionChange = useCallback(
@@ -92,7 +87,7 @@ export function MessageBrowserGrid({
       if (!cell) return;
       onSelectIndex(cell[1]);
     },
-    [onSelectIndex],
+    [onSelectIndex]
   );
 
   return (

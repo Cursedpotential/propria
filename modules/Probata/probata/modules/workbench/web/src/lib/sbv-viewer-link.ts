@@ -11,7 +11,11 @@ import type { ContextSelection } from "./context-reader-client";
 /** The tailnet address the viewer is served on today (ovh-app, tool-runtime). */
 export const DEFAULT_SBV_WEB_ORIGIN = "http://100.72.169.40:8085";
 
-export function buildSbvViewerUrl(selection: ContextSelection, recordOrdinal?: number, configuredOrigin?: string): string | null {
+export function buildSbvViewerUrl(
+  selection: ContextSelection,
+  recordOrdinal?: number,
+  configuredOrigin?: string
+): string | null {
   if (!selection.generation_id) return null;
   let destination: URL;
   try {
@@ -20,15 +24,23 @@ export function buildSbvViewerUrl(selection: ContextSelection, recordOrdinal?: n
     return null;
   }
   // The setting is an origin only: no credentials, path, query or fragment.
-  if (!["http:", "https:"].includes(destination.protocol) || destination.username || destination.password
-    || destination.pathname !== "/" || destination.search || destination.hash) return null;
+  if (
+    !["http:", "https:"].includes(destination.protocol) ||
+    destination.username ||
+    destination.password ||
+    destination.pathname !== "/" ||
+    destination.search ||
+    destination.hash
+  )
+    return null;
   const params = new URLSearchParams({
     unit_id: selection.unit_id,
     occurrence_id: selection.occurrence_id,
     version_id: selection.version_id,
     generation_id: selection.generation_id,
   });
-  if (recordOrdinal !== undefined && Number.isSafeInteger(recordOrdinal) && recordOrdinal > 0) params.set("record", String(recordOrdinal));
+  if (recordOrdinal !== undefined && Number.isSafeInteger(recordOrdinal) && recordOrdinal > 0)
+    params.set("record", String(recordOrdinal));
   return `${destination.origin}/?${params}`;
 }
 
@@ -46,8 +58,12 @@ export function openSbvForReview(url: string, selection: ContextSelection, workf
 
   async function receive(event: MessageEvent) {
     if (event.source !== popup || event.origin !== target.origin || event.data?.nonce !== nonce) return;
-    const action = event.data.type === "propria.sbv.select" ? "sbv-selection"
-      : event.data.type === "propria.sbv.analysis-thread" ? "sbv-analysis" : null;
+    const action =
+      event.data.type === "propria.sbv.select"
+        ? "sbv-selection"
+        : event.data.type === "propria.sbv.analysis-thread"
+          ? "sbv-analysis"
+          : null;
     if (!action || typeof event.data.requestId !== "string") return;
     try {
       const response = await fetch(`/api/review/runs/${encodeURIComponent(workflowId)}/${action}`, {
@@ -55,32 +71,44 @@ export function openSbvForReview(url: string, selection: ContextSelection, workf
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          package_id: selection.unit_id, occurrence_id: selection.occurrence_id,
-          version_id: selection.version_id, generation_id: selection.generation_id,
+          package_id: selection.unit_id,
+          occurrence_id: selection.occurrence_id,
+          version_id: selection.version_id,
+          generation_id: selection.generation_id,
           matter_id: event.data.matter_id,
-          ...(action === "sbv-selection" ? {
-            request_key: event.data.requestId, conversation_key_rule: event.data.conversation_key_rule,
-            own_lines: event.data.own_lines, conversations: event.data.conversations,
-          } : {
-            conversation_key: event.data.conversation_key,
-            conversation_key_rule: event.data.conversation_key_rule,
-            offset: event.data.offset,
-            page_request_key: event.data.page_request_key,
-          }),
+          ...(action === "sbv-selection"
+            ? {
+                request_key: event.data.requestId,
+                conversation_key_rule: event.data.conversation_key_rule,
+                own_lines: event.data.own_lines,
+                conversations: event.data.conversations,
+              }
+            : {
+                conversation_key: event.data.conversation_key,
+                conversation_key_rule: event.data.conversation_key_rule,
+                offset: event.data.offset,
+                page_request_key: event.data.page_request_key,
+              }),
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Selection was refused");
       if (Array.isArray(result.records)) {
         for (const record of result.records) {
-          if (typeof record.original_url === "string" && record.original_url.startsWith("/api/context-reader/records/")) {
+          if (
+            typeof record.original_url === "string" &&
+            record.original_url.startsWith("/api/context-reader/records/")
+          ) {
             record.original_url = new URL(record.original_url, window.location.origin).href;
           }
         }
       }
       reply(event.data.requestId, { ok: true, result });
     } catch (error) {
-      reply(event.data.requestId, { ok: false, error: error instanceof Error ? error.message : "Selection request failed" });
+      reply(event.data.requestId, {
+        ok: false,
+        error: error instanceof Error ? error.message : "Selection request failed",
+      });
     }
   }
   window.addEventListener("message", receive);

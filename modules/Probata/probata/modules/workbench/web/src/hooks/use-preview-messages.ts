@@ -6,11 +6,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { getProfferPreviewMessages, type ProfferPreviewMessageFilters } from "@/lib/api-client";
-import type {
-  MatterMode,
-  ProfferPreviewMessage,
-  ProfferPreviewParticipant,
-} from "@/lib/shared/types";
+import type { MatterMode, ProfferPreviewMessage, ProfferPreviewParticipant } from "@/lib/shared/types";
 
 export type { ProfferPreviewMessageFilters };
 
@@ -44,7 +40,10 @@ export type MessageDisplayRow = Omit<PreviewMessageRow, "message"> & {
 export const BODY_LINE_LIMIT = 300;
 
 function singleLine(body: string) {
-  const line = body.slice(0, BODY_LINE_LIMIT * 4).replace(/\s+/gu, " ").trim();
+  const line = body
+    .slice(0, BODY_LINE_LIMIT * 4)
+    .replace(/\s+/gu, " ")
+    .trim();
   return line.length > BODY_LINE_LIMIT || body.length > BODY_LINE_LIMIT * 4
     ? `${line.slice(0, BODY_LINE_LIMIT)}…`
     : line;
@@ -67,7 +66,7 @@ export function useProfferPreviewMessages(
   previewHandle: string,
   mode: MatterMode,
   filters: ProfferPreviewMessageFilters = EMPTY_FILTERS,
-  enabled = true,
+  enabled = true
 ) {
   return useInfiniteQuery({
     queryKey: [
@@ -93,7 +92,7 @@ export function useProfferPreviewMessages(
  * `-1` (or a missing field, on an older engine) means "unavailable" and callers should
  * fall back to the count of rows actually loaded in this browser session. */
 export function usePreviewMessageTotals(
-  pages: Array<{ total_matches?: number | null; total_messages?: number | null }> | undefined,
+  pages: Array<{ total_matches?: number | null; total_messages?: number | null }> | undefined
 ) {
   return useMemo(() => {
     const last = pages && pages.length > 0 ? pages[pages.length - 1] : undefined;
@@ -112,7 +111,7 @@ export function usePreviewMessageTotals(
  * the newest projection rather than repeating a row.
  */
 export function usePreviewMessageRows(
-  pages: Array<{ messages: ProfferPreviewMessage[]; participants: ProfferPreviewParticipant[] }> | undefined,
+  pages: Array<{ messages: ProfferPreviewMessage[]; participants: ProfferPreviewParticipant[] }> | undefined
 ) {
   return useMemo(() => {
     const participants = new Map<string, ProfferPreviewParticipant>();
@@ -125,19 +124,32 @@ export function usePreviewMessageRows(
     const rows: PreviewMessageRow[] = [...messages.values()]
       .sort((left, right) => left.ordinal - right.ordinal)
       .map((message) => {
-        const participant = message.sender_participant_id
-          ? participants.get(message.sender_participant_id)
-          : undefined;
+        const participant = message.sender_participant_id ? participants.get(message.sender_participant_id) : undefined;
         const native = message.native_record?.native;
-        const senderName = participant?.display_name ?? (native?.sender_role === "source_owner" ? "Phone/export owner" : "Unattributed sender");
+        const senderName =
+          participant?.display_name ??
+          (native?.sender_role === "source_owner" ? "Phone/export owner" : "Unattributed sender");
         return {
           message,
           senderName,
           senderAddress: participant?.canonical_address ?? null,
-          direction: native ? native.direction === "sent" ? "out" : native.direction === "received" ? "in" : "unknown" : senderName === SELF_DISPLAY_NAME ? "out" : "in",
-          timeLabel: message.sent_at ? timeLabel(message.sent_at) : native && typeof native.native_date === "string" ? `Native date: ${native.native_date}` : "Timestamp unavailable",
+          direction: native
+            ? native.direction === "sent"
+              ? "out"
+              : native.direction === "received"
+                ? "in"
+                : "unknown"
+            : senderName === SELF_DISPLAY_NAME
+              ? "out"
+              : "in",
+          timeLabel: message.sent_at
+            ? timeLabel(message.sent_at)
+            : native && typeof native.native_date === "string"
+              ? `Native date: ${native.native_date}`
+              : "Timestamp unavailable",
           bodyLine: singleLine(message.body) || "(no message body)",
-          attachmentCount: native && Array.isArray(native.native_parts) ? native.native_parts.length : message.attachments.length,
+          attachmentCount:
+            native && Array.isArray(native.native_parts) ? native.native_parts.length : message.attachments.length,
           missingPayloadCount: message.attachments.filter((attachment) => attachment.payload_missing).length,
         };
       });
@@ -145,4 +157,3 @@ export function usePreviewMessageRows(
     return { rows, participants };
   }, [pages]);
 }
-

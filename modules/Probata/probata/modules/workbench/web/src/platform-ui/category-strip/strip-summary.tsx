@@ -38,8 +38,13 @@ export function StripSummary({ rows, title, description, scheme, nouns = {}, fac
   const b = t.balance;
   // Which of the data's categories fall on each side, for the hover text.
   const side = (on: (v: number) => boolean) =>
-    t.byCategory.filter(([c]) => { const v = scheme ? schemeValue(scheme, c) : undefined; return v !== undefined && on(v); })
-      .map(([c]) => c).join(", ");
+    t.byCategory
+      .filter(([c]) => {
+        const v = scheme ? schemeValue(scheme, c) : undefined;
+        return v !== undefined && on(v);
+      })
+      .map(([c]) => c)
+      .join(", ");
 
   return (
     <header className="strip-summary">
@@ -57,16 +62,37 @@ export function StripSummary({ rows, title, description, scheme, nouns = {}, fac
       {b && scheme ? (
         <div className="strip-balance" aria-label={`${scheme.label} balance`}>
           <div className="strip-balance-bar">
-            <i style={{ flexGrow: b.negative, background: ramp[-2] }} title={`${scheme.ends?.[0] ?? "Negative"} side ${pct(b.negative, t.weight)}`} />
+            <i
+              style={{ flexGrow: b.negative, background: ramp[-2] }}
+              title={`${scheme.ends?.[0] ?? "Negative"} side ${pct(b.negative, t.weight)}`}
+            />
             <i style={{ flexGrow: b.neutral, background: ramp[0] }} title={`Neutral ${pct(b.neutral, t.weight)}`} />
-            <i style={{ flexGrow: b.positive, background: ramp[2] }} title={`${scheme.ends?.[1] ?? "Positive"} side ${pct(b.positive, t.weight)}`} />
-            {b.unmapped ? <i style={{ flexGrow: b.unmapped, background: "var(--pw-color-surface-tile)" }} title={`Not on the scale ${pct(b.unmapped, t.weight)}`} /> : null}
+            <i
+              style={{ flexGrow: b.positive, background: ramp[2] }}
+              title={`${scheme.ends?.[1] ?? "Positive"} side ${pct(b.positive, t.weight)}`}
+            />
+            {b.unmapped ? (
+              <i
+                style={{ flexGrow: b.unmapped, background: "var(--pw-color-surface-tile)" }}
+                title={`Not on the scale ${pct(b.unmapped, t.weight)}`}
+              />
+            ) : null}
           </div>
           <div className="strip-balance-labels">
-            <span title={side((v) => v < 0)}>{scheme.ends?.[0] ?? "Negative"} side <b>{pct(b.negative, t.weight)}</b></span>
-            <span title={side((v) => v === 0)}>Neutral <b>{pct(b.neutral, t.weight)}</b></span>
-            <span title={side((v) => v > 0)}>{scheme.ends?.[1] ?? "Positive"} side <b>{pct(b.positive, t.weight)}</b></span>
-            {b.unmapped ? <span>Not on the scale <b>{pct(b.unmapped, t.weight)}</b> ({t.unmapped.join(", ")})</span> : null}
+            <span title={side((v) => v < 0)}>
+              {scheme.ends?.[0] ?? "Negative"} side <b>{pct(b.negative, t.weight)}</b>
+            </span>
+            <span title={side((v) => v === 0)}>
+              Neutral <b>{pct(b.neutral, t.weight)}</b>
+            </span>
+            <span title={side((v) => v > 0)}>
+              {scheme.ends?.[1] ?? "Positive"} side <b>{pct(b.positive, t.weight)}</b>
+            </span>
+            {b.unmapped ? (
+              <span>
+                Not on the scale <b>{pct(b.unmapped, t.weight)}</b> ({t.unmapped.join(", ")})
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}

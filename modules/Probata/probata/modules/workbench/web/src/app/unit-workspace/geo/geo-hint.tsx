@@ -8,8 +8,16 @@ import type { ReactElement } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function Hint({ text, children, wrap = false }: { text: string; children: ReactElement; wrap?: boolean }) {
-  return <TooltipProvider delayDuration={250}><Tooltip>
-    <TooltipTrigger asChild>{wrap ? <span className="pw-geo-hint-wrap">{children}</span> : children}</TooltipTrigger>
-    <TooltipContent side="top" sideOffset={6} className="max-w-xs leading-snug">{text}</TooltipContent>
-  </Tooltip></TooltipProvider>;
+  return (
+    <TooltipProvider delayDuration={250}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {wrap ? <span className="pw-geo-hint-wrap">{children}</span> : children}
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={6} className="max-w-xs leading-snug">
+          {text}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }

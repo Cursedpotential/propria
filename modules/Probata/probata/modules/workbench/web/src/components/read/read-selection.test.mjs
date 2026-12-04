@@ -16,9 +16,16 @@ const require = createRequire(import.meta.url);
  */
 function load(relative, overrides) {
   const source = readFileSync(new URL(relative, import.meta.url), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
+  }).outputText;
   const module = { exports: {} };
-  runInNewContext(compiled, { module, exports: module.exports, URLSearchParams, require: (name) => overrides[name] ?? require(name) });
+  runInNewContext(compiled, {
+    module,
+    exports: module.exports,
+    URLSearchParams,
+    require: (name) => overrides[name] ?? require(name),
+  });
   return module.exports;
 }
 
@@ -28,7 +35,16 @@ test("Read reuses complete-conversation selection and forwards exact selected ID
   let actions;
   let selectAll;
   const hooks = load("../../hooks/use-conversation-actions.ts", {
-    react: { ...React, useCallback: (callback) => callback, useState: () => [selected, (update) => { selected = typeof update === "function" ? update(selected) : update; }] },
+    react: {
+      ...React,
+      useCallback: (callback) => callback,
+      useState: () => [
+        selected,
+        (update) => {
+          selected = typeof update === "function" ? update(selected) : update;
+        },
+      ],
+    },
     "@tanstack/react-query": {},
     "@/lib/conversation-actions-client": {},
   });
@@ -39,19 +55,45 @@ test("Read reuses complete-conversation selection and forwards exact selected ID
   const selectable = load("../conversations/selectable-conversations.tsx", {
     "@/hooks/use-conversation-actions": hooks,
     "@/components/ui/button": { Button },
-    "@/components/sbv/conversation-list": { ConversationList: (props) => {
-      list = props;
-      return React.createElement("ul", null, props.items.map((item) => React.createElement("li", { key: item.id }, React.createElement("a", { href: item.href }, item.contactName))));
-    } },
-    "@/components/conversations/conversation-actions": { ConversationSelectionBar: (props) => {
-      actions = props;
-      return props.threadIds.length ? React.createElement("div", null, "Extract / Send to Surreal") : null;
-    } },
+    "@/components/sbv/conversation-list": {
+      ConversationList: (props) => {
+        list = props;
+        return React.createElement(
+          "ul",
+          null,
+          props.items.map((item) =>
+            React.createElement("li", { key: item.id }, React.createElement("a", { href: item.href }, item.contactName))
+          )
+        );
+      },
+    },
+    "@/components/conversations/conversation-actions": {
+      ConversationSelectionBar: (props) => {
+        actions = props;
+        return props.threadIds.length ? React.createElement("div", null, "Extract / Send to Surreal") : null;
+      },
+    },
   });
-  const threads = ["original-thread/+==", "second-thread_-"].map((id) => ({ id, title: id, participants: [], last_message: "Text", messages: 5, calls: 0, records: 5, last_at: null, party: "first_party" }));
+  const threads = ["original-thread/+==", "second-thread_-"].map((id) => ({
+    id,
+    title: id,
+    participants: [],
+    last_message: "Text",
+    messages: 5,
+    calls: 0,
+    records: 5,
+    last_at: null,
+    party: "first_party",
+  }));
   const params = new URLSearchParams("source=original-source&q=hearing&around=previous-record&mode=LIVE");
   const { ReadWorkspace } = load("./read-workspace.tsx", {
-    "@tanstack/react-query": { useInfiniteQuery: ({ queryKey }) => ({ data: { pages: [{ items: queryKey[0] === "m-threads" ? threads : [], source: { file_name: "original.json" } }] } }) },
+    "@tanstack/react-query": {
+      useInfiniteQuery: ({ queryKey }) => ({
+        data: {
+          pages: [{ items: queryKey[0] === "m-threads" ? threads : [], source: { file_name: "original.json" } }],
+        },
+      }),
+    },
     "@tanstack/react-router": { useRouter: () => ({ navigate() {} }) },
     "@/components/conversations/selectable-conversations": selectable,
     "@/components/imported/imported-grid": { ImportedGrid: () => null },
@@ -61,11 +103,17 @@ test("Read reuses complete-conversation selection and forwards exact selected ID
     "@/components/read/read-location": load("./read-location.ts", {}),
     "@/components/ui/button": { Button },
     "@/lib/imported-client": { importedApi: {} },
-    "@/lib/router-compat": { useBrowserSearchParams: () => params, AppLink: ({ href, children }) => React.createElement("a", { href }, children) },
+    "@/lib/router-compat": {
+      useBrowserSearchParams: () => params,
+      AppLink: ({ href, children }) => React.createElement("a", { href }, children),
+    },
   });
   const render = () => renderToStaticMarkup(React.createElement(ReadWorkspace));
   const initial = render();
-  assert.deepEqual(Array.from(list.items, (item) => item.id), threads.map((thread) => thread.id));
+  assert.deepEqual(
+    Array.from(list.items, (item) => item.id),
+    threads.map((thread) => thread.id)
+  );
   assert.equal(actions.threadIds.length, 0);
   for (const item of list.items) {
     const url = new URL(item.href, "https://test.invalid");
@@ -86,7 +134,10 @@ test("Read reuses complete-conversation selection and forwards exact selected ID
 
   selectAll();
   render();
-  assert.deepEqual(Array.from(actions.threadIds), threads.map((thread) => thread.id));
+  assert.deepEqual(
+    Array.from(actions.threadIds),
+    threads.map((thread) => thread.id)
+  );
   actions.onClear();
   render();
   assert.equal(actions.threadIds.length, 0);

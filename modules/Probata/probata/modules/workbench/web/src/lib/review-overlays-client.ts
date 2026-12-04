@@ -29,7 +29,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 function post<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 function previewPath(previewHandle: string, suffix: string, mode: MatterMode, extra: Record<string, string> = {}) {
@@ -117,7 +121,8 @@ export interface MetadataCorrection {
   recorded_at: string;
 }
 
-export type SidecarKind = "takeout_json" | "json" | "xmp" | "apple_aae" | "owner_sidecar_md" | "owner_extraction_md" | "companion";
+export type SidecarKind =
+  "takeout_json" | "json" | "xmp" | "apple_aae" | "owner_sidecar_md" | "owner_extraction_md" | "companion";
 
 export interface Sidecar {
   name: string;
@@ -269,13 +274,25 @@ export interface ContextReviewReceipt {
 const messagePath = (messageId: string, suffix: string) => `/messages/${encodeURIComponent(messageId)}${suffix}`;
 
 export function getContextReview(previewHandle: string, mode: MatterMode, messageId: string, horizon: Horizon) {
-  return request<ContextReview>(previewPath(previewHandle, messagePath(messageId, "/context-review"), mode, { horizon }));
+  return request<ContextReview>(
+    previewPath(previewHandle, messagePath(messageId, "/context-review"), mode, { horizon })
+  );
 }
 
-export function postContextReview(previewHandle: string, mode: MatterMode, messageId: string, body: ContextReviewInput) {
+export function postContextReview(
+  previewHandle: string,
+  mode: MatterMode,
+  messageId: string,
+  body: ContextReviewInput
+) {
   return post<ContextReviewReceipt>(previewPath(previewHandle, messagePath(messageId, "/context-review"), mode), body);
 }
 
-export function postForeshadowing(previewHandle: string, mode: MatterMode, messageId: string, body: ForeshadowingInput) {
+export function postForeshadowing(
+  previewHandle: string,
+  mode: MatterMode,
+  messageId: string,
+  body: ForeshadowingInput
+) {
   return post<ContextReviewReceipt>(previewPath(previewHandle, messagePath(messageId, "/foreshadowing"), mode), body);
 }

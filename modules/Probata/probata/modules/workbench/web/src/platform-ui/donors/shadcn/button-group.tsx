@@ -1,11 +1,11 @@
 // Forked from shadcn-ui/ui @ ba1503c64472b82256d9de95e2e62c5901a38e8b.
 // apps/v4/registry/bases/radix/ui/button-group.tsx; MIT, see LICENSE.md and UPSTREAM.json.
-import type * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
-import { Slot } from "radix-ui"
+import type * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
+import { Slot } from "radix-ui";
 
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@/components/ui/separator";
 
 const buttonGroupVariants = cva(
   "group/button-group flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
@@ -22,7 +22,7 @@ const buttonGroupVariants = cva(
       orientation: "horizontal",
     },
   }
-)
+);
 
 /** Group existing action controls using the shadcn donor's joined-edge layout.
  * Inputs: div props/orientation. Output: named group; no own callbacks or persistence.
@@ -41,7 +41,7 @@ function ButtonGroup({
       className={cn(buttonGroupVariants({ orientation }), className)}
       {...props}
     />
-  )
+  );
 }
 
 /** Render a donor group label/count; takes div props and optional asChild.
@@ -52,19 +52,11 @@ function ButtonGroupText({
   asChild = false,
   ...props
 }: React.ComponentProps<"div"> & {
-  asChild?: boolean
+  asChild?: boolean;
 }) {
-  const Comp = asChild ? Slot.Root : "div"
+  const Comp = asChild ? Slot.Root : "div";
 
-  return (
-    <Comp
-      className={cn(
-        "flex items-center [&_svg]:pointer-events-none",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <Comp className={cn("flex items-center [&_svg]:pointer-events-none", className)} {...props} />;
 }
 
 /** Separate donor group actions with the existing Separator primitive.
@@ -86,11 +78,7 @@ function ButtonGroupSeparator({
       )}
       {...props}
     />
-  )
+  );
 }
 
-export {
-  ButtonGroup,
-  ButtonGroupSeparator,
-  ButtonGroupText,
-}
+export { ButtonGroup, ButtonGroupSeparator, ButtonGroupText };

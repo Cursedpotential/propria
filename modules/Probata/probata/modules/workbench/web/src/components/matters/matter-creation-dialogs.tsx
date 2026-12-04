@@ -48,11 +48,14 @@ export function CreateMatterDialog({ onCreated }: CreateMatterDialogProps) {
     setSaving(true);
     setError(null);
     try {
-      const matter = await createMatter({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        partition_key: partitionKey.trim() || undefined,
-      }, mode);
+      const matter = await createMatter(
+        {
+          title: title.trim(),
+          description: description.trim() || undefined,
+          partition_key: partitionKey.trim() || undefined,
+        },
+        mode
+      );
       onCreated(matter);
       setOpen(false);
       reset();
@@ -68,32 +71,59 @@ export function CreateMatterDialog({ onCreated }: CreateMatterDialogProps) {
       <Button type="button" onClick={() => setOpen(true)}>
         <BriefcaseBusiness aria-hidden="true" /> New Matter
       </Button>
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) reset(); }}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) reset();
+        }}
+      >
         <DialogContent aria-busy={saving}>
           <DialogHeader>
             <DialogTitle>Create a Matter workspace</DialogTitle>
             <DialogDescription>
-              A Matter is the enduring workspace. A neutral primary CourtCase is created with it; docket facts can be added later.
+              A Matter is the enduring workspace. A neutral primary CourtCase is created with it; docket facts can be
+              added later.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {error && <p className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>}
             <div className="space-y-1">
               <Label htmlFor="matter-title">Matter title</Label>
-              <Input id="matter-title" maxLength={300} value={title} onChange={(event) => setTitle(event.target.value)} />
+              <Input
+                id="matter-title"
+                maxLength={300}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="matter-description">Description (optional)</Label>
-              <Textarea id="matter-description" maxLength={10000} value={description} onChange={(event) => setDescription(event.target.value)} />
+              <Textarea
+                id="matter-description"
+                maxLength={10000}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="matter-partition">Knowledge partition (optional)</Label>
-              <Input id="matter-partition" maxLength={200} value={partitionKey} onChange={(event) => setPartitionKey(event.target.value)} placeholder="Generated from the Matter ID when blank" />
-              <p className="text-xs text-pw-text-muted">This is a retrieval boundary, not a court docket or tenant identifier.</p>
+              <Input
+                id="matter-partition"
+                maxLength={200}
+                value={partitionKey}
+                onChange={(event) => setPartitionKey(event.target.value)}
+                placeholder="Generated from the Matter ID when blank"
+              />
+              <p className="text-xs text-pw-text-muted">
+                This is a retrieval boundary, not a court docket or tenant identifier.
+              </p>
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
             <Button type="button" disabled={saving || !title.trim()} onClick={() => void submit()}>
               {saving && <Loader2 className="animate-spin" aria-hidden="true" />} Create Matter
             </Button>
@@ -134,13 +164,17 @@ export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDi
     setSaving(true);
     setError(null);
     try {
-      const courtCase = await createCourtCase(matterId, {
-        caption: caption.trim(),
-        docket_number: docketNumber.trim() || undefined,
-        court_name: courtName.trim() || undefined,
-        jurisdiction: jurisdiction.trim() || undefined,
-        is_primary: isPrimary,
-      }, mode);
+      const courtCase = await createCourtCase(
+        matterId,
+        {
+          caption: caption.trim(),
+          docket_number: docketNumber.trim() || undefined,
+          court_name: courtName.trim() || undefined,
+          jurisdiction: jurisdiction.trim() || undefined,
+          is_primary: isPrimary,
+        },
+        mode
+      );
       onCreated(courtCase);
       setOpen(false);
       reset();
@@ -156,7 +190,13 @@ export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDi
       <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
         <Scale aria-hidden="true" /> Add proceeding
       </Button>
-      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) reset(); }}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) reset();
+        }}
+      >
         <DialogContent aria-busy={saving}>
           <DialogHeader>
             <DialogTitle>Add a court proceeding</DialogTitle>
@@ -165,22 +205,46 @@ export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDi
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            {error && <p className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger sm:col-span-2">{error}</p>}
+            {error && (
+              <p className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger sm:col-span-2">
+                {error}
+              </p>
+            )}
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="case-caption">Caption</Label>
-              <Input id="case-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} />
+              <Input
+                id="case-caption"
+                maxLength={300}
+                value={caption}
+                onChange={(event) => setCaption(event.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="case-docket">Docket number (optional)</Label>
-              <Input id="case-docket" maxLength={200} value={docketNumber} onChange={(event) => setDocketNumber(event.target.value)} />
+              <Input
+                id="case-docket"
+                maxLength={200}
+                value={docketNumber}
+                onChange={(event) => setDocketNumber(event.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="case-court">Court (optional)</Label>
-              <Input id="case-court" maxLength={500} value={courtName} onChange={(event) => setCourtName(event.target.value)} />
+              <Input
+                id="case-court"
+                maxLength={500}
+                value={courtName}
+                onChange={(event) => setCourtName(event.target.value)}
+              />
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="case-jurisdiction">Jurisdiction (optional)</Label>
-              <Input id="case-jurisdiction" maxLength={300} value={jurisdiction} onChange={(event) => setJurisdiction(event.target.value)} />
+              <Input
+                id="case-jurisdiction"
+                maxLength={300}
+                value={jurisdiction}
+                onChange={(event) => setJurisdiction(event.target.value)}
+              />
             </div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" checked={isPrimary} onChange={(event) => setIsPrimary(event.target.checked)} />
@@ -188,7 +252,9 @@ export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDi
             </label>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
             <Button type="button" disabled={saving || !caption.trim()} onClick={() => void submit()}>
               {saving && <Loader2 className="animate-spin" aria-hidden="true" />} Add proceeding
             </Button>

@@ -72,9 +72,7 @@ function StatusIcon({ status }: { status: StageStatus }) {
 
 export function StageRail({ stages, variant = "full", activeSeq, onSelect, gatedSeq }: StageRailProps) {
   const items: StageLike[] =
-    stages.length > 0
-      ? stages
-      : FALLBACK_STAGE_NAMES.map((name, i) => ({ seq: i, name, status: "pending" }));
+    stages.length > 0 ? stages : FALLBACK_STAGE_NAMES.map((name, i) => ({ seq: i, name, status: "pending" }));
 
   if (variant === "mini") {
     return (
@@ -86,8 +84,7 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
                 className={cn(
                   "inline-flex size-2.5 shrink-0 rounded-full border",
                   statusColorClasses(stage.status).split(" ").slice(0, 2).join(" "),
-                  stage.seq === gatedSeq &&
-                    "ring-2 ring-pw-attention ring-offset-1 ring-offset-pw-canvas animate-pulse",
+                  stage.seq === gatedSeq && "ring-2 ring-pw-attention ring-offset-1 ring-offset-pw-canvas animate-pulse"
                 )}
               />
             </TooltipTrigger>
@@ -109,18 +106,14 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
             type="button"
             onClick={() => onSelect?.(stage.seq)}
             disabled={!onSelect}
-            className={cn(
-              "flex flex-col items-center gap-1.5 px-1 text-center",
-              onSelect && "cursor-pointer",
-            )}
+            className={cn("flex flex-col items-center gap-1.5 px-1 text-center", onSelect && "cursor-pointer")}
           >
             <span
               className={cn(
                 "flex size-8 items-center justify-center rounded-full border-2 transition-colors",
                 statusColorClasses(stage.status),
                 activeSeq === stage.seq && "ring-2 ring-pw-accent ring-offset-2 ring-offset-pw-canvas",
-                stage.seq === gatedSeq &&
-                  "ring-2 ring-pw-attention ring-offset-2 ring-offset-pw-canvas animate-pulse",
+                stage.seq === gatedSeq && "ring-2 ring-pw-attention ring-offset-2 ring-offset-pw-canvas animate-pulse"
               )}
             >
               <StatusIcon status={stage.status} />
@@ -129,10 +122,7 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
           </button>
           {i < items.length - 1 && (
             <div
-              className={cn(
-                "mt-4 h-0.5 flex-1",
-                stage.status === "success" ? "bg-pw-positive" : "bg-pw-text-muted/20",
-              )}
+              className={cn("mt-4 h-0.5 flex-1", stage.status === "success" ? "bg-pw-positive" : "bg-pw-text-muted/20")}
             />
           )}
         </div>

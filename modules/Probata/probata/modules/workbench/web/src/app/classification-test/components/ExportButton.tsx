@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { toast } from 'sonner';
+import { toast } from "sonner";
 
-import { ComparisonResponse } from '@/lib/classification-api';
+import { ComparisonResponse } from "@/lib/classification-api";
 
 interface ExportButtonProps {
   results: ComparisonResponse | null;
@@ -11,19 +11,19 @@ interface ExportButtonProps {
 }
 
 export function ExportButton({ results, onClear, disabled = false }: ExportButtonProps) {
-  const handleExport = async (format: 'json' | 'csv') => {
+  const handleExport = async (format: "json" | "csv") => {
     if (!results) return;
 
     try {
       const response = await fetch(`/api/comparison/export?format=${format}&include_raw=true`, {
-        method: 'POST',
+        method: "POST",
       });
 
-      if (!response.ok) throw new Error('Export failed');
+      if (!response.ok) throw new Error("Export failed");
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = `classification-comparison-${Date.now()}.${format}`;
       document.body.appendChild(a);
@@ -31,8 +31,8 @@ export function ExportButton({ results, onClear, disabled = false }: ExportButto
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      console.error('Export failed:', err);
-      toast.error(err instanceof Error ? err.message : 'Export failed');
+      console.error("Export failed:", err);
+      toast.error(err instanceof Error ? err.message : "Export failed");
     }
   };
 
@@ -41,13 +41,13 @@ export function ExportButton({ results, onClear, disabled = false }: ExportButto
       {results && !disabled && (
         <>
           <button
-            onClick={() => handleExport('json')}
+            onClick={() => handleExport("json")}
             className="px-4 py-2 border border-pw-border-subtle rounded-pw-control text-sm font-medium text-pw-text-secondary bg-pw-surface hover:bg-pw-surface-tile"
           >
             Export JSON
           </button>
           <button
-            onClick={() => handleExport('csv')}
+            onClick={() => handleExport("csv")}
             className="px-4 py-2 border border-pw-border-subtle rounded-pw-control text-sm font-medium text-pw-text-secondary bg-pw-surface hover:bg-pw-surface-tile"
           >
             Export CSV

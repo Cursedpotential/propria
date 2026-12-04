@@ -7,7 +7,7 @@ const segment = (value: string | number) => encodeURIComponent(value);
 function operation<Status extends "published" | "planned" | "missing">(
   status: Status,
   method: "GET" | "POST" | "PUT",
-  path: string,
+  path: string
 ) {
   return { status, method, path } as const;
 }
@@ -151,46 +151,45 @@ const cellPath = (path: string, cellId: string) => path.replace("{cell_id}", seg
 
 export const sourceReads = {
   roots: (signal: AbortSignal) => apiFetch<CursorPage<SourceRoot>>(platformWorkbenchApi.sourceRoots.path, { signal }),
-  tree: (rootId: string, path: string, query: CursorQuery, signal: AbortSignal) => apiFetch<CursorPage<SourceEntry>>(
-    withCursor(platformWorkbenchApi.sourceTree.path, query, new URLSearchParams({ root_id: rootId, path })), { signal },
-  ),
-  occurrence: (occurrenceId: string, signal: AbortSignal) => apiFetch<SourceDetail>(
-    platformWorkbenchApi.sourceOccurrence.path.replace("{occurrence_id}", segment(occurrenceId)), { signal },
-  ),
+  tree: (rootId: string, path: string, query: CursorQuery, signal: AbortSignal) =>
+    apiFetch<CursorPage<SourceEntry>>(
+      withCursor(platformWorkbenchApi.sourceTree.path, query, new URLSearchParams({ root_id: rootId, path })),
+      { signal }
+    ),
+  occurrence: (occurrenceId: string, signal: AbortSignal) =>
+    apiFetch<SourceDetail>(
+      platformWorkbenchApi.sourceOccurrence.path.replace("{occurrence_id}", segment(occurrenceId)),
+      { signal }
+    ),
 };
 
 export const cellOperations = {
-  list: (query: CursorQuery, signal: AbortSignal) => apiFetch<CursorPage<CellDetails>>(
-    withCursor(platformWorkbenchApi.cells.path, query), { signal },
-  ),
-  read: (cellId: string, signal: AbortSignal) => apiFetch<CellDetails>(
-    cellPath(platformWorkbenchApi.cell.path, cellId), { signal },
-  ),
-  index: (cellId: string, signal: AbortSignal) => apiFetch<CellIndex>(
-    cellPath(platformWorkbenchApi.cellIndex.path, cellId), { signal },
-  ),
-  readPackage: (packageId: string, signal: AbortSignal) => apiFetch<PlacedPackage>(
-    platformWorkbenchApi.package.path.replace("{package_id}", segment(packageId)), { signal },
-  ),
-  create: (request: CellCreateRequest) => apiFetch<CellCreated>(platformWorkbenchApi.cellCreate.path, {
-    method: platformWorkbenchApi.cellCreate.method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  }),
-  apply: (cellId: string, request: CellPackageRequest) => apiFetch<CellPackageStarted>(
-    cellPath(platformWorkbenchApi.cellPackageApply.path, cellId),
-    {
+  list: (query: CursorQuery, signal: AbortSignal) =>
+    apiFetch<CursorPage<CellDetails>>(withCursor(platformWorkbenchApi.cells.path, query), { signal }),
+  read: (cellId: string, signal: AbortSignal) =>
+    apiFetch<CellDetails>(cellPath(platformWorkbenchApi.cell.path, cellId), { signal }),
+  index: (cellId: string, signal: AbortSignal) =>
+    apiFetch<CellIndex>(cellPath(platformWorkbenchApi.cellIndex.path, cellId), { signal }),
+  readPackage: (packageId: string, signal: AbortSignal) =>
+    apiFetch<PlacedPackage>(platformWorkbenchApi.package.path.replace("{package_id}", segment(packageId)), { signal }),
+  create: (request: CellCreateRequest) =>
+    apiFetch<CellCreated>(platformWorkbenchApi.cellCreate.path, {
+      method: platformWorkbenchApi.cellCreate.method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    }),
+  apply: (cellId: string, request: CellPackageRequest) =>
+    apiFetch<CellPackageStarted>(cellPath(platformWorkbenchApi.cellPackageApply.path, cellId), {
       method: platformWorkbenchApi.cellPackageApply.method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
-    },
-  ),
+    }),
 };
 
 export async function readCellPackagePlacement(
   cellId: string,
   packageId: string,
-  signal: AbortSignal,
+  signal: AbortSignal
 ): Promise<CellPackageReadback> {
   const [cell, index, placed] = await Promise.all([
     cellOperations.read(cellId, signal),
@@ -253,19 +252,21 @@ const smsRunPath = (path: string, runId: string) => path.replace("{run_id}", seg
 
 export const smsReads = {
   sources: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsSources.path, { signal }),
-  threads: (sourceId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsThread>>(
-    platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), { signal },
-  ),
-  runs: (sourceId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsRun>>(
-    `${platformWorkbenchApi.smsRuns.path}?source_id=${segment(sourceId)}`, { signal },
-  ),
-  run: (runId: string, signal: AbortSignal) => apiFetch<SmsRun>(smsRunPath(platformWorkbenchApi.smsRun.path, runId), { signal }),
-  messages: (runId: string, cursor: string | number, signal: AbortSignal) => apiFetch<CursorPage<SmsMessage>>(
-    `${smsRunPath(platformWorkbenchApi.smsMessages.path, runId)}?cursor=${segment(cursor)}`, { signal },
-  ),
-  attachments: (runId: string, signal: AbortSignal) => apiFetch<CursorPage<SmsAttachment>>(
-    smsRunPath(platformWorkbenchApi.smsAttachments.path, runId), { signal },
-  ),
+  threads: (sourceId: string, signal: AbortSignal) =>
+    apiFetch<CursorPage<SmsThread>>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
+      signal,
+    }),
+  runs: (sourceId: string, signal: AbortSignal) =>
+    apiFetch<CursorPage<SmsRun>>(`${platformWorkbenchApi.smsRuns.path}?source_id=${segment(sourceId)}`, { signal }),
+  run: (runId: string, signal: AbortSignal) =>
+    apiFetch<SmsRun>(smsRunPath(platformWorkbenchApi.smsRun.path, runId), { signal }),
+  messages: (runId: string, cursor: string | number, signal: AbortSignal) =>
+    apiFetch<CursorPage<SmsMessage>>(
+      `${smsRunPath(platformWorkbenchApi.smsMessages.path, runId)}?cursor=${segment(cursor)}`,
+      { signal }
+    ),
+  attachments: (runId: string, signal: AbortSignal) =>
+    apiFetch<CursorPage<SmsAttachment>>(smsRunPath(platformWorkbenchApi.smsAttachments.path, runId), { signal }),
 };
 
 export function smsRunRequest(sourceId: string, threadKeys: Iterable<string>, cellId: string): SmsRunRequest {
@@ -283,8 +284,7 @@ export function smsParticipants(thread: SmsThread) {
 }
 
 export function smsAttachmentPath(runId: string, index: number) {
-  return smsRunPath(platformWorkbenchApi.smsAttachmentContent.path, runId)
-    .replace("{index}", segment(index));
+  return smsRunPath(platformWorkbenchApi.smsAttachmentContent.path, runId).replace("{index}", segment(index));
 }
 
 export function smsRunCounts(run: SmsRun): SmsCounts {
@@ -300,7 +300,7 @@ export function smsDate(seconds: number | undefined) {
 }
 
 export function smsMessageDisplay(row: SmsMessage) {
-  const field = (key: string) => typeof row[key] === "string" ? row[key] as string : undefined;
+  const field = (key: string) => (typeof row[key] === "string" ? (row[key] as string) : undefined);
   return {
     sender: field("contact_name") || field("sender") || field("address"),
     text: field("body") || field("subject"),
@@ -311,8 +311,7 @@ export function smsMessageDisplay(row: SmsMessage) {
 export type ExtractionRunRequest = { sms_run_id: string; thread_key: string } | { package_id: string };
 export type ExtractionRunStarted = { extraction_run_id: string; operation_id: string };
 export type ReviewCandidateType =
-  | "assertion" | "event_candidate" | "observation" | "recollection"
-  | "thought" | "question" | "evidence_lead";
+  "assertion" | "event_candidate" | "observation" | "recollection" | "thought" | "question" | "evidence_lead";
 export type ReviewCandidateQuery = CursorQuery & {
   extraction_run_id?: string;
   status?: string;

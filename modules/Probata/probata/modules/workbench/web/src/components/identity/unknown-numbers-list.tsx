@@ -12,15 +12,32 @@ import { Button } from "@/components/ui/button";
 import { importedApi, type UnknownNumber } from "@/lib/imported-client";
 
 const count = new Intl.NumberFormat("en-US");
-const KINDS = [["all", "All"], ["no_person", "No person yet"], ["unconfirmed", "Unconfirmed"]] as const;
+const KINDS = [
+  ["all", "All"],
+  ["no_person", "No person yet"],
+  ["unconfirmed", "Unconfirmed"],
+] as const;
 
 const COLUMNS: ImportedColumn<UnknownNumber>[] = [
-  { id: "who", title: "Who", width: 210, grow: 1, phone: true, text: (r) => (r.named && r.name ? r.name : r.number ? prettyNumber(r.number) : r.label) },
+  {
+    id: "who",
+    title: "Who",
+    width: 210,
+    grow: 1,
+    phone: true,
+    text: (r) => (r.named && r.name ? r.name : r.number ? prettyNumber(r.number) : r.label),
+  },
   { id: "number", title: "Number", width: 140, text: (r) => (r.number ? prettyNumber(r.number) : "") },
   { id: "seen", title: "Seen", width: 110, phone: true, text: (r) => count.format(r.total), sort: (r) => r.total },
   { id: "messages", title: "Messages", width: 100, text: (r) => count.format(r.messages), sort: (r) => r.messages },
   { id: "calls", title: "Calls", width: 80, text: (r) => count.format(r.calls), sort: (r) => r.calls },
-  { id: "state", title: "State", width: 170, text: (r) => (r.kind === "no_person" ? "No person yet" : r.named ? "From contacts, unconfirmed" : "Placeholder"), color: (r) => (r.kind === "no_person" ? "#d9534f" : r.named ? "#c98a1b" : undefined) },
+  {
+    id: "state",
+    title: "State",
+    width: 170,
+    text: (r) => (r.kind === "no_person" ? "No person yet" : r.named ? "From contacts, unconfirmed" : "Placeholder"),
+    color: (r) => (r.kind === "no_person" ? "#d9534f" : r.named ? "#c98a1b" : undefined),
+  },
   { id: "candidates", title: "Contacts say", width: 220, text: (r) => r.candidates.join(", ") },
 ];
 
@@ -39,12 +56,33 @@ export function UnknownNumbersList({ className }: { className?: string }) {
     <div className={className}>
       <div className="flex gap-2 overflow-x-auto px-4 pt-3" role="tablist" aria-label="Show">
         {KINDS.map(([value, label]) => (
-          <Button key={value} type="button" role="tab" aria-selected={kind === value} variant={kind === value ? "default" : "outline"} onClick={() => setKind(value)} className="h-11 shrink-0 rounded-full">{label}</Button>
+          <Button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={kind === value}
+            variant={kind === value ? "default" : "outline"}
+            onClick={() => setKind(value)}
+            className="h-11 shrink-0 rounded-full"
+          >
+            {label}
+          </Button>
         ))}
       </div>
-      <p className="px-4 pt-2 text-xs text-pw-text-muted">{total === undefined ? "Loading" : `${count.format(total)} to name, most frequent first. Tap one to name it.`}</p>
-      {kind !== "unconfirmed" ? <p className="px-4 pt-2 text-xs text-pw-text-muted">For “No person yet”, counts are occurrences: message participants and call parties. Repeated appearances count separately.</p> : null}
-      {query.isError ? <p className="p-4 text-sm text-pw-danger" role="alert">Could not load this list.</p> : null}
+      <p className="px-4 pt-2 text-xs text-pw-text-muted">
+        {total === undefined ? "Loading" : `${count.format(total)} to name, most frequent first. Tap one to name it.`}
+      </p>
+      {kind !== "unconfirmed" ? (
+        <p className="px-4 pt-2 text-xs text-pw-text-muted">
+          For “No person yet”, counts are occurrences: message participants and call parties. Repeated appearances count
+          separately.
+        </p>
+      ) : null}
+      {query.isError ? (
+        <p className="p-4 text-sm text-pw-danger" role="alert">
+          Could not load this list.
+        </p>
+      ) : null}
       <ImportedGrid
         className="h-[calc(100dvh-17rem)] min-h-96"
         rows={rows}
@@ -52,12 +90,16 @@ export function UnknownNumbersList({ className }: { className?: string }) {
         filterLabel="Find a number or name"
         empty="Everyone is named."
         onRowClick={setActive}
-        onReachEnd={() => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); }}
+        onReachEnd={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+        }}
       />
       {active ? (
         <WhoIsThisSheet
           open
-          onOpenChange={(open) => { if (!open) setActive(null); }}
+          onOpenChange={(open) => {
+            if (!open) setActive(null);
+          }}
           number={active.number}
           label={active.label}
           currentName={active.named ? active.name : null}

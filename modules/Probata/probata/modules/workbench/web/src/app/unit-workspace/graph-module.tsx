@@ -10,25 +10,69 @@ import type { GraphLink, GraphNode, GraphNodeKind } from "./relationship-graph";
 
 type G6Graph = import("@antv/g6").Graph;
 
-const tone: Record<GraphNodeKind, string> = { source: "#5AA8F7", person: "#5AA8F7", organization: "#C6A0FF", document: "#58D7AF", location: "#FF8793", event: "#58D7AF", claim: "#C6A0FF" };
-const legend: Array<[GraphNodeKind, string]> = [["source", "Source"], ["person", "Person"], ["organization", "Organization"], ["document", "Document"], ["location", "Location"], ["event", "Event"], ["claim", "Statement"]];
+const tone: Record<GraphNodeKind, string> = {
+  source: "#5AA8F7",
+  person: "#5AA8F7",
+  organization: "#C6A0FF",
+  document: "#58D7AF",
+  location: "#FF8793",
+  event: "#58D7AF",
+  claim: "#C6A0FF",
+};
+const legend: Array<[GraphNodeKind, string]> = [
+  ["source", "Source"],
+  ["person", "Person"],
+  ["organization", "Organization"],
+  ["document", "Document"],
+  ["location", "Location"],
+  ["event", "Event"],
+  ["claim", "Statement"],
+];
 
 function toG6(nodes: GraphNode[], links: GraphLink[], center: { x: number; y: number }) {
-  const ids = new Set(nodes.map(node => node.id));
+  const ids = new Set(nodes.map((node) => node.id));
   const seen = new Set<string>();
   return {
     // Nodes start at the canvas centre so the simulation settles around it instead of the origin.
-    nodes: nodes.map((node, i) => ({ id: node.id, data: { label: node.label, kind: node.kind }, style: { x: center.x + Math.cos(i) * 40, y: center.y + Math.sin(i) * 40 } })),
-    edges: links.filter(link => ids.has(link.source) && ids.has(link.target)).filter(link => { const key = `${link.source}->${link.target}`; if (seen.has(key)) return false; seen.add(key); return true; })
-      .map(link => ({ id: `${link.source}->${link.target}`, source: link.source, target: link.target, data: { label: link.label ?? "" } })),
+    nodes: nodes.map((node, i) => ({
+      id: node.id,
+      data: { label: node.label, kind: node.kind },
+      style: { x: center.x + Math.cos(i) * 40, y: center.y + Math.sin(i) * 40 },
+    })),
+    edges: links
+      .filter((link) => ids.has(link.source) && ids.has(link.target))
+      .filter((link) => {
+        const key = `${link.source}->${link.target}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((link) => ({
+        id: `${link.source}->${link.target}`,
+        source: link.source,
+        target: link.target,
+        data: { label: link.label ?? "" },
+      })),
   };
 }
 
 /** Mount one G6 graph in the container and keep it sized to the panel. */
 /** `onSelect` gets a clicked node's id, so a caller can open it at its source words (Analysis graph, 2026-11-24). */
-export function GraphModule({ nodes, links, caption, onSelect }: { nodes: GraphNode[]; links: GraphLink[]; caption?: string; onSelect?: (id: string) => void }) {
+export function GraphModule({
+  nodes,
+  links,
+  caption,
+  onSelect,
+}: {
+  nodes: GraphNode[];
+  links: GraphLink[];
+  caption?: string;
+  onSelect?: (id: string) => void;
+}) {
   const selectRef = useRef(onSelect);
-  useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
+  useEffect(() => {
+    selectRef.current = onSelect;
+  }, [onSelect]);
   const container = useRef<HTMLDivElement>(null);
   const graphRef = useRef<G6Graph | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -71,31 +115,59 @@ export function GraphModule({ nodes, links, caption, onSelect }: { nodes: GraphN
           },
           edge: {
             type: "line",
-            style: { stroke: "#5AA8F7", strokeOpacity: 0.55, lineWidth: 1.25, labelText: (d) => String(d.data?.label ?? ""), labelFill: "#9AA1A9", labelFontSize: 10, labelBackground: true, labelBackgroundFill: "#111316" },
+            style: {
+              stroke: "#5AA8F7",
+              strokeOpacity: 0.55,
+              lineWidth: 1.25,
+              labelText: (d) => String(d.data?.label ?? ""),
+              labelFill: "#9AA1A9",
+              labelFontSize: 10,
+              labelBackground: true,
+              labelBackgroundFill: "#111316",
+            },
           },
-          layout: { type: "d3-force", link: { distance: 120, strength: 0.6 }, manyBody: { strength: -320, distanceMax: 420 }, collide: { radius: 36, strength: 0.7 }, center: { x: element.clientWidth / 2, y: element.clientHeight / 2, strength: 0.08 }, alphaDecay: 0.02 },
+          layout: {
+            type: "d3-force",
+            link: { distance: 120, strength: 0.6 },
+            manyBody: { strength: -320, distanceMax: 420 },
+            collide: { radius: 36, strength: 0.7 },
+            center: { x: element.clientWidth / 2, y: element.clientHeight / 2, strength: 0.08 },
+            alphaDecay: 0.02,
+          },
           behaviors: ["drag-canvas", "zoom-canvas", "drag-element-force", "click-select"],
           plugins: [
             { type: "minimap", size: [160, 100], position: "right-bottom" },
-            { type: "tooltip", trigger: "hover", getContent: (_event: unknown, items: Array<{ id: string; data?: Record<string, unknown> }>) => {
-              const item = items[0]; if (!item) return "";
-              const d = item.data ?? {};
-              return `<div class="pw-g6-tip"><strong>${String(d.label ?? item.id)}</strong><span>${String(d.kind ?? d.label ?? "relationship")}</span></div>`;
-            } },
+            {
+              type: "tooltip",
+              trigger: "hover",
+              getContent: (_event: unknown, items: Array<{ id: string; data?: Record<string, unknown> }>) => {
+                const item = items[0];
+                if (!item) return "";
+                const d = item.data ?? {};
+                return `<div class="pw-g6-tip"><strong>${String(d.label ?? item.id)}</strong><span>${String(d.kind ?? d.label ?? "relationship")}</span></div>`;
+              },
+            },
           ],
         });
         graphRef.current = graph;
-        graph.on("node:click", event => { const id = (event as unknown as { target?: { id?: string } }).target?.id; if (id) selectRef.current?.(id); });
+        graph.on("node:click", (event) => {
+          const id = (event as unknown as { target?: { id?: string } }).target?.id;
+          if (id) selectRef.current?.(id);
+        });
         // The force layout keeps simulating while nodes are dragged, so the render promise is not a readiness signal.
         setState("ready");
         await graph.render();
       } catch (error) {
-        if (!cancelled) { setState("error"); setMessage(error instanceof Error ? error.message : String(error)); }
+        if (!cancelled) {
+          setState("error");
+          setMessage(error instanceof Error ? error.message : String(error));
+        }
       }
     })();
-    const observer = new ResizeObserver(entries => {
+    const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
-      if (rect && graphRef.current && rect.width > 0 && rect.height > 0) graphRef.current.setSize(rect.width, rect.height);
+      if (rect && graphRef.current && rect.width > 0 && rect.height > 0)
+        graphRef.current.setSize(rect.width, rect.height);
     });
     observer.observe(element);
     return () => {
@@ -108,13 +180,34 @@ export function GraphModule({ nodes, links, caption, onSelect }: { nodes: GraphN
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
-  return <div className="pw-graph-module">
-    <div className="pw-graph-module-bar">
-      <ul className="pw-graph-legend" aria-label="Node types">{legend.map(([kind, label]) => <li key={kind}><i style={{ background: tone[kind] }} aria-hidden="true" />{label}</li>)}</ul>
-      <span className="pw-graph-module-hint">{state === "loading" ? "Loading graph engine…" : state === "error" ? `Graph engine failed: ${message}` : "Drag a node to re-settle the network; scroll to zoom; drag the canvas to pan."}</span>
+  return (
+    <div className="pw-graph-module">
+      <div className="pw-graph-module-bar">
+        <ul className="pw-graph-legend" aria-label="Node types">
+          {legend.map(([kind, label]) => (
+            <li key={kind}>
+              <i style={{ background: tone[kind] }} aria-hidden="true" />
+              {label}
+            </li>
+          ))}
+        </ul>
+        <span className="pw-graph-module-hint">
+          {state === "loading"
+            ? "Loading graph engine…"
+            : state === "error"
+              ? `Graph engine failed: ${message}`
+              : "Drag a node to re-settle the network; scroll to zoom; drag the canvas to pan."}
+        </span>
+      </div>
+      <div ref={container} className="pw-graph-module-canvas" role="img" aria-label={caption || "Relationship graph"} />
+      {caption && <p className="pw-graph-caption pw-graph-module-caption">{caption}</p>}
+      <ul className="sr-only">
+        {links.map((link, i) => (
+          <li key={i}>
+            {link.source} {link.label || "relates to"} {link.target}
+          </li>
+        ))}
+      </ul>
     </div>
-    <div ref={container} className="pw-graph-module-canvas" role="img" aria-label={caption || "Relationship graph"} />
-    {caption && <p className="pw-graph-caption pw-graph-module-caption">{caption}</p>}
-    <ul className="sr-only">{links.map((link, i) => <li key={i}>{link.source} {link.label || "relates to"} {link.target}</li>)}</ul>
-  </div>;
+  );
 }

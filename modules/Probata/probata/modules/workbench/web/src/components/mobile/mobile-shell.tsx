@@ -12,15 +12,29 @@ import { AppLink, useCurrentPath } from "@/lib/router-compat";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/m", match: (path: string) => path === "/m" || path.startsWith("/m/source") || path.startsWith("/m/thread"), label: "Imported", Icon: Inbox },
-  { href: "/m/calls", match: (path: string) => path.startsWith("/m/calls") || path.startsWith("/m/unknown"), label: "Calls", Icon: Phone },
+  {
+    href: "/m",
+    match: (path: string) => path === "/m" || path.startsWith("/m/source") || path.startsWith("/m/thread"),
+    label: "Imported",
+    Icon: Inbox,
+  },
+  {
+    href: "/m/calls",
+    match: (path: string) => path.startsWith("/m/calls") || path.startsWith("/m/unknown"),
+    label: "Calls",
+    Icon: Phone,
+  },
   { href: "/m/search", match: (path: string) => path.startsWith("/m/search"), label: "Search", Icon: Search },
   { href: "/m/review", match: (path: string) => path.startsWith("/m/review"), label: "Review", Icon: ClipboardCheck },
 ] as const;
 
 function TabBar() {
   const path = useCurrentPath().replace(/\/+$/, "") || "/";
-  const queue = useQuery({ queryKey: ["m-review-queue"], queryFn: ({ signal }) => importedApi.reviewQueue(signal), staleTime: 30_000 });
+  const queue = useQuery({
+    queryKey: ["m-review-queue"],
+    queryFn: ({ signal }) => importedApi.reviewQueue(signal),
+    staleTime: 30_000,
+  });
   const waiting = queue.data?.total ?? 0;
   return (
     <nav
@@ -36,7 +50,7 @@ function TabBar() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold active:bg-pw-surface-tile",
-              active ? "text-pw-accent" : "text-pw-text-muted",
+              active ? "text-pw-accent" : "text-pw-text-muted"
             )}
           >
             <Icon className="size-6" />
@@ -56,16 +70,16 @@ function TabBar() {
 export function MobileShell() {
   return (
     <QueryClientProvider client={queryClient}>
-        <div
-          className="min-h-[100dvh] bg-pw-canvas text-pw-text-primary"
-          style={{ "--m-header-h": "calc(3.5rem + env(safe-area-inset-top))" } as React.CSSProperties}
-        >
-          <CaseHeader />
-          <main className="mx-auto w-full max-w-3xl pb-[calc(5rem+env(safe-area-inset-bottom))]">
-            <Outlet />
-          </main>
-          <TabBar />
-        </div>
+      <div
+        className="min-h-[100dvh] bg-pw-canvas text-pw-text-primary"
+        style={{ "--m-header-h": "calc(3.5rem + env(safe-area-inset-top))" } as React.CSSProperties}
+      >
+        <CaseHeader />
+        <main className="mx-auto w-full max-w-3xl pb-[calc(5rem+env(safe-area-inset-bottom))]">
+          <Outlet />
+        </main>
+        <TabBar />
+      </div>
     </QueryClientProvider>
   );
 }

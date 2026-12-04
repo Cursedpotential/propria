@@ -12,8 +12,21 @@ export function SearchView() {
     <div>
       <PageBar title="Search" subtitle="Not available on this screen" />
       <div role="status" className="space-y-3 p-4 text-sm">
-        <p>Message, AI-topic and document-passage search on this screen read the vector-store indexes, which are retired. Nothing is searched here until the SurrealDB search is wired.</p>
-        <p>Use <AppLink className="underline" href="/sources">Sources</AppLink> to find originals and <AppLink className="underline" href="/read">Read</AppLink> to open a processed source.</p>
+        <p>
+          Message, AI-topic and document-passage search on this screen read the vector-store indexes, which are retired.
+          Nothing is searched here until the SurrealDB search is wired.
+        </p>
+        <p>
+          Use{" "}
+          <AppLink className="underline" href="/sources">
+            Sources
+          </AppLink>{" "}
+          to find originals and{" "}
+          <AppLink className="underline" href="/read">
+            Read
+          </AppLink>{" "}
+          to open a processed source.
+        </p>
       </div>
     </div>
   );

@@ -2,9 +2,20 @@
 import { useRef, useState } from "react";
 import { packageDraftKey, type PackageReviewFile } from "./use-package-reviews";
 
-export interface PackageFileDraft { file: PackageReviewFile; revision: number }
-interface DraftState<T> { drafts: Record<string, T>; errors: Record<string, string> }
-interface DraftConfig<T> { prefix: string; contract: string; empty: (file: PackageReviewFile) => T; valid: (draft: T) => boolean }
+export interface PackageFileDraft {
+  file: PackageReviewFile;
+  revision: number;
+}
+interface DraftState<T> {
+  drafts: Record<string, T>;
+  errors: Record<string, string>;
+}
+interface DraftConfig<T> {
+  prefix: string;
+  contract: string;
+  empty: (file: PackageReviewFile) => T;
+  valid: (draft: T) => boolean;
+}
 
 /** Keep per-file review drafts within their owning package using native tab storage.
  * Inputs: phase-specific prefix/contract, initializer and validator. Output: drafts, errors and synchronous save result.
@@ -20,10 +31,30 @@ export function usePackageReviewDrafts<T extends PackageFileDraft>(config: Draft
     const raw = sessionStorage.getItem(config.prefix + packageId);
     if (!raw) return {};
     const record: unknown = JSON.parse(raw);
-    if (!record || typeof record !== "object" || !("contract" in record) || record.contract !== config.contract || !("package_id" in record) || record.package_id !== packageId || !("files" in record) || !record.files || typeof record.files !== "object" || Array.isArray(record.files)) throw new Error("Package draft storage is invalid.");
+    if (
+      !record ||
+      typeof record !== "object" ||
+      !("contract" in record) ||
+      record.contract !== config.contract ||
+      !("package_id" in record) ||
+      record.package_id !== packageId ||
+      !("files" in record) ||
+      !record.files ||
+      typeof record.files !== "object" ||
+      Array.isArray(record.files)
+    )
+      throw new Error("Package draft storage is invalid.");
     const files = record.files as Record<string, T>;
     for (const [key, draft] of Object.entries(files)) {
-      if (!draft?.file || draft.file.packageId !== packageId || draft.file.fileKey !== key || typeof draft.file.workflowId !== "string" || !Number.isInteger(draft.revision) || !config.valid(draft)) throw new Error("Package draft identity is invalid.");
+      if (
+        !draft?.file ||
+        draft.file.packageId !== packageId ||
+        draft.file.fileKey !== key ||
+        typeof draft.file.workflowId !== "string" ||
+        !Number.isInteger(draft.revision) ||
+        !config.valid(draft)
+      )
+        throw new Error("Package draft identity is invalid.");
     }
     return files;
   }
@@ -37,10 +68,16 @@ export function usePackageReviewDrafts<T extends PackageFileDraft>(config: Draft
         const key = sessionStorage.key(i);
         if (!key?.startsWith(config.prefix)) continue;
         const packageId = key.slice(config.prefix.length);
-        try { for (const draft of Object.values(readPackage(packageId))) initial.drafts[packageDraftKey(draft.file)] = draft; }
-        catch (error) { initial.errors[packageId] = error instanceof Error ? error.message : String(error); }
+        try {
+          for (const draft of Object.values(readPackage(packageId)))
+            initial.drafts[packageDraftKey(draft.file)] = draft;
+        } catch (error) {
+          initial.errors[packageId] = error instanceof Error ? error.message : String(error);
+        }
       }
-    } catch (error) { initial.errors["*"] = error instanceof Error ? error.message : String(error); }
+    } catch (error) {
+      initial.errors["*"] = error instanceof Error ? error.message : String(error);
+    }
     return initial;
   }
   const [state, setState] = useState<DraftState<T>>(initialize);
@@ -57,9 +94,21 @@ export function usePackageReviewDrafts<T extends PackageFileDraft>(config: Draft
     let error = "";
     try {
       const files = readPackage(file.packageId);
-      sessionStorage.setItem(config.prefix + file.packageId, JSON.stringify({ contract: config.contract, package_id: file.packageId, files: { ...files, [file.fileKey]: draft } }));
-    } catch (failure) { error = failure instanceof Error ? failure.message : String(failure); }
-    const next = { drafts: { ...previous.drafts, [key]: draft }, errors: { ...previous.errors, [file.packageId]: error } };
+      sessionStorage.setItem(
+        config.prefix + file.packageId,
+        JSON.stringify({
+          contract: config.contract,
+          package_id: file.packageId,
+          files: { ...files, [file.fileKey]: draft },
+        })
+      );
+    } catch (failure) {
+      error = failure instanceof Error ? failure.message : String(failure);
+    }
+    const next = {
+      drafts: { ...previous.drafts, [key]: draft },
+      errors: { ...previous.errors, [file.packageId]: error },
+    };
     current.current = next;
     setState(next);
     return !error;

@@ -64,10 +64,16 @@ export interface AIDecisionReceipt {
  * Effects: one request; use only for staged AI review.
  */
 async function request<T>(workflowId: string, suffix: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${import.meta.env.VITE_API_URL || ""}/api/context/sources/workflows/${encodeURIComponent(workflowId)}/candidates${suffix}`, init);
+  const response = await fetch(
+    `${import.meta.env.VITE_API_URL || ""}/api/context/sources/workflows/${encodeURIComponent(workflowId)}/candidates${suffix}`,
+    init
+  );
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new ApiError(typeof body.detail === "string" ? body.detail : `Candidate review failed (${response.status})`, response.status);
+    throw new ApiError(
+      typeof body.detail === "string" ? body.detail : `Candidate review failed (${response.status})`,
+      response.status
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -77,8 +83,12 @@ async function request<T>(workflowId: string, suffix: string, init?: RequestInit
  * Effects: GET only; no approvals or ingestion.
  */
 export function getAICandidates(workflowId: string, afterId: string, signal?: AbortSignal) {
-  return request<{ source: AIReviewSource; source_version_id: string; candidates: AICandidateRow[]; next_cursor: string }>(workflowId,
-    afterId ? `?after_id=${encodeURIComponent(afterId)}` : "", { signal });
+  return request<{
+    source: AIReviewSource;
+    source_version_id: string;
+    candidates: AICandidateRow[];
+    next_cursor: string;
+  }>(workflowId, afterId ? `?after_id=${encodeURIComponent(afterId)}` : "", { signal });
 }
 
 /** Submit exactly one user choice with its displayed digest and stable retry key.
@@ -87,7 +97,8 @@ export function getAICandidates(workflowId: string, afterId: string, signal?: Ab
  */
 export function decideAICandidate(workflowId: string, row: AICandidateRow, decision: AIDecision, key: string) {
   return request<AIDecisionReceipt>(workflowId, "/decision", {
-    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify({ candidate_id: row.candidate_id, expected_content_sha256: row.content_sha256, decision }),
   });
 }

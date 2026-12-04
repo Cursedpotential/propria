@@ -12,12 +12,7 @@ import { useState } from "react";
 import { Copy, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type {
-  RawSourceVerificationOutput,
-  KnowledgeOutput,
-  ParseOutput,
-  StoreOutput,
-} from "@/lib/shared/types";
+import type { RawSourceVerificationOutput, KnowledgeOutput, ParseOutput, StoreOutput } from "@/lib/shared/types";
 
 /** Exported so run-detail-dialog.tsx's failed-run banner can reuse it
  * (C2.6 requirement 3) instead of duplicating a copy-to-clipboard button. */
@@ -75,9 +70,7 @@ function RawSourceVerificationView({ output }: { output: RawSourceVerificationOu
       {output.artifact_id && <Field label="Artifact ID">{output.artifact_id}</Field>}
       {output.duplicate !== undefined && (
         <Field label="Duplicate">
-          <Badge variant={output.duplicate ? "secondary" : "outline"}>
-            {output.duplicate ? "duplicate" : "new"}
-          </Badge>
+          <Badge variant={output.duplicate ? "secondary" : "outline"}>{output.duplicate ? "duplicate" : "new"}</Badge>
         </Field>
       )}
       {output.blob_key !== null && output.blob_key !== undefined && (
@@ -104,30 +97,27 @@ function ParseView({ output }: { output: ParseOutput }) {
         {output.record_count !== undefined && <Field label="Records">{output.record_count}</Field>}
         {output.alt_parse !== undefined && (
           <Field label="Fallback parser used">
-            <Badge variant={output.alt_parse ? "secondary" : "outline"}>
-              {output.alt_parse ? "yes" : "no"}
-            </Badge>
+            <Badge variant={output.alt_parse ? "secondary" : "outline"}>{output.alt_parse ? "yes" : "no"}</Badge>
           </Field>
         )}
       </div>
       {Array.isArray(output.attempts) && output.attempts.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-            Attempts
-          </p>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Attempts</p>
           <RawJson value={output.attempts} />
         </div>
       )}
       {Array.isArray(output.sample_records) && output.sample_records.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
-            Sample records
-          </p>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">Sample records</p>
           {/* Server-side already JSON.dumps()+truncates these to 500 chars —
               render as text (a table already got them once). */}
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {output.sample_records.map((sample, i) => (
-              <pre key={i} className="overflow-x-auto rounded-pw-control border bg-pw-surface-tile/30 p-2 text-xs whitespace-pre-wrap">
+              <pre
+                key={i}
+                className="overflow-x-auto rounded-pw-control border bg-pw-surface-tile/30 p-2 text-xs whitespace-pre-wrap"
+              >
                 {sample}
               </pre>
             ))}

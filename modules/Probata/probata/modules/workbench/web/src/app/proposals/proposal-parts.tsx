@@ -3,10 +3,7 @@
  */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  proposalApi,
-  type StudioProposalState,
-} from "@/lib/studio-membership-client";
+import { proposalApi, type StudioProposalState } from "@/lib/studio-membership-client";
 import { STATE_LABELS, readErrorText } from "@/lib/studio-proposals";
 
 const TONES: Record<StudioProposalState, string> = {
@@ -18,11 +15,7 @@ const TONES: Record<StudioProposalState, string> = {
 };
 
 export function StatePill({ state }: { state: StudioProposalState }) {
-  return (
-    <span className={"pw-pill pw-pill--" + (TONES[state] ?? "neutral")}>
-      {STATE_LABELS[state] ?? state}
-    </span>
-  );
+  return <span className={"pw-pill pw-pill--" + (TONES[state] ?? "neutral")}>{STATE_LABELS[state] ?? state}</span>;
 }
 
 /** Label/value rows that wrap long IDs instead of scrolling sideways. */
@@ -64,39 +57,28 @@ export function ContainerCard({
     retry: false,
   });
   const head = container.data?.container.membership_revision ?? null;
-  const expected =
-    typeof expectedRevision === "number" ? expectedRevision : null;
+  const expected = typeof expectedRevision === "number" ? expectedRevision : null;
   return (
     <section className="pp-card" aria-label={title}>
       <h3>{title}</h3>
       {!id && <p className="pp-error">The proposal names no cell.</p>}
-      {container.isPending && id && (
-        <p className="pp-note">Reading cell {id}…</p>
-      )}
-      {container.isError && (
-        <ReadError what={`cell ${id}`} error={container.error} />
-      )}
+      {container.isPending && id && <p className="pp-note">Reading cell {id}…</p>}
+      {container.isError && <ReadError what={`cell ${id}`} error={container.error} />}
       {container.data && (
         <Fields
           rows={[
             ["Name", container.data.container.label || "(no name)"],
             ["Cell ID", <code key="id">{id}</code>],
             ["Current revision", head ?? "none yet"],
-            ...(expected !== null
-              ? [["Proposal expects", expected] as [string, ReactNode]]
-              : []),
-            [
-              "Packages now",
-              container.data.container.package_count.toLocaleString(),
-            ],
+            ...(expected !== null ? [["Proposal expects", expected] as [string, ReactNode]] : []),
+            ["Packages now", container.data.container.package_count.toLocaleString()],
           ]}
         />
       )}
       {container.data && expected !== null && head !== expected && (
         <p className="pp-warn" role="status">
-          The cell has changed since this was proposed (revision{" "}
-          {head ?? "none"} now, {expected} expected). Approving is expected to be refused
-          as a conflict; ask for a fresh proposal.
+          The cell has changed since this was proposed (revision {head ?? "none"} now, {expected} expected). Approving
+          is expected to be refused as a conflict; ask for a fresh proposal.
         </p>
       )}
     </section>

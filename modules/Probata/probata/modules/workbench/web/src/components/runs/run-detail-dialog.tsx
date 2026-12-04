@@ -29,13 +29,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Pause } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -147,8 +141,7 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
     setDrawerOpen(true);
   };
 
-  const selectedStage: RunStageDetail | null =
-    run?.stages.find((s) => s.seq === selectedSeq) ?? null;
+  const selectedStage: RunStageDetail | null = run?.stages.find((s) => s.seq === selectedSeq) ?? null;
   const failedStage = run?.stages.find((s) => s.status === "failed");
 
   // C2: the gate always sits at the next pending stage of a paused run —
@@ -202,7 +195,13 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => { if (!next) setAbortConfirmOpen(false); onOpenChange(next); }}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setAbortConfirmOpen(false);
+          onOpenChange(next);
+        }}
+      >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 truncate">
@@ -259,11 +258,17 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-pw-control border-2 border-pw-danger bg-pw-danger/10 p-3">
                   <div>
                     <p className="text-sm font-semibold text-pw-danger">Confirm run abort</p>
-                    <p className="text-xs text-pw-text-muted">This stops the run at its next safe stage boundary and cannot be undone.</p>
+                    <p className="text-xs text-pw-text-muted">
+                      This stops the run at its next safe stage boundary and cannot be undone.
+                    </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setAbortConfirmOpen(false)}>Cancel</Button>
-                    <Button size="sm" variant="destructive" onClick={handleAbort} disabled={actionPending}>Confirm abort</Button>
+                    <Button size="sm" variant="outline" onClick={() => setAbortConfirmOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={handleAbort} disabled={actionPending}>
+                      Confirm abort
+                    </Button>
                   </div>
                 </div>
               )}
@@ -280,7 +285,12 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                     <Button size="sm" onClick={handleContinue} disabled={actionPending}>
                       Continue
                     </Button>
-                    <Button size="sm" variant="destructive" onClick={() => setAbortConfirmOpen(true)} disabled={actionPending}>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setAbortConfirmOpen(true)}
+                      disabled={actionPending}
+                    >
                       Abort
                     </Button>
                   </div>
@@ -299,7 +309,12 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                 <div className="flex justify-end">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button size="sm" variant="outline" onClick={() => setAbortConfirmOpen(true)} disabled={actionPending}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setAbortConfirmOpen(true)}
+                        disabled={actionPending}
+                      >
                         Abort
                       </Button>
                     </TooltipTrigger>
@@ -308,9 +323,7 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                 </div>
               )}
 
-              {report && (
-                <RunReportPanel runId={run.run_id} report={report} onRecorded={refetchNow} />
-              )}
+              {report && <RunReportPanel runId={run.run_id} report={report} onRecorded={refetchNow} />}
 
               <Separator />
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -350,12 +363,7 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
         </DialogContent>
       </Dialog>
 
-      <StageDrawer
-        stage={selectedStage}
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        sha256={run?.sha256}
-      />
+      <StageDrawer stage={selectedStage} open={drawerOpen} onOpenChange={setDrawerOpen} sha256={run?.sha256} />
     </>
   );
 }

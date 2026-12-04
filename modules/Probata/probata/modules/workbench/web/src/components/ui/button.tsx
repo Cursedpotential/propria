@@ -1,8 +1,8 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pw-control text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px] aria-invalid:ring-pw-danger/40 aria-invalid:border-pw-danger",
@@ -10,14 +10,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-pw-accent-fill text-pw-on-accent-fill hover:bg-pw-accent-fill/90",
-        destructive:
-          "bg-pw-danger text-pw-on-accent hover:bg-pw-danger/90 focus-visible:ring-pw-danger/40",
+        destructive: "bg-pw-danger text-pw-on-accent hover:bg-pw-danger/90 focus-visible:ring-pw-danger/40",
         outline:
           "border shadow-xs hover:text-pw-text-primary bg-pw-border-control/30 border-pw-border-control hover:bg-pw-border-control/50",
-        secondary:
-          "bg-pw-surface-tile text-pw-text-primary hover:bg-pw-surface-tile/80",
-        ghost:
-          " hover:text-pw-text-primary hover:bg-pw-surface-hover/50",
+        secondary: "bg-pw-surface-tile text-pw-text-primary hover:bg-pw-surface-tile/80",
+        ghost: " hover:text-pw-text-primary hover:bg-pw-surface-hover/50",
         link: "text-pw-accent underline-offset-4 hover:underline",
       },
       size: {
@@ -36,7 +33,7 @@ const buttonVariants = cva(
       size: "default",
     },
   }
-)
+);
 
 function Button({
   className,
@@ -46,9 +43,9 @@ function Button({
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
+    asChild?: boolean;
   }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = asChild ? Slot.Root : "button";
 
   return (
     <Comp
@@ -58,7 +55,7 @@ function Button({
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
-  )
+  );
 }
 
-export { Button, buttonVariants }
+export { Button, buttonVariants };

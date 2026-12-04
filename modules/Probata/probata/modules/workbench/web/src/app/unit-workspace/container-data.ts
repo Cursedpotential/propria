@@ -6,7 +6,13 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-09; created containers only (chunk C1), Claude Code · Sonnet · 2026-11-09.
  */
 import { useQuery } from "@tanstack/react-query";
-import { StudioApiError, studioApi, studioKeys, type StudioContainerView, type StudioPackage } from "@/lib/studio-client";
+import {
+  StudioApiError,
+  studioApi,
+  studioKeys,
+  type StudioContainerView,
+  type StudioPackage,
+} from "@/lib/studio-client";
 import { containerLabel } from "@/components/studio/studio-adapter";
 
 export { containerLabel };
@@ -15,14 +21,21 @@ export { containerLabel };
 export const CONTAINER_PARAM = "container";
 
 /** Read the selected cell id from the Workspace URL; empty when none is selected. */
-export function selectedContainerId(params: URLSearchParams): string { return params.get(CONTAINER_PARAM)?.trim() || ""; }
+export function selectedContainerId(params: URLSearchParams): string {
+  return params.get(CONTAINER_PARAM)?.trim() || "";
+}
 
 /** List the containers a person created, with their package and file counts.
  * Inputs: none. Output: the TanStack query over `GET /api/studio/api/listing/containers` (empty until one is created).
  * Effects: one read, cached 30 s, no retry, so a failing backend shows its error at once instead of a spinner.
  */
 export function useCreatedContainers() {
-  return useQuery({ queryKey: studioKeys.listing(), queryFn: ({ signal }) => studioApi.containerListing(signal), staleTime: 30_000, retry: false });
+  return useQuery({
+    queryKey: studioKeys.listing(),
+    queryFn: ({ signal }) => studioApi.containerListing(signal),
+    staleTime: 30_000,
+    retry: false,
+  });
 }
 
 /** Read one created cell with its packages and findings.
@@ -31,8 +44,11 @@ export function useCreatedContainers() {
  */
 export function useStudioContainerView(id: string) {
   return useQuery<StudioContainerView>({
-    queryKey: studioKeys.containerView(id), queryFn: ({ signal }) => studioApi.containerView(id, signal),
-    enabled: !!id, staleTime: 30_000, retry: false,
+    queryKey: studioKeys.containerView(id),
+    queryFn: ({ signal }) => studioApi.containerView(id, signal),
+    enabled: !!id,
+    staleTime: 30_000,
+    retry: false,
   });
 }
 
@@ -44,7 +60,9 @@ export function packageLabel(pkg: StudioPackage): string {
 /** Explain a failed Cell Studio read in one sentence that names the service, the status and the server's own detail. */
 export function studioErrorText(error: unknown): string {
   if (error instanceof StudioApiError) return `Cell Studio returned ${error.status}: ${error.message}`;
-  return error instanceof Error ? `Cell Studio could not be reached: ${error.message}` : "Cell Studio could not be reached.";
+  return error instanceof Error
+    ? `Cell Studio could not be reached: ${error.message}`
+    : "Cell Studio could not be reached.";
 }
 
 /** Total files across created cells, from each cell's listing counts; null when there are none. */

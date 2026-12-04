@@ -14,7 +14,13 @@ import { ChunkCheck } from "@/components/review/chunk-check";
 import { useContainerPaths } from "@/components/review/use-container-paths";
 import { readableTime } from "@/components/review/review-time";
 import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
-import { newRequestKey, readLatestPackageRun, readPackageProcess, runIsOpen, startPackageProcess } from "@/lib/intake-client";
+import {
+  newRequestKey,
+  readLatestPackageRun,
+  readPackageProcess,
+  runIsOpen,
+  startPackageProcess,
+} from "@/lib/intake-client";
 import { detectSMSMetadataAgain, isSMSMetadataRefresh, readPendingReviews } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
@@ -27,24 +33,43 @@ function mentions(proposal: StudioProposal, packageId: string): boolean {
 }
 
 function Failed({ what, children }: { what: string; children?: ReactNode }) {
-  return <div className="pk-next pk-next--failed" role="alert">
-    <p className="pk-sentence"><CircleAlert size={18} aria-hidden="true" /> {what}</p>
-    {children}
-  </div>;
+  return (
+    <div className="pk-next pk-next--failed" role="alert">
+      <p className="pk-sentence">
+        <CircleAlert size={18} aria-hidden="true" /> {what}
+      </p>
+      {children}
+    </div>
+  );
 }
 
-export function PackageNextStep({ packageId, containerId: givenContainer, inline = false }: { packageId: string; containerId?: string; inline?: boolean }) {
+export function PackageNextStep({
+  packageId,
+  containerId: givenContainer,
+  inline = false,
+}: {
+  packageId: string;
+  containerId?: string;
+  inline?: boolean;
+}) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const client = useQueryClient();
-  const proposals = useQuery({ queryKey: [...PROPOSALS_KEY, "all"], queryFn: ({ signal }) => proposalApi.all(signal), retry: false, refetchInterval: 10_000 });
+  const proposals = useQuery({
+    queryKey: [...PROPOSALS_KEY, "all"],
+    queryFn: ({ signal }) => proposalApi.all(signal),
+    retry: false,
+    refetchInterval: 10_000,
+  });
   const [rowWorkflow, setRowWorkflow] = useState("");
   const [showSmsPreview, setShowSmsPreview] = useState(false);
-  const proposal = (inline ? undefined : proposals.data?.find(p => p.proposal_id === params.get("proposal")))
-    ?? proposals.data?.filter(p => mentions(p, packageId)).sort((a, b) => b.proposed_at.localeCompare(a.proposed_at))[0];
-  const containerId = givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
+  const proposal =
+    (inline ? undefined : proposals.data?.find((p) => p.proposal_id === params.get("proposal"))) ??
+    proposals.data?.filter((p) => mentions(p, packageId)).sort((a, b) => b.proposed_at.localeCompare(a.proposed_at))[0];
+  const containerId =
+    givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
   const view = useStudioContainerView(containerId);
-  const pkg = view.data?.packages.find(item => item.unit_id === packageId);
+  const pkg = view.data?.packages.find((item) => item.unit_id === packageId);
   const placement = useQuery({
     queryKey: ["studio", "package-placement", packageId],
     queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
@@ -55,137 +80,360 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const placed = placement.data;
   const revision = placed?.membership_revision;
   const planId = placed?.files[0]?.plan_id;
-  const completePlacement = placed?.package_id === packageId && placed.package_status === "placed"
-    && placed.next_cursor === null && placed.packages.find(row => row.package_id === packageId)?.files === placed.files.length
-    && typeof revision === "number" && Number.isSafeInteger(revision) && revision > 0 && !!planId
-    && placed.files.every(file => file.package_id === packageId && file.plan_id === planId && file.placed
-      && file.verified?.exists && file.verified.version_matches && file.verified.size_matches);
-  const workspaceMatchesPlacement = workspace.variables?.packageId === packageId
-    && workspace.variables?.revision === revision && workspace.variables?.planId === planId;
+  const completePlacement =
+    placed?.package_id === packageId &&
+    placed.package_status === "placed" &&
+    placed.next_cursor === null &&
+    placed.packages.find((row) => row.package_id === packageId)?.files === placed.files.length &&
+    typeof revision === "number" &&
+    Number.isSafeInteger(revision) &&
+    revision > 0 &&
+    !!planId &&
+    placed.files.every(
+      (file) =>
+        file.package_id === packageId &&
+        file.plan_id === planId &&
+        file.placed &&
+        file.verified?.exists &&
+        file.verified.version_matches &&
+        file.verified.size_matches
+    );
+  const workspaceMatchesPlacement =
+    workspace.variables?.packageId === packageId &&
+    workspace.variables?.revision === revision &&
+    workspace.variables?.planId === planId;
   const pathOf = useContainerPaths([containerId]);
-  const pending = useQuery({ queryKey: ["review", "pending"], queryFn: ({ signal }) => readPendingReviews(undefined, signal), retry: false, refetchInterval: 10_000 });
-  const runs = (pending.data?.runs ?? []).filter(run => run.pending?.package_id === packageId && run.pending.workflow_id === run.workflow_id);
-  const current = runs.slice().sort((a, b) => (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0))[0];
+  const pending = useQuery({
+    queryKey: ["review", "pending"],
+    queryFn: ({ signal }) => readPendingReviews(undefined, signal),
+    retry: false,
+    refetchInterval: 10_000,
+  });
+  const runs = (pending.data?.runs ?? []).filter(
+    (run) => run.pending?.package_id === packageId && run.pending.workflow_id === run.workflow_id
+  );
+  const current = runs
+    .slice()
+    .sort((a, b) => (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0))[0];
   const chosen = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
-  const latest = useQuery({ queryKey: ["intake-package-latest-run", packageId], queryFn: ({ signal }) => readLatestPackageRun(packageId, signal), enabled: !chosen, retry: false });
+  const latest = useQuery({
+    queryKey: ["intake-package-latest-run", packageId],
+    queryFn: ({ signal }) => readLatestPackageRun(packageId, signal),
+    enabled: !chosen,
+    retry: false,
+  });
   const workflowId = chosen || latest.data?.workflow_id || "";
-  const pendingRun = runs.find(run => run.workflow_id === workflowId)?.pending;
+  const pendingRun = runs.find((run) => run.workflow_id === workflowId)?.pending;
   const pause = pendingRun?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
-  const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
-    enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
-  const proposalRun = useQuery({ queryKey: ["studio", "proposal-run", proposal?.proposal_id], queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
-    enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"), retry: false, refetchInterval: 10_000 });
+  const run = useQuery({
+    queryKey: ["intake-package-process", packageId, workflowId],
+    queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
+    enabled: !!workflowId,
+    retry: false,
+    refetchInterval: (q) => (runIsOpen(q.state.data?.state) ? 5_000 : false),
+  });
+  const proposalRun = useQuery({
+    queryKey: ["studio", "proposal-run", proposal?.proposal_id],
+    queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
+    enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"),
+    retry: false,
+    refetchInterval: 10_000,
+  });
   const summaries = usePackageSmsSummaries(packageId);
   const isMessages = (summaries.data?.length ?? 0) > 0;
   const containerName = view.data ? containerLabel(view.data.container) : "its cell";
-  const setWorkflow = (id: string) => { if (inline) { setRowWorkflow(id); return; } const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); };
+  const setWorkflow = (id: string) => {
+    if (inline) {
+      setRowWorkflow(id);
+      return;
+    }
+    const query = new URLSearchParams(params);
+    query.set("workflow", id);
+    void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`);
+  };
 
   const add = useMutation({
     mutationFn: () => proposalApi.approve(proposal!.proposal_id, approvalBody(proposal!, NO_EDITS)),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: PROPOSALS_KEY }); },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: PROPOSALS_KEY });
+    },
   });
   /* Every press is a new run; a new run clears this package's older open run itself (engine packageprocess replace.go). */
-  const process = useMutation({ mutationFn: () => startPackageProcess(packageId, newRequestKey()), onSuccess: receipt => setWorkflow(receipt.workflow_id) });
-  const verifiedSMS = (fileKey: string) => run.data?.package_id === packageId && run.data.members.some(member =>
-    member.file_key === fileKey && member.detected_format === "smsbackuprestore_sms_xml" && member.verify_result === "verified");
-  const interruptedRefresh = pendingRun?.restartable?.find(item => isSMSMetadataRefresh(item) && verifiedSMS(item.file_key));
-  const refreshTarget = pause?.pause === "P1" && pause.proposal && !pause.proposal.sms?.own_lines && verifiedSMS(pause.file_key)
-    ? { fileKey: pause.file_key, revision: pause.revision }
-    : interruptedRefresh ? { fileKey: interruptedRefresh.file_key } : undefined;
+  const process = useMutation({
+    mutationFn: () => startPackageProcess(packageId, newRequestKey()),
+    onSuccess: (receipt) => setWorkflow(receipt.workflow_id),
+  });
+  const verifiedSMS = (fileKey: string) =>
+    run.data?.package_id === packageId &&
+    run.data.members.some(
+      (member) =>
+        member.file_key === fileKey &&
+        member.detected_format === "smsbackuprestore_sms_xml" &&
+        member.verify_result === "verified"
+    );
+  const interruptedRefresh = pendingRun?.restartable?.find(
+    (item) => isSMSMetadataRefresh(item) && verifiedSMS(item.file_key)
+  );
+  const refreshTarget =
+    pause?.pause === "P1" && pause.proposal && !pause.proposal.sms?.own_lines && verifiedSMS(pause.file_key)
+      ? { fileKey: pause.file_key, revision: pause.revision }
+      : interruptedRefresh
+        ? { fileKey: interruptedRefresh.file_key }
+        : undefined;
   const redetect = useMutation({
     mutationFn: (target: { fileKey: string; revision?: number }) =>
       detectSMSMetadataAgain({ packageId, workflowId, ...target }, newRequestKey()),
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ["review", "pending"] }), run.refetch()]),
   });
-  const detectAgain = refreshTarget && <div className="space-y-2">
-    <button type="button" className="pw-button" disabled={redetect.isPending} onClick={() => redetect.mutate(refreshTarget)}>
-      {redetect.isPending ? "Detecting again…" : "Detect again"}
-    </button>
-    <p className="text-sm text-pw-text-muted">Rebuild the metadata proposal from the verified messages already stored for this backup.</p>
-    {redetect.isError && <p className="pk-bad" role="alert">{redetect.error.message}</p>}
-  </div>;
+  const detectAgain = refreshTarget && (
+    <div className="space-y-2">
+      <button
+        type="button"
+        className="pw-button"
+        disabled={redetect.isPending}
+        onClick={() => redetect.mutate(refreshTarget)}
+      >
+        {redetect.isPending ? "Detecting again…" : "Detect again"}
+      </button>
+      <p className="text-sm text-pw-text-muted">
+        Rebuild the metadata proposal from the verified messages already stored for this backup.
+      </p>
+      {redetect.isError && (
+        <p className="pk-bad" role="alert">
+          {redetect.error.message}
+        </p>
+      )}
+    </div>
+  );
 
   const title = pkg ? pathOf(packageId, pkg.group_key) : proposal ? proposalSummary(proposal) : packageId;
   const runState = run.data?.state?.toLowerCase() ?? "";
   const runFailed = run.isError || ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(runState);
   const proposalFailure = activityFailure(proposalRun.data);
-  const since = (value?: string | null) => value ? `, since ${readableTime(value)}` : "";
+  const since = (value?: string | null) => (value ? `, since ${readableTime(value)}` : "");
   const readError = proposals.error ?? view.error ?? pending.error ?? latest.error;
 
   let body: ReactNode;
   if (readError) {
-    body = <Failed what={`Couldn't read this package: ${readError.message}`}>
-      <button type="button" className="pw-button" onClick={() => { void proposals.refetch(); void view.refetch(); void pending.refetch(); }}>Try again</button></Failed>;
-  } else if (proposal && (proposal.state === "failed" || proposal.state === "rejected" || (proposal.state === "approving" && proposalFailure))) {
-    body = <Failed what={proposal.state === "rejected" ? "You turned this package down." : `Adding it to ${containerName} failed. ${proposalFailure ?? ""}`}>
-      {proposal.state !== "rejected" && <button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Try again"}</button>}
-      {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
-      <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>Open the proposal</AppLink></Failed>;
+    body = (
+      <Failed what={`Couldn't read this package: ${readError.message}`}>
+        <button
+          type="button"
+          className="pw-button"
+          onClick={() => {
+            void proposals.refetch();
+            void view.refetch();
+            void pending.refetch();
+          }}
+        >
+          Try again
+        </button>
+      </Failed>
+    );
+  } else if (
+    proposal &&
+    (proposal.state === "failed" ||
+      proposal.state === "rejected" ||
+      (proposal.state === "approving" && proposalFailure))
+  ) {
+    body = (
+      <Failed
+        what={
+          proposal.state === "rejected"
+            ? "You turned this package down."
+            : `Adding it to ${containerName} failed. ${proposalFailure ?? ""}`
+        }
+      >
+        {proposal.state !== "rejected" && (
+          <button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>
+            {add.isPending ? "Adding…" : "Try again"}
+          </button>
+        )}
+        {add.isError && (
+          <p className="pk-bad" role="alert">
+            {add.error.message}
+          </p>
+        )}
+        <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>
+          Open the proposal
+        </AppLink>
+      </Failed>
+    );
   } else if (proposal?.state === "pending") {
-    body = <div className="pk-next">
-      <p className="pk-sentence">This package is ready to add to {containerName}.</p>
-      {isMessages && summaries.data!.map(item => <SmsLine key={item.path} item={item} />)}
-      {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
-      <div><button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Add to cell"}</button></div>
-      {isMessages && <details className="pk-peek" onToggle={event => setShowSmsPreview(event.currentTarget.open)}>
-        <summary>Preview messages</summary>
-        {showSmsPreview && summaries.data!.map(item => <SmsFirstPage key={item.path} item={item} />)}
-      </details>}
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">This package is ready to add to {containerName}.</p>
+        {isMessages && summaries.data!.map((item) => <SmsLine key={item.path} item={item} />)}
+        {add.isError && (
+          <p className="pk-bad" role="alert">
+            {add.error.message}
+          </p>
+        )}
+        <div>
+          <button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>
+            {add.isPending ? "Adding…" : "Add to cell"}
+          </button>
+        </div>
+        {isMessages && (
+          <details className="pk-peek" onToggle={(event) => setShowSmsPreview(event.currentTarget.open)}>
+            <summary>Preview messages</summary>
+            {showSmsPreview && summaries.data!.map((item) => <SmsFirstPage key={item.path} item={item} />)}
+          </details>
+        )}
+      </div>
+    );
   } else if (proposal?.state === "approving") {
-    body = <div className="pk-next"><p className="pk-sentence">Adding it to {containerName}{since(proposalRun.data?.pending[0]?.last_started_at)}.</p></div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">
+          Adding it to {containerName}
+          {since(proposalRun.data?.pending[0]?.last_started_at)}.
+        </p>
+      </div>
+    );
   } else if (runFailed) {
-    body = <Failed what={`Processing stopped. ${run.error?.message ?? run.data?.error ?? ""}`}>
-      <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>{process.isPending ? "Starting…" : "Process it again"}</button>
-      {process.isError && <p className="pk-bad" role="alert">{process.error.message}</p>}</Failed>;
+    body = (
+      <Failed what={`Processing stopped. ${run.error?.message ?? run.data?.error ?? ""}`}>
+        <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>
+          {process.isPending ? "Starting…" : "Process it again"}
+        </button>
+        {process.isError && (
+          <p className="pk-bad" role="alert">
+            {process.error.message}
+          </p>
+        )}
+      </Failed>
+    );
   } else if (pause?.pause === "P2" && pause.plan_ref) {
-    body = <div className="pk-next">
-      <p className="pk-sentence">Check the chunks. Waiting for you since {readableTime(pause.waiting_since)}.</p>
-      <ChunkCheck file={{ packageId, fileKey: pause.file_key, workflowId, planRef: pause.plan_ref, revision: pause.revision }} />
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">Check the chunks. Waiting for you since {readableTime(pause.waiting_since)}.</p>
+        <ChunkCheck
+          file={{ packageId, fileKey: pause.file_key, workflowId, planRef: pause.plan_ref, revision: pause.revision }}
+        />
+      </div>
+    );
   } else if (pause?.pause === "P3" && pause.batch_key) {
-    body = <div className="pk-next">
-      <p className="pk-sentence">What the Brain learned. Waiting for you since {readableTime(pause.waiting_since)}.</p>
-      <CandidateDecision batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }} container={containerId} />
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">
+          What the Brain learned. Waiting for you since {readableTime(pause.waiting_since)}.
+        </p>
+        <CandidateDecision
+          batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }}
+          container={containerId}
+        />
+      </div>
+    );
   } else if (pause?.pause === "P1") {
     /* STUB: AI chats should not stop here (Matt 17:19: their one stop is the chunks) and messages should get the four-field
        confirm (device, whose device, threads, dates; 17:17). Both wait on the backend; until then the file details show. */
-    body = <div className="pk-next">
-      <p className="pk-sentence">{isMessages ? "Confirm where this came from." : "Confirm the file to keep it moving."} Waiting for you since {readableTime(pause.waiting_since)}.</p>
-      {detectAgain}
-      {containerId && <MetadataDecision containerId={containerId} expanded
-        onlyFile={{ packageId, workflowId, fileKey: pause.file_key }} proposalRefreshing={redetect.isPending} />}
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">
+          {isMessages ? "Confirm where this came from." : "Confirm the file to keep it moving."} Waiting for you since{" "}
+          {readableTime(pause.waiting_since)}.
+        </p>
+        {detectAgain}
+        {containerId && (
+          <MetadataDecision
+            containerId={containerId}
+            expanded
+            onlyFile={{ packageId, workflowId, fileKey: pause.file_key }}
+            proposalRefreshing={redetect.isPending}
+          />
+        )}
+      </div>
+    );
   } else if (interruptedRefresh) {
-    body = <div className="pk-next">
-      <p className="pk-sentence">The metadata refresh can continue.</p>
-      {detectAgain}
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">The metadata refresh can continue.</p>
+        {detectAgain}
+      </div>
+    );
   } else if (run.data && runIsOpen(run.data.state)) {
-    body = <div className="pk-next"><p className="pk-sentence">{current?.started_at ? `Reading and splitting it, since ${readableTime(current.started_at)}.` : "Reading and splitting it now."}</p></div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">
+          {current?.started_at
+            ? `Reading and splitting it, since ${readableTime(current.started_at)}.`
+            : "Reading and splitting it now."}
+        </p>
+      </div>
+    );
   } else if (run.data) {
-    body = <div className="pk-next"><p className="pk-sentence">Done.</p><div><AppLink className="pw-button" href={workspaceLink("context", containerId)}>Open in Context</AppLink></div></div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">Done.</p>
+        <div>
+          <AppLink className="pw-button" href={workspaceLink("context", containerId)}>
+            Open in Context
+          </AppLink>
+        </div>
+      </div>
+    );
   } else if (pkg) {
-    body = <div className="pk-next">
-      <p className="pk-sentence">It's in {containerName}. Ready to process.</p>
-      {process.isError && <p className="pk-bad" role="alert">{process.error.message}</p>}
-      <div><button type="button" className="pw-button pw-primary" disabled={process.isPending} onClick={() => process.mutate()}>{process.isPending ? "Starting…" : "Process"}</button></div>
-    </div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">It's in {containerName}. Ready to process.</p>
+        {process.isError && (
+          <p className="pk-bad" role="alert">
+            {process.error.message}
+          </p>
+        )}
+        <div>
+          <button
+            type="button"
+            className="pw-button pw-primary"
+            disabled={process.isPending}
+            onClick={() => process.mutate()}
+          >
+            {process.isPending ? "Starting…" : "Process"}
+          </button>
+        </div>
+      </div>
+    );
   } else {
-    body = <div className="pk-next"><p className="pk-sentence">{proposals.isPending || view.isPending ? "Reading…" : "Nothing proposes adding this package yet."}</p></div>;
+    body = (
+      <div className="pk-next">
+        <p className="pk-sentence">
+          {proposals.isPending || view.isPending ? "Reading…" : "Nothing proposes adding this package yet."}
+        </p>
+      </div>
+    );
   }
-  return <div className="pk-flow">
-    {!inline && <header className="pk-head"><h1>{title}</h1></header>}
-    {body}
-    {!inline && completePlacement && <div className="pk-next">
-      {workspaceMatchesPlacement && workspace.isSuccess
-        ? <p role="status" className="pk-sentence">Workspace prepared for this package revision.</p>
-        : <button type="button" className="pw-button" disabled={workspace.isPending}
-          onClick={() => workspace.mutate({ packageId, revision, planId })}>
-          {workspace.isPending ? "Preparing workspace…" : "Prepare workspace"}
-        </button>}
-      {workspaceMatchesPlacement && workspace.isError && <p className="pk-bad" role="alert">{workspace.error.message}</p>}
-    </div>}
-  </div>;
+  return (
+    <div className="pk-flow">
+      {!inline && (
+        <header className="pk-head">
+          <h1>{title}</h1>
+        </header>
+      )}
+      {body}
+      {!inline && completePlacement && (
+        <div className="pk-next">
+          {workspaceMatchesPlacement && workspace.isSuccess ? (
+            <p role="status" className="pk-sentence">
+              Workspace prepared for this package revision.
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="pw-button"
+              disabled={workspace.isPending}
+              onClick={() => workspace.mutate({ packageId, revision, planId })}
+            >
+              {workspace.isPending ? "Preparing workspace…" : "Prepare workspace"}
+            </button>
+          )}
+          {workspaceMatchesPlacement && workspace.isError && (
+            <p className="pk-bad" role="alert">
+              {workspace.error.message}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

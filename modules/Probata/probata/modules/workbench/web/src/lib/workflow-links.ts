@@ -13,12 +13,21 @@ export function canonicalWorkflowHref(pathname: string, search = "", hash = ""):
   } else if (pathname === "/conversations") {
     target = "/read";
   } else if (pathname === "/intake") {
-    target = params.has("preview_handle") || params.has("operation_status") || params.has("operation_source") || params.has("batch")
-      ? "/activity" : "/sources";
+    target =
+      params.has("preview_handle") ||
+      params.has("operation_status") ||
+      params.has("operation_source") ||
+      params.has("batch")
+        ? "/activity"
+        : "/sources";
   } else if (pathname === "/") {
     // Root opens the Unit Workspace; a bookmark carrying Sources browser state keeps its browser.
-    target = params.has("resource") || params.has("attempt") || params.has("preview_handle") ? "/read"
-      : params.has("root") || params.has("prefix") ? "/sources" : "/workspace";
+    target =
+      params.has("resource") || params.has("attempt") || params.has("preview_handle")
+        ? "/read"
+        : params.has("root") || params.has("prefix")
+          ? "/sources"
+          : "/workspace";
   }
   const query = params.toString();
   return `${target}${query ? `?${query}` : ""}${hash ? `#${hash.replace(/^#/, "")}` : ""}`;

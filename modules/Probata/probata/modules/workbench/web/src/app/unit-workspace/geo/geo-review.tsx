@@ -9,24 +9,89 @@ import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
 
 const HEAD = ["Start", "End", "From", "To", "Duration", "Radar estimate", "Note"];
-const line = (f: GeoFlag) => [f.start_et ?? "", f.end_et ?? "", f.from_address ?? "", f.to_address ?? "", f.duration_hm ?? "", f.radar_estimate ?? "", f.note ?? ""];
+const line = (f: GeoFlag) => [
+  f.start_et ?? "",
+  f.end_et ?? "",
+  f.from_address ?? "",
+  f.to_address ?? "",
+  f.duration_hm ?? "",
+  f.radar_estimate ?? "",
+  f.note ?? "",
+];
 
 /** The Flagged table. */
-export function GeoFlagged({ flags, error, loading, onRow, registerExport }: { flags: GeoFlag[] | undefined; error: unknown; loading: boolean;
-  onRow: (row: Record<string, unknown>) => void; registerExport: (items: ExportItem[]) => void }) {
+export function GeoFlagged({
+  flags,
+  error,
+  loading,
+  onRow,
+  registerExport,
+}: {
+  flags: GeoFlag[] | undefined;
+  error: unknown;
+  loading: boolean;
+  onRow: (row: Record<string, unknown>) => void;
+  registerExport: (items: ExportItem[]) => void;
+}) {
   const rows = flags ?? [];
-  useEffect(() => { registerExport(rows.length ? [{ label: "CSV", run: () => downloadCsv("flagged.csv", HEAD, rows.map(line)) }] : []); });
+  useEffect(() => {
+    registerExport(rows.length ? [{ label: "CSV", run: () => downloadCsv("flagged.csv", HEAD, rows.map(line)) }] : []);
+  });
   if (error) return <p className="pw-geo-error">{geoErrorText(error)}</p>;
-  return <div className="pw-geo-tablewrap">
-    <p className="pw-geo-muted">Saved flags retain their recorded locations. Open day uses the current location basis.</p>
-    <table className="pw-geo-table">
-    <thead><tr><th>Start</th><th>End</th><th>From</th><th>To</th><th className="pw-num">Duration</th><th className="pw-num">Radar estimate</th><th>Note</th><th>Details</th></tr></thead>
-    <tbody>{rows.length ? rows.map(f => <tr key={f.id} title={[f.route_text, f.verdict].filter(Boolean).join("\n")}
-        >
-        <td className="pw-geo-lead"><span className="pw-geo-flag" aria-hidden="true">⚑</span>{f.start_et?.slice(0, 16)}</td><td>{f.end_et?.slice(0, 16)}</td>
-        <td>{f.from_address ?? "—"}</td><td>{f.to_address ?? "—"}</td><td className="pw-num pw-geo-strong">{f.duration_hm ?? "—"}</td>
-        <td className="pw-num">{f.radar_estimate ?? "—"}</td><td className="pw-geo-note">{f.note ?? ""}</td><td><button type="button" className="pw-geo-btn"
-          onClick={() => onRow({ start_et: f.start_et, end_et: f.end_et, rule: "flagged trip", address: f.to_address })}>Open day</button></td></tr>)
-      : <tr className="pw-geo-empty-row"><td colSpan={8}>{loading ? "Reading…" : "No flagged records"}</td></tr>}</tbody>
-  </table></div>;
+  return (
+    <div className="pw-geo-tablewrap">
+      <p className="pw-geo-muted">
+        Saved flags retain their recorded locations. Open day uses the current location basis.
+      </p>
+      <table className="pw-geo-table">
+        <thead>
+          <tr>
+            <th>Start</th>
+            <th>End</th>
+            <th>From</th>
+            <th>To</th>
+            <th className="pw-num">Duration</th>
+            <th className="pw-num">Radar estimate</th>
+            <th>Note</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? (
+            rows.map((f) => (
+              <tr key={f.id} title={[f.route_text, f.verdict].filter(Boolean).join("\n")}>
+                <td className="pw-geo-lead">
+                  <span className="pw-geo-flag" aria-hidden="true">
+                    ⚑
+                  </span>
+                  {f.start_et?.slice(0, 16)}
+                </td>
+                <td>{f.end_et?.slice(0, 16)}</td>
+                <td>{f.from_address ?? "—"}</td>
+                <td>{f.to_address ?? "—"}</td>
+                <td className="pw-num pw-geo-strong">{f.duration_hm ?? "—"}</td>
+                <td className="pw-num">{f.radar_estimate ?? "—"}</td>
+                <td className="pw-geo-note">{f.note ?? ""}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="pw-geo-btn"
+                    onClick={() =>
+                      onRow({ start_et: f.start_et, end_et: f.end_et, rule: "flagged trip", address: f.to_address })
+                    }
+                  >
+                    Open day
+                  </button>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr className="pw-geo-empty-row">
+              <td colSpan={8}>{loading ? "Reading…" : "No flagged records"}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
 }

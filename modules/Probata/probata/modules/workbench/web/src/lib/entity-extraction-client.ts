@@ -26,9 +26,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** One key per owner action; reused only by an automatic retry of that action. */
 export function newIdempotencyKey(action: string) {
-  const random = typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return `${action}-${random}`;
 }
 
@@ -246,31 +247,47 @@ export type EventCorrection =
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
 export function getEntityProposals(previewHandle: string, mode: MatterMode, signal?: AbortSignal) {
-  return request<ProposalsResponse>(`/api/entities/proposals?${query({ preview_handle: previewHandle, mode })}`, { signal });
+  return request<ProposalsResponse>(`/api/entities/proposals?${query({ preview_handle: previewHandle, mode })}`, {
+    signal,
+  });
 }
 
 export function startEntityExtraction(previewHandle: string, mode: MatterMode, useModel: boolean, key: string) {
   return post<{ workflow_id: string; normalized_generation_id: string; use_model: boolean }>(
     `/api/entities/extract?${query({ mode })}`,
     { preview_handle: previewHandle, use_model: useModel },
-    key,
+    key
   );
 }
 
-export function getWorkflowProgress(kind: "extraction" | "commit", workflowId: string, previewHandle: string, mode: MatterMode, signal?: AbortSignal) {
+export function getWorkflowProgress(
+  kind: "extraction" | "commit",
+  workflowId: string,
+  previewHandle: string,
+  mode: MatterMode,
+  signal?: AbortSignal
+) {
   const segment = kind === "extraction" ? "extractions" : "commits";
   return request<WorkflowProgress>(
     `/api/entities/${segment}/${encodeURIComponent(workflowId)}?${query({ preview_handle: previewHandle, mode })}`,
-    { signal },
+    { signal }
   );
 }
 
 export function correctEntity(previewHandle: string, mode: MatterMode, entity: EntityCorrection, key: string) {
-  return post<{ ok: boolean }>(`/api/entities/corrections?${query({ mode })}`, { preview_handle: previewHandle, target: "entity", entity }, key);
+  return post<{ ok: boolean }>(
+    `/api/entities/corrections?${query({ mode })}`,
+    { preview_handle: previewHandle, target: "entity", entity },
+    key
+  );
 }
 
 export function correctEvent(previewHandle: string, mode: MatterMode, event: EventCorrection, key: string) {
-  return post<{ ok: boolean }>(`/api/entities/corrections?${query({ mode })}`, { preview_handle: previewHandle, target: "event", event }, key);
+  return post<{ ok: boolean }>(
+    `/api/entities/corrections?${query({ mode })}`,
+    { preview_handle: previewHandle, target: "event", event },
+    key
+  );
 }
 
 export function markEventFromRecord(
@@ -278,19 +295,19 @@ export function markEventFromRecord(
   mode: MatterMode,
   recordId: string,
   details: { title?: string; description?: string; event_type?: string },
-  key: string,
+  key: string
 ) {
   return post<{ event: EventProposal; source_available_from?: string | null }>(
     `/api/events/from-record?${query({ mode })}`,
     { preview_handle: previewHandle, record_id: recordId, ...details },
-    key,
+    key
   );
 }
 
 export function getExtractionRecord(previewHandle: string, mode: MatterMode, recordId: string, signal?: AbortSignal) {
   return request<RecordView>(
     `/api/entities/records/${encodeURIComponent(recordId)}?${query({ preview_handle: previewHandle, mode })}`,
-    { signal },
+    { signal }
   );
 }
 
@@ -306,6 +323,6 @@ export function commitEntities(previewHandle: string, mode: MatterMode, digest: 
   return post<{ workflow_id: string; commit_id: string; counts: Record<string, number> }>(
     `/api/entities/commit?${query({ mode })}`,
     { preview_handle: previewHandle, digest },
-    key,
+    key
   );
 }

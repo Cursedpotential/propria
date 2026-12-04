@@ -7,7 +7,9 @@ import ts from "typescript";
 // Transpile this pure helper only; no browser, API, service, or corpus access.
 const source = readFileSync(new URL("./read-location.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { readHref, importedReadingHref, isProcessingPreview, searchHitHref } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+const { readHref, importedReadingHref, isProcessingPreview, searchHitHref } = await import(
+  `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
+);
 
 /** Parse the query of a generated Read href for exact navigation assertions.
  * Input: local href. Output: query parameters; effects: none.
@@ -30,7 +32,9 @@ test("source selection keeps search and mode but removes a stale thread and focu
 });
 
 test("search results preserve original IDs and do not reuse an unrelated source ID", () => {
-  const next = queryOf(searchHitHref(new URLSearchParams("source=unrelated&q=search&mode=LIVE"), "thread/+==", "a-message-id"));
+  const next = queryOf(
+    searchHitHref(new URLSearchParams("source=unrelated&q=search&mode=LIVE"), "thread/+==", "a-message-id")
+  );
   assert.equal(next.get("source"), null);
   assert.equal(next.get("thread"), "thread/+==");
   assert.equal(next.get("around"), "a-message-id");
@@ -39,23 +43,49 @@ test("search results preserve original IDs and do not reuse an unrelated source 
 });
 
 test("all legacy preview selectors and the explicit preview-list route open previews", () => {
-  for (const query of ["resource=one", "preview_handle=two", "attempt=three", "view=review", "view=other&attempt=three"]) {
+  for (const query of [
+    "resource=one",
+    "preview_handle=two",
+    "attempt=three",
+    "view=review",
+    "view=other&attempt=three",
+  ]) {
     assert.equal(isProcessingPreview(new URLSearchParams(query)), true, query);
   }
-  for (const query of ["", "source=file&thread=thread&around=message&q=words", "resource=", "attempt=+", "view=messages"]) {
+  for (const query of [
+    "",
+    "source=file&thread=thread&around=message&q=words",
+    "resource=",
+    "attempt=+",
+    "view=messages",
+  ]) {
     assert.equal(isProcessingPreview(new URLSearchParams(query)), false, query);
   }
 });
 
 test("preview return retains reading context and removes every preview alias", () => {
-  const next = queryOf(importedReadingHref(new URLSearchParams("source=s&thread=t&around=m&q=words&mode=LIVE&view=review&resource=r&preview_handle=p&attempt=a")));
+  const next = queryOf(
+    importedReadingHref(
+      new URLSearchParams(
+        "source=s&thread=t&around=m&q=words&mode=LIVE&view=review&resource=r&preview_handle=p&attempt=a"
+      )
+    )
+  );
   assert.deepEqual(Object.fromEntries(next), { source: "s", thread: "t", around: "m", q: "words", mode: "LIVE" });
   assert.equal(isProcessingPreview(next), false);
 });
 
 test("clearing search or jumping to latest retains the independent selection", () => {
   const current = new URLSearchParams("source=s&thread=t&around=m&q=words");
-  assert.deepEqual(Object.fromEntries(queryOf(readHref(current, { q: null }))), { source: "s", thread: "t", around: "m" });
-  assert.deepEqual(Object.fromEntries(queryOf(readHref(current, { around: null }))), { source: "s", thread: "t", q: "words" });
+  assert.deepEqual(Object.fromEntries(queryOf(readHref(current, { q: null }))), {
+    source: "s",
+    thread: "t",
+    around: "m",
+  });
+  assert.deepEqual(Object.fromEntries(queryOf(readHref(current, { around: null }))), {
+    source: "s",
+    thread: "t",
+    q: "words",
+  });
   assert.equal(readHref(new URLSearchParams()), "/read");
 });

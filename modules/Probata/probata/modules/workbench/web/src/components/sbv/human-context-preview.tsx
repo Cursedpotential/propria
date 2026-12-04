@@ -19,26 +19,70 @@ export function HumanContextPreview({ handle, mode }: { handle: string; mode: Ma
       }
       return result;
     },
-    retry: false, gcTime: 0,
-    refetchInterval: (query) => query.state.status === "error" || query.state.data?.stages.some((stage) => stage.stage === "verified" && ["complete", "partial"].includes(stage.status)) ? false : 5000,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: (query) =>
+      query.state.status === "error" ||
+      query.state.data?.stages.some(
+        (stage) => stage.stage === "verified" && ["complete", "partial"].includes(stage.status)
+      )
+        ? false
+        : 5000,
   });
-  return <section className="space-y-3" aria-label="Native human message preview">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div><h2 className="text-base font-semibold">{snapshot.data?.source_ref.split("/").at(-1) ?? "Messages"}</h2>
-        <p className="text-xs text-pw-text-muted">{snapshot.data?.manifest_ref ? "Processed source messages" : "Waiting for extracted messages…"}</p></div>
-      <Button size="sm" variant="outline" disabled={snapshot.isFetching} onClick={() => void snapshot.refetch()}>Refresh processing status</Button>
-    </header>
-    {snapshot.error && <p role="alert" className="text-sm text-pw-danger">{snapshot.error.message}</p>}
-    {snapshot.data && <details className="rounded-pw-control border p-3 text-xs">
-      <summary className="cursor-pointer">Source and processing details</summary>
-      <dl className="mt-2 space-y-1 break-all"><dt>Source</dt><dd>{snapshot.data.source_ref}</dd>
-        <dt>Source version</dt><dd>{snapshot.data.source_version_ref}</dd>
-        <dt>Workflow</dt><dd>{snapshot.data.workflow_id}</dd>
-        {snapshot.data.manifest_ref && <><dt>Manifest</dt><dd>{snapshot.data.manifest_ref}</dd></>}</dl>
-      <ul className="mt-3 space-y-1">{snapshot.data.stages.map((stage, index) => <li key={`${stage.stage}:${index}`}>
-        {stage.stage}: {stage.status} · {stage.records} records · {stage.pending} pending · {stage.published} published · {stage.verified} verified
-      </li>)}</ul>
-    </details>}
-    {snapshot.data?.manifest_ref && <MessageBrowser key={handle} previewHandle={handle} mode={mode} packageProjection={null} nativeManifestRef={snapshot.data.manifest_ref} />}
-  </section>;
+  return (
+    <section className="space-y-3" aria-label="Native human message preview">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">{snapshot.data?.source_ref.split("/").at(-1) ?? "Messages"}</h2>
+          <p className="text-xs text-pw-text-muted">
+            {snapshot.data?.manifest_ref ? "Processed source messages" : "Waiting for extracted messages…"}
+          </p>
+        </div>
+        <Button size="sm" variant="outline" disabled={snapshot.isFetching} onClick={() => void snapshot.refetch()}>
+          Refresh processing status
+        </Button>
+      </header>
+      {snapshot.error && (
+        <p role="alert" className="text-sm text-pw-danger">
+          {snapshot.error.message}
+        </p>
+      )}
+      {snapshot.data && (
+        <details className="rounded-pw-control border p-3 text-xs">
+          <summary className="cursor-pointer">Source and processing details</summary>
+          <dl className="mt-2 space-y-1 break-all">
+            <dt>Source</dt>
+            <dd>{snapshot.data.source_ref}</dd>
+            <dt>Source version</dt>
+            <dd>{snapshot.data.source_version_ref}</dd>
+            <dt>Workflow</dt>
+            <dd>{snapshot.data.workflow_id}</dd>
+            {snapshot.data.manifest_ref && (
+              <>
+                <dt>Manifest</dt>
+                <dd>{snapshot.data.manifest_ref}</dd>
+              </>
+            )}
+          </dl>
+          <ul className="mt-3 space-y-1">
+            {snapshot.data.stages.map((stage, index) => (
+              <li key={`${stage.stage}:${index}`}>
+                {stage.stage}: {stage.status} · {stage.records} records · {stage.pending} pending · {stage.published}{" "}
+                published · {stage.verified} verified
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {snapshot.data?.manifest_ref && (
+        <MessageBrowser
+          key={handle}
+          previewHandle={handle}
+          mode={mode}
+          packageProjection={null}
+          nativeManifestRef={snapshot.data.manifest_ref}
+        />
+      )}
+    </section>
+  );
 }

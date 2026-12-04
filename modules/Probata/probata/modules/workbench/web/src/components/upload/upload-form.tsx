@@ -55,26 +55,19 @@ export function UploadForm() {
         for (const item of newItems) {
           try {
             const result = await uploadProfferSource(item.file, mode, (percent) => {
-              setItems((prev) =>
-                prev.map((i) => (i.id === item.id ? { ...i, progress: percent } : i)),
-              );
+              setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, progress: percent } : i)));
             });
 
-            setItems((prev) =>
-              prev.map((i) =>
-                i.id === item.id ? { ...i, status: "complete", progress: 100 } : i,
-              ),
-            );
-            setResults((prev) => [...prev, { ...result, name: item.file.name, mime: item.file.type || "application/octet-stream" }]);
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "complete", progress: 100 } : i)));
+            setResults((prev) => [
+              ...prev,
+              { ...result, name: item.file.name, mime: item.file.type || "application/octet-stream" },
+            ]);
             toast.success(`${item.file.name} uploaded`);
             anySuccess = true;
           } catch (err) {
             const message = err instanceof ApiError ? err.message : "Upload failed";
-            setItems((prev) =>
-              prev.map((i) =>
-                i.id === item.id ? { ...i, status: "error", error: message } : i,
-              ),
-            );
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "error", error: message } : i)));
             toast.error(`Failed to upload ${item.file.name}: ${message}`);
           }
         }
@@ -84,7 +77,7 @@ export function UploadForm() {
 
       uploadQueue().catch(console.error);
     },
-    [triggerRefresh, mode],
+    [triggerRefresh, mode]
   );
 
   const clearCompleted = useCallback(() => {
@@ -92,9 +85,7 @@ export function UploadForm() {
     setResults([]);
   }, []);
 
-  const hasCompleted = items.some(
-    (i) => i.status === "complete" || i.status === "error",
-  );
+  const hasCompleted = items.some((i) => i.status === "complete" || i.status === "error");
 
   return (
     <Card>
@@ -102,17 +93,15 @@ export function UploadForm() {
         <CardTitle>Upload Files</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Dropzone
-          onFilesSelected={handleFilesSelected}
-          onFilesRejected={handleFilesRejected}
-          disabled={uploading}
-        />
+        <Dropzone onFilesSelected={handleFilesSelected} onFilesRejected={handleFilesRejected} disabled={uploading} />
         <UploadProgress items={items} />
         {results.length > 0 && (
           <div className="space-y-2">
             {results.map((r, i) => (
               <div key={`${r.sha256}-${i}`} className="rounded-pw-control border p-3 text-sm">
-                <p>{r.name} uploaded · {humanizeBytes(r.byte_length)} · {r.mime}</p>
+                <p>
+                  {r.name} uploaded · {humanizeBytes(r.byte_length)} · {r.mime}
+                </p>
                 <details className="mt-1 text-xs text-pw-text-muted">
                   <summary>Acquisition receipt</summary>
                   <p className="break-all">{r.acquisition_ref}</p>

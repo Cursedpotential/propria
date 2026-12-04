@@ -97,8 +97,8 @@ function VerifyVerdictCard({ result }: { result: VerifyResponse }) {
           </div>
           {failingLinks.length > 0 && (
             <p className="mt-1 text-xs">
-              Chain breaks at link{failingLinks.length > 1 ? "s" : ""}{" "}
-              {failingLinks.map((l) => `#${l.seq}`).join(", ")}.
+              Chain breaks at link{failingLinks.length > 1 ? "s" : ""} {failingLinks.map((l) => `#${l.seq}`).join(", ")}
+              .
             </p>
           )}
         </div>

@@ -16,16 +16,39 @@ export function UnitProcessProgress() {
   const canonicalPackageId = params.get("context_unit") || "";
   const packageId = canonicalPackageId || params.get("unit") || "";
   const workflowId = packageId ? params.get(packageProcessParam(packageId)) || "" : "";
-  const empty = (title: string, text: string) => <div className="pw-empty"><div className="pw-empty-symbol"><Activity size={29} strokeWidth={1.25} /></div><h3>{title}</h3><p>{text}</p></div>;
-  const process = <PackageProcessPanel readOnly={!canonicalPackageId} packageId={packageId}
-    workflowId={workflowId || undefined}
-    onWorkflow={(id) => void navigate.replace(intakeWorkspaceHref(params, { [packageProcessParam(packageId)]: id }))}
-    readerHref={(reader) => intakeWorkspaceHref(params, reader)} />;
+  const empty = (title: string, text: string) => (
+    <div className="pw-empty">
+      <div className="pw-empty-symbol">
+        <Activity size={29} strokeWidth={1.25} />
+      </div>
+      <h3>{title}</h3>
+      <p>{text}</p>
+    </div>
+  );
+  const process = (
+    <PackageProcessPanel
+      readOnly={!canonicalPackageId}
+      packageId={packageId}
+      workflowId={workflowId || undefined}
+      onWorkflow={(id) => void navigate.replace(intakeWorkspaceHref(params, { [packageProcessParam(packageId)]: id }))}
+      readerHref={(reader) => intakeWorkspaceHref(params, reader)}
+    />
+  );
   if (!packageId) return empty("No package selected", "Open a package in Source Package, then choose Process.");
   return (
     <div className="space-y-3 p-4 text-sm dremio-ui" aria-label="Processing progress">
-      {packageId && !canonicalPackageId && !workflowId && empty("No processing run for this package", `Package ${packageId.slice(0, 8)} has no run recorded in this URL. Choose Process on its page.`)}
-      {canonicalPackageId ? <NativeChatGPTPanel unitId={canonicalPackageId} fallback={process} /> : workflowId && process}
+      {packageId &&
+        !canonicalPackageId &&
+        !workflowId &&
+        empty(
+          "No processing run for this package",
+          `Package ${packageId.slice(0, 8)} has no run recorded in this URL. Choose Process on its page.`
+        )}
+      {canonicalPackageId ? (
+        <NativeChatGPTPanel unitId={canonicalPackageId} fallback={process} />
+      ) : (
+        workflowId && process
+      )}
     </div>
   );
 }

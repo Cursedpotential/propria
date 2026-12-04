@@ -61,14 +61,22 @@ export function getSourceStatusIcon(status: string | null | undefined): string {
 /** Alt text for an entity type (Dremio `getIconAltTextByEntityType`, reduced to the types the adapter emits). */
 export function iconAltText(type: string | undefined): string {
   switch (type && type.toUpperCase()) {
-    case "SOURCE": return "Source";
-    case "SPACE": return "Container";
-    case "HOME": return "Home";
-    case "FOLDER": return "Folder";
-    case "VIRTUAL_DATASET": return "Package";
-    case "ARCHIVE": return "Archive";
-    case "FILE": return "File";
-    default: return "";
+    case "SOURCE":
+      return "Source";
+    case "SPACE":
+      return "Container";
+    case "HOME":
+      return "Home";
+    case "FOLDER":
+      return "Folder";
+    case "VIRTUAL_DATASET":
+      return "Package";
+    case "ARCHIVE":
+      return "Archive";
+    case "FILE":
+      return "File";
+    default:
+      return "";
   }
 }
 
@@ -76,8 +84,22 @@ export function iconAltText(type: string | undefined): string {
  * Inputs: entity type, optional source status and size style. Output: the transplanted Dremio dark-theme icon.
  * Effects: none. Choose it wherever a row names an entity.
  */
-export function PureEntityIcon({ entityType, sourceStatus, style, locked = false }: { entityType: string; sourceStatus?: string | null; style?: CSSProperties & { width?: number; height?: number }; locked?: boolean }) {
+export function PureEntityIcon({
+  entityType,
+  sourceStatus,
+  style,
+  locked = false,
+}: {
+  entityType: string;
+  sourceStatus?: string | null;
+  style?: CSSProperties & { width?: number; height?: number };
+  locked?: boolean;
+}) {
   const isSource = entityType.toLowerCase() === "source";
   const name = isSource ? getSourceStatusIcon(sourceStatus) : getIconByEntityType(entityType, locked);
-  return <div className="dremio-icon-label mr-05"><Icon name={name} size={style?.width ?? 24} alt={iconAltText(entityType)} /></div>;
+  return (
+    <div className="dremio-icon-label mr-05">
+      <Icon name={name} size={style?.width ?? 24} alt={iconAltText(entityType)} />
+    </div>
+  );
 }

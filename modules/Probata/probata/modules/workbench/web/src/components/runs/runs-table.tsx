@@ -24,14 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StageRail } from "./stage-rail";
 import { RunDetailDialog } from "./run-detail-dialog";
@@ -117,9 +110,7 @@ export function RunsTable() {
             if (!before || before === run.status) continue;
             if (run.status === "failed") {
               const failedStage = run.stages.find((s) => s.status === "failed");
-              toast.error(
-                `Run ${run.source_name ?? run.run_id} failed at ${failedStage?.name ?? "unknown stage"}`,
-              );
+              toast.error(`Run ${run.source_name ?? run.run_id} failed at ${failedStage?.name ?? "unknown stage"}`);
             } else if (run.status === "completed") {
               toast.success(`Run ${run.source_name ?? run.run_id} completed`);
             }
@@ -217,16 +208,10 @@ export function RunsTable() {
               </TableHeader>
               <TableBody>
                 {runs.map((run) => (
-                  <TableRow
-                    key={run.run_id}
-                    className="cursor-pointer"
-                    onClick={() => handleOpenDetail(run)}
-                  >
+                  <TableRow key={run.run_id} className="cursor-pointer" onClick={() => handleOpenDetail(run)}>
                     <TableCell className="max-w-[220px] font-medium">
                       <div className="truncate">{run.source_name}</div>
-                      {run.status === "failed" && (
-                        <FailedRunSnippet run={run} />
-                      )}
+                      {run.status === "failed" && <FailedRunSnippet run={run} />}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">{run.workflow}</Badge>
@@ -256,9 +241,7 @@ export function RunsTable() {
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-pw-text-muted text-xs">
-                      {ageFrom(run.updated_at)}
-                    </TableCell>
+                    <TableCell className="text-pw-text-muted text-xs">{ageFrom(run.updated_at)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

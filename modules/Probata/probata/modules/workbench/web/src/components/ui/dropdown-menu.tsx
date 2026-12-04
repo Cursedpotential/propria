@@ -1,20 +1,20 @@
 // Byline: Claude Code · Opus 5.5 · 2026-09-25 (shadcn-style wrapper over radix-ui DropdownMenu)
 // Rendered through a Portal so a menu opened from a scrolling strip (the Review tab
 // bar) is never clipped into one visible line with scroll arrows.
-"use client"
+"use client";
 
-import * as React from "react"
-import { CheckIcon } from "lucide-react"
-import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
+import * as React from "react";
+import { CheckIcon } from "lucide-react";
+import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
 function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
 function DropdownMenuContent({
@@ -29,16 +29,16 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           "bg-pw-surface-raised text-pw-text-primary z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] overflow-y-auto rounded-pw-control border p-1 shadow-md",
-          className,
+          className
         )}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
-  )
+  );
 }
 
 function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
+  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
 }
 
 function DropdownMenuRadioItem({
@@ -51,7 +51,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       className={cn(
         "focus:bg-pw-surface-hover focus:text-pw-text-primary relative flex cursor-default items-center gap-2 rounded-pw-control py-1.5 pr-2 pl-7 text-xs outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        className,
+        className
       )}
       {...props}
     >
@@ -62,7 +62,7 @@ function DropdownMenuRadioItem({
       </span>
       {children}
     </DropdownMenuPrimitive.RadioItem>
-  )
+  );
 }
 
 // Byline: Claude Code · Opus 5.5 · 2026-09-26 (shadcn DropdownMenuItem, for the repair builder's step picker)
@@ -72,11 +72,11 @@ function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof D
       data-slot="dropdown-menu-item"
       className={cn(
         "focus:bg-pw-surface-hover focus:text-pw-text-primary relative flex cursor-default items-center gap-2 rounded-pw-control px-2 py-1.5 text-xs outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        className,
+        className
       )}
       {...props}
     />
-  )
+  );
 }
 
 export {
@@ -86,4 +86,4 @@ export {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-}
+};

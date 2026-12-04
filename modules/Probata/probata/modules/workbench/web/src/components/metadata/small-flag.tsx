@@ -6,7 +6,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function SmallFlag({ children, title, tone = "attention", className }: {
+export function SmallFlag({
+  children,
+  title,
+  tone = "attention",
+  className,
+}: {
   children: ReactNode;
   title?: string;
   tone?: "attention" | "info" | "hindsight";
@@ -20,7 +25,11 @@ export function SmallFlag({ children, title, tone = "attention", className }: {
   return (
     <span
       title={title}
-      className={cn("inline-flex shrink-0 items-center border px-1 text-[9px] font-semibold uppercase leading-4", tones[tone], className)}
+      className={cn(
+        "inline-flex shrink-0 items-center border px-1 text-[9px] font-semibold uppercase leading-4",
+        tones[tone],
+        className
+      )}
     >
       {children}
     </span>

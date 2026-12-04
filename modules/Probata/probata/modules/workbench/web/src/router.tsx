@@ -35,7 +35,12 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 });
 
-const desktopRoute = createRoute({ getParentRoute: () => rootRoute, id: "desktop", component: AppShell, notFoundComponent: NotFound });
+const desktopRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "desktop",
+  component: AppShell,
+  notFoundComponent: NotFound,
+});
 
 function applicationRoute(path: string, importer: () => Promise<{ default: React.ComponentType }>) {
   return createRoute({
@@ -55,7 +60,10 @@ function legacyRoute(path: string) {
     getParentRoute: () => desktopRoute,
     path,
     beforeLoad: ({ location }) => {
-      throw redirect({ href: canonicalWorkflowHref(location.pathname, location.searchStr, location.hash), replace: true });
+      throw redirect({
+        href: canonicalWorkflowHref(location.pathname, location.searchStr, location.hash),
+        replace: true,
+      });
     },
   });
 }
@@ -107,7 +115,13 @@ const desktopTree = desktopRoute.addChildren([
   // Sources replaces Intake as the front door (ratified 2026-09-22). /intake
   // stays reachable as a deep link while Activity and Read land.
   // The old Sources screen is retired (owner, 2026-11-04): sources open in Cell Studio from the workspace.
-  createRoute({ getParentRoute: () => desktopRoute, path: "sources", beforeLoad: () => { throw redirect({ href: "/workspace", replace: true }); } }),
+  createRoute({
+    getParentRoute: () => desktopRoute,
+    path: "sources",
+    beforeLoad: () => {
+      throw redirect({ href: "/workspace", replace: true });
+    },
+  }),
   applicationRoute("surreal", () => import("@/app/surreal/page")),
   applicationRoute("tools", () => import("@/app/tools/page")),
   // Unnamed numbers (placeholder people), most frequent first (Claude Code · Sonnet · 2026-10-02).
@@ -125,14 +139,39 @@ const unitWorkspaceRoute = createRoute({
 // Proposals review (list and one proposal), full-screen like /workspace so it works on a phone without the desktop chrome.
 const proposalsPage = lazyRouteComponent(() => import("@/app/proposals/page"));
 const proposalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals", component: proposalsPage });
-const proposalRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals/$proposalId", component: proposalsPage });
-const processingRoute = createRoute({ getParentRoute: () => rootRoute, path: "processing", component: lazyRouteComponent(() => import("@/app/processing/framed-page")) });
+const proposalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "proposals/$proposalId",
+  component: proposalsPage,
+});
+const processingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "processing",
+  component: lazyRouteComponent(() => import("@/app/processing/framed-page")),
+});
 // The Search workspace (Find-7, Claude Code · Fable 5 · 2026-11-10) now opens in the one app frame with the Workspace, Proposals
 // and Processing, not the old desktop shell (Matt 2026-11-23 03:17 EST, review item 2A; Claude Code · Opus 5.5).
-const searchRoute = createRoute({ getParentRoute: () => rootRoute, path: "search", component: lazyRouteComponent(() => import("@/app/search/framed-page")) });
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "search",
+  component: lazyRouteComponent(() => import("@/app/search/framed-page")),
+});
 // One package, one path: the step flow (Matt 2026-11-23 08:38 EST, "Go with this"; Claude Code · Opus 5.5).
-const packageRoute = createRoute({ getParentRoute: () => rootRoute, path: "package/$packageId", component: lazyRouteComponent(() => import("@/app/package/page")) });
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute, searchRoute, packageRoute]);
+const packageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "package/$packageId",
+  component: lazyRouteComponent(() => import("@/app/package/page")),
+});
+const routeTree = rootRoute.addChildren([
+  desktopTree,
+  mobileTree,
+  unitWorkspaceRoute,
+  proposalsRoute,
+  proposalRoute,
+  processingRoute,
+  searchRoute,
+  packageRoute,
+]);
 
 export const router = createRouter({
   routeTree,

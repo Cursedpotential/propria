@@ -42,14 +42,27 @@ export interface RecordNeighborhood {
  * Inputs: existing source/record IDs, endpoint and query. Output: API JSON.
  * Effects: abortable same-origin GET. Errors are never presented as empty success.
  */
-async function read<T>(sourceId: string, recordId: string, endpoint: "lineage" | "context", query: Record<string, string | null | undefined>, signal?: AbortSignal): Promise<T> {
+async function read<T>(
+  sourceId: string,
+  recordId: string,
+  endpoint: "lineage" | "context",
+  query: Record<string, string | null | undefined>,
+  signal?: AbortSignal
+): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
   const base = import.meta.env.VITE_API_URL || "";
-  const response = await fetch(`${base}/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}/${endpoint}?${params}`, { signal });
+  const response = await fetch(
+    `${base}/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}/${endpoint}?${params}`,
+    { signal }
+  );
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new ApiError(typeof body.detail === "string" ? body.detail : `Record inspection failed (${response.status})`, response.status, body);
+    throw new ApiError(
+      typeof body.detail === "string" ? body.detail : `Record inspection failed (${response.status})`,
+      response.status,
+      body
+    );
   }
   return response.json() as Promise<T>;
 }

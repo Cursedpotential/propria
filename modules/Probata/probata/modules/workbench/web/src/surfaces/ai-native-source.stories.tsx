@@ -10,15 +10,37 @@ import fixture from "@/lib/fixtures/u04-crossformat-master.json";
  */
 function Scenario({ missing = false }: { missing?: boolean }) {
   const data = structuredClone(fixture.loaded) as AiMasterPackage;
-  const mapping = fixture.loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2" && row.source_version_id === "source:html" && row.native_locator === "dom:role/0")!;
+  const mapping = fixture.loaded.manifest.extensions["propria.locators"].find(
+    (row) =>
+      row.contract === "ai-master-locator/v2" &&
+      row.source_version_id === "source:html" &&
+      row.native_locator === "dom:role/0"
+  )!;
   if (missing) {
-    const unit = data.units.find(row => row.id === mapping.unit_id)!;
-    unit.extensions = { ...(unit.extensions as Record<string, unknown>), "propria.contributions": [], "propria.native": "WRONG PRIMARY VALUE" };
+    const unit = data.units.find((row) => row.id === mapping.unit_id)!;
+    unit.extensions = {
+      ...(unit.extensions as Record<string, unknown>),
+      "propria.contributions": [],
+      "propria.native": "WRONG PRIMARY VALUE",
+    };
   }
-  return <AiMasterReader package={data} initialLocation={{ master_id: data.manifest.master_id, generation: data.manifest.generation,
-    unit_id: mapping.unit_id, ...(mapping.branch_id ? { branch_id: mapping.branch_id } : {}) }} />;
+  return (
+    <AiMasterReader
+      package={data}
+      initialLocation={{
+        master_id: data.manifest.master_id,
+        generation: data.manifest.generation,
+        unit_id: mapping.unit_id,
+        ...(mapping.branch_id ? { branch_id: mapping.branch_id } : {}),
+      }}
+    />
+  );
 }
-const meta = { title: "Packages/Native source contribution", component: Scenario, parameters: { layout: "fullscreen" } } satisfies Meta<typeof Scenario>;
+const meta = {
+  title: "Packages/Native source contribution",
+  component: Scenario,
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof Scenario>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const CrossFormat: Story = {};

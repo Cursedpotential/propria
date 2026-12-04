@@ -30,39 +30,65 @@ export type LoadAiMaster = (pin: MasterPin, signal: AbortSignal) => Promise<AiMa
 export function loadedMaster(pin: MasterPin, value: AiMasterPackage | ReopenedMasterRecords): AiMasterPackage {
   const manifest = value?.manifest;
   // U03 files.load_context is the normal no-gate read shape. Strict reopen is optional.
-  const records = value && "records" in value ? value.records : value as AiMasterPackage;
+  const records = value && "records" in value ? value.records : (value as AiMasterPackage);
   const readIssues = value && "readIssues" in value ? value.readIssues : undefined;
-  if (!pin.master_id || !Number.isSafeInteger(pin.generation) || pin.generation < 1
-      || manifest?.master_id !== pin.master_id || manifest?.generation !== pin.generation) {
+  if (
+    !pin.master_id ||
+    !Number.isSafeInteger(pin.generation) ||
+    pin.generation < 1 ||
+    manifest?.master_id !== pin.master_id ||
+    manifest?.generation !== pin.generation
+  ) {
     throw new Error("The loaded master does not match the requested generation.");
   }
-  if (manifest.schema_version !== "0.1.0" || manifest.classification !== "ai_context"
-      || manifest.formal_evidence !== "not_admitted") {
+  if (
+    manifest.schema_version !== "0.1.0" ||
+    manifest.classification !== "ai_context" ||
+    manifest.formal_evidence !== "not_admitted"
+  ) {
     throw new Error("This reader requires a portable 0.1.0 AI context master.");
   }
-  if (typeof manifest.title !== "string" || !Array.isArray(manifest.sources)
-      || !Array.isArray(manifest.actors) || !Array.isArray(manifest.assets)
-      || !Array.isArray(records?.units) || !Array.isArray(records.inventory) || !Array.isArray(records.coverage)) {
+  if (
+    typeof manifest.title !== "string" ||
+    !Array.isArray(manifest.sources) ||
+    !Array.isArray(manifest.actors) ||
+    !Array.isArray(manifest.assets) ||
+    !Array.isArray(records?.units) ||
+    !Array.isArray(records.inventory) ||
+    !Array.isArray(records.coverage)
+  ) {
     throw new Error("The master response is missing required retained records.");
   }
   const ids = new Set<string>();
-  if (manifest.sources.some(source => !source || typeof source.id !== "string")
-      || manifest.actors.some(actor => !actor || !Array.isArray(actor.labels))
-      || manifest.assets.some(asset => !asset || !Array.isArray(asset.occurrences)
-        || asset.occurrences.some(occurrence => !occurrence?.source_ref))
-      || records.inventory.some(item => !item?.source_ref)
-      || records.coverage.some(item => !item || !Array.isArray(item.targets)
-        || item.targets.some(target => !target || typeof target.id !== "string"))
-      || (records.relations !== undefined && !Array.isArray(records.relations))
-      || (records.annotations !== undefined && !Array.isArray(records.annotations))
-      || (readIssues !== undefined && (!Array.isArray(readIssues) || readIssues.some(issue => typeof issue !== "string")))) {
+  if (
+    manifest.sources.some((source) => !source || typeof source.id !== "string") ||
+    manifest.actors.some((actor) => !actor || !Array.isArray(actor.labels)) ||
+    manifest.assets.some(
+      (asset) =>
+        !asset || !Array.isArray(asset.occurrences) || asset.occurrences.some((occurrence) => !occurrence?.source_ref)
+    ) ||
+    records.inventory.some((item) => !item?.source_ref) ||
+    records.coverage.some(
+      (item) =>
+        !item || !Array.isArray(item.targets) || item.targets.some((target) => !target || typeof target.id !== "string")
+    ) ||
+    (records.relations !== undefined && !Array.isArray(records.relations)) ||
+    (records.annotations !== undefined && !Array.isArray(records.annotations)) ||
+    (readIssues !== undefined && (!Array.isArray(readIssues) || readIssues.some((issue) => typeof issue !== "string")))
+  ) {
     throw new Error("The master response contains malformed source or coverage metadata.");
   }
   for (const unit of records.units) {
-    if (!unit || typeof unit.id !== "string" || ids.has(unit.id) || !Array.isArray(unit.content)
-        || !Array.isArray(unit.source_refs) || unit.classification !== "ai_context"
-        || unit.content.some(block => !block || typeof block.type !== "string")
-        || unit.source_refs.some(ref => !ref || typeof ref.source_id !== "string" || typeof ref.locator !== "string")) {
+    if (
+      !unit ||
+      typeof unit.id !== "string" ||
+      ids.has(unit.id) ||
+      !Array.isArray(unit.content) ||
+      !Array.isArray(unit.source_refs) ||
+      unit.classification !== "ai_context" ||
+      unit.content.some((block) => !block || typeof block.type !== "string") ||
+      unit.source_refs.some((ref) => !ref || typeof ref.source_id !== "string" || typeof ref.locator !== "string")
+    ) {
       throw new Error("The master response contains invalid or ambiguous retained units.");
     }
     ids.add(unit.id);
@@ -78,7 +104,7 @@ export function masterLocation(data: AiMasterPackage, target: MasterUnitPin) {
   if (data.manifest.master_id !== target.master_id || data.manifest.generation !== target.generation) {
     throw new Error("The source location belongs to a different master generation.");
   }
-  const matches = data.units.filter(unit => unit.id === target.unit_id);
+  const matches = data.units.filter((unit) => unit.id === target.unit_id);
   if (matches.length !== 1 || matches[0].branch_id !== target.branch_id) {
     throw new Error("The exact source turn and branch are unavailable in this generation.");
   }

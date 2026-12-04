@@ -37,9 +37,7 @@ export function getRecentTools(): RecentToolEntry[] {
  * browsing) silently no-ops rather than breaking the invoke flow. */
 export function recordToolUsed(serverKey: string, toolName: string): void {
   if (typeof window === "undefined") return;
-  const existing = safeParse().filter(
-    (e) => !(e.serverKey === serverKey && e.toolName === toolName),
-  );
+  const existing = safeParse().filter((e) => !(e.serverKey === serverKey && e.toolName === toolName));
   const next = [{ serverKey, toolName, ts: Date.now() }, ...existing].slice(0, MAX_RECENT);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

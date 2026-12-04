@@ -43,7 +43,14 @@ export interface UploadBatch {
   attempt: number;
   workflow_id: string | null;
   /** Once placed: where the package went. */
-  outcome: { container_id: string; package_id: string | null; membership_revision: number; membership_revision_id: string; receipt_id: string; files: number } | null;
+  outcome: {
+    container_id: string;
+    package_id: string | null;
+    membership_revision: number;
+    membership_revision_id: string;
+    receipt_id: string;
+    files: number;
+  } | null;
   error: { code?: string; message?: string; [key: string]: unknown } | null;
 }
 
@@ -52,7 +59,14 @@ export interface UploadWorkflowStatus {
   run_id?: string;
   /** Temporal's state in lower case (running, completed, failed, ...), `not_found`, or `unavailable` when Temporal cannot be reached. */
   state: string;
-  progress?: { batch_id: string; stage: "hashing" | "placing" | "placed" | "failed"; files_hashed: number; container_id?: string; package_id?: string; last_error?: string };
+  progress?: {
+    batch_id: string;
+    stage: "hashing" | "placing" | "placed" | "failed";
+    files_hashed: number;
+    container_id?: string;
+    package_id?: string;
+    last_error?: string;
+  };
   result?: unknown;
   error?: string;
 }
@@ -62,7 +76,10 @@ export interface UploadBatchView extends UploadBatch {
   workflow?: UploadWorkflowStatus;
 }
 
-export interface UploadPartUrl { part_number: number; url: string }
+export interface UploadPartUrl {
+  part_number: number;
+  url: string;
+}
 
 export interface UploadFile {
   file_id: string;
@@ -87,14 +104,24 @@ export interface UploadFileStarted extends UploadFile {
   expires_in: number;
 }
 
-export interface UploadApiError { error: { code: string; message: string; [key: string]: unknown }; retryable: boolean }
+export interface UploadApiError {
+  error: { code: string; message: string; [key: string]: unknown };
+  retryable: boolean;
+}
 
 export class UploadError extends Error {
-  constructor(readonly status: number, readonly body: UploadApiError) {
+  constructor(
+    readonly status: number,
+    readonly body: UploadApiError
+  ) {
     super(body.error?.message ?? `HTTP ${status}`);
   }
-  get code(): string { return this.body.error?.code ?? "unknown"; }
-  get retryable(): boolean { return Boolean(this.body.retryable); }
+  get code(): string {
+    return this.body.error?.code ?? "unknown";
+  }
+  get retryable(): boolean {
+    return Boolean(this.body.retryable);
+  }
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -105,12 +132,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const text = await response.text();
   const body = text ? JSON.parse(text) : {};
   if (!response.ok) {
-    throw new UploadError(response.status, body?.error ? body : { error: { code: "http_" + response.status, message: text }, retryable: response.status >= 500 });
+    throw new UploadError(
+      response.status,
+      body?.error
+        ? body
+        : { error: { code: "http_" + response.status, message: text }, retryable: response.status >= 500 }
+    );
   }
   return body as T;
 }
 
-const post = <T>(path: string, body?: unknown) => call<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+const post = <T>(path: string, body?: unknown) =>
+  call<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const createBatch = (request: CreateUploadBatchRequest) => post<UploadBatch>("/batches", request);
 export const readBatch = (batchId: string) => call<UploadBatchView>(`/batches/${batchId}`);
@@ -118,21 +151,30 @@ export const addFile = (batchId: string, file: { relative_path: string; size: nu
   post<UploadFileStarted>(`/batches/${batchId}/files`, file);
 export const partUrls = (batchId: string, fileId: string, first: number, count = 100) =>
   call<{ file_id: string; parts: UploadPartUrl[]; next_part: number | null; expires_in: number }>(
-    `/batches/${batchId}/files/${fileId}/part-urls?first=${first}&count=${count}`);
+    `/batches/${batchId}/files/${fileId}/part-urls?first=${first}&count=${count}`
+  );
 export const listParts = (batchId: string, fileId: string) =>
-  call<{ file_id: string; state: UploadFileState; part_count?: number; parts: Array<{ part_number: number; etag: string; size: number }> }>(
-    `/batches/${batchId}/files/${fileId}/parts`);
+  call<{
+    file_id: string;
+    state: UploadFileState;
+    part_count?: number;
+    parts: Array<{ part_number: number; etag: string; size: number }>;
+  }>(`/batches/${batchId}/files/${fileId}/parts`);
 export const completeFile = (batchId: string, fileId: string, parts: Array<{ part_number: number; etag: string }>) =>
   post<UploadFile>(`/batches/${batchId}/files/${fileId}/complete`, { parts });
-export const abortFile = (batchId: string, fileId: string) => post<UploadFile>(`/batches/${batchId}/files/${fileId}/abort`);
+export const abortFile = (batchId: string, fileId: string) =>
+  post<UploadFile>(`/batches/${batchId}/files/${fileId}/abort`);
 export const abortBatch = (batchId: string) => post<UploadBatch>(`/batches/${batchId}/abort`);
 export const completeBatch = (batchId: string) =>
-  post<UploadBatch & { workflow?: { workflow: string; workflow_id: string; run_id: string } }>(`/batches/${batchId}/complete`);
+  post<UploadBatch & { workflow?: { workflow: string; workflow_id: string; run_id: string } }>(
+    `/batches/${batchId}/complete`
+  );
 
 /** PUT one part straight to B2 and return its ETag (the bucket's CORS rule exposes it). Throws on a non-2xx answer. */
 export async function putPart(url: string, body: Blob, signal?: AbortSignal): Promise<string> {
   const response = await fetch(url, { method: "PUT", body, signal });
   const etag = response.headers.get("ETag");
-  if (!response.ok || !etag) throw new Error(`B2 part upload answered ${response.status}${etag ? "" : " without an ETag"}`);
+  if (!response.ok || !etag)
+    throw new Error(`B2 part upload answered ${response.status}${etag ? "" : " without an ETag"}`);
   return etag;
 }

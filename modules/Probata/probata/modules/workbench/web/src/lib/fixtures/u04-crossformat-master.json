@@ -113,11 +113,7 @@
           }
         ],
         "propria.composition": {
-          "identity": [
-            "chatgpt",
-            "account-a",
-            "native-conversation"
-          ],
+          "identity": ["chatgpt", "account-a", "native-conversation"],
           "issues": [
             "HTML DOM preserves parsed nodes, not lexical wrapper bytes; original remains retained",
             "role Markdown has no native IDs; ordered-context association is separate",
@@ -569,18 +565,10 @@
       "formal_evidence": "not_admitted",
       "generation": 2,
       "master_id": "master:fc001200020a5510847023261ba1cb8d",
-      "profiles": [
-        "propria.chatgpt-native:0.1",
-        "propria.cross-format:0.1"
-      ],
+      "profiles": ["propria.chatgpt-native:0.1", "propria.cross-format:0.1"],
       "quarantine": {
         "policy": "redundant_ai_exports_only",
-        "source_ids": [
-          "source:native",
-          "source:html",
-          "source:markdown",
-          "source:print"
-        ],
+        "source_ids": ["source:native", "source:html", "source:markdown", "source:print"],
         "state": "blocked"
       },
       "record_sets": [
@@ -1960,13 +1948,7 @@
                       "unit_id": "unit:611963a878055b9699c3a657b683e77d"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             },
@@ -2035,9 +2017,7 @@
                 "role": "user"
               },
               "content": {
-                "parts": [
-                  "Please prepare the complete project timeline."
-                ]
+                "parts": ["Please prepare the complete project timeline."]
               },
               "metadata": {
                 "native_field": 0
@@ -2045,9 +2025,7 @@
             },
             "parent": "root"
           },
-          "propria.parents": [
-            "unit:26284048eca35623a339c42e47553b5d"
-          ]
+          "propria.parents": ["unit:26284048eca35623a339c42e47553b5d"]
         },
         "id": "unit:611963a878055b9699c3a657b683e77d",
         "kind": "chat.node",
@@ -2120,13 +2098,7 @@
                       "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             },
@@ -2195,9 +2167,7 @@
                 "role": "assistant"
               },
               "content": {
-                "parts": [
-                  "Yes."
-                ]
+                "parts": ["Yes."]
               },
               "metadata": {
                 "native_field": 1
@@ -2205,9 +2175,7 @@
             },
             "parent": "node-0"
           },
-          "propria.parents": [
-            "unit:611963a878055b9699c3a657b683e77d"
-          ]
+          "propria.parents": ["unit:611963a878055b9699c3a657b683e77d"]
         },
         "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
         "kind": "chat.node",
@@ -2280,13 +2248,7 @@
                       "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             },
@@ -2355,9 +2317,7 @@
                 "role": "user"
               },
               "content": {
-                "parts": [
-                  "Include the source links and all dates."
-                ]
+                "parts": ["Include the source links and all dates."]
               },
               "metadata": {
                 "native_field": 2
@@ -2365,9 +2325,7 @@
             },
             "parent": "node-1"
           },
-          "propria.parents": [
-            "unit:76e0a0efb6255b52be11c6de5c7c7b84"
-          ]
+          "propria.parents": ["unit:76e0a0efb6255b52be11c6de5c7c7b84"]
         },
         "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
         "kind": "chat.node",
@@ -2440,13 +2398,7 @@
                       "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             },
@@ -2515,9 +2467,7 @@
                 "role": "assistant"
               },
               "content": {
-                "parts": [
-                  "Yes."
-                ]
+                "parts": ["Yes."]
               },
               "metadata": {
                 "native_field": 3
@@ -2525,9 +2475,7 @@
             },
             "parent": "node-2"
           },
-          "propria.parents": [
-            "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
-          ]
+          "propria.parents": ["unit:9c8bbfc3fb405f89a611e3dfb62d3446"]
         },
         "id": "unit:86e856f036705f6187d8689600f34bd0",
         "kind": "chat.node",
@@ -2600,13 +2548,7 @@
                       "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             },
@@ -2675,9 +2617,7 @@
                 "role": "assistant"
               },
               "content": {
-                "parts": [
-                  "Here is the timeline with source citations."
-                ]
+                "parts": ["Here is the timeline with source citations."]
               },
               "metadata": {
                 "native_field": 4
@@ -2685,9 +2625,7 @@
             },
             "parent": "node-3"
           },
-          "propria.parents": [
-            "unit:86e856f036705f6187d8689600f34bd0"
-          ]
+          "propria.parents": ["unit:86e856f036705f6187d8689600f34bd0"]
         },
         "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
         "kind": "chat.node",
@@ -2746,9 +2684,7 @@
             },
             "parent": "node-4"
           },
-          "propria.parents": [
-            "unit:5435d7a50a6359c8aa32557a7cb76f89"
-          ]
+          "propria.parents": ["unit:5435d7a50a6359c8aa32557a7cb76f89"]
         },
         "id": "unit:03f0bbe4abc7502fa7bd5147dd1eb1eb",
         "kind": "chat.node",
@@ -2813,13 +2749,7 @@
                       "unit_id": "unit:48b2c0f8c15452e1bacf1bd604e156c2"
                     }
                   ],
-                  "path": [
-                    "children",
-                    0,
-                    "children",
-                    0,
-                    "text"
-                  ]
+                  "path": ["children", 0, "children", 0, "text"]
                 }
               ]
             }
@@ -3763,9 +3693,7 @@
             "role": "user"
           },
           "content": {
-            "parts": [
-              "Please prepare the complete project timeline."
-            ]
+            "parts": ["Please prepare the complete project timeline."]
           },
           "metadata": {
             "native_field": 0
@@ -3828,9 +3756,7 @@
             "role": "assistant"
           },
           "content": {
-            "parts": [
-              "Yes."
-            ]
+            "parts": ["Yes."]
           },
           "metadata": {
             "native_field": 1
@@ -3893,9 +3819,7 @@
             "role": "user"
           },
           "content": {
-            "parts": [
-              "Include the source links and all dates."
-            ]
+            "parts": ["Include the source links and all dates."]
           },
           "metadata": {
             "native_field": 2
@@ -3958,9 +3882,7 @@
             "role": "assistant"
           },
           "content": {
-            "parts": [
-              "Yes."
-            ]
+            "parts": ["Yes."]
           },
           "metadata": {
             "native_field": 3
@@ -4023,9 +3945,7 @@
             "role": "assistant"
           },
           "content": {
-            "parts": [
-              "Here is the timeline with source citations."
-            ]
+            "parts": ["Here is the timeline with source citations."]
           },
           "metadata": {
             "native_field": 4

@@ -4,7 +4,9 @@
  */
 
 /** Path with exactly one trailing slash removed, so `a/b/` and `a/b` compare equal. */
-function trimSlash(path: string): string { return path.replace(/\/+$/, ""); }
+function trimSlash(path: string): string {
+  return path.replace(/\/+$/, "");
+}
 
 /** Name of an archive without its extension (`export.zip` becomes `export`), or null when it is not an archive name. */
 export function archiveStem(name: string): string | null {
@@ -20,7 +22,11 @@ export function middleTruncate(root: string, path: string): string {
 }
 
 /** First eight characters of an identifier (B2 version, workflow id, package id); the full value is offered through copy. */
-export function shortId(id: string | undefined): string { return id ? id.slice(0, 8) : ""; }
+export function shortId(id: string | undefined): string {
+  return id ? id.slice(0, 8) : "";
+}
 
 /** Poll interval for workflow and process reads: every second for the first ten seconds, then every three (spec section 4). */
-export function pollIntervalMs(elapsedMs: number): number { return elapsedMs < 10_000 ? 1000 : 3000; }
+export function pollIntervalMs(elapsedMs: number): number {
+  return elapsedMs < 10_000 ? 1000 : 3000;
+}

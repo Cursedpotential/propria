@@ -51,11 +51,7 @@ export interface CopilotAskResponse {
 }
 
 /** Start a NEW copilot session. */
-export async function copilotAsk(params: {
-  prompt: string;
-  model?: string;
-  context?: CopilotContext;
-}) {
+export async function copilotAsk(params: { prompt: string; model?: string; context?: CopilotContext }) {
   return copilotFetch<CopilotAskResponse>("/api/copilot/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -68,11 +64,7 @@ export async function copilotAsk(params: {
 }
 
 /** Continue an existing copilot session (follow-up turn). */
-export async function copilotContinue(params: {
-  sessionId: string;
-  prompt: string;
-  model?: string;
-}) {
+export async function copilotContinue(params: { sessionId: string; prompt: string; model?: string }) {
   return copilotFetch<CopilotAskResponse>("/api/copilot/continue", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

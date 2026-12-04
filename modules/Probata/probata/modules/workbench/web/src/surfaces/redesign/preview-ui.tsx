@@ -6,7 +6,12 @@ export const secondary = "text-sm text-pw-text-secondary";
 export const focus = "focus-visible:rounded-pw-control focus-visible:outline-2 focus-visible:outline-pw-accent";
 export const row = "flex min-w-0 items-start gap-3 px-4 py-3";
 
-export function PreviewPage({ title, example, connected = false, children }: {
+export function PreviewPage({
+  title,
+  example,
+  connected = false,
+  children,
+}: {
   title: string;
   example: boolean;
   connected?: boolean;
@@ -14,12 +19,17 @@ export function PreviewPage({ title, example, connected = false, children }: {
 }) {
   const Container = connected ? "section" : "main";
   return (
-    <Container aria-label={connected ? title : undefined} className="mx-auto grid max-w-[90rem] gap-5 px-4 py-6 sm:px-8 sm:py-8">
+    <Container
+      aria-label={connected ? title : undefined}
+      className="mx-auto grid max-w-[90rem] gap-5 px-4 py-6 sm:px-8 sm:py-8"
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-4">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {!connected && <p className="text-sm text-pw-attention">
-          {example ? "Disconnected preview · illustrative data only" : "Platform API disconnected"}
-        </p>}
+        {!connected && (
+          <p className="text-sm text-pw-attention">
+            {example ? "Disconnected preview · illustrative data only" : "Platform API disconnected"}
+          </p>
+        )}
       </header>
       {children}
     </Container>
@@ -36,7 +46,11 @@ export function Failure({ title, error }: { title: string; error: PlatformError 
   );
 }
 
-export function Details({ value, children, label = "Details" }: {
+export function Details({
+  value,
+  children,
+  label = "Details",
+}: {
   value?: unknown;
   children?: ReactNode;
   label?: string;

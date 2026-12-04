@@ -21,9 +21,7 @@ export function UploadResult({ result }: UploadResultProps) {
       <div className="flex items-start gap-2 rounded-pw-control border border-pw-attention/40 bg-pw-attention/10 px-3 py-2 text-xs">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-pw-attention mt-0.5" />
         <div>
-          <p className="font-medium text-pw-attention">
-            {result.name} — already staged
-          </p>
+          <p className="font-medium text-pw-attention">{result.name} — already staged</p>
           <p className="text-pw-text-muted mt-0.5">
             This file matches an existing staged file (id {result.id}); no new copy was created.
           </p>

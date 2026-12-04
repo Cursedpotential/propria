@@ -1,14 +1,44 @@
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
-import { nativeChatGPTHref, parseNativeChatGPTLocation, type NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
+import {
+  nativeChatGPTHref,
+  parseNativeChatGPTLocation,
+  type NativeChatGPTSelection,
+} from "@/lib/native-chatgpt-location";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 
 export type WorkspaceNativeLocation = ReturnType<typeof parseNativeChatGPTLocation>;
 
-export type WorkspaceSection = "package" | "metadata" | "provenance" | "viewer" | "context" | "chat" | "chunks" | "timeline" | "geo" | "graph" | "claims" | "workflow" | "media" | "document";
+export type WorkspaceSection =
+  | "package"
+  | "metadata"
+  | "provenance"
+  | "viewer"
+  | "context"
+  | "chat"
+  | "chunks"
+  | "timeline"
+  | "geo"
+  | "graph"
+  | "claims"
+  | "workflow"
+  | "media"
+  | "document";
 
 const sectionViews: Record<WorkspaceSection, string> = {
-  package: "units", metadata: "metadata", provenance: "provenance", viewer: "messages", context: "context", chat: "chat",
-  chunks: "knowledge", timeline: "timeline", geo: "geo", graph: "graph", claims: "claims", workflow: "process", media: "media", document: "reader",
+  package: "units",
+  metadata: "metadata",
+  provenance: "provenance",
+  viewer: "messages",
+  context: "context",
+  chat: "chat",
+  chunks: "knowledge",
+  timeline: "timeline",
+  geo: "geo",
+  graph: "graph",
+  claims: "claims",
+  workflow: "process",
+  media: "media",
+  document: "reader",
 };
 const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"];
 
@@ -23,20 +53,31 @@ export function workspaceSection(params: URLSearchParams, sourceKind?: string): 
   const native = parseNativeChatGPTLocation(params);
   if (native.kind === "invalid") return "context";
   if (native.kind === "selected" && view === "reader") return "context";
-  if (view === "reader") return sourceKind === "ai_conversation" ? "context"
-    : sourceKind && sourceKind !== "human_messaging" ? "document" : "viewer";
-  const explicit = (Object.entries(sectionViews) as [WorkspaceSection, string][]).find(([, value]) => value === view)?.[0];
+  if (view === "reader")
+    return sourceKind === "ai_conversation"
+      ? "context"
+      : sourceKind && sourceKind !== "human_messaging"
+        ? "document"
+        : "viewer";
+  const explicit = (Object.entries(sectionViews) as [WorkspaceSection, string][]).find(
+    ([, value]) => value === view
+  )?.[0];
   if (explicit) return explicit;
   if (native.kind === "selected") return "context";
-  if (params.has("source_selection") || sourcesParams.some(key => params.has(key))) return "package";
+  if (params.has("source_selection") || sourcesParams.some((key) => params.has(key))) return "package";
   return params.has("package") || params.has("preview_handle") || params.has("resource") ? "chunks" : null;
 }
 
 /** Name one explicit module view without dropping source, workflow or selection pins. */
-export function workspaceView(section: WorkspaceSection | null): string { return section ? sectionViews[section] : "overview"; }
+export function workspaceView(section: WorkspaceSection | null): string {
+  return section ? sectionViews[section] : "overview";
+}
 
 /** Native pins are an independent identity; explicit invalid pins also suppress every legacy fallback. */
-export function workspaceLocation(params: URLSearchParams): { native: WorkspaceNativeLocation; legacyParams: URLSearchParams } {
+export function workspaceLocation(params: URLSearchParams): {
+  native: WorkspaceNativeLocation;
+  legacyParams: URLSearchParams;
+} {
   const native = parseNativeChatGPTLocation(params);
   return { native, legacyParams: native.kind === "none" ? params : new URLSearchParams() };
 }
@@ -71,7 +112,11 @@ export function workspaceHref(params: URLSearchParams, section: WorkspaceSection
 /** Apply a native reader position without losing the current workspace view or validated source return. */
 export function workspaceNativeSelectionHref(params: URLSearchParams, selection: NativeChatGPTSelection): string {
   const native = parseNativeChatGPTLocation(params);
-  return nativeWorkspaceHref(selection, native.kind === "selected" ? native.returnTo : undefined, params.get("view") || "context");
+  return nativeWorkspaceHref(
+    selection,
+    native.kind === "selected" ? native.returnTo : undefined,
+    params.get("view") || "context"
+  );
 }
 
 /** Accept a raw-message source only with the original inspection service's complete version pins.
@@ -85,8 +130,17 @@ export function rawMessageSelection(params: URLSearchParams): PreviewSelection |
   const provider_version_id = params.get("source_version");
   const bytes = params.get("bytes");
   const byte_length = bytes !== null && /^\d+$/.test(bytes) ? Number(bytes) : NaN;
-  if (!source_ref || !root_id || !key || !etag || !provider_version_id || provider_version_id === "null" ||
-    !Number.isSafeInteger(byte_length) || byte_length < 0) return null;
+  if (
+    !source_ref ||
+    !root_id ||
+    !key ||
+    !etag ||
+    !provider_version_id ||
+    provider_version_id === "null" ||
+    !Number.isSafeInteger(byte_length) ||
+    byte_length < 0
+  )
+    return null;
   return { source_ref, root_id, key, etag, provider_version_id, byte_length };
 }
 

@@ -18,14 +18,33 @@ import {
   type StudioProposal,
   type StudioProposalApproval,
 } from "@/lib/studio-membership-client";
-import { KIND_LABELS, NO_EDITS, approveLabel, approvalBody, approvalResultText, boundaryProblem, fileHomes, decisionText, editText, keptPackages, messageCount, nameProblem, proposalBlocks, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen, type BlockEdits } from "@/lib/studio-proposals";
+import {
+  KIND_LABELS,
+  NO_EDITS,
+  approveLabel,
+  approvalBody,
+  approvalResultText,
+  boundaryProblem,
+  fileHomes,
+  decisionText,
+  editText,
+  keptPackages,
+  messageCount,
+  nameProblem,
+  proposalBlocks,
+  proposalErrorText,
+  proposalSummary,
+  proposerLabel,
+  PROPOSALS_KEY,
+  formatWhen,
+  type BlockEdits,
+} from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError, StatePill } from "./proposal-parts";
 import { ProposalBlocks } from "./proposal-blocks";
 
 const MEMBERS_SHOWN = 25;
 
-const str = (value: unknown): string =>
-  typeof value === "string" ? value : "";
+const str = (value: unknown): string => (typeof value === "string" ? value : "");
 const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function ProposalDetail({ id }: { id: string }) {
@@ -44,16 +63,13 @@ export function ProposalDetail({ id }: { id: string }) {
         Reading proposal {id}…
       </p>
     );
-  if (proposal.isError)
-    return <ReadError what={`proposal ${id}`} error={proposal.error} />;
+  if (proposal.isError) return <ReadError what={`proposal ${id}`} error={proposal.error} />;
   const p = proposal.data;
   return (
     <article className="pp-detail" aria-labelledby="pp-detail-title">
       <div className="pp-heading">
         <div className="pp-row-top">
-          <span className="pw-pill pw-pill--neutral">
-            {KIND_LABELS[p.kind] ?? p.kind}
-          </span>
+          <span className="pw-pill pw-pill--neutral">{KIND_LABELS[p.kind] ?? p.kind}</span>
           <StatePill state={p.state} />
         </div>
         <h1 id="pp-detail-title">{proposalSummary(p)}</h1>
@@ -75,10 +91,7 @@ export function ProposalDetail({ id }: { id: string }) {
               </>,
             ],
             ["Proposed at", formatWhen(p.proposed_at)],
-            [
-              "Request key",
-              <code key="rk">{str(p.request.request_key) || "none"}</code>,
-            ],
+            ["Request key", <code key="rk">{str(p.request.request_key) || "none"}</code>],
             ...(p.reminders
               ? [["Reminders", `${p.reminders} (last ${formatWhen(p.last_reminded_at)})`] as [string, ReactNode]]
               : []),
@@ -98,14 +111,7 @@ export function ProposalDetail({ id }: { id: string }) {
                   ] as [string, ReactNode],
                 ]
               : []),
-            ...(p.result
-              ? [
-                  ["Result", approvalResultText(p.result)] as [
-                    string,
-                    ReactNode,
-                  ],
-                ]
-              : []),
+            ...(p.result ? [["Result", approvalResultText(p.result)] as [string, ReactNode]] : []),
             ...(p.error
               ? [
                   [
@@ -140,9 +146,7 @@ export function ProposalDetail({ id }: { id: string }) {
 /** Approve and Reject for one proposal, with confirmation; exported so Sources region C shows the same decision (2026-11-21). */
 export function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockEdits }) {
   const client = useQueryClient();
-  const [confirming, setConfirming] = useState<"approve" | "reject" | null>(
-    null,
-  );
+  const [confirming, setConfirming] = useState<"approve" | "reject" | null>(null);
   const [outcome, setOutcome] = useState<{
     ok: boolean;
     text: string;
@@ -150,29 +154,28 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
   } | null>(null);
   const selection = approvalBody(proposal, edits);
   const decide = useMutation({
-    mutationFn: (
-      action: "approve" | "reject",
-    ): Promise<StudioProposalApproval | StudioProposal> =>
+    mutationFn: (action: "approve" | "reject"): Promise<StudioProposalApproval | StudioProposal> =>
       action === "approve"
         ? proposalApi.approve(proposal.proposal_id, selection)
         : proposalApi.reject(proposal.proposal_id),
     onSuccess: (result, action) => {
-      const approval =
-        action === "approve" ? (result as StudioProposalApproval) : null;
+      const approval = action === "approve" ? (result as StudioProposalApproval) : null;
       setOutcome(
         approval
           ? approval.proposal?.state === "approving"
-            ? { ok: true, text: "Your approval is stored and being carried out; this page shows the outcome when it lands." }
+            ? {
+                ok: true,
+                text: "Your approval is stored and being carried out; this page shows the outcome when it lands.",
+              }
             : {
                 ok: true,
                 text: `Approved. Produced ${approvalResultText(approval)}.`,
                 containerId: str(approval.container_id) || undefined,
               }
-          : { ok: true, text: "Rejected. Nothing it named was written." },
+          : { ok: true, text: "Rejected. Nothing it named was written." }
       );
     },
-    onError: (error) =>
-      setOutcome({ ok: false, text: proposalErrorText(error) }),
+    onError: (error) => setOutcome({ ok: false, text: proposalErrorText(error) }),
     onSettled: async () => {
       setConfirming(null);
       await client.invalidateQueries({ queryKey: ["studio"] });
@@ -191,19 +194,37 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
   // Every name that will be committed must pass the guard: the typed one, else the proposed one (a template gap leaves
   // it empty, so Approve waits for Matt to type it). Task studio, Claude Code · Opus 5.5 · 2026-11-16.
   const naming = proposal.kind === "blocks" || proposal.kind === "rename";
-  const badName = naming && (
-    (head?.block === "container" && head.mode === "create" && !!nameProblem(edits.container ?? head.label ?? "", "container")) ||
-    blocks.some((b) => b.block === "package" && edits.packages[b.proposal_id]?.adopt !== false &&
-      !!nameProblem(edits.packages[b.proposal_id]?.label ?? b.label ?? "", "package")) ||
-    // A rename block without a proposed name (the cell's, when only packages are renamed) is left as it is.
-    blocks.some((b) => b.block === "rename" && b.label !== null && b.label !== undefined && !!nameProblem(
-      (b.target === "container" ? edits.container : edits.packages[b.proposal_id ?? ""]?.label) ?? b.label,
-      b.target === "container" ? "container" : "package")) ||
-    usedComposes.some((c) => !!nameProblem(c.label, "package")) ||
-    // A package from Matt's selection needs a name and a package type (2026-11-21); the server refuses either missing.
-    blocks.some((b) => b.block === "selection" && edits.packages[b.selection_id]?.adopt !== false && (
-      !!nameProblem(edits.packages[b.selection_id]?.label ?? b.label ?? "", "package") ||
-      !(edits.packages[b.selection_id]?.package_format ?? b.package_format))));
+  const badName =
+    naming &&
+    ((head?.block === "container" &&
+      head.mode === "create" &&
+      !!nameProblem(edits.container ?? head.label ?? "", "container")) ||
+      blocks.some(
+        (b) =>
+          b.block === "package" &&
+          edits.packages[b.proposal_id]?.adopt !== false &&
+          !!nameProblem(edits.packages[b.proposal_id]?.label ?? b.label ?? "", "package")
+      ) ||
+      // A rename block without a proposed name (the cell's, when only packages are renamed) is left as it is.
+      blocks.some(
+        (b) =>
+          b.block === "rename" &&
+          b.label !== null &&
+          b.label !== undefined &&
+          !!nameProblem(
+            (b.target === "container" ? edits.container : edits.packages[b.proposal_id ?? ""]?.label) ?? b.label,
+            b.target === "container" ? "container" : "package"
+          )
+      ) ||
+      usedComposes.some((c) => !!nameProblem(c.label, "package")) ||
+      // A package from Matt's selection needs a name and a package type (2026-11-21); the server refuses either missing.
+      blocks.some(
+        (b) =>
+          b.block === "selection" &&
+          edits.packages[b.selection_id]?.adopt !== false &&
+          (!!nameProblem(edits.packages[b.selection_id]?.label ?? b.label ?? "", "package") ||
+            !(edits.packages[b.selection_id]?.package_format ?? b.package_format))
+      ));
   // HARD RULES (owner 2026-11-16): never split a file; never rip apart a dependent file structure. Approve stays off
   // while the layout breaks either; the reason is shown above the blocks, and the server refuses it again.
   const brokenRule = proposal.kind === "blocks" && !!boundaryProblem(blocks, edits);
@@ -267,12 +288,7 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
                   ? `Yes, ${label.charAt(0).toLowerCase()}${label.slice(1)}`
                   : "Yes, reject"}
             </button>
-            <button
-              type="button"
-              className="pp-cancel"
-              disabled={decide.isPending}
-              onClick={() => setConfirming(null)}
-            >
+            <button type="button" className="pp-cancel" disabled={decide.isPending} onClick={() => setConfirming(null)}>
               Cancel
             </button>
           </div>
@@ -283,32 +299,19 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
           Your approval is stored and being carried out.
         </p>
       )}
-      {!open && (
-        <p className="pp-note">
-          This proposal is {proposal.state}; it can no longer be approved or
-          rejected.
-        </p>
-      )}
+      {!open && <p className="pp-note">This proposal is {proposal.state}; it can no longer be approved or rejected.</p>}
       {proposal.state === "failed" && (
         <p className="pp-warn">
-          The last approval failed. Approving again retries it; check the last
-          error below first.
+          The last approval failed. Approving again retries it; check the last error below first.
         </p>
       )}
       {outcome && (
-        <p
-          className={outcome.ok ? "pp-ok" : "pp-error"}
-          role={outcome.ok ? "status" : "alert"}
-        >
+        <p className={outcome.ok ? "pp-ok" : "pp-error"} role={outcome.ok ? "status" : "alert"}>
           {outcome.text}
           {outcome.containerId && (
             <>
               {" "}
-              <AppLink
-                href={`/workspace?container=${encodeURIComponent(outcome.containerId)}`}
-              >
-                Open the cell
-              </AppLink>
+              <AppLink href={`/workspace?container=${encodeURIComponent(outcome.containerId)}`}>Open the cell</AppLink>
             </>
           )}
         </p>
@@ -331,8 +334,16 @@ function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change
     return (
       <>
         <AdoptedPackageCard id={block.target} expectedRevision={r.expected_package_revision} />
-        <ContainerCard id={str(r.source_container_id)} title="From this cell" expectedRevision={r.expected_source_revision} />
-        <ContainerCard id={str(r.target_container_id)} title="To this cell" expectedRevision={r.expected_target_revision} />
+        <ContainerCard
+          id={str(r.source_container_id)}
+          title="From this cell"
+          expectedRevision={r.expected_source_revision}
+        />
+        <ContainerCard
+          id={str(r.target_container_id)}
+          title="To this cell"
+          expectedRevision={r.expected_target_revision}
+        />
         {str(r.reason) && (
           <section className="pp-card">
             <h3>Reason given</h3>
@@ -348,17 +359,10 @@ function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change
   );
 }
 
-function AdoptedPackageCard({
-  id,
-  expectedRevision,
-}: {
-  id: string;
-  expectedRevision: unknown;
-}) {
+function AdoptedPackageCard({ id, expectedRevision }: { id: string; expectedRevision: unknown }) {
   const pkg = useQuery({
     queryKey: ["studio", "adopted-package", id, MEMBERS_SHOWN],
-    queryFn: ({ signal }) =>
-      proposalApi.adoptedPackage(id, MEMBERS_SHOWN, signal),
+    queryFn: ({ signal }) => proposalApi.adoptedPackage(id, MEMBERS_SHOWN, signal),
     enabled: !!id,
     retry: false,
   });
@@ -382,16 +386,8 @@ function AdoptedPackageCard({
           tags={p.tags}
         />
       )}
-      {typeof expectedRevision === "number" && (
-        <Fields rows={[["Package revision expected", expectedRevision]]} />
-      )}
-      {p && (
-        <Members
-          members={p.members}
-          total={p.members_total}
-          truncated={p.members_truncated}
-        />
-      )}
+      {typeof expectedRevision === "number" && <Fields rows={[["Package revision expected", expectedRevision]]} />}
+      {p && <Members members={p.members} total={p.members_total} truncated={p.members_truncated} />}
     </section>
   );
 }
@@ -415,36 +411,15 @@ function PackageFields(props: {
         ["Package ID", <code key="id">{props.id}</code>],
         ["Kind", props.kind ? props.kind.replaceAll("_", " ") : "not recorded"],
         ["Platform", props.platform || "not recorded"],
-        ...(props.format
-          ? [["Format", props.format] as [string, ReactNode]]
-          : []),
-        [
-          "Source",
-          props.sourceUri ? (
-            <code key="s">{props.sourceUri}</code>
-          ) : (
-            "not recorded"
-          ),
-        ],
+        ...(props.format ? [["Format", props.format] as [string, ReactNode]] : []),
+        ["Source", props.sourceUri ? <code key="s">{props.sourceUri}</code> : "not recorded"],
         ...(props.recordPointer
-          ? [
-              ["Record range", <code key="r">{props.recordPointer}</code>] as [
-                string,
-                ReactNode,
-              ],
-            ]
+          ? [["Record range", <code key="r">{props.recordPointer}</code>] as [string, ReactNode]]
           : []),
         ["Member files", props.membersTotal.toLocaleString()],
-        [
-          count ? count.label : "Messages",
-          count ? count.value.toLocaleString() : "not recorded",
-        ],
-        ...(props.contextOnly
-          ? [["Use", "Context only, never evidence"] as [string, ReactNode]]
-          : []),
-        ...(props.tags.length
-          ? [["Tags", props.tags.join(", ")] as [string, ReactNode]]
-          : []),
+        [count ? count.label : "Messages", count ? count.value.toLocaleString() : "not recorded"],
+        ...(props.contextOnly ? [["Use", "Context only, never evidence"] as [string, ReactNode]] : []),
+        ...(props.tags.length ? [["Tags", props.tags.join(", ")] as [string, ReactNode]] : []),
       ]}
     />
   );
@@ -464,10 +439,7 @@ function Members({
     <details className="pp-members">
       <summary>
         Member files (
-        {truncated
-          ? `first ${members.length} of ${total.toLocaleString()}`
-          : members.length.toLocaleString()}
-        )
+        {truncated ? `first ${members.length} of ${total.toLocaleString()}` : members.length.toLocaleString()})
       </summary>
       <ul>
         {members.map((member, index) => (

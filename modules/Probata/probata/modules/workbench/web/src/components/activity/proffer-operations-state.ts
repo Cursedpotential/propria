@@ -8,7 +8,7 @@ import type { ProfferOperationSummary } from "@/lib/shared/types";
  */
 export function mergeOperationRows(
   current: readonly ProfferOperationSummary[],
-  incoming: readonly ProfferOperationSummary[],
+  incoming: readonly ProfferOperationSummary[]
 ): ProfferOperationSummary[] {
   const rows = new Map<string, ProfferOperationSummary>();
   for (const operation of incoming) rows.set(operation.preview_handle, operation);
@@ -54,13 +54,20 @@ export function attemptReviewHref(previewHandle: string): string {
  */
 export function nextOperationAction(lifecycle: ProfferOperationSummary["lifecycle"]): string {
   switch (lifecycle) {
-    case "running": return "View progress";
+    case "running":
+      return "View progress";
     case "awaiting_repair_decision":
-    case "awaiting_preview_decision": return "Review this import";
-    case "failed": return "Start a new import";
-    case "rerun_required": return "Inspect attempt details";
-    case "completed": return "View completed import";
-    case "cancelled": return "View cancellation details";
-    case "unavailable": return "Check this import";
+    case "awaiting_preview_decision":
+      return "Review this import";
+    case "failed":
+      return "Start a new import";
+    case "rerun_required":
+      return "Inspect attempt details";
+    case "completed":
+      return "View completed import";
+    case "cancelled":
+      return "View cancellation details";
+    case "unavailable":
+      return "Check this import";
   }
 }

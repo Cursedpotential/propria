@@ -13,10 +13,7 @@ function exampleKey(serverKey: string, toolName: string): string {
 }
 
 /** A previously-saved example for this exact (server, tool), if any. */
-export function getSavedExample(
-  serverKey: string,
-  toolName: string,
-): Record<string, unknown> | null {
+export function getSavedExample(serverKey: string, toolName: string): Record<string, unknown> | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(exampleKey(serverKey, toolName));
@@ -33,11 +30,7 @@ export function getSavedExample(
 /** Persist the current form's built arguments as this tool's example,
  * restored automatically the next time its "Example" button is used
  * (including in a future browser session). Best-effort only. */
-export function saveExample(
-  serverKey: string,
-  toolName: string,
-  args: Record<string, unknown>,
-): void {
+export function saveExample(serverKey: string, toolName: string, args: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(exampleKey(serverKey, toolName), JSON.stringify(args));

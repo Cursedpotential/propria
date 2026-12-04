@@ -36,7 +36,11 @@ export function AppSidebar() {
             <SidebarMenu>
               {workbenchNavigation.map((item) => (
                 <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton asChild isActive={pathname === item.href || pathname.startsWith(`${item.href}/`)} className="h-12 rounded-none border-l-2 border-transparent px-4 text-sm data-[active=true]:border-pw-accent data-[active=true]:bg-pw-surface-selected data-[active=true]:text-pw-text-primary">
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === item.href || pathname.startsWith(`${item.href}/`)}
+                    className="h-12 rounded-none border-l-2 border-transparent px-4 text-sm data-[active=true]:border-pw-accent data-[active=true]:bg-pw-surface-selected data-[active=true]:text-pw-text-primary"
+                  >
                     <AppLink href={item.href}>
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
