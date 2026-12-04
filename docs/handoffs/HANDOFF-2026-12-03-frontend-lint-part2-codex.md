@@ -9,7 +9,7 @@ STATUS: NOT STARTED. Part 1 has landed; both sections can start.
 
 - **The shared config is on `main`:** `config/frontend-lint/eslint.shared.mjs` exports `createFrontendConfig({ignores, browser, e2e, node, reactRefresh})`; `.prettierrc` sits beside it. A front end's `eslint.config.mjs` is one import by relative path (see `modules/Consignatio/ContainerStudio/web/eslint.config.mjs`). Plugins resolve from `config/frontend-lint/node_modules` (run `npm ci` there once); a front end adds only `eslint` and `prettier`.
 - **Container Studio web: done.** `npm run lint` exit 0 (1 warning, `react-hooks/incompatible-library` in `Packages.tsx`), `npm run typecheck` exit 0.
-- **Legal-desktop web: NOT done.** `npm run lint` exits 1 with 23 errors and 4 warnings: `@typescript-eslint/no-require-imports` 9 (three `.cjs` smoke scripts), `no-alert` 5 (`confirm()` in `ClaimsWorkspace.tsx`), `react-hooks/set-state-in-effect` 5-6, `react-hooks/purity` 1, `react-hooks/refs` 1, `exhaustive-deps` 4 warnings. These need a dialog component and refactors; the owner has not said who fixes them or how.
+- **Legal-desktop web: NOT done.** `npm run lint` exits 1 with 23 errors and 4 warnings: `@typescript-eslint/no-require-imports` 9 (three `.cjs` smoke scripts), `no-alert` 5 (`confirm()` in `ClaimsWorkspace.tsx`), `react-hooks/set-state-in-effect` 5-6, `react-hooks/purity` 1, `react-hooks/refs` 1, `exhaustive-deps` 4 warnings. These need a dialog component and refactors. **They are yours** (owner 2026-12-03 21:52, verbatim: "Give them to Codex"): see section A, item 0.
 - Sonnet's own choices, not ruled on by the owner: `printWidth: 120` and `endOfLine: "auto"` in `.prettierrc` (the other four values come from IBM's `prettier.config.js`); the Workbench rules applied to every block; `react-hooks` v7 flat recommended rules (these produce the `set-state-in-effect`, `purity` and `refs` errors); `react-refresh` opt-in.
 - One smoke test in Legal-desktop ("keeps palette control in the shared token source") fails before and after this work, per Sonnet; not re-run by Claude.
 
@@ -19,6 +19,12 @@ Read part 1 first: it holds the owner's words, the repo state and the IBM config
 
 For each, replace the local rules with an import of the shared config, add `lint` and `format` scripts, run, fix what is reported:
 
+0. **`modules/Legal-desktop/web`: clear the 23 lint errors left by part 1.** Config, scripts and formatting are already in. Do this first.
+   - `no-alert` (5, `confirm()` in `ClaimsWorkspace.tsx`): replace with a dialog component from the design system the app already uses; the action still runs only on the owner's click.
+   - `react-hooks/set-state-in-effect`, `react-hooks/purity` (`timeline/page.tsx`, `Date.now()` in a server component), `react-hooks/refs` (`ClaimsWorkspace.tsx:246`): fix the code; check each changed screen in the running app, not only by lint.
+   - `@typescript-eslint/no-require-imports` (9, three `.cjs` smoke scripts): either convert the scripts to ESM and show they still run, or propose a scoped exemption to the owner. Do not switch the rule off on your own.
+   - The smoke test "keeps palette control in the shared token source" fails before and after part 1; report its cause, fix it only if it is in the front end.
+   - Also check `modules/Consignatio/ContainerStudio/web/src/**/FilePreview.tsx` in the running app: part 1 rewrote its blob-URL handling (`useObjectUrl`, commit e763ddbcc) and nobody has looked at it live.
 1. `modules/Probata/probata/modules/workbench/web` (has a config and a workflow; the workflow keeps running `npm run lint`, `npm run smoke`, `npm run build-storybook`)
 2. `modules/family-court/workbench` (has a config, no workflow)
 3. `modules/Probata/probata/modules/custom/llm_probe_ui` (Next default config)
