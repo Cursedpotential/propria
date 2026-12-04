@@ -6,11 +6,15 @@
 
 Find something Matt described in an official bulk chat export and open the actual passage with the preceding question and follow-up. Search should work by exact wording and by paraphrase. Show who said it, whether the text includes pasted material, when the conversation happened, and any event date or uncertainty actually present in the source. Retain the full conversation and allow a reader to expand beyond the matched passage.
 
-The dedicated Go Chats agent reads from SurrealDB. History is its first tool set, and legal/reference uses the same agent and source-reading operations. A legal issue can bring together the original personal account, related records, legal discussion, applicable authority and draft revisions. Use the existing [analysis graph contract](../../modules/Probata/probata/docs/specifications/analysis-graph.md) for typed candidates and reviewed publication.
+Start by reopening a real pinned conversation passage with neighboring turns directly through the existing Platform API. Verify that read before the Workbench integration and acceptance steps below.
+
+The dedicated Go Chats agent starts with history retrieval in SurrealDB. The separate Legal/Reference agent uses the same source-reading operations. A legal issue can bring together the original personal account, related records, legal discussion, applicable authority and draft revisions. Use the existing [analysis graph contract](../../modules/Probata/probata/docs/specifications/analysis-graph.md) for typed candidates and reviewed publication.
 
 ## Legal workflow basis
 
-[RAGFlow Legal & Compliance](https://ragflow.io/solutions/legal-and-compliance) is the reference for the workflow from reading and extracting sources through retrieval, review and work products. The [donor decision](../DONORS.md#ragflow-at-the-studiointakeprobata-transition) controls reuse. RAGFlow's legal page describes the intended outcomes. The upstream docs specify building blocks such as the Laws parser, hierarchical chunks, citations, and configurable graph and timeline compilation. Evaluate those building blocks on a real Propria source before declaring a legal capability verified.
+RAGFlow is the basis for the whole Propria application. Each application section has its own Go agent, with shared extraction, retrieval and source visibility through Propria's existing Platform API, custom workflows and selected libraries and services. The [application decision](../DONORS.md#ragflow-at-the-studiointakeprobata-transition) governs the integration.
+
+[RAGFlow Legal & Compliance](https://ragflow.io/solutions/legal-and-compliance) supplies the legal workflow from reading and extracting sources through retrieval, review and work products. The upstream docs specify building blocks such as the Laws parser, hierarchical chunks, citations, and configurable graph and timeline compilation. Evaluate those building blocks on a real Propria source before declaring a legal capability verified.
 
 | Step | Propria behavior |
 | --- | --- |
@@ -84,13 +88,13 @@ Backend work stays on TASK-22 with its existing owner. The direct Platform API o
 
 Ship the OpenAPI Platform contract as the single caller-facing surface. If callers need a shared query language later, evaluate GraphQL over those same Platform operations and authorization. The implementation uses the existing store-specific clients beneath the Platform API.
 
-Workbench shows ranked results, attribution, index coverage, time perspective and the route to the original conversation. Legal/reference operates through the existing Advocatio and shared Reference boundaries for original authorities, strategy discussion and exact draft revisions. Both tool sets reuse the source-read operations.
+Workbench shows ranked results, attribution, index coverage, time perspective and the route to the original conversation. The Legal/Reference agent operates through the existing Advocatio and shared Reference boundaries for original authorities, strategy discussion and exact draft revisions. It shares the source-read operations with the Chats agent.
 
 ## Implementation sequence and live acceptance
 
 | Phase | Work and integration points | Exit evidence |
 | --- | --- | --- |
-| 1. Bind the source, approved chunks and storage calls | Resolve the live Studio manifest, pinned source version, processing generation, approved P2 plan and eligible IDs. Trace the selected upstream Go read/write/query calls and map them to the existing Propria storage interfaces. Confirm the deployed index writer and reader target against the `analysis-main` SurrealKit project and December 2 decision. | Read back the complete chain for one official export. Show the approved plan reference, revision and digest and exact eligible set. Identify the Propria owner of each required upstream storage operation. |
+| 1. Bind the source, approved chunks and storage calls | Resolve the live Studio manifest, pinned source version, processing generation, approved P2 plan and eligible IDs. Trace the selected upstream Go read/write/query calls and map them to the existing Propria storage interfaces. Confirm the deployed index writer and reader target against the `analysis-main` SurrealKit project and December 2 decision. | Read an exact passage and neighboring turns directly through the existing Platform API. Read back the complete chain for one official export. Show the approved plan reference, revision and digest and exact eligible set. Identify the Propria owner of each required upstream storage operation. |
 | 2. Index the approved set | Index the pinned chunks with the existing embedding registry and exact source maps. Perform any needed index change through the existing SurrealKit rollout. | Read back one real passage with compatible vectors as a smoke check. Reconcile expected IDs against completed, failed, excluded and outstanding IDs. A repeat preserves identity and an interrupted run stays partial until reconciliation succeeds. |
 | 3. Publish search and exact reopening | Adapt RAGFlow's ranking, context assembly and citation behavior using native queries from the official SurrealDB example. Publish the scoped operations in Platform OpenAPI. | A real phrase and paraphrase each find the intended passage. The deployed query plan uses the applicable vector index. Reopen a real match across turns and a source containing non-BMP text with exact highlighting. Check that an earlier result still opens its pinned source after a newer chunk plan is published. |
 | 4. Exercise the Chats agent | Wire the dedicated history agent to the shared retrieval and source-read operations in the existing worker. | Send a real natural-language request to the Chats entry point. Observe the history tool chosen, verify the intended tool set, and reopen the returned reference through the Platform API. |
@@ -101,7 +105,7 @@ For each phase, record the source and plan revision, the user-visible action or 
 
 ## Legal workflow acceptance
 
-Exercise one real issue through Workbench and the Go agent. Extract a typed candidate from an original passage or clause. Find it again by issue and by a source-specific query. Open the original with its context and attribution. Show one supported event or claim, authority or draft revision if applicable, and a real conflicting source or unanswered question if one exists. Carry those links into an existing issue, chronology, evidence assessment or draft work product. Record which stages and stores were actually exercised. Coordinate reviewed Analysis publication and legal-specific integration with the existing TASK-23 and TASK-38 owners.
+Exercise one real issue through Workbench and the Legal/Reference agent. Extract a typed candidate from an original passage or clause. Find it again by issue and by a source-specific query. Open the original with its context and attribution. Show one supported event or claim, authority or draft revision if applicable, and a real conflicting source or unanswered question if one exists. Carry those links into an existing issue, chronology, evidence assessment or draft work product. Record which stages and stores were actually exercised. Coordinate reviewed Analysis publication and legal-specific integration with the existing TASK-23 and TASK-38 owners.
 
 ## Failure cases to check during implementation
 
@@ -118,7 +122,7 @@ Exercise one real issue through Workbench and the Go agent. Extract a typed cand
 
 | Source | Behavior in Propria |
 | --- | --- |
-| [RAGFlow Legal & Compliance](https://ragflow.io/solutions/legal-and-compliance) and [upstream Go code](https://github.com/infiniflow/ragflow) | Basis for legal source reading, extraction, retrieval, source-linked review and work products. Adapt relevant Go components to Propria's storage and workflow interfaces. |
+| [RAGFlow Legal & Compliance](https://ragflow.io/solutions/legal-and-compliance) and [upstream Go code](https://github.com/infiniflow/ragflow) | RAGFlow is the application basis. Its Legal & Compliance workflow supplies legal source reading, extraction, retrieval, source-linked review and work products. Adapt relevant Go components to Propria's storage and workflow interfaces. |
 | [Official SurrealDB RAG example](https://github.com/surrealdb/examples/tree/main/surrealdb-rag) and [query functions](https://github.com/surrealdb/examples/blob/main/surrealdb-rag/schema/common_function_ddl.surql) | Port document retrieval followed by graph detail and graph expansion into the Go agent. |
 | [SurrealDB hybrid search](https://surrealdb.com/docs/learn/data-models/vector-search/hybrid-search) | Keep the full-text and vector match lists inspectable and fuse the rankings before graph expansion. |
 | [T-GRAG](https://arxiv.org/pdf/2508.01680#page=3) | Retrieve each requested period in scope and compare the passages that support each period. |
