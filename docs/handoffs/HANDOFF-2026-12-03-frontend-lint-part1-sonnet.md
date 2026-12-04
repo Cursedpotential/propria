@@ -3,7 +3,7 @@
 > _Byline: Claude Code · Fable 5.2 · 2026-12-03. Owner asked for the split at 20:51 EST._
 
 Session: d48de57f-b4b9-4152-98d4-b5b71453647b
-STATUS: NOT STARTED. Part 2 (Codex) waits on step 1 of this part.
+STATUS: PARTIAL (2026-12-03 21:30 EST). Steps 1 and 2 done and re-run by Claude (commits 3dccaa754, 5e5050ae5, 2329a4fb9, e763ddbcc). Step 3, Legal-desktop web, has its config and formatting (08e279483, 87a8059e9, 9db3b6e3e) but `npm run lint` still exits 1 with 23 errors; details in the part 2 handoff.
 
 ## Owner's words (verbatim)
 

@@ -3,7 +3,15 @@
 > _Byline: Claude Code · Fable 5.2 · 2026-12-03. Owner asked for the split at 20:51 EST: "give codex more i hazve more usage there"._
 
 Session: d48de57f-b4b9-4152-98d4-b5b71453647b
-STATUS: NOT STARTED. Section A needs the shared config from part 1 (`HANDOFF-2026-12-03-frontend-lint-part1-sonnet.md`, step 1) to be on `main`. Section B does not; start there if part 1 has not landed.
+STATUS: NOT STARTED. Part 1 has landed; both sections can start.
+
+## Part 1 result (2026-12-03 21:30 EST, re-run by Claude)
+
+- **The shared config is on `main`:** `config/frontend-lint/eslint.shared.mjs` exports `createFrontendConfig({ignores, browser, e2e, node, reactRefresh})`; `.prettierrc` sits beside it. A front end's `eslint.config.mjs` is one import by relative path (see `modules/Consignatio/ContainerStudio/web/eslint.config.mjs`). Plugins resolve from `config/frontend-lint/node_modules` (run `npm ci` there once); a front end adds only `eslint` and `prettier`.
+- **Container Studio web: done.** `npm run lint` exit 0 (1 warning, `react-hooks/incompatible-library` in `Packages.tsx`), `npm run typecheck` exit 0.
+- **Legal-desktop web: NOT done.** `npm run lint` exits 1 with 23 errors and 4 warnings: `@typescript-eslint/no-require-imports` 9 (three `.cjs` smoke scripts), `no-alert` 5 (`confirm()` in `ClaimsWorkspace.tsx`), `react-hooks/set-state-in-effect` 5-6, `react-hooks/purity` 1, `react-hooks/refs` 1, `exhaustive-deps` 4 warnings. These need a dialog component and refactors; the owner has not said who fixes them or how.
+- Sonnet's own choices, not ruled on by the owner: `printWidth: 120` and `endOfLine: "auto"` in `.prettierrc` (the other four values come from IBM's `prettier.config.js`); the Workbench rules applied to every block; `react-hooks` v7 flat recommended rules (these produce the `set-state-in-effect`, `purity` and `refs` errors); `react-refresh` opt-in.
+- One smoke test in Legal-desktop ("keeps palette control in the shared token source") fails before and after this work, per Sonnet; not re-run by Claude.
 
 Read part 1 first: it holds the owner's words, the repo state and the IBM config. Your standing lane rules are in `HANDOFF-2026-12-02-codex-frontend-lane.md`.
 
