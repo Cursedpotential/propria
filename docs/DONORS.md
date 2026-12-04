@@ -66,6 +66,8 @@ On December 3, Matt chose RAGFlow as the basis for the whole Propria application
 
 [RAGFlow Legal & Compliance](https://ragflow.io/solutions/legal-and-compliance) provides the basis for the full legal workflow, from reading sources through extraction, retrieval, review and work products. Other donors and design references continue to contribute their selected capabilities. See the [Chats and legal workflow plan](planning/2026-12-03-chats-graphrag-go-agent.md#legal-workflow-basis) and its [storage mapping](planning/2026-12-03-chats-graphrag-go-agent.md#go-integration-and-storage-refactor).
 
+The December 4 [Platform API audit](reviews/2026-12-04-ragflow-platform-api-audit.md) traces the [frontend donor](../modules/Probata/probata/modules/forks/ragflow-frontend/UPSTREAM.md) and [Go backend donor](../modules/Probata/probata/modules/forks/ragflow-backend/UPSTREAM.md) from a single upstream pin. It records the browser calls, backend service dependencies, and changes required at each Propria boundary.
+
 ## Adoption depth and acceptance
 
 Read the [major donor adoption contract](specifications/donors/adoption-contract.md) before implementation or UI review. It defines the complete relevant functional scope, code reuse depth, storage/API boundaries, overlap resolution and normal-entrypoint acceptance for each of the nine core donors. Taro and Synapse are candidates. A superficial slice does not fulfill a donor obligation.
