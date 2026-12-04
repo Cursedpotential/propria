@@ -1,0 +1,22 @@
+{
+  "name": "@propria/frontend-lint",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared ESLint flat config and .prettierrc for Propria front ends. Front ends import createFrontendConfig from here by relative path; the rule text lives only in this folder.",
+  "exports": {
+    ".": "./eslint.shared.mjs",
+    "./prettierrc": "./.prettierrc"
+  },
+  "dependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.4",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript-eslint": "^8.46.1"
+  }
+}
