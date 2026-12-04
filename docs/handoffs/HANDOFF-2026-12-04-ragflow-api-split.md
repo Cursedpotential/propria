@@ -4,7 +4,7 @@ Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c
 
 - **DEAD** — Keep the current retired systems out of the integration. [System register](../DEAD-PIVOTED.md)
 - **PIVOTED** — RAGFlow is the application basis. The source split now provides an independent React/Vite donor and a separate Go backend donor. [Donor register](../DONORS.md)
-- **RULINGS** — One Platform API and a Go agent per application section, with Propria's existing custom workflows, libraries and services. The API-first split and audit were requested on December 4. Verbatim owner messages were read back in Engram `conv_t3VeXlqb3pDYYi0Oe2yPK3`.
+- **RULINGS** — One Platform API and a Go agent per application section, with Propria's existing custom workflows, libraries and services. The API-first split and audit were requested on December 4. Verbatim owner messages were read back in Engram `conv_t3VeXlqb3pDYYi0Oe2yPK`.
 - **UNCOMMITTED** — This increment concerns the source audit and donor packaging. Prior unrelated Claude extraction SQL experiments remain in the shared checkout.
 - **BLOCKED ON OWNER** — None for the audit and donor split. The proposed passage-query and citation contracts are ready for design review before integration changes.
 
