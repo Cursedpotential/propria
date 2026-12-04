@@ -658,6 +658,20 @@ def _selected_chatgpt_path(conversation: dict[str, Any]) -> list[tuple[str, dict
     return selected
 
 
+def claude_text_fields(message: dict[str, Any], pointer: str) -> list[tuple[str, str]]:
+    """Return the original text fields of a Claude message in native order."""
+    if isinstance(message.get("text"), str) and message["text"]:
+        return [(f"{pointer}/text", message["text"])]
+    return [
+        (f"{pointer}/content/{index}/text", block["text"])
+        for index, block in enumerate(message.get("content") or [])
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+        and block["text"]
+    ]
+
+
 def decode_native_conversations(data: Any, source: dict[str, Any], max_records: int) -> list[dict[str, Any]]:
     """Decode bounded ChatGPT or Claude native JSON text with exact field pointers.
 
@@ -714,18 +728,7 @@ def decode_native_conversations(data: Any, source: dict[str, Any], max_records: 
             for mi, message in enumerate(conversation["chat_messages"]):
                 if not isinstance(message, dict):
                     continue
-                if isinstance(message.get("text"), str) and message["text"]:
-                    fields = [(f"{base}/chat_messages/{mi}/text", message["text"])]
-                else:
-                    fields = [
-                        (f"{base}/chat_messages/{mi}/content/{bi}/text", block["text"])
-                        for bi, block in enumerate(message.get("content") or [])
-                        if isinstance(block, dict)
-                        and block.get("type") == "text"
-                        and isinstance(block.get("text"), str)
-                        and block["text"]
-                    ]
-                for pointer, body in fields:
+                for pointer, body in claude_text_fields(message, f"{base}/chat_messages/{mi}"):
                     records.append(
                         _native_record(
                             source,

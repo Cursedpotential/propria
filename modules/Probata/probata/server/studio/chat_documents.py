@@ -120,13 +120,10 @@ async def resolve_chat_export(client: httpx.AsyncClient, request: dict) -> Place
     response = await client.get(f"{platform}/v1/cells/{quote(cell_id, safe='')}")
     response.raise_for_status()
     cell = response.json()
-    prefix = (cell.get("b2_prefix") or "").rstrip("/") + "/"
-    if (cell["bucket"] != cell_id or not pin["key"].startswith(prefix)
-            or str(cell["index_revision"]) != revision):
+    if cell["bucket"] != cell_id or str(cell["index_revision"]) != revision:
         raise ApplicationError("The export differs from the current native Cell placement", non_retryable=True)
-    package_dir = PurePosixPath(pin["key"][len(prefix):]).parent
-    native = CellBucket(cell_id, prefix)
-    if not native.head(prefix + str(package_dir / ".PACK" / "package.yaml")):
+    native, package_dir = chat_export_folder(cell_id, cell["b2_prefix"], pin["key"])
+    if not native.head(native.prefix + str(package_dir / ".PACK" / "package.yaml")):
         raise ApplicationError("The placed export has no verified native Package metadata", non_retryable=True)
 
     receipt = {
@@ -140,6 +137,14 @@ async def resolve_chat_export(client: httpx.AsyncClient, request: dict) -> Place
         "archive_member": "conversations.json",
     }
     return PlacedChatExport(native, package_dir, member, pin, receipt)
+
+
+def chat_export_folder(cell_id: str, prefix: str, key: str) -> tuple[CellBucket, PurePosixPath]:
+    """Locate a placed archive's Package folder inside its native Cell bucket."""
+    prefix = (prefix or "").rstrip("/") + "/"
+    if not key.startswith(prefix):
+        raise ApplicationError("The export differs from the current native Cell placement", non_retryable=True)
+    return CellBucket(cell_id, prefix), PurePosixPath(key[len(prefix):]).parent
 
 
 def _bucket_client() -> httpx.AsyncClient:

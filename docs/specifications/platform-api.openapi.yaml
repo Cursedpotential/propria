@@ -741,7 +741,7 @@ paths:
       tags:
       - ai-chats
       summary: Conversations in an AI-chat package
-      x-status: planned
+      x-status: live
       x-kind: read
       x-replaces: /api/context-reader/*
       parameters:
@@ -760,13 +760,18 @@ paths:
                 allOf:
                 - $ref: '#/components/schemas/Page'
                 - type: object
+                  required: [source]
                   properties:
+                    source:
+                      $ref: '#/components/schemas/ConversationSource'
                     items:
                       type: array
                       items:
                         $ref: '#/components/schemas/Conversation'
         '404':
           $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '502':
           $ref: '#/components/responses/E502'
   /v1/ai-chats/{package_id}/conversations/{conversation_id}/turns:
@@ -775,7 +780,7 @@ paths:
       tags:
       - ai-chats
       summary: Turns, numbered from 0
-      x-status: planned
+      x-status: live
       x-kind: read
       x-replaces: /v1/studio/documents/packages/{id}/turns
       parameters:
@@ -798,13 +803,20 @@ paths:
                 allOf:
                 - $ref: '#/components/schemas/Page'
                 - type: object
+                  required: [source, conversation]
                   properties:
+                    source:
+                      $ref: '#/components/schemas/ConversationSource'
+                    conversation:
+                      $ref: '#/components/schemas/Conversation'
                     items:
                       type: array
                       items:
                         $ref: '#/components/schemas/Turn'
         '404':
           $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '502':
           $ref: '#/components/responses/E502'
   /v1/sms/sources:
@@ -2867,14 +2879,25 @@ components:
         is_folder: *id008
         size: *id006
         mime_type: *id007
+    ConversationSource:
+      type: object
+      required: [package_id, cell_id, source_occurrence_id, source_version_id, placed_version_id, archive_member]
+      properties:
+        package_id: *id001
+        cell_id: *id001
+        source_occurrence_id: *id001
+        source_version_id: *id001
+        placed_version_id: *id001
+        archive_member: *id001
     Conversation:
       type: object
       properties:
         conversation_id: *id001
         title: *id001
         turns: *id006
-        first_at: *id001
-        last_at: *id001
+        first_at: *id007
+        last_at: *id007
+        document_sha256: *id001
     Turn:
       type: object
       properties:
