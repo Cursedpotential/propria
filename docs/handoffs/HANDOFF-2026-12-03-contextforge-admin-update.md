@@ -30,3 +30,13 @@ Existing `coolify-mcp` app (`oyzznioap03u34xz125l90oq`) uses `COOLIFY_API_TOKEN`
 6. Verify the desktop companion and management CLI separately; current upstream artifacts/version compatibility were not sufficient to claim those delivered. Record actual acceptance and then complete TASK-294.
 
 No new custom portal, parallel app or architecture is requested. Authentication and feature completion remain outstanding.
+
+## Follow-up: direct CLI token override verified
+
+The owner clarified that the main CLI entry is fixed and `coolify_tty-Feb` is terminal-only. Coolify CLI v1.11.0 supports `--context` and a per-command `--token` override. Restoring the hosted wrapper's environment is not required when invoking the actual CLI with that override. The earlier guidance overstated the wrapper limitation.
+
+This session downloaded the official v1.11.0 Linux CLI, verified the release archive against its published checksum, and ran an application read with the owner-supplied management token using `--token`. The token was not written into CLI context storage, source, this receipt or project memory. The CLI request to `https://coolify.int.mitechconsult.com` failed with HTTP 503 and an upstream connection failure before token validity could be established. An unauthenticated reachability check to the owner's main `ionos` URL, `http://100.98.98.38:8000`, returned HTTP 502 upstream failure. These are this session's network results, not evidence that the owner's repaired context or replacement key is invalid.
+
+The task still needs a command runner connected to the existing private network. Use the actual CLI's management context and token override there; keep the terminal-only context for terminal operations. No additional token creation or management-token permission change is requested.
+
+Official reference: [Coolify CLI token precedence](https://coolify.io/docs/cli/how-cli-works).
