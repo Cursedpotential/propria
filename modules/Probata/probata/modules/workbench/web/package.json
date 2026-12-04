@@ -14,7 +14,8 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "smoke": "npm run build && node --test --test-concurrency=1 smoke/*.test.mjs",
-    "smoke:matter-flow": "node smoke/browser-preflight.mjs && npm run build && node --test --test-concurrency=1 smoke/matter-flow.smoke.test.mjs"
+    "smoke:matter-flow": "node smoke/browser-preflight.mjs && npm run build && node --test --test-concurrency=1 smoke/matter-flow.smoke.test.mjs",
+    "gen:api-types": "node scripts/gen-api-types.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.69",
@@ -72,6 +73,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.2",
     "react-calendar-timeline": "^0.30.0-beta.19",
     "shadcn": "^3.8.4",
