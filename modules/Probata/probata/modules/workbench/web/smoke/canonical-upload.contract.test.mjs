@@ -1,12 +1,22 @@
 // Byline: Codex · GPT-6.1-Sol · 2026-10-05.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
 
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
+// The client and its real imports (api-response-check, generated schemas, zod) bundled once into one CommonJS text.
+const { outputFiles: [bundle] } = await build({
+  entryPoints: [fileURLToPath(new URL("../src/lib/api-client.ts", import.meta.url))],
+  bundle: true,
+  write: false,
+  format: "cjs",
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  define: { "import.meta.env.VITE_API_URL": '""' },
+  logLevel: "error",
+});
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const digest = "ab".repeat(32);
 const file = { size: 42, type: "application/xml", name: "original.xml" };
@@ -38,9 +48,7 @@ function fixture(overrides = {}) {
     }
   }
   const module = { exports: {} };
-  const code = read("../src/lib/api-client.ts").replace("import.meta.env.VITE_API_URL", '""');
-  const compiled = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  runInNewContext(compiled, { module, exports: module.exports, XMLHttpRequest: Xhr, URLSearchParams,
+  runInNewContext(bundle.text, { module, exports: module.exports, XMLHttpRequest: Xhr, URLSearchParams,
     FormData: class { constructor() { assert.fail("Canonical acquisition must not wrap original bytes"); } } });
   return { client: module.exports, calls };
 }
