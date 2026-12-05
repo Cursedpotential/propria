@@ -756,6 +756,7 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
+  overflow-anchor: none;
 }
 .pw-geo-day {
   position: sticky;

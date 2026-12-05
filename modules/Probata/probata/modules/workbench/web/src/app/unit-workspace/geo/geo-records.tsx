@@ -11,7 +11,7 @@
  * clipboard; links open a new tab.
  * Byline: Claude Code · Fable 5.2 · 2026-11-12. Fields from the Inspector in geo-module.tsx (Claude Code · Opus 5.5 · 2026-11-10).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   useGeoLocationChoices,
   geoPlaceLabel,
@@ -502,6 +502,16 @@ export function GeoRecords({
   };
   const [wanted, setPage] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const clickedRow = useRef<{ element: HTMLElement; offset: number } | null>(null);
+  useLayoutEffect(() => {
+    // Closing the prior record can remove many point rows above the new selection.
+    const saved = clickedRow.current;
+    const list = listRef.current;
+    if (!saved || !list) return;
+    clickedRow.current = null;
+    const top = saved.element.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += top - saved.offset;
+  }, [openKey]);
   const [previousList, setPreviousList] = useState<{ page: number; top: number } | null>(null);
   const restoringTop = useRef<number | null>(null);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -624,7 +634,14 @@ export function GeoRecords({
     const s = summary(item, path, hasVisits),
       open = openKey === item.key;
     const dot = item.kind === "path" ? (ALIGNMENT_COLORS[String(path?.alignment ?? "")] ?? DOT.path) : DOT[item.kind];
-    const toggle = () => {
+    const toggle = (element: HTMLElement) => {
+      const list = listRef.current;
+      if (list) {
+        clickedRow.current = {
+          element,
+          offset: element.getBoundingClientRect().top - list.getBoundingClientRect().top,
+        };
+      }
       if (item.ref && item.kind !== "gap") {
         setOpenLocal(null);
         selectFromList(open ? null : { kind: item.kind, id: item.ref });
@@ -647,9 +664,9 @@ export function GeoRecords({
         tabIndex={0}
         className={`pw-geo-rec pw-geo-rec--${item.kind}`}
         aria-expanded={open}
-        onClick={toggle}
+        onClick={(e) => toggle(e.currentTarget)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target === e.currentTarget) toggle();
+          if (e.key === "Enter" && e.target === e.currentTarget) toggle(e.currentTarget);
         }}
       >
         <span className="pw-geo-rec-time">{s.time}</span>
