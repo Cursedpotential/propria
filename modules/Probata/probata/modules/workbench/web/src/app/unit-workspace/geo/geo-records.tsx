@@ -38,7 +38,15 @@ export interface GeoListRow {
   ref: string | null;
   start_et: string;
   row: Record<string, unknown>;
+  activity?: GeoListRow;
 }
+const KIND_LABEL: Record<Kind, string> = {
+  visit: "Visit",
+  activity: "Activity",
+  path: "GPS path",
+  point: "GPS point",
+  gap: "Gap",
+};
 const DOT: Record<Kind, string> = {
   visit: "#5AA8F7",
   activity: ACTIVITY_COLOR,
@@ -219,29 +227,32 @@ function summary(
   item: GeoListRow,
   path: GeoPath | undefined,
   betweenVisits: boolean
-): { time: string; name: string; sub: string; length: string; full?: string } {
+): { time: string; name: string; sub: string; length: string; travel?: string; full?: string } {
   const row = item.row,
     s = item.start_et,
     e = String(row.end_et ?? "");
   const time = e && e.slice(11, 16) !== s.slice(11, 16) ? `${s.slice(11, 16)} – ${e.slice(11, 16)}` : s.slice(11, 16);
   const length = String(row.duration_hm ?? "");
-  const miles = has(row.distance_mi) ? `${String(row.distance_mi)} mi` : "";
+  const distance = path?.distance_mi ?? row.distance_mi;
+  const miles = has(distance) ? `${String(distance)} mi` : "";
+  const travel = [length || path?.duration_hm, miles].filter(Boolean).join(" · ");
   if (item.kind === "activity") {
     const a = street(row.from_address ?? row.from_place ?? row.start_address ?? row.start_place_name),
       b = street(row.address ?? row.place_name ?? row.end_address ?? row.end_place_name);
-    const how = [words(row.type ?? row.raw_type).replace(/^in /, "") || "activity", miles].filter(Boolean).join(" · "),
+    const how = words(row.type ?? row.raw_type).replace(/^in /, "") || "activity",
       route = a || b ? `${a || "?"} → ${b || "?"}` : "";
     return betweenVisits || !route
-      ? { time, name: how, sub: "", length, full: route ? `${how} · ${route}` : how }
-      : { time, name: route, sub: how, length };
+      ? { time, name: how, sub: "", length, travel, full: route ? `${how} · ${route}` : how }
+      : { time, name: route, sub: how, length, travel };
   }
   if (item.kind === "path") {
     const n = path?.point_count ?? Number(row.points ?? row.point_count ?? 0);
     return {
       time,
-      name: [`${n.toLocaleString()} ${n === 1 ? "point" : "points"}`, miles].filter(Boolean).join(" · "),
+      name: `${n.toLocaleString()} ${n === 1 ? "point" : "points"}`,
       sub: words(path?.alignment ?? row.alignment),
       length,
+      travel,
     };
   }
   if (item.kind === "gap") return { time, name: "No data", sub: row.gap_moved ? `moved ${miles}` : "", length };
@@ -352,6 +363,7 @@ function PathPoints({
   const matched = useMemo(() => pathPointRecords(path, points), [path, points]);
   return (
     <div className="pw-geo-pathpoints" role="group" aria-label="Points in this path">
+      <h4 className="pw-geo-points-title">GPS points · {path.points.length.toLocaleString()}</h4>
       {path.points.map((c, i) => {
         const t = path.point_times_et[i] ?? "",
           known = matched[i];
@@ -474,32 +486,66 @@ export function GeoRecords({
   const toggleBulk = (id: string) =>
     setBulkIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   const [openLocal, setOpenLocal] = useState<string | null>(null);
-  const selectedKey = useMemo(
-    () => (selection ? (rows.find((r) => r.ref === selection.id)?.key ?? null) : null),
-    [rows, selection]
-  );
-  const openKey = selectedKey ?? openLocal;
   const selectedPoint = useMemo(
     () => (selection?.kind === "point" ? points.find((p) => p.id === selection.id) : undefined),
     [selection, points]
   );
+  const directRow = selection && rows.find((row) => row.ref === selection.id || row.activity?.ref === selection.id);
+  const selectedPath = selectedPoint && rows.find((row) => row.kind === "path" && row.ref === selectedPoint.path);
+  const selectedKey = (directRow || selectedPath || undefined)?.key ?? null;
+  const openKey = selectedKey ?? openLocal;
+  const localSelection = useRef<string | null>(null);
+  const revealedSelection = useRef<string | null>(null);
+  const selectFromList = (next: GeoSelection) => {
+    localSelection.current = next?.id ?? null;
+    onSelect(next);
+  };
   const [wanted, setPage] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const [previousList, setPreviousList] = useState<{ page: number; top: number } | null>(null);
+  const restoringTop = useRef<number | null>(null);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
-  // A selection made on the map opens the page that holds it (set while rendering, once per selection and row count).
-  const selKey = `${selectedKey ?? ""}|${rows.length}`;
-  const [seenKey, setSeenKey] = useState(selKey);
-  if (seenKey !== selKey) {
-    setSeenKey(selKey);
-    const i = selectedKey ? rows.findIndex((r) => r.key === selectedKey) : -1;
-    if (i >= 0) setPage(Math.floor(i / PAGE));
-  }
   const page = Math.min(wanted, pages - 1);
+  const selectedId = selection?.id;
   useEffect(() => {
-    listRef.current
-      ?.querySelector("[data-geo-selected-point], [aria-expanded='true']")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [openKey, page, selectedPoint?.id]);
+    if (!selectedId) {
+      revealedSelection.current = null;
+      return;
+    }
+    if (revealedSelection.current === selectedId || (!selectedKey && !selectedPoint)) return;
+    if (localSelection.current === selectedId) {
+      localSelection.current = null;
+      revealedSelection.current = selectedId;
+      return;
+    }
+    const list = listRef.current;
+    if (!list) return;
+    const index = rows.findIndex((row) => row.key === selectedKey);
+    if (index >= 0 && Math.floor(index / PAGE) !== page) {
+      setPreviousList((previous) => previous ?? { page, top: list.scrollTop });
+      setPage(Math.floor(index / PAGE));
+      return;
+    }
+    const target = list.querySelector(selectedKey ? ".pw-geo-rec[aria-expanded='true']" : "[data-geo-selected-point]");
+    if (!target) return;
+    const viewport = list.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
+      setPreviousList((previous) => previous ?? { page, top: list.scrollTop });
+      list.scrollTop += bounds.top - viewport.top;
+    }
+    revealedSelection.current = selectedId;
+  }, [page, rows, selectedId, selectedKey, selectedPoint]);
+  useEffect(() => {
+    if (restoringTop.current !== null && listRef.current) {
+      listRef.current.scrollTop = restoringTop.current;
+      restoringTop.current = null;
+    }
+  }, [page, previousList]);
+  const goToPage = (next: number) => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+    setPage(next);
+  };
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const perDay = useMemo(() => {
     const m = new Map<string, number>();
@@ -519,6 +565,47 @@ export function GeoRecords({
         <HomeList homes={homes} onFocus={onFocus} />
       </aside>
     );
+  const selectedPointDetail = selectedPoint ? (
+    <section key="point-detail" data-geo-selected-point aria-label="Selected GPS point">
+      <div className="pw-geo-side-head">
+        <h3>Selected GPS point</h3>
+        {pathByKey.has(selectedPoint.path) ? (
+          <button
+            type="button"
+            className="pw-geo-btn"
+            onClick={() => selectFromList({ kind: "path", id: selectedPoint.path })}
+          >
+            Back to parent path
+          </button>
+        ) : null}
+      </div>
+      <dl className="pw-geo-detail">
+        {recordFields(
+          {
+            key: selectedPoint.id,
+            kind: "point",
+            ref: selectedPoint.id,
+            start_et: selectedPoint.time_et,
+            row: selectedPoint as unknown as Record<string, unknown>,
+          },
+          undefined,
+          dual
+        ).map(([k, v]) => (
+          <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}>
+            <dt>{k}</dt>
+            <dd title={typeof v === "string" ? v : undefined}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <GeoVerifiedLocation
+        record={{ sha, kind: "point", id: selectedPoint.id }}
+        selectedRecords={bulkRecords}
+        recordedOriginCandidates={originCandidates}
+        onSaved={basis.onSaved}
+      />
+      <GeoProviderDetails sha={sha} kind="point" id={selectedPoint.id} />
+    </section>
+  ) : null;
   const items: ReactNode[] = [];
   const hasVisits = rows.some((r) => r.kind === "visit");
   let day = "";
@@ -540,9 +627,9 @@ export function GeoRecords({
     const toggle = () => {
       if (item.ref && item.kind !== "gap") {
         setOpenLocal(null);
-        onSelect(open ? null : { kind: item.kind, id: item.ref });
+        selectFromList(open ? null : { kind: item.kind, id: item.ref });
       } else {
-        if (selection) onSelect(null);
+        if (selection) selectFromList(null);
         setOpenLocal(open ? null : item.key);
       }
     };
@@ -568,13 +655,38 @@ export function GeoRecords({
         <span className="pw-geo-rec-time">{s.time}</span>
         <i className="pw-geo-dot" style={{ background: dot }} aria-hidden="true" />
         <span className="pw-geo-rec-name" title={s.full ?? [s.name, s.sub].filter(Boolean).join(" · ")}>
+          <span className="pw-geo-rec-kind">
+            {item.kind === "path" && item.activity ? "Trip · GPS path" : KIND_LABEL[item.kind]}
+          </span>
           {s.name}
+          {item.activity ? (
+            <span className="pw-geo-rec-sub">{summary(item.activity, undefined, hasVisits).name}</span>
+          ) : null}
           {s.sub ? <span className="pw-geo-rec-sub">{s.sub}</span> : null}
+          {s.travel === undefined && s.length ? (
+            <span className="pw-geo-rec-sub">
+              {item.kind === "point" ? `Since prior point: ${s.length}` : s.length}
+            </span>
+          ) : null}
         </span>
-        <span className="pw-geo-rec-len">{s.length}</span>
+        <span className="pw-geo-rec-len">{s.travel}</span>
       </div>
     );
     if (open) {
+      if (path)
+        items.push(
+          <PathPoints
+            selecting={bulkSelectionMode}
+            selectedIds={bulkIds}
+            onToggle={toggleBulk}
+            key={`p-${item.key}`}
+            path={path}
+            points={points}
+            onFocus={onFocus}
+            onSelect={selectFromList}
+          />
+        );
+      if (selectedPath?.key === item.key && !directRow) items.push(selectedPointDetail);
       items.push(
         <dl key={`x-${item.key}`} className="pw-geo-detail">
           {recordFields(item, path, dual).map(([k, v]) => (
@@ -585,6 +697,30 @@ export function GeoRecords({
           ))}
         </dl>
       );
+      const activityRef = item.activity?.ref;
+      if (item.activity && activityRef) {
+        const activity = item.activity;
+        items.push(
+          <details key={`a-${item.key}`} className="pw-geo-record-section">
+            <summary>Aligned activity details</summary>
+            <dl className="pw-geo-detail">
+              {recordFields(activity, undefined, dual).map(([label, value]) => (
+                <div key={label} className={WRAPS.has(label) ? "pw-geo-wrap" : undefined}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <GeoVerifiedLocation
+              record={{ sha, kind: "activity", id: activityRef }}
+              selectedRecords={bulkRecords}
+              recordedOriginCandidates={originCandidates}
+              onSaved={basis.onSaved}
+            />
+            <GeoProviderDetails sha={sha} kind="activity" id={activityRef} />
+          </details>
+        );
+      }
       if (item.kind === "point" && selectedPoint && pathByKey.has(selectedPoint.path))
         items.push(
           <button
@@ -608,19 +744,6 @@ export function GeoRecords({
         );
       if (item.ref && item.kind !== "gap")
         items.push(<GeoProviderDetails key={`provider-${item.key}`} sha={sha} kind={item.kind} id={item.ref} />);
-      if (path)
-        items.push(
-          <PathPoints
-            selecting={bulkSelectionMode}
-            selectedIds={bulkIds}
-            onToggle={toggleBulk}
-            key={`p-${item.key}`}
-            path={path}
-            points={points}
-            onFocus={onFocus}
-            onSelect={onSelect}
-          />
-        );
     }
   }
   return (
@@ -645,6 +768,19 @@ export function GeoRecords({
             </button>
           </div>
         ) : null}
+        {previousList ? (
+          <button
+            type="button"
+            className="pw-geo-btn"
+            onClick={() => {
+              restoringTop.current = previousList.top;
+              setPage(previousList.page);
+              setPreviousList(null);
+            }}
+          >
+            Back to previous list position
+          </button>
+        ) : null}
         <div className="pw-geo-row">
           <h3>Records</h3>
           <span className="pw-geo-grow" />
@@ -660,7 +796,7 @@ export function GeoRecords({
             className="pw-geo-btn pw-geo-icon"
             aria-label="Previous page"
             disabled={page === 0}
-            onClick={() => setPage(page - 1)}
+            onClick={() => goToPage(page - 1)}
           >
             ‹
           </button>
@@ -669,54 +805,19 @@ export function GeoRecords({
             className="pw-geo-btn pw-geo-icon"
             aria-label="Next page"
             disabled={page >= pages - 1}
-            onClick={() => setPage(page + 1)}
+            onClick={() => goToPage(page + 1)}
           >
             ›
           </button>
         </div>
       </div>
+      <div className="pw-geo-record-columns">
+        <span>Time (ET)</span>
+        <span>Record</span>
+        <span>Travel summary</span>
+      </div>
       <div className="pw-geo-side-list" ref={listRef}>
-        {selectedPoint && !selectedKey ? (
-          <section data-geo-selected-point aria-label="Selected GPS point">
-            <div className="pw-geo-side-head">
-              <h3>Selected GPS point</h3>
-              {pathByKey.has(selectedPoint.path) ? (
-                <button
-                  type="button"
-                  className="pw-geo-btn"
-                  onClick={() => onSelect({ kind: "path", id: selectedPoint.path })}
-                >
-                  Back to parent path
-                </button>
-              ) : null}
-            </div>
-            <dl className="pw-geo-detail">
-              {recordFields(
-                {
-                  key: selectedPoint.id,
-                  kind: "point",
-                  ref: selectedPoint.id,
-                  start_et: selectedPoint.time_et,
-                  row: selectedPoint as unknown as Record<string, unknown>,
-                },
-                undefined,
-                dual
-              ).map(([k, v]) => (
-                <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}>
-                  <dt>{k}</dt>
-                  <dd title={typeof v === "string" ? v : undefined}>{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <GeoVerifiedLocation
-              record={{ sha, kind: "point", id: selectedPoint.id }}
-              selectedRecords={bulkRecords}
-              recordedOriginCandidates={originCandidates}
-              onSaved={basis.onSaved}
-            />
-            <GeoProviderDetails sha={sha} kind="point" id={selectedPoint.id} />
-          </section>
-        ) : null}
+        {!directRow && !selectedPath ? selectedPointDetail : null}
         {items.length ? items : <p className="pw-geo-empty">{loading ? "Reading…" : "No records in this range"}</p>}
       </div>
     </aside>

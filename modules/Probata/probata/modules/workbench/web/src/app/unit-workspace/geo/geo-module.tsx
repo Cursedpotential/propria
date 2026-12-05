@@ -127,6 +127,9 @@ function MapView({
   };
   const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [layersRight, setLayersRight] = useState(false);
+  const [layersWide, setLayersWide] = useState(false);
   // A link, Back or "follow a row" changes what is drawn without Draw map: the ticks follow it (set while rendering, the
   // React pattern for state that tracks a prop).
   const [syncedKey, setSyncedKey] = useState(drawnKey);
@@ -250,9 +253,35 @@ function MapView({
           }
         : { key: r.id, kind: "visit" as const, ref: r.id, start_et: String(r.start_et ?? ""), row: r }
     );
-    // GPS points sit under their path; with Paths off and GPS points on, they are listed on their own.
-    if (short && layers.points && !layers.paths)
-      for (const p of shownPoints)
+    // Use the explicit path-to-activity reference. Keep ambiguous or unloaded records independent.
+    const pathById = new Map(allPaths.map((path) => [path.id, path]));
+    const activityById = new Map(out.filter((item) => item.kind === "activity").map((item) => [item.ref, item]));
+    const aligned = new Map<string, GeoListRow[]>();
+    for (const item of out) {
+      const path = item.kind === "path" && item.ref ? pathById.get(item.ref) : undefined;
+      const activity = path?.alignment === "aligned" && path.activity ? activityById.get(path.activity) : undefined;
+      if (activity?.ref) {
+        const matches = aligned.get(activity.ref) ?? [];
+        matches.push(item);
+        aligned.set(activity.ref, matches);
+      }
+    }
+    const grouped = new Set<string>();
+    for (const [ref, matches] of aligned) {
+      if (matches.length !== 1) continue;
+      const activity = activityById.get(ref);
+      if (activity) {
+        matches[0].activity = activity;
+        grouped.add(activity.key);
+      }
+    }
+    const visiblePaths = new Set(
+      out.flatMap((item) => (item.kind === "path" && item.ref && pathById.has(item.ref) ? [item.ref] : []))
+    );
+    // Owned GPS points are available under their path. Points without a visible parent get their own row.
+    if (short && layers.points)
+      for (const p of shownPoints) {
+        if (visiblePaths.has(p.path)) continue;
         out.push({
           key: p.id,
           kind: "point",
@@ -260,8 +289,9 @@ function MapView({
           start_et: p.time_et,
           row: p as unknown as Record<string, unknown>,
         });
-    return out.sort((x, y) => x.start_et.localeCompare(y.start_et));
-  }, [records.rows, short, layers.points, layers.paths, shownPoints]);
+      }
+    return out.filter((item) => !grouped.has(item.key)).sort((x, y) => x.start_et.localeCompare(y.start_et));
+  }, [records.rows, short, layers.points, allPaths, shownPoints]);
   const onSelect = (next: GeoSelection) => set({ selection: next });
   const readError = paths.error || points.error || homes.error || activities.error || records.error;
   const count = (label: string, w: GeoWindow<unknown> | undefined, shown: number) =>
@@ -297,7 +327,7 @@ function MapView({
   });
   return (
     <div className="pw-geo-split">
-      <div className="pw-geo-mapbox">
+      <div className="pw-geo-mapbox" data-layers-right={layersRight} data-replay={playback && short}>
         <Suspense
           fallback={
             <div className="pw-geo-map">
@@ -323,87 +353,118 @@ function MapView({
             stadiaKey={stadiaKey}
           />
         </Suspense>
-        <div className="pw-geo-overlay pw-geo-layers" role="group" aria-label="Layers">
-          <h3>Layers</h3>
-          {(Object.keys(LAYER_DOTS) as Array<keyof Ticks>).map((k) => (
-            <label key={k} className="pw-geo-check">
-              <input type="checkbox" checked={ticks[k]} onChange={() => setTicks({ ...ticks, [k]: !ticks[k] })} />
-              {LAYER_DOTS[k][1] ? <i className="pw-geo-dot" style={{ background: LAYER_DOTS[k][1] }} /> : null}
-              {LAYER_DOTS[k][0]}
+        <div className="pw-geo-overlay pw-geo-layers" role="group" aria-label="Layers" data-wide={layersWide}>
+          <div className="pw-geo-layers-head">
+            <button
+              type="button"
+              className="pw-geo-btn"
+              aria-expanded={layersOpen}
+              onClick={() => setLayersOpen(!layersOpen)}
+            >
+              {layersOpen ? "▾ Layers" : "▸ Layers"}
+            </button>
+            {layersOpen ? (
+              <>
+                <button
+                  type="button"
+                  className="pw-geo-btn pw-geo-icon"
+                  aria-label={layersRight ? "Move layers left" : "Move layers right"}
+                  onClick={() => setLayersRight(!layersRight)}
+                >
+                  {layersRight ? "←" : "→"}
+                </button>
+                <button
+                  type="button"
+                  className="pw-geo-btn pw-geo-icon"
+                  aria-label={layersWide ? "Narrow layers" : "Widen layers"}
+                  onClick={() => setLayersWide(!layersWide)}
+                >
+                  {layersWide ? "−" : "+"}
+                </button>
+              </>
+            ) : null}
+          </div>
+          <div className="pw-geo-layers-body" hidden={!layersOpen}>
+            {(Object.keys(LAYER_DOTS) as Array<keyof Ticks>).map((k) => (
+              <label key={k} className="pw-geo-check">
+                <input type="checkbox" checked={ticks[k]} onChange={() => setTicks({ ...ticks, [k]: !ticks[k] })} />
+                {LAYER_DOTS[k][1] ? <i className="pw-geo-dot" style={{ background: LAYER_DOTS[k][1] }} /> : null}
+                {LAYER_DOTS[k][0]}
+              </label>
+            ))}
+            <button
+              type="button"
+              className={"pw-geo-btn" + (changed ? " pw-geo-primary" : "")}
+              disabled={!changed}
+              onClick={draw}
+            >
+              Draw map
+            </button>
+            <hr />
+            <label className="pw-geo-check">
+              <input
+                type="checkbox"
+                checked={layers.homes}
+                onChange={() => set({ layers: { ...layers, homes: !layers.homes } })}
+              />
+              <i className="pw-geo-dot pw-geo-dot--home" />
+              Home bases
             </label>
-          ))}
-          <button
-            type="button"
-            className={"pw-geo-btn" + (changed ? " pw-geo-primary" : "")}
-            disabled={!changed}
-            onClick={draw}
-          >
-            Draw map
-          </button>
-          <hr />
-          <label className="pw-geo-check">
-            <input
-              type="checkbox"
-              checked={layers.homes}
-              onChange={() => set({ layers: { ...layers, homes: !layers.homes } })}
-            />
-            <i className="pw-geo-dot pw-geo-dot--home" />
-            Home bases
-          </label>
-          <label className="pw-geo-check">
-            <input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />
-            Hide GPS noise{hideNoise && noiseCount ? ` (${noiseCount.toLocaleString()})` : ""}
-          </label>
-          <label className="pw-geo-check pw-geo-indent">
-            <input
-              type="number"
-              min={0}
-              max={500}
-              step={10}
-              value={radius}
-              disabled={!hideNoise}
-              aria-label="Noise radius, metres"
-              onChange={(e) => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })}
-            />
-            m
-          </label>
-          <label className="pw-geo-check">
-            <input type="checkbox" checked={playback} disabled={!drawn} onChange={() => set({ play: !playback })} />
-            Replay by day
-          </label>
-          <details className="pw-geo-legend-box">
-            <summary>Legend</summary>
-            <ul className="pw-geo-legend">
-              {Object.entries(TYPE_COLORS).map(([type, color]) => (
-                <li key={type}>
-                  <i style={{ background: color }} />
-                  {type.replaceAll("_", " ").toLowerCase()}
+            <label className="pw-geo-check">
+              <input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />
+              Hide GPS noise{hideNoise && noiseCount ? ` (${noiseCount.toLocaleString()})` : ""}
+            </label>
+            <label className="pw-geo-check pw-geo-indent">
+              <input
+                type="number"
+                min={0}
+                max={500}
+                step={10}
+                value={radius}
+                disabled={!hideNoise}
+                aria-label="Noise radius, metres"
+                onChange={(e) => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })}
+              />
+              m
+            </label>
+            <label className="pw-geo-check">
+              <input type="checkbox" checked={playback} disabled={!drawn} onChange={() => set({ play: !playback })} />
+              Replay by day
+            </label>
+            <details className="pw-geo-legend-box">
+              <summary>Legend</summary>
+              <ul className="pw-geo-legend">
+                {Object.entries(TYPE_COLORS).map(([type, color]) => (
+                  <li key={type}>
+                    <i style={{ background: color }} />
+                    {type.replaceAll("_", " ").toLowerCase()}
+                  </li>
+                ))}
+                <li>
+                  <i className="pw-geo-line" style={{ background: ACTIVITY_COLOR }} />
+                  activity (dashed, start to end)
                 </li>
-              ))}
-              <li>
-                <i className="pw-geo-line" style={{ background: ACTIVITY_COLOR }} />
-                activity (dashed, start to end)
-              </li>
-              <li>
-                <i className="pw-geo-ring" />
-                overnight visit
-              </li>
-              <li>
-                <i className="pw-geo-home" />
-                home base
-              </li>
-              <li>
-                <i style={{ background: DUAL_COLOR }} />
-                twin or flip fix
-              </li>
-              {Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
-                <li key={kind}>
-                  <i className="pw-geo-line" style={{ background: color }} />
-                  path: {kind.replace("_", " ")}
+                <li>
+                  <i className="pw-geo-ring" />
+                  overnight visit
                 </li>
-              ))}
-            </ul>
-          </details>
+                <li>
+                  <i className="pw-geo-home" />
+                  home base
+                </li>
+                <li>
+                  <i style={{ background: DUAL_COLOR }} />
+                  twin or flip fix
+                </li>
+                {Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
+                  <li key={kind}>
+                    <i className="pw-geo-line" style={{ background: color }} />
+                    path: {kind.replace("_", " ")}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
         </div>
         <div className="pw-geo-overlay pw-geo-maptools">
           <select aria-label="Basemap" value={basemap} onChange={(e) => set({ basemap: e.target.value as Basemap })}>

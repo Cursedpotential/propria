@@ -664,6 +664,7 @@ export function GeoMap({
       const days = [
         ...new Set([...visits.map((v) => v.start_et.slice(0, 10)), ...paths.map((p) => p.start_et.slice(0, 10))]),
       ].sort();
+      if (!days.length) return;
       const frames = days.map((day) => {
         const visitLayer = {
           id: `geo-day-v-${day}`,
@@ -693,7 +694,7 @@ export function GeoMap({
         interval: 900,
         position: "bottom-right",
       }) as unknown as import("maplibre-gl").IControl;
-      map.addControl(control);
+      map.addControl(control, "bottom-right");
       temporalRef.current = { control, layers: days.flatMap((day) => [`geo-day-v-${day}`, `geo-day-p-${day}`]) };
     })();
     return () => {
