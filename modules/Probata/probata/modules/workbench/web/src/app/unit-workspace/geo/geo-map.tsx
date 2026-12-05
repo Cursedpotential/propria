@@ -12,32 +12,70 @@ import { geoPlaceLabel } from "@/lib/geo-client";
  */
 import { useEffect, useRef, useState } from "react";
 import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
-import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection, ACTIVITY_COLOR, DUAL_COLOR, GENESEE_CENTER, GENESEE_ZOOM } from "./geo-colors";
+import {
+  ALIGNMENT_COLORS,
+  TYPE_COLORS,
+  type Basemap,
+  type GeoLayers,
+  type GeoSelection,
+  ACTIVITY_COLOR,
+  DUAL_COLOR,
+  GENESEE_CENTER,
+  GENESEE_ZOOM,
+} from "./geo-colors";
 
 type MapLib = typeof import("maplibre-gl");
 type MLMap = import("maplibre-gl").Map;
 
-
 /* Basemaps the owner can switch between. Carto's public tiles are the interim choice: the self-hosted Michigan PMTiles
  * basemap (plan G4, on first once sized) replaces them as the default; both stay selectable (modular, multiple). */
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
-const raster = (path: string) => ({ type: "raster" as const, tiles: [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: 19,
-  attribution: "Imagery and labels © Esri and its data providers" });
+const raster = (path: string) => ({
+  type: "raster" as const,
+  tiles: [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`],
+  tileSize: 256,
+  maxzoom: 19,
+  attribution: "Imagery and labels © Esri and its data providers",
+});
 /* Owner 2026-11-10 12:36: "road names and roof tops". OpenStreetMap and Esri streets name every road; Satellite is Esri
  * World Imagery (real rooftops) with Esri's road and place-name overlays on top. Carto Voyager drew grey blocks on the
  * owner's phone and was dropped, with plain satellite and topographic (owner 13:01). */
 const GLYPHS = "https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf";
 /** A one-layer raster style (the glyphs are for our own count labels drawn on top). */
-const one = (id: string, source: import("maplibre-gl").RasterSourceSpecification): import("maplibre-gl").StyleSpecification =>
-  ({ version: 8, glyphs: GLYPHS, sources: { [id]: source }, layers: [{ id, type: "raster", source: id }] });
+const one = (
+  id: string,
+  source: import("maplibre-gl").RasterSourceSpecification
+): import("maplibre-gl").StyleSpecification => ({
+  version: 8,
+  glyphs: GLYPHS,
+  sources: { [id]: source },
+  layers: [{ id, type: "raster", source: id }],
+});
 const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecification> = {
   "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-  satellite: { version: 8, glyphs: GLYPHS,
-    sources: { imagery: raster("World_Imagery"), roads: raster("Reference/World_Transportation"), names: raster("Reference/World_Boundaries_and_Places") },
-    layers: [{ id: "imagery", type: "raster", source: "imagery" }, { id: "roads", type: "raster", source: "roads" }, { id: "names", type: "raster", source: "names" }] },
+  satellite: {
+    version: 8,
+    glyphs: GLYPHS,
+    sources: {
+      imagery: raster("World_Imagery"),
+      roads: raster("Reference/World_Transportation"),
+      names: raster("Reference/World_Boundaries_and_Places"),
+    },
+    layers: [
+      { id: "imagery", type: "raster", source: "imagery" },
+      { id: "roads", type: "raster", source: "roads" },
+      { id: "names", type: "raster", source: "names" },
+    ],
+  },
   "esri-streets": one("streets", raster("World_Street_Map")),
-  osm: one("osm", { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" }),
+  osm: one("osm", {
+    type: "raster",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    tileSize: 256,
+    maxzoom: 19,
+    attribution: "© OpenStreetMap contributors",
+  }),
   // Owner 2026-11-12: OpenFreeMap (free, no key) and Stadia (his key, served by /api/geo/basemap-keys) as further choices,
   // the picker Reitti has. Stadia "detailed" is its OSM Bright style, the one with a house-number layer.
   "ofm-dark": "https://tiles.openfreemap.org/styles/dark",
@@ -57,7 +95,7 @@ const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
 function labelFont(map: MLMap): { "text-font"?: string[] } {
   for (const layer of map.getStyle().layers ?? []) {
     const font = layer.type === "symbol" && !layer.id.startsWith("geo-") ? layer.layout?.["text-font"] : undefined;
-    if (Array.isArray(font) && font.every(f => typeof f === "string")) return { "text-font": font as string[] };
+    if (Array.isArray(font) && font.every((f) => typeof f === "string")) return { "text-font": font as string[] };
   }
   return {};
 }
@@ -65,57 +103,148 @@ function labelFont(map: MLMap): { "text-font"?: string[] } {
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
 
 function visitFeatures(visits: GeoVisit[]) {
-  return fc(visits.map(v => ({ type: "Feature", geometry: { type: "Point", coordinates: [v.lng, v.lat] },
-    properties: { id: v.id, kind: "visit", type: v.type ?? "UNKNOWN", day: v.start_et.slice(0, 10), overnight: v.overnight,
-      label: geoPlaceLabel(v), start: v.start_et } })));
+  return fc(
+    visits.map((v) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [v.lng, v.lat] },
+      properties: {
+        id: v.id,
+        kind: "visit",
+        type: v.type ?? "UNKNOWN",
+        day: v.start_et.slice(0, 10),
+        overnight: v.overnight,
+        label: geoPlaceLabel(v),
+        start: v.start_et,
+      },
+    }))
+  );
 }
 function activityFeatures(activities: GeoActivity[]) {
-  return fc(activities.filter(a => a.start && a.end).map(a => ({ type: "Feature",
-    geometry: { type: "LineString", coordinates: [a.start as [number, number], a.end as [number, number]] },
-    properties: { id: a.id, kind: "activity", day: a.start_et.slice(0, 10), start: a.start_et, type: a.type ?? a.raw_type } })));
+  return fc(
+    activities
+      .filter((a) => a.start && a.end)
+      .map((a) => ({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [a.start as [number, number], a.end as [number, number]] },
+        properties: {
+          id: a.id,
+          kind: "activity",
+          day: a.start_et.slice(0, 10),
+          start: a.start_et,
+          type: a.type ?? a.raw_type,
+        },
+      }))
+  );
 }
 function pathFeatures(paths: GeoPath[]) {
-  return fc(paths.filter(p => p.points.length > 0).map(p => ({ type: "Feature",
-    geometry: p.points.length > 1 ? { type: "LineString", coordinates: p.points.map(q => [q[0], q[1]]) } : { type: "Point", coordinates: [p.points[0][0], p.points[0][1]] },
-    properties: { id: p.id, kind: "path", alignment: p.alignment ?? "unknown", day: p.start_et.slice(0, 10), start: p.start_et } })));
+  return fc(
+    paths
+      .filter((p) => p.points.length > 0)
+      .map((p) => ({
+        type: "Feature",
+        geometry:
+          p.points.length > 1
+            ? { type: "LineString", coordinates: p.points.map((q) => [q[0], q[1]]) }
+            : { type: "Point", coordinates: [p.points[0][0], p.points[0][1]] },
+        properties: {
+          id: p.id,
+          kind: "path",
+          alignment: p.alignment ?? "unknown",
+          day: p.start_et.slice(0, 10),
+          start: p.start_et,
+        },
+      }))
+  );
 }
 function pointFeatures(points: GeoPoint[]) {
-  return fc(points.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-    properties: { id: p.id, kind: "point", day: p.time_et.slice(0, 10), time: p.time_et, dd: !!p.flip || (p.twin_m !== null && p.twin_m !== undefined) } })));
+  return fc(
+    points.map((p) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+      properties: {
+        id: p.id,
+        kind: "point",
+        day: p.time_et.slice(0, 10),
+        time: p.time_et,
+        dd: !!p.flip || (p.twin_m !== null && p.twin_m !== undefined),
+      },
+    }))
+  );
 }
 function homeCoords(home: GeoHome): [number, number] | null {
   const loc = home.location as unknown;
   if (Array.isArray(loc)) return [Number(loc[0]), Number(loc[1])];
   if (loc && typeof loc === "object" && Array.isArray((loc as { coordinates?: unknown }).coordinates)) {
-    const c = (loc as { coordinates: [number, number] }).coordinates; return [Number(c[0]), Number(c[1])];
+    const c = (loc as { coordinates: [number, number] }).coordinates;
+    return [Number(c[0]), Number(c[1])];
   }
   return null;
 }
 function homeFeatures(homes: GeoHome[]) {
-  return fc(homes.flatMap(h => { const c = homeCoords(h); return c ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: c },
-    properties: { id: h.id, kind: "home", label: h.address, range: `${h.start_date} – ${h.end_date ?? "current"}` } }] : []; }));
+  return fc(
+    homes.flatMap((h) => {
+      const c = homeCoords(h);
+      return c
+        ? [
+            {
+              type: "Feature" as const,
+              geometry: { type: "Point" as const, coordinates: c },
+              properties: {
+                id: h.id,
+                kind: "home",
+                label: h.address,
+                range: `${h.start_date} – ${h.end_date ?? "current"}`,
+              },
+            },
+          ]
+        : [];
+    })
+  );
 }
 
 const matchColor = (property: string, colors: Record<string, string>, fallback: string) =>
-  ["match", ["get", property], ...Object.entries(colors).flat(), fallback] as unknown as import("maplibre-gl").ExpressionSpecification;
+  [
+    "match",
+    ["get", property],
+    ...Object.entries(colors).flat(),
+    fallback,
+  ] as unknown as import("maplibre-gl").ExpressionSpecification;
 
 /** Make the basemap's own street and place names readable (owner 2026-11-10 14:36: "so small and so faint that it's
  * literally impossible to read them"): every label layer of a vector basemap gets a larger size that grows with zoom, a
  * high-contrast colour and a halo. Raster basemaps carry their labels in the picture and are left alone. */
 function boostLabels(map: MLMap) {
   const layers = map.getStyle()?.layers ?? [];
-  const background = layers.find(l => l.type === "background");
-  const dark = !background || String((background.paint as { "background-color"?: unknown } | undefined)?.["background-color"] ?? "#000").toLowerCase() < "#8";
+  const background = layers.find((l) => l.type === "background");
+  const dark =
+    !background ||
+    String(
+      (background.paint as { "background-color"?: unknown } | undefined)?.["background-color"] ?? "#000"
+    ).toLowerCase() < "#8";
   for (const layer of layers) {
     if (layer.type !== "symbol" || layer.id.startsWith("geo-")) continue;
     const road = /road|street|highway|transport|bridge|tunnel|path/i.test(layer.id);
     try {
-      map.setLayoutProperty(layer.id, "text-size", ["interpolate", ["linear"], ["zoom"], 8, road ? 11 : 13, 13, road ? 13 : 15, 16, road ? 16 : 18, 19, road ? 20 : 22]);
+      map.setLayoutProperty(layer.id, "text-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        road ? 11 : 13,
+        13,
+        road ? 13 : 15,
+        16,
+        road ? 16 : 18,
+        19,
+        road ? 20 : 22,
+      ]);
       map.setPaintProperty(layer.id, "text-color", dark ? "#F4F6F8" : "#14181d");
       map.setPaintProperty(layer.id, "text-halo-color", dark ? "#0b0d10" : "#ffffff");
       map.setPaintProperty(layer.id, "text-halo-width", 1.6);
       map.setPaintProperty(layer.id, "text-opacity", 1);
-    } catch { /* a layer without text keeps its own style */ }
+    } catch {
+      /* a layer without text keeps its own style */
+    }
   }
 }
 
@@ -128,37 +257,147 @@ function addData(map: MLMap) {
   map.addSource("geo-visits", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 28, clusterMaxZoom: 18 });
   map.addSource("geo-visits-flat", { type: "geojson", data: fc([]) });
   map.addSource("geo-homes", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "geo-heat", type: "heatmap", source: "geo-points", layout: { visibility: "none" },
-    paint: { "heatmap-radius": 18, "heatmap-intensity": 0.8, "heatmap-opacity": 0.75 } });
-  map.addLayer({ id: "geo-path-lines", type: "line", source: "geo-paths", filter: ["==", ["geometry-type"], "LineString"],
-    paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 2.5, "line-opacity": 0.85 } });
+  map.addLayer({
+    id: "geo-heat",
+    type: "heatmap",
+    source: "geo-points",
+    layout: { visibility: "none" },
+    paint: { "heatmap-radius": 18, "heatmap-intensity": 0.8, "heatmap-opacity": 0.75 },
+  });
+  map.addLayer({
+    id: "geo-path-lines",
+    type: "line",
+    source: "geo-paths",
+    filter: ["==", ["geometry-type"], "LineString"],
+    paint: {
+      "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"),
+      "line-width": 2.5,
+      "line-opacity": 0.85,
+    },
+  });
   // An activity is drawn as a straight dashed line from its start to its end: Google gives only the two ends, not a route.
-  map.addLayer({ id: "geo-activity-lines", type: "line", source: "geo-activities", layout: { visibility: "none" },
-    paint: { "line-color": ACTIVITY_COLOR, "line-width": 2, "line-opacity": 0.8, "line-dasharray": [2, 2] } });
-  map.addLayer({ id: "geo-point-dots", type: "circle", source: "geo-points", layout: { visibility: "none" },
-    paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 } });
-  map.addLayer({ id: "geo-dd-dots", type: "circle", source: "geo-points", filter: ["==", ["get", "dd"], true], layout: { visibility: "none" },
-    paint: { "circle-radius": 4, "circle-color": DUAL_COLOR, "circle-stroke-color": "#111316", "circle-stroke-width": 1 } });
-  map.addLayer({ id: "geo-homes", type: "circle", source: "geo-homes",
-    paint: { "circle-radius": 11, "circle-color": "rgba(88,215,175,0.15)", "circle-stroke-color": "#58D7AF", "circle-stroke-width": 2.5 } });
-  map.addLayer({ id: "geo-visit-clusters", type: "circle", source: "geo-visits", filter: ["has", "point_count"],
-    paint: { "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 22], "circle-color": "rgba(90,168,247,0.35)", "circle-stroke-color": "#5AA8F7", "circle-stroke-width": 1.5 } });
-  map.addLayer({ id: "geo-visit-count", type: "symbol", source: "geo-visits", filter: ["has", "point_count"],
-    layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, ...labelFont(map) }, paint: { "text-color": "#F2F3F5" } });
+  map.addLayer({
+    id: "geo-activity-lines",
+    type: "line",
+    source: "geo-activities",
+    layout: { visibility: "none" },
+    paint: { "line-color": ACTIVITY_COLOR, "line-width": 2, "line-opacity": 0.8, "line-dasharray": [2, 2] },
+  });
+  map.addLayer({
+    id: "geo-point-dots",
+    type: "circle",
+    source: "geo-points",
+    layout: { visibility: "none" },
+    paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 },
+  });
+  map.addLayer({
+    id: "geo-dd-dots",
+    type: "circle",
+    source: "geo-points",
+    filter: ["==", ["get", "dd"], true],
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": 4,
+      "circle-color": DUAL_COLOR,
+      "circle-stroke-color": "#111316",
+      "circle-stroke-width": 1,
+    },
+  });
+  map.addLayer({
+    id: "geo-homes",
+    type: "circle",
+    source: "geo-homes",
+    paint: {
+      "circle-radius": 11,
+      "circle-color": "rgba(88,215,175,0.15)",
+      "circle-stroke-color": "#58D7AF",
+      "circle-stroke-width": 2.5,
+    },
+  });
+  map.addLayer({
+    id: "geo-visit-clusters",
+    type: "circle",
+    source: "geo-visits",
+    filter: ["has", "point_count"],
+    paint: {
+      "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 22],
+      "circle-color": "rgba(90,168,247,0.35)",
+      "circle-stroke-color": "#5AA8F7",
+      "circle-stroke-width": 1.5,
+    },
+  });
+  map.addLayer({
+    id: "geo-visit-count",
+    type: "symbol",
+    source: "geo-visits",
+    filter: ["has", "point_count"],
+    layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, ...labelFont(map) },
+    paint: { "text-color": "#F2F3F5" },
+  });
   // Spiderfy works only on a symbol layer with a clustered source: this one carries the cluster counts and is what
   // spiderfy fans out; its leaves draw as dots coloured like the visit layer.
-  map.addLayer({ id: "geo-visit-spider", type: "symbol", source: "geo-visits",
-    layout: { "text-field": ["case", ["has", "point_count"], "", "●"], "text-size": 18, "text-allow-overlap": true, "text-ignore-placement": true, ...labelFont(map) },
-    paint: { "text-color": matchColor("type", TYPE_COLORS, "#5AA8F7"), "text-opacity": ["case", ["has", "point_count"], 0, 1] } });
-  map.addLayer({ id: "geo-visit-dots", type: "circle", source: "geo-visits", filter: ["!", ["has", "point_count"]],
-    paint: { "circle-radius": 6, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
-      "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", "#111316"], "circle-stroke-width": ["case", ["get", "overnight"], 2, 1] } });
+  map.addLayer({
+    id: "geo-visit-spider",
+    type: "symbol",
+    source: "geo-visits",
+    layout: {
+      "text-field": ["case", ["has", "point_count"], "", "●"],
+      "text-size": 18,
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
+      ...labelFont(map),
+    },
+    paint: {
+      "text-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
+      "text-opacity": ["case", ["has", "point_count"], 0, 1],
+    },
+  });
+  map.addLayer({
+    id: "geo-visit-dots",
+    type: "circle",
+    source: "geo-visits",
+    filter: ["!", ["has", "point_count"]],
+    paint: {
+      "circle-radius": 6,
+      "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
+      "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", "#111316"],
+      "circle-stroke-width": ["case", ["get", "overnight"], 2, 1],
+    },
+  });
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
-export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false, stadiaKey = null, scopeKey = "default" }: {
-  visits: GeoVisit[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
-  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean; dual?: boolean; stadiaKey?: string | null;
+export function GeoMap({
+  visits,
+  activities,
+  paths,
+  points,
+  homes,
+  locations,
+  layers,
+  basemap,
+  selected,
+  focus,
+  onSelect,
+  playback,
+  dual = false,
+  stadiaKey = null,
+  scopeKey = "default",
+}: {
+  visits: GeoVisit[];
+  activities: GeoActivity[];
+  paths: GeoPath[];
+  points: GeoPoint[];
+  homes: GeoHome[];
+  locations: GeoLocationStat[];
+  layers: GeoLayers;
+  basemap: Basemap;
+  selected: GeoSelection;
+  focus: [number, number] | null;
+  onSelect: (selection: GeoSelection) => void;
+  playback: boolean;
+  dual?: boolean;
+  stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
   scopeKey?: string;
 }) {
@@ -177,7 +416,10 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   const onSelectRef = useRef(onSelect);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
-  useEffect(() => { onSelectRef.current = onSelect; locationsRef.current = locations; });
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+    locationsRef.current = locations;
+  });
 
   // Create the map once; plugins load with it.
   useEffect(() => {
@@ -191,51 +433,120 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
         await import("maplibre-theme/modern.css");
         if (cancelled || !container.current) return;
         libRef.current = lib;
-        const map = new lib.Map({ container: element, style: styleOf(basemap, stadiaKey), center: GENESEE_CENTER, zoom: GENESEE_ZOOM, attributionControl: { compact: true } });
+        const map = new lib.Map({
+          container: element,
+          style: styleOf(basemap, stadiaKey),
+          center: GENESEE_CENTER,
+          zoom: GENESEE_ZOOM,
+          attributionControl: { compact: true },
+        });
         mapRef.current = map;
         map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
         map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
         const [{ default: MaplibreGeocoder }, exportMod, { default: Spiderfy }] = await Promise.all([
-          import("@maplibre/maplibre-gl-geocoder"), import("@watergis/maplibre-gl-export"), import("@nazka/map-gl-js-spiderfy"),
-          import("@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css"), import("@watergis/maplibre-gl-export/dist/maplibre-gl-export.css"),
+          import("@maplibre/maplibre-gl-geocoder"),
+          import("@watergis/maplibre-gl-export"),
+          import("@nazka/map-gl-js-spiderfy"),
+          import("@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css"),
+          import("@watergis/maplibre-gl-export/dist/maplibre-gl-export.css"),
         ]);
         // Address search over this export's visited locations first (plan G7); outside geocoders are added as modules later.
-        const geocoder = new MaplibreGeocoder({
-          forwardGeocode: async (config: { query?: string | number[] }) => {
-            const q = String(config.query ?? "").toLowerCase();
-            const features = locationsRef.current.filter(l => [l.google_place_name, l.address, l.place_name, l.google_address].some(t => t?.toLowerCase().includes(q)))
-              .slice(0, 10).filter(l => l.lng !== null && l.lng !== undefined && l.lat !== null && l.lat !== undefined).map(l => ({
-                type: "Feature", geometry: { type: "Point", coordinates: [l.lng!, l.lat!] }, center: [l.lng!, l.lat!],
-                place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "), properties: { id: l.id }, text: l.google_place_name || l.address || "",
-                place_type: ["poi"],
-              }));
-            return { type: "FeatureCollection", features } as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults;
+        const geocoder = new MaplibreGeocoder(
+          {
+            forwardGeocode: async (config: { query?: string | number[] }) => {
+              const q = String(config.query ?? "").toLowerCase();
+              const features = locationsRef.current
+                .filter((l) =>
+                  [l.google_place_name, l.address, l.place_name, l.google_address].some((t) =>
+                    t?.toLowerCase().includes(q)
+                  )
+                )
+                .slice(0, 10)
+                .filter((l) => l.lng !== null && l.lng !== undefined && l.lat !== null && l.lat !== undefined)
+                .map((l) => ({
+                  type: "Feature",
+                  geometry: { type: "Point", coordinates: [l.lng!, l.lat!] },
+                  center: [l.lng!, l.lat!],
+                  place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "),
+                  properties: { id: l.id },
+                  text: l.google_place_name || l.address || "",
+                  place_type: ["poi"],
+                }));
+              return {
+                type: "FeatureCollection",
+                features,
+              } as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults;
+            },
+            reverseGeocode: async () =>
+              ({
+                type: "FeatureCollection",
+                features: [],
+              }) as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults,
           },
-          reverseGeocode: async () => ({ type: "FeatureCollection", features: [] }) as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults,
-        }, { maplibregl: lib, placeholder: "Search visited places", showResultsWhileTyping: true, marker: false, flyTo: { zoom: 17 } });
+          {
+            maplibregl: lib,
+            placeholder: "Search visited places",
+            showResultsWhileTyping: true,
+            marker: false,
+            flyTo: { zoom: 17 },
+          }
+        );
         map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
-        map.addControl(new exportMod.MaplibreExportControl({ PageSize: exportMod.Size.LETTER, PageOrientation: exportMod.PageOrientation.Landscape,
-          Format: exportMod.Format.PNG, DPI: exportMod.DPI[300] }) as unknown as import("maplibre-gl").IControl, "top-right");
+        map.addControl(
+          new exportMod.MaplibreExportControl({
+            PageSize: exportMod.Size.LETTER,
+            PageOrientation: exportMod.PageOrientation.Landscape,
+            Format: exportMod.Format.PNG,
+            DPI: exportMod.DPI[300],
+          }) as unknown as import("maplibre-gl").IControl,
+          "top-right"
+        );
         map.on("load", () => {
           if (cancelled) return;
           addData(map);
-          const spiderfy = new Spiderfy(map, { onLeafClick: (feature: GeoJSON.Feature) => onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }), forceSpiderifyMinZoom: 12 });
+          const spiderfy = new Spiderfy(map, {
+            onLeafClick: (feature: GeoJSON.Feature) =>
+              onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }),
+            forceSpiderifyMinZoom: 12,
+          });
           spiderfy.applyTo("geo-visit-spider");
-          for (const layer of ["geo-visit-dots", "geo-activity-lines", "geo-path-lines", "geo-point-dots", "geo-dd-dots", "geo-homes"]) {
-            map.on("click", layer, event => { const f = event.features?.[0]; if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) }); });
-            map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
-            map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+          for (const layer of [
+            "geo-visit-dots",
+            "geo-activity-lines",
+            "geo-path-lines",
+            "geo-point-dots",
+            "geo-dd-dots",
+            "geo-homes",
+          ]) {
+            map.on("click", layer, (event) => {
+              const f = event.features?.[0];
+              if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
+            });
+            map.on("mouseenter", layer, () => {
+              map.getCanvas().style.cursor = "pointer";
+            });
+            map.on("mouseleave", layer, () => {
+              map.getCanvas().style.cursor = "";
+            });
           }
           setState("ready");
-          setStyleTick(t => t + 1);
+          setStyleTick((t) => t + 1);
         });
       } catch (error) {
-        if (!cancelled) { setState("error"); setMessage(error instanceof Error ? error.message : String(error)); }
+        if (!cancelled) {
+          setState("error");
+          setMessage(error instanceof Error ? error.message : String(error));
+        }
       }
     })();
     const observer = new ResizeObserver(() => mapRef.current?.resize());
     observer.observe(element);
-    return () => { cancelled = true; observer.disconnect(); mapRef.current?.remove(); mapRef.current = null; };
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
     // The map is created once; basemap changes go through setStyle below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -244,8 +555,14 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   useEffect(() => {
     const map = mapRef.current;
     // A Stadia style is applied again when its key arrives after the map was made.
-    if (!map || state !== "ready" || (appliedBasemap.current === basemap && (appliedKey.current === stadiaKey || !basemap.startsWith("stadia-")))) return;
-    appliedBasemap.current = basemap; appliedKey.current = stadiaKey;
+    if (
+      !map ||
+      state !== "ready" ||
+      (appliedBasemap.current === basemap && (appliedKey.current === stadiaKey || !basemap.startsWith("stadia-")))
+    )
+      return;
+    appliedBasemap.current = basemap;
+    appliedKey.current = stadiaKey;
     // The data layers go back once the replaced style is in. style.load is the signal; idle and a short timer are
     // fallbacks, because a listener cleanup or a missed event left the map with a new basemap and no data (2026-11-10).
     let restored = false;
@@ -253,13 +570,18 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
       if (restored || mapRef.current !== map) return;
       try {
         if (!map.getSource("geo-visits")) addData(map);
-      } catch (error) { map.getContainer().dataset.geoLayers = `waiting: ${error instanceof Error ? error.message : String(error)}`; return; }
+      } catch (error) {
+        map.getContainer().dataset.geoLayers = `waiting: ${error instanceof Error ? error.message : String(error)}`;
+        return;
+      }
       restored = true;
-      map.off("style.load", restore); map.off("idle", restore);
+      map.off("style.load", restore);
+      map.off("idle", restore);
       map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
-      setStyleTick(t => t + 1);
+      setStyleTick((t) => t + 1);
     };
-    map.on("style.load", restore); map.on("idle", restore);
+    map.on("style.load", restore);
+    map.on("idle", restore);
     for (const ms of [800, 2000, 5000]) window.setTimeout(restore, ms);
     // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
     map.setStyle(styleOf(basemap, stadiaKey), { diff: false });
@@ -269,19 +591,27 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   useEffect(() => {
     const map = mapRef.current;
     if (!map || state !== "ready" || !map.getSource("geo-visits")) return;
-    const set = (id: string, data: GeoJSON.FeatureCollection) => (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
-    set("geo-visits", visitFeatures(visits)); set("geo-visits-flat", visitFeatures(visits));
-    set("geo-activities", activityFeatures(activities)); set("geo-paths", pathFeatures(paths)); set("geo-points", pointFeatures(points)); set("geo-homes", homeFeatures(homes));
+    const set = (id: string, data: GeoJSON.FeatureCollection) =>
+      (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
+    set("geo-visits", visitFeatures(visits));
+    set("geo-visits-flat", visitFeatures(visits));
+    set("geo-activities", activityFeatures(activities));
+    set("geo-paths", pathFeatures(paths));
+    set("geo-points", pointFeatures(points));
+    set("geo-homes", homeFeatures(homes));
   }, [visits, activities, paths, points, homes, state, styleTick]);
 
   /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
   const fitResults = () => {
-    const map = mapRef.current, lib = libRef.current;
+    const map = mapRef.current,
+      lib = libRef.current;
     if (!map || !lib || state !== "ready") return false;
-    const all: Array<[number, number]> = [...visits.map(v => [v.lng, v.lat] as [number, number]),
-      ...points.map(p => [p.lng, p.lat] as [number, number]), ...paths.flatMap(p => p.points.map(c => [c[0], c[1]] as [number, number])),
-      ...activities.flatMap(a => [a.start, a.end].filter((c): c is [number, number] => !!c))]
-      .filter(c => c.every(Number.isFinite) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90);
+    const all: Array<[number, number]> = [
+      ...visits.map((v) => [v.lng, v.lat] as [number, number]),
+      ...points.map((p) => [p.lng, p.lat] as [number, number]),
+      ...paths.flatMap((p) => p.points.map((c) => [c[0], c[1]] as [number, number])),
+      ...activities.flatMap((a) => [a.start, a.end].filter((c): c is [number, number] => !!c)),
+    ].filter((c) => c.every(Number.isFinite) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90);
     if (!all.length) return false;
     const bounds = new lib.LngLatBounds(all[0], all[0]);
     for (const c of all) bounds.extend(c);
@@ -299,7 +629,8 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   useEffect(() => {
     const map = mapRef.current;
     if (!map || state !== "ready" || !map.getLayer("geo-visit-dots")) return;
-    const show = (ids: string[], on: boolean) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
+    const show = (ids: string[], on: boolean) =>
+      ids.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
     show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
     show(["geo-path-lines"], layers.paths && !playback);
     show(["geo-activity-lines"], layers.activities && !playback);
@@ -316,7 +647,11 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     const clear = () => {
       const current = temporalRef.current;
       if (!current) return;
-      try { map.removeControl(current.control); } catch { /* already removed with the style */ }
+      try {
+        map.removeControl(current.control);
+      } catch {
+        /* already removed with the style */
+      }
       for (const id of current.layers) if (map.getLayer(id)) map.removeLayer(id);
       temporalRef.current = null;
     };
@@ -326,27 +661,52 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     (async () => {
       const { default: TemporalControl } = await import("maplibre-gl-temporal-control");
       if (cancelled) return;
-      const days = [...new Set([...visits.map(v => v.start_et.slice(0, 10)), ...paths.map(p => p.start_et.slice(0, 10))])].sort();
-      const frames = days.map(day => {
-        const visitLayer = { id: `geo-day-v-${day}`, type: "circle", source: "geo-visits-flat", filter: ["==", ["get", "day"], day],
-          paint: { "circle-radius": 7, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"), "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 } };
-        const pathLayer = { id: `geo-day-p-${day}`, type: "line", source: "geo-paths", filter: ["all", ["==", ["get", "day"], day], ["==", ["geometry-type"], "LineString"]],
-          paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 3 } };
+      const days = [
+        ...new Set([...visits.map((v) => v.start_et.slice(0, 10)), ...paths.map((p) => p.start_et.slice(0, 10))]),
+      ].sort();
+      if (!days.length) return;
+      const frames = days.map((day) => {
+        const visitLayer = {
+          id: `geo-day-v-${day}`,
+          type: "circle",
+          source: "geo-visits-flat",
+          filter: ["==", ["get", "day"], day],
+          paint: {
+            "circle-radius": 7,
+            "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
+            "circle-stroke-color": "#FFFFFF",
+            "circle-stroke-width": 1.5,
+          },
+        };
+        const pathLayer = {
+          id: `geo-day-p-${day}`,
+          type: "line",
+          source: "geo-paths",
+          filter: ["all", ["==", ["get", "day"], day], ["==", ["geometry-type"], "LineString"]],
+          paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 3 },
+        };
         map.addLayer(pathLayer as import("maplibre-gl").LayerSpecification);
         map.addLayer(visitLayer as import("maplibre-gl").LayerSpecification);
         // The control takes the same layer objects that were added (README: "layer-objects corresponding to the layers added").
         return { title: `${day} (Eastern)`, layers: [pathLayer, visitLayer] };
       });
-      const control = new TemporalControl(frames, { interval: 900, position: "bottom-right" }) as unknown as import("maplibre-gl").IControl;
-      map.addControl(control);
-      temporalRef.current = { control, layers: days.flatMap(day => [`geo-day-v-${day}`, `geo-day-p-${day}`]) };
+      const control = new TemporalControl(frames, {
+        interval: 900,
+        position: "bottom-right",
+      }) as unknown as import("maplibre-gl").IControl;
+      map.addControl(control, "bottom-right");
+      temporalRef.current = { control, layers: days.flatMap((day) => [`geo-day-v-${day}`, `geo-day-p-${day}`]) };
     })();
-    return () => { cancelled = true; clear(); };
+    return () => {
+      cancelled = true;
+      clear();
+    };
   }, [playback, visits, paths, state, styleTick]);
 
   // A new focus request or a newly selected record moves the camera once; data refreshes do not replay it.
   useEffect(() => {
-    const map = mapRef.current, lib = libRef.current;
+    const map = mapRef.current,
+      lib = libRef.current;
     if (!map || !lib || state !== "ready") return;
     if (focus && focusedRequest.current !== focus) {
       focusedRequest.current = focus;
@@ -354,22 +714,33 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
       map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 16), duration: 700 });
       return;
     }
-    if (!selected) { focusedSelection.current = null; return; }
+    if (!selected) {
+      focusedSelection.current = null;
+      return;
+    }
     const key = `${scopeKey}:${selected.kind}:${selected.id}`;
     if (focusedSelection.current === key) return;
-    const coord = selected.kind === "visit" ? visits.find(v => v.id === selected.id)
-      : selected.kind === "point" ? points.find(p => p.id === selected.id) : null;
+    const coord =
+      selected.kind === "visit"
+        ? visits.find((v) => v.id === selected.id)
+        : selected.kind === "point"
+          ? points.find((p) => p.id === selected.id)
+          : null;
     if (coord) {
       map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
       focusedSelection.current = key;
       return;
     }
-    const path = selected.kind === "path" ? paths.find(p => p.id === selected.id) : null;
-    const activity = selected.kind === "activity" ? activities.find(a => a.id === selected.id) : null;
-    const home = selected.kind === "home" ? homes.find(h => h.id === selected.id) : null;
-    const coordinates = path ? path.points.map(c => [c[0], c[1]] as [number, number])
-      : activity ? [activity.start, activity.end].filter((c): c is [number, number] => !!c)
-      : home ? [homeCoords(home)].filter((c): c is [number, number] => !!c) : [];
+    const path = selected.kind === "path" ? paths.find((p) => p.id === selected.id) : null;
+    const activity = selected.kind === "activity" ? activities.find((a) => a.id === selected.id) : null;
+    const home = selected.kind === "home" ? homes.find((h) => h.id === selected.id) : null;
+    const coordinates = path
+      ? path.points.map((c) => [c[0], c[1]] as [number, number])
+      : activity
+        ? [activity.start, activity.end].filter((c): c is [number, number] => !!c)
+        : home
+          ? [homeCoords(home)].filter((c): c is [number, number] => !!c)
+          : [];
     if (!coordinates.length) return; // A pending selected record may become available on a later read.
     const bounds = new lib.LngLatBounds(coordinates[0], coordinates[0]);
     for (const c of coordinates) bounds.extend(c);
@@ -377,10 +748,34 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     focusedSelection.current = key;
   }, [selected, focus, visits, points, paths, activities, homes, scopeKey, state]);
 
-  return <div className="pw-geo-map">
-    <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}><button type="button" className="pw-geo-btn" disabled={state !== "ready" || !(visits.length || paths.some(p => p.points.length) || points.length || activities.some(a => a.start || a.end))}
-      onClick={() => { fitResults(); }}>Fit results</button></div>
-    <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
-    {state !== "ready" && <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>{state === "loading" ? "Loading map…" : `Map failed: ${message}`}</p>}
-  </div>;
+  return (
+    <div className="pw-geo-map">
+      <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}>
+        <button
+          type="button"
+          className="pw-geo-btn"
+          disabled={
+            state !== "ready" ||
+            !(
+              visits.length ||
+              paths.some((p) => p.points.length) ||
+              points.length ||
+              activities.some((a) => a.start || a.end)
+            )
+          }
+          onClick={() => {
+            fitResults();
+          }}
+        >
+          Fit results
+        </button>
+      </div>
+      <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
+      {state !== "ready" && (
+        <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>
+          {state === "loading" ? "Loading map…" : `Map failed: ${message}`}
+        </p>
+      )}
+    </div>
+  );
 }
