@@ -110,8 +110,8 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | GET | `/v1/packages/{package_id}/tree` | R | P | `?path=&cursor=` → `{items:[{path, name, is_folder, size, mime_type}]}` |
 | GET | `/v1/files/{cell_id}/content` | R | P | `?path=` plus `Range` → the bytes, streamed from the Cell bucket |
 | POST | `/v1/packages/{package_id}/process` | D+A | P | `{}` → 202 `{operation_id, decision_id}`. This is the explicit Process, never automatic. |
-| GET | `/v1/ai-chats/{package_id}/conversations` | R | P | `?cursor=` → `{items:[{conversation_id, title, turns, first_at, last_at}]}` |
-| GET | `/v1/ai-chats/{package_id}/conversations/{conversation_id}/turns` | R | P | `?cursor=` → `{items:[{turn, role, text, at, native_id}]}`. Turns count from 0, and native ids are kept. |
+| GET | `/v1/ai-chats/{package_id}/conversations` | R | L | `?cursor=&limit=` → `{source, items:[Conversation], next_cursor}`. Source includes the placed export's occurrence and version. |
+| GET | `/v1/ai-chats/{package_id}/conversations/{conversation_id}/turns` | R | L | `?cursor=&limit=` → `{source, conversation, items:[{turn, role, text, at, native_id}], next_cursor}`. Turns count from 0, and native ids are kept. |
 
 - **Replaces** `/api/studio/api/packages/{id}/tree|preview`, `/api/proffer/decoded/*` and `/api/context-reader/*`.
 - **Interim live read:** `/v1/studio/documents/packages/{id}/turns`.
