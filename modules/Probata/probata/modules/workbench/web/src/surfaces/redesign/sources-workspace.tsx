@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { CellCreateRequest, CellPackageRequest } from "@/lib/platform-workbench-api";
+import { useCopy } from "@/platform-ui/donors/origin-ui/use-copy";
 import { countLabel } from "./preview-format";
 import { Details, Failure, PreviewPage, focus, pane, secondary } from "./preview-ui";
 
@@ -158,6 +159,70 @@ function SourceBranch({
 }
 
 const selectClass = `mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`;
+
+function DestinationPath({ path, displayPath = path, label }: { path: string; displayPath?: string; label: string }) {
+  const { copy, copied, error } = useCopy();
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <code className="min-w-0 break-all py-1 text-sm">{displayPath}</code>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Copy full path for ${label}`}
+          onClick={() => void copy(path)}
+        >
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+      <span role="status" className="sr-only">
+        {copied ? `Copied full path for ${label}` : ""}
+      </span>
+      {error && (
+        <div role="alert" className={secondary}>
+          <p>{error}</p>
+          <code className="select-all break-all">{path}</code>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PackageDestinationPaths({ plan }: { plan: PackageDestinationPreview }) {
+  const prefix = plan.packagePath.endsWith("/") ? plan.packagePath : plan.packagePath + "/";
+  const withinPackage = (path: string) => (path.startsWith(prefix) ? path.slice(prefix.length) : path);
+
+  return (
+    <div className="mt-2 min-w-0">
+      <DestinationPath key={plan.packagePath} path={plan.packagePath} label="Package folder" />
+      <ul className="ml-1 space-y-1 border-l pl-3 sm:ml-3 sm:pl-4">
+        {plan.members.map((member) => (
+          <li key={member.path} className="flex items-start gap-2">
+            <File aria-hidden="true" className="mt-2 size-4 shrink-0 text-pw-text-secondary" />
+            <div className="min-w-0 grow">
+              <DestinationPath
+                path={member.path}
+                displayPath={withinPackage(member.path)}
+                label={withinPackage(member.path)}
+              />
+            </div>
+          </li>
+        ))}
+        <li key={plan.metadataPath} className="flex items-start gap-2">
+          <Folder aria-hidden="true" className="mt-2 size-4 shrink-0 text-pw-text-secondary" />
+          <div className="min-w-0 grow">
+            <DestinationPath
+              path={plan.metadataPath}
+              displayPath={withinPackage(plan.metadataPath)}
+              label="Package metadata"
+            />
+          </div>
+        </li>
+      </ul>
+    </div>
+  );
+}
 
 export function SourcesWorkspace({
   data,
@@ -334,117 +399,86 @@ export function SourcesWorkspace({
   return (
     <PreviewPage title="Sources" example={example} connected={Boolean(onCreateCell || onApplyPackage)}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
-        <section className={`${pane} p-4`} aria-label="Source picker">
-          <h2 className="font-semibold">Browse files and folders</h2>
-          <div className="my-3 grid grid-cols-2 gap-2">
-            <label className={secondary}>
-              Type
-              <select
-                className={selectClass}
-                value={type}
-                onChange={(event) => setType(event.target.value)}
-                disabled={!data}
-              >
-                <option value="">All types</option>
-                {Array.from(new Set(files.map((file) => file.type)))
-                  .sort()
-                  .map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-              </select>
-            </label>
-            <label className={secondary}>
-              Location
-              <select
-                className={selectClass}
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                disabled={!data}
-              >
-                <option value="">All locations</option>
-                {Array.from(new Set(files.map((file) => file.location)))
-                  .sort()
-                  .map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-              </select>
-            </label>
-          </div>
-          <p role="status" className={`mb-2 ${secondary}`}>
-            {countLabel(picked.size, "manual pick")}
-          </p>
-          {!!picked.size && (
-            <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setPicked(new Set())}>
-              Clear manual picks
-            </Button>
-          )}
-          <ul className="space-y-1">
-            {tree.map((node) => (
-              <SourceBranch
-                key={node.path}
-                node={node}
-                current={current?.path}
-                picked={picked}
-                onOpen={setCurrent}
-                onPick={pick}
-              />
-            ))}
-          </ul>
-          {!tree.length && (
-            <p className={secondary}>{data ? "No files match these filters." : "Source locations unavailable."}</p>
-          )}
-          <h3 className="mb-2 mt-4 border-t pt-3 text-sm font-semibold">Candidate Packages</h3>
-          <ul className="space-y-1">
-            {data?.candidates.map((item) => (
-              <li key={item.boundary}>
-                <Button
-                  type="button"
-                  variant={item === candidate ? "secondary" : "outline"}
-                  size="sm"
-                  aria-pressed={item === candidate}
-                  onClick={() => {
-                    setCandidate(item === candidate ? undefined : item);
-                    setBoundary(item === candidate ? "" : item.boundary);
-                  }}
-                >
-                  {item.name}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {!data?.candidates.length && <p className={secondary}>No candidates available.</p>}
-        </section>
-
         <div className="grid min-w-0 items-start gap-4">
-          <section className={`${pane} p-4`} aria-label="Source preview">
-            <h2 className="font-semibold">Source preview</h2>
-            {!current && <p className={`mt-2 ${secondary}`}>Open a file or folder to inspect it.</p>}
-            {current && <p className="mt-2 break-all font-medium">{current.name}</p>}
-            {current?.file && (
-              <>
-                <p className={`mt-1 ${secondary}`}>
-                  {current.file.type} · Version {current.file.version}
-                </p>
-                {current.file.text ? (
-                  <pre className="mt-3 whitespace-pre-wrap break-words rounded-pw-inset bg-pw-surface-raised p-3 text-sm">
-                    {current.file.text}
-                  </pre>
-                ) : (
-                  <p className={`mt-3 ${secondary}`}>Preview bytes unavailable.</p>
-                )}
-                <Details
-                  value={{
-                    path: current.file.path,
-                    source_id: current.file.sourceId,
-                    occurrence: current.file.occurrence,
-                    version: current.file.version,
-                  }}
+          <section className={`${pane} p-4`} aria-label="Source picker">
+            <h2 className="font-semibold">Browse files and folders</h2>
+            <div className="my-3 grid grid-cols-2 gap-2">
+              <label className={secondary}>
+                Type
+                <select
+                  className={selectClass}
+                  value={type}
+                  onChange={(event) => setType(event.target.value)}
+                  disabled={!data}
+                >
+                  <option value="">All types</option>
+                  {Array.from(new Set(files.map((file) => file.type)))
+                    .sort()
+                    .map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                </select>
+              </label>
+              <label className={secondary}>
+                Location
+                <select
+                  className={selectClass}
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                  disabled={!data}
+                >
+                  <option value="">All locations</option>
+                  {Array.from(new Set(files.map((file) => file.location)))
+                    .sort()
+                    .map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <p role="status" className={`mb-2 ${secondary}`}>
+              {countLabel(picked.size, "manual pick")}
+            </p>
+            {!!picked.size && (
+              <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setPicked(new Set())}>
+                Clear manual picks
+              </Button>
+            )}
+            <ul className="space-y-1">
+              {tree.map((node) => (
+                <SourceBranch
+                  key={node.path}
+                  node={node}
+                  current={current?.path}
+                  picked={picked}
+                  onOpen={setCurrent}
+                  onPick={pick}
                 />
-              </>
+              ))}
+            </ul>
+            {!tree.length && (
+              <p className={secondary}>{data ? "No files match these filters." : "Source locations unavailable."}</p>
             )}
-            {current && !current.file && (
-              <div className="mt-2">{memberList(files.filter((file) => inside(sourceKey(file), current.path)))}</div>
-            )}
+            <h3 className="mb-2 mt-4 border-t pt-3 text-sm font-semibold">Candidate Packages</h3>
+            <ul className="space-y-1">
+              {data?.candidates.map((item) => (
+                <li key={item.boundary}>
+                  <Button
+                    type="button"
+                    variant={item === candidate ? "secondary" : "outline"}
+                    size="sm"
+                    aria-pressed={item === candidate}
+                    onClick={() => {
+                      setCandidate(item === candidate ? undefined : item);
+                      setBoundary(item === candidate ? "" : item.boundary);
+                    }}
+                  >
+                    {item.name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {!data?.candidates.length && <p className={secondary}>No candidates available.</p>}
           </section>
 
           <section className={`${pane} p-4`} aria-label="Package membership">
@@ -497,6 +531,39 @@ export function SourcesWorkspace({
             )}
             <h3 className="mb-1 mt-3 text-sm font-medium">{countLabel(members.length, "file")} in proposed Package</h3>
             {memberList(members)}
+          </section>
+        </div>
+
+        <div className="grid min-w-0 items-start gap-4">
+          <section className={`${pane} p-4 lg:min-h-72`} aria-label="Source preview">
+            <h2 className="font-semibold">Source preview</h2>
+            {!current && <p className={`mt-2 ${secondary}`}>Open a file or folder to inspect it.</p>}
+            {current && <p className="mt-2 break-all font-medium">{current.name}</p>}
+            {current?.file && (
+              <>
+                <p className={`mt-1 ${secondary}`}>
+                  {current.file.type} · Version {current.file.version}
+                </p>
+                {current.file.text ? (
+                  <pre className="mt-3 max-h-[30rem] overflow-auto whitespace-pre-wrap break-words rounded-pw-inset bg-pw-surface-raised p-3 text-sm">
+                    {current.file.text}
+                  </pre>
+                ) : (
+                  <p className={`mt-3 ${secondary}`}>Preview bytes unavailable.</p>
+                )}
+                <Details
+                  value={{
+                    path: current.file.path,
+                    source_id: current.file.sourceId,
+                    occurrence: current.file.occurrence,
+                    version: current.file.version,
+                  }}
+                />
+              </>
+            )}
+            {current && !current.file && (
+              <div className="mt-2">{memberList(files.filter((file) => inside(sourceKey(file), current.path)))}</div>
+            )}
           </section>
 
           <section className={`${pane} p-4`} aria-label="Cell and placement">
@@ -590,32 +657,7 @@ export function SourcesWorkspace({
               >
                 <h3 className="font-semibold">Destination paths</h3>
                 {destinationPreview ? (
-                  <dl className="mt-2 grid gap-2 text-sm">
-                    <div>
-                      <dt className={secondary}>Package folder</dt>
-                      <dd className="break-all">
-                        <code>{destinationPreview.packagePath}</code>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className={secondary}>Files</dt>
-                      <dd>
-                        <ul className="space-y-1">
-                          {destinationPreview.members.map((file) => (
-                            <li className="break-all" key={file.occurrence}>
-                              <code>{file.path}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className={secondary}>Package metadata</dt>
-                      <dd className="break-all">
-                        <code>{destinationPreview.metadataPath}</code>
-                      </dd>
-                    </div>
-                  </dl>
+                  <PackageDestinationPaths plan={destinationPreview} />
                 ) : (
                   <p className={`mt-2 ${secondary}`}>An exact destination plan is unavailable for this selection.</p>
                 )}
