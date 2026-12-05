@@ -876,6 +876,50 @@ paths:
           $ref: '#/components/responses/E502'
         '503':
           $ref: '#/components/responses/E503'
+  /v1/sms/sources/{source_id}/process:
+    post:
+      operationId: processSmsSource
+      tags:
+      - sms
+      summary: Build the thread index for one pinned backup
+      x-status: planned
+      x-kind: action
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        description: Supply the source device's lines when known. An omitted body reuses the exact backup version's saved lines, if present.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [own_lines]
+              properties:
+                own_lines:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: The thread index was saved for this backup version.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source_id: {type: string}
+                  cell_id: {type: string}
+                  package: {type: string}
+                  thread_index: {type: string}
+                  threads: {type: integer}
+                  source_b2_version_id: {type: string}
+        '409':
+          $ref: '#/components/responses/E409'
+        '502':
+          $ref: '#/components/responses/E502'
   /v1/sms/runs:
     post:
       operationId: startSmsRun

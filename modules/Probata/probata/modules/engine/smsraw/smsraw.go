@@ -17,6 +17,7 @@ package smsraw
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -28,13 +29,14 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
+	"github.com/lowcarbdev/sbv/pkg/smsaddress"
 )
 
 var backupName = regexp.MustCompile(`(^|/)sms-[0-9]+\.xml$`)
@@ -52,8 +54,7 @@ type S3 interface {
 
 // Config is everything the service needs; the only secret is the Surreal login.
 type Config struct {
-	Bucket    string   // B2 bucket (SOURCE_BUCKET); the source backups are read from it
-	Own       []string // the phone's own lines, used only to compute thread keys
+	Bucket    string // B2 bucket (SOURCE_BUCKET); the source backups are read from it
 	Surreal   rawcopy.Target
 	CacheRoot string // folder of the SMS caches, one SQLite file per backup (SMSRAW_CACHE_ROOT)
 }
@@ -172,29 +173,28 @@ type Prepared struct {
 }
 
 // Prepare checks the source, mints the run id and builds the copy options. Nothing is written. Nothing gates it.
-func (s *Service) Prepare(ctx context.Context, id string, threadKeys []string, cellID string) (*Prepared, error) {
-	key, err := keyOf(id)
+func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
+	key, err := keyOf(r.SourceID)
 	if err != nil {
 		return nil, err
 	}
-	if len(threadKeys) == 0 {
+	if len(r.ThreadKeys) == 0 {
 		return nil, errors.New("thread_keys is empty")
 	}
-	if !cellName.MatchString(cellID) {
-		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", cellID)
+	if !cellName.MatchString(r.CellID) {
+		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
+	}
+	if r.VersionID == "" || r.VersionID == "null" || r.SourceSize <= 0 {
+		return nil, errors.New("SMS copy requires a pinned B2 source version and size")
 	}
 	buf := make([]byte, 6)
 	_, _ = rand.Read(buf)
 	run := "run_" + hex.EncodeToString(buf)
-	opts := rawcopy.Options{RawTable: Names.RawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key, Threads: threadKeys, Own: s.cfg.Own,
-		AttachmentBucket: cellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/", Extra: map[string]interface{}{"cell_id": cellID}}
-	version, size, err := s.pinned(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	opts.FileSize = size
-	opts.Extra["source_b2_version_id"] = version
-	return &Prepared{Key: key, VersionID: version, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	opts := rawcopy.Options{RawTable: Names.RawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key,
+		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
+		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
+		Extra: map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}}
+	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{Names.RawTable}}}, nil
 }
 
@@ -208,61 +208,47 @@ type Processed struct {
 	VersionID   string `json:"source_b2_version_id"`
 }
 
-// pinned returns the exact current version and size of a backup key.
-func (s *Service) pinned(ctx context.Context, key string) (string, int64, error) {
-	head, err := s.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), Range: aws.String("bytes=0-0")})
-	if err != nil {
-		return "", 0, fmt.Errorf("open %s: %w", key, err)
-	}
-	head.Body.Close()
-	version := aws.ToString(head.VersionId)
-	total, ranged := strings.CutPrefix(aws.ToString(head.ContentRange), "bytes 0-0/")
-	size, sizeErr := strconv.ParseInt(total, 10, 64)
-	if version == "" || version == "null" || !ranged || sizeErr != nil || size <= 0 {
-		return "", 0, fmt.Errorf("prepare %s: B2 did not return an exact source version and size", key)
-	}
-	return version, size, nil
-}
-
 // Process is the SMS package's Process step: SBV reads the backup once into its SQLite cache (pictures left in the file)
 // and the thread list is written to <package>/.PACK/threads.json in the cell's bucket. Nothing is copied to the database.
-func (s *Service) Process(ctx context.Context, id, cellID string) (*Processed, error) {
-	key, err := keyOf(id)
+func (s *Service) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	key, err := keyOf(r.SourceID)
 	if err != nil {
 		return nil, err
 	}
-	if !cellName.MatchString(cellID) {
-		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", cellID)
+	if !cellName.MatchString(r.CellID) {
+		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
 	}
-	version, size, err := s.pinned(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	cache, err := s.Cache(ctx, key, version, size)
+	cache, err := s.Cache(ctx, key, r.VersionID, r.SourceSize, ownLines(r.OwnLines))
 	if err != nil {
 		return nil, err
 	}
 	pkg := path.Base(path.Dir(key))
-	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, cellID, pkg)
+	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, r.CellID, pkg)
 	if err != nil {
 		return nil, err
 	}
-	return &Processed{SourceID: id, CellID: cellID, Package: pkg, ThreadIndex: pkg + "/.PACK/threads.json", Threads: n, VersionID: version}, nil
+	return &Processed{SourceID: r.SourceID, CellID: r.CellID, Package: pkg, ThreadIndex: pkg + "/.PACK/threads.json", Threads: n, VersionID: r.VersionID}, nil
 }
 
-// CachePath is where the SMS cache of one backup key lives: one SQLite file per backup, named by its B2 key.
-func (s *Service) CachePath(key string) string {
-	return filepath.Join(s.cfg.CacheRoot, strings.NewReplacer("/", "__", "\\", "__").Replace(key)+".sqlite")
+func ownLines(values []string) []string {
+	lines := make([]string, 0, len(values))
+	for _, value := range values {
+		if line := smsaddress.Party(value); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	slices.Sort(lines)
+	return slices.Compact(lines)
 }
 
-// Cache makes sure the backup at key (exact version and size) has a finished SMS cache, building it when it is missing
-// or was built from another version. Output: the cache path. Effects: one full read of the backup when it builds.
-func (s *Service) Cache(ctx context.Context, key, version string, size int64) (string, error) {
+// Cache keeps each exact source version and grouping separate. A corrected line cannot replace a cache another run is using.
+func (s *Service) Cache(ctx context.Context, key, version string, size int64, lines []string) (string, error) {
 	if s.cfg.CacheRoot == "" {
 		return "", errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
 	}
-	cache := s.CachePath(key)
 	want := "b2:" + s.cfg.Bucket + "/" + key + "@" + version
+	cacheID := sha256.Sum256([]byte(lit(want) + lit(lines)))
+	cache := filepath.Join(s.cfg.CacheRoot, path.Base(key)+"-"+hex.EncodeToString(cacheID[:])+".sqlite")
 	if source, err := rawcopy.CacheSource(cache); err == nil && source == want {
 		return cache, nil
 	}
@@ -271,7 +257,7 @@ func (s *Service) Cache(ctx context.Context, key, version string, size int64) (s
 		return "", err
 	}
 	defer body.Close()
-	if _, err := rawcopy.Cache(body, cache, rawcopy.CacheOptions{Filename: path.Base(key), Own: s.cfg.Own, Source: want}); err != nil {
+	if _, err := rawcopy.Cache(body, cache, rawcopy.CacheOptions{Filename: path.Base(key), Own: lines, Source: want}); err != nil {
 		return "", fmt.Errorf("cache %s: %w", key, err)
 	}
 	return cache, nil
@@ -303,7 +289,7 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	// The run row exists before anything else, so a reader sees the run while the cache is still being built.
 	_, _ = s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE {run_id: %s, status: 'running', selected_threads: %s, created_at: time::now()};",
 		lit(p.Started.RunID), lit(p.Started.RunID), lit(p.Options.Threads)))
-	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize)
+	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize, p.Options.Own)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err

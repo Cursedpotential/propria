@@ -37,7 +37,7 @@ Rulings (Matt 2026-12-02, 09:37-10:15 and 13:42-13:43):
 - The user selects the threads; all of them are brought over into a single table per run. Katrina gets her own tables at the normalized stage.
 - Device owner and backup holder go in one new table, one row per run, joined by run id. Nothing gates anything; it is a simple join. The owner/holder mechanism is worked out later.
 - Graphs are built from normalized tables later, not from the raw copy.
-Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+18103535467`) for every backup.
+Thread keys use the selected backup's device lines. Process saves them in the backup's `.PACK/threads.json` with its exact B2 version. Run reuses those lines and that version. The SQLite cache identity includes the source version and the normalized line set. Unknown lines can be left empty.
 
 ## Operations
 
@@ -45,6 +45,7 @@ Thread keys use the phone's own line from config (`SMSRAW_OWN_LINES`, now `+1810
 |---|---|---|---|
 | GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}`. Backups are listed straight from B2 (`SMSRAW_SOURCE_PREFIX`, files named `sms-<digits>.xml`). |
 | GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
+| POST | `/v1/sms/sources/{source_id}/process` | Optional `{own_lines: string[]}`. With no body, reuse the saved lines for the same version when present. | `{source_id, cell_id, package, threads, thread_index, source_b2_version_id}`. SBV saves the thread index for that version. |
 | POST | `/v1/sms/runs` | `{source_id, thread_keys[], cell_id}` (`cell_id` = the cell, `ctr_...`, whose bucket receives the attachments) | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
 | GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_b2_version_id, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. A failed staged run reports `staged_row_counts` separately from destination rows. |

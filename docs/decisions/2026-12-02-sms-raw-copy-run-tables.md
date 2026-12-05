@@ -160,3 +160,7 @@ This settles the open point between 2026-12-02 02:36 ("DuckDB out of the SMS flo
 Status (not done yet):
 - Attachment extract is still inside the SBV export today. It has not been moved to DuckDB.
 - The quick-read, metadata and diff routes are not built.
+
+## Coverage and device scope (2026-12-05)
+
+Matt directed eight and a half years of messaging across every platform and device, for his history and as much of Katrina’s history as he has. Each SMS backup uses the lines of its own device to group messages. The deployment-wide line setting is superseded. Keep the original source and version and the existing separation of the holders’ Cells. [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)

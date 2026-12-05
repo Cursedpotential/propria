@@ -296,7 +296,6 @@ services:
       SMSRAW_SURREAL_USER: ${SURREAL_ANALYSIS_USER:?set}
       SMSRAW_SURREAL_PASSWORD: ${SURREAL_ANALYSIS_PASSWORD:?set}
       SMSRAW_BUCKET: ${SOURCE_BUCKET:?set}
-      SMSRAW_OWN_LINES: "+18103535467"
       # SMS cache (Matt 2026-12-02 19:01 "we use sql light as rthe cache"; 22:58 "set one with a var"): SBV reads each
       # backup once into one SQLite file here (on the derive-scratch volume below); a thread copy publishes from it.
       SMSRAW_CACHE_ROOT: ${SMSRAW_CACHE_ROOT:?set}

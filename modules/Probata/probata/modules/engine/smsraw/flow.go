@@ -54,12 +54,18 @@ type StartRequest struct {
 	SourceID   string   `json:"source_id"`
 	ThreadKeys []string `json:"thread_keys"`
 	CellID     string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
+	VersionID  string   `json:"source_b2_version_id"`
+	SourceSize int64    `json:"source_size"`
+	OwnLines   []string `json:"own_lines"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
 type ProcessRequest struct {
-	SourceID string `json:"source_id"`
-	CellID   string `json:"cell_id"`
+	SourceID   string   `json:"source_id"`
+	CellID     string   `json:"cell_id"`
+	VersionID  string   `json:"source_b2_version_id"`
+	SourceSize int64    `json:"source_size"`
+	OwnLines   []string `json:"own_lines"`
 }
 
 // Activities are the Temporal Activities over one Service.
@@ -73,8 +79,8 @@ func wrap(err error) error {
 }
 
 // Prepare mints the run and its copy options.
-func (a Activities) Prepare(ctx context.Context, r StartRequest) (*Prepared, error) {
-	p, err := a.Svc.Prepare(ctx, r.SourceID, r.ThreadKeys, r.CellID)
+func (a Activities) Prepare(_ context.Context, r StartRequest) (*Prepared, error) {
+	p, err := a.Svc.Prepare(r)
 	return p, wrap(err)
 }
 
@@ -113,7 +119,7 @@ func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, 
 			}
 		}
 	}()
-	p, err := a.Svc.Process(ctx, r.SourceID, r.CellID)
+	p, err := a.Svc.Process(ctx, r)
 	return p, wrap(err)
 }
 

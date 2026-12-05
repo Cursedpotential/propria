@@ -121,6 +121,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
 | GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` |
+| POST | `/v1/sms/sources/{source_id}/process` | A | P | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |
 | POST | `/v1/sms/runs` | A | L | `{source_id, thread_keys[], cell_id}` → 202 `{run_id, status:"running", counts, tables[]}`. The Cell bucket receives the attachments. `run_id` is also the `operation_id`. |
 | GET | `/v1/sms/runs` | R | L | `?source_id=` → `{items:[SmsRun]}` |
@@ -131,8 +132,8 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | PUT | `/v1/sms/runs/{run_id}/holder` | D | P | `{backup_holder, device_owner?}` → `SmsRun` with `backup_holder` set |
 
 - The full contract is `modules/Probata/probata/docs/contracts/sms-raw-copy.md`.
-- **Deploy note:** Fix on main first: rebuild the SMS thread list (repair with lxml-recover, then DuckDB read) so sms_routes.py no longer calls the removed scan_workflow; then deploy.
-- **Storage:** `analysis/main` run tables. The holder is a separate planned write joined by run ID.
+- Process saves the device-line list and source version alongside the package thread index. Run uses that index and its Cell for the selected threads. Unknown device lines can be left empty.
+- SMS imports share the `analysis/main` raw table and keep separate run records. The holder is a separate planned write joined by run ID.
 
 ### 6. Normalization: people, identifiers, threads, messages
 

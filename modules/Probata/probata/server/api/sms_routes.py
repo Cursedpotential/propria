@@ -48,6 +48,13 @@ class RunRequest(BaseModel):
     cell_id: str = Field(pattern=r"^ctr_[0-9a-f]+$")
 
 
+class ProcessRequest(BaseModel):
+    """Optional phone lines belonging to the device that produced this backup."""
+
+    model_config = ConfigDict(extra="forbid")
+    own_lines: list[str]
+
+
 def _setting(name: str) -> str:
     value = (os.environ.get(name) or "").strip()
     if not value:
@@ -167,12 +174,6 @@ def _bucket_url(cell_id: str, key: str) -> str:
     return f"{_analysis_url()}/ns/{namespace}/db/{database}/bucket/{quote(cell_id, safe='')}/{quote(key, safe='/')}"
 
 
-async def _placed(app: FastAPI, source_id: str) -> tuple[str, str]:
-    """The Cell that holds a backup and the backup's key inside that Cell's bucket (<package>/<file>)."""
-    cell_id, inside, _version, _size = await _pinned(app, source_id)
-    return cell_id, inside
-
-
 async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
     """The Cell that holds a backup, its key inside that Cell's bucket, and the exact B2 version and size Studio placed."""
     key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
@@ -265,24 +266,13 @@ async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
     return document
 
 
-async def _threads(app: FastAPI, source_id: str) -> list[dict[str, Any]]:
-    """The backup's thread list, as Process wrote it to the package's .PACK/threads.json."""
-    cell_id, inside = await _placed(app, source_id)
-    index_key = str(PurePosixPath(inside).parent / ".PACK" / "threads.json")
-    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-    try:
-        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
-            response = await client.get(_bucket_url(cell_id, index_key))
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, "SurrealDB could not read the thread list") from exc
-    if response.status_code == 404:
-        raise HTTPException(409, "This backup has not been processed yet: POST /v1/sms/sources/{source_id}/process")
-    if not response.is_success:
-        raise HTTPException(502, f"SurrealDB {response.status_code} reading the thread list")
-    try:
-        return response.json()["threads"]
-    except (ValueError, KeyError) as exc:
-        raise HTTPException(502, "The package's thread list is not readable") from exc
+async def _thread_index(source_id: str, cell_id: str, inside: str, version: str) -> dict[str, Any] | None:
+    """Read the grouping metadata only when it belongs to the current exact backup."""
+    document = await _pack_json(cell_id, _pack_key(inside, "threads.json"))
+    source = f"b2:{_setting('SOURCE_BUCKET')}/{_source_key(source_id)}@{version}"
+    if document is not None and document.get("source") == source:
+        return document
+    return None
 
 
 async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> Any:
@@ -309,7 +299,11 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
         """Threads of a processed backup, largest first: thread_key, names, participants, messages, sms, mms, attachments, dates."""
-        return {"items": await _threads(app, source_id)}
+        cell_id, inside, version, _size = await _pinned(app, source_id)
+        index = await _thread_index(source_id, cell_id, inside, version)
+        if index is None:
+            raise HTTPException(409, "Process this exact backup version before reading its threads")
+        return {"items": index["threads"]}
 
     @app.post("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="Lint one backup: is it well-formed XML")
     async def lint_source(source_id: str) -> Any:
@@ -358,16 +352,31 @@ def register_sms_routes(app: FastAPI) -> None:
         return await _pack_json(cell_id, record_key, record)
 
     @app.post("/v1/sms/sources/{source_id}/process", tags=["sms"], summary="Process one backup: cache it and list its threads")
-    async def process_source(source_id: str) -> Any:
+    async def process_source(source_id: str, body: ProcessRequest | None = None) -> Any:
         """SBV reads the backup once into its cache and writes <package>/.PACK/threads.json. Returns {package, threads, thread_index}."""
-        cell_id, _inside = await _placed(app, source_id)
-        return await _workflow(NAMES["process_workflow"], {"source_id": source_id, "cell_id": cell_id},
+        cell_id, inside, version, size = await _pinned(app, source_id)
+        if body is None:
+            index = await _thread_index(source_id, cell_id, inside, version)
+            lines = (index or {}).get("own_lines") or []
+        else:
+            lines = body.own_lines
+        request = {"source_id": source_id, "cell_id": cell_id, "source_b2_version_id": version,
+                   "source_size": size, "own_lines": lines}
+        return await _workflow(NAMES["process_workflow"], request,
                                timeout=float(NAMES["process_seconds"]))
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
         """Returns {run_id, status, counts, tables}. The copy runs on as workflow <run_id>; GET the run for status and final counts."""
-        return await _workflow(NAMES["start_workflow"], body.model_dump(), int(_setting("SMSRAW_COPY_SECONDS")),
+        cell_id, inside, version, size = await _pinned(app, body.source_id)
+        if body.cell_id != cell_id:
+            raise HTTPException(409, "The backup belongs to a different Cell")
+        index = await _thread_index(body.source_id, cell_id, inside, version)
+        if index is None:
+            raise HTTPException(409, "Process this exact backup version before selecting threads to import")
+        request = body.model_dump() | {"source_b2_version_id": version, "source_size": size,
+                                      "own_lines": index.get("own_lines") or []}
+        return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
                                timeout=float(NAMES["prepare_seconds"]))
 
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
