@@ -24,9 +24,11 @@ export function searchLane(
   kind: LaneKind,
   limit: number,
   signal?: AbortSignal,
-  quality: QualityView = "good"
+  quality: QualityView = "good",
+  scope?: "external"
 ) {
   const query = new URLSearchParams({ q, kind, limit: String(limit), quality });
+  if (scope) query.set("scope", scope);
   return apiFetch<SearchResponse>(`/api/intake/discovery/search?${query}`, { signal });
 }
 

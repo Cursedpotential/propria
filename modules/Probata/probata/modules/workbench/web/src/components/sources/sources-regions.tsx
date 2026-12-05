@@ -93,7 +93,21 @@ export function SourcesScreen() {
             ))}
           </div>
         </div>
-        {mode === "search" ? <DataSearch actions={actions} /> : <DataBrowse actions={actions} />}
+        {mode === "search" ? (
+          <DataSearch
+            actions={actions}
+            onOpenFolder={(root, path) =>
+              go({
+                [DATA_MODE_PARAM]: "browse",
+                [INTAKE_PARAMS.root]: root,
+                [INTAKE_PARAMS.path]: path,
+                [INTAKE_PARAMS.file]: null,
+              })
+            }
+          />
+        ) : (
+          <DataBrowse actions={actions} />
+        )}
       </section>
       <section className="src-region" aria-labelledby="src-create-title">
         <div className="src-region__bar">
@@ -162,12 +176,37 @@ function RowActions({ item, actions }: { item: SelectedItem; actions: PackageAct
  * Inputs: the typed words. Output: a table of Name, Path, Kind and Size; a selected row shows its preview beside the table
  * and offers Create package. Effects: one read per submit; one locate read per selected row; read-only.
  */
-function DataSearch({ actions }: { actions: PackageActions }) {
+const SOURCE_EXTENSIONS = [
+  "xml",
+  "json",
+  "jsonl",
+  "md",
+  "html",
+  "csv",
+  "txt",
+  "pdf",
+  "docx",
+  "xlsx",
+  "zip",
+  "jpg",
+  "png",
+  "mp3",
+  "mp4",
+];
+
+function DataSearch({
+  actions,
+  onOpenFolder,
+}: {
+  actions: PackageActions;
+  onOpenFolder: (root: string, path: string) => void;
+}) {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const [extension, setExtension] = useState("");
   const result = useQuery({
     queryKey: ["sources-search", submitted],
-    queryFn: ({ signal }) => searchLane(submitted, "names", 100, signal),
+    queryFn: ({ signal }) => searchLane(submitted, "names", 100, signal, "good", "external"),
     enabled: !!submitted,
     retry: false,
     staleTime: 30_000,
@@ -188,7 +227,12 @@ function DataSearch({ actions }: { actions: PackageActions }) {
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          setSubmitted(text.trim());
+          const term = text.trim();
+          setSubmitted(
+            extension
+              ? ["*." + extension, term.replace(/^\*\.[a-z0-9]+(?:\s+|$)/i, "")].filter(Boolean).join(" ")
+              : term
+          );
           setSelected(null);
         }}
       >
@@ -199,7 +243,18 @@ function DataSearch({ actions }: { actions: PackageActions }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="pw-button" disabled={!text.trim()}>
+        <label>
+          File type
+          <select value={extension} onChange={(event) => setExtension(event.target.value)}>
+            <option value="">All file types</option>
+            {SOURCE_EXTENSIONS.map((type) => (
+              <option key={type} value={type}>
+                {type.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="pw-button" disabled={!text.trim() && !extension}>
           Search
         </button>
       </form>
@@ -279,6 +334,20 @@ function DataSearch({ actions }: { actions: PackageActions }) {
           </div>
           {selected && (
             <aside className="src-preview" aria-label="Preview">
+              {located.data && (
+                <button
+                  type="button"
+                  className="pw-button"
+                  onClick={() => {
+                    const source = located.data;
+                    if (!source) return;
+                    const { root_id: root, path } = source;
+                    onOpenFolder(root, path.split("/").slice(0, -1).join("/"));
+                  }}
+                >
+                  Open parent folder
+                </button>
+              )}
               {located.data?.kind === "file" && (
                 <StudioVaultFile
                   key={`${located.data.root_id}:${located.data.path}`}
@@ -417,6 +486,14 @@ function DataBrowse({ actions }: { actions: PackageActions }) {
                 value={filter}
                 onChange={(event) => setFilter(event.target.value)}
               />
+              <button
+                type="button"
+                className="pw-button"
+                disabled={!path}
+                onClick={() => openFolder(rootId, path.split("/").slice(0, -1).join("/"))}
+              >
+                Up one folder
+              </button>
               <label>
                 <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden
                 files

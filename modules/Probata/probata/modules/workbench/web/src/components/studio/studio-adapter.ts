@@ -19,6 +19,8 @@ export const PROVIDER_NAMES: Readonly<Record<string, string>> = {
   facebook: "Facebook / Meta",
   snapchat: "Snapchat",
   phone: "Phone messages",
+  sms_backup: "SMS Backup & Restore",
+  ai_chat: "AI chat exports",
   generic: "Unclassified",
 };
 /** The provider detectors the scan form offers; `auto` lets every plugin try. */

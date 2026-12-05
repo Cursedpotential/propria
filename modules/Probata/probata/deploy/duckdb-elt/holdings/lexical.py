@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import posixpath
+import re
 
 import tantivy
 
@@ -119,24 +120,29 @@ def search(catalog, query, *, roots, mode, quality, limit, cursor):
         offset = int(position)
     reader = index.searcher()
     schema = index.schema
+    extension = re.fullmatch(r"\*\.([a-zA-Z0-9]{1,16})(?:\s+(.+))?", query.strip()) if mode != "body" else None
+    text = (extension.group(2) or "") if extension else query
     try:
-        terms = index.parse_query(query, fields[mode], {"filename": 2.0})
+        terms = index.parse_query(text, fields[mode], {"filename": 2.0}) if text else tantivy.Query.all_query()
     except ValueError:
         raise HoldingsError("invalid_query", "Malformed Holdings search expression") from None
     q = tantivy.Query
     occur = tantivy.Occur
     matching = terms
-    if mode != "body":
+    if mode != "body" and text:
         matching = q.boolean_query([
             (occur.Should, terms),
-            (occur.Should, q.term_query(schema, "exact_filename", query.casefold(), "basic")),
-            (occur.Should, q.term_query(schema, "native_id", query, "basic")),
-            (occur.Should, q.term_query(schema, "occurrence_id", query, "basic")),
+            (occur.Should, q.term_query(schema, "exact_filename", text.casefold(), "basic")),
+            (occur.Should, q.term_query(schema, "native_id", text, "basic")),
+            (occur.Should, q.term_query(schema, "occurrence_id", text, "basic")),
         ])
     clauses = [
         (occur.Must, matching),
         (occur.Must, q.term_set_query(schema, "auth_root", [_digest(root) for root in roots])),
     ]
+    if extension:
+        suffix = extension.group(1).lower()
+        clauses.append((occur.Must, q.regex_query(schema, "exact_filename", rf".*\.{suffix}")))
     if quality != "all" and catalog.excluded_qualities:
         types = q.term_set_query(schema, "quality", sorted(catalog.excluded_qualities))
         clauses.append((occur.Must if quality == "bad" else occur.MustNot, types))

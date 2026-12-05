@@ -60,7 +60,6 @@ export function CreateBlocks({
   });
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Map<string, StudioCandidateSummary>>(new Map());
-  const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [proposalId, setProposalId] = useState<string | null>(null);
@@ -216,11 +215,11 @@ export function CreateBlocks({
           </button>
         </div>
       ))}
-      <details onToggle={(event) => setListOpen((event.currentTarget as HTMLDetailsElement).open)}>
-        <summary>Candidates</summary>
+      <section aria-label="Detector candidates">
+        <h3>Detector candidates</h3>
         <RescanCandidates />
-        <CandidateListPicker enabled={listOpen} picked={picked} onPick={setPicked} />
-      </details>
+        <CandidateListPicker picked={picked} onPick={setPicked} />
+      </section>
       {error && (
         <p role="alert" className="studio-error">
           {error}
@@ -358,17 +357,15 @@ function DraftBlock({
 /** The paged candidate list with a checkbox per row that adds or removes a package block. Candidates already adopted into a
  * cell cannot be added again. */
 function CandidateListPicker({
-  enabled,
   picked,
   onPick,
 }: {
-  enabled: boolean;
   picked: Map<string, StudioCandidateSummary>;
   onPick: (next: Map<string, StudioCandidateSummary>) => void;
 }) {
   return (
     <CandidateList
-      enabled={enabled}
+      enabled
       isChecked={(id) => picked.has(id)}
       isDisabled={(row) => !!row.adopted_into && !picked.has(row.candidate_package_id)}
       onToggleRow={(row) => {

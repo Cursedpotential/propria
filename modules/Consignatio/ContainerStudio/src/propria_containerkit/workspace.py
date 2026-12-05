@@ -942,7 +942,7 @@ class SurrealWorkspace:
 
     @reads
     def candidate_package_summaries(self, *, candidate_container_id: str | None = None, kind: str | None = None,
-                                    after: str = "", limit: int = 100) -> dict:
+                                    provider: str | None = None, after: str = "", limit: int = 100) -> dict:
         """List candidate packages (what detectors suggested), a page at a time, from ``cs_package``.
 
         Inputs: optional ``candidate_container_id``, ``kind``, ``after`` (previous ``next_cursor``), ``limit``
@@ -960,6 +960,15 @@ class SurrealWorkspace:
         if working:
             tests.append("container_id NOT IN $working")
             variables["working"] = working
+        if provider:
+            candidates = self._query(
+                "SELECT VALUE unit_id FROM cs_container WHERE provider = $provider AND " + docs.CANDIDATE_CONTAINER + ";",
+                {"provider": provider},
+            ) or []
+            if not candidates:
+                return {"candidate_packages": [], "next_cursor": None}
+            tests.append("container_id IN $detected")
+            variables["detected"] = candidates
         if kind:
             tests.append("(kind ?? payload.kind) = $kind")
             variables["kind"] = kind

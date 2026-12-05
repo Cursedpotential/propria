@@ -187,6 +187,7 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
             candidate_container_id: str | None = Query(None, pattern=ID_PATTERN,
                                                        description="Only this candidate container's packages."),
             kind: str | None = Query(None, max_length=100, description="Package kind, e.g. ai_conversation."),
+            provider: str | None = Query(None, max_length=100, description="Candidate detector provider."),
             after: str = Query("", max_length=200, description="next_cursor of the previous page."),
             limit: int = Query(100, ge=1, le=1000)):
         """Page through candidate packages, for Matt to select and adopt into a container he created.
@@ -195,7 +196,7 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
         follow ``next_cursor``. Read-only; detects nothing.
         """
         return await run("candidate_package_summaries", candidate_container_id=candidate_container_id, kind=kind,
-                         after=after, limit=limit)
+                         provider=provider, after=after, limit=limit)
 
     @router.get("/candidates/candidate_packages/{candidate_package_id}", response_model=CandidatePackageDocument,
                 responses=ERRORS, tags=[CANDIDATE_TAG], operation_id=f"{operation_prefix}_get_candidate_package",
