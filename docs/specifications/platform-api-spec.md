@@ -121,7 +121,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
 | GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` |
-| POST | `/v1/sms/sources/{source_id}/process` | A | P | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. |
+| POST | `/v1/sms/sources/{source_id}/process` | A | L | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |
 | POST | `/v1/sms/runs` | A | L | `{source_id, thread_keys[], cell_id}` → 202 `{run_id, status:"running", counts, tables[]}`. The Cell bucket receives the attachments. `run_id` is also the `operation_id`. |
 | GET | `/v1/sms/runs` | R | L | `?source_id=` → `{items:[SmsRun]}` |

@@ -882,7 +882,7 @@ paths:
       tags:
       - sms
       summary: Build the thread index for one pinned backup
-      x-status: planned
+      x-status: live
       x-kind: action
       parameters:
       - name: source_id
