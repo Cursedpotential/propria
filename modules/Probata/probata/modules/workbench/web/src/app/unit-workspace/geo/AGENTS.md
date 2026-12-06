@@ -32,6 +32,7 @@ Read the web module `AGENTS.md` and the server side, `server/geo/AGENTS.md`, fir
 | `geo-analysis.tsx`                        | `GeoAnalysisView`: runs analyses on demand (`POST /api/geo/analyses/run`) and shows results in `ResultGrid`. Results live only in the QueryClient for the session; the run API takes dates and ratio, so results cover all exports. |
 | `geo-reports.tsx`                         | Report templates and saved report runs; a report renders its stored result.                                                                                                                                                         |
 | `geo-review.tsx`, `geo-accuracy.tsx`      | Findings, and provider-accuracy diagnostics (verdicts are not location assignments).                                                                                                                                                |
+| `geo-stalls.tsx` | Review → Flagged → Stalls. Filter recorded GPS gaps by duration, resumption distance class and saved flags. Show both fixes and save notes through the Geo API. |
 | `geo-colors.ts`                           | Shared geometry/selection types and colours.                                                                                                                                                                                        |
 
 ## State today

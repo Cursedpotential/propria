@@ -22,6 +22,7 @@
 | `__init__.py` | Route registration, typed request validation, the SurrealDB client and the query, analysis and report catalogs. |
 | `read_context.py` | Loads the Recorded/Verified basis on the server and injects it into reads; client-supplied assignment maps are discarded. |
 | `verified.py` | Verified registry in geo2: preview (read-only), commit and undo through one stored function, with revision checks and history. |
+| `stalls.py` | Recorded same-path GPS gaps, and owner-requested notes attached to exact fix pairs in the graph review flags. |
 | `reports.py` | Renders a saved report run (`report_run`, `report_section`) to Markdown/HTML without re-running anything. |
 | Workbench `src/lib/geo-client.ts` | TanStack Query client for these routes. UI state ownership: `unit-workspace/geo/AGENTS.md`. |
 

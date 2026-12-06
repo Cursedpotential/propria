@@ -663,14 +663,16 @@ def read_options(options: dict[str, Any]) -> dict[str, Any]:
 
 
 def register_geo(app: FastAPI) -> None:
-    """Add the read-only /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
+    """Add the /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
     from server.geo.read_context import install_location_basis
+    from server.geo.stalls import register_stall_routes
     from server.geo.verified import register_verified_routes
 
     install_location_basis(app)
 
     register_verified_routes(app, call, record_detail_read, graph_database(), source_sha)
+    register_stall_routes(app, _geo_raw_call, graph_database(), source_sha)
     src = "type::record('geo_source', $sha)"
 
     @app.get("/api/geo/sources", tags=["geo"])

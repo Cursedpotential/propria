@@ -4,7 +4,7 @@
  * Same origin, session cookie; reads only.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10.
  */
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 
 export const GEO_API_BASE = "/api/geo";
@@ -753,6 +753,69 @@ async function geoSend<T>(path: string, method: "POST" | "DELETE", body?: unknow
   }
   return response.json() as Promise<T>;
 }
+export const STALL_DEFAULT_MINUTES = 20;
+export const STALL_MAX_MINUTES = 1440;
+export type GeoStallPoint = Pick<GeoPoint, "id" | "time_et" | "lng" | "lat">;
+interface GeoStallCursor {
+  after_utc: string;
+  segment: number;
+  seq: number;
+}
+export interface GeoStall extends GeoStallCursor {
+  id: string;
+  path: string;
+  before: GeoStallPoint;
+  after: GeoStallPoint;
+  gap_s: number;
+  distance_m: number;
+  resumed_elsewhere: boolean;
+  note: string | null;
+}
+interface GeoStallPage {
+  rows: GeoStall[];
+  next: GeoStallCursor | null;
+}
+
+export function useGeoStalls(sha: string, scope: GeoScope, minutes: number, elsewhere: boolean, saved: boolean) {
+  const { from, to } = scope;
+  return useInfiniteQuery({
+    queryKey: ["geo", "stalls", sha, from, to, minutes, elsewhere, saved],
+    enabled: !!sha && !!from && !!to,
+    initialPageParam: null as GeoStallCursor | null,
+    queryFn: ({ signal, pageParam }) => {
+      const query = new URLSearchParams({
+        from: from ?? "",
+        to: to ?? "",
+        minutes: String(minutes),
+        elsewhere: String(elsewhere),
+        saved: String(saved),
+      });
+      if (pageParam) {
+        query.set("after_utc", pageParam.after_utc);
+        query.set("after_segment", String(pageParam.segment));
+        query.set("after_seq", String(pageParam.seq));
+      }
+      return geoGet<GeoStallPage>(`/sources/${encodeURIComponent(sha)}/stalls?${query}`, signal);
+    },
+    getNextPageParam: (page) => page.next,
+  });
+}
+
+export function useSaveGeoStall(sha: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stall, note }: { stall: GeoStall; note: string }) =>
+      geoSend<{ saved: true; note: string }>(`/sources/${encodeURIComponent(sha)}/stalls/flag`, "POST", {
+        after_utc: stall.after_utc,
+        segment: stall.segment,
+        seq: stall.seq,
+        before_id: stall.before.id,
+        note,
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["geo", "stalls", sha] }),
+  });
+}
+
 /** Every report template in catalogue order. Read-only. */
 export function useGeoReportDefs() {
   return useQuery({

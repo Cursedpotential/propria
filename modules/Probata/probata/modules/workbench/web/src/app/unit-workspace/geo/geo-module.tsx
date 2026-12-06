@@ -81,6 +81,7 @@ const GeoCharts = lazy(() => import("./geo-scope-charts").then((m) => ({ default
 const GeoAccuracy = lazy(() => import("./geo-accuracy").then((m) => ({ default: m.GeoAccuracy })));
 const GeoPatterns = lazy(() => import("./geo-patterns").then((m) => ({ default: m.GeoPatterns })));
 const GeoAnalysisView = lazy(() => import("./geo-analysis").then((m) => ({ default: m.GeoAnalysisView })));
+const GeoStalls = lazy(() => import("./geo-stalls").then((m) => ({ default: m.GeoStalls })));
 const GeoFlagged = lazy(() => import("./geo-review").then((m) => ({ default: m.GeoFlagged })));
 const GeoReports = lazy(() => import("./geo-reports").then((m) => ({ default: m.GeoReports })));
 
@@ -1199,6 +1200,7 @@ function GeoModuleContent() {
             <Suspense fallback={fallback}>
               {tab === "flagged" && (
                 <GeoFlagged
+                  stalls={<GeoStalls key={sha} sha={sha} scope={toApiScope(scopeA)} />}
                   flags={flags.data}
                   error={flags.error}
                   loading={flags.isPending}
