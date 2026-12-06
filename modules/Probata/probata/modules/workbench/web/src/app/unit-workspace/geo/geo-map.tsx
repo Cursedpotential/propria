@@ -19,6 +19,7 @@ import {
   type GeoLayers,
   type GeoSelection,
   ACTIVITY_COLOR,
+  GPS_POINT_COLOR,
   DUAL_COLOR,
   GENESEE_CENTER,
   GENESEE_ZOOM,
@@ -288,7 +289,12 @@ function addData(map: MLMap) {
     type: "circle",
     source: "geo-points",
     layout: { visibility: "none" },
-    paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 },
+    paint: {
+      "circle-radius": 4.5,
+      "circle-color": GPS_POINT_COLOR,
+      "circle-stroke-color": "#17242C",
+      "circle-stroke-width": 1.5,
+    },
   });
   map.addLayer({
     id: "geo-dd-dots",
@@ -441,97 +447,116 @@ export function GeoMap({
           attributionControl: { compact: true },
         });
         mapRef.current = map;
+        // The initial style can finish while the optional controls are still loading.
+        // Register now so geometry can draw independently of those controls and raster tiles.
+        const dataReady = new Promise<void>((resolve, reject) => {
+          const initialize = () => {
+            if (cancelled || mapRef.current !== map) return;
+            try {
+              addData(map);
+              setState("ready");
+              setStyleTick((value) => value + 1);
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          };
+          if (map.isStyleLoaded()) initialize();
+          else map.once("style.load", initialize);
+        });
         map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
         map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
-        const [{ default: MaplibreGeocoder }, exportMod, { default: Spiderfy }] = await Promise.all([
+        for (const layer of [
+          "geo-visit-dots",
+          "geo-activity-lines",
+          "geo-path-lines",
+          "geo-point-dots",
+          "geo-dd-dots",
+          "geo-homes",
+        ]) {
+          map.on("click", layer, (event) => {
+            const f = event.features?.[0];
+            if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
+          });
+          map.on("mouseenter", layer, () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+          map.on("mouseleave", layer, () => {
+            map.getCanvas().style.cursor = "";
+          });
+        }
+        void Promise.all([
           import("@maplibre/maplibre-gl-geocoder"),
           import("@watergis/maplibre-gl-export"),
           import("@nazka/map-gl-js-spiderfy"),
           import("@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css"),
           import("@watergis/maplibre-gl-export/dist/maplibre-gl-export.css"),
-        ]);
-        // Address search over this export's visited locations first (plan G7); outside geocoders are added as modules later.
-        const geocoder = new MaplibreGeocoder(
-          {
-            forwardGeocode: async (config: { query?: string | number[] }) => {
-              const q = String(config.query ?? "").toLowerCase();
-              const features = locationsRef.current
-                .filter((l) =>
-                  [l.google_place_name, l.address, l.place_name, l.google_address].some((t) =>
-                    t?.toLowerCase().includes(q)
-                  )
-                )
-                .slice(0, 10)
-                .filter((l) => l.lng !== null && l.lng !== undefined && l.lat !== null && l.lat !== undefined)
-                .map((l) => ({
-                  type: "Feature",
-                  geometry: { type: "Point", coordinates: [l.lng!, l.lat!] },
-                  center: [l.lng!, l.lat!],
-                  place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "),
-                  properties: { id: l.id },
-                  text: l.google_place_name || l.address || "",
-                  place_type: ["poi"],
-                }));
-              return {
-                type: "FeatureCollection",
-                features,
-              } as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults;
-            },
-            reverseGeocode: async () =>
-              ({
-                type: "FeatureCollection",
-                features: [],
-              }) as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults,
-          },
-          {
-            maplibregl: lib,
-            placeholder: "Search visited places",
-            showResultsWhileTyping: true,
-            marker: false,
-            flyTo: { zoom: 17 },
-          }
-        );
-        map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
-        map.addControl(
-          new exportMod.MaplibreExportControl({
-            PageSize: exportMod.Size.LETTER,
-            PageOrientation: exportMod.PageOrientation.Landscape,
-            Format: exportMod.Format.PNG,
-            DPI: exportMod.DPI[300],
-          }) as unknown as import("maplibre-gl").IControl,
-          "top-right"
-        );
-        map.on("load", () => {
-          if (cancelled) return;
-          addData(map);
-          const spiderfy = new Spiderfy(map, {
-            onLeafClick: (feature: GeoJSON.Feature) =>
-              onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }),
-            forceSpiderifyMinZoom: 12,
+          dataReady,
+        ])
+          .then(([{ default: MaplibreGeocoder }, exportMod, { default: Spiderfy }]) => {
+            if (cancelled || mapRef.current !== map) return;
+            // Address search over this export's visited locations first (plan G7); outside geocoders are added as modules later.
+            const geocoder = new MaplibreGeocoder(
+              {
+                forwardGeocode: async (config: { query?: string | number[] }) => {
+                  const q = String(config.query ?? "").toLowerCase();
+                  const features = locationsRef.current
+                    .filter((l) =>
+                      [l.google_place_name, l.address, l.place_name, l.google_address].some((t) =>
+                        t?.toLowerCase().includes(q)
+                      )
+                    )
+                    .slice(0, 10)
+                    .filter((l) => l.lng !== null && l.lng !== undefined && l.lat !== null && l.lat !== undefined)
+                    .map((l) => ({
+                      type: "Feature",
+                      geometry: { type: "Point", coordinates: [l.lng!, l.lat!] },
+                      center: [l.lng!, l.lat!],
+                      place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "),
+                      properties: { id: l.id },
+                      text: l.google_place_name || l.address || "",
+                      place_type: ["poi"],
+                    }));
+                  return {
+                    type: "FeatureCollection",
+                    features,
+                  } as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults;
+                },
+                reverseGeocode: async () =>
+                  ({
+                    type: "FeatureCollection",
+                    features: [],
+                  }) as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults,
+              },
+              {
+                maplibregl: lib,
+                placeholder: "Search visited places",
+                showResultsWhileTyping: true,
+                marker: false,
+                flyTo: { zoom: 17 },
+              }
+            );
+            map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
+            map.addControl(
+              new exportMod.MaplibreExportControl({
+                PageSize: exportMod.Size.LETTER,
+                PageOrientation: exportMod.PageOrientation.Landscape,
+                Format: exportMod.Format.PNG,
+                DPI: exportMod.DPI[300],
+              }) as unknown as import("maplibre-gl").IControl,
+              "top-right"
+            );
+            const spiderfy = new Spiderfy(map, {
+              onLeafClick: (feature: GeoJSON.Feature) =>
+                onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }),
+              forceSpiderifyMinZoom: 12,
+            });
+            spiderfy.applyTo("geo-visit-spider");
+          })
+          .catch((error: unknown) => {
+            if (!cancelled) console.warn("Optional map controls failed to load", error);
           });
-          spiderfy.applyTo("geo-visit-spider");
-          for (const layer of [
-            "geo-visit-dots",
-            "geo-activity-lines",
-            "geo-path-lines",
-            "geo-point-dots",
-            "geo-dd-dots",
-            "geo-homes",
-          ]) {
-            map.on("click", layer, (event) => {
-              const f = event.features?.[0];
-              if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
-            });
-            map.on("mouseenter", layer, () => {
-              map.getCanvas().style.cursor = "pointer";
-            });
-            map.on("mouseleave", layer, () => {
-              map.getCanvas().style.cursor = "";
-            });
-          }
-          setState("ready");
-          setStyleTick((t) => t + 1);
-        });
+        await dataReady;
       } catch (error) {
         if (!cancelled) {
           setState("error");

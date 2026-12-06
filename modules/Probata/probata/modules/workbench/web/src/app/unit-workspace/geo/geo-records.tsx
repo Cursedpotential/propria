@@ -21,7 +21,7 @@ import {
   type GeoPoint,
   type GeoQueryRow,
 } from "@/lib/geo-client";
-import { ACTIVITY_COLOR, ALIGNMENT_COLORS, type GeoSelection } from "./geo-colors";
+import { ACTIVITY_COLOR, ALIGNMENT_COLORS, GPS_POINT_COLOR, type GeoSelection } from "./geo-colors";
 import { homePoint } from "./geo-scope";
 import { columnValue, GEO_TABLE_SPECS } from "./geo-view-specs";
 
@@ -51,7 +51,7 @@ const DOT: Record<Kind, string> = {
   visit: "#5AA8F7",
   activity: ACTIVITY_COLOR,
   path: "#9AA1A9",
-  point: "#E8EDF2",
+  point: GPS_POINT_COLOR,
   gap: "transparent",
 };
 

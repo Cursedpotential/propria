@@ -39,6 +39,7 @@ import {
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import {
   ACTIVITY_COLOR,
+  GPS_POINT_COLOR,
   ALIGNMENT_COLORS,
   DUAL_COLOR,
   TYPE_COLORS,
@@ -92,7 +93,7 @@ const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {
   visits: ["Visits", "#5AA8F7"],
   activities: ["Activities", ACTIVITY_COLOR],
   paths: ["Paths", "#9AA1A9"],
-  points: ["GPS points", "#E8EDF2"],
+  points: ["GPS points", GPS_POINT_COLOR],
   dual: ["Second device", DUAL_COLOR],
   heat: ["Heatmap", ""],
 };
@@ -127,7 +128,7 @@ function MapView({
   };
   const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
-  const [layersOpen, setLayersOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(() => !DRAWN.some((key) => layers[key]) && !view.dual);
   const [layersRight, setLayersRight] = useState(false);
   const [layersWide, setLayersWide] = useState(false);
   // A link, Back or "follow a row" changes what is drawn without Draw map: the ticks follow it (set while rendering, the
@@ -138,7 +139,8 @@ function MapView({
     setTicks(drawnNow);
   }
   const changed = (Object.keys(ticks) as Array<keyof Ticks>).some((k) => ticks[k] !== drawnNow[k]);
-  const draw = () =>
+  const draw = () => {
+    if (Object.values(ticks).some(Boolean)) setLayersOpen(false);
     set({
       layers: {
         ...layers,
@@ -150,6 +152,7 @@ function MapView({
       },
       dual: ticks.dual,
     });
+  };
   const drawn = DRAWN.some((k) => layers[k]) || view.dual;
   const [focus, setFocus] = useState<[number, number] | null>(null);
   const short = spanDays(scope) <= MAX_TRACK_DAYS;

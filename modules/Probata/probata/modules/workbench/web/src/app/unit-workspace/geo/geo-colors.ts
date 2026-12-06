@@ -11,6 +11,7 @@ export interface GeoLayers {
   heat: boolean;
 }
 export const ACTIVITY_COLOR = "#7FE0D0";
+export const GPS_POINT_COLOR = "#FFB454";
 /** The second-device layer (twin and flip fixes). */
 export const DUAL_COLOR = "#FF8793";
 /** Where the map opens: Genesee County, Michigan, [lng, lat] (owner 2026-11-11 23:26), and its zoom. */
