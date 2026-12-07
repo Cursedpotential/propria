@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "think": {
+      "type": "http",
+      "url": "https://mcp.mitechconsult.com/think/mcp"
+    }
+  }
+}

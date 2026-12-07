@@ -1,0 +1,22 @@
+services:
+  think:
+    build: .
+    restart: unless-stopped
+    environment:
+      TSNET_SERVICE: ${TSNET_SERVICE:?set the advertised Tailscale service name}
+      TSNET_HOSTNAME: ${TSNET_HOSTNAME:?set the Tailscale hostname}
+      TSNET_TAG: ${TSNET_TAG:?set the approved service identity tag}
+      TSNET_AUTHKEY_FILE: /run/secrets/think-tsnet-key
+      THINK_UPSTREAM_TOKEN_FILE: /run/secrets/think-upstream-token
+    volumes:
+      - data:/data
+    secrets:
+      - think-tsnet-key
+      - think-upstream-token
+secrets:
+  think-tsnet-key:
+    file: ${THINK_TSNET_AUTHKEY_FILE:?set the host auth key file}
+  think-upstream-token:
+    file: ${THINK_UPSTREAM_TOKEN_FILE:?set the host upstream bearer file}
+volumes:
+  data:
