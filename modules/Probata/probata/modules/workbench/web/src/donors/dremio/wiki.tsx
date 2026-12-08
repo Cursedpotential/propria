@@ -20,7 +20,8 @@
  * pages/ExplorePage/components/DataColumns/{DataColumn.jsx,HighlightedColumnName.tsx} and components/WikiEmptyState.tsx
  * (see UPSTREAM.json).
  */
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import DOMPurify from "dompurify";
+import { useCallback, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Marked } from "marked";
 import { cx } from "./dremio-util";
 import { Icon, IconButton } from "./dremio-ui";
@@ -179,8 +180,18 @@ const markdown = new Marked({
 
 /** Render wiki markdown read-only (Dremio `MarkdownEditor` in `readMode`). */
 function WikiMarkdown({ text }: { text: string }) {
-  const html = useMemo(() => markdown.parse(text) as string, [text]);
-  return <div className="wiki-markdown" dangerouslySetInnerHTML={{ __html: html }} />;
+  const mountMarkdown = useCallback(
+    (slot: HTMLDivElement | null) => {
+      if (!slot) return;
+      const fragment = DOMPurify.sanitize(markdown.parse(text, { async: false }), {
+        USE_PROFILES: { html: true },
+        RETURN_DOM_FRAGMENT: true,
+      });
+      slot.replaceChildren(fragment);
+    },
+    [text]
+  );
+  return <div className="wiki-markdown" ref={mountMarkdown} />;
 }
 
 export interface WikiCapabilities {

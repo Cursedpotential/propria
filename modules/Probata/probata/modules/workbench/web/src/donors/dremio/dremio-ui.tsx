@@ -17,8 +17,11 @@
  * Spinner) that dac/ui components import. Icons are the real dac/ui-lib/icons/dremio-dark SVGs from
  * dremio/dremio-oss (see UPSTREAM.json); the buttons are minimal local equivalents.
  */
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import DOMPurify from "dompurify";
+import { useCallback, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { cx, iconSvg } from "./dremio-util";
+
+const iconFragments = new Map<string, DocumentFragment>();
 
 /** Render a transplanted Dremio dark-theme icon by its upstream name (the `<dremio-icon name>` contract).
  * Inputs: `name` like `entities/space`, optional size in px and `alt` for assistive text. Output: an inline SVG that
@@ -38,15 +41,34 @@ export function Icon({
   style?: CSSProperties;
 }) {
   const svg = iconSvg(name);
+  const mountIcon = useCallback(
+    (slot: HTMLSpanElement | null) => {
+      if (!slot) return;
+      if (!svg) {
+        slot.replaceChildren();
+        return;
+      }
+      let fragment = iconFragments.get(svg);
+      if (!fragment) {
+        fragment = DOMPurify.sanitize(svg, {
+          USE_PROFILES: { svg: true, svgFilters: true },
+          RETURN_DOM_FRAGMENT: true,
+        });
+        iconFragments.set(svg, fragment);
+      }
+      slot.replaceChildren(fragment.cloneNode(true));
+    },
+    [svg]
+  );
   return (
     <span
+      ref={mountIcon}
       className={cx("dremio-icon", className)}
       role={alt ? "img" : undefined}
       aria-label={alt}
       aria-hidden={alt ? undefined : true}
       style={{ inlineSize: size, blockSize: size, ...style }}
       data-icon={name}
-      dangerouslySetInnerHTML={{ __html: svg ?? "" }}
     />
   );
 }
