@@ -75,12 +75,12 @@ func TestWindowVectorEncodingAndMaximumCosine(t *testing.T) {
 		}
 	}
 	row := windowRow{Count: 2, Vectors: data}
-	scores, err := maxWindowScores(row, [][]float64{{1, 0}, {-1, 0}}, 2)
-	if err != nil || len(data) != 16 || scores[0] < .59999 || scores[0] > .60001 || scores[1] != 1 {
+	scores, best, err := maxWindowScores(row, [][]float64{{1, 0}, {-1, 0}}, 2)
+	if err != nil || best[0] != 0 || best[1] != 1 || len(data) != 16 || scores[0] < .59999 || scores[0] > .60001 || scores[1] != 1 {
 		t.Fatalf("wrong F32 max cosine %v, %v", scores, err)
 	}
 	row.Count = 3
-	if _, err = maxWindowScores(row, [][]float64{{1, 0}}, 2); err == nil {
+	if _, _, err = maxWindowScores(row, [][]float64{{1, 0}}, 2); err == nil {
 		t.Fatal("accepted incomplete visible record")
 	}
 }

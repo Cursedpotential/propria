@@ -69,7 +69,9 @@ function HitExcerpt({ hit, query }: { hit: ChatHit; query: string }) {
   const semantic = hit.contributions.semantic_rank;
   const characters = Array.from(hit.excerpt);
   const limit = 360;
-  const match = hit.excerpt.indexOf(query);
+  const literal = hit.excerpt.indexOf(query);
+  const window = hit.matched_windows?.[0];
+  const match = literal >= 0 || !window ? literal : hit.excerpt.indexOf(window);
   const matchStart = match < 0 ? 0 : Array.from(hit.excerpt.slice(0, match)).length;
   const start = Math.max(0, Math.min(matchStart - 64, characters.length - limit));
   const end = Math.min(start + limit, characters.length);

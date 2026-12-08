@@ -20908,6 +20908,8 @@ export interface components {
       contributions: {
         [key: string]: number;
       };
+      /** Matched Windows */
+      matched_windows?: string[];
     };
     /** ChatPlanPin */
     ChatPlanPin: {

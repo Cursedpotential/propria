@@ -2769,6 +2769,11 @@ components:
       title: ChatOpenRequest
     ChatPassageHit:
       properties:
+        matched_windows:
+          items:
+            type: string
+          type: array
+          title: Matched Windows
         chunk_id:
           type: string
           title: Chunk Id

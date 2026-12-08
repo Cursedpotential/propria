@@ -109,6 +109,7 @@ class ChatPassageHit(BaseModel):
     source_pieces: list[ChatSourcePiece]
     citation: PassageCitation
     contributions: dict[str, float]
+    matched_windows: list[str] = Field(default_factory=list)
 
 
 class ChatSearchResponse(BaseModel):
@@ -276,7 +277,7 @@ def passage_router(studio) -> APIRouter:
                 contributions.update({f"concept_rank_{i}": rank for i, rank in enumerate(hit.get("concept_ranks", []), 1)})
                 hits.append(ChatPassageHit(chunk_id=p["chunk_id"], excerpt=p["text"], source_pieces=p["pieces"],
                     citation=PassageCitation(**approved.pin, chunk_id=p["chunk_id"], spans=spans, scope=body.scope),
-                    contributions=contributions))
+                    contributions=contributions, matched_windows=hit.get("matched_windows", [])))
         return ChatSearchResponse(coverage=coverage, hits=hits)
 
     async def checked(package_id: str, body: ChatOpenRequest):

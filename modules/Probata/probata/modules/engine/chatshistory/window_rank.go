@@ -228,18 +228,19 @@ func queryConcepts(query string) []string {
 }
 
 // Query vectors are unit-length. Read each stored F32 once for all query legs.
-func maxWindowScores(row windowRow, queries [][]float64, dimensions int) ([]float64, error) {
+func maxWindowScores(row windowRow, queries [][]float64, dimensions int) ([]float64, []int, error) {
 	if dimensions < 1 || row.Count < 1 || len(row.Vectors)%4 != 0 || len(row.Vectors)/4/dimensions != row.Count ||
 		len(row.Vectors)/4%dimensions != 0 {
-		return nil, errors.New("stored passage window dimensions are inconsistent")
+		return nil, nil, errors.New("stored passage window dimensions are inconsistent")
 	}
 	scores := make([]float64, len(queries))
 	for i, q := range queries {
 		if len(q) != dimensions {
-			return nil, errors.New("window query dimension differs from its embedding space")
+			return nil, nil, errors.New("window query dimension differs from its embedding space")
 		}
 		scores[i] = math.Inf(-1)
 	}
+	best := make([]int, len(queries))
 	dots := make([]float64, len(queries))
 	for win := 0; win < row.Count; win++ {
 		clear(dots)
@@ -247,17 +248,19 @@ func maxWindowScores(row windowRow, queries [][]float64, dimensions int) ([]floa
 			offset := 4 * (win*dimensions + d)
 			v := float64(math.Float32frombits(binary.LittleEndian.Uint32(row.Vectors[offset:])))
 			if math.IsInf(v, 0) || math.IsNaN(v) {
-				return nil, errors.New("stored passage window has a nonfinite component")
+				return nil, nil, errors.New("stored passage window has a nonfinite component")
 			}
 			for k, q := range queries {
 				dots[k] += v * q[d]
 			}
 		}
 		for k, dot := range dots {
-			scores[k] = max(scores[k], dot)
+			if dot > scores[k] {
+				scores[k], best[k] = dot, win
+			}
 		}
 	}
-	return scores, nil
+	return scores, best, nil
 }
 
 func fuseWindowScores(hits []Hit, scores [][]float64) []Hit {
@@ -381,9 +384,23 @@ func (s *Store) RankPassageWindows(ctx context.Context, pin PlanPin, scope Histo
 		if sourceHash != row.SourceHash {
 			return nil, errors.New("ranked passage differs from its window source hash")
 		}
-		values, err := maxWindowScores(row, queries, cfg.Dimensions)
+		values, best, err := maxWindowScores(row, queries, cfg.Dimensions)
 		if err != nil {
 			return nil, err
+		}
+		windows, err := sourceWindows(candidate.Passage)
+		if err != nil {
+			return nil, err
+		}
+		if len(windows) != row.Count {
+			return nil, errors.New("window count differs from the approved native fields")
+		}
+		seen := make(map[int]bool, len(best))
+		for _, i := range best {
+			if !seen[i] {
+				candidate.MatchedWindows = append(candidate.MatchedWindows, windows[i])
+				seen[i] = true
+			}
 		}
 		hits = append(hits, candidate)
 		scores = append(scores, values)

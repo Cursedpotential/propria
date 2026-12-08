@@ -13,12 +13,13 @@ import (
 )
 
 type Hit struct {
-	Passage      IndexedPassage `json:"passage"`
-	KeywordRank  int            `json:"keyword_rank,omitempty"`
-	SemanticRank int            `json:"semantic_rank,omitempty"`
-	Score        float64        `json:"score"`
-	WindowRank   int            `json:"window_rank,omitempty"`
-	ConceptRanks []int          `json:"concept_ranks,omitempty"`
+	MatchedWindows []string       `json:"matched_windows,omitempty"`
+	Passage        IndexedPassage `json:"passage"`
+	KeywordRank    int            `json:"keyword_rank,omitempty"`
+	SemanticRank   int            `json:"semantic_rank,omitempty"`
+	Score          float64        `json:"score"`
+	WindowRank     int            `json:"window_rank,omitempty"`
+	ConceptRanks   []int          `json:"concept_ranks,omitempty"`
 }
 
 // Search applies exact Package/source/plan/model constraints in both query

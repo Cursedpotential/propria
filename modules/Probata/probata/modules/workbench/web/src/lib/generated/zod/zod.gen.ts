@@ -7066,6 +7066,7 @@ export const zChatPassageHit = z.object({
   source_pieces: z.array(zChatSourcePiece),
   citation: zPassageCitation,
   contributions: z.record(z.string(), z.number()),
+  matched_windows: z.array(z.string()).optional(),
 });
 
 /**
