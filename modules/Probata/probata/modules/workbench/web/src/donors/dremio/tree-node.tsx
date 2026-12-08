@@ -46,6 +46,7 @@ export interface TreeSelection {
   onToggle: (node: DremioNode) => void;
   /** Hidden checkbox (not greyed) when false, e.g. root nodes. */
   isCheckable: (node: DremioNode) => boolean;
+  isDisabled?: (node: DremioNode) => boolean;
 }
 
 export interface TreeNodeProps {
@@ -61,6 +62,7 @@ export interface TreeNodeProps {
   focusId?: string;
   onFocusNode?: (id: string) => void;
   handleSelectedNodeChange: (node: DremioNode, isNodeExpanded: boolean) => void;
+  onToggleExpanded?: (node: DremioNode, isNodeExpanded: boolean) => void;
   loadingItems?: Record<string, LoadingItem>;
   pageItems?: Record<string, PageItem>;
   onLoadMore?: (node: DremioNode) => void;
@@ -133,6 +135,7 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
     focusId,
     onFocusNode,
     handleSelectedNodeChange,
+    onToggleExpanded,
     loadingItems,
     pageItems,
     onLoadMore,
@@ -164,8 +167,10 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
   if (hiddenType(node.type)) return null;
 
   const checkable = selection?.isCheckable(node) ?? false;
+  const checkDisabled = selection?.isDisabled?.(node) ?? false;
   const checkState = selection && checkable ? selection.checkState(node) : undefined;
   const toggle = () => handleSelectedNodeChange(node, expanded);
+  const toggleExpanded = () => (onToggleExpanded ?? handleSelectedNodeChange)(node, expanded);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter") {
@@ -173,16 +178,17 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
       toggle();
     } else if (event.key === " " && !event.shiftKey) {
       event.preventDefault();
-      if (checkable) selection?.onToggle(node);
-      else if (expandable) toggle();
+      if (checkable) {
+        if (!checkDisabled) selection?.onToggle(node);
+      } else if (expandable) toggleExpanded();
     } else if (event.key === "ArrowRight" && expandable && !expanded) {
       event.preventDefault();
       event.stopPropagation();
-      toggle();
+      toggleExpanded();
     } else if (event.key === "ArrowLeft" && expandable && expanded) {
       event.preventDefault();
       event.stopPropagation();
-      toggle();
+      toggleExpanded();
     }
   };
 
@@ -278,11 +284,11 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
           {nodeIsInProgress && <Spinner style={{ position: "relative", width: 12, height: 12 }} />}
           {expandable && !nodeIsInProgress && (
             <IconButton
-              aria-label="Expand Node"
+              aria-label={onToggleExpanded && expanded ? "Collapse Node" : "Expand Node"}
               tabIndex={-1}
               onClick={(event) => {
                 event.preventDefault();
-                toggle();
+                toggleExpanded();
               }}
               className="TreeNode TreeNode__arrowIcon"
             >
@@ -297,6 +303,7 @@ export const TreeNode = memo(function TreeNode(props: TreeNodeProps) {
               tabIndex={-1}
               aria-label={`Select ${node.name}`}
               checked={checkState === "true"}
+              disabled={checkDisabled}
               ref={(element) => {
                 if (element) element.indeterminate = checkState === "mixed";
               }}

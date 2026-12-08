@@ -44,11 +44,13 @@ export function useCandidatePages(enabled: boolean, candidateContainerId = "", p
  */
 export function CandidateList({
   enabled,
+  compact = false,
   isChecked,
   onToggleRow,
   isDisabled,
 }: {
   enabled: boolean;
+  compact?: boolean;
   isChecked?: (id: string) => boolean;
   onToggleRow?: (row: StudioCandidateSummary) => void;
   isDisabled?: (row: StudioCandidateSummary) => boolean;
@@ -96,7 +98,7 @@ export function CandidateList({
       ) : !rows.length ? (
         <p className="studio-muted">No candidates.</p>
       ) : (
-        <div className="studio-candidates">
+        <div className={compact ? "studio-candidates studio-candidates--compact" : "studio-candidates"}>
           <table className="studio-browser__files">
             <thead>
               <tr>
@@ -106,9 +108,9 @@ export function CandidateList({
                   </th>
                 )}
                 <th scope="col">Name</th>
-                <th scope="col">Kind</th>
+                {!compact && <th scope="col">Kind</th>}
                 <th scope="col">Files</th>
-                <th scope="col">Adopted into</th>
+                {!compact && <th scope="col">Adopted into</th>}
               </tr>
             </thead>
             <tbody>
@@ -141,11 +143,13 @@ export function CandidateList({
                       {candidateName(row)}
                     </button>
                   </td>
-                  <td>{row.kind ?? "—"}</td>
+                  {!compact && <td>{row.kind ?? "—"}</td>}
                   <td>{row.members_total.toLocaleString("en-US")}</td>
-                  <td className="studio-mono studio-ellipsis" title={row.adopted_into ?? undefined}>
-                    {row.adopted_into ?? "—"}
-                  </td>
+                  {!compact && (
+                    <td className="studio-mono studio-ellipsis" title={row.adopted_into ?? undefined}>
+                      {row.adopted_into ?? "—"}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

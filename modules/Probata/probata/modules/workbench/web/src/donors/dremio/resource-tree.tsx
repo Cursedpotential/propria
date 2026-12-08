@@ -261,6 +261,7 @@ export interface ResourceTreeProps extends Omit<
   handleSidebarCollapse?: () => void;
   /** Heading text; Dremio shows the "Data" tab. */
   heading?: string;
+  compact?: boolean;
 }
 
 /** The browsable tree (Dremio `ResourceTree` + `TreeBrowser`): "Data" heading, sort menu, search, then the home node first and the other roots sorted.
@@ -280,6 +281,7 @@ export default function ResourceTree(props: ResourceTreeProps) {
     sidebarCollapsed,
     handleSidebarCollapse,
     heading = formatMessage("Dataset.Data"),
+    compact = false,
     onRangeSelect,
     ...nodeProps
   } = props;
@@ -364,23 +366,27 @@ export default function ResourceTree(props: ResourceTreeProps) {
   return (
     <div className="resourceTree">
       <div className="TreeBrowser">
-        <div className={cx("TreeBrowser-heading", "--dataset", sidebarCollapsed && "--collapsed")}>
-          {!sidebarCollapsed && <div className="TreeBrowser-tab">{heading}</div>}
-          {isCollapsable && (
-            <IconButton tooltip={collapseText} onClick={handleSidebarCollapse} className="collapseButton">
-              <Icon
-                name={sidebarCollapsed ? "scripts/CollapseRight" : "scripts/CollapseLeft"}
-                size={24}
-                alt={collapseText}
-              />
-            </IconButton>
-          )}
-        </div>
+        {!compact && (
+          <div className={cx("TreeBrowser-heading", "--dataset", sidebarCollapsed && "--collapsed")}>
+            {!sidebarCollapsed && <div className="TreeBrowser-tab">{heading}</div>}
+            {isCollapsable && (
+              <IconButton tooltip={collapseText} onClick={handleSidebarCollapse} className="collapseButton">
+                <Icon
+                  name={sidebarCollapsed ? "scripts/CollapseRight" : "scripts/CollapseLeft"}
+                  size={24}
+                  alt={collapseText}
+                />
+              </IconButton>
+            )}
+          </div>
+        )}
         {!sidebarCollapsed && (
           <>
-            <div className="TreeBrowser__subHeading">
-              <SortDropDownMenu menuList={RESOURCE_LIST_SORT_MENU} sortValue={sort} setSortValue={setSort} />
-            </div>
+            {!compact && (
+              <div className="TreeBrowser__subHeading">
+                <SortDropDownMenu menuList={RESOURCE_LIST_SORT_MENU} sortValue={sort} setSortValue={setSort} />
+              </div>
+            )}
             {search && onSearchSelect && <SearchDatasetsPopover search={search} onSelect={onSearchSelect} />}
             <div
               className="resourceTreeContainer global-tree"

@@ -453,6 +453,10 @@ a.pw-brand {
   align-items: center;
   gap: 8px;
 }
+.pw-waiting--compact {
+  max-height: 28dvh;
+  padding: 4px 10px;
+}
 .pw-waiting-heading + .pw-waiting-list {
   margin-top: 6px;
 }

@@ -141,22 +141,24 @@ type Row = { key: string; since: string } & (
 
 /** Render the strip under the overview heading. An honest error or truncation note shows even when no item does. */
 const OPEN_KEY = "pw-waiting-open";
-export function WaitingOnYou() {
+export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
+  const storageKey = compact ? `${OPEN_KEY}-sources` : OPEN_KEY;
   /* Pinned at the top of every screen; collapsible to one line, remembered per browser (Matt 2026-11-23 08:45 EST). */
   const [open, setOpen] = useState(() => {
     try {
-      return window.localStorage.getItem(OPEN_KEY) !== "false";
+      const saved = window.localStorage.getItem(storageKey);
+      return saved === null ? !compact : saved === "true";
     } catch {
-      return true;
+      return !compact;
     }
   });
   useEffect(() => {
     try {
-      window.localStorage.setItem(OPEN_KEY, String(open));
+      window.localStorage.setItem(storageKey, String(open));
     } catch {
       /* still works without storage */
     }
-  }, [open]);
+  }, [open, storageKey]);
   const { pending, resolving, items, failedRuns } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
   const pathOf = useContainerPaths(items.map((item) => item.containerId ?? ""));
@@ -171,12 +173,14 @@ export function WaitingOnYou() {
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
   if (!rows.length && !pending.data?.truncated && !failedRuns && !pending.isError && !proposals.isError) return null;
   return (
-    <section className="pw-waiting" aria-labelledby="pw-waiting-title">
+    <section className={compact ? "pw-waiting pw-waiting--compact" : "pw-waiting"} aria-labelledby="pw-waiting-title">
       <header className="pw-waiting-heading">
         <Hourglass size={16} aria-hidden="true" />
         <h2 id="pw-waiting-title">Waiting on you</h2>
         <span className="pw-waiting-count">{rows.length}</span>
-        {!open && rows[0] && <span className="pw-waiting-peek">Oldest since {readableTime(rows[0].since)}</span>}
+        {!compact && !open && rows[0] && (
+          <span className="pw-waiting-peek">Oldest since {readableTime(rows[0].since)}</span>
+        )}
         <button
           type="button"
           className="pw-waiting-toggle"

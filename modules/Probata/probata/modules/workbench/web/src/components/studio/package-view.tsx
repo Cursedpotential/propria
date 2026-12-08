@@ -879,6 +879,7 @@ export function StudioFileViewer({
   initialPath,
   initialEntry,
   membership,
+  compact = false,
 }: {
   source: ViewerSource;
   title: string;
@@ -888,6 +889,7 @@ export function StudioFileViewer({
   initialPath?: string;
   initialEntry?: string;
   membership?: PreviewMembership;
+  compact?: boolean;
 }) {
   const tree = useQuery({
     queryKey: [...source.key, "tree"],
@@ -952,12 +954,13 @@ export function StudioFileViewer({
     }
     return { files, bytes };
   }, [entries]);
+  const singlePreview = compact && entries.length === 1 && !listingIncomplete && activeFile?.kind !== "archive";
   return (
     <section className="pv-page" aria-label={title}>
       <div className="pv-header">
         <div className="pv-header-main">
           <strong className="pv-title">{title}</strong>
-          {subtitle && <span className="studio-muted pv-repr">{subtitle}</span>}
+          {subtitle && !compact && <span className="studio-muted pv-repr">{subtitle}</span>}
         </div>
         <div className="pv-header-side">
           <span className="pv-totals studio-mono">
@@ -974,63 +977,65 @@ export function StudioFileViewer({
           )}
         </div>
       </div>
-      <div className="pv-panel">
-        <aside className="pv-aside" aria-label="Files">
-          <label className="pv-filter">
-            <Search size={14} aria-hidden="true" />
-            <input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filter files"
-              aria-label="Filter files"
-            />
-          </label>
-          {tree.isPending ? (
-            <p className="studio-muted" role="status">
-              Listing files…
-            </p>
-          ) : tree.error ? (
-            <PreviewError error={tree.error} />
-          ) : (
-            <>
-              <FileTree
-                entries={entries}
-                filter={filter}
-                selected={activeFile?.path ?? ""}
-                onSelect={open}
-                membership={membership}
+      <div className={singlePreview ? "pv-panel pv-panel--single" : "pv-panel"}>
+        {!singlePreview && (
+          <aside className="pv-aside" aria-label="Files">
+            <label className="pv-filter">
+              <Search size={14} aria-hidden="true" />
+              <input
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="Filter files"
+                aria-label="Filter files"
               />
-              {source.archivePage &&
-                more.map(({ member, next_offset }) => (
-                  <button
-                    key={member}
-                    type="button"
-                    className="pv-more text-left break-all"
-                    disabled={!!loadingArchive}
-                    onClick={() => void loadArchive(member, next_offset)}
-                  >
-                    {loadingArchive === member ? `Loading ${member}…` : `Show more entries in ${member}`}
-                  </button>
-                ))}
-              {archiveError !== null && archiveError !== undefined && <PreviewError error={archiveError} />}
-              {listingIncomplete && tree.data.truncated && (
-                <p className="studio-muted pv-note">Some files or archive entries aren’t listed yet.</p>
-              )}
-              {tree.data.unreadable.length > 0 && (
-                <div className="pv-unreadable" role="status">
-                  {tree.data.unreadable.map((item) => (
-                    <p key={item.member}>
-                      <CircleAlert size={13} aria-hidden="true" />
-                      <span>
-                        <code>{item.member}</code> {item.detail}
-                      </span>
-                    </p>
+            </label>
+            {tree.isPending ? (
+              <p className="studio-muted" role="status">
+                Listing files…
+              </p>
+            ) : tree.error ? (
+              <PreviewError error={tree.error} />
+            ) : (
+              <>
+                <FileTree
+                  entries={entries}
+                  filter={filter}
+                  selected={activeFile?.path ?? ""}
+                  onSelect={open}
+                  membership={membership}
+                />
+                {source.archivePage &&
+                  more.map(({ member, next_offset }) => (
+                    <button
+                      key={member}
+                      type="button"
+                      className="pv-more text-left break-all"
+                      disabled={!!loadingArchive}
+                      onClick={() => void loadArchive(member, next_offset)}
+                    >
+                      {loadingArchive === member ? `Loading ${member}…` : `Show more entries in ${member}`}
+                    </button>
                   ))}
-                </div>
-              )}
-            </>
-          )}
-        </aside>
+                {archiveError !== null && archiveError !== undefined && <PreviewError error={archiveError} />}
+                {listingIncomplete && tree.data.truncated && (
+                  <p className="studio-muted pv-note">Some files or archive entries aren’t listed yet.</p>
+                )}
+                {tree.data.unreadable.length > 0 && (
+                  <div className="pv-unreadable" role="status">
+                    {tree.data.unreadable.map((item) => (
+                      <p key={item.member}>
+                        <CircleAlert size={13} aria-hidden="true" />
+                        <span>
+                          <code>{item.member}</code> {item.detail}
+                        </span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </aside>
+        )}
         <FilePreview
           key={activeFile?.path ?? ""}
           source={source}
@@ -1042,7 +1047,14 @@ export function StudioFileViewer({
           anchor={selected?.anchor ?? ""}
         />
       </div>
-      <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
+      {compact && subtitle ? (
+        <details className="pv-footer studio-muted">
+          <summary>Details</summary>
+          <p>{subtitle}</p>
+        </details>
+      ) : (
+        <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
+      )}
     </section>
   );
 }
@@ -1078,7 +1090,17 @@ export function StudioContainerFiles({ containerId, expected }: { containerId: s
  * Inputs: root ID and relative file path from the vault tree. Reads the same file handlers as package views;
  * no catalog writes, source moves or discovery prerequisite. Archives expose their bounded member listing.
  */
-export function StudioVaultFile({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
+export function StudioVaultFile({
+  root,
+  path,
+  onClose,
+  compact,
+}: {
+  root: string;
+  path: string;
+  onClose: () => void;
+  compact?: boolean;
+}) {
   const source = useMemo<ViewerSource>(() => {
     const rawUrl = (member: string, entry: string) =>
       `${STUDIO_API_BASE}/vault/raw?${new URLSearchParams({ root, path: member, entry })}`;
@@ -1110,6 +1132,7 @@ export function StudioVaultFile({ root, path, onClose }: { root: string; path: s
       subtitle={`${root}/${path}`}
       initialPath={path}
       onClose={onClose}
+      compact={compact}
     />
   );
 }

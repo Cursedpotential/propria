@@ -58,13 +58,7 @@ import "./workspace.css";
  * Sources plan step 3, Claude Code · Opus 5.5 · 2026-11-21: the Intake | Catalog modes and their tabs are replaced by regions. */
 function SourcesView({ active }: { active: boolean }) {
   useSourcesLive(active);
-  return (
-    <div className="src-module">
-      <div className="src-module__body src-module__body--scroll">
-        <SourcesScreen />
-      </div>
-    </div>
-  );
+  return <SourcesScreen />;
 }
 
 /* Right-side chat dock (owner 2026-11-22 19:06 EST, "Go with A: right-side chat dock"): Agent Chat leaves the card grid,
@@ -294,7 +288,10 @@ function WorkspaceSession({
       />
       <main className="pw-main" id="workspace-content">
         {/* Pinned on every screen (Matt 2026-11-23 08:45 EST: "it needs to be hovering at the top. Regardless of where"). */}
-        <WaitingOnYou />
+        <WaitingOnYou
+          key={expanded === "package" && native.kind === "none" ? "sources" : "workspace"}
+          compact={expanded === "package" && native.kind === "none"}
+        />
         {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
         <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
           <div>
@@ -692,7 +689,9 @@ function ExpandedModule(
         props.params.get("view") === "reader";
       return (
         <div className="space-y-3">
-          <a className="pw-button inline-flex" href="/sbv/">Browse raw and normalized messages</a>
+          <a className="pw-button inline-flex" href="/sbv/">
+            Browse raw and normalized messages
+          </a>
           {scoped ? <UnitIntakeWorkspace /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />}
         </div>
       );

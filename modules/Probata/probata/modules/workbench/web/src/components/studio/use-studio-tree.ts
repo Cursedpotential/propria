@@ -63,8 +63,30 @@ export function useStudioTree(roots: StudioScanRoot[] | undefined) {
         ...previous,
         loading: { ...previous.loading, [node.id]: { isInProgress: false, isFailed: true, error: message } },
       }));
+    } finally {
+      if (aborts.current.get(node.id) === controller) aborts.current.delete(node.id);
     }
   }, []);
+
+  /** Open all ancestors of a location reached through a URL or a search result. */
+  const reveal = useCallback(
+    (root: StudioScanRoot, folder: string) => {
+      const ancestors = [rootNode(root)];
+      let path = "";
+      for (const name of folder.split("/").filter(Boolean)) {
+        path = path ? `${path}/${name}` : name;
+        ancestors.push(entryNode({ kind: "dir", path, name, size: null }, root.id, ancestors[ancestors.length - 1]));
+      }
+      setState((previous) => ({
+        ...previous,
+        expanded: new Set([...previous.expanded, ...ancestors.map((node) => node.id)]),
+      }));
+      for (const node of ancestors) {
+        if (stateRef.current.children[node.id] === undefined && !aborts.current.has(node.id)) void load(node);
+      }
+    },
+    [load]
+  );
 
   /** Open or close a folder; its listing loads the first time it opens. Files are leaves and do nothing. */
   const toggle = useCallback(
@@ -98,5 +120,5 @@ export function useStudioTree(roots: StudioScanRoot[] | undefined) {
   }, [roots, state.children]);
 
   const isExpanded = useCallback((node: DremioNode) => state.expanded.has(node.id), [state.expanded]);
-  return { tree, toggle, retry, isExpanded, loading: state.loading, truncated: state.truncated };
+  return { tree, toggle, reveal, retry, isExpanded, loading: state.loading, truncated: state.truncated };
 }
