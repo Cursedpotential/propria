@@ -1,11 +1,11 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16.
 import { useId, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ReviewSelection, ReviewStatusChip } from "@/platform-ui/review-controls";
-import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
+import { useBrowserSearchParams } from "@/lib/router-compat";
 import { newRequestKey, packageProcessParam } from "@/lib/intake-client";
 import {
   METADATA_FIELDS,
@@ -23,6 +23,7 @@ import {
   type MetadataDecisionBody,
   type MetadataField,
   type MetadataProposal,
+  type PendingResponse,
   type ProposedField,
   type Relevance,
   type SMSMetadata,
@@ -44,6 +45,7 @@ interface CorrectionDraft {
   text: string;
   rawId: string;
   note?: string;
+  otherIdentity?: boolean;
 }
 interface MetadataDraft {
   file: PackageReviewFile;
@@ -184,6 +186,7 @@ const identityFields = [
   { name: "backup_holder", label: "Who held the backup?" },
 ] as const;
 const timezoneFields = ["device_timezone", "tz_source"];
+const otherIdentityOption = "__other_person__";
 const mattSalem = "Matthew S. Salem";
 const messagingCellOwners = new Map([
   ["sms", mattSalem],
@@ -201,7 +204,7 @@ function identityValue(
   name: (typeof identityFields)[number]["name"],
   cellLabel: string | undefined,
   suggested?: DeviceHolderSuggestion | null
-): { value: string; note?: string; hint?: string } {
+): { value: string; note?: string } {
   const edit = draft.corrections[correctionKey(name)];
   if (edit) return { value: edit.text };
   const proposed = draft.file.review?.proposal?.fields.find((field) => field.field === name)?.value;
@@ -209,14 +212,13 @@ function identityValue(
   const deviceOwner = messagingCellOwners.get(cellLabel ?? "");
   if (deviceOwner) {
     return name === "device_holder"
-      ? { value: deviceOwner, note: "Confirmed device owner from the Cell assignment.", hint: "From this Cell." }
+      ? { value: deviceOwner, note: "Confirmed device owner from the Cell assignment." }
       : { value: mattSalem, note: "Confirmed backup custody reported by Matt." };
   }
   if (name === "device_holder" && suggested) {
     return {
       value: suggested.name,
       note: "Confirmed phone-number registry match (" + suggested.person_id + ").",
-      hint: "Suggested from the phone-number registry.",
     };
   }
   return { value: "" };
@@ -559,7 +561,7 @@ export function MetadataDecision({
     Object.values(drafts).map((draft) => draft.file)
   );
   const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
+  const router = useRouter();
   const client = useQueryClient();
   const selectorId = useId();
   const [selected, setSelected] = useState("");
@@ -571,6 +573,7 @@ export function MetadataDecision({
       file.workflowId === onlyFile.workflowId &&
       file.fileKey === onlyFile.fileKey);
   const reviewFiles = review.files.filter(inScope);
+  const p1 = reviewFiles.filter((file) => file.review?.pause === "P1");
   const targets = new Map(
     reviewFiles
       .filter((file) => file.review?.pause === "P1" || !!file.member?.stage)
@@ -587,6 +590,7 @@ export function MetadataDecision({
         params.get(`review_file_${target.packageId}`) === target.fileKey &&
         params.get(packageProcessParam(target.packageId)) === target.workflowId
     ) ??
+    p1[0] ??
     files[0];
   const receiptId =
     file &&
@@ -617,7 +621,6 @@ export function MetadataDecision({
     restored.decision_id !== localDraft?.ignoredDecisionId &&
     (restored.delivery_state === "applied" || !localDraft?.decision);
   const draft = localDraft && usableRestored ? { ...localDraft, decision: restored } : localDraft;
-  const p1 = reviewFiles.filter((file) => file.review?.pause === "P1");
 
   /** Pin a known delivery address/decision to its package using existing shareable URL state.
    * Inputs: file and optional stored decision. Output: navigation promise; effects: URL only.
@@ -634,7 +637,7 @@ export function MetadataDecision({
     next.set(packageProcessParam(target.packageId), target.workflowId);
     next.set(`review_file_${target.packageId}`, target.fileKey);
     if (decision) next.set(`review_decision_${target.packageId}`, decision.decision_id);
-    await navigate.replace(intakeWorkspaceHref(next, {}, "/workspace"));
+    await router.navigate({ href: window.location.pathname + "?" + next, replace: true, resetScroll: false });
   }
 
   /** Deliver one frozen draft or retry its stored decision while preserving ambiguous attempts.
@@ -653,6 +656,8 @@ export function MetadataDecision({
     locked.current.add(key);
     let attempt = value.attempt;
     const earlierAttempt = !!value.attempt || !!value.decision;
+    const proposal = value.file.review?.proposal;
+    const messagingReview = !!proposal && isMessaging(proposal);
     try {
       const retryStored = value.decision && ["stored", "send_failed"].includes(value.decision.delivery_state);
       if (!attempt && !retryStored) {
@@ -685,14 +690,50 @@ export function MetadataDecision({
         }))
       )
         throw new Error("Package draft could not be saved. Submission was not sent.");
-      await pin(value.file, value.decision);
+      if (!messagingReview) await pin(value.file, value.decision);
       const decision = retryStored
         ? await retryStoredDecision(value.decision!.decision_id)
         : await sendMetadataDecision(value.file.workflowId, attempt!);
       if (decision.workflow_id !== value.file.workflowId || decision.target_key !== value.file.fileKey)
         throw new Error("Decision does not match this package file.");
       changeDraft(value.file, (current) => ({ ...current, attempt, decision, error: decision.error ?? undefined }));
-      await pin(value.file, decision);
+      if (messagingReview && decision.delivery_state === "applied" && decision.outcome?.outcome === "released") {
+        await client.cancelQueries({ queryKey: PENDING_REVIEW_KEY, exact: true });
+        client.setQueryData<PendingResponse>(
+          PENDING_REVIEW_KEY,
+          (pending) =>
+            pending && {
+              ...pending,
+              runs: pending.runs.map((run) => {
+                const waiting = run.pending;
+                if (run.workflow_id !== value.file.workflowId || waiting?.package_id !== value.file.packageId)
+                  return run;
+                return {
+                  ...run,
+                  pending: {
+                    ...waiting,
+                    reviews: waiting.reviews.filter(
+                      (item) =>
+                        item.pause !== "P1" ||
+                        item.file_key !== value.file.fileKey ||
+                        item.revision !== decision.revision
+                    ),
+                  },
+                };
+              }),
+            }
+        );
+        setSelected("");
+        const url = new URL(window.location.href);
+        const filePin = "review_file_" + value.file.packageId;
+        if (url.searchParams.get(filePin) === value.file.fileKey) {
+          url.searchParams.delete(filePin);
+          url.searchParams.delete("review_decision_" + value.file.packageId);
+          await router.navigate({ href: url.pathname + url.search, replace: true, resetScroll: false });
+        }
+      } else {
+        await pin(value.file, decision);
+      }
     } catch (error) {
       const actual = error instanceof ReviewError ? decisionInResponse(error.body) : null;
       const keyConflict =
@@ -780,6 +821,8 @@ export function MetadataDecision({
       validation = error instanceof Error ? error.message : String(error);
     }
 
+  if (applied && messaging && (!current || current.revision === draft?.revision) && !receiptId) return null;
+
   return (
     <section
       aria-label="Package metadata review"
@@ -836,7 +879,7 @@ export function MetadataDecision({
         </ul>
       ) : (
         <>
-          {files.length > 0 && (
+          {files.length > 1 && (
             <div className="space-y-2">
               <label htmlFor={selectorId} className="text-sm">
                 Package / file
@@ -869,7 +912,7 @@ export function MetadataDecision({
                   )}
                 />
               </div>
-              <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>
+              {!messaging && <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>}
               {file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}
               {file.member?.error && <p role="alert">{file.member.error}</p>}
               {stale && current?.pause === "P1" && (
@@ -887,25 +930,56 @@ export function MetadataDecision({
                       {messaging && (
                         <div className="grid gap-3 sm:grid-cols-2">
                           {identityFields.map(({ name, label }) => {
+                            const key = correctionKey(name);
                             const identity = identityValue(draft, name, cellLabel, holder);
+                            const other = draft.corrections[key]?.otherIdentity;
+                            const choices = new Set(messagingCellOwners.values());
+                            if (holder?.name) choices.add(holder.name);
+                            if (identity.value && !other) choices.add(identity.value);
+                            const update = (edit: CorrectionDraft) =>
+                              changeDraft(file, (value) => ({
+                                ...value,
+                                corrections: { ...value.corrections, [key]: edit },
+                                error: undefined,
+                              }));
                             return (
-                              <label key={name} className="block min-w-0 space-y-1 text-sm">
-                                <span className="block font-medium">{label}</span>
-                                <Input
-                                  value={identity.value}
-                                  required
-                                  disabled={editingLocked}
-                                  onChange={(event) => {
-                                    const text = event.target.value;
-                                    changeDraft(file, (value) => ({
-                                      ...value,
-                                      corrections: { ...value.corrections, [correctionKey(name)]: { text, rawId: "" } },
-                                      error: undefined,
-                                    }));
-                                  }}
-                                />
-                                {identity.hint && <span className="block text-pw-text-muted">{identity.hint}</span>}
-                              </label>
+                              <div key={name} className="min-w-0 space-y-1 text-sm">
+                                <label className="block space-y-1">
+                                  <span className="block font-medium">{label}</span>
+                                  <select
+                                    className="pw-button w-full"
+                                    value={other ? otherIdentityOption : identity.value}
+                                    required
+                                    disabled={editingLocked}
+                                    onChange={({ target }) =>
+                                      update(
+                                        target.value === otherIdentityOption
+                                          ? { text: "", rawId: "", otherIdentity: true }
+                                          : { text: target.value, rawId: "" }
+                                      )
+                                    }
+                                  >
+                                    <option value="" disabled>
+                                      Choose a person
+                                    </option>
+                                    {[...choices].map((person) => (
+                                      <option key={person}>{person}</option>
+                                    ))}
+                                    <option value={otherIdentityOption}>Someone else</option>
+                                  </select>
+                                </label>
+                                {other && (
+                                  <Input
+                                    aria-label={label + " Name"}
+                                    placeholder="Enter their name"
+                                    value={identity.value}
+                                    disabled={editingLocked}
+                                    onChange={({ target }) =>
+                                      update({ text: target.value, rawId: "", otherIdentity: true })
+                                    }
+                                  />
+                                )}
+                              </div>
                             );
                           })}
                         </div>
@@ -945,6 +1019,7 @@ export function MetadataDecision({
                         <summary className="cursor-pointer font-medium">
                           {messaging ? "Backup details" : "Edit metadata or view details"}
                         </summary>
+                        {messaging && <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>}
                         {proposal.sms && <SMSBackupFacts sms={proposal.sms} />}
                         <dl className="space-y-3 text-sm" aria-label="Proposed metadata and corrections">
                           {proposal.fields
@@ -1056,19 +1131,19 @@ export function MetadataDecision({
                         onClick={() => send.mutate({ draft, suggested: holder })}
                       >
                         {send.isPending
-                          ? "Sending…"
+                          ? "Saving…"
                           : draft.decision && ["stored", "send_failed"].includes(draft.decision.delivery_state)
                             ? "Retry delivery"
                             : draft.attempt
                               ? "Retry submission"
                               : messaging
-                                ? "Confirm metadata"
+                                ? "Continue"
                                 : "Approve metadata"}
                       </Button>
                     )}
                     {!draft.attempt && validation && (
                       <span className="text-sm text-pw-text-muted">
-                        {messaging ? "Enter both names to confirm." : validation}
+                        {messaging ? "Choose both names to continue." : validation}
                       </span>
                     )}
                     {draft.confirmedRefusal && (
