@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/activities"
 	"github.com/Cursedpotential/probata/engine/agent"
+	"github.com/Cursedpotential/probata/engine/chatshistory"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
@@ -159,6 +160,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		// The engine agent (Claude Code · Opus 5.5 · 2026-11-20, task goagent).
 		assemblyRegistration{Kind: "workflow", Name: agent.RunContainerWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: agent.ToolWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: chatshistory.WorkflowName},
+		assemblyRegistration{Kind: "activity", Name: chatshistory.IndexActivityName},
 		assemblyRegistration{Kind: "activity", Name: agent.BrainReadActivityName},
 		// The processing queue (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
 		assemblyRegistration{Kind: "workflow", Name: agent.QueueWorkflowName},

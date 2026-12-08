@@ -819,6 +819,198 @@ paths:
           $ref: '#/components/responses/E409'
         '502':
           $ref: '#/components/responses/E502'
+  /v1/ai-chats/{package_id}/index-status:
+    get:
+      tags:
+      - ai-chats
+      summary: Status
+      operationId: getAiChatIndexStatus
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatIndexCoverage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: read
+  /v1/ai-chats/{package_id}/passages/search:
+    post:
+      tags:
+      - ai-chats
+      summary: Search
+      operationId: searchAiChatPassages
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSearchRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSearchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: read
+  /v1/ai-chats/{package_id}/passages/open:
+    post:
+      tags:
+      - ai-chats
+      summary: Open Passage
+      operationId: openAiChatPassage
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatOpenRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenedChatPassage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: read
+  /v1/ai-chats/{package_id}/passages/relations:
+    post:
+      tags:
+      - ai-chats
+      summary: Relations
+      operationId: getAiChatPassageRelations
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatOpenRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewedRelation'
+                title: Response Getaichatpassagerelations
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: read
+  /v1/ai-chats/{package_id}/agent:
+    post:
+      tags:
+      - ai-chats
+      summary: Ask
+      operationId: askAiChatHistory
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatQuestion'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatAnswer'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: read
+  /v1/ai-chats/{package_id}/index:
+    post:
+      tags:
+      - ai-chats
+      summary: Index
+      operationId: indexApprovedAiChatPassages
+      parameters:
+      - name: package_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Package Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+                title: Response Indexapprovedaichatpassages
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      x-kind: command
   /v1/sms/sources:
     get:
       operationId: listSmsSources
@@ -2462,6 +2654,568 @@ components:
             error: unavailable
             detail: '...'
   schemas:
+    ChatAnswer:
+      properties:
+        output:
+          type: string
+          title: Output
+        tools:
+          items:
+            type: string
+          type: array
+          title: Tools
+        citations:
+          items:
+            $ref: '#/components/schemas/PassageCitation'
+          type: array
+          title: Citations
+      type: object
+      required:
+      - output
+      - tools
+      - citations
+      title: ChatAnswer
+    ChatIndexCoverage:
+      properties:
+        state:
+          type: string
+          title: State
+        expected:
+          type: integer
+          title: Expected
+        completed:
+          type: integer
+          title: Completed
+        failed:
+          type: integer
+          title: Failed
+        excluded:
+          type: integer
+          title: Excluded
+        outstanding:
+          type: integer
+          title: Outstanding
+        failures:
+          additionalProperties:
+            type: string
+          type: object
+          title: Failures
+        exclusions:
+          additionalProperties:
+            type: string
+          type: object
+          title: Exclusions
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/ChatPlanPin'
+          - type: 'null'
+        workflow_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Workflow Id
+      type: object
+      required:
+      - state
+      - expected
+      - completed
+      - failed
+      - excluded
+      - outstanding
+      title: ChatIndexCoverage
+    ChatOpenRequest:
+      properties:
+        citation:
+          $ref: '#/components/schemas/PassageCitation'
+        scope:
+          $ref: '#/components/schemas/KnowledgeScope'
+      additionalProperties: false
+      type: object
+      required:
+      - citation
+      title: ChatOpenRequest
+    ChatPassageHit:
+      properties:
+        chunk_id:
+          type: string
+          title: Chunk Id
+        excerpt:
+          type: string
+          title: Excerpt
+        source_pieces:
+          items:
+            $ref: '#/components/schemas/ChatSourcePiece'
+          type: array
+          title: Source Pieces
+        citation:
+          $ref: '#/components/schemas/PassageCitation'
+        contributions:
+          additionalProperties:
+            type: number
+          type: object
+          title: Contributions
+      type: object
+      required:
+      - chunk_id
+      - excerpt
+      - source_pieces
+      - citation
+      - contributions
+      title: ChatPassageHit
+    ChatPlanPin:
+      properties:
+        package_id:
+          type: string
+          title: Package Id
+        occurrence_id:
+          type: string
+          title: Occurrence Id
+        version_id:
+          type: string
+          title: Version Id
+        archive_member:
+          type: string
+          title: Archive Member
+        generation_id:
+          type: string
+          title: Generation Id
+        plan_ref:
+          type: string
+          title: Plan Ref
+        plan_revision:
+          type: integer
+          minimum: 1.0
+          title: Plan Revision
+        plan_digest:
+          type: string
+          title: Plan Digest
+      additionalProperties: false
+      type: object
+      required:
+      - package_id
+      - occurrence_id
+      - version_id
+      - archive_member
+      - generation_id
+      - plan_ref
+      - plan_revision
+      - plan_digest
+      title: ChatPlanPin
+    ChatQuestion:
+      properties:
+        instruction:
+          type: string
+          maxLength: 8192
+          minLength: 1
+          pattern: \S
+          title: Instruction
+        scope:
+          $ref: '#/components/schemas/KnowledgeScope'
+      additionalProperties: false
+      type: object
+      required:
+      - instruction
+      title: ChatQuestion
+    ChatSearchRequest:
+      properties:
+        query:
+          type: string
+          maxLength: 8192
+          minLength: 1
+          pattern: \S
+          title: Query
+        limit:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Limit
+          default: 10
+        scope:
+          $ref: '#/components/schemas/KnowledgeScope'
+      additionalProperties: false
+      type: object
+      required:
+      - query
+      title: ChatSearchRequest
+    ChatSearchResponse:
+      properties:
+        coverage:
+          $ref: '#/components/schemas/ChatIndexCoverage'
+        hits:
+          items:
+            $ref: '#/components/schemas/ChatPassageHit'
+          type: array
+          title: Hits
+      type: object
+      required:
+      - coverage
+      - hits
+      title: ChatSearchResponse
+    ChatSourcePiece:
+      properties:
+        conversation_id:
+          type: string
+          title: Conversation Id
+        turn_id:
+          type: string
+          title: Turn Id
+        field_pointer:
+          type: string
+          title: Field Pointer
+        start:
+          type: integer
+          minimum: 0.0
+          title: Start
+        end:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: End
+        author:
+          type: string
+          title: Author
+          default: ''
+        role:
+          type: string
+          title: Role
+          default: ''
+        chunk_start:
+          type: integer
+          title: Chunk Start
+        chunk_end:
+          type: integer
+          title: Chunk End
+        time:
+          additionalProperties: true
+          type: object
+          title: Time
+      additionalProperties: true
+      type: object
+      required:
+      - conversation_id
+      - turn_id
+      - field_pointer
+      - start
+      - end
+      - chunk_start
+      - chunk_end
+      title: ChatSourcePiece
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    KnowledgeScope:
+      properties:
+        person_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Person Id
+        snapshot_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Snapshot Id
+        as_of:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: As Of
+        event_start:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Event Start
+        event_end:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Event End
+      additionalProperties: false
+      type: object
+      title: KnowledgeScope
+    OpenedChatPassage:
+      properties:
+        source:
+          $ref: '#/components/schemas/ChatPlanPin'
+        pieces:
+          items:
+            $ref: '#/components/schemas/OpenedPiece'
+          type: array
+          title: Pieces
+        neighbors:
+          items:
+            $ref: '#/components/schemas/OpenedTurn'
+          type: array
+          title: Neighbors
+      type: object
+      required:
+      - source
+      - pieces
+      - neighbors
+      title: OpenedChatPassage
+    OpenedPiece:
+      properties:
+        conversation_id:
+          type: string
+          title: Conversation Id
+        turn_id:
+          type: string
+          title: Turn Id
+        turn:
+          type: integer
+          title: Turn
+        role:
+          type: string
+          title: Role
+        text:
+          type: string
+          title: Text
+        side:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Side
+        author:
+          type: string
+          title: Author
+          default: ''
+        field_pointer:
+          type: string
+          title: Field Pointer
+        start:
+          type: integer
+          title: Start
+        end:
+          type: integer
+          title: End
+      additionalProperties: true
+      type: object
+      required:
+      - conversation_id
+      - turn_id
+      - turn
+      - role
+      - text
+      - field_pointer
+      - start
+      - end
+      title: OpenedPiece
+    OpenedTurn:
+      properties:
+        conversation_id:
+          type: string
+          title: Conversation Id
+        turn_id:
+          type: string
+          title: Turn Id
+        turn:
+          type: integer
+          title: Turn
+        role:
+          type: string
+          title: Role
+        text:
+          type: string
+          title: Text
+        side:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Side
+      additionalProperties: true
+      type: object
+      required:
+      - conversation_id
+      - turn_id
+      - turn
+      - role
+      - text
+      title: OpenedTurn
+    PassageCitation:
+      properties:
+        package_id:
+          type: string
+          title: Package Id
+        occurrence_id:
+          type: string
+          title: Occurrence Id
+        version_id:
+          type: string
+          title: Version Id
+        archive_member:
+          type: string
+          title: Archive Member
+        generation_id:
+          type: string
+          title: Generation Id
+        plan_ref:
+          type: string
+          title: Plan Ref
+        plan_revision:
+          type: integer
+          minimum: 1.0
+          title: Plan Revision
+        plan_digest:
+          type: string
+          title: Plan Digest
+        chunk_id:
+          type: string
+          title: Chunk Id
+        spans:
+          items:
+            $ref: '#/components/schemas/SpanRef'
+          type: array
+          minItems: 1
+          title: Spans
+        scope:
+          $ref: '#/components/schemas/KnowledgeScope'
+      additionalProperties: false
+      type: object
+      required:
+      - package_id
+      - occurrence_id
+      - version_id
+      - archive_member
+      - generation_id
+      - plan_ref
+      - plan_revision
+      - plan_digest
+      - chunk_id
+      - spans
+      - scope
+      title: PassageCitation
+    RelationSource:
+      properties:
+        text:
+          type: string
+          title: Text
+        citation:
+          $ref: '#/components/schemas/PassageCitation'
+      type: object
+      required:
+      - text
+      - citation
+      title: RelationSource
+    ReviewedRelation:
+      properties:
+        relation_id:
+          type: string
+          title: Relation Id
+        decision:
+          type: string
+          title: Decision
+        recorded_at:
+          type: string
+          title: Recorded At
+        subject:
+          type: string
+          title: Subject
+        subject_revision:
+          type: integer
+          title: Subject Revision
+        object:
+          type: string
+          title: Object
+        object_revision:
+          type: integer
+          title: Object Revision
+        basis:
+          items:
+            type: string
+          type: array
+          title: Basis
+        support:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Support
+        subject_source:
+          items:
+            $ref: '#/components/schemas/RelationSource'
+          type: array
+          title: Subject Source
+        object_source:
+          items:
+            $ref: '#/components/schemas/RelationSource'
+          type: array
+          title: Object Source
+      type: object
+      required:
+      - relation_id
+      - decision
+      - recorded_at
+      - subject
+      - subject_revision
+      - object
+      - object_revision
+      - basis
+      - support
+      - subject_source
+      - object_source
+      title: ReviewedRelation
+    SpanRef:
+      properties:
+        conversation_id:
+          type: string
+          title: Conversation Id
+        turn_id:
+          type: string
+          title: Turn Id
+        field_pointer:
+          type: string
+          title: Field Pointer
+        start:
+          type: integer
+          minimum: 0.0
+          title: Start
+        end:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: End
+      additionalProperties: false
+      type: object
+      required:
+      - conversation_id
+      - turn_id
+      - field_pointer
+      - start
+      - end
+      title: SpanRef
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
     Error:
       type: object
       required:

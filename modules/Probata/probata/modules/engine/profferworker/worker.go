@@ -22,6 +22,7 @@ import (
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/agent"
 	"github.com/Cursedpotential/probata/engine/atomictool"
+	"github.com/Cursedpotential/probata/engine/chatshistory"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
 	"github.com/Cursedpotential/probata/engine/dedicatedelt"
@@ -251,6 +252,8 @@ func RegisterAll(registrar interface {
 		registrar.RegisterActivityWithOptions(registrations.HumanContext.Extract, activity.RegisterOptions{Name: humancontext.ExtractActivity})
 	}
 	registrar = operatingRegistrar{registrar}
+	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
+	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
 	if registrations.PreviewAdmissionRepair != nil {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})

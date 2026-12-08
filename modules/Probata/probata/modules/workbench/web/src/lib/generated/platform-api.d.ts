@@ -9232,6 +9232,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/ai-chats/{package_id}/index-status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Status */
+    get: operations["getAiChatIndexStatus"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/ai-chats/{package_id}/passages/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Search */
+    post: operations["searchAiChatPassages"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/ai-chats/{package_id}/passages/open": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Open Passage */
+    post: operations["openAiChatPassage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/ai-chats/{package_id}/passages/relations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Relations */
+    post: operations["getAiChatPassageRelations"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/ai-chats/{package_id}/agent": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Ask */
+    post: operations["askAiChatHistory"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/ai-chats/{package_id}/index": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Index */
+    post: operations["indexApprovedAiChatPassages"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -20735,6 +20837,271 @@ export interface components {
       actual_recipients?: string[];
       /** Actual Participants */
       actual_participants?: string[];
+    };
+    /** ChatAnswer */
+    ChatAnswer: {
+      /** Output */
+      output: string;
+      /** Tools */
+      tools: string[];
+      /** Citations */
+      citations: components["schemas"]["PassageCitation"][];
+    };
+    /** ChatIndexCoverage */
+    ChatIndexCoverage: {
+      /** State */
+      state: string;
+      /** Expected */
+      expected: number;
+      /** Completed */
+      completed: number;
+      /** Failed */
+      failed: number;
+      /** Excluded */
+      excluded: number;
+      /** Outstanding */
+      outstanding: number;
+      /** Failures */
+      failures?: {
+        [key: string]: string;
+      };
+      /** Exclusions */
+      exclusions?: {
+        [key: string]: string;
+      };
+      source?: components["schemas"]["ChatPlanPin"] | null;
+      /** Workflow Id */
+      workflow_id?: string | null;
+    };
+    /** ChatOpenRequest */
+    ChatOpenRequest: {
+      citation: components["schemas"]["PassageCitation"];
+      scope?: components["schemas"]["KnowledgeScope"];
+    };
+    /** ChatPassageHit */
+    ChatPassageHit: {
+      /** Chunk Id */
+      chunk_id: string;
+      /** Excerpt */
+      excerpt: string;
+      /** Source Pieces */
+      source_pieces: components["schemas"]["ChatSourcePiece"][];
+      citation: components["schemas"]["PassageCitation"];
+      /** Contributions */
+      contributions: {
+        [key: string]: number;
+      };
+    };
+    /** ChatPlanPin */
+    ChatPlanPin: {
+      /** Package Id */
+      package_id: string;
+      /** Occurrence Id */
+      occurrence_id: string;
+      /** Version Id */
+      version_id: string;
+      /** Archive Member */
+      archive_member: string;
+      /** Generation Id */
+      generation_id: string;
+      /** Plan Ref */
+      plan_ref: string;
+      /** Plan Revision */
+      plan_revision: number;
+      /** Plan Digest */
+      plan_digest: string;
+    };
+    /** ChatQuestion */
+    ChatQuestion: {
+      /** Instruction */
+      instruction: string;
+      scope?: components["schemas"]["KnowledgeScope"];
+    };
+    /** ChatSearchRequest */
+    ChatSearchRequest: {
+      /** Query */
+      query: string;
+      /**
+       * Limit
+       * @default 10
+       */
+      limit: number;
+      scope?: components["schemas"]["KnowledgeScope"];
+    };
+    /** ChatSearchResponse */
+    ChatSearchResponse: {
+      coverage: components["schemas"]["ChatIndexCoverage"];
+      /** Hits */
+      hits: components["schemas"]["ChatPassageHit"][];
+    };
+    /** ChatSourcePiece */
+    ChatSourcePiece: {
+      /** Conversation Id */
+      conversation_id: string;
+      /** Turn Id */
+      turn_id: string;
+      /** Field Pointer */
+      field_pointer: string;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+      /**
+       * Author
+       * @default
+       */
+      author: string;
+      /**
+       * Role
+       * @default
+       */
+      role: string;
+      /** Chunk Start */
+      chunk_start: number;
+      /** Chunk End */
+      chunk_end: number;
+      /** Time */
+      time?: {
+        [key: string]: unknown;
+      };
+    } & {
+      [key: string]: unknown;
+    };
+    /** KnowledgeScope */
+    KnowledgeScope: {
+      /** Person Id */
+      person_id?: string | null;
+      /** Snapshot Id */
+      snapshot_id?: string | null;
+      /** As Of */
+      as_of?: string | null;
+      /** Event Start */
+      event_start?: string | null;
+      /** Event End */
+      event_end?: string | null;
+    };
+    /** OpenedChatPassage */
+    OpenedChatPassage: {
+      source: components["schemas"]["ChatPlanPin"];
+      /** Pieces */
+      pieces: components["schemas"]["OpenedPiece"][];
+      /** Neighbors */
+      neighbors: components["schemas"]["OpenedTurn"][];
+    };
+    /** OpenedPiece */
+    OpenedPiece: {
+      /** Conversation Id */
+      conversation_id: string;
+      /** Turn Id */
+      turn_id: string;
+      /** Turn */
+      turn: number;
+      /** Role */
+      role: string;
+      /** Text */
+      text: string;
+      /** Side */
+      side?: string | null;
+      /**
+       * Author
+       * @default
+       */
+      author: string;
+      /** Field Pointer */
+      field_pointer: string;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
+    } & {
+      [key: string]: unknown;
+    };
+    /** OpenedTurn */
+    OpenedTurn: {
+      /** Conversation Id */
+      conversation_id: string;
+      /** Turn Id */
+      turn_id: string;
+      /** Turn */
+      turn: number;
+      /** Role */
+      role: string;
+      /** Text */
+      text: string;
+      /** Side */
+      side?: string | null;
+    } & {
+      [key: string]: unknown;
+    };
+    /** PassageCitation */
+    PassageCitation: {
+      /** Package Id */
+      package_id: string;
+      /** Occurrence Id */
+      occurrence_id: string;
+      /** Version Id */
+      version_id: string;
+      /** Archive Member */
+      archive_member: string;
+      /** Generation Id */
+      generation_id: string;
+      /** Plan Ref */
+      plan_ref: string;
+      /** Plan Revision */
+      plan_revision: number;
+      /** Plan Digest */
+      plan_digest: string;
+      /** Chunk Id */
+      chunk_id: string;
+      /** Spans */
+      spans: components["schemas"]["SpanRef"][];
+      scope: components["schemas"]["KnowledgeScope"];
+    };
+    /** RelationSource */
+    RelationSource: {
+      /** Text */
+      text: string;
+      citation: components["schemas"]["PassageCitation"];
+    };
+    /** ReviewedRelation */
+    ReviewedRelation: {
+      /** Relation Id */
+      relation_id: string;
+      /** Decision */
+      decision: string;
+      /** Recorded At */
+      recorded_at: string;
+      /** Subject */
+      subject: string;
+      /** Subject Revision */
+      subject_revision: number;
+      /** Object */
+      object: string;
+      /** Object Revision */
+      object_revision: number;
+      /** Basis */
+      basis: string[];
+      /** Support */
+      support: {
+        [key: string]: unknown;
+      }[];
+      /** Subject Source */
+      subject_source: components["schemas"]["RelationSource"][];
+      /** Object Source */
+      object_source: components["schemas"]["RelationSource"][];
+    };
+    /** SpanRef */
+    SpanRef: {
+      /** Conversation Id */
+      conversation_id: string;
+      /** Turn Id */
+      turn_id: string;
+      /** Field Pointer */
+      field_pointer: string;
+      /** Start */
+      start: number;
+      /** End */
+      end: number;
     };
   };
   responses: never;
@@ -36321,6 +36688,210 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getAiChatIndexStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatIndexCoverage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  searchAiChatPassages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatSearchRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatSearchResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  openAiChatPassage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatOpenRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OpenedChatPassage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getAiChatPassageRelations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatOpenRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewedRelation"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  askAiChatHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatQuestion"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatAnswer"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  indexApprovedAiChatPassages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          };
         };
       };
       /** @description Validation Error */

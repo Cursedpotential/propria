@@ -1,0 +1,444 @@
+"""Resolve approved P2 chat passages and reopen exact fields in a versioned Studio original."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import zipfile
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from fastapi import HTTPException
+
+from server.context_chunks import package_plan as pp
+from server.context_chunks.brain_handoff import BrainPlanPin, HandoffInputError, submitted_layout
+from server.review.journal import PostgresDecisionJournal
+from server.review.plan_routes import _open_store, read_plan, read_turn_texts
+from server.studio.processing_input import ProcessingInput
+
+
+class ApprovedPlanPending(HTTPException):
+    def __init__(self):
+        super().__init__(409, "This source has no applied, published P2 chat plan for the selected revision")
+
+
+@dataclass
+class ApprovedChatSource:
+    pin: dict
+    decision_id: str
+    plan: dict
+    chunks: dict
+    exclusions: dict[str, str]
+    member: dict
+    registered: Any
+
+    @property
+    def chunk_ids(self) -> list[str]:
+        return list(self.chunks)
+
+
+def _applied(member: dict, row: dict | None, workflow_id: str) -> bool:
+    if not row:
+        return False
+    outcome, payload = row.get("outcome") or {}, row.get("payload") or {}
+    return (
+        member.get("output_state") == "current" and member.get("source_type") == "ai_chat"
+        and row.get("pause") == "chunks" and row.get("delivery_state") == "applied" and row.get("is_test") is False
+        and payload.get("approve") is True and not payload.get("reject")
+        and outcome.get("outcome") in {"released", "rechunk_then_release"} and outcome.get("actor_kind") == "owner"
+        and member.get("committed_by") == row.get("decision_id") == outcome.get("decision_id")
+        and row.get("workflow_id") == workflow_id
+        and row.get("target_key") == member.get("file_key") == outcome.get("file_key")
+    )
+
+
+def _same_source(registered, original: dict) -> bool:
+    """Resolve a current placement or its recorded predecessor to the approved B2 object."""
+    if original["b2_version"] == registered.provider_version_id and original["source_ref"] == registered.source_ref:
+        return True
+    # Moving a placed file assigns a new B2 key/version. The current placement
+    # receipt keeps the exact source key/version it moved. Never substitute the
+    # newer object's bytes or bind a historic citation by a shared filename.
+    old = registered.metadata.get("package_member_metadata") or {}
+    source = old.get("membership_source") or {}
+    current = original.get("membership_source") or {}
+    stable = ("observation_id", "source_occurrence_id")
+    if not all(source.get(k) and source[k] == current.get(k) for k in stable):
+        return False
+    receipt = original.get("location_receipt") or {}
+    uri = urlsplit(registered.source_ref)
+    key = unquote(uri.path.lstrip("/"))
+    return (uri.scheme == "b2" and receipt.get("package_id") == registered.unit_id
+            and uri.netloc == receipt.get("bucket") and key == receipt.get("key")
+            and registered.provider_version_id == receipt.get("b2_version")
+            and original["byte_length"] == registered.metadata.get("byte_length"))
+
+
+def _timestamp(value: Any) -> str | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            return datetime.fromtimestamp(value, UTC).isoformat()
+        except (ValueError, OverflowError, OSError):
+            return None
+    t = pp.parse_time(value)
+    return t.isoformat() if t else None
+
+
+def _token(key: str) -> str:
+    return key.replace("~", "~0").replace("/", "~1")
+
+
+@dataclass
+class _Turn:
+    key: str
+    message_id: str
+    position: int
+    role: str
+    author: str
+    at: str | None
+    fields: list[tuple[str, str]]
+    parent: str | None = None
+    children: tuple[str, ...] = ()
+    branched: bool = False
+
+    @property
+    def text(self) -> str:
+        return "\n".join(value for _, value in self.fields)
+
+
+def _turns(doc: dict, base: str) -> dict[str, _Turn]:
+    answer: dict[str, _Turn] = {}
+    if isinstance(doc.get("mapping"), dict):
+        nodes = doc["mapping"]
+        for pos, (key, node) in enumerate(nodes.items()):
+            msg = node.get("message") if isinstance(node, dict) else None
+            if not isinstance(msg, dict):
+                continue
+            author = msg.get("author") or {}
+            prefix = f"{base}/mapping/{_token(key)}/message/content/parts"
+            fields = []
+            for i, part in enumerate((msg.get("content") or {}).get("parts") or []):
+                if isinstance(part, str):
+                    fields.append((f"{prefix}/{i}", part))
+                elif isinstance(part, dict) and isinstance(part.get("text"), str):
+                    fields.append((f"{prefix}/{i}/text", part["text"]))
+                else:
+                    fields.append(("", ""))  # Native SQL preserves a separator for nontext parts.
+            answer[key] = _Turn(key, msg.get("id") or key, pos, author.get("role") or "unknown",
+                                author.get("name") or "", _timestamp(msg.get("create_time")), fields,
+                                node.get("parent"), tuple(node.get("children") or []), True)
+        return answer
+    if not isinstance(doc.get("chat_messages"), list):
+        raise HTTPException(409, "The pinned source has no supported native chat layout")
+    messages = doc["chat_messages"]
+    for pos, msg in enumerate(messages):
+        key = msg.get("uuid") or msg.get("id")
+        if not key or key in answer:
+            raise HTTPException(409, "The native turn has no unique identity")
+        prefix = f"{base}/chat_messages/{pos}"
+        if isinstance(msg.get("text"), str) and msg["text"]:
+            fields = [(prefix + "/text", msg["text"])]
+        else:
+            fields = [
+                (f"{prefix}/content/{i}/text", b["text"]) if isinstance(b.get("text"), str) else ("", "")
+                for i, b in enumerate(msg.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"
+            ]
+        role = msg.get("sender") or "unknown"
+        answer[key] = _Turn(key, key, pos, role, role, _timestamp(msg.get("created_at")), fields)
+    return answer
+
+
+def _source_conversations(stream, wanted: set[str]) -> dict[str, tuple[dict, str]]:
+    """Read one native conversation at a time from the pinned export JSON."""
+    import ijson
+
+    first = stream.read(1)
+    while first and first in b" \n\t\r":
+        first = stream.read(1)
+    stream.seek(0)
+    if first == b"[":
+        entries = ((obj, f"/{i}") for i, obj in enumerate(ijson.items(stream, "item", use_float=True)))
+    elif first == b"{":
+        entries = ((json.load(stream), ""),)
+    else:
+        raise HTTPException(409, "The pinned chat source is not a supported native JSON export")
+    found = {}
+    for obj, base in entries:
+        cid = obj.get("conversation_id") or obj.get("id") or obj.get("uuid")
+        if cid in wanted:
+            if cid in found:
+                raise HTTPException(409, "This source repeats a native conversation identity")
+            found[cid] = (obj, base)
+    if found.keys() != wanted:
+        raise HTTPException(409, "An approved conversation cannot be found in the pinned source")
+    return found
+
+
+def _source_map(turn: _Turn, text: str, lo: int, hi: int, chunk_start: int, cid: str) -> list[dict]:
+    joined = turn.text
+    trim = 0
+    if joined != text:
+        # The Claude SQL strips edge whitespace only when using its block fallback.
+        if (turn.branched or not turn.fields or "/content/" not in turn.fields[0][0]
+                or joined.strip(" \t\n\r\f\v") != text):
+            raise HTTPException(409, "The approved turn text differs from its native fields")
+        trim = len(joined) - len(joined.lstrip(" \t\n\r\f\v"))
+    result, cursor = [], -trim
+    for pointer, raw in turn.fields:
+        start, end = max(lo, cursor), min(hi, cursor + len(raw))
+        if end > start and pointer:
+            part = {"conversation_id": cid, "turn_id": turn.key, "field_pointer": pointer,
+                    "author": turn.author, "role": turn.role, "start": start - cursor, "end": end - cursor,
+                    "turn_start": start, "turn_end": end,
+                    "chunk_start": chunk_start + start - lo, "chunk_end": chunk_start + end - lo,
+                    "time": {"said_at": turn.at} if turn.at else {}}
+            if raw[part["start"]:part["end"]] != text[start:end]:
+                raise HTTPException(409, "The native field offset does not reproduce the approved words")
+            result.append(part)
+        cursor += len(raw) + 1
+    return result
+
+
+class ChatPassageSource:
+    def __init__(self, studio):
+        self.studio = studio
+        self.placements = ProcessingInput(studio)
+
+    async def _candidates(self, package_id: str, expected_pin: dict | None):
+        """Recover open approvals and completed receipts owned by this Package."""
+        from casebible_index.investigation.package_process import RUN_PACKAGE_MEMO, WORKFLOW_NAME, temporal_client
+        from server.review.journal import TABLE
+        from server.review.temporal_client import PROGRESS_QUERY
+        from temporalio.service import RPCError, RPCStatusCode
+        import psycopg
+
+        journal = PostgresDecisionJournal.from_environment()
+        client = await temporal_client()
+        plan_ref = expected_pin.get("plan_ref") if expected_pin else None
+
+        # A completed/terminated legacy execution can have published a P2 generation
+        # even though its durable receipt only retained the source/generation tuple.
+        # Resolve those pins from the *journaled run*, never a reused workflow ID.
+        sql = f"""
+            SELECT r.members, to_jsonb(d)
+            FROM intake.package_process_receipt r JOIN {TABLE} d ON r.workflow_id = d.workflow_id
+            WHERE r.package_id = %s AND d.pause = 'chunks' AND d.delivery_state = 'applied' AND NOT d.is_test
+            ORDER BY d.decided_at DESC"""
+        rows = []
+        async with await psycopg.AsyncConnection.connect(journal._url) as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(sql, (package_id,))
+                rows = await cur.fetchall()
+
+        async def progress_members(wid, rid):
+            if not rid:
+                return []
+            try:
+                progress = await client.get_workflow_handle(wid, run_id=rid).query(PROGRESS_QUERY)
+            except RPCError as exc:
+                if exc.status == RPCStatusCode.NOT_FOUND:
+                    return []
+                raise
+            if progress.get("package_id") != package_id:
+                return []
+            return [dict(m, approval_store=progress.get("platform_store")) for m in progress.get("members", [])]
+
+        def matches(member, row):
+            return (not plan_ref or member.get("plan_ref") == plan_ref) and _applied(member, row, row["workflow_id"])
+
+        seen = set()
+        for receipt, row in rows:
+            wid, rid = row["workflow_id"], row["run_id"]
+            members = [m for m in receipt if matches(m, row)]
+            if not members:
+                # Old process receipts hold paths, source pins and counts only.
+                # Require that tuple to identify the exact member of the run.
+                keys = ("path", "b2_version", "occurrence_id", "version_id", "generation_id")
+                published = {tuple(m.get(k) for k in keys) for m in receipt}
+                members = [m for m in await progress_members(wid, rid)
+                           if matches(m, row) and tuple(m.get(k) for k in keys) in published]
+            if members:
+                seen.add((wid, rid, row["decision_id"]))
+                for member in members:
+                    yield member, row
+
+        # A still-running workflow may have released its P2 without a process receipt.
+        runs = []
+        async for run in client.list_workflows(f'WorkflowType="{WORKFLOW_NAME}" AND ExecutionStatus="Running"'):
+            if (await run.memo()).get(RUN_PACKAGE_MEMO) == package_id:
+                runs.append((run.start_time, run.id, run.run_id))
+        for _, wid, rid in sorted(runs, reverse=True):
+            for member in await progress_members(wid, rid):
+                decision = member.get("committed_by")
+                if not decision or (wid, rid, decision) in seen:
+                    continue
+                row = await journal.get(decision)
+                if row and row["workflow_id"] == wid and row["run_id"] == rid and matches(member, row):
+                    yield member, row
+
+    async def approved(self, package_id: str, *, expected_pin: dict | None = None) -> ApprovedChatSource:
+        from contextlib import aclosing
+        from casebible_index.context.runtime import connect_context_store
+        from casebible_index.platform_connection import configured_platform_store
+
+        placement = await self.placements.read(package_id)
+        store_name = configured_platform_store(dict(os.environ))
+        if expected_pin and (expected_pin.get("package_id") != package_id or not expected_pin.get("plan_ref")):
+            raise HTTPException(409, "The citation is outside the selected Package")
+        async with aclosing(self._candidates(package_id, expected_pin)) as rows:
+            async for member, decision in rows:
+                matching = [m for m in placement["members"] if m["path"] == member["path"]]
+                if len(matching) != 1:
+                    continue
+                original = matching[0]
+                plan, revision = await asyncio.to_thread(read_plan, store_name, member["plan_ref"], _open_store)
+                receipt_pin = BrainPlanPin(
+                    platform_store=member.get("approval_store") or plan["platform_store"], matter_id=plan["matter_id"], package_id=package_id,
+                    file_key=member["file_key"], occurrence_id=member["occurrence_id"], version_id=member["version_id"],
+                    generation_id=member["generation_id"], plan_ref=member["plan_ref"],
+                    plan_revision=member["plan_store_revision"], plan_digest=member["plan_digest"],
+                )
+                try:
+                    layout = await asyncio.to_thread(submitted_layout, plan, revision, receipt_pin)
+                except HandoffInputError:
+                    raise HTTPException(409, "The stored plan differs from the approved processing receipt") from None
+                async with connect_context_store() as store:
+                    registered = await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
+                if (registered is None or registered.unit_id != package_id
+                        or registered.provider_version_id != member["b2_version"]
+                        or registered.metadata.get("container_id") != placement["container_id"]
+                        or registered.metadata.get("path") != original["path"]):
+                    raise HTTPException(409, "The native source registration differs from its Studio placement")
+                if not _same_source(registered, original):
+                    continue
+                pin = {"package_id": package_id, "occurrence_id": receipt_pin.occurrence_id,
+                       "version_id": receipt_pin.version_id, "generation_id": receipt_pin.generation_id,
+                       "plan_ref": receipt_pin.plan_ref, "plan_revision": revision, "plan_digest": receipt_pin.plan_digest,
+                       "archive_member": registered.metadata.get("archive_member") or ""}
+                if expected_pin and expected_pin != pin:
+                    continue
+                chunks = {c["chunk_id"]: c for c in plan["chunks"]}
+                exclusions = {c.chunk_id: "left behind in approved P2 plan" for c in layout if c.route_label == "leave_behind"}
+                return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
+        raise ApprovedPlanPending()
+
+    async def _original(self, a: ApprovedChatSource, wanted: set[str]) -> dict:
+        """Read the exact B2 object or member. No source bytes are written to disk."""
+        if not wanted:
+            return {}
+        uri = urlsplit(a.registered.source_ref)
+        if uri.scheme != "b2" or not uri.netloc:
+            raise HTTPException(409, "The placed original is not a versioned B2 source")
+        filesystem = self.studio.app.state.container_filesystem
+        with os.fdopen(os.memfd_create("approved-chat-original"), "w+b") as memory:
+            async with filesystem.placement.object_store() as objects:
+                if objects.bucket != uri.netloc:
+                    raise HTTPException(409, "The source bucket differs from its placement")
+                async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.registered.provider_version_id):
+                    memory.write(part)
+            if memory.tell() != a.member["byte_length"]:
+                raise HTTPException(409, "The pinned export byte count differs from the placement")
+            memory.seek(0)
+            def load():
+                member = a.pin["archive_member"]
+                if member:
+                    with zipfile.ZipFile(memory) as archive:
+                        entries = [i for i in archive.infolist() if i.filename == member and not i.is_dir()]
+                        if len(entries) != 1 or entries[0].file_size != a.registered.metadata.get("archive_member_bytes"):
+                            raise HTTPException(409, "The original archive member differs from the registered source")
+                        with archive.open(entries[0]) as source:
+                            return _source_conversations(source, wanted)
+                return _source_conversations(memory, wanted)
+            return await asyncio.to_thread(load)
+
+    async def _materialize(self, a: ApprovedChatSource, chunks: list[dict]) -> tuple[list[dict], dict]:
+        from casebible_index.context.runtime import connect_context_store
+
+        ordinals = {n for c in chunks for n in c["turn_ordinals"]}
+        if not ordinals:
+            return [], {}
+        turns = {t["ordinal"]: t for t in a.plan["turns"] if t["ordinal"] in ordinals}
+        async with connect_context_store() as store:
+            texts = await read_turn_texts(store, a.plan, turns)
+        docs = await self._original(a, {c["conversation_id"] for c in chunks})
+        native = {cid: _turns(doc, base) for cid, (doc, base) in docs.items()}
+        aliases = {}
+        for cid, by_key in native.items():
+            by_id = defaultdict(list)
+            for t in by_key.values():
+                for name in {t.key, t.message_id}:
+                    by_id[name].append(t)
+            aliases[cid] = by_id
+        output = []
+        for chunk in chunks:
+            cid = chunk["conversation_id"]
+            text, locations = pp.rebuild_chunk(chunk, texts)
+            pieces = []
+            for loc in locations:
+                ordinal = loc["ordinal"]
+                planned = turns[ordinal]
+                matches = aliases[cid].get(planned["message_id"], [])
+                if len(matches) != 1:
+                    raise HTTPException(409, "An approved native turn is missing or ambiguous")
+                turn = matches[0]
+                pieces.extend(_source_map(turn, texts[ordinal], loc["turn_start"], loc["turn_end"], loc["chunk_start"], cid))
+            if not pieces:
+                raise HTTPException(409, "Approved passage contains no reopenable native text")
+            output.append({"plan_pin": a.pin, "chunk_id": chunk["chunk_id"], "text": text, "pieces": pieces})
+        return output, native
+
+    async def passages(self, approved: ApprovedChatSource) -> tuple[list[dict], dict[str, str]]:
+        chunks = [c for k, c in approved.chunks.items() if k not in approved.exclusions]
+        rows, _ = await self._materialize(approved, chunks)
+        return rows, approved.exclusions
+
+    async def reopen(self, approved: ApprovedChatSource, chunk_id: str, *, exact_pieces: list[dict] | None = None,
+                     include_neighbors: bool = False) -> dict:
+        chunk = approved.chunks.get(chunk_id)
+        if chunk is None or chunk_id in approved.exclusions:
+            raise HTTPException(404, "The selected chunk is outside the approved passage set")
+        rows, native = await self._materialize(approved, [chunk])
+        original = rows[0]
+        selected = original["pieces"] if exact_pieces is None else exact_pieces
+        if not selected:
+            return {"plan_pin": approved.pin, "chunk_id": chunk_id, "pieces": [], "neighbors": []}
+        pieces = []
+        for selected_piece in selected:
+            candidates = [p for p in original["pieces"] if
+                          all(p[k] == selected_piece.get(k) for k in ("conversation_id", "turn_id", "field_pointer"))
+                          and type(selected_piece.get("start")) is int and type(selected_piece.get("end")) is int
+                          and p["start"] <= selected_piece["start"] < selected_piece["end"] <= p["end"]]
+            if len(candidates) != 1:
+                raise HTTPException(409, "The requested span does not resolve in the selected source")
+            parent = candidates[0]
+            lo, hi = selected_piece["start"], selected_piece["end"]
+            begin = parent["chunk_start"] + lo - parent["start"]
+            end = begin + hi - lo
+            if selected_piece.get("chunk_start", begin) != begin or selected_piece.get("chunk_end", end) != end:
+                raise HTTPException(409, "The source and chunk coordinates disagree")
+            turn = native[parent["conversation_id"]][parent["turn_id"]]
+            pieces.append({**parent, "start": lo, "end": hi, "chunk_start": begin, "chunk_end": end,
+                           "turn_start": parent["turn_start"] + lo - parent["start"],
+                           "turn_end": parent["turn_start"] + hi - parent["start"],
+                           "text": original["text"][begin:end], "turn": turn.position})
+        neighbors = []
+        if include_neighbors:
+            cid = chunk["conversation_id"]
+            by_key = native[cid]
+            matched = [by_key[p["turn_id"]] for p in pieces]
+            first, last = matched[0], matched[-1]
+            if first.branched:
+                adjacent = [by_key.get(first.parent), by_key.get(last.children[0]) if len(last.children) == 1 else None]
+            else:
+                ordered = list(by_key.values())
+                adjacent = [ordered[first.position - 1] if first.position > 0 else None,
+                            ordered[last.position + 1] if last.position + 1 < len(ordered) else None]
+            for side, t in zip(("before", "after"), adjacent, strict=True):
+                if t is not None and t.key not in {p["turn_id"] for p in pieces}:
+                    neighbors.append({"side": side, "conversation_id": cid, "turn_id": t.key, "turn": t.position,
+                                      "author": t.author, "role": t.role, "at": t.at, "text": t.text})
+        return {"plan_pin": approved.pin, "chunk_id": chunk_id, "pieces": pieces, "neighbors": neighbors}

@@ -1,0 +1,326 @@
+"""Private Platform reads for approved, versioned chat passages."""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+from datetime import timedelta
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
+
+
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ChatPlanPin(_Request):
+    package_id: str
+    occurrence_id: str
+    version_id: str
+    archive_member: str
+    generation_id: str
+    plan_ref: str
+    plan_revision: int = Field(ge=1)
+    plan_digest: str
+
+
+class KnowledgeScope(_Request):
+    person_id: str | None = None
+    snapshot_id: str | None = None
+    as_of: AwareDatetime | None = None
+    event_start: AwareDatetime | None = None
+    event_end: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def valid(self):
+        if bool(self.person_id) != bool(self.as_of) or (self.snapshot_id and not self.as_of):
+            raise ValueError("An earlier knowledge view needs a person and an as-of timestamp")
+        if self.event_start and self.event_end and self.event_start > self.event_end:
+            raise ValueError("The event end precedes the start")
+        return self
+
+
+class SpanRef(_Request):
+    conversation_id: str
+    turn_id: str
+    field_pointer: str
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+
+class PassageCitation(ChatPlanPin):
+    chunk_id: str
+    spans: list[SpanRef] = Field(min_length=1)
+    scope: KnowledgeScope
+
+
+class ChatSearchRequest(_Request):
+    query: str = Field(min_length=1, max_length=8192, pattern=r"\S")
+    limit: int = Field(default=10, ge=1, le=100)
+    scope: KnowledgeScope = Field(default_factory=KnowledgeScope)
+
+
+class ChatOpenRequest(_Request):
+    citation: PassageCitation
+    scope: KnowledgeScope = Field(default_factory=KnowledgeScope)
+
+
+class ChatQuestion(_Request):
+    instruction: str = Field(min_length=1, max_length=8192, pattern=r"\S")
+    scope: KnowledgeScope = Field(default_factory=KnowledgeScope)
+
+
+class ChatAnswer(BaseModel):
+    output: str
+    tools: list[str]
+    citations: list[PassageCitation]
+
+
+class ChatIndexCoverage(BaseModel):
+    state: str
+    expected: int
+    completed: int
+    failed: int
+    excluded: int
+    outstanding: int
+    failures: dict[str, str] = Field(default_factory=dict)
+    exclusions: dict[str, str] = Field(default_factory=dict)
+    source: ChatPlanPin | None = None
+    workflow_id: str | None = None
+
+
+class ChatSourcePiece(SpanRef):
+    model_config = ConfigDict(extra="allow")
+    author: str = ""
+    role: str = ""
+    chunk_start: int
+    chunk_end: int
+    time: dict = Field(default_factory=dict)
+
+
+class ChatPassageHit(BaseModel):
+    chunk_id: str
+    excerpt: str
+    source_pieces: list[ChatSourcePiece]
+    citation: PassageCitation
+    contributions: dict[str, float]
+
+
+class ChatSearchResponse(BaseModel):
+    coverage: ChatIndexCoverage
+    hits: list[ChatPassageHit]
+
+
+class RelationSource(BaseModel):
+    text: str
+    citation: PassageCitation
+
+
+class ReviewedRelation(BaseModel):
+    relation_id: str
+    decision: str
+    recorded_at: str
+    subject: str
+    subject_revision: int
+    object: str
+    object_revision: int
+    basis: list[str]
+    support: list[dict]
+    subject_source: list[RelationSource]
+    object_source: list[RelationSource]
+
+
+class OpenedTurn(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    conversation_id: str
+    turn_id: str
+    turn: int
+    role: str
+    text: str
+    side: str | None = None
+
+
+class OpenedPiece(OpenedTurn):
+    author: str = ""
+    field_pointer: str
+    start: int
+    end: int
+
+
+class OpenedChatPassage(BaseModel):
+    source: ChatPlanPin
+    pieces: list[OpenedPiece]
+    neighbors: list[OpenedTurn]
+
+
+_read_slots = asyncio.Semaphore(4)
+_agent_slots = asyncio.Semaphore(2)
+
+
+async def _go(op: str, pin: dict, **fields) -> Any:
+    data = json.dumps({"op": op, "pin": pin, **fields}, ensure_ascii=False).encode()
+    async with (_agent_slots if op == "ask" else _read_slots):
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "/usr/local/bin/chat-history", stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            )
+        except OSError:
+            raise HTTPException(503, "The Chats retrieval runtime is unavailable") from None
+        try:
+            output, _ = await asyncio.wait_for(process.communicate(data), timeout=185)
+        except TimeoutError:
+            raise HTTPException(504, "The Chats read timed out") from None
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+    if process.returncode == 4:
+        raise HTTPException(404, "That pinned span is unavailable in this knowledge view")
+    if process.returncode != 0:
+        raise HTTPException(503, "The Chats index could not serve the pinned read")
+    return json.loads(output)
+
+
+def _workflow_id(pin: dict) -> str:
+    # Includes the full immutable source and P2 revision, independent of dict insertion order.
+    return "chat-index-" + hashlib.sha256(json.dumps(pin, sort_keys=True).encode()).hexdigest()
+
+
+def _scope(scope: KnowledgeScope) -> dict:
+    return scope.model_dump(mode="json", exclude_none=True)
+
+
+def _pending():
+    return ChatIndexCoverage(state="awaiting_p2", expected=0, completed=0, failed=0, excluded=0, outstanding=0)
+
+
+async def _coverage(approved) -> ChatIndexCoverage:
+    from server.temporal_bridge import connect
+    from temporalio.client import WorkflowExecutionStatus
+    from temporalio.service import RPCError, RPCStatusCode
+
+    workflow_id = _workflow_id(approved.pin)
+    failed = {}
+    excluded = approved.exclusions
+    try:
+        client = await connect(dict(os.environ))
+        handle = client.get_workflow_handle(workflow_id)
+        info = await handle.describe(rpc_timeout=timedelta(seconds=5))
+        if info.status == WorkflowExecutionStatus.COMPLETED:
+            receipt = await handle.result(rpc_timeout=timedelta(seconds=5))
+            failed = receipt.get("failures", {})
+            excluded = receipt.get("exclusions", excluded)
+    except RPCError as exc:
+        if exc.status != RPCStatusCode.NOT_FOUND:
+            raise HTTPException(503, "The indexing workflow status is unavailable") from None
+        info = None
+    result = await _go("coverage", approved.pin, expected=approved.chunk_ids, excluded=excluded, failed=failed)
+    if info and info.status in {WorkflowExecutionStatus.FAILED, WorkflowExecutionStatus.TIMED_OUT,
+                                WorkflowExecutionStatus.CANCELED, WorkflowExecutionStatus.TERMINATED} and result["outstanding"]:
+        result["state"] = info.status.name.lower()
+    return ChatIndexCoverage(**result, source=approved.pin, workflow_id=workflow_id if info else None)
+
+
+def passage_router(studio) -> APIRouter:
+    router = APIRouter(prefix="/v1/ai-chats", tags=["ai-chats"])
+    sources = ChatPassageSource(studio)
+
+    @router.get("/{package_id}/index-status", operation_id="getAiChatIndexStatus")
+    async def status(package_id: str) -> ChatIndexCoverage:
+        try:
+            approved = await sources.approved(package_id)
+        except ApprovedPlanPending:
+            return _pending()
+        return await _coverage(approved)
+
+    @router.post("/{package_id}/passages/search", operation_id="searchAiChatPassages")
+    async def search(package_id: str, body: ChatSearchRequest) -> ChatSearchResponse:
+        try:
+            approved = await sources.approved(package_id)
+        except ApprovedPlanPending:
+            return ChatSearchResponse(coverage=_pending(), hits=[])
+        coverage = await _coverage(approved)
+        hits = []
+        if coverage.completed:
+            for hit in await _go("search", approved.pin, query=body.query, limit=body.limit, scope=_scope(body.scope)):
+                p = hit["passage"]
+                if p["plan_pin"] != approved.pin or p["chunk_id"] not in approved.chunks or p["chunk_id"] in approved.exclusions:
+                    raise HTTPException(409, "The search index does not match the approved Package")
+                spans = [{key: piece[key] for key in SpanRef.model_fields} for piece in p["pieces"]]
+                hits.append(ChatPassageHit(chunk_id=p["chunk_id"], excerpt=p["text"], source_pieces=p["pieces"],
+                    citation=PassageCitation(**approved.pin, chunk_id=p["chunk_id"], spans=spans, scope=body.scope),
+                    contributions={k: hit[k] for k in ("keyword_rank", "semantic_rank", "score") if k in hit}))
+        return ChatSearchResponse(coverage=coverage, hits=hits)
+
+    async def checked(package_id: str, body: ChatOpenRequest):
+        citation = body.citation
+        if package_id != citation.package_id or body.scope != citation.scope:
+            raise HTTPException(409, "The citation belongs to a different Package or knowledge view")
+        pin = citation.model_dump(include=set(ChatPlanPin.model_fields))
+        approved = await sources.approved(package_id, expected_pin=pin)
+        if citation.chunk_id not in approved.chunks or citation.chunk_id in approved.exclusions:
+            raise HTTPException(404, "The chunk is outside this approved selection")
+        selectors = [span.model_dump() for span in citation.spans]
+        return approved, selectors
+
+    @router.post("/{package_id}/passages/open", operation_id="openAiChatPassage")
+    async def open_passage(package_id: str, body: ChatOpenRequest) -> OpenedChatPassage:
+        approved, selectors = await checked(package_id, body)
+        scope = _scope(body.scope)
+        pieces = await _go("resolve", approved.pin, chunk_id=body.citation.chunk_id, selectors=selectors, scope=scope)
+        original = await sources.reopen(approved, body.citation.chunk_id, exact_pieces=pieces, include_neighbors=not scope)
+        return OpenedChatPassage(source=approved.pin, pieces=original["pieces"], neighbors=original["neighbors"])
+
+    @router.post("/{package_id}/passages/relations", operation_id="getAiChatPassageRelations")
+    async def relations(package_id: str, body: ChatOpenRequest) -> list[ReviewedRelation]:
+        approved, selectors = await checked(package_id, body)
+        edges = {}
+        for selector in selectors:
+            for edge in await _go("corrections", approved.pin, chunk_id=body.citation.chunk_id,
+                                  selectors=[selector], scope=_scope(body.scope), limit=10):
+                for side in ("subject_source", "object_source"):
+                    anchors = []
+                    for evidence in edge[side]:
+                        if evidence["plan"] != approved.pin or evidence["chunk_id"] not in approved.chunks:
+                            raise HTTPException(409, "The related source differs from the approved Package")
+                        span = evidence["span"]
+                        selector = {k: span["piece"][k] for k in SpanRef.model_fields}
+                        anchors.append(RelationSource(text=span["text"], citation=PassageCitation(
+                            **approved.pin, chunk_id=evidence["chunk_id"], scope=body.scope, spans=[selector])))
+                    edge[side] = anchors
+                edges[edge["relation_id"]] = ReviewedRelation.model_validate(edge)
+                if len(edges) == 10:
+                    return list(edges.values())
+        return list(edges.values())
+
+    @router.post("/{package_id}/agent", operation_id="askAiChatHistory")
+    async def ask(package_id: str, body: ChatQuestion) -> ChatAnswer:
+        approved = await sources.approved(package_id)
+        result = await _go("ask", approved.pin, instruction=body.instruction, scope=_scope(body.scope))
+        return ChatAnswer.model_validate(result)
+
+    @router.post("/{package_id}/index-input", include_in_schema=False)
+    async def index_input(package_id: str, pin: ChatPlanPin):
+        approved = await sources.approved(package_id, expected_pin=pin.model_dump())
+        passages, exclusions = await sources.passages(approved)
+        return {"pin": approved.pin, "expected": approved.chunk_ids, "excluded": exclusions, "passages": passages}
+
+    @router.post("/{package_id}/index", status_code=202, operation_id="indexApprovedAiChatPassages")
+    async def index(package_id: str) -> dict[str, str]:
+        from server.temporal_bridge import connect
+        from temporalio.common import WorkflowIDConflictPolicy
+        approved = await sources.approved(package_id)
+        workflow_id = _workflow_id(approved.pin)
+        client = await connect(dict(os.environ))
+        await client.start_workflow("IndexApprovedChatPassages", approved.pin, id=workflow_id,
+            task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING)
+        return {"workflow_id": workflow_id}
+
+    return router

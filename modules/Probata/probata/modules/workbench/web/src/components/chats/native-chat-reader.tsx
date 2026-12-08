@@ -84,28 +84,43 @@ export function NativeConversationList({ packageId, params }: { packageId: strin
 
 export function OriginalConversation({ packageId, params }: { packageId: string; params: URLSearchParams }) {
   const conversationId = params.get("conversation") ?? "";
+  const target = params.get("turn");
+  const ordinal = target !== null && /^(0|[1-9]\d{0,8})$/.test(target) ? Number(target) : null;
+  const nativeId = params.get("native_id");
+  const fromStart = new URLSearchParams(params);
+  fromStart.delete("turn");
+  fromStart.delete("native_id");
   const result = useInfiniteQuery({
     queryKey: ["ai-chat-turns", packageId, conversationId, params.toString()],
-    initialPageParam: "0",
+    initialPageParam: String(ordinal === null ? 0 : Math.max(0, ordinal - 1)),
     queryFn: ({ pageParam, signal }) => aiChatReader.turns(packageId, conversationId, pageParam, signal),
     getNextPageParam: (page) => page.next_cursor ?? undefined,
     retry: false,
   });
   const pages = result.data?.pages ?? [];
   const first = pages[0];
-  const mismatch = pages.some((page) => {
-    const pin = selection(page.source, page.conversation);
-    return (
-      page.source.package_id !== packageId ||
-      page.conversation.conversation_id !== conversationId ||
-      Array.from(pin).some(([key, value]) => params.has(key) && params.get(key) !== value) ||
-      (first &&
-        (sourceKey(first.source) !== sourceKey(page.source) ||
-          first.conversation.document_sha256 !== page.conversation.document_sha256))
-    );
-  });
+  const targetMismatch =
+    target !== null &&
+    first &&
+    (ordinal === null ||
+      !nativeId ||
+      !first.items.some((turn) => turn.turn === ordinal && turn.native_id === nativeId));
+  const mismatch =
+    targetMismatch ||
+    pages.some((page) => {
+      const pin = selection(page.source, page.conversation);
+      return (
+        page.source.package_id !== packageId ||
+        page.conversation.conversation_id !== conversationId ||
+        Array.from(pin).some(([key, value]) => params.has(key) && params.get(key) !== value) ||
+        (first &&
+          (sourceKey(first.source) !== sourceKey(page.source) ||
+            first.conversation.document_sha256 !== page.conversation.document_sha256))
+      );
+    });
   const back = new URLSearchParams(params);
-  for (const key of ["conversation", "occurrence", "version", "placed", "member", "document"]) back.delete(key);
+  for (const key of ["conversation", "occurrence", "version", "placed", "member", "document", "native_id", "turn"])
+    back.delete(key);
   return (
     <section className="space-y-4" aria-label="Full original conversation">
       <AppLink className="text-sm underline" href={chatReaderHref(packageId, back)}>
@@ -118,6 +133,11 @@ export function OriginalConversation({ packageId, params }: { packageId: string;
         <>
           <h2 className="text-xl font-semibold">{first.conversation.title || conversationId}</h2>
           <p>Full original conversation · {first.conversation.turns} turns</p>
+          {ordinal !== null && ordinal > 1 && (
+            <AppLink className="underline" href={chatReaderHref(packageId, fromStart)}>
+              Read from the first turn
+            </AppLink>
+          )}
           <details>
             <summary>Source version and original document</summary>
             <dl className="grid gap-1 break-all text-sm">
@@ -140,6 +160,7 @@ export function OriginalConversation({ packageId, params }: { packageId: string;
                 <li className="space-y-1 py-3" key={turn.turn} id={`turn-${turn.turn}`}>
                   <p className="font-semibold">
                     {turn.role || "Unknown role"} · Turn {turn.turn + 1}
+                    {turn.turn === ordinal && <span className="ml-2">Matched turn</span>}
                     {turn.at && (
                       <time className="ml-2 text-sm font-normal" dateTime={turn.at}>
                         {turn.at}

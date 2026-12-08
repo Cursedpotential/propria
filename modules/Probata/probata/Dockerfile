@@ -21,6 +21,16 @@ COPY modules/forks/sbv/frontend/ ./
 COPY modules/workbench/web/src/donors/dremio/ /src/modules/workbench/web/src/donors/dremio/
 RUN npm run build -- --base=/sbv/
 
+FROM golang:1.26-bookworm AS chatsbuild
+WORKDIR /src/modules/engine
+COPY modules/engine/go.mod modules/engine/go.sum ./
+COPY modules/forks/sbv/go.mod ../forks/sbv/go.mod
+COPY modules/engine/chatshistory ./chatshistory
+COPY modules/engine/historyagent ./historyagent
+COPY modules/engine/extraction ./extraction
+COPY modules/engine/cmd/chat-history ./cmd/chat-history
+RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/chat-history ./cmd/chat-history
+
 FROM python:3.12-slim
 
 # ---------------------------------------------------------------------------
@@ -62,6 +72,7 @@ RUN uv pip sync requirements.txt --system
 COPY . .
 # Workbench web build, served by the Workbench static mount (STATIC_DIR).
 COPY --from=webbuild /web/dist /app/static
+COPY --from=chatsbuild /out/chat-history /usr/local/bin/chat-history
 COPY --from=sbvbuild /src/modules/forks/sbv/frontend/dist /app/sbv-static
 # Container Studio kit (propria_containerkit), imported as a library by server/studio (plan D9).
 # It lives in modules/Consignatio/ContainerStudio, outside this build context, so deploy/exec.yaml

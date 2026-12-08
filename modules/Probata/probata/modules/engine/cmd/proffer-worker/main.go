@@ -15,6 +15,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/agent"
 	"github.com/Cursedpotential/probata/engine/extraction/model"
+	"github.com/Cursedpotential/probata/engine/historyagent"
 	"github.com/Cursedpotential/probata/engine/profferworker"
 	"go.temporal.io/sdk/client"
 )
@@ -81,6 +82,9 @@ func runAgent(ctx context.Context, cfg profferworker.Config, address string) err
 	if err != nil {
 		temporalClient.Close()
 		return err
+	}
+	handler.History = func(ctx context.Context, request historyagent.Request) (historyagent.Answer, error) {
+		return historyagent.Run(ctx, request, modelConfig, os.Getenv("PLATFORM_API_URL"))
 	}
 	go func() {
 		defer temporalClient.Close()

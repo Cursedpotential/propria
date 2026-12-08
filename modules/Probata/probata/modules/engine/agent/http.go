@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/historyagent"
 	"github.com/Cursedpotential/probata/engine/tsnetlisten"
 )
 
@@ -33,9 +34,10 @@ type Runner interface {
 
 // Handler serves the agent endpoint: tailnet peers only, bearer token required.
 type Handler struct {
-	Runner Runner
-	Tools  []Tool
-	Token  string
+	Runner  Runner
+	Tools   []Tool
+	Token   string
+	History func(context.Context, historyagent.Request) (historyagent.Answer, error)
 }
 
 // NewHandler builds the endpoint handler.
@@ -65,6 +67,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.URL.Path == "/v1/agent/chats/run" && r.Method == http.MethodPost && h.History != nil:
+		var request historyagent.Request
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&request); err != nil || request.PackageID == "" || strings.TrimSpace(request.Instruction) == "" || request.Scope.Validate() != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "valid Package, question and knowledge perspective required"})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), requestBudget)
+		defer cancel()
+		answer, err := h.History(ctx, request)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Chats source read or model call failed"})
+			return
+		}
+		writeJSON(w, http.StatusOK, answer)
 	case r.URL.Path == RunRoute && r.Method == http.MethodPost:
 		h.run(w, r)
 	case r.URL.Path == ToolsRoute && r.Method == http.MethodGet:
