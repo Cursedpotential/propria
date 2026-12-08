@@ -73,6 +73,11 @@ def create_app() -> FastAPI:
     register_error_shape(app)
     register_activity_routes(app)
     register_sms_routes(app)
+    sbv_static = Path(__file__).resolve().parents[2] / "sbv-static"
+    if sbv_static.is_dir():
+        from starlette.staticfiles import StaticFiles
+
+        app.mount("/sbv", StaticFiles(directory=sbv_static, html=True), name="sbv")
     register_case_management_routes(app)
     register_knowledge_reconcile_routes(app)
     app.include_router(repair_router)

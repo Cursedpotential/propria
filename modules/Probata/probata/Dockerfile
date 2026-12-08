@@ -12,6 +12,15 @@ RUN npm ci --no-audit --no-fund
 COPY modules/workbench/web/ ./
 RUN npm run build
 
+# SBV's actual Messages view, served on the same host as the Platform API.
+FROM node:22-alpine AS sbvbuild
+WORKDIR /src/modules/forks/sbv/frontend
+COPY modules/forks/sbv/frontend/package.json modules/forks/sbv/frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY modules/forks/sbv/frontend/ ./
+COPY modules/workbench/web/src/donors/dremio/ /src/modules/workbench/web/src/donors/dremio/
+RUN npm run build -- --base=/sbv/
+
 FROM python:3.12-slim
 
 # ---------------------------------------------------------------------------
@@ -53,6 +62,7 @@ RUN uv pip sync requirements.txt --system
 COPY . .
 # Workbench web build, served by the Workbench static mount (STATIC_DIR).
 COPY --from=webbuild /web/dist /app/static
+COPY --from=sbvbuild /src/modules/forks/sbv/frontend/dist /app/sbv-static
 # Container Studio kit (propria_containerkit), imported as a library by server/studio (plan D9).
 # It lives in modules/Consignatio/ContainerStudio, outside this build context, so deploy/exec.yaml
 # passes it as the named build context "containerstudio". Its runtime deps are pinned in requirements.txt.

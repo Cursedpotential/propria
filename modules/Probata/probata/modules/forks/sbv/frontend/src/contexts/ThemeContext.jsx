@@ -33,10 +33,10 @@ function readStoredPreference() {
   return 'system'
 }
 
-export function ThemeProvider({ children }) {
+export function ThemeProvider({ children, fixedTheme }) {
   const [theme, setTheme] = useState(readStoredPreference)
   const [resolvedTheme, setResolvedTheme] = useState(() =>
-    resolveTheme(readStoredPreference()),
+    fixedTheme ?? resolveTheme(readStoredPreference()),
   )
 
   const applyResolvedTheme = useCallback((resolved) => {
@@ -45,11 +45,11 @@ export function ThemeProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    applyResolvedTheme(resolveTheme(theme))
-  }, [theme, applyResolvedTheme])
+    applyResolvedTheme(fixedTheme ?? resolveTheme(theme))
+  }, [fixedTheme, theme, applyResolvedTheme])
 
   useEffect(() => {
-    if (theme !== 'system' || !window.matchMedia) {
+    if (fixedTheme || theme !== 'system' || !window.matchMedia) {
       return undefined
     }
 
@@ -58,7 +58,7 @@ export function ThemeProvider({ children }) {
 
     mediaQuery.addEventListener('change', onChange)
     return () => mediaQuery.removeEventListener('change', onChange)
-  }, [theme, applyResolvedTheme])
+  }, [fixedTheme, theme, applyResolvedTheme])
 
   const toggle = () => {
     setTheme((current) => {

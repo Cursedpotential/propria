@@ -70,38 +70,43 @@ export default function SmsPage() {
               ? "Loading messages and attachments…"
               : undefined;
   return (
-    <SmsWorkspace
-      data={{
-        sources: sources.data ?? { items: [] },
-        threads: threads.data ? { [sourceId]: threads.data } : {},
-        runs: {},
-        error,
-      }}
-      live={{
-        runs: runs.data?.items ?? [],
-        view: run.data
-          ? {
-              run: run.data,
-              messages: {
-                items: messages.data?.pages.flatMap((page) => page.items) ?? [],
-                next_cursor: messages.data?.pages.at(-1)?.next_cursor,
-              },
-              attachments: attachments.data ?? { items: [] },
-            }
-          : undefined,
-        status,
-        selectSource: (id) => {
-          setSourceId(id);
-          setRunId("");
-        },
-        selectRun: setRunId,
-        loadMore: messages.hasNextPage
-          ? () => {
-              void messages.fetchNextPage();
-            }
-          : undefined,
-        loadingMore: messages.isFetchingNextPage,
-      }}
-    />
+    <>
+      <div className="px-4 pt-4">
+        <a href="/sbv/" className="text-sm underline">Open SBV Messages</a>
+      </div>
+      <SmsWorkspace
+        data={{
+          sources: sources.data ?? { items: [] },
+          threads: threads.data ? { [sourceId]: threads.data } : {},
+          runs: {},
+          error,
+        }}
+        live={{
+          runs: runs.data?.items ?? [],
+          view: run.data
+            ? {
+                run: run.data,
+                messages: {
+                  items: messages.data?.pages.flatMap((page) => page.items) ?? [],
+                  next_cursor: messages.data?.pages.at(-1)?.next_cursor,
+                },
+                attachments: attachments.data ?? { items: [] },
+              }
+            : undefined,
+          status,
+          selectSource: (id) => {
+            setSourceId(id);
+            setRunId("");
+          },
+          selectRun: setRunId,
+          loadMore: messages.hasNextPage
+            ? () => {
+                void messages.fetchNextPage();
+              }
+            : undefined,
+          loadingMore: messages.isFetchingNextPage,
+        }}
+      />
+    </>
   );
 }

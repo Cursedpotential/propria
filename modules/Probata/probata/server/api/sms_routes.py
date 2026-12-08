@@ -21,6 +21,7 @@ import json
 import os
 import re
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -36,6 +37,22 @@ from server.temporal_bridge import BridgeError, execute
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
 RAW_TABLE = NAMES["raw_table"]
 RAW_TABLES = {RAW_TABLE, *NAMES["holder_raw_tables"].values()}
+NORMALIZED_MESSAGE_TABLE = "message"
+MESSAGE_TABLES = {
+    RAW_TABLE: ("Matt's SMS", "raw"),
+    **{table: (f"{holder.capitalize()}'s SMS", "raw") for holder, table in NAMES["holder_raw_tables"].items()},
+    NORMALIZED_MESSAGE_TABLE: ("Normalized messages", "normalized"),
+}
+RAW_MESSAGE_COLUMNS = (
+    "id, date, <int>date AS date_sort, body, type, msg_box, element, address, addrs, "
+    "(parts ?? []).map(|$part| {seq: $part.seq, ct: $part.ct, text: $part.text, path: $part.path, "
+    "cl: $part.cl, name: $part.name, fn: $part.fn}) AS parts, "
+    "type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir"
+)
+NORMALIZED_MESSAGE_COLUMNS = (
+    "id, date, body, direction, sender.name ?? type::string(sender) AS sender, "
+    "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id"
+)
 HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
 BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
@@ -98,6 +115,83 @@ def _analysis_url() -> str:
     url = urlparse(_setting("SURREAL_ANALYSIS_URL"))
     scheme = {"ws": "http", "wss": "https"}.get(url.scheme, url.scheme)
     return f"{scheme}://{url.netloc}"
+
+
+def _message_table(table: str) -> bool:
+    """Allow only registered message tables and return whether the layout is normalized."""
+    if table not in MESSAGE_TABLES:
+        raise HTTPException(404, "Message table not found")
+    return table == NORMALIZED_MESSAGE_TABLE
+
+
+def _message_time(value: Any, *, milliseconds: bool) -> str | None:
+    try:
+        seconds = int(value) / (1000 if milliseconds else 1)
+        return datetime.fromtimestamp(seconds, UTC).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _attachment_locator(row: dict[str, Any], part: dict[str, Any], *, normalized: bool) -> tuple[str, str] | None:
+    cell, path = row.get("cell_id"), part.get("path")
+    if not isinstance(cell, str) or not re.fullmatch(r"ctr_[0-9a-f]+", cell):
+        return None
+    if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path or ".." in path.split("/"):
+        return None
+    if normalized:
+        return cell, path
+    package = row.get("package_dir")
+    if not isinstance(package, str) or not package or not path.startswith("attachments/"):
+        return None
+    return cell, f"{package.rstrip('/')}/{path}"
+
+
+def _attachment_part(part: dict[str, Any], *, normalized: bool) -> tuple[str, str]:
+    mime = part.get("mime" if normalized else "ct") or "application/octet-stream"
+    name = part.get("cl") or part.get("name") or part.get("fn") or PurePosixPath(part.get("path") or "").name
+    return str(mime), str(name or "Attachment")
+
+
+def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: bool) -> dict[str, Any]:
+    record = row["id"]
+    key = base64.urlsafe_b64encode(record.encode()).decode().rstrip("=")
+    parts = row.get("attachments" if normalized else "parts") or []
+    attachments = []
+    for index, part in enumerate(parts):
+        mime, name = _attachment_part(part, normalized=normalized)
+        if not normalized and not part.get("path") and (not part.get("ct") or mime.startswith("text/") or mime == "application/smil"):
+            continue
+        stored = bool(_attachment_locator(row, part, normalized=normalized))
+        attachments.append({
+            "media_id": f"{key}-{index}",
+            "mime": mime,
+            "original_name": name,
+            "streamable": stored,
+            **({"href": f"/v1/sms/tables/{table}/attachments/{key}/{index}"} if stored else {
+                "storage_class": "an unverified storage path",
+            }),
+        })
+    body, sender = row.get("body"), row.get("sender")
+    if normalized:
+        date, direction, addresses = row.get("date"), row.get("direction"), row.get("addresses") or []
+    else:
+        date = _message_time(row.get("date"), milliseconds=True)
+        mms = row.get("element") == "mms"
+        box = row.get("msg_box" if mms else "type")
+        direction = "received" if box == "1" else "sent" if box in ("2", "3", "4", "5", "6") else None
+        addresses = address.split(",")
+        if direction == "received":
+            sender = next((item.get("address") for item in row.get("addrs") or [] if item.get("type") == "137"), None)
+            sender = sender or row.get("address")
+        if mms and not body:
+            text_parts = [part["text"] for part in parts
+                          if str(part.get("ct") or "").strip().lower().startswith("text/plain")
+                          and isinstance(part.get("text"), str) and part["text"].strip().lower() not in ("", "null")]
+            body = " ".join(text_parts) or None
+    return {"type": "message", "message": {
+        "id": record, "date": date, "body": body, "direction": direction, "sender": sender,
+        "addresses": addresses, "attachments": attachments,
+    }}
 
 
 def _b2() -> Any:
@@ -388,6 +482,91 @@ def register_sms_routes(app: FastAPI) -> None:
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
                                timeout=float(NAMES["prepare_seconds"]))
 
+    @app.get("/v1/sms/tables", tags=["sms"], summary="Available raw and normalized message tables")
+    async def message_tables() -> dict:
+        tables = (await _sql("INFO FOR DB;"))[0]["tables"]
+        return {"items": [{"id": table, "label": label, "kind": kind}
+                          for table, (label, kind) in MESSAGE_TABLES.items() if table in tables]}
+
+    @app.get("/v1/sms/tables/{table}/conversations", tags=["sms"], summary="Conversations in one message table")
+    async def message_table_conversations(table: str) -> dict:
+        normalized = _message_table(table)
+        if normalized:
+            rows, threads = await _sql(
+                "SELECT thread, count() AS message_count, math::max(time::unix(date)) AS last_date "
+                "FROM message GROUP BY thread ORDER BY last_date DESC;"
+                "SELECT id, conversation_key, counterparts.name AS names FROM thread;"
+            )
+            by_id = {thread["id"]: thread for thread in threads}
+        else:
+            rows, = await _sql(
+                f"SELECT thread_key AS address, count() AS message_count, math::max(<int>date) AS last_date, "
+                f"array::first(contact_name) AS contact_name FROM {table} "
+                "WHERE thread_key != NONE GROUP BY thread_key ORDER BY last_date DESC;"
+            )
+        items = []
+        for row in rows:
+            if normalized:
+                address = row["thread"]
+                thread = by_id.get(address, {})
+                contact = ", ".join(dict.fromkeys(name for name in thread.get("names", []) if name))
+                contact = contact or thread.get("conversation_key") or "Conversation"
+            else:
+                address, contact = row["address"], row.get("contact_name")
+                if isinstance(contact, str) and contact.strip().lower() in ("", "null", "unknown", "(unknown)"):
+                    contact = None
+            items.append({"address": address, "type": "message", "contact_name": contact,
+                          "message_count": row["message_count"],
+                          "last_date": _message_time(row.get("last_date"), milliseconds=not normalized)})
+        return {"items": items}
+
+    @app.get("/v1/sms/tables/{table}/messages", tags=["sms"], summary="Page of messages in one conversation")
+    async def message_table_messages(
+        table: str, address: str = Query(min_length=1, max_length=768),
+        limit: int = Query(default=100, ge=1, le=400), offset: int = Query(default=0, ge=0),
+    ) -> dict:
+        normalized = _message_table(table)
+        key = json.dumps(address, ensure_ascii=False)
+        if normalized:
+            if not address.startswith("thread:"):
+                raise HTTPException(404, "Conversation not found")
+            predicate, columns, order = f"thread = type::record({key})", NORMALIZED_MESSAGE_COLUMNS, "date, id"
+        else:
+            predicate, columns, order = f"thread_key = {key}", RAW_MESSAGE_COLUMNS, "date_sort, id"
+        rows, count = await _sql(
+            f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};"
+            f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;"
+        )
+        return {"total": count[0] if count else 0,
+                "items": [_message_item(table, address, row, normalized=normalized) for row in rows]}
+
+    @app.get("/v1/sms/tables/{table}/attachments/{record_key}/{part_index}", tags=["sms"],
+             summary="Open a stored attachment from one message")
+    async def message_table_attachment(table: str, record_key: str, part_index: int) -> StreamingResponse:
+        normalized = _message_table(table)
+        if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
+            raise HTTPException(404, "Attachment not found")
+        try:
+            record = base64.urlsafe_b64decode(record_key + "=" * (-len(record_key) % 4)).decode()
+        except ValueError:
+            raise HTTPException(404, "Attachment not found") from None
+        if not record.startswith(f"{table}:") or part_index < 0:
+            raise HTTPException(404, "Attachment not found")
+        columns = NORMALIZED_MESSAGE_COLUMNS if normalized else RAW_MESSAGE_COLUMNS
+        rows, = await _sql(f"SELECT {columns} FROM type::record({json.dumps(record, ensure_ascii=False)});")
+        parts = (rows[0].get("attachments" if normalized else "parts") or []) if rows else []
+        if part_index >= len(parts):
+            raise HTTPException(404, "Attachment not found")
+        part = parts[part_index]
+        locator = _attachment_locator(rows[0], part, normalized=normalized)
+        if not locator:
+            raise HTTPException(404, "Attachment not found")
+        mime, name = _attachment_part(part, normalized=normalized)
+        content_type = mime.split(";", 1)[0].strip().lower()
+        inline = content_type.startswith(("image/", "audio/", "video/")) and content_type != "image/svg+xml"
+        return await _stream_attachment(*locator, mime, name, "Attachment not found",
+                                        disposition="inline" if inline else "attachment")
+
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
     async def list_runs(source_id: str | None = Query(default=None)) -> Any:
         """Runs, newest first: run_id, status, source, selected_threads, row_counts, created_at."""
@@ -452,31 +631,38 @@ def register_sms_routes(app: FastAPI) -> None:
         if not rows:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
         row = rows[0]
-        row["bucket"], _, row["key"] = row["link"].partition(":")
-        url = _bucket_url(row["bucket"], row["key"].lstrip("/"))
-        auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-        client = httpx.AsyncClient(auth=auth, timeout=None)
+        bucket, _, key = row["link"].partition(":")
+        return await _stream_attachment(bucket, key.lstrip("/"), row.get("mime_type"),
+                                        str(row.get("file_name") or index), f"no attachment {index} in {run_id}")
+
+
+async def _stream_attachment(
+    cell: str, key: str, mime: str | None, name: str, missing: str, *, disposition: str = "inline",
+) -> StreamingResponse:
+    url = _bucket_url(cell, key)
+    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+    client = httpx.AsyncClient(auth=auth, timeout=None)
+    try:
+        response = await client.send(client.build_request("GET", url), stream=True)
+    except httpx.HTTPError as exc:
+        await client.aclose()
+        raise HTTPException(502, "SurrealDB could not read the attachment") from exc
+    if not response.is_success:
+        await response.aclose()
+        await client.aclose()
+        if response.status_code == 404:
+            raise HTTPException(404, missing)
+        raise HTTPException(502, "SurrealDB could not read the attachment")
+
+    async def content():
         try:
-            response = await client.send(client.build_request("GET", url), stream=True)
-        except httpx.HTTPError as exc:
-            await client.aclose()
-            raise HTTPException(502, "SurrealDB could not read the attachment") from exc
-        if not response.is_success:
+            async for chunk in response.aiter_bytes():
+                yield chunk
+        finally:
             await response.aclose()
             await client.aclose()
-            if response.status_code == 404:
-                raise HTTPException(404, f"no attachment {index} in {run_id}")
-            raise HTTPException(502, "SurrealDB could not read the attachment")
 
-        async def content():
-            try:
-                async for chunk in response.aiter_bytes():
-                    yield chunk
-            finally:
-                await response.aclose()
-                await client.aclose()
-
-        return StreamingResponse(
-            content(), media_type=row.get("mime_type") or "application/octet-stream",
-            headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(str(row.get('file_name') or index))}"},
-        )
+    return StreamingResponse(
+        content(), media_type=mime or "application/octet-stream",
+        headers={"Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}", "X-Content-Type-Options": "nosniff"},
+    )

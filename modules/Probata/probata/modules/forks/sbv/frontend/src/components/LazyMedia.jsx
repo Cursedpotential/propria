@@ -5,7 +5,7 @@ import './LazyMedia.css'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
-function LazyMedia({ messageId, mediaType, className, alt = "MMS attachment" }) {
+function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS attachment" }) {
   const [src, setSrc] = useState(null)
   const [vcfData, setVcfData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -57,11 +57,13 @@ function LazyMedia({ messageId, mediaType, className, alt = "MMS attachment" }) 
       }
       window.removeEventListener('beforeprint', handleBeforePrint)
     }
-  }, [messageId])
+  }, [messageId, sourceUrl])
 
   const loadMedia = async () => {
     setLoading(true)
     try {
+      const endpoint = sourceUrl || (API_BASE + '/media')
+      const params = sourceUrl ? undefined : { id: messageId }
       // Check if this is a VCF file - fetch as text instead of blob
       const isVCard = mediaType === 'text/x-vcard' ||
                       mediaType === 'text/vcard' ||
@@ -69,15 +71,15 @@ function LazyMedia({ messageId, mediaType, className, alt = "MMS attachment" }) 
 
       if (isVCard) {
         // Fetch VCF as text
-        const response = await axios.get(`${API_BASE}/media`, {
-          params: { id: messageId },
+        const response = await axios.get(endpoint, {
+          params,
           responseType: 'text'
         })
         setVcfData(response.data)
       } else {
         // Fetch other media as blob
-        const response = await axios.get(`${API_BASE}/media`, {
-          params: { id: messageId },
+        const response = await axios.get(endpoint, {
+          params,
           responseType: 'blob'
         })
 

@@ -11,6 +11,10 @@ import Login from './components/Login.jsx'
 import PrintView from './components/PrintView.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { installIntakePins, intakePins, intakeSearch } from './intake.js'
+import PlatformMessages from './PlatformMessages.jsx'
+
+const platformReader = import.meta.env.BASE_URL === '/sbv/'
+if (platformReader) document.documentElement.setAttribute('data-bs-theme', 'dark')
 
 // Configure axios to include credentials with all requests
 axios.defaults.withCredentials = true
@@ -20,8 +24,8 @@ installIntakePins(axios, import.meta.env.VITE_API_URL || 'http://localhost:8085/
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <ThemeProvider>
-        <AuthProvider>
+      <ThemeProvider fixedTheme={platformReader ? 'dark' : undefined}>
+        {platformReader ? <PlatformMessages /> : <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/conversation/:address/print" element={
@@ -38,7 +42,7 @@ createRoot(document.getElementById('root')).render(
               </ProtectedRoute>
             } />
           </Routes>
-        </AuthProvider>
+        </AuthProvider>}
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,

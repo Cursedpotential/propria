@@ -690,7 +690,12 @@ function ExpandedModule(
         props.params.get("unit") ||
         props.params.has("raw_message_source") ||
         props.params.get("view") === "reader";
-      return scoped ? <UnitIntakeWorkspace /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />;
+      return (
+        <div className="space-y-3">
+          <a className="pw-button inline-flex" href="/sbv/">Browse raw and normalized messages</a>
+          {scoped ? <UnitIntakeWorkspace /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />}
+        </div>
+      );
     }
     return (
       <div className="pw-module-state">

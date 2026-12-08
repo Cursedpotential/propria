@@ -11,7 +11,14 @@ import { intakePins } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule }) {
+const easternTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+})
+
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl }) {
+  const messageEndpoint = messagesUrl || (API_BASE + '/messages')
+  const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const location = useLocation()
@@ -34,6 +41,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const scrollToItemIdRef = useRef(null)
 
   useEffect(() => {
+    setReadError('')
     if (conversation) {
       setOffset(0)
       setTailOffset(0)
@@ -48,7 +56,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       setTailOffset(0)
       setTotalCount(0)
     }
-  }, [conversation, startDate, endDate, messageLimit])
+  }, [conversation, startDate, endDate, messageLimit, messagesUrl])
 
   // After loading older items, scroll to the first new item so the user sees
   // where the new content starts.
@@ -281,7 +289,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       if (endDate) params.end = endDate.toISOString()
 
       // Fetch with offset 0 first to get the total count, then re-fetch the last page
-      const probe = await axios.get(`${API_BASE}/messages`, { params })
+      const probe = await axios.get(messageEndpoint, { params })
       const total = probe.data.total || 0
       setTotalCount(total)
 
@@ -295,11 +303,12 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       // Otherwise fetch the last page so the most recent messages are shown
       const lastPageOffset = Math.max(0, total - limit)
       const lastPageParams = { ...params, offset: lastPageOffset }
-      const response = await axios.get(`${API_BASE}/messages`, { params: lastPageParams })
+      const response = await axios.get(messageEndpoint, { params: lastPageParams })
       setOffset(lastPageOffset)
       setItems(response.data.items || [])
     } catch (error) {
       console.error('Error fetching items:', error)
+      setReadError('Couldn’t load messages. Choose the conversation again or reload to retry.')
     } finally {
       setLoading(false)
     }
@@ -321,7 +330,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       if (startDate) params.start = startDate.toISOString()
       if (endDate) params.end = endDate.toISOString()
 
-      const response = await axios.get(`${API_BASE}/messages`, { params })
+      const response = await axios.get(messageEndpoint, { params })
       const olderItems = response.data.items || []
 
       // Record the last new item's id so the layout effect can scroll to it —
@@ -344,6 +353,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       setTailOffset(to => to + trimCount)
     } catch (error) {
       console.error('Error fetching older items:', error)
+      setReadError('Couldn’t load messages. Choose the conversation again or reload to retry.')
     } finally {
       setLoadingOlder(false)
     }
@@ -365,7 +375,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       if (startDate) params.start = startDate.toISOString()
       if (endDate) params.end = endDate.toISOString()
 
-      const response = await axios.get(`${API_BASE}/messages`, { params })
+      const response = await axios.get(messageEndpoint, { params })
       const newerItems = response.data.items || []
 
       setTailOffset(fetchOffset)
@@ -381,6 +391,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       })
     } catch (error) {
       console.error('Error fetching newer items:', error)
+      setReadError('Couldn’t load messages. Choose the conversation again or reload to retry.')
     } finally {
       setLoadingNewer(false)
     }
@@ -399,7 +410,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   }
 
   const formatTime = (date) => {
-    return format(new Date(date), 'MMM d, yyyy h:mm a')
+    const parsed = new Date(date)
+    if (date == null || Number.isNaN(parsed.getTime())) return 'Time unavailable'
+    return messagesUrl ? easternTime.format(parsed) : format(parsed, 'MMM d, yyyy h:mm a')
   }
 
   const formatDuration = (seconds) => {
@@ -579,7 +592,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             </div>
           </div>
           <div className="d-flex gap-2">
-            {intakePins && (
+            {!messagesUrl && intakePins && (
               <div className="btn-group btn-group-sm" role="group" aria-label="Copy shown">
                 {[['intake', 'Intake'], ['analysis', 'Analysis']].map(([value, label]) => (
                   <button
@@ -594,7 +607,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 ))}
               </div>
             )}
-            <button
+            {!messagesUrl && <button
               onClick={() => setShowMediaOnly(!showMediaOnly)}
               className={`btn btn-sm ${showMediaOnly ? 'btn-primary' : 'btn-outline-primary'} d-flex align-items-center gap-1`}
               title={showMediaOnly ? "Show all messages" : "Show photos only"}
@@ -603,8 +616,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <span className="d-none d-md-inline">{showMediaOnly ? 'Show All' : 'Photos'}</span>
-            </button>
-            {!intakePins && <button
+            </button>}
+            {!messagesUrl && !intakePins && <button
               onClick={handleExportPDF}
               className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
               title="Export as PDF"
@@ -620,7 +633,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
 
       {/* Content */}
       <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary">
-        {intakePins && copy === 'analysis' ? (
+        {readError && <p role="alert" className="alert alert-danger">{readError}</p>}
+        {!messagesUrl && intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
           <AnalysisCopy key={conversation.address} conversation={conversation} matterId={matterId}
             conversationKeyRule={conversationKeyRule} />
@@ -767,6 +781,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                             <LazyMedia
                               key={attachment.media_id}
                               messageId={attachment.media_id}
+                              sourceUrl={attachment.href}
                               mediaType={attachment.mime}
                               className="mt-1"
                               alt={attachment.original_name || 'MMS attachment'}

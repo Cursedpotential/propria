@@ -1,0 +1,56 @@
+/* Workbench's Dremio dataset rows sit beside the native SBV conversation and thread views. */
+.platform-messages {
+  min-height: 100dvh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 14rem minmax(16rem, 22rem) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #12171c;
+}
+
+.platform-messages__header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.platform-messages__header nav { display: flex; gap: 1rem; }
+.platform-messages__header h1 { font-size: 1.25rem; margin: 0; }
+.platform-messages h2 { font-size: 1rem; margin: 0; padding: .8rem; }
+.platform-messages__reader .thread-header-title { padding: 0; font-size: 1.25rem; }
+
+.platform-messages__datasets,
+.platform-messages__conversations {
+  margin: 0;
+  border-right: 1px solid var(--bs-border-color);
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.platform-messages__table-group { margin: 0 .5rem .7rem; }
+.platform-messages__table-group h3 {
+  color: var(--text--faded);
+  font-size: .75rem;
+  margin: .5rem 0 .25rem .35rem;
+}
+.platform-messages .datasetItemLabel-item { gap: .45rem; padding: .45rem; }
+.platform-messages .datasetItemLabel-item[aria-pressed="true"] {
+  background: var(--fill--primary--selected);
+  box-shadow: inset 2px 0 var(--fill--brand--solid);
+}
+.platform-messages__reader { min-width: 0; min-height: 0; }
+
+@media (max-width: 760px) {
+  .platform-messages {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(36rem, 1fr);
+  }
+  .platform-messages__datasets,
+  .platform-messages__conversations { border-right: 0; max-height: 15rem; }
+  .platform-messages__reader { height: 70dvh; }
+}
