@@ -24,6 +24,8 @@ import {
 import { detectSMSMetadataAgain, isSMSMetadataRefresh, readPendingReviews } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
+import { aiChatReader, chatReaderHref } from "@/lib/ai-chat-reader";
+import { nativeSearchTargets } from "@/lib/search-read-target";
 import { activityFailure, placementApi, preparePlacedWorkspace } from "@/lib/studio-placement-client";
 import { NO_EDITS, PROPOSALS_KEY, approvalBody, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import "@/app/package/package.css";
@@ -138,6 +140,17 @@ export function PackageNextStep({
     enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"),
     retry: false,
     refetchInterval: 10_000,
+  });
+  const chatFormat =
+    nativeSearchTargets({ source_kind: pkg?.kind }).native ||
+    run.data?.members.some(
+      (member) => nativeSearchTargets({ source_kind: member.source_type, source_format: member.detected_format }).native
+    );
+  const nativeChat = useQuery({
+    queryKey: ["ai-chat-package-reader", packageId, revision],
+    queryFn: ({ signal }) => aiChatReader.conversations(packageId, "0", 1, signal),
+    enabled: !inline && !chatFormat && !!placed?.files.some((file) => file.placed && /\.zip$/i.test(file.path)),
+    retry: false,
   });
   const summaries = usePackageSmsSummaries(packageId);
   const isMessages = (summaries.data?.length ?? 0) > 0;
@@ -411,6 +424,14 @@ export function PackageNextStep({
         </header>
       )}
       {body}
+      {(chatFormat || nativeChat.data?.source.package_id === packageId) && (
+        <AppLink
+          className="pw-button"
+          href={chatReaderHref(packageId, containerId ? new URLSearchParams({ container: containerId }) : undefined)}
+        >
+          Open Chats
+        </AppLink>
+      )}
       {!inline && completePlacement && (
         <div className="pk-next">
           {workspaceMatchesPlacement && workspace.isSuccess ? (

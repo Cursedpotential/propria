@@ -1,4 +1,5 @@
 import { ContextMessageReader } from "@/components/context/context-message-reader";
+import { ChatPackageReader } from "@/components/chats/chat-package-reader";
 import { contextSelectionFromParams } from "@/lib/context-reader-client";
 import { parseNativeChatGPTLocation } from "@/lib/native-chatgpt-location";
 // Byline: Codex · GPT-6 · 2026-10-06
@@ -34,6 +35,8 @@ export default function ReadPage({
   resolveAiPackage?: (handle: string) => AiPackageReadBinding | undefined;
 } = {}): ReactElement {
   const params = useBrowserSearchParams();
+  const chatPackage = params.get("chat_package");
+  if (chatPackage) return <ChatPackageReader key={chatPackage} packageId={chatPackage} params={params} />;
   if (parseNativeChatGPTLocation(params).kind !== "none") {
     return <WorkspaceReaderRedirect href={workspaceHref(params, "context")} label="Context" />;
   }
