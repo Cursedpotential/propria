@@ -9334,6 +9334,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/ai-chats/{package_id}/passages/conversation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read the full pinned original outside the historical evidence view */
+    post: operations["openAiChatPassageConversation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -21102,6 +21119,50 @@ export interface components {
       start: number;
       /** End */
       end: number;
+    };
+    /** OriginalChatConversation */
+    OriginalChatConversation: {
+      source: components["schemas"]["ChatPlanPin"];
+      /** Conversation Id */
+      conversation_id: string;
+      /** Title */
+      title: string;
+      /** Turns */
+      turns: components["schemas"]["OriginalConversationTurn"][];
+    };
+    /** OriginalConversationTurn */
+    OriginalConversationTurn: {
+      /** Conversation Id */
+      conversation_id: string;
+      /** Turn Id */
+      turn_id: string;
+      /** Turn */
+      turn: number;
+      /** Role */
+      role: string;
+      /** Text */
+      text: string;
+      /** Side */
+      side?: string | null;
+      /**
+       * Author
+       * @default
+       */
+      author: string;
+      /** At */
+      at?: string | null;
+      /** Parent Id */
+      parent_id?: string | null;
+      /** Child Ids */
+      child_ids: string[];
+      /** Content Type */
+      content_type?: string | null;
+      /** Native Content */
+      native_content?: {
+        [key: string]: unknown;
+      } | null;
+    } & {
+      [key: string]: unknown;
     };
   };
   responses: never;
@@ -36892,6 +36953,41 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  openAiChatPassageConversation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        package_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatOpenRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OriginalChatConversation"];
         };
       };
       /** @description Validation Error */

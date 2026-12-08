@@ -7102,6 +7102,34 @@ export const zReviewedRelation = z.object({
 });
 
 /**
+ * OriginalConversationTurn
+ */
+export const zOriginalConversationTurn = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  turn: z.int(),
+  role: z.string(),
+  text: z.string(),
+  side: z.string().nullish(),
+  author: z.string().optional().default(""),
+  at: z.string().nullish(),
+  parent_id: z.string().nullish(),
+  child_ids: z.array(z.string()),
+  content_type: z.string().nullish(),
+  native_content: z.record(z.string(), z.unknown()).nullish(),
+});
+
+/**
+ * OriginalChatConversation
+ */
+export const zOriginalChatConversation = z.object({
+  source: zChatPlanPin,
+  conversation_id: z.string(),
+  title: z.string(),
+  turns: z.array(zOriginalConversationTurn),
+});
+
+/**
  * AllConditions
  */
 export const zAllConditions = z.object({
@@ -8666,6 +8694,11 @@ export const zAskAiChatHistoryResponse = zChatAnswer;
  * Successful Response
  */
 export const zIndexApprovedAiChatPassagesResponse = z.record(z.string(), z.string());
+
+/**
+ * Successful Response
+ */
+export const zOpenAiChatPassageConversationResponse = zOriginalChatConversation;
 
 /**
  * Successful Response

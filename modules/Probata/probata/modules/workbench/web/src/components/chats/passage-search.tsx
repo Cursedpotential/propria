@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   aiChatPassages,
@@ -261,7 +261,113 @@ function ReviewedRelations({
   );
 }
 
+function FullConversation({ packageId, params }: { packageId: string; params: URLSearchParams }) {
+  const citation = readCitation(params.get("citation"));
+  const scope = readScope(params);
+  const result = useQuery({
+    queryKey: ["ai-chat-full-conversation", packageId, citation, scope],
+    queryFn: ({ signal }) => aiChatPassages.conversation(packageId, { citation: citation!, scope }, signal),
+    enabled: !!citation,
+    retry: false,
+  });
+  const back = new URLSearchParams(params);
+  back.delete("view");
+  back.delete("focus_turn");
+  const firstMatch = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (result.data) firstMatch.current?.focus();
+  }, [result.data]);
+  const turns = result.data?.turns ?? [];
+  const byId = new Map(turns.map((turn) => [turn.turn_id, turn]));
+  const spans = Array.isArray(citation?.spans) ? citation.spans : [];
+  const matched = new Set(spans.map((span) => span?.turn_id));
+  const requestedTurn = params.get("focus_turn");
+  const firstId = requestedTurn && matched.has(requestedTurn) ? requestedTurn : spans[0]?.turn_id;
+  return (
+    <section className="space-y-4" aria-label="Full original conversation">
+      <AppLink className="underline" href={chatReaderHref(packageId, back)}>
+        Back to pinned passage
+      </AppLink>
+      <h2 className="text-xl font-semibold">{result.data?.title || "Full original conversation"}</h2>
+      {scope && <p role="note">Full original source, including material outside the selected knowledge view.</p>}
+      {!citation && <p role="alert">The passage reference is invalid.</p>}
+      {citation && result.isPending && <p role="status">Opening the pinned original conversation…</p>}
+      {result.error && <p role="alert">{result.error.message}</p>}
+      {result.data && (
+        <>
+          <p>
+            {turns.length} native turns · Conversation {result.data.conversation_id}
+          </p>
+          <details>
+            <summary>Pinned source coordinates</summary>
+            <pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify(result.data.source, null, 2)}</pre>
+          </details>
+          {turns.map((turn) => {
+            const parent = turn.parent_id ? byId.get(turn.parent_id) : undefined;
+            return (
+              <article id={`original-turn-${turn.turn}`} key={turn.turn_id} className="space-y-2 border-t pt-3">
+                <h3 className="font-semibold" tabIndex={-1} ref={turn.turn_id === firstId ? firstMatch : undefined}>
+                  Turn {turn.turn + 1} · {turn.author && turn.author !== turn.role && `${turn.author} · `}
+                  {turn.role || "Unknown role"}
+                  {matched.has(turn.turn_id) && " · Matched passage"}
+                </h3>
+                {turn.at && (
+                  <p className="text-xs">
+                    <time dateTime={turn.at}>{turn.at}</time>
+                  </p>
+                )}
+                {parent && parent.child_ids.length > 1 && (
+                  <p className="text-sm">
+                    Branch from{" "}
+                    <a className="underline" href={`#original-turn-${parent.turn}`}>
+                      turn {parent.turn + 1}
+                    </a>
+                  </p>
+                )}
+                {turn.child_ids.length > 1 && (
+                  <p className="text-sm">
+                    Branches ·{" "}
+                    {turn.child_ids.map((id, index) => {
+                      const child = byId.get(id);
+                      return (
+                        <span key={id}>
+                          {index > 0 && ", "}
+                          {child ? (
+                            <a className="underline" href={`#original-turn-${child.turn}`}>
+                              turn {child.turn + 1}
+                            </a>
+                          ) : (
+                            id
+                          )}
+                        </span>
+                      );
+                    })}
+                  </p>
+                )}
+                {turn.text && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{turn.text}</p>}
+                {turn.native_content && (
+                  <details>
+                    <summary>Native content{turn.content_type && ` · ${turn.content_type}`}</summary>
+                    <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {JSON.stringify(turn.native_content, null, 2)}
+                    </pre>
+                  </details>
+                )}
+              </article>
+            );
+          })}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function PassageSearch({ packageId, params }: { packageId: string; params: URLSearchParams }) {
+  if (params.get("view") === "full-conversation") return <FullConversation packageId={packageId} params={params} />;
+  return <PackagePassages packageId={packageId} params={params} />;
+}
+
+function PackagePassages({ packageId, params }: { packageId: string; params: URLSearchParams }) {
   const navigate = useAppNavigate();
   const query = params.get("q")?.trim() ?? "";
   const scope = readScope(params);
@@ -437,6 +543,18 @@ export function PassageSearch({ packageId, params }: { packageId: string; params
                   <p className="break-all text-xs text-pw-text-muted">
                     {piece.field_pointer} · [{piece.start}, {piece.end}) code points
                   </p>
+                  {piece.field_pointer.includes("/mapping/") && (
+                    <AppLink
+                      className="underline"
+                      href={chatReaderHref(
+                        packageId,
+                        new URLSearchParams([...params, ["view", "full-conversation"], ["focus_turn", piece.turn_id]])
+                      )}
+                    >
+                      Open full original conversation at turn {piece.turn + 1}
+                      {scope && " (outside the selected knowledge view)"}
+                    </AppLink>
+                  )}
                 </article>
               ))}
               <NeighborTurns items={opened.data.neighbors.filter((turn) => turn.side !== "before")} />

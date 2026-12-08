@@ -152,6 +152,22 @@ class OpenedPiece(OpenedTurn):
     end: int
 
 
+class OriginalConversationTurn(OpenedTurn):
+    author: str = ""
+    at: str | None = None
+    parent_id: str | None = None
+    child_ids: list[str]
+    content_type: str | None = None
+    native_content: dict[str, Any] | None = None
+
+
+class OriginalChatConversation(BaseModel):
+    source: ChatPlanPin
+    conversation_id: str
+    title: str
+    turns: list[OriginalConversationTurn]
+
+
 class OpenedChatPassage(BaseModel):
     source: ChatPlanPin
     pieces: list[OpenedPiece]
@@ -281,6 +297,15 @@ def passage_router(studio) -> APIRouter:
         pieces = await _go("resolve", approved.pin, chunk_id=body.citation.chunk_id, selectors=selectors, scope=scope)
         original = await sources.reopen(approved, body.citation.chunk_id, exact_pieces=pieces, include_neighbors=not scope)
         return OpenedChatPassage(source=approved.pin, pieces=original["pieces"], neighbors=original["neighbors"])
+
+    @router.post("/{package_id}/passages/conversation", operation_id="openAiChatPassageConversation",
+                 summary="Read the full pinned original outside the historical evidence view",
+                 response_model_exclude_none=True)
+    async def conversation(package_id: str, body: ChatOpenRequest) -> OriginalChatConversation:
+        approved, selectors = await checked(package_id, body)
+        pieces = await _go("resolve", approved.pin, chunk_id=body.citation.chunk_id,
+                           selectors=selectors, scope=_scope(body.scope))
+        return OriginalChatConversation(**await sources.conversation(approved, body.citation.chunk_id, pieces))
 
     @router.post("/{package_id}/passages/relations", operation_id="getAiChatPassageRelations")
     async def relations(package_id: str, body: ChatOpenRequest) -> list[ReviewedRelation]:

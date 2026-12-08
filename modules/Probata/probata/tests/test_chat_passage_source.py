@@ -87,9 +87,70 @@ def test_moved_placement_requires_exact_predecessor_and_independent_membership_i
                           metadata={"byte_length": 20, "package_member_metadata": {"membership_source": identity}})
     moved = {"source_ref": "b2://bucket/relocated.zip", "b2_version": "after", "byte_length": 20,
              "membership_source": dict(identity),
-             "location_receipt": {"package_id": "package", "bucket": "bucket", "key": "old.zip", "b2_version": "before"}}
+             "location_receipt": {"package_id": "package", "bucket": "bucket", "key": "old.zip",
+                                  "b2_version": "before", "size": 20}}
     assert _same_source(reg, moved)
     assert not _same_source(reg, {**moved, "membership_source": {**identity, "observation_id": "other"}})
     assert not _same_source(reg, {**moved, "location_receipt": {**moved["location_receipt"], "key": "similar.zip"}})
     assert not _same_source(reg, {**moved, "location_receipt": {**moved["location_receipt"], "b2_version": "after"}})
-    assert not _same_source(reg, {**moved, "byte_length": 19})
+    assert _same_source(reg, {**moved, "byte_length": 19})
+    assert not _same_source(reg, {**moved, "location_receipt": {**moved["location_receipt"], "size": 19}})
+
+
+def test_original_checks_historical_b2_version_and_its_own_size():
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    contents = b'[{"id":"one"}]'
+
+    class Objects:
+        bucket = "test-bucket"
+
+        async def stream(self, key, *, version_id):
+            assert (key, version_id) == ("export.json", "v1")
+            yield contents
+
+    @asynccontextmanager
+    async def object_store():
+        yield Objects()
+
+    filesystem = SimpleNamespace(placement=SimpleNamespace(object_store=object_store))
+    studio = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(container_filesystem=filesystem)))
+    registered = SimpleNamespace(source_ref="b2://test-bucket/export.json", provider_version_id="v1",
+                                 metadata={"byte_length": len(contents)})
+    placement = {"source_ref": registered.source_ref, "b2_version": "v2", "byte_length": 100,
+                 "location_receipt": {"size": len(contents)}}
+    a = ApprovedChatSource({"archive_member": ""}, "decision", {}, {}, {}, placement, registered)
+    reader = ChatPassageSource(studio)
+    assert asyncio.run(reader._original(a, {"one"}))["one"] == ({"id": "one"}, "/0")
+    a.member["location_receipt"]["size"] = a.registered.metadata["byte_length"] = 100
+    with pytest.raises(HTTPException, match="recorded source version"):
+        asyncio.run(reader._original(a, {"one"}))
+
+
+def test_full_chatgpt_original_keeps_forks_structured_content_and_exact_citation():
+    doc = {"id": "c", "title": "Native source", "mapping": {
+        "root": {"message": None, "children": ["a"]},
+        "a": {"message": {"id": "a", "author": {"role": "user"}, "content": {"parts": ["one🌈"]}},
+              "parent": "root", "children": ["b", "c"]},
+        "b": {"message": {"id": "b", "author": {"role": "assistant"},
+                          "content": {"content_type": "code", "text": "print(1)"}}, "parent": "a"},
+        "c": {"message": {"id": "c", "author": {"role": "assistant"},
+                          "content": {"parts": [{"asset_pointer": "original-ref"}]}}, "parent": "a"}}}
+
+    class Reader(ChatPassageSource):
+        async def _original(self, approved, wanted):
+            assert wanted == {"c"}
+            return {"c": (doc, "/0")}
+
+    selected = ApprovedChatSource({}, "decision", {}, {"chunk": {"conversation_id": "c"}}, {}, {}, None)
+    piece = {"conversation_id": "c", "turn_id": "a", "field_pointer": "/0/mapping/a/message/content/parts/0",
+             "start": 3, "end": 4}
+    result = asyncio.run(Reader(None).conversation(selected, "chunk", [piece]))
+    assert result["title"] == "Native source"
+    assert [t["turn_id"] for t in result["turns"]] == ["a", "b", "c"]
+    assert result["turns"][0]["child_ids"] == ["b", "c"]
+    assert result["turns"][1]["text"] == "print(1)" and result["turns"][1]["parent_id"] == "a"
+    assert result["turns"][2]["native_content"]["parts"][0]["asset_pointer"] == "original-ref"
+    with pytest.raises(HTTPException):
+        asyncio.run(Reader(None).conversation(selected, "chunk", [{**piece, "conversation_id": "another"}]))

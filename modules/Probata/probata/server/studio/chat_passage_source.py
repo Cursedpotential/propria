@@ -56,10 +56,23 @@ def _applied(member: dict, row: dict | None, workflow_id: str) -> bool:
     )
 
 
+def _pinned_length(registered, original: dict) -> int | None:
+    """Compare sizes recorded for the B2 version that will actually be opened."""
+    if original["b2_version"] == registered.provider_version_id and original["source_ref"] == registered.source_ref:
+        placement_size = original.get("byte_length")
+    else:
+        placement_size = (original.get("location_receipt") or {}).get("size")
+    registered_size = registered.metadata.get("byte_length")
+    if registered_size is not None and placement_size is not None and registered_size != placement_size:
+        return None
+    size = registered_size if registered_size is not None else placement_size
+    return size if type(size) is int and size >= 0 else None
+
+
 def _same_source(registered, original: dict) -> bool:
     """Resolve a current placement or its recorded predecessor to the approved B2 object."""
     if original["b2_version"] == registered.provider_version_id and original["source_ref"] == registered.source_ref:
-        return True
+        return _pinned_length(registered, original) is not None
     # Moving a placed file assigns a new B2 key/version. The current placement
     # receipt keeps the exact source key/version it moved. Never substitute the
     # newer object's bytes or bind a historic citation by a shared filename.
@@ -75,7 +88,7 @@ def _same_source(registered, original: dict) -> bool:
     return (uri.scheme == "b2" and receipt.get("package_id") == registered.unit_id
             and uri.netloc == receipt.get("bucket") and key == receipt.get("key")
             and registered.provider_version_id == receipt.get("b2_version")
-            and original["byte_length"] == registered.metadata.get("byte_length"))
+            and _pinned_length(registered, original) is not None)
 
 
 def _timestamp(value: Any) -> str | None:
@@ -352,8 +365,8 @@ class ChatPassageSource:
                     raise HTTPException(409, "The source bucket differs from its placement")
                 async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.registered.provider_version_id):
                     memory.write(part)
-            if memory.tell() != a.member["byte_length"]:
-                raise HTTPException(409, "The pinned export byte count differs from the placement")
+            if memory.tell() != _pinned_length(a.registered, a.member):
+                raise HTTPException(409, "The pinned export byte count differs from its recorded source version")
             memory.seek(0)
             def load():
                 member = a.pin["archive_member"]
@@ -454,3 +467,35 @@ class ChatPassageSource:
                     neighbors.append({"side": side, "conversation_id": cid, "turn_id": t.key, "turn": t.position,
                                       "author": t.author, "role": t.role, "at": t.at, "text": t.text})
         return {"plan_pin": approved.pin, "chunk_id": chunk_id, "pieces": pieces, "neighbors": neighbors}
+
+    async def conversation(self, approved: ApprovedChatSource, chunk_id: str, pieces: list[dict]) -> dict:
+        """Open the complete native conversation containing a resolved passage."""
+        chunk = approved.chunks.get(chunk_id)
+        if not chunk or chunk_id in approved.exclusions or not pieces:
+            raise HTTPException(404, "The approved source passage is unavailable")
+        cid = chunk["conversation_id"]
+        doc, base = (await self._original(approved, {cid}))[cid]
+        turns = _turns(doc, base)
+        for piece in pieces:
+            turn = turns.get(piece["turn_id"])
+            field = dict(turn.fields).get(piece["field_pointer"]) if turn else None
+            if (piece["conversation_id"] != cid or field is None
+                    or not 0 <= piece["start"] < piece["end"] <= len(field)):
+                raise HTTPException(409, "The citation no longer resolves in the pinned conversation")
+        rows = []
+        for t in turns.values():
+            row = {"conversation_id": cid, "turn_id": t.key, "turn": t.position, "role": t.role,
+                   "author": t.author, "at": t.at, "parent_id": t.parent, "child_ids": list(t.children),
+                   "text": t.text}
+            if t.branched:
+                content = doc["mapping"][t.key]["message"].get("content") or {}
+                row["content_type"] = content.get("content_type")
+                parts = content.get("parts")
+                if not isinstance(parts, list) or any(not isinstance(part, str) for part in parts):
+                    # Preserve native code, assets and structured messages that a text preview cannot express.
+                    row["native_content"] = content
+                    if not t.text and isinstance(content.get("text"), str):
+                        row["text"] = content["text"]
+            rows.append(row)
+        return {"source": approved.pin, "conversation_id": cid, "title": doc.get("title") or doc.get("name") or "",
+                "turns": rows}

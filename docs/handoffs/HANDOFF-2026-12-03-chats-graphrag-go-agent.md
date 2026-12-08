@@ -1,5 +1,13 @@
 # Chats GraphRAG Go agent handoff
 
+## December 8 live Workbench status
+
+[Search the approved ChatGPT Package](https://workbench.int.mitechconsult.com/read?chat_package=pkg_b0acbecdf0d6dcf6ec5f3edd) or [browse the 203 original Claude conversations](https://workbench.int.mitechconsult.com/read?chat_package=pkg_08fd9c73021de2285c3a192031fed5d5&view=originals).
+
+The Platform and worker deployment at `4670aedf9` indexed all 63 approved ChatGPT passages from the revision 1 plan identified below. The stored index has 535 source-field windows at 2,048 dimensions. Failed, excluded and outstanding counts were all zero. The unchanged phrase ranked the intended passage first and the unchanged paraphrase ranked it fourth. The original passage spans three native turns. Reopening both results reproduced the independently selected 83 Unicode code points and their original B2 checksum. A citation saved before reindexing also reopened. The dedicated Chats agent used the shared search and source-open operations on a live question.
+
+[TASK-22](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-22) records the source, plan, index workflow and deployments. [TASK-23](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-23) still needs a source-backed reviewed correction for positive earlier-versus-later acceptance. Only one approved chat plan exists in the deployed store, so a citation reopened across a subsequently approved plan revision remains an open live check. [TASK-38](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-38) owns the separate Legal/Reference integration. The Claude Package is readable as native conversations and awaits an approved P2 plan for passage search.
+
 Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c
 
 - **DEAD / PIVOTED** — See [current system register](../DEAD-PIVOTED.md) and the [Chats decision](../decisions/2026-12-02-bulk-ai-chat-conversation-documents.md#reading-imported-conversations).

@@ -7,6 +7,7 @@ type SearchResult = operations["searchAiChatPassages"]["responses"][200]["conten
 type SearchBody = operations["searchAiChatPassages"]["requestBody"]["content"]["application/json"];
 type OpenBody = operations["openAiChatPassage"]["requestBody"]["content"]["application/json"];
 type Passage = operations["openAiChatPassage"]["responses"][200]["content"]["application/json"];
+type Conversation = operations["openAiChatPassageConversation"]["responses"][200]["content"]["application/json"];
 type Relations = operations["getAiChatPassageRelations"]["responses"][200]["content"]["application/json"];
 type Question = operations["askAiChatHistory"]["requestBody"]["content"]["application/json"];
 type Answer = operations["askAiChatHistory"]["responses"][200]["content"]["application/json"];
@@ -34,6 +35,9 @@ export const aiChatPassages = {
   },
   open(packageId: string, body: OpenBody, signal: AbortSignal) {
     return post<Passage>(`${chatApiPath(packageId)}/passages/open`, body, signal);
+  },
+  conversation(packageId: string, body: OpenBody, signal: AbortSignal) {
+    return post<Conversation>(`${chatApiPath(packageId)}/passages/conversation`, body, signal);
   },
   relations(packageId: string, body: OpenBody, signal: AbortSignal) {
     return post<Relations>(`${chatApiPath(packageId)}/passages/relations`, body, signal);
