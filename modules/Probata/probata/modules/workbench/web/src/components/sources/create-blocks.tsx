@@ -1,8 +1,9 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan region C, step 5; owner C1 2026-11-16: one approval, in blocks).
 // Package blocks from any selected file or folder, with a package type (Matt 2026-11-21 01:23-01:24): task searchpkg.
 import "@/app/proposals/proposals.css";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { cellOperations, type CellCreated } from "@/lib/platform-workbench-api";
 import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import { membershipApi, proposalApi, type SelectedItem, type StudioProposal } from "@/lib/studio-membership-client";
 import { formatSize } from "@/lib/search-model";
@@ -27,38 +28,52 @@ export interface PackageDraft {
   package_format: string;
 }
 
-/** Region C: create a cell, or add to one, with one package block per selected item set or candidate, in the block
- * template from `/proposals`. First the cell block (a new cell and its name, or an existing cell from one
- * dropdown), the package blocks from Search and Browse (`drafts`: each with its name, its package type and the files it
- * holds, dependents included, from `POST /selections/expand`), and the candidates Matt adds; Create records one block
- * proposal (`POST /proposals/blocks`). The proposal then shows in the same template as `/proposals`: each package with its
- * files, a checkbox each, names and types editable, and Approve (one approval, `POST /proposals/{id}/approve`, Matt's
- * identity only). The two hard rules (never split a file; keep dependent files together) are checked by the template and
- * again by the server. Nothing is adopted until Approve, and nothing moves.
- * Inputs: `target` (empty for a new cell) and `onTarget`, the region's one cell selector; `drafts`, `onDrafts`,
- * `openKey` and `onOpen`, the package blocks the data rows add to. Effects: read-only expansions while building; at Create,
- * membership proposal and head reads and one proposal write; then Approve or Reject.
- */
+type PackageMembershipProps = {
+  drafts: PackageDraft[];
+  onDrafts: (next: PackageDraft[]) => void;
+  openKey: string | null;
+  onOpen: (key: string | null) => void;
+};
+
+export function PackageMembership({ drafts, onDrafts, openKey, onOpen }: PackageMembershipProps) {
+  return drafts.map((draft, index) => (
+    <DraftBlock
+      key={draft.key}
+      draft={draft}
+      index={index}
+      open={draft.key === openKey}
+      onOpen={() => onOpen(draft.key)}
+      onChange={(next) => onDrafts(drafts.map((item) => (item.key === draft.key ? { ...item, ...next } : item)))}
+      onRemove={() => {
+        onDrafts(drafts.filter((item) => item.key !== draft.key));
+        if (openKey === draft.key) onOpen(null);
+      }}
+    />
+  ));
+}
+
+/** Create an empty Cell, then submit packages for the existing Studio review and approval. */
 export function CreateBlocks({
   target,
   onTarget,
   drafts,
   onDrafts,
-  openKey,
   onOpen,
-}: {
+}: Omit<PackageMembershipProps, "openKey"> & {
   target: string;
   onTarget: (id: string) => void;
-  drafts: PackageDraft[];
-  onDrafts: (next: PackageDraft[]) => void;
-  openKey: string | null;
-  onOpen: (key: string | null) => void;
 }) {
+  const client = useQueryClient();
   const listing = useQuery({
     queryKey: studioKeys.listing(),
     queryFn: ({ signal }) => studioApi.containerListing(signal),
   });
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [createdCells, setCreatedCells] = useState<CellCreated[]>([]);
+  const createKeys = useRef(new Map<string, string>());
+  const [creatingCell, setCreatingCell] = useState(false);
+  const [cellError, setCellError] = useState("");
   const [picked, setPicked] = useState<Map<string, StudioCandidateSummary>>(new Map());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -71,28 +86,53 @@ export function CreateBlocks({
     retry: false,
     refetchInterval: (query) => (query.state.data?.state === "approving" ? 5_000 : false),
   });
-  const containers = listing.data?.containers ?? [];
-  const blocks = picked.size + drafts.length;
-  // A new cell needs its name, unless a candidate's naming template can suggest one.
-  const canCreate =
-    !busy && (target ? blocks > 0 : !!name.trim() || picked.size > 0) && drafts.every((d) => d.items.length > 0);
-  const change = (key: string, next: Partial<PackageDraft>) =>
-    onDrafts(drafts.map((d) => (d.key === key ? { ...d, ...next } : d)));
+  const containers = new Map(createdCells.map((cell) => [cell.cell_id, cell.name]));
+  for (const cell of listing.data?.containers ?? []) {
+    containers.set(cell.container_id, cell.label || cell.container_id);
+  }
+  const canReview =
+    !!target && !busy && !creatingCell && picked.size + drafts.length > 0 && drafts.every((d) => d.items.length > 0);
+
+  const createCell = async () => {
+    const cellName = name.trim();
+    if (!cellName || creatingCell) return;
+    const cellDescription = description.trim() || undefined;
+    const identity = JSON.stringify([cellName, cellDescription]);
+    const requestKey = createKeys.current.get(identity) ?? crypto.randomUUID();
+    createKeys.current.set(identity, requestKey);
+    setCreatingCell(true);
+    setCellError("");
+    try {
+      const cell = await cellOperations.create({
+        name: cellName,
+        description: cellDescription,
+        request_key: requestKey,
+      });
+      setCreatedCells((current) => [...current.filter((item) => item.cell_id !== cell.cell_id), cell]);
+      onTarget(cell.cell_id);
+      setName("");
+      setDescription("");
+      void client.invalidateQueries({ queryKey: studioKeys.listing() });
+    } catch (e) {
+      setCellError(e instanceof Error ? e.message : "Cell creation failed.");
+    } finally {
+      setCreatingCell(false);
+    }
+  };
 
   /** Record the block proposal: the cell block first, then the selected-item blocks, then one block per candidate. */
-  const create = async () => {
+  const reviewPlacement = async () => {
+    if (!canReview) return;
     setBusy(true);
     setError("");
     try {
       const packages = await Promise.all([...picked.keys()].map((id) => membershipApi.proposal(id)));
-      const head = target
-        ? {
-            block: "container",
-            mode: "existing",
-            container_id: target,
-            expected_membership_revision: (await membershipApi.membership(target, { limit: 1 })).membership_revision,
-          }
-        : { block: "container", mode: "create", ...(name.trim() ? { label: name.trim() } : {}) };
+      const head = {
+        block: "container",
+        mode: "existing",
+        container_id: target,
+        expected_membership_revision: (await membershipApi.membership(target, { limit: 1 })).membership_revision,
+      };
       const made: StudioProposal = await proposalApi.proposeBlocks({
         request_key: crypto.randomUUID(),
         blocks: [
@@ -118,14 +158,16 @@ export function CreateBlocks({
       setBusy(false);
     }
   };
-  const reset = () => {
+  const closeReview = () => {
     setProposalId(null);
+    setEdits(NO_EDITS);
+    setError("");
+  };
+  const reset = () => {
+    closeReview();
     setPicked(new Map());
     onDrafts([]);
     onOpen(null);
-    setName("");
-    setEdits(NO_EDITS);
-    setError("");
   };
 
   if (proposalId) {
@@ -139,7 +181,7 @@ export function CreateBlocks({
       return (
         <div role="alert">
           <p className="studio-error">{proposalErrorText(proposal.error)}</p>
-          <button type="button" className="pw-button" onClick={reset}>
+          <button type="button" className="pw-button" onClick={closeReview}>
             Back
           </button>
         </div>
@@ -162,36 +204,52 @@ export function CreateBlocks({
       <div className="src-create__container">
         <label>
           Cell
-          <select value={target} onChange={(event) => onTarget(event.target.value)}>
-            <option value="">New cell</option>
-            {containers.map((c) => (
-              <option key={c.container_id} value={c.container_id}>
-                {c.label || c.container_id}
+          <select value={target} disabled={creatingCell || busy} onChange={(event) => onTarget(event.target.value)}>
+            <option value="">Create a Cell</option>
+            {[...containers].map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
               </option>
             ))}
           </select>
         </label>
         {!target && (
-          <label>
-            Name
-            <input value={name} maxLength={512} onChange={(event) => setName(event.target.value)} />
-          </label>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createCell();
+            }}
+          >
+            <label>
+              Name
+              <input
+                value={name}
+                maxLength={512}
+                disabled={creatingCell}
+                pattern="\s*[A-Za-z0-9_\-]+\s*"
+                title="Use letters, numbers, underscores or hyphens."
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label>
+              Description (optional)
+              <input
+                value={description}
+                disabled={creatingCell}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="pw-button" disabled={creatingCell || !name.trim()}>
+              {creatingCell ? "Creating Cell…" : "Create Cell"}
+            </button>
+            {cellError && (
+              <p role="alert" className="studio-error">
+                {cellError}
+              </p>
+            )}
+          </form>
         )}
       </div>
-      {drafts.map((draft, index) => (
-        <DraftBlock
-          key={draft.key}
-          draft={draft}
-          index={index}
-          open={draft.key === openKey}
-          onOpen={() => onOpen(draft.key)}
-          onChange={(next) => change(draft.key, next)}
-          onRemove={() => {
-            onDrafts(drafts.filter((d) => d.key !== draft.key));
-            if (openKey === draft.key) onOpen(null);
-          }}
-        />
-      ))}
       {[...picked.values()].map((candidate) => (
         <div key={candidate.candidate_package_id} className="pp-card src-create__package">
           <strong className="studio-ellipsis" title={candidate.source_uri ?? undefined}>
@@ -226,16 +284,20 @@ export function CreateBlocks({
         </p>
       )}
       <div>
-        <button type="button" className="pw-button pw-primary" disabled={!canCreate} onClick={() => void create()}>
-          {busy ? "Creating…" : "Create"}
+        <button
+          type="button"
+          className="pw-button pw-primary"
+          disabled={!canReview}
+          onClick={() => void reviewPlacement()}
+        >
+          {busy ? "Preparing review…" : "Review placement"}
         </button>
       </div>
     </div>
   );
 }
 
-/** One package block from selected rows: its name, its package type, the selected items (each removable) and the files
- * the package holds, dependents marked, from the read-only expansion. The open block is the one Add to package fills. */
+/** The active package receives checked rows. Its read-only expansion lists files and marks dependents. */
 function DraftBlock({
   draft,
   index,

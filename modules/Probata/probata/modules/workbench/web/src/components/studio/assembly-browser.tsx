@@ -2,20 +2,14 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { studioApi, studioKeys } from "@/lib/studio-client";
 
-/** One folder of an authorized root: its files and folders, each row selectable; the selected row shows its actions
- * (Create package, Add to package) and its preview beside the list. A folder's name opens it. No checkboxes (Matt
- * 2026-11-21 01:24: "Search doesn't necessarily need check boxes ... Create package button"). Inputs: root, path, the
- * selected path, `onSelect` (path, is a file), `onOpen` (a folder path), `actions` (the selected row's buttons), the one
- * name filter and hidden-files toggle owned by the caller. Effects: one bounded directory read; read-only.
- * Byline: checkbox selection replaced by row selection: Claude Code · Opus 5.5 · 2026-11-21 (task searchpkg).
- */
+/** One authorized folder. Package inclusion, preview, and folder navigation are independent controls. */
 export function AssemblyBrowser({
   root,
   path,
   selected,
   onSelect,
   onOpen,
-  actions,
+  pick,
   filter = "",
   hidden = false,
 }: {
@@ -24,7 +18,7 @@ export function AssemblyBrowser({
   selected: string | null;
   onSelect: (path: string, file: boolean) => void;
   onOpen: (path: string) => void;
-  actions: (path: string) => ReactNode;
+  pick: (path: string, name: string) => ReactNode;
   filter?: string;
   hidden?: boolean;
 }) {
@@ -87,8 +81,18 @@ export function AssemblyBrowser({
             return (
               <tr key={e.path} aria-selected={isSelected} className="src-row" onClick={() => onSelect(e.path, isFile)}>
                 <td className="studio-ellipsis" title={e.path}>
+                  {pick(e.path, e.name)}
                   {isFile ? (
-                    <span>{e.name}</span>
+                    <button
+                      type="button"
+                      className="studio-link"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelect(e.path, true);
+                      }}
+                    >
+                      {e.name}
+                    </button>
                   ) : (
                     <button
                       className="studio-link"
@@ -101,7 +105,6 @@ export function AssemblyBrowser({
                       {e.name}
                     </button>
                   )}
-                  {isSelected && actions(e.path)}
                 </td>
                 <td>{isFile ? "File" : "Folder"}</td>
                 <td>{e.size?.toLocaleString() ?? "—"}</td>
