@@ -301,9 +301,20 @@ func run(ctx context.Context) error {
 	defer listener.Close()
 	log.Printf("Think MCP listening on Tailscale Service %s", service)
 	mcpServer := newMCP(databaseStore)
-	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{Stateless: true})
+	// tsnet reports the service listener as loopback. Enforce the actual
+	// advertised hostname here instead of the SDK's localhost-only check.
+	serviceHost := strings.TrimSuffix(listener.FQDN, ".")
+	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{
+		Stateless:                  true,
+		DisableLocalhostProtection: true,
+		CrossOriginProtection:      http.NewCrossOriginProtection(),
+	})
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.EqualFold(r.Host, serviceHost) && !strings.EqualFold(r.Host, serviceHost+":443") {
+			http.Error(w, "Forbidden: invalid Think service host", http.StatusForbidden)
+			return
+		}
 		presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(presented), []byte(upstreamToken)) != 1 || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
