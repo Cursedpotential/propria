@@ -1,0 +1,34 @@
+id = "20261208170449__katrina_sms_raw"
+name = "katrina_sms_raw"
+source_schema_hash = "f1721198fef3a1799b5cb89f1033de2a896f1e7ebb0cc931d4772935ecfcfbf1"
+target_schema_hash = "598cecf169a9aa0057d8128140cbf714294708e11d8a48225251f845c32f4911"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/katrina_sms_raw.surql"
+hash = "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_sms_raw"
+name = "katrina_sms_raw_runs"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_sms_raw"
+name = "katrina_sms_raw_thread"
+
+[[steps.entities]]
+kind = "table"
+name = "katrina_sms_raw"

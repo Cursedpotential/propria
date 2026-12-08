@@ -7,6 +7,7 @@
   "copy_activity": "sms_raw_copy",
   "not_found_type": "SMSRawNotFound",
   "raw_table": "sms_raw",
+  "holder_raw_tables": {"katrina": "katrina_sms_raw"},
   "prepare_seconds": 120,
   "process_seconds": 1800,
   "heartbeat_seconds": 120

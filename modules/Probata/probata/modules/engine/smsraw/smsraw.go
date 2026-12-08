@@ -190,12 +190,20 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	buf := make([]byte, 6)
 	_, _ = rand.Read(buf)
 	run := "run_" + hex.EncodeToString(buf)
-	opts := rawcopy.Options{RawTable: Names.RawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key,
+	rawTable := Names.RawTable
+	if holderTable := Names.HolderRawTables[r.BackupHolder]; holderTable != "" {
+		rawTable = holderTable
+	}
+	extra := map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}
+	if r.BackupHolder != "" {
+		extra["backup_holder"] = r.BackupHolder
+	}
+	opts := rawcopy.Options{RawTable: rawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key,
 		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
 		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
-		Extra: map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}}
+		Extra: extra}
 	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
-		Tables: []string{Names.RawTable}}}, nil
+		Tables: []string{rawTable}}}, nil
 }
 
 // Processed is what Process answers: the backup is cached and its thread list is in the package.
@@ -287,8 +295,10 @@ func (s *Service) openRange(ctx context.Context, key, version string) rawcopy.Ra
 // bucket_file is that file's pointer. A failure is also written to the run row.
 func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	// The run row exists before anything else, so a reader sees the run while the cache is still being built.
-	_, _ = s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE {run_id: %s, status: 'running', selected_threads: %s, created_at: time::now()};",
-		lit(p.Started.RunID), lit(p.Started.RunID), lit(p.Options.Threads)))
+	_, _ = s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE object::extend(%s, {run_id: %s, status: 'running', "+
+		"source_b2_address: %s, source_file_name: %s, selected_threads: %s, tables: %s, created_at: time::now()});",
+		lit(p.Started.RunID), lit(p.Options.Extra), lit(p.Started.RunID), lit(p.Options.B2Address),
+		lit(p.Options.Filename), lit(p.Options.Threads), lit(p.Started.Tables)))
 	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize, p.Options.Own)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)

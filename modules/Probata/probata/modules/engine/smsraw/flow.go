@@ -27,17 +27,18 @@ var namesJSON []byte
 
 // NameSet is names.json: the workflow and Activity names, the not-found error type and the fixed bounds in seconds.
 type NameSet struct {
-	StartWorkflow    string `json:"start_workflow"`
-	CopyWorkflow     string `json:"copy_workflow"`
-	ProcessWorkflow  string `json:"process_workflow"`
-	ProcessActivity  string `json:"process_activity"`
-	ProcessSeconds   int    `json:"process_seconds"`
-	PrepareActivity  string `json:"prepare_activity"`
-	CopyActivity     string `json:"copy_activity"`
-	NotFoundType     string `json:"not_found_type"`
-	RawTable         string `json:"raw_table"` // the one raw table every export adds its rows to
-	PrepareSeconds   int    `json:"prepare_seconds"`
-	HeartbeatSeconds int    `json:"heartbeat_seconds"`
+	StartWorkflow    string            `json:"start_workflow"`
+	CopyWorkflow     string            `json:"copy_workflow"`
+	ProcessWorkflow  string            `json:"process_workflow"`
+	ProcessActivity  string            `json:"process_activity"`
+	ProcessSeconds   int               `json:"process_seconds"`
+	PrepareActivity  string            `json:"prepare_activity"`
+	CopyActivity     string            `json:"copy_activity"`
+	NotFoundType     string            `json:"not_found_type"`
+	RawTable         string            `json:"raw_table"`
+	HolderRawTables  map[string]string `json:"holder_raw_tables"`
+	PrepareSeconds   int               `json:"prepare_seconds"`
+	HeartbeatSeconds int               `json:"heartbeat_seconds"`
 }
 
 // Names is the one definition, read from names.json at start.
@@ -51,12 +52,13 @@ var Names = func() NameSet {
 
 // StartRequest is POST /v1/sms/runs.
 type StartRequest struct {
-	SourceID   string   `json:"source_id"`
-	ThreadKeys []string `json:"thread_keys"`
-	CellID     string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
-	VersionID  string   `json:"source_b2_version_id"`
-	SourceSize int64    `json:"source_size"`
-	OwnLines   []string `json:"own_lines"`
+	SourceID     string   `json:"source_id"`
+	ThreadKeys   []string `json:"thread_keys"`
+	CellID       string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
+	VersionID    string   `json:"source_b2_version_id"`
+	SourceSize   int64    `json:"source_size"`
+	OwnLines     []string `json:"own_lines"`
+	BackupHolder string   `json:"backup_holder,omitempty"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.

@@ -483,8 +483,7 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		return err
 	}
 	defer rows.Close()
-	// The one raw table every export adds its rows to (Matt 2026-12-03 12:44: "just ADD TO THE RAW WITH A DIFFERANT
-	// RUN ID /EXPORT ID"); the caller names it (SurrealRunOptions.RawTable).
+	// The caller selects the holder's raw table. Exports for that holder share row identities.
 	table := opts.RawTable
 	if !rawTableName.MatchString(table) {
 		return fmt.Errorf("raw table name %q is not a plain table name", table)

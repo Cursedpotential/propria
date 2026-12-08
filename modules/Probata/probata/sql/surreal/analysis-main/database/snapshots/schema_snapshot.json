@@ -310,6 +310,10 @@
       "hash": "51a17d4f8c073fbeb4778f0510abc4adca9b7725af1c5d78c38e985d67dd394e"
     },
     {
+      "path": "schema/tables/katrina_sms_raw.surql",
+      "hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+    },
+    {
       "path": "schema/tables/knowledge_snapshot.surql",
       "hash": "93c7b9ed589159c5f0c09ee3b31f3520671432acbe45a51935a8578a1fd46fd6"
     },

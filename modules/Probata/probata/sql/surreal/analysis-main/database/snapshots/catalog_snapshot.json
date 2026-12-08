@@ -27987,6 +27987,22 @@
     },
     {
       "kind": "index",
+      "scope": "katrina_sms_raw",
+      "name": "katrina_sms_raw_runs",
+      "source_path": "schema/tables/katrina_sms_raw.surql",
+      "statement_hash": "bebd61baea076e09fc15e46e5ab411f4795213c403a1d65fded20869bb0a89ae",
+      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_sms_raw",
+      "name": "katrina_sms_raw_thread",
+      "source_path": "schema/tables/katrina_sms_raw.surql",
+      "statement_hash": "eb1be8f15dbe661140a70e28a712205c9b9dfa8244e1621676dafe16b4d05c20",
+      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+    },
+    {
+      "kind": "index",
       "scope": "lane_mismatch",
       "name": "lane_mismatch_pair",
       "source_path": "schema/tables/lane_mismatch.surql",
@@ -29152,6 +29168,14 @@
       "source_path": "schema/tables/item_revision.surql",
       "statement_hash": "061e92be1d078bbe0086da00232a08ccad075a16e537445ef00e23f6d3a06fc6",
       "file_hash": "51a17d4f8c073fbeb4778f0510abc4adca9b7725af1c5d78c38e985d67dd394e"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "katrina_sms_raw",
+      "source_path": "schema/tables/katrina_sms_raw.surql",
+      "statement_hash": "2271be95037ea2ce5eb0891acf2fa468daa807b1b990d60fc17c132deba93f6c",
+      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
     },
     {
       "kind": "table",

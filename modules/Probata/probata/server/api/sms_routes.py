@@ -34,7 +34,9 @@ from starlette.concurrency import run_in_threadpool
 from server.temporal_bridge import BridgeError, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
-RAW_TABLE = NAMES["raw_table"]  # the one raw table every export adds its rows to
+RAW_TABLE = NAMES["raw_table"]
+RAW_TABLES = {RAW_TABLE, *NAMES["holder_raw_tables"].values()}
+HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
 BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
 
@@ -374,8 +376,15 @@ def register_sms_routes(app: FastAPI) -> None:
         index = await _thread_index(body.source_id, cell_id, inside, version)
         if index is None:
             raise HTTPException(409, "Process this exact backup version before selecting threads to import")
+        workspace = app.state.container_studio.workspace
+        head = await run_in_threadpool(workspace.get_created_container, cell_id)
+        if not head:
+            raise HTTPException(409, "The backup's Cell no longer exists")
         request = body.model_dump() | {"source_b2_version_id": version, "source_size": size,
                                       "own_lines": index.get("own_lines") or []}
+        holder = HOLDER_BY_CELL.get(head["label"])
+        if holder:
+            request["backup_holder"] = holder
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
                                timeout=float(NAMES["prepare_seconds"]))
 
@@ -396,21 +405,31 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(404, f"no run {run_id}")
         return rows[0]
 
+    async def run_raw_table(run_id: str) -> str:
+        rows = (await _sql(f"SELECT tables FROM type::record('run', {json.dumps(run_id)});"))[0]
+        tables = (rows[0].get("tables") if rows else None) or [RAW_TABLE]
+        if not isinstance(tables, list) or len(tables) != 1 or not isinstance(tables[0], str) or tables[0] not in RAW_TABLES:
+            raise HTTPException(409, "The SMS run has an unrecognized raw table")
+        return tables[0]
+
     @app.get("/v1/sms/runs/{run_id}/messages", tags=["sms"], summary="The run's raw rows")
     async def run_messages(run_id: str, cursor: str = Query(default="", pattern=r"^[0-9a-f]*$"), limit: int = Query(default=200, ge=1, le=1000)) -> Any:
-        """The run's rows of the one raw table, ordered by row id (the element hash): each XML element's attributes as written, plus addrs and parts; run is the export that first brought the row. next_cursor is null on the last page."""
-        rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {RAW_TABLE} "
-                           f"WHERE runs CONTAINS {json.dumps(_run_id(run_id))} AND record::id(id) > {json.dumps(cursor)} "
+        """The run's raw rows with the original XML attributes, addresses and parts. next_cursor is null on the last page."""
+        run = _run_id(run_id)
+        table = await run_raw_table(run)
+        rows = (await _sql(f"SELECT record::id(id) AS idx, * OMIT id FROM {table} "
+                           f"WHERE runs CONTAINS {json.dumps(run)} AND record::id(id) > {json.dumps(cursor)} "
                            f"ORDER BY idx LIMIT {limit};"))[0]
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
 
     async def _attachments(run_id: str) -> list[dict[str, Any]]:
         """Every attachment of the run: the parts of its messages that carry a path; index counts them in message order from 1."""
         run = _run_id(run_id)
+        table = await run_raw_table(run)
         # A picture sits in the package of the export that first brought its message (the row's `run`).
         rows = (await _sql(f"SELECT record::id(id) AS message, parts[WHERE path != NONE] AS files, "
                            f"type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir "
-                           f"FROM {RAW_TABLE} WHERE runs CONTAINS {json.dumps(run)} "
+                           f"FROM {table} WHERE runs CONTAINS {json.dumps(run)} "
                            f"AND array::len(parts[WHERE path != NONE] ?? []) > 0 ORDER BY message;"))[0]
         items = []
         for row in rows:
