@@ -15,13 +15,13 @@ export function deciderName(subject: string | null | undefined): string {
   return local ? local.replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Someone";
 }
 
-/** A stored time as a person reads it: "Nov 23, 2026, 7:25 AM" in their own time zone. */
+/** A stored instant displayed in Eastern time. */
 export function readableTime(value: string | null | undefined): string {
   if (!value) return "at an unrecorded time";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    : date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }) + " ET";
 }
 
 /** A run's stage in plain words; never the machine name (Matt 2026-11-23 17:03: the labels read as junk). */

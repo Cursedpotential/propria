@@ -17,10 +17,12 @@ import {
   retryStoredDecision,
   sendMetadataDecision,
   type DecisionView,
+  type DeviceHolderSuggestion,
   type JsonValue,
   type MetadataCorrection,
   type MetadataDecisionBody,
   type MetadataField,
+  type MetadataProposal,
   type ProposedField,
   type Relevance,
   type SMSMetadata,
@@ -79,7 +81,8 @@ const fieldNames: Record<MetadataField, string> = {
   discovered_at: "Discovered",
   source_type: "Source type",
   source_party: "Source party",
-  device_holder: "Device holder",
+  device_holder: "Device owner",
+  backup_holder: "Backup holder",
   device_id: "Device ID",
   platform: "Platform",
   export_tool: "Export tool",
@@ -176,8 +179,29 @@ function displayMetadataValue(value: JsonValue | undefined): string {
   return valueText(value);
 }
 
-const provenanceFields = ["device_holder", "source_party"];
+const identityFields = [
+  { name: "device_holder", label: "Whose device was it?" },
+  { name: "backup_holder", label: "Who held the backup?" },
+] as const;
 const timezoneFields = ["device_timezone", "tz_source"];
+
+function isMessaging(proposal: MetadataProposal): boolean {
+  return (
+    !!proposal.sms || proposal.fields.some((field) => field.field === "source_type" && field.value === "messaging")
+  );
+}
+
+function identityValue(
+  draft: MetadataDraft,
+  name: (typeof identityFields)[number]["name"],
+  suggested?: DeviceHolderSuggestion | null
+): string {
+  const edit = draft.corrections[correctionKey(name)];
+  if (edit) return edit.text;
+  const proposed = draft.file.review?.proposal?.fields.find((field) => field.field === name)?.value;
+  if (typeof proposed === "string" && proposed.trim()) return proposed;
+  return name === "device_holder" ? (suggested?.name ?? "") : "";
+}
 
 function canApprove(field: ProposedField): boolean {
   return (
@@ -193,7 +217,7 @@ function canApprove(field: ProposedField): boolean {
  */
 function emptyDraft(file: PackageReviewFile): MetadataDraft {
   const approved = (file.review?.proposal?.fields ?? [])
-    .filter((field) => canApprove(field) && !(file.review?.proposal?.sms && provenanceFields.includes(field.field)))
+    .filter(canApprove)
     .map((field) => field.field as MetadataField);
   return {
     file,
@@ -247,10 +271,41 @@ function correctedValue(field: ProposedField, text: string): JsonValue {
  * Inputs: package-owned draft and request key. Output: model-compatible body; effects: none.
  * Pick immediately before initial Send; retries reuse the frozen result rather than rebuild it.
  */
-function decisionBody(draft: MetadataDraft, requestKey: string): MetadataDecisionBody {
+function decisionBody(
+  draft: MetadataDraft,
+  requestKey: string,
+  suggested?: DeviceHolderSuggestion | null
+): MetadataDecisionBody {
   const proposal = draft.file.review?.proposal;
   if (!proposal || proposal.file_key !== draft.file.fileKey || proposal.revision !== draft.revision)
     throw new Error("Metadata proposal identity or revision changed.");
+  if (isMessaging(proposal)) {
+    const confirmations: MetadataCorrection[] = identityFields.map(({ name, label }) => {
+      const value = identityValue(draft, name, suggested).trim();
+      if (!value) throw new Error(label);
+      const match = name === "device_holder" && suggested && value === suggested.name;
+      return {
+        field: name,
+        value,
+        ...(match ? { note: "Confirmed phone-number registry match (" + suggested.person_id + ")." } : {}),
+      };
+    });
+    return {
+      request_key: requestKey,
+      file_key: draft.file.fileKey,
+      revision: draft.revision,
+      approved_fields: proposal.fields
+        .filter(
+          (field) =>
+            canApprove(field) &&
+            !identityFields.some(({ name }) => name === field.field) &&
+            !(field.field === "discovered_at" && /from the file creation date/i.test(field.source))
+        )
+        .map((field) => field.field as MetadataField),
+      corrections: confirmations,
+      relevance: draft.relevance,
+    };
+  }
   const approved = draft.approved.filter((name) =>
     proposal.fields.some((field) => field.field === name && canApprove(field))
   );
@@ -278,17 +333,6 @@ function decisionBody(draft: MetadataDraft, requestKey: string): MetadataDecisio
       ...(name === "source_party" && value === "unresolved" ? { raw_id: edit.rawId } : {}),
       ...(edit.note ? { note: edit.note } : {}),
     });
-  }
-  if (proposal.sms) {
-    for (const name of provenanceFields) {
-      const correction = corrections.find((item) => item.field === name);
-      if (
-        !approved.includes(name as MetadataField) &&
-        !(typeof correction?.value === "string" && correction.value.trim())
-      ) {
-        throw new Error(`Confirm ${fieldLabel(name).toLowerCase()} before approving this backup.`);
-      }
-    }
   }
   if (!approved.length && !corrections.length && (!draft.relevanceChosen || draft.relevance === "unmarked"))
     throw new Error("Choose a field, correction or relevance.");
@@ -581,7 +625,13 @@ export function MetadataDecision({
    * Input: package-owned draft. Output: actual receipt; effects: explicit review POST and query refresh.
    * Pick from Send/Retry only; initial Send independently refetches membership and exact P1 revision.
    */
-  async function deliver(value: MetadataDraft): Promise<void> {
+  async function deliver({
+    draft: value,
+    suggested,
+  }: {
+    draft: MetadataDraft;
+    suggested?: DeviceHolderSuggestion | null;
+  }): Promise<void> {
     const key = packageDraftKey(value.file);
     if (locked.current.has(key)) return;
     locked.current.add(key);
@@ -606,7 +656,7 @@ export function MetadataDecision({
             : undefined;
         if (!waiting || waiting.revision !== value.revision || waiting.proposal?.revision !== value.revision)
           throw new Error("Metadata review changed. Review the current proposal.");
-        attempt = decisionBody(value, newRequestKey());
+        attempt = decisionBody(value, newRequestKey(), suggested);
       }
       if (!attempt && !retryStored) throw new Error("Decision body unavailable.");
       if (
@@ -694,7 +744,8 @@ export function MetadataDecision({
     stale ||
     !current?.proposal;
   const holder = stale ? null : holderQuery.data?.suggestion;
-  const holderDraft = draft?.corrections[correctionKey("device_holder")];
+  const proposal = draft?.file.review?.proposal;
+  const messaging = !!proposal && isMessaging(proposal);
   const ids = file
     ? [
         ...(file.member?.decisions ?? []),
@@ -706,7 +757,7 @@ export function MetadataDecision({
   let validation = "";
   if (draft && !draft.attempt && !draft.decision && !stale)
     try {
-      decisionBody(draft, "validate-only");
+      decisionBody(draft, "validate-only", holder);
     } catch (error) {
       validation = error instanceof Error ? error.message : String(error);
     }
@@ -756,9 +807,11 @@ export function MetadataDecision({
                 </time>
               </p>
               <p>
-                {target.review?.proposal?.fields
-                  .map((field) => `${fieldLabel(field.field)}${field.value === null ? " (missing)" : ""}`)
-                  .join(" · ") || "Proposal unavailable"}
+                {target.review?.proposal && isMessaging(target.review.proposal)
+                  ? "Confirm the device owner and backup holder"
+                  : target.review?.proposal?.fields
+                      .map((field) => fieldLabel(field.field) + (field.value === null ? " (missing)" : ""))
+                      .join(" · ") || "Proposal unavailable"}
               </p>
             </li>
           ))}
@@ -804,144 +857,87 @@ export function MetadataDecision({
               {stale && current?.pause === "P1" && (
                 <p role="alert">Metadata review changed. The package draft is retained.</p>
               )}
-              {draft.file.review?.proposal &&
+              {proposal &&
                 !applied &&
                 (() => {
-                  const proposal = draft.file.review.proposal;
                   const range = proposal.fields.map(smsMessageRange).find(Boolean);
-                  const summaryFields = proposal.sms
-                    ? ["device_holder", "source_party", "file_created_at"].flatMap((name) =>
-                        proposal.fields.filter((field) => field.field === name)
-                      )
+                  const summaryFields = messaging
+                    ? proposal.fields.filter((field) => field.field === "file_created_at" && canApprove(field))
                     : proposal.fields.filter(canApprove);
                   return (
                     <>
-                      <dl className="space-y-2 text-sm" aria-label="Metadata to review">
-                        {summaryFields.map((field) => (
-                          <div key={field.field}>
-                            <dt className="font-medium">
-                              {proposal.sms && field.field === "file_created_at"
-                                ? "Backup created"
-                                : fieldLabel(field.field)}
-                            </dt>
-                            <dd className="space-y-2 break-words">
-                              {field.field === "device_holder" && holder ? (
-                                <>
-                                  <p>
-                                    {holderDraft?.note && holderDraft.text === holder.name
-                                      ? "Confirmed holder"
-                                      : "Suggested holder"}{" "}
-                                    <strong>{holder.name}</strong>
-                                  </p>
-                                  <p className="text-pw-text-muted">
-                                    Matched {holder.matched_lines} device-side{" "}
-                                    {holder.matched_lines === 1 ? "number" : "numbers"} in the registry.
-                                  </p>
-                                  {!holderDraft && (
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={editingLocked}
-                                      onClick={() =>
-                                        changeDraft(file, (value) => ({
-                                          ...value,
-                                          corrections: {
-                                            ...value.corrections,
-                                            [correctionKey("device_holder")]: {
-                                              text: holder.name,
-                                              rawId: "",
-                                              note: `Confirmed registry match (${holder.person_id}) from ${holder.matched_lines} device-side numbers.`,
-                                            },
-                                          },
-                                          approved: value.approved.filter((name) => name !== "device_holder"),
-                                          error: undefined,
-                                        }))
-                                      }
-                                    >
-                                      Confirm holder
-                                    </Button>
-                                  )}
-                                </>
-                              ) : (
-                                <p>{displayMetadataValue(field.value)}</p>
-                              )}
-                              {field.field === "device_holder" && holderQuery.isFetching && (
-                                <p role="status">Checking the registry…</p>
-                              )}
-                              {field.field === "device_holder" && holderQuery.isError && (
-                                <p role="status">Registry lookup unavailable. You can enter the holder.</p>
-                              )}
-                              {proposal.sms && provenanceFields.includes(field.field) && (
-                                <>
-                                  {canApprove(field) && (
-                                    <ReviewSelection
-                                      label={`Confirm ${fieldLabel(field.field).toLowerCase()}`}
-                                      checked={draft.approved.includes(field.field as MetadataField)}
-                                      disabledReason={
-                                        editingLocked || draft.corrections[correctionKey(field.field)]
-                                          ? "Review locked or correction entered"
-                                          : undefined
-                                      }
-                                      onCheckedChange={(checked) =>
-                                        changeDraft(file, (value) => {
-                                          const approved = value.approved.filter((name) => name !== field.field);
-                                          if (checked) approved.push(field.field as MetadataField);
-                                          return { ...value, approved, error: undefined };
-                                        })
-                                      }
-                                    />
-                                  )}
-                                  <CorrectionInput
-                                    field={field}
-                                    edit={draft.corrections[correctionKey(field.field)]}
-                                    disabled={editingLocked}
-                                    onChange={(edit) =>
-                                      changeDraft(file, (value) => {
-                                        const corrections = { ...value.corrections };
-                                        if (edit) corrections[correctionKey(field.field)] = edit;
-                                        else delete corrections[correctionKey(field.field)];
-                                        return {
-                                          ...value,
-                                          corrections,
-                                          approved: value.approved.filter((name) => name !== field.field),
-                                          error: undefined,
-                                        };
-                                      })
-                                    }
-                                  />
-                                </>
-                              )}
-                            </dd>
-                          </div>
-                        ))}
-                        {range && (
-                          <>
-                            <div>
-                              <dt className="font-medium">First message</dt>
-                              <dd>
-                                <time dateTime={range.first}>{readableTime(range.first)}</time>
-                              </dd>
+                      {messaging && (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {identityFields.map(({ name, label }) => (
+                            <label key={name} className="block min-w-0 space-y-1 text-sm">
+                              <span className="block font-medium">{label}</span>
+                              <Input
+                                value={identityValue(draft, name, holder)}
+                                required
+                                disabled={editingLocked}
+                                onChange={(event) => {
+                                  const text = event.target.value;
+                                  changeDraft(file, (value) => ({
+                                    ...value,
+                                    corrections: { ...value.corrections, [correctionKey(name)]: { text, rawId: "" } },
+                                    error: undefined,
+                                  }));
+                                }}
+                              />
+                              {name === "device_holder" &&
+                                holder &&
+                                identityValue(draft, name, holder) === holder.name && (
+                                  <span className="block text-pw-text-muted">
+                                    Suggested from the phone-number registry.
+                                  </span>
+                                )}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      {(summaryFields.length > 0 || range) && (
+                        <dl
+                          className="space-y-2 text-sm"
+                          aria-label={messaging ? "Backup summary" : "Metadata to review"}
+                        >
+                          {summaryFields.map((field) => (
+                            <div key={field.field}>
+                              <dt className="font-medium">
+                                {proposal.sms ? "Backup created" : fieldLabel(field.field)}
+                              </dt>
+                              <dd className="break-words">{displayMetadataValue(field.value)}</dd>
                             </div>
-                            <div>
-                              <dt className="font-medium">Last message</dt>
-                              <dd>
-                                <time dateTime={range.last}>{readableTime(range.last)}</time>
-                              </dd>
-                            </div>
-                          </>
-                        )}
-                      </dl>
+                          ))}
+                          {range && (
+                            <>
+                              <div>
+                                <dt className="font-medium">First message</dt>
+                                <dd>
+                                  <time dateTime={range.first}>{readableTime(range.first)}</time>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="font-medium">Last message</dt>
+                                <dd>
+                                  <time dateTime={range.last}>{readableTime(range.last)}</time>
+                                </dd>
+                              </div>
+                            </>
+                          )}
+                        </dl>
+                      )}
                       <details className="space-y-3">
-                        <summary className="cursor-pointer font-medium">Edit metadata or view details</summary>
+                        <summary className="cursor-pointer font-medium">
+                          {messaging ? "Backup details" : "Edit metadata or view details"}
+                        </summary>
                         {proposal.sms && <SMSBackupFacts sms={proposal.sms} />}
                         <dl className="space-y-3 text-sm" aria-label="Proposed metadata and corrections">
                           {proposal.fields
-                            .filter((field) => !(proposal.sms && provenanceFields.includes(field.field)))
+                            .filter((field) => !(messaging && identityFields.some(({ name }) => name === field.field)))
                             .map((field) => {
                               const name = field.field as MetadataField;
                               const supported = METADATA_FIELDS.includes(name);
-                              const internalCheck = !!proposal.sms && timezoneFields.includes(name);
+                              const internalCheck = messaging || timezoneFields.includes(name);
                               const hasCorrection = Object.keys(draft.corrections).some(
                                 (key) => (JSON.parse(key) as [string])[0] === name
                               );
@@ -1014,7 +1010,7 @@ export function MetadataDecision({
                     </>
                   );
                 })()}
-              {!applied && draft.file.review?.proposal && (
+              {!applied && proposal && !messaging && (
                 <ReviewRelevance
                   value={draft.relevance}
                   disabled={editingLocked}
@@ -1042,7 +1038,7 @@ export function MetadataDecision({
                           restoring ||
                           (!draft.attempt && !draft.decision && (stale || !!validation))
                         }
-                        onClick={() => send.mutate(draft)}
+                        onClick={() => send.mutate({ draft, suggested: holder })}
                       >
                         {send.isPending
                           ? "Sending…"
@@ -1050,10 +1046,16 @@ export function MetadataDecision({
                             ? "Retry delivery"
                             : draft.attempt
                               ? "Retry submission"
-                              : "Approve metadata"}
+                              : messaging
+                                ? "Confirm metadata"
+                                : "Approve metadata"}
                       </Button>
                     )}
-                    {!draft.attempt && validation && <span className="text-sm text-pw-text-muted">{validation}</span>}
+                    {!draft.attempt && validation && (
+                      <span className="text-sm text-pw-text-muted">
+                        {messaging ? "Enter both names to confirm." : validation}
+                      </span>
+                    )}
                     {draft.confirmedRefusal && (
                       <Button
                         type="button"

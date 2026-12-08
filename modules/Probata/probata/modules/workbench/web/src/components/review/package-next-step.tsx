@@ -326,15 +326,15 @@ export function PackageNextStep({
       </div>
     );
   } else if (pause?.pause === "P1") {
-    /* STUB: AI chats should not stop here (Matt 17:19: their one stop is the chunks) and messages should get the four-field
-       confirm (device, whose device, threads, dates; 17:17). Both wait on the backend; until then the file details show. */
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">
-          {isMessages ? "Confirm where this came from." : "Confirm the file to keep it moving."} Waiting for you since{" "}
-          {readableTime(pause.waiting_since)}.
-        </p>
-        {detectAgain}
+        <p className="pk-sentence">Waiting for metadata confirmation since {readableTime(pause.waiting_since)}.</p>
+        {detectAgain && (
+          <details>
+            <summary>Refresh a stale proposal</summary>
+            {detectAgain}
+          </details>
+        )}
         {containerId && (
           <MetadataDecision
             containerId={containerId}

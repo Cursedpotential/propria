@@ -138,7 +138,7 @@ func FileKey(packageID, path string) string {
 // as the review API (S2) validates them. Format, parser and route are never adjustable: the registry picks them.
 var P1FieldNames = []string{
 	"file_created_at", "device_timezone", "tz_source", "discovered_at", "source_type", "source_party",
-	"device_holder", "device_id", "platform", "export_tool", "acquired_at", "acquisition_method",
+	"device_holder", "backup_holder", "device_id", "platform", "export_tool", "acquired_at", "acquisition_method",
 	"identifier_person", "document_author", "document_date", "document_court", "document_type",
 	// content_dates (AI chats only): the dates inside the chats, per conversation, from the parsed records; the file
 	// date is never used for them (Matt 2026-11-16 22:15; task datesfix, Claude Code · Opus 5.5 · 2026-11-16).

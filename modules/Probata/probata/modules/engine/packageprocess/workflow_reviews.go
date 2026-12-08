@@ -869,7 +869,9 @@ func checkMetadata(f *fileState, d MetadataDecision) error {
 	}
 	for _, c := range d.Corrections {
 		field, ok := proposed[c.Field]
-		if !ok {
+		// A held messaging proposal can predate the separate backup-holder field.
+		if !ok && !(c.Field == "backup_holder" && f.proposal != nil &&
+			(f.sourceType == "messaging" || f.proposal.SMS != nil)) {
 			return reviewError("ReviewFieldNotAllowed", "field %q is not in file %q's proposal", c.Field, f.key)
 		}
 		if c.Field == "identifier_person" {
@@ -892,6 +894,10 @@ func checkP1Value(c FieldCorrection) error {
 	var text string
 	_ = json.Unmarshal(c.Value, &text)
 	switch c.Field {
+	case "backup_holder":
+		if strings.TrimSpace(text) == "" {
+			return reviewError("ReviewFieldNotAllowed", "backup_holder needs a name")
+		}
 	case "source_type":
 		if !p1SourceTypes[text] {
 			return reviewError("ReviewFieldNotAllowed", "source_type %q is not messaging, ai_chat, document, media or other", text)

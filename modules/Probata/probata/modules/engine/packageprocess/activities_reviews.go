@@ -171,6 +171,9 @@ func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposa
 		{Field: "acquired_at", Value: null, Source: notProposedYet},
 		{Field: "acquisition_method", Value: null, Source: notProposedYet},
 	}
+	if in.SourceType == "messaging" {
+		fields = append(fields, ProposedField{Field: "backup_holder", Value: null, Source: "The file does not record who held the backup."})
+	}
 	if in.SourceType == "document" {
 		for _, name := range []string{"document_author", "document_date", "document_court", "document_type"} {
 			fields = append(fields, ProposedField{Field: name, Value: null, Source: notProposedYet})

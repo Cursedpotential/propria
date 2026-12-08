@@ -53,6 +53,7 @@ P1Field = Literal[
     "source_type",
     "source_party",
     "device_holder",
+    "backup_holder",
     "device_id",
     "platform",
     "export_tool",
@@ -152,6 +153,8 @@ class MetadataCorrection(_Strict):
             raise ValueError(f"source_type is the kind only, one of {sorted(SOURCE_TYPES)}; the party is source_party")
         if self.field == "source_party" and self.value not in SOURCE_PARTIES:
             raise ValueError(f"source_party must be one of {sorted(SOURCE_PARTIES)}")
+        if self.field == "backup_holder" and (not isinstance(self.value, str) or not self.value.strip()):
+            raise ValueError("backup_holder needs a name")
         unresolved = self.field == "source_party" and self.value == "unresolved"
         if unresolved and not self.raw_id:
             raise ValueError("source_party unresolved needs raw_id: the raw identifier it could not be resolved from")

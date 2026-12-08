@@ -16,6 +16,7 @@ export const METADATA_FIELDS = [
   "source_type",
   "source_party",
   "device_holder",
+  "backup_holder",
   "device_id",
   "platform",
   "export_tool",

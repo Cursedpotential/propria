@@ -124,6 +124,7 @@ func (a *Activities) proposeSMSMetadata(ctx context.Context, in MetadataProposal
 		{Field: "source_type", Value: sourceType, Source: sourceTypeSource},
 		{Field: "source_party", Value: null, Source: "The XML contains participants but does not say who supplied the backup."},
 		{Field: "device_holder", Value: null, Source: holderSource},
+		{Field: "backup_holder", Value: null, Source: "The XML does not record who held the backup."},
 		{Field: "device_id", Value: null, Source: deviceSource},
 		{Field: "platform", Value: jsonString("Android"), Source: "From the Android SMS Backup & Restore XML format."},
 		{Field: "export_tool", Value: jsonString("SMS Backup & Restore"), Source: "Identified by the SMS Backup & Restore XML format."},
