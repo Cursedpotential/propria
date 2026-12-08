@@ -46,7 +46,10 @@ The publicly routed `agent-workers`, `storage-read` and `storage-write` TEAM ser
 metadata-only opt-ins in `TEAM_METADATA_DISCOVERY_IDS`. Their minimal resource/issuer/scopes/bearer-method
 documents must be discoverable before login; this does not expose names, tools, members,
 nor research or storage data. It does not change TEAM visibility, membership, RBAC, or entity checks.
-Disabled, nonexistent, PRIVATE, and unlisted TEAM servers retain metadata 404 responses.
+The owner-private Think endpoint has one explicit discovery opt-in keyed to its existing
+virtual server ID. Its OAuth metadata supports sign-in while its server and tools remain
+owner-private. Other PRIVATE servers, disabled or nonexistent servers, and unlisted TEAM
+servers retain metadata 404 responses.
 
 Run `python3 -m unittest -v test_resource_identity.py` in the VPS devbox after
 copying this directory and the canonical compose file with their relative paths.

@@ -30,14 +30,21 @@ TEAM_METADATA_DISCOVERY_IDS = frozenset(
     )
 )
 
+# Think is owner-private. Only its pre-login OAuth metadata is discoverable.
+THINK_PRIVATE_DISCOVERY_ID = RESOURCE_ALIASES["https://mcp.mitechconsult.com/think/mcp"]
+
 
 def metadata_visibility_allowed(server_id: str, visibility: str) -> bool:
-    """Allow ordinary public metadata or the explicitly approved TEAM endpoints' minimal PRM.
+    """Allow public metadata and the explicitly approved minimal login documents.
 
-    This is not a server access check. Disabled/nonexistent guards remain in the
-    caller; private and all unlisted team endpoints continue to return 404.
+    Server, tool, and entity authorization are enforced separately.
+    Disabled and nonexistent servers are excluded by the caller.
     """
-    return visibility == "public" or (visibility == "team" and server_id in TEAM_METADATA_DISCOVERY_IDS)
+    return (
+        visibility == "public"
+        or (visibility == "team" and server_id in TEAM_METADATA_DISCOVERY_IDS)
+        or (visibility == "private" and server_id == THINK_PRIVATE_DISCOVERY_ID)
+    )
 
 
 def public_resource_url(forwarded: str, public_base: str, fallback: str, server_id: str) -> str:

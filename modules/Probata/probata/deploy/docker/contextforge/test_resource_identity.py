@@ -110,6 +110,13 @@ class ResourceIdentityTests(unittest.TestCase):
         self.assertFalse(metadata_visibility_allowed("unlisted", "private"))
         self.assertTrue(metadata_visibility_allowed("ordinary-public", "public"))
 
+    def test_think_is_the_only_private_metadata_opt_in(self):
+        think_id = RESOURCE_ALIASES["https://mcp.mitechconsult.com/think/mcp"]
+        for server_id in set(RESOURCE_ALIASES.values()):
+            with self.subTest(server_id=server_id):
+                self.assertEqual(metadata_visibility_allowed(server_id, "private"), server_id == think_id)
+        self.assertFalse(metadata_visibility_allowed(think_id, "team"))
+
 
 if __name__ == "__main__":
     unittest.main()
