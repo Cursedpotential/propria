@@ -182,6 +182,8 @@ async def _go(op: str, pin: dict, **fields) -> Any:
                 await process.wait()
     if process.returncode == 4:
         raise HTTPException(404, "That pinned span is unavailable in this knowledge view")
+    if process.returncode == 5:
+        raise HTTPException(502, "The Chats agent could not finish its model or source read")
     if process.returncode != 0:
         raise HTTPException(503, "The Chats index could not serve the pinned read")
     return json.loads(output)
@@ -253,9 +255,12 @@ def passage_router(studio) -> APIRouter:
                 if p["plan_pin"] != approved.pin or p["chunk_id"] not in approved.chunks or p["chunk_id"] in approved.exclusions:
                     raise HTTPException(409, "The search index does not match the approved Package")
                 spans = [{key: piece[key] for key in SpanRef.model_fields} for piece in p["pieces"]]
+                contributions = {key: hit[key] for key in ("keyword_rank", "semantic_rank", "window_rank", "score")
+                                 if key in hit}
+                contributions.update({f"concept_rank_{i}": rank for i, rank in enumerate(hit.get("concept_ranks", []), 1)})
                 hits.append(ChatPassageHit(chunk_id=p["chunk_id"], excerpt=p["text"], source_pieces=p["pieces"],
                     citation=PassageCitation(**approved.pin, chunk_id=p["chunk_id"], spans=spans, scope=body.scope),
-                    contributions={k: hit[k] for k in ("keyword_rank", "semantic_rank", "score") if k in hit}))
+                    contributions=contributions))
         return ChatSearchResponse(coverage=coverage, hits=hits)
 
     async def checked(package_id: str, body: ChatOpenRequest):
@@ -282,8 +287,9 @@ def passage_router(studio) -> APIRouter:
         approved, selectors = await checked(package_id, body)
         edges = {}
         for selector in selectors:
-            for edge in await _go("corrections", approved.pin, chunk_id=body.citation.chunk_id,
-                                  selectors=[selector], scope=_scope(body.scope), limit=10):
+            related = await _go("corrections", approved.pin, chunk_id=body.citation.chunk_id,
+                                selectors=[selector], scope=_scope(body.scope), limit=10)
+            for edge in related or ():
                 for side in ("subject_source", "object_source"):
                     anchors = []
                     for evidence in edge[side]:

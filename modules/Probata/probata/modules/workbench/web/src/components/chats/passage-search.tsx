@@ -61,16 +61,30 @@ function CoverageSummary({ value }: { value: Coverage }) {
   );
 }
 
-function HitExcerpt({ hit }: { hit: ChatHit }) {
+function HitExcerpt({ hit, query }: { hit: ChatHit; query: string }) {
   const who = [
     ...new Set(hit.source_pieces.map((piece) => [piece.author, piece.role].filter(Boolean).join(" · "))),
   ].filter(Boolean);
   const keyword = hit.contributions.keyword_rank;
   const semantic = hit.contributions.semantic_rank;
+  const characters = Array.from(hit.excerpt);
+  const limit = 360;
+  const match = hit.excerpt.indexOf(query);
+  const matchStart = match < 0 ? 0 : Array.from(hit.excerpt.slice(0, match)).length;
+  const start = Math.max(0, Math.min(matchStart - 64, characters.length - limit));
+  const end = Math.min(start + limit, characters.length);
+  const shortened = start > 0 || end < characters.length;
+  const preview = (start > 0 ? "…" : "") + characters.slice(start, end).join("") + (end < characters.length ? "…" : "");
   return (
     <>
       {who.length > 0 && <p className="text-sm font-medium">{who.join(", ")}</p>}
-      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{hit.excerpt}</p>
+      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{preview}</p>
+      {shortened && (
+        <details>
+          <summary className="cursor-pointer text-sm underline">Read full passage</summary>
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{hit.excerpt}</p>
+        </details>
+      )}
       {(keyword || semantic) && (
         <p className="text-xs text-pw-text-muted">
           {[keyword && `Keyword rank ${keyword}`, semantic && `Semantic rank ${semantic}`].filter(Boolean).join(" · ")}
@@ -320,11 +334,17 @@ export function PassageSearch({ packageId, params }: { packageId: string; params
           Search this Package
         </label>
         <div className="flex flex-wrap gap-2">
-          <input
+          <textarea
             className="min-w-48 flex-1 rounded border px-3 py-2"
             id="chat-query"
             name="q"
-            type="search"
+            rows={2}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
             defaultValue={query}
             placeholder="Enter a phrase or describe a passage"
             required
@@ -378,7 +398,7 @@ export function PassageSearch({ packageId, params }: { packageId: string; params
               items={cards}
               selectedId={hits.find((hit) => JSON.stringify(hit.citation) === encoded)?.chunk_id ?? null}
               textLabel="Ranked passages"
-              renderContent={({ hit }) => <HitExcerpt hit={hit} />}
+              renderContent={({ hit }) => <HitExcerpt hit={hit} query={query} />}
               onSelect={(id) => {
                 const hit = hits.find((item) => item.chunk_id === id);
                 if (hit) {

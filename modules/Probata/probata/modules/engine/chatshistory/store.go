@@ -122,7 +122,7 @@ func (s *Store) Index(ctx context.Context, passage IndexedPassage) error {
 		if prior[0].Content != passage.Text || prior[0].Pieces != string(pieces) {
 			return errors.New("stored passage differs from its pinned source or approved source map")
 		}
-		return nil
+		return s.EnsurePassageWindows(ctx, passage)
 	}
 	vector, err := s.embeddings.embed(ctx, "passage", passage.Text)
 	if err != nil {
@@ -141,10 +141,13 @@ func (s *Store) Index(ctx context.Context, passage IndexedPassage) error {
 		prior, readErr := execute[[]storedPassage](ctx, s.db, s.compatibleQuery(p).
 			Fields("chunk_id", "content", "pieces_json").WhereEq("chunk_id", passage.ChunkID).Limit(1))
 		if readErr == nil && len(prior) == 1 && prior[0].Content == passage.Text && prior[0].Pieces == string(pieces) {
-			return nil
+			return s.EnsurePassageWindows(ctx, passage)
 		}
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return s.EnsurePassageWindows(ctx, passage)
 }
 
 type storedPassage struct {
@@ -201,7 +204,29 @@ func (s *Store) Coverage(ctx context.Context, pin PlanPin, expected []string, fa
 	if err != nil {
 		return c, err
 	}
-	return reconcile(expected, ids, failed, excluded)
+	if _, err = reconcile(expected, ids, nil, nil); err != nil {
+		return c, err
+	}
+	windowIDs, err := s.WindowChunkIDs(ctx, pin)
+	if err != nil {
+		return c, err
+	}
+	if len(windowIDs) > 0 {
+		if _, err = reconcile(ids, windowIDs, nil, nil); err != nil {
+			return c, err
+		}
+	}
+	ready := make(map[string]bool, len(windowIDs))
+	for _, id := range windowIDs {
+		ready[id] = true
+	}
+	complete := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if ready[id] {
+			complete = append(complete, id)
+		}
+	}
+	return reconcile(expected, complete, failed, excluded)
 }
 
 func reconcile(expected, ids []string, failed, excluded map[string]string) (Coverage, error) {

@@ -38,6 +38,8 @@ def test_earlier_hit_reopens_only_its_verified_native_slice(monkeypatch):
         if op == "search":
             return [{"passage": {"plan_pin": PIN, "chunk_id": "a", "text": "old", "pieces": [PIECE]},
                      "score": 0.02, "keyword_rank": 1}]
+        if op == "corrections":
+            return None
         assert op == "resolve" and fields["chunk_id"] == "a"
         return [PIECE]
 
@@ -55,7 +57,9 @@ def test_earlier_hit_reopens_only_its_verified_native_slice(monkeypatch):
     assert original.json()["neighbors"] == []
     assert client.post("/v1/ai-chats/p/passages/open", json={"citation": cite}).status_code == 409
     assert client.post("/v1/ai-chats/other/passages/open", json={"citation": cite, "scope": SCOPE}).status_code == 409
-    assert reads == ["search", "resolve"]
+    related = client.post("/v1/ai-chats/p/passages/relations", json={"citation": cite, "scope": SCOPE})
+    assert related.status_code == 200 and related.json() == []
+    assert reads == ["search", "resolve", "corrections"]
 
 
 def test_pending_p2_status_is_visible_without_reading_the_index(monkeypatch):

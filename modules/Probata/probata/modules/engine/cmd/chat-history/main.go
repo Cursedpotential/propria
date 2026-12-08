@@ -74,6 +74,9 @@ func main() {
 	if errors.Is(err, chatshistory.ErrPassageNotFound) {
 		os.Exit(4)
 	}
+	if err != nil && req.Op == "ask" {
+		os.Exit(5)
+	}
 	if err != nil {
 		os.Exit(1)
 	}

@@ -17,6 +17,8 @@ type Hit struct {
 	KeywordRank  int            `json:"keyword_rank,omitempty"`
 	SemanticRank int            `json:"semantic_rank,omitempty"`
 	Score        float64        `json:"score"`
+	WindowRank   int            `json:"window_rank,omitempty"`
+	ConceptRanks []int          `json:"concept_ranks,omitempty"`
 }
 
 // Search applies exact Package/source/plan/model constraints in both query
@@ -38,7 +40,8 @@ func (s *Store) Search(ctx context.Context, pin PlanPin, query string, scope His
 	if err != nil {
 		return nil, err
 	}
-	k := limit * 3
+	pool := max(48, limit)
+	k := max(pool, limit*3)
 	// The KNN operator requires integer literals. Only the bounded integer
 	// above is formatted. The source scope, words and vector stay bound.
 	legs := []*surrealql.SelectQuery{
@@ -74,7 +77,23 @@ func (s *Store) Search(ctx context.Context, pin PlanPin, query string, scope His
 	for _, hit := range items {
 		hits = append(hits, hit)
 	}
-	return fuse(hits, limit), nil
+	candidates := fuse(hits, pool)
+	if len(candidates) == 0 {
+		return candidates, nil
+	}
+	ranked, err := s.RankPassageWindows(ctx, pin, scope, query, vector, candidates)
+	if err != nil {
+		return nil, err
+	}
+	// Preserve literal source matches when cross-window ranking promotes a paraphrase.
+	needle := strings.ToLower(strings.Join(strings.Fields(query), " "))
+	if len(strings.Fields(needle)) > 1 {
+		literal := func(text string) bool {
+			return strings.Contains(strings.ToLower(strings.Join(strings.Fields(text), " ")), needle)
+		}
+		sort.SliceStable(ranked, func(i, j int) bool { return literal(ranked[i].Passage.Text) && !literal(ranked[j].Passage.Text) })
+	}
+	return ranked[:min(limit, len(ranked))], nil
 }
 
 func fuse(hits []Hit, limit int) []Hit {

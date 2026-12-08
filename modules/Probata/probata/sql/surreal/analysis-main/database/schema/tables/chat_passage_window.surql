@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE chat_passage_window SCHEMAFULL COMMENT 'Complete source-window embeddings for one approved passage and one window recipe. Window ordinals index fixed-width normalized F32 vectors in the byte field.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE pin_hash ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE chunk_id ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE source_hash ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE recipe ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE embedding_space ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE embedding_model ON chat_passage_window TYPE string;
+DEFINE FIELD OVERWRITE embedding_dim ON chat_passage_window TYPE int ASSERT $value > 0;
+DEFINE FIELD OVERWRITE window_count ON chat_passage_window TYPE int ASSERT $value > 0;
+DEFINE FIELD OVERWRITE window_vectors ON chat_passage_window TYPE bytes;
+DEFINE INDEX OVERWRITE chat_passage_window_manifest ON chat_passage_window FIELDS pin_hash, recipe, embedding_space, embedding_dim, chunk_id;
