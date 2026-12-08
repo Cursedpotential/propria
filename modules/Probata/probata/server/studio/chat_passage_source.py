@@ -251,6 +251,7 @@ class ChatPassageSource:
             return (not plan_ref or member.get("plan_ref") == plan_ref) and _applied(member, row, row["workflow_id"])
 
         seen = set()
+        candidates = []
         for receipt, row in rows:
             wid, rid = row["workflow_id"], row["run_id"]
             members = [m for m in receipt if matches(m, row)]
@@ -264,7 +265,7 @@ class ChatPassageSource:
             if members:
                 seen.add((wid, rid, row["decision_id"]))
                 for member in members:
-                    yield member, row
+                    candidates.append((member, row))
 
         # A still-running workflow may have released its P2 without a process receipt.
         runs = []
@@ -278,7 +279,18 @@ class ChatPassageSource:
                     continue
                 row = await journal.get(decision)
                 if row and row["workflow_id"] == wid and row["run_id"] == rid and matches(member, row):
-                    yield member, row
+                    candidates.append((member, row))
+
+        # A recently approved running workflow can supersede an older completed
+        # run. Durable JSON receipts serialize timestamps; the journal's live
+        # row contains a datetime. Compare both in UTC before picking a plan.
+        def decision_order(pair):
+            t = pair[1]["applied_at"]
+            instant = datetime.fromisoformat(t) if isinstance(t, str) else t
+            return instant.astimezone(UTC), pair[1]["decision_id"]
+
+        for candidate in sorted(candidates, key=decision_order, reverse=True):
+            yield candidate
 
     async def approved(self, package_id: str, *, expected_pin: dict | None = None) -> ApprovedChatSource:
         from contextlib import aclosing

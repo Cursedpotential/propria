@@ -55,6 +55,13 @@ func TestHistoricalEvidenceUsesExactSourcedSpan(t *testing.T) {
 	if len(read(claim, repost)) != 0 {
 		t.Fatal("later native turn admitted using a backdated asserted clock")
 	}
+	assistant := field
+	assistant.Role = "assistant"
+	generated := p
+	generated.Pieces = []SourcePiece{assistant}
+	if len(read(claim, generated)) != 0 {
+		t.Fatal("an attribution conflict let an assistant turn become a person's knowledge")
+	}
 	mismatch := claim
 	mismatch.Snapshot.RevisionID = ""
 	if len(read(mismatch, p)) != 0 {

@@ -1,0 +1,114 @@
+id = "20261208203955__approved_chat_passages"
+name = "approved_chat_passages"
+source_schema_hash = "598cecf169a9aa0057d8128140cbf714294708e11d8a48225251f845c32f4911"
+target_schema_hash = "f12d49a62a1df0363369e960499ca62332fb44d7e5deedd1590f7a3ca9596b0f"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/chat_passage.surql"
+hash = "46ef5c05b0981e1e9b2e13156aaf1aa1601db6c2c28f44ef984d4126fac8696a"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "archive_member"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "chunk_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "content"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "embedding"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "embedding_dim"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "embedding_model"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "embedding_space"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "generation_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "occurrence_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "package_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "pieces_json"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "plan_digest"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "plan_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "plan_revision"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "version_id"
+
+[[steps.entities]]
+kind = "index"
+scope = "chat_passage"
+name = "chat_passage_plan"
+
+[[steps.entities]]
+kind = "index"
+scope = "chat_passage"
+name = "chat_passage_text"
+
+[[steps.entities]]
+kind = "index"
+scope = "chat_passage"
+name = "chat_passage_vector"
+
+[[steps.entities]]
+kind = "table"
+name = "chat_passage"

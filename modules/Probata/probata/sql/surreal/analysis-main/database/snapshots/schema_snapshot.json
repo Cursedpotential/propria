@@ -62,6 +62,10 @@
       "hash": "8c8a0b4ac2c312b9c473d1c731cd41f24c416b19c53b21ec56b1805d19b21add"
     },
     {
+      "path": "schema/tables/chat_passage.surql",
+      "hash": "46ef5c05b0981e1e9b2e13156aaf1aa1601db6c2c28f44ef984d4126fac8696a"
+    },
+    {
       "path": "schema/tables/chunk.surql",
       "hash": "bd71640eb878519c6d484dffffbd5ac560482d3b93c7f7ab285defb2f3c1e1ed"
     },

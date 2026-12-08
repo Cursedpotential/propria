@@ -193,8 +193,10 @@ func evidenceForAccount(scope HistoricalScope, account reviewedAccount, passages
 		if !ok {
 			return nil
 		}
-		// A quote incorporated into a later native turn cannot enter the earlier agent context.
-		if scope.AsOf != nil && (e.Span.Piece.Time.SaidAt == nil || e.Span.Piece.Time.SaidAt.After(*scope.AsOf)) {
+		// A generated answer or later re-quotation cannot establish what a person knew earlier.
+		piece := e.Span.Piece
+		if scope.AsOf != nil && ((piece.Role != "user" && piece.Role != "human") ||
+			piece.Time.SaidAt == nil || piece.Time.SaidAt.After(*scope.AsOf)) {
 			return nil
 		}
 		e.Span.Piece.Time = t
