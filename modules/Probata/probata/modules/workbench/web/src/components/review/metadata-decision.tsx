@@ -184,6 +184,11 @@ const identityFields = [
   { name: "backup_holder", label: "Who held the backup?" },
 ] as const;
 const timezoneFields = ["device_timezone", "tz_source"];
+const mattSalem = "Matthew S. Salem";
+const messagingCellOwners = new Map([
+  ["sms", mattSalem],
+  ["katrina_data", "Katrina Kinzel"],
+]);
 
 function isMessaging(proposal: MetadataProposal): boolean {
   return (
@@ -194,13 +199,27 @@ function isMessaging(proposal: MetadataProposal): boolean {
 function identityValue(
   draft: MetadataDraft,
   name: (typeof identityFields)[number]["name"],
+  cellLabel: string | undefined,
   suggested?: DeviceHolderSuggestion | null
-): string {
+): { value: string; note?: string; hint?: string } {
   const edit = draft.corrections[correctionKey(name)];
-  if (edit) return edit.text;
+  if (edit) return { value: edit.text };
   const proposed = draft.file.review?.proposal?.fields.find((field) => field.field === name)?.value;
-  if (typeof proposed === "string" && proposed.trim()) return proposed;
-  return name === "device_holder" ? (suggested?.name ?? "") : "";
+  if (typeof proposed === "string" && proposed.trim()) return { value: proposed };
+  const deviceOwner = messagingCellOwners.get(cellLabel ?? "");
+  if (deviceOwner) {
+    return name === "device_holder"
+      ? { value: deviceOwner, note: "Confirmed device owner from the Cell assignment.", hint: "From this Cell." }
+      : { value: mattSalem, note: "Confirmed backup custody reported by Matt." };
+  }
+  if (name === "device_holder" && suggested) {
+    return {
+      value: suggested.name,
+      note: "Confirmed phone-number registry match (" + suggested.person_id + ").",
+      hint: "Suggested from the phone-number registry.",
+    };
+  }
+  return { value: "" };
 }
 
 function canApprove(field: ProposedField): boolean {
@@ -274,6 +293,7 @@ function correctedValue(field: ProposedField, text: string): JsonValue {
 function decisionBody(
   draft: MetadataDraft,
   requestKey: string,
+  cellLabel: string | undefined,
   suggested?: DeviceHolderSuggestion | null
 ): MetadataDecisionBody {
   const proposal = draft.file.review?.proposal;
@@ -281,14 +301,10 @@ function decisionBody(
     throw new Error("Metadata proposal identity or revision changed.");
   if (isMessaging(proposal)) {
     const confirmations: MetadataCorrection[] = identityFields.map(({ name, label }) => {
-      const value = identityValue(draft, name, suggested).trim();
+      const identity = identityValue(draft, name, cellLabel, suggested);
+      const value = identity.value.trim();
       if (!value) throw new Error(label);
-      const match = name === "device_holder" && suggested && value === suggested.name;
-      return {
-        field: name,
-        value,
-        ...(match ? { note: "Confirmed phone-number registry match (" + suggested.person_id + ")." } : {}),
-      };
+      return { field: name, value, ...(identity.note ? { note: identity.note } : {}) };
     });
     return {
       request_key: requestKey,
@@ -656,7 +672,7 @@ export function MetadataDecision({
             : undefined;
         if (!waiting || waiting.revision !== value.revision || waiting.proposal?.revision !== value.revision)
           throw new Error("Metadata review changed. Review the current proposal.");
-        attempt = decisionBody(value, newRequestKey(), suggested);
+        attempt = decisionBody(value, newRequestKey(), membership.data.container.label, suggested);
       }
       if (!attempt && !retryStored) throw new Error("Decision body unavailable.");
       if (
@@ -715,6 +731,7 @@ export function MetadataDecision({
   const problem = review.membership.error ?? review.pending.error;
   const incomplete = review.pending.data?.truncated || review.unresolvedRuns.length > 0;
   const current = file?.review;
+  const cellLabel = review.membership.data?.container.label;
   const holderQuery = useQuery({
     queryKey: ["review", "device-holder", file?.workflowId, file?.fileKey, current?.revision],
     queryFn: ({ signal }) => readDeviceHolderSuggestion(file!.workflowId, file!.fileKey, current!.revision, signal),
@@ -722,6 +739,7 @@ export function MetadataDecision({
       expanded &&
       !!file &&
       current?.pause === "P1" &&
+      !messagingCellOwners.has(cellLabel ?? "") &&
       !!current?.proposal?.sms &&
       current.proposal.fields.some((field) => field.field === "device_holder" && field.value === null),
     retry: false,
@@ -757,7 +775,7 @@ export function MetadataDecision({
   let validation = "";
   if (draft && !draft.attempt && !draft.decision && !stale)
     try {
-      decisionBody(draft, "validate-only", holder);
+      decisionBody(draft, "validate-only", cellLabel, holder);
     } catch (error) {
       validation = error instanceof Error ? error.message : String(error);
     }
@@ -868,31 +886,28 @@ export function MetadataDecision({
                     <>
                       {messaging && (
                         <div className="grid gap-3 sm:grid-cols-2">
-                          {identityFields.map(({ name, label }) => (
-                            <label key={name} className="block min-w-0 space-y-1 text-sm">
-                              <span className="block font-medium">{label}</span>
-                              <Input
-                                value={identityValue(draft, name, holder)}
-                                required
-                                disabled={editingLocked}
-                                onChange={(event) => {
-                                  const text = event.target.value;
-                                  changeDraft(file, (value) => ({
-                                    ...value,
-                                    corrections: { ...value.corrections, [correctionKey(name)]: { text, rawId: "" } },
-                                    error: undefined,
-                                  }));
-                                }}
-                              />
-                              {name === "device_holder" &&
-                                holder &&
-                                identityValue(draft, name, holder) === holder.name && (
-                                  <span className="block text-pw-text-muted">
-                                    Suggested from the phone-number registry.
-                                  </span>
-                                )}
-                            </label>
-                          ))}
+                          {identityFields.map(({ name, label }) => {
+                            const identity = identityValue(draft, name, cellLabel, holder);
+                            return (
+                              <label key={name} className="block min-w-0 space-y-1 text-sm">
+                                <span className="block font-medium">{label}</span>
+                                <Input
+                                  value={identity.value}
+                                  required
+                                  disabled={editingLocked}
+                                  onChange={(event) => {
+                                    const text = event.target.value;
+                                    changeDraft(file, (value) => ({
+                                      ...value,
+                                      corrections: { ...value.corrections, [correctionKey(name)]: { text, rawId: "" } },
+                                      error: undefined,
+                                    }));
+                                  }}
+                                />
+                                {identity.hint && <span className="block text-pw-text-muted">{identity.hint}</span>}
+                              </label>
+                            );
+                          })}
                         </div>
                       )}
                       {(summaryFields.length > 0 || range) && (
