@@ -1,0 +1,22 @@
+services:
+  devbox:
+    image: propria-devbox-headless:2026-12-09
+    build:
+      context: .
+      dockerfile: devbox.Dockerfile
+    restart: unless-stopped
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    volumes:
+      - type: bind
+        source: /data/probata/volumes/devbox/home
+        target: /home/kasm-user
+        bind:
+          create_host_path: false
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true

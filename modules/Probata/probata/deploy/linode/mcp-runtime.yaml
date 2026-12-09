@@ -1,0 +1,32 @@
+services:
+  mcp-runtime:
+    image: 8o8h2iovumfh766cnewuzazw_mcp-runtime:7c41b5b3f283fffcc627019feb4b0071d980b12f
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      TSNET_HOSTNAME: mcp-runtime-linode
+      TSNET_TAGS: tag:docker
+    volumes:
+      - type: bind
+        source: /data/probata/volumes/mcp-runtime
+        target: /srv/mcp
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/config/linode/mcp-runtime/servers.json
+        target: /srv/mcp/servers.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MCP_RUNTIME_TSNET_AUTHKEY_FILE:-/data/probata/secrets/mcp-runtime-linode-ts-auth}
+        target: /run/secrets/tsnet-authkey
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true

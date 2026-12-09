@@ -1,0 +1,31 @@
+# Linode MCP and headless devbox restoration
+
+2026-12-09 UTC · [Stele TASK-308](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-308) · [Restoration decision](../decisions/2026-12-09-minimal-linode-restoration.md)
+
+## Verified on Linode
+
+The three services run as one container each using Docker Compose on the shared `probata` bridge. The public MCP and ingress routes still point to their existing services.
+
+| Service | Private access and persistent data | Live acceptance |
+|---|---|---|
+| [Headless devbox](../../modules/Probata/probata/deploy/linode/devbox.yaml) | Host Docker exec as `kasm-user` (UID 1000). No published port. Home binds from `/data/probata/volumes/devbox/home`. | The committed Propria archive at `~/work/Propria` verified as `29c52ba24b27fecd9e79d4787cb2211ff45a9c64`. A workspace file survived container restart. `go test -tags fts5 ./parser` passed from the committed engine source. Node 22, pnpm, uv and Python 3.12 started, DuckDB answered a query, and the PDF libraries loaded. Claude Code, Codex, OpenCode and psql version calls passed. |
+| [Coolify MCP](../../modules/Probata/probata/deploy/linode/coolify-mcp.yaml) | `http://127.0.0.1:8765/mcp` on the host and `coolify-mcp:8765` on `probata`. Credentials are mounted read-only. | The exact OVH image started with the valid existing IONOS CLI credential. An MCP client listed 46 tools and called `list_servers`, which returned the Linode server. |
+| [Go MCP runtime](../../modules/Probata/probata/deploy/linode/mcp-runtime.yaml) | `http://mcp-runtime-linode.tilapia-skilift.ts.net/<name>/mcp`, new private tsnet node `100.79.119.67`. The volume at `/data/probata/volumes/mcp-runtime` holds the copied runtime home and the new node's persistent state. | The exact OVH image and source `servers.json` exposed all three existing servers. The client called UTC `get_current_time`, stdio Everything `echo`, and HTTP Everything `echo`. `/healthz` returned 204. Both the source and Linode deployments returned 404 for the repository's newer `/tools` route. |
+
+The [headless devbox image](../../modules/Probata/probata/deploy/linode/devbox.Dockerfile) was built on Linode and uses about 4.87 GB of image layers. The service is capped at 2 CPUs and 3 GiB RAM. Its new home starts without the old OVH devbox's Linuxbrew packages, saved credentials or agent sessions. The workspace was seeded from the committed archive, attached to the private GitHub repository and fast-forwarded after a clean baseline check. At acceptance, clean `main` tracked `origin/main` at `d96558fde2f168613399743ec38ca52199b7c400`. The shallow fetch used an existing GitHub credential transiently over SSH. No GitHub credential was saved to the devbox. The canonical workstation checkout and its uncommitted changes were left intact.
+
+All three services use `restart: unless-stopped` and require their existing host bind paths. Both MCP tool checks passed again after container restarts, and the Go runtime retained its private tsnet IP. The [Docker unit drop-in](../../modules/Probata/probata/deploy/linode/host/docker-requires-data.conf) makes Docker require `/data`. After `daemon-reload`, systemd reported `data.mount` in both `Requires` and `After` for Docker. Docker's activation timestamp stayed the same. After the [verified Linode reboot](../../modules/Probata/probata/deploy/linode/host/verification.json), the Go runtime returned UTC time, Coolify MCP listed the Linode server, and the devbox checkout was clean at `d96558fde2f168613399743ec38ca52199b7c400`.
+
+## Platform API staged for recovery
+
+The exact running OVH image, built from `29c52ba24b27fecd9e79d4787cb2211ff45a9c64`, was copied directly from OVH to Linode and verified by image ID `sha256:ccef56bfb8f478d400e4c12b58a7ea8bf711bf78740dbe775f3a50615ede27de`. It occupies about 2.40 GB and is tagged `platform-api:ovh-20261209-29c52ba`. The private directory `/data/probata/migration-20261209/platform-api/` contains the effective container configuration, the rendered Compose file, and an archive of 13 individual files referenced by read-only configuration mounts. No Platform API container was created. Its runtime storage and the OpenList tree were excluded from the copy.
+
+The verified source B2 credential is installed as root-owned mode 0600 at `/data/probata/secrets/casebible-b2.json`. From Linode, an authenticated list with `max-keys=1`, HEAD and a full 1,875-byte GET passed against `salem-data/vault/propria-containers/sms__ctr_d9feba22/.CELL/container.yaml`. The existing object and its locator stayed in place.
+
+Linode's Logto discovery and LiteLLM liveness returned HTTP 200. Connections to the suspended OVH files host's current PostgreSQL, Temporal and SurrealDB endpoints timed out. Restoring Platform API behavior still needs the current operational PostgreSQL and separate Casebible snapshots, SurrealDB state for the Platform and Analysis databases, and Temporal workflow history. The existing B2 object read verifies storage access only.
+
+## Data pending recovery
+
+- **ContextForge.** The original image, plugin directory and deployment configuration are preserved under `/data/probata/migration-20261209/mcp`. The active database is `contextforge` in PostgreSQL on the suspended OVH files host. The July-era SQLite recovery copy contains five virtual servers and five gateways with records updated through September. The current routing labels preserve alias-to-server IDs, and the checked-in catalog describes upstream entries. Restoring the gateway requires the newer registry, tool associations, owner/team access, OAuth configuration and persisted upstream credentials from its database.
+- **Think.** The exact image and local state were copied. The embedded worker opened the copied SurrealKV data with networking disabled and listed six reasoning runs and one legacy graph. Hosted graphs, memory and corpus operations require the current `think/workspace` database in Analysis SurrealDB on the suspended host. The Linode copy has no live Think MCP route.
+- **Docstore and other Surreal-backed MCP tools.** Existing tools that need databases on the suspended files host remain blocked pending current data. MemSearch and Milvus are deferred under the restoration decision.

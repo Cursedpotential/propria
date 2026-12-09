@@ -1,0 +1,39 @@
+services:
+  coolify-mcp:
+    image: oyzznioap03u34xz125l90oq_coolify-mcp:cbe381975a83bd7ba20a29ecc30751547db017e6
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      COOLIFY_API: http://100.98.98.38:8000/api/v1
+      COOLIFY_ENV_FILE: /dev/null
+      MCP_TRANSPORT: http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8765"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export COOLIFY_API_TOKEN="$$(cat /run/secrets/coolify-mcp-token)"
+        export COOLIFY_GUARD_SSH_KEY_B64="$$(cat /run/secrets/coolify-mcp-guard)"
+        exec /app/.venv/bin/python scripts/server.py
+    ports:
+      - 127.0.0.1:8765:8765
+    volumes:
+      - type: bind
+        source: /data/probata/secrets/coolify-mcp-token
+        target: /run/secrets/coolify-mcp-token
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/coolify-mcp-guard
+        target: /run/secrets/coolify-mcp-guard
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true

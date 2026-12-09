@@ -44,5 +44,27 @@
     "provider_read_matched": true,
     "removal_confirmed_by_provider_listing": true
   },
-  "reboot_tested": false
+  "reboot_tested": true,
+  "post_reboot": {
+    "boot_id": "d31a1f90-366b-4ca5-8107-52d805bb74d0",
+    "verified_at_utc": "2026-12-09T14:36:53Z",
+    "active_mounts": [
+      "/data",
+      "/mnt/gdrive",
+      "/mnt/object"
+    ],
+    "docker_active": true,
+    "docker_requires_and_starts_after_data_mount": true,
+    "drive": {
+      "initial_provider_error": "403 rateLimitExceeded",
+      "initial_mounted_probe_timeout_seconds": 24,
+      "initial_mounted_probe_exit_after_seconds": 147.77,
+      "provider_listing_succeeded_at_utc": "2026-12-09T14:35:58Z",
+      "mounted_root_listing_succeeded_at_utc": "2026-12-09T14:36:09Z",
+      "mounted_root_entry_count": 61,
+      "alternate_client_refresh_error": "401 deleted_client",
+      "diagnostic_processes_exited": true,
+      "mount_configuration_changed": false
+    }
+  }
 }

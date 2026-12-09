@@ -33,4 +33,10 @@ sudo stat -c '%U:%G %a %n' /etc/rclone/gdrive.conf /etc/rclone/object.conf
 
 Both cloud units were active and enabled. Each mount wrote a 64 KiB test file. The FUSE mount and provider returned the same 512 bytes at offset 4096. The test files were removed through the mounts, and provider listings confirmed their absence.
 
-Google Drive returned intermittent `403 rateLimitExceeded` responses with the default rclone OAuth client. The Drive canary passed after retries in about 61 seconds. The alternate client failed to list Drive. The live mount uses the verified default client. Boot enablement was checked. A reboot test remains outstanding. [Verification receipt](verification.json)
+Google Drive returned intermittent `403 rateLimitExceeded` responses with the default rclone OAuth client. The pre-reboot Drive canary passed after retries in about 61 seconds.
+
+## Reboot verification
+
+On December 9, boot `d31a1f90-366b-4ca5-8107-52d805bb74d0` restored all three mounts. Docker was active with `data.mount` in both its `Requires` and `After` dependencies.
+
+The first post-reboot direct Drive listing returned `403 rateLimitExceeded`. The first mounted directory probe remained blocked in FUSE past its requested 24-second timeout and exited after about 148 seconds. The direct provider listing succeeded at `14:35:58Z`, and a FUSE root listing succeeded at `14:36:09Z`. Both diagnostic processes exited. Google rejected the saved custom OAuth client with HTTP 401 `deleted_client`. The active mount recovered with its existing configuration. [Verification receipt](verification.json)
