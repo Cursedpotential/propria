@@ -21,29 +21,45 @@ export function unpack<T>(result: BridgeResult): T {
 }
 
 export async function tool<T>(name: string, args: ToolArguments = {}): Promise<T> {
-  return unpack<T>(await bridge.callServerTool({ name: toolName(name), arguments: args }));
+  return unpack<T>(await bridge.callServerTool({ name: resolveName(name), arguments: args }));
 }
 
-let useRawNames = false;
+type NameResolver = (name: string) => string;
+const rawName: NameResolver = (name) => name;
+let resolveName = rawName;
 
-function toolName(name: string): string {
+function launcherName(): NameResolver | undefined {
   const launcher = bridge.getHostContext()?.toolInfo?.tool.name;
-  if (!launcher || useRawNames) return name;
-  const suffix = launcher.match(/graph([-_])open$/);
-  if (!suffix) return name;
+  const suffix = launcher?.match(/graph([-_])open$/);
+  if (!launcher || !suffix) return undefined;
   const prefix = launcher.slice(0, -suffix[0].length);
-  return prefix + name.replaceAll("_", suffix[1]);
+  return (name) => prefix + name.replaceAll("_", suffix[1]);
 }
 
 export async function listGraphs<T>(): Promise<T> {
-  try {
-    return await tool<T>("graph_list", { limit: 100 });
-  } catch (error) {
-    if (toolName("graph_list") === "graph_list" || !/(unknown|not found|unavailable|no such|not registered).*tool|tool.*(unknown|not found|unavailable|not registered)/i.test(String(error))) throw error;
-    const result = unpack<T>(await bridge.callServerTool({ name: "graph_list", arguments: { limit: 100 } }));
-    useRawNames = true;
-    return result;
+  // Some hosts omit toolInfo on UI initialization. Probe only the read-only
+  // list call, then reuse that exact naming convention for all writes.
+  const aliases = [resolveName, launcherName(),
+    (name: string) => `think-private-upstream-${name.replaceAll("_", "-")}`,
+    rawName,
+  ];
+  const attempted = new Set<string>();
+  let lastError: unknown;
+  for (const alias of aliases) {
+    if (!alias) continue;
+    const name = alias("graph_list");
+    if (attempted.has(name)) continue;
+    attempted.add(name);
+    try {
+      const result = unpack<T>(await bridge.callServerTool({ name, arguments: { limit: 100 } }));
+      resolveName = alias;
+      return result;
+    } catch (error) {
+      lastError = error;
+      if (!/(unknown|not found|unavailable|no such|not registered).*tool|tool.*(unknown|not found|unavailable|not registered)/i.test(String(error))) throw error;
+    }
   }
+  throw lastError ?? new Error("Think could not locate its graph tools.");
 }
 
 export function connect(handlers: {
