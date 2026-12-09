@@ -58,6 +58,7 @@ func addTool[T any](server *mcp.Server, s *store, code map[string]codeOperation,
 		Name:        name,
 		Description: description,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &closedWorld, OpenWorldHint: &closedWorld},
+		Meta:        graphAppToolMeta(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input T) (*mcp.CallToolResult, map[string]any, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
@@ -202,7 +203,7 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 	}](server, s, code, "think_resume", "Restore the latest checkpoint and active reasoning branches for a run.", true)
 	addCodeMode(server, s, code)
 
-	mcp.AddTool(server, &mcp.Tool{Name: "think_methods", Description: "List selectable thinking methods, their descriptions and depth options.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
+	mcp.AddTool(server, &mcp.Tool{Name: "think_methods", Description: "List selectable thinking methods, their descriptions and depth options.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Meta: graphAppToolMeta()},
 		func(_ context.Context, _ *mcp.CallToolRequest, input struct {
 			Query string `json:"query,omitempty"`
 		}) (*mcp.CallToolResult, map[string]any, error) {

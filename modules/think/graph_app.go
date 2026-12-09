@@ -6,17 +6,29 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func graphAppToolMeta() mcp.Meta {
+	return mcp.Meta{"ui": map[string]any{"visibility": []string{"model", "app"}}}
+}
+
 func addGraphApp(server *mcp.Server, html []byte) {
 	const uri = "ui://think/graph.html"
 	const mime = "text/html;profile=mcp-app"
+	policy := mcp.Meta{"ui": map[string]any{
+		"prefersBorder": true,
+		"csp": map[string]any{
+			"connectDomains": []string{}, "resourceDomains": []string{},
+			"frameDomains": []string{}, "baseUriDomains": []string{},
+		},
+		"sandbox": []string{"allow-scripts"},
+	}}
 	server.AddResource(&mcp.Resource{
 		URI: uri, Name: "Think graph", MIMEType: mime,
 		Description: "View and edit Think graphs, search their entries, and trace reasoning runs.",
-		Meta:        mcp.Meta{"ui": map[string]any{}},
+		Meta:        policy,
 	}, func(_ context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
 			URI: uri, MIMEType: mime, Text: string(html),
-			Meta: mcp.Meta{"ui": map[string]any{"prefersBorder": true}},
+			Meta: policy,
 		}}}, nil
 	})
 	mcp.AddTool(server, &mcp.Tool{
