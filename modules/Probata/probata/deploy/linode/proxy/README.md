@@ -15,6 +15,10 @@ During staging, the running ACME resolver overwrote the first import. The succes
 
 The existing LiteLLM client endpoint is the private Tailscale service `https://litellm.tilapia-skilift.ts.net`. The Linode backend listens on `127.0.0.1:4110`. The public `llm.mitechconsult.com` host is unrouted.
 
+## Current routing state
+
+Public DNS remains on OVH because automatic approval review requires explicit user approval for the public cutover. OVH Logto resumed, and Linode Logto is stopped. The TLS and route results below record the successful pre-cutover checks. LiteLLM now serves its existing private Tailscale endpoint from Linode. See the [current auth authority](../auth-routing-acceptance.md) before continuing; any new public cutover uses a fresh Logto-only snapshot.
+
 ## Verification
 
 | Check | Result |

@@ -1,0 +1,44 @@
+services:
+  logto:
+    image: local/propria-logto:1.46.0-dcr-r3
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/run/propria/logto-start.sh"]
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - /data/probata/secrets/auth-routing/logto-start.sh:/run/propria/logto-start.sh:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/oidc/.well-known/openid-configuration').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      probata:
+        aliases:
+          - logto
+    restart: unless-stopped
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:main-stable
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/run/propria/litellm-start.sh"]
+    ports:
+      - "127.0.0.1:4110:4000"
+    volumes:
+      - /data/probata/secrets/auth-routing/litellm-start.sh:/run/propria/litellm-start.sh:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      probata:
+        aliases:
+          - litellm
+    restart: unless-stopped
+networks:
+  probata:
+    external: true
+    name: probata
