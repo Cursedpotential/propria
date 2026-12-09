@@ -68,7 +68,12 @@ export function SourcesScreen() {
   const setOpenKey = (key: string | null) => setPackageDrafts((current) => ({ ...current, openKey: key }));
   const [candidates, setCandidates] = useState<Map<string, StudioCandidateSummary>>(new Map());
   const open = drafts.find((d) => d.key === openKey) ?? null;
-  const toCreate = () => document.getElementById("src-create-title")?.scrollIntoView({ block: "start" });
+  const selectedPackages = drafts.filter((draft) => draft.items.length > 0).length + candidates.size;
+  const toCreate = () => {
+    const title = document.getElementById("src-create-title");
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: "start" });
+  };
   const cellHref = (cellId: string | null, packageId: string | null = null) =>
     intakeWorkspaceHref(params, {
       [DATA_MODE_PARAM]: "cells",
@@ -141,6 +146,16 @@ export function SourcesScreen() {
       <header className="src-header">
         <h1>Sources</h1>
         {pickerControls}
+        {mode !== "cells" && selectedPackages > 0 && (
+          <div className="src-placement-jump">
+            <span>
+              {selectedPackages} {selectedPackages === 1 ? "Package" : "Packages"} selected
+            </span>
+            <button type="button" className="pw-button" onClick={toCreate}>
+              Go to placement
+            </button>
+          </div>
+        )}
       </header>
       <div className="src-concept" hidden={mode === "cells"}>
         {visited.has("search") && (
@@ -195,7 +210,9 @@ export function SourcesScreen() {
         </section>
         <section className="src-region src-concept__placement" aria-labelledby="src-create-title">
           <div className="src-region__bar">
-            <h2 id="src-create-title">Cell and placement</h2>
+            <h2 id="src-create-title" tabIndex={-1}>
+              Cell and placement
+            </h2>
           </div>
           <CreateBlocks
             target={target}

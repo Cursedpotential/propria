@@ -2,7 +2,8 @@
 // Package blocks from any selected file or folder, with a package type (Matt 2026-11-21 01:23-01:24): task searchpkg.
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { cellOperations, type CellCreated } from "@/lib/platform-workbench-api";
+import { cellOperations, platformActivityHref, type CellCreated } from "@/lib/platform-workbench-api";
+import { AppLink } from "@/lib/router-compat";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import {
   membershipApi,
@@ -17,6 +18,7 @@ import { PackageTypeField } from "@/app/proposals/proposal-blocks";
 import { CandidateList, candidateName } from "@/components/studio/candidate-list";
 import { DetectFolder, RescanCandidates } from "./detect";
 import { useApplyPlacement } from "./apply-placement";
+import { CopyValue } from "@/components/intake/intake-status";
 
 /** A package block Matt is building from rows he selected: the items, his package and folder name, his package type. */
 export interface PackageDraft {
@@ -271,16 +273,47 @@ export function CreateBlocks({
           {placement.progress}
         </p>
       )}
+      {placement.operationId && (
+        <AppLink className="pw-button" href={platformActivityHref(placement.operationId)}>
+          View placement activity
+        </AppLink>
+      )}
       {reviewed && (
         <div className="src-placement-review">
           {reviewed.selections.map((selection, index) => {
             const receipt = placement.receipts[index];
+            const packageFolder = receipt?.pack_path.replace(/\.PACK\/$/, "");
             return (
               <div key={index} className="src-placement-package">
-                <strong>{selection.name}</strong>
+                <strong>Package {selection.name}</strong>
                 {receipt ? (
                   <>
                     <p role="status">Package and .PACK/ verified in the Cell.</p>
+                    <details>
+                      <summary>Exact destination paths</summary>
+                      {packageFolder && (
+                        <p className="src-receipt-path">
+                          <code>{packageFolder}</code>
+                          <CopyValue value={packageFolder} label="Package folder path" />
+                        </p>
+                      )}
+                      <ul className="src-draft__list">
+                        <li className="src-receipt-path">
+                          <code>.PACK/</code>
+                          <CopyValue value={receipt.pack_path} label=".PACK folder path" />
+                        </li>
+                        {receipt.members.map(({ b2_key: path }) => {
+                          const name =
+                            packageFolder && path.startsWith(packageFolder) ? path.slice(packageFolder.length) : path;
+                          return (
+                            <li className="src-receipt-path" key={path}>
+                              <code>{name}</code>
+                              <CopyValue value={path} label={`full path for ${name}`} />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </details>
                     <button
                       type="button"
                       className="pw-button"
@@ -292,7 +325,8 @@ export function CreateBlocks({
                 ) : (
                   <details>
                     <summary>
-                      {selection.members.length} {selection.members.length === 1 ? "file" : "files"} · Saved versions
+                      {selection.members.length} {selection.members.length === 1 ? "source file" : "source files"} ·
+                      Saved versions
                     </summary>
                     <ul className="src-draft__list">
                       {selection.members.map((member) => (

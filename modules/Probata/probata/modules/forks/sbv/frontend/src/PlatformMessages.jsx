@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import ConversationList from './components/ConversationList'
 import MessageThread from './components/MessageThread'
@@ -13,12 +13,14 @@ export default function PlatformMessages() {
   const [tables, setTables] = useState([])
   const [tableId, setTableId] = useState('')
   const [tablesError, setTablesError] = useState(false)
+  const [tablesLoaded, setTablesLoaded] = useState(false)
   const table = tables.find(item => item.id === tableId)
 
   useEffect(() => {
     const controller = new AbortController()
     axios.get(tablesUrl, { signal: controller.signal }).then(({ data }) => {
       setTables(data.items)
+      setTablesLoaded(true)
       const requested = new URLSearchParams(window.location.search).get('table')
       setTableId(data.items.some(item => item.id === requested) ? requested : (data.items[0]?.id ?? ''))
     }).catch(error => {
@@ -43,10 +45,24 @@ export default function PlatformMessages() {
           <a href="/workspace">Workbench</a>
         </nav>
       </header>
+      <label className="platform-messages__table-select">
+        <span>Message table</span>
+        <select value={tableId} disabled={!tables.length} onChange={event => chooseTable(event.target.value)}>
+          {!tables.length && <option value="">{tablesError ? 'Tables unavailable' : tablesLoaded ? 'No tables' : 'Loading tables…'}</option>}
+          {[['raw', 'Raw'], ['normalized', 'Normalized']].map(([kind, label]) => {
+            const group = tables.filter(item => item.kind === kind)
+            return group.length > 0 && (
+              <optgroup key={kind} label={label}>
+                {group.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </optgroup>
+            )
+          })}
+        </select>
+      </label>
       <aside className="dremio-ui platform-messages__datasets" aria-label="Message tables">
         <h2>Message tables</h2>
         {tablesError && <p role="alert">Couldn’t load message tables. Reload the page to retry.</p>}
-        {!tablesError && !tables.length && <p role="status">Loading message tables…</p>}
+        {!tablesError && !tables.length && <p role="status">{tablesLoaded ? 'No message tables.' : 'Loading message tables…'}</p>}
         {[['raw', 'Raw'], ['normalized', 'Normalized']].map(([kind, label]) => {
           const group = tables.filter(item => item.kind === kind)
           return group.length > 0 && (
@@ -74,6 +90,11 @@ export default function PlatformMessages() {
 function TableMessages({ table }) {
   const [conversations, setConversations] = useState([])
   const [conversation, setConversation] = useState(null)
+  const [showThread, setShowThread] = useState(false)
+  const list = useRef(null)
+  const listTop = useRef(0)
+  const opener = useRef(null)
+  const backButton = useRef(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const endpoint = tablesUrl + '/' + encodeURIComponent(table.id)
@@ -91,17 +112,37 @@ function TableMessages({ table }) {
     return () => controller.abort()
   }, [endpoint])
 
+  useLayoutEffect(() => {
+    if (!window.matchMedia('(max-width: 760px)').matches) return
+    if (showThread) {
+      backButton.current?.focus({ preventScroll: true })
+    } else if (opener.current?.isConnected) {
+      list.current.scrollTop = listTop.current
+      opener.current.focus({ preventScroll: true })
+    }
+  }, [showThread])
+
+  function openConversation(next, event) {
+    listTop.current = list.current.scrollTop
+    opener.current = event?.currentTarget
+    setConversation(next)
+    setShowThread(true)
+  }
+
   return (
     <>
-      <section aria-label="Conversations" className="platform-messages__conversations">
+      <section ref={list} aria-label="Conversations" data-show-thread={showThread}
+        className="platform-messages__conversations">
         <h2>Conversations</h2>
         {error ? <p role="alert" className="p-3">Couldn’t load conversations from {table.label}.</p>
           : !loading && !conversations.length ? <p className="p-3">This table has no conversations.</p>
             : <ConversationList conversations={conversations} selectedConversation={conversation}
-                onSelectConversation={setConversation} loading={loading} />}
+                onSelectConversation={openConversation} loading={loading} />}
       </section>
-      <section aria-label="Message thread" className="platform-messages__reader">
-        <MessageThread key={conversation?.address} conversation={conversation} messageLimit={100}
+      <section aria-label="Message thread" data-show-thread={showThread} className="platform-messages__reader">
+        <button ref={backButton} type="button" className="btn btn-outline-secondary btn-sm platform-messages__back"
+          onClick={() => setShowThread(false)}>Back to conversations</button>
+        <MessageThread key={conversation ? `${conversation.type}:${conversation.address}` : undefined} conversation={conversation} messageLimit={100}
           messagesUrl={endpoint + '/messages'} />
       </section>
     </>

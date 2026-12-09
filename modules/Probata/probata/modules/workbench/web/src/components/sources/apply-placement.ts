@@ -73,6 +73,7 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
   const [complete, setComplete] = useState(false);
   const [receipts, setReceipts] = useState<CellPackageReceipt[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  const [operationId, setOperationId] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const attempt = useRef<PlacementReview | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -111,6 +112,7 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
         };
         entry.started ??= await cellOperations.apply(current.target, entry.request);
         setSubmitted(true);
+        setOperationId(entry.started.operation_id);
         const { receipt, revision: nextRevision } = await waitForPlacement(
           current.target,
           entry.started,
@@ -152,7 +154,8 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
     setMustReview(false);
     setReceipts([]);
     setSubmitted(false);
+    setOperationId(null);
   };
 
-  return { start, reset, progress, error, busy, complete, mustReview, receipts, submitted };
+  return { start, reset, progress, error, busy, complete, mustReview, receipts, submitted, operationId };
 }

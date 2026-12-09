@@ -10,10 +10,22 @@ const MESSAGE_MEDIUM_LABELS: Record<string, string> = {
   facebook_messenger: "Facebook Messenger",
 };
 
+const WORKFLOW_LABELS: Record<string, string> = {
+  ContainerPlacementWorkflow: "Package placement",
+  PackageProcessWorkflow: "Package processing",
+  ContainerStudioProposalWorkflow: "Cell proposal",
+  ContainerStudioUploadPlaceWorkflow: "Upload and placement",
+  ContainerStudioCandidatesRescanWorkflow: "Package discovery",
+  UnityFilesIndexRefreshWorkflow: "File index refresh",
+  PrepareUnitWorkspaceWorkflow: "Prepare workspace",
+  sms_raw_scan_workflow: "Read SMS backup",
+  sms_raw_copy_workflow: "Import SMS messages",
+};
+
 export function typeLabel(value: string | null | undefined): string {
   if (!value) return "";
-  const known = ITEM_LABELS[value] || MESSAGE_MEDIUM_LABELS[value];
+  const known = ITEM_LABELS[value] || MESSAGE_MEDIUM_LABELS[value] || WORKFLOW_LABELS[value];
   if (known) return known;
-  const words = value.replaceAll("_", " ");
+  const words = value.replaceAll("_", " ").replace(/([a-z])([A-Z])/g, "$1 $2");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

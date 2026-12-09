@@ -60,14 +60,18 @@ export function sortProposals(proposals: readonly StudioProposal[]): StudioPropo
   );
 }
 
-/** How many proposals still wait on Matt (pending or failed). */
+/** How many proposals still need a decision. Failed attempts stay in history. */
 export function waitingCount(proposals: readonly StudioProposal[]): number {
-  return proposals.filter((p) => p.state === "pending" || p.state === "failed").length;
+  return proposals.filter((p) => p.state === "pending").length;
 }
 
 /** One sentence saying what approving would do, from the proposal's own request. */
-export function proposalSummary(proposal: StudioProposal): string {
+export function proposalSummary(
+  proposal: StudioProposal,
+  cellName?: (id: string) => string | null | undefined
+): string {
   const request = proposal.request ?? {};
+  const cell = (id: string) => cellName?.(id) || (cellName ? "the destination Cell" : `Cell ${id}`);
   switch (proposal.kind) {
     case "create_container": {
       const label = text(request.label) || "(no name)";
@@ -75,20 +79,20 @@ export function proposalSummary(proposal: StudioProposal): string {
     }
     case "adopt_packages": {
       const extras = changeCounts(request);
-      return `Adopt ${plural(list(request.packages).length, "package")} into cell ${proposal.target}${extras ? `, with ${extras}` : ""}. Files stay where they are.`;
+      return `Place ${plural(list(request.packages).length, "Package")} in ${cell(proposal.target)}${extras ? `, with ${extras}` : ""}.`;
     }
     case "edit_membership":
-      return `Change what cell ${proposal.target} holds: ${changeCounts(request) || "no changes listed"}. Excluded files stay where they are.`;
+      return `Change what ${cell(proposal.target)} holds: ${changeCounts(request) || "no changes listed"}. Excluded files stay where they are.`;
     case "reassign_package":
-      return `Move package ${proposal.target} from cell ${text(request.source_container_id)} to cell ${text(request.target_container_id)}${text(request.reason) ? ` (“${text(request.reason)}”)` : ""}.`;
+      return `Move Package ${proposal.target} from ${cell(text(request.source_container_id))} to ${cell(text(request.target_container_id))}${text(request.reason) ? ` (“${text(request.reason)}”)` : ""}.`;
     case "blocks": {
       const blocks = list(request.blocks) as Array<Record<string, unknown>>;
       const head = blocks[0] ?? {};
       const packages = blocks.length - 1;
       const where =
-        head.mode === "create" ? `a new cell “${text(head.label) || "(no name)"}”` : `cell ${text(head.container_id)}`;
+        head.mode === "create" ? `a new Cell “${text(head.label) || "(no name)"}”` : cell(text(head.container_id));
       return packages
-        ? `Adopt ${plural(packages, "package")} into ${where}. Files stay where they are.`
+        ? `Place ${plural(packages, "Package")} in ${where}.`
         : `Create ${where}. No files are adopted or moved.`;
     }
     case "rename": {

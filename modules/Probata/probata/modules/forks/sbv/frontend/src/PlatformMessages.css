@@ -42,15 +42,51 @@
   background: var(--fill--primary--selected);
   box-shadow: inset 2px 0 var(--fill--brand--solid);
 }
-.platform-messages__reader { min-width: 0; min-height: 0; }
+.platform-messages__reader {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 53rem;
+  justify-self: center;
+}
+.platform-messages__table-select,
+.platform-messages__reader .platform-messages__back { display: none; }
 
 @media (max-width: 760px) {
   .platform-messages {
-    height: auto;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(36rem, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .platform-messages__header { flex-wrap: wrap; padding: .6rem .8rem; }
+  .platform-messages__table-select {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .5rem .8rem;
+    border-bottom: 1px solid var(--bs-border-color);
+  }
+  .platform-messages__table-select span { flex: none; font-size: .875rem; }
+  .platform-messages__table-select select {
+    flex: 1;
+    min-width: 0;
+    padding: .4rem;
+    color: inherit;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: .25rem;
   }
   .platform-messages__datasets,
-  .platform-messages__conversations { border-right: 0; max-height: 15rem; }
-  .platform-messages__reader { height: 70dvh; }
+  .platform-messages__reader[data-show-thread="false"],
+  .platform-messages__conversations[data-show-thread="true"] { display: none; }
+  .platform-messages__conversations { border-right: 0; }
+  .platform-messages__reader[data-show-thread="true"] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .platform-messages__reader .platform-messages__back {
+    display: inline-flex;
+    justify-self: start;
+    margin: .5rem .8rem;
+  }
 }

@@ -1,20 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
-import { readPlatformActivity } from "@/lib/platform-workbench-api";
+import { PLATFORM_ACTIVITY_KEY, readPlatformActivity } from "@/lib/platform-workbench-api";
+import { packageHref } from "@/app/package/package-links";
+import { AppLink } from "@/lib/router-compat";
 import { typeLabel } from "@/lib/labels";
 import { displayDate } from "@/surfaces/redesign/preview-format";
 import { Details, Failure, PreviewPage, pane, secondary } from "@/surfaces/redesign/preview-ui";
 
 export function PlatformActivityDetail({ operationId }: { operationId: string }) {
   const { data, error, isLoading } = useQuery({
-    queryKey: ["platform-activity", operationId],
+    queryKey: [...PLATFORM_ACTIVITY_KEY, "detail", operationId],
     queryFn: ({ signal }) => readPlatformActivity(operationId, signal),
     refetchInterval: (query) => (query.state.data?.status === "running" ? 3000 : false),
   });
+  const receipt = data?.result as { package_id?: string; cell_id?: string } | undefined;
   return (
-    <PreviewPage title="Platform activity" example={false} connected>
+    <PreviewPage title={data ? typeLabel(data.workflow_type) : "Activity details"} example={false} connected>
       <a className="w-fit text-sm text-pw-accent underline" href="/activity">
         All activity
       </a>
+      {receipt?.package_id && receipt.cell_id && (
+        <AppLink
+          className="pw-button"
+          href={packageHref(receipt.package_id, { container: receipt.cell_id, step: "preview" })}
+        >
+          Open placed Package
+        </AppLink>
+      )}
       {isLoading && (
         <p role="status" className={secondary}>
           Loading operation…
@@ -28,8 +39,6 @@ export function PlatformActivityDetail({ operationId }: { operationId: string })
       )}
       {data && (
         <section aria-label="Operation status" className={`${pane} p-4`}>
-          <h2 className="break-words font-semibold">{typeLabel(data.workflow_type)}</h2>
-          <p className={`mt-1 break-all font-mono ${secondary}`}>{data.workflow_id}</p>
           <p role="status" className="mt-2 text-sm">
             {typeLabel(data.status) || "Status unavailable"}
           </p>

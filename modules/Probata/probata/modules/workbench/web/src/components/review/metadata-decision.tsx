@@ -922,13 +922,11 @@ export function MetadataDecision({
                 !applied &&
                 (() => {
                   const range = proposal.fields.map(smsMessageRange).find(Boolean);
-                  const summaryFields = messaging
-                    ? proposal.fields.filter((field) => field.field === "file_created_at" && canApprove(field))
-                    : proposal.fields.filter(canApprove);
+                  const summaryFields = messaging ? [] : proposal.fields.filter(canApprove);
                   return (
                     <>
                       {messaging && (
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid max-w-xl gap-3 sm:grid-cols-2">
                           {identityFields.map(({ name, label }) => {
                             const key = correctionKey(name);
                             const identity = identityValue(draft, name, cellLabel, holder);
@@ -991,9 +989,7 @@ export function MetadataDecision({
                         >
                           {summaryFields.map((field) => (
                             <div key={field.field}>
-                              <dt className="font-medium">
-                                {proposal.sms ? "Backup created" : fieldLabel(field.field)}
-                              </dt>
+                              <dt className="font-medium">{fieldLabel(field.field)}</dt>
                               <dd className="break-words">{displayMetadataValue(field.value)}</dd>
                             </div>
                           ))}

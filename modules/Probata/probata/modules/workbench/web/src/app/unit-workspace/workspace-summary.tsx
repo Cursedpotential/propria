@@ -82,13 +82,15 @@ export function SummaryState({
   title,
   children,
   error = false,
+  unavailable = false,
 }: {
   title: string;
   children: ReactNode;
   error?: boolean;
+  unavailable?: boolean;
 }) {
   return (
-    <div className="pw-summary">
+    <div className="pw-summary" data-summary-state={unavailable ? "unavailable" : undefined}>
       <p className={`pw-status${error ? " pw-status--error" : ""}`}>{title}</p>
       <p className="pw-summary-description" role={error ? "alert" : undefined}>
         {children}
@@ -928,7 +930,11 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   /* Every other card says plainly that it is not wired, unless an older catalog source is pinned and the card can read it. */
   const reason = NOT_WIRED[section];
   if (reason && (!legacySource || !READS_PINNED_SOURCE.has(section)))
-    return <SummaryState title="Not wired yet">{reason}</SummaryState>;
+    return (
+      <SummaryState title="Unavailable" unavailable>
+        {reason}
+      </SummaryState>
+    );
   switch (section) {
     case "package":
       return <SourcesSummary {...props} />;

@@ -6,7 +6,7 @@
  * Output: one row per waiting package and review step, oldest first; nothing at all when nothing waits.
  * Effects: GET reads only, refreshed on focus and every 15 s; no run is started or released here.
  * Claude Code · Opus 5.5 · 2026-11-22.
- * Proposals waiting for Matt (pending or failed, as the Proposals page counts them) join the same list, by age, each
+ * Proposals pending a decision join the same list, by age, each
  * opening its own review (Matt 2026-11-23 06:41 EST: "Yes, add proposals"). Claude Code · Opus 5.5 · 2026-11-23.
  */
 import { useEffect, useState } from "react";
@@ -114,12 +114,13 @@ function useWaitingItems() {
   return {
     pending,
     resolving,
+    cellNames: new Map(containers.map((cell) => [cell.container_id, cell.label])),
     items: [...items.values()].sort((a, b) => Date.parse(a.since) - Date.parse(b.since)),
     failedRuns: pending.data?.runs.filter((run) => !!run.error).length ?? 0,
   };
 }
 
-/** Proposals still waiting on Matt: pending, or failed and needing another look (the Proposals page's own count). */
+/** Keep failed proposals in proposal history. Only pending ones need a decision here. */
 function useWaitingProposals() {
   const proposals = useQuery({
     queryKey: [...PROPOSALS_KEY, "all"],
@@ -129,9 +130,7 @@ function useWaitingProposals() {
     refetchOnWindowFocus: "always",
     refetchInterval: 15_000,
   });
-  const waiting = (proposals.data ?? []).filter(
-    (proposal) => proposal.state === "pending" || proposal.state === "failed"
-  );
+  const waiting = (proposals.data ?? []).filter((proposal) => proposal.state === "pending");
   return { proposals, waiting };
 }
 
@@ -142,14 +141,14 @@ type Row = { key: string; since: string } & (
 /** Render the strip under the overview heading. An honest error or truncation note shows even when no item does. */
 const OPEN_KEY = "pw-waiting-open";
 export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
-  const storageKey = compact ? `${OPEN_KEY}-sources` : OPEN_KEY;
+  const storageKey = compact ? `${OPEN_KEY}-sources` : `${OPEN_KEY}-decisions`;
   /* Pinned at the top of every screen; collapsible to one line, remembered per browser (Matt 2026-11-23 08:45 EST). */
   const [open, setOpen] = useState(() => {
     try {
       const saved = window.localStorage.getItem(storageKey);
-      return saved === null ? !compact : saved === "true";
+      return saved === "true";
     } catch {
-      return !compact;
+      return false;
     }
   });
   useEffect(() => {
@@ -159,7 +158,7 @@ export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
       /* still works without storage */
     }
   }, [open, storageKey]);
-  const { pending, resolving, items, failedRuns } = useWaitingItems();
+  const { pending, resolving, items, failedRuns, cellNames } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
   const pathOf = useContainerPaths(items.map((item) => item.containerId ?? ""));
   const rows: Row[] = [
@@ -206,14 +205,12 @@ export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
           {rows.map((row) => {
             if (row.kind === "proposal") {
               const { proposal } = row;
+              const summary = proposalSummary(proposal, (id) => cellNames.get(id));
               return (
                 <li key={row.key}>
-                  <span className="pw-waiting-step">
-                    {proposal.state === "failed" ? "Proposal failed" : "Proposal"}
-                  </span>
-                  <span className="pw-waiting-what" title={proposalSummary(proposal)}>
-                    <strong>{KIND_LABELS[proposal.kind] ?? proposal.kind}</strong>
-                    <span>{proposalSummary(proposal)}</span>
+                  <span className="pw-waiting-what">
+                    <strong>{summary}</strong>
+                    <span className="pw-waiting-step">{KIND_LABELS[proposal.kind] ?? proposal.kind}</span>
                   </span>
                   <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>
                     Waiting for you since {readableTime(proposal.proposed_at)}
@@ -245,10 +242,11 @@ export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
               item.files.length === 1 ? pathOf(item.packageId, item.files[0]) : `${item.files.length} files`;
             return (
               <li key={item.key}>
-                <span className="pw-waiting-step">{step.label}</span>
                 <span className="pw-waiting-what" title={"Originally at:\n" + item.files.join("\n")}>
-                  <strong>{item.containerName ?? (resolving ? "Reading cell…" : "Cell not found")}</strong>
-                  <span>{files}</span>
+                  <strong>{item.packageName === item.packageId ? files : item.packageName}</strong>
+                  <span>
+                    {item.containerName ?? (resolving ? "Reading Cell…" : "Cell unavailable")} · {step.label}
+                  </span>
                 </span>
                 <time className="pw-waiting-time" dateTime={item.since} title={item.since}>
                   Waiting for you since {readableTime(item.since)}

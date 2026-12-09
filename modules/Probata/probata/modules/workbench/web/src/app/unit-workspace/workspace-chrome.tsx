@@ -37,6 +37,7 @@ export type RailPlace = WorkspaceSection | "overview" | "search" | "proposals";
 export function workspaceLink(place: RailPlace, container?: string): string {
   const params = new URLSearchParams();
   if (container) params.set("container", container);
+  if (place === "workflow") return `/activity${params.size ? `?${params}` : ""}`;
   if (place === "search" || place === "proposals") return `/${place}${params.size ? `?${params}` : ""}`;
   if (place !== "overview") params.set("view", workspaceView(place));
   return `/workspace${params.size ? `?${params}` : ""}`;
@@ -149,7 +150,7 @@ export function WorkspaceRail({
         <span>{label}</span>
       </>
     );
-    return onSelect && place !== "search" && place !== "proposals" ? (
+    return onSelect && place !== "search" && place !== "proposals" && place !== "workflow" ? (
       <button type="button" key={place} {...shared} onClick={() => onSelect(place)}>
         {body}
       </button>

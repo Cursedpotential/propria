@@ -91,7 +91,16 @@ function ConversationList({ conversations, selectedConversation, onSelectConvers
         return (
           <div
             key={`${conv.type}-${conv.address}-${index}`}
-            onClick={() => onSelectConversation(conv)}
+            role={onToggleChecked ? undefined : 'button'}
+            tabIndex={onToggleChecked ? undefined : 0}
+            aria-pressed={onToggleChecked ? undefined : Boolean(isSelected)}
+            onClick={event => onSelectConversation(conv, event)}
+            onKeyDown={onToggleChecked ? undefined : event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onSelectConversation(conv, event)
+              }
+            }}
             className={`list-group-item list-group-item-action ${
               isSelected ? 'active' : ''
             }`}

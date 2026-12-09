@@ -6,7 +6,7 @@ import { shortId } from "@/lib/intake-selection";
 import { S, manifestText, noRouteText } from "./intake-strings";
 
 /** Copy a value to the clipboard and say so. A failure is shown, not swallowed. */
-function CopyValue({ value, label }: { value: string; label: string }) {
+export function CopyValue({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = () => {
     if (!navigator.clipboard) {
@@ -24,6 +24,7 @@ function CopyValue({ value, label }: { value: string; label: string }) {
       type="button"
       className="intake-copy"
       onClick={copy}
+      aria-label={`Copy ${label}`}
       title={state === "failed" ? "Copy failed: clipboard unavailable" : `Copy ${label}`}
     >
       <Icon name="interface/copy" size={16} />

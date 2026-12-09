@@ -31,6 +31,7 @@ export const platformWorkbenchApi = {
   cellPackageApply: operation("planned", "POST", "/v1/cells/{cell_id}/packages"),
   cellIndex: operation("planned", "GET", "/v1/cells/{cell_id}/index"),
   package: operation("planned", "GET", "/v1/packages/{package_id}"),
+  activities: operation("published", "GET", "/v1/activity"),
   activity: operation("published", "GET", "/v1/activity/{workflow_id}"),
   extractionStart: operation("planned", "POST", "/v1/extraction/runs"),
   extractionRun: operation("planned", "GET", "/v1/extraction/runs/{id}"),
@@ -52,6 +53,21 @@ export type PlatformActivity = {
   error?: string | null;
   result?: unknown;
 };
+
+export type ActivityFilter = "running" | "failed" | "open_or_failed";
+export const PLATFORM_ACTIVITY_KEY = ["platform-activity"] as const;
+
+export function listPlatformActivity(status: ActivityFilter, signal: AbortSignal) {
+  const query = new URLSearchParams({ status });
+  return apiFetch<{ items: PlatformActivity[]; truncated: boolean }>(
+    `${platformWorkbenchApi.activities.path}?${query}`,
+    { signal }
+  );
+}
+
+export function platformActivityHref(operationId: string) {
+  return `/activity?${new URLSearchParams({ operation: operationId })}`;
+}
 
 export function readPlatformActivity(operationId: string, signal: AbortSignal) {
   const path = platformWorkbenchApi.activity.path.replace("{workflow_id}", segment(operationId));

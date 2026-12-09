@@ -89,7 +89,6 @@ const mobileTree = mobileRoute.addChildren([
 
 const desktopTree = desktopRoute.addChildren([
   legacyRoute("/"),
-  applicationRoute("activity", () => import("@/app/activity/page")),
   applicationRoute("read", () => import("@/app/read/page")),
   // The Case page over registry, the one identity store (Claude Code · Opus 5.5 · 2026-10-01).
   applicationRoute("case", () => import("@/app/case/page")),
@@ -144,6 +143,11 @@ const proposalRoute = createRoute({
   path: "proposals/$proposalId",
   component: proposalsPage,
 });
+const activityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "activity",
+  component: lazyRouteComponent(() => import("@/app/activity/page")),
+});
 const processingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "processing",
@@ -169,6 +173,7 @@ const routeTree = rootRoute.addChildren([
   proposalsRoute,
   proposalRoute,
   processingRoute,
+  activityRoute,
   searchRoute,
   packageRoute,
 ]);

@@ -1,71 +1,137 @@
-import { Activity, FileClock } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
-import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-
+import { readableTime } from "@/components/review/review-time";
+import { typeLabel } from "@/lib/labels";
+import {
+  listPlatformActivity,
+  platformActivityHref,
+  PLATFORM_ACTIVITY_KEY,
+  type ActivityFilter,
+} from "@/lib/platform-workbench-api";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { ActivityOperationsLedger } from "./activity-operations-ledger";
 import { BatchActivityPanel } from "./batch-activity-panel";
 import { KnowledgeReviewInbox } from "./knowledge-review-inbox";
 import { PlatformActivityDetail } from "./platform-activity-detail";
 
-// Byline: Codex · GPT-6 · 2026-10-06
-/** Present durable single-source operations and folder batches on one Activity page.
- * Inputs: fixed-case mode and Activity URL parameters from router hooks.
- * Output: Activity header, optional durable batch view, and operation ledger.
- * Side effects: reads query parameters and updates the URL when a batch panel closes.
- * Use this as the page composition; the ledger and batch panel own their respective records.
- */
+const filters = [
+  { id: "open_or_failed", label: "Open and failed" },
+  { id: "running", label: "Open" },
+  { id: "failed", label: "Failed" },
+] as const;
+
 export function ActivityPage() {
-  const mode = "LIVE";
   const searchParams = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const batchId = searchParams.get("batch") ?? "";
+  const batchId = searchParams.get("batch");
   const operationId = searchParams.get("operation");
-
-  function closeBatch() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("batch");
-    const query = next.toString();
-    void navigate.replace(`/activity${query ? `?${query}` : ""}`);
-  }
+  const legacy = searchParams.get("view") === "imports" || !!batchId;
+  const status = filters.find((filter) => filter.id === searchParams.get("status"))?.id ?? "open_or_failed";
 
   if (operationId) return <PlatformActivityDetail operationId={operationId} />;
+  return (
+    <section className="max-w-5xl space-y-4" aria-labelledby="activity-title">
+      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <h1 id="activity-title" className="text-2xl font-semibold">
+          Activity
+        </h1>
+        {legacy ? (
+          <AppLink className="pw-button" href="/activity">
+            Workflow activity
+          </AppLink>
+        ) : (
+          <AppLink className="pw-button" href="/activity?view=imports">
+            Import history
+          </AppLink>
+        )}
+      </header>
+      {legacy ? (
+        <>
+          {batchId && (
+            <BatchActivityPanel
+              batchId={batchId}
+              mode="LIVE"
+              onClose={() => void navigate.replace("/activity?view=imports")}
+            />
+          )}
+          <ActivityOperationsLedger />
+          <KnowledgeReviewInbox />
+        </>
+      ) : (
+        <WorkflowActivity status={status} />
+      )}
+    </section>
+  );
+}
+
+function WorkflowActivity({ status }: { status: ActivityFilter }) {
+  const activity = useQuery({
+    queryKey: [...PLATFORM_ACTIVITY_KEY, "list", status],
+    queryFn: ({ signal }) => listPlatformActivity(status, signal),
+    refetchInterval: 15_000,
+    retry: false,
+  });
 
   return (
-    <main className="space-y-6 pb-10">
-      <header className="border-b px-5 pb-5 pt-6 lg:px-8">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center border bg-pw-accent-fill/10 text-pw-accent">
-            <Activity className="size-4" aria-hidden="true" />
-          </span>
-          <div className="max-w-2xl">
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Activity</h1>
-            <p className="mt-1 text-sm leading-6 text-pw-text-muted">
-              Follow each source import from its first request to the latest recorded result. Open an import to review
-              its status, make a decision, or start a safe new attempt.
-            </p>
-          </div>
-        </div>
-      </header>
-
-      {batchId ? (
-        <BatchActivityPanel batchId={batchId} mode={mode} onClose={closeBatch} />
-      ) : (
-        <div className="mx-5 flex items-start gap-2 border-l-2 border-pw-accent/40 bg-pw-surface-tile/30 px-3 py-2 text-xs text-pw-text-muted lg:mx-8">
-          <FileClock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <p>
-            Folder imports appear here by their saved batch reference. Their item states come from the durable batch
-            record.
-          </p>
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Workflow status" className="flex flex-wrap gap-2">
+          {filters.map((filter) => (
+            <AppLink
+              key={filter.id}
+              className={`pw-button${status === filter.id ? " pw-primary" : ""}`}
+              aria-current={status === filter.id ? "page" : undefined}
+              href={`/activity?status=${filter.id}`}
+            >
+              {filter.label}
+            </AppLink>
+          ))}
+        </nav>
+        <button
+          type="button"
+          className="pw-button"
+          disabled={activity.isFetching}
+          onClick={() => void activity.refetch()}
+        >
+          {activity.isFetching ? "Checking…" : "Refresh"}
+        </button>
+      </div>
+      {activity.isPending && <p role="status">Reading workflows…</p>}
+      {activity.isError && (
+        <div role="alert" className="space-y-2">
+          <p>Couldn’t refresh workflow activity.{activity.data ? " Showing the last result." : ""}</p>
+          <details>
+            <summary>Connection details</summary>
+            <p className="break-words">{activity.error.message}</p>
+          </details>
         </div>
       )}
-
-      <div className="px-5 lg:px-8">
-        <KnowledgeReviewInbox />
-      </div>
-
-      <div className="px-5 lg:px-8">
-        <ActivityOperationsLedger />
-      </div>
-    </main>
+      {activity.data?.items.length === 0 && <p role="status">No workflows match this filter.</p>}
+      {!!activity.data?.items.length && (
+        <ul className="divide-y divide-pw-border-subtle rounded-lg border border-pw-border-subtle">
+          {activity.data.items.map((run) => (
+            <li key={run.run_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="min-w-0">
+                <strong>{typeLabel(run.workflow_type)}</strong>
+                <p className="text-sm text-pw-text-muted">
+                  {typeLabel(run.status) || "Status unavailable"}
+                  {run.closed_at
+                    ? ` · Ended ${readableTime(run.closed_at)}`
+                    : run.started_at
+                      ? ` · Started ${readableTime(run.started_at)}`
+                      : ""}
+                </p>
+              </div>
+              <AppLink className="pw-button" href={platformActivityHref(run.workflow_id)}>
+                View run
+              </AppLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      {activity.data?.truncated && (
+        <p role="status">Showing the latest workflows. Choose a status to narrow the list.</p>
+      )}
+    </>
   );
 }

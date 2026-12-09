@@ -498,6 +498,25 @@
 .src-concept__placement {
   grid-area: placement;
 }
+.src-placement-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--pw-color-text-secondary);
+}
+#src-create-title {
+  scroll-margin-top: calc(var(--pw-layout-topbar) + 5rem);
+}
+.src-receipt-path {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.src-receipt-path > code {
+  overflow-wrap: anywhere;
+}
 .src-concept__browser,
 .src-concept__preview-body {
   display: grid;

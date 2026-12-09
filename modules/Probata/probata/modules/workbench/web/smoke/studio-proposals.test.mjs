@@ -88,17 +88,17 @@ test("pending first (newest first), then failed, approved, rejected; input untou
     ["prop_e", created.proposal_id, "prop_c", "prop_b", "prop_d"],
   );
   assert.equal(input[0], rejected);
-  assert.equal(p.waitingCount(input), 3);
+  assert.equal(p.waitingCount(input), 2, "a failed attempt stays in history without counting as a pending decision");
 });
 
 test("each kind reads in plain words from its own request", () => {
   assert.match(
     p.proposalSummary(created),
-    /Create a new, empty container named “chatgpt”\. No files are adopted or moved\./,
+    /Create a new, empty cell named “chatgpt”\. No files are adopted or moved\./,
   );
   assert.match(
     p.proposalSummary(adopt),
-    /Adopt 2 packages into container ctr_1, with 1 file decision\./,
+    /Place 2 Packages in Cell ctr_1, with 1 file decision\./,
   );
   assert.match(
     p.proposalSummary({
@@ -109,7 +109,7 @@ test("each kind reads in plain words from its own request", () => {
         edits: [{ operation: "remove_package", package_id: "pkg_9" }],
       },
     }),
-    /container ctr_2 holds: 1 layout edit/,
+    /Cell ctr_2 holds: 1 layout edit/,
   );
   assert.match(
     p.proposalSummary({
@@ -122,7 +122,7 @@ test("each kind reads in plain words from its own request", () => {
         reason: "wrong case",
       },
     }),
-    /Move package pkg_3 from container ctr_a to container ctr_b \(“wrong case”\)/,
+    /Move Package pkg_3 from Cell ctr_a to Cell ctr_b \(“wrong case”\)/,
   );
   assert.equal(
     p.editText({
@@ -298,8 +298,8 @@ test("every proposal reads as blocks; a block proposal sends only the names Matt
     ] },
   };
   blocks.blocks = blocks.request.blocks;
-  assert.match(p.proposalSummary(blocks), /Adopt 2 packages into a new container “SMS-K_KINZEL”/);
-  assert.equal(p.KIND_LABELS.blocks, "Container and packages");
+  assert.match(p.proposalSummary(blocks), /Place 2 Packages in a new Cell “SMS-K_KINZEL”/);
+  assert.equal(p.KIND_LABELS.blocks, "Cell and packages");
   assert.equal(p.approvalBody(blocks, p.NO_EDITS), undefined);
   const body = p.approvalBody(blocks, {
     container: "SMS-K_KINZEL",
