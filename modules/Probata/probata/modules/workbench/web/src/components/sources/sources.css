@@ -246,6 +246,7 @@
   min-width: 0;
 }
 .src-table-wrap {
+  position: relative;
   max-height: 420px;
   overflow: auto;
 }

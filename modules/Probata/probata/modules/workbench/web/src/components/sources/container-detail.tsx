@@ -201,7 +201,7 @@ export function ContainerDetail({
       )}
       {head && <ProcessingQueueControls controls={processingQueue} />}
       {head && (
-        <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Adopted packages">
+        <div className="relative min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Adopted packages">
           <table className="studio-browser__files src-table">
             <thead>
               <tr>
