@@ -99,5 +99,5 @@ with UnixHTTP(sys.argv[1], Responses) as server:
     os.chmod(sys.argv[1], 0o600)
     server.key = key
     server.model = model
-    server.upstream = ("100.72.169.40", 4110) if upstream == "gateway" else ("127.0.0.1", 4446)
+    server.upstream = ("litellm", 4000) if upstream == "gateway" else ("127.0.0.1", 4446)
     server.serve_forever()

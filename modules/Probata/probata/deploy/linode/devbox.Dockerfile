@@ -29,6 +29,14 @@ RUN if id ubuntu >/dev/null 2>&1; then userdel ubuntu; fi \
     && useradd --create-home --shell /bin/bash --uid 1000 kasm-user \
     && install -d -o 1000 -g 1000 /home/kasm-user/work
 
+# The existing remote worker creates an isolated loopback network and scoped
+# mount namespace. Its inner PATH deliberately contains only /usr/bin:/bin.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iproute2 socat \
+    && if [ ! -e /usr/bin/node ]; then ln -s /usr/local/bin/node /usr/bin/node; fi \
+    && if [ ! -e /usr/bin/codex ]; then ln -s /usr/local/bin/codex /usr/bin/codex; fi \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV HOME=/home/kasm-user
 USER 1000:1000
 WORKDIR /home/kasm-user/work
