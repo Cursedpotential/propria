@@ -32,8 +32,8 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/matters/[^/]+/evidence-items/[^/]+/reviews$",
 ))
 
-CELL_WRITE_PATHS = (
-    ("POST", re.compile(r"^/v1/cells(?:/[^/]+/(?:packages|home))?$")),
+CELL_IDENTITY_PATHS = (
+    ("POST", re.compile(r"^/v1/cells(?:/[^/]+/(?:packages(?:/placement-preview)?|home))?$")),
     ("PATCH", re.compile(r"^/v1/(?:cells|packages)/[^/]+$")),
     ("DELETE", re.compile(r"^/v1/cells/[^/]+$")),
 )
@@ -42,7 +42,7 @@ CELL_WRITE_PATHS = (
 def needs_identity(path: str, method: str = "GET") -> bool:
     """Whether a /v1 path must pass the identity middleware (decision routes)."""
     return any(p.match(path) for p in IDENTITY_PATHS) or any(
-        method == verb and pattern.match(path) for verb, pattern in CELL_WRITE_PATHS)
+        method == verb and pattern.match(path) for verb, pattern in CELL_IDENTITY_PATHS)
 
 
 @dataclass(frozen=True)

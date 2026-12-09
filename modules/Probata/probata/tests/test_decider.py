@@ -30,6 +30,7 @@ def test_decision_paths_need_identity_and_reads_do_not():
     assert not decider.needs_identity("/v1/sms/runs")
     assert not decider.needs_identity("/v1/reviews/decisions/d1")
     assert not decider.needs_identity("/v1/activity")
+    assert decider.needs_identity("/v1/cells/ctr_demo/packages/placement-preview", "POST")
 
 
 def test_owner_agent_and_stranger(monkeypatch):
