@@ -109,11 +109,13 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         key = b2_key(source)
         if not key or location.fragment or location.query:
             raise HTTPException(409, "Selected source occurrence has no exact saved B2 key")
+        source_id = _stored_source_id(row)
         saved.append({
             "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
-            "source_id": _stored_source_id(row), "version_id": source["source_version_id"],
+            "version_id": source["source_version_id"],
             "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
             "size": source["size"],
+            **({"source_id": source_id} if source_id else {}),
         })
     ids = [member["observation_id"] for member in saved]
     if len(ids) != len(set(ids)):
@@ -182,7 +184,7 @@ def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict
                 pin["size"],
             ):
                 raise HTTPException(409, "Saved source changed before adoption. Review the current source")
-            source["source_id"] = pin["source_id"]
+            source["source_id"] = pin.get("source_id")
             # A manual preparation saved the paths under its exact selected boundary.
             # Keep that boundary when only one file, or one deep branch, survived the listing.
             metadata = (row.get("payload") or {}).get("metadata") or {}
@@ -324,7 +326,7 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     placed = publication["members"]
     if any(m["package_id"] != package_id for m in placed):
         raise HTTPException(502, "Published placement does not describe this Apply's package")
-    source_ids = {(m["occurrence_id"], m["version_id"]): m["source_id"] for m in marker["context"]["members"]}
+    source_ids = {(m["occurrence_id"], m["version_id"]): m.get("source_id") for m in marker["context"]["members"]}
     return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
 
 
