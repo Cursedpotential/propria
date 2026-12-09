@@ -26,7 +26,7 @@ The combined Platform API rollout `quj3rwjewczvc5js5e5k6kvw` finished at `47be6e
 
 ## Open work
 
-Create Cell calls the typed `/v1/cells` operation. The verification did not create a production Cell or submit placement. Manual picks currently use Studio Review placement. Direct Apply needs saved Studio occurrence and version IDs from the picker, followed by live verification of new Cell selection and the Package and `.PACK/` receipt.
+The earlier verification stopped before writing to a Cell. The continuation added and verified the complete [Workbench Package placement workflow](HANDOFF-2026-12-08-workbench-package-placement.md).
 
 ## Reviewed Sources correction
 

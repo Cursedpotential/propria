@@ -58,7 +58,7 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 | GET | `/v1/sources/roots` | R | P | → `{items:[{root_id, provider, label}]}` |
 | GET | `/v1/sources/tree` | R | P | `?root_id=&path=&cursor=` → `{items:[SourceEntry], next_cursor}`. Children are loaded one folder at a time. |
 | GET | `/v1/sources/search` | R | P | `?q=&type=&location=&cursor=` → `{items:[SourceEntry], next_cursor, index_generation, stale}` |
-| GET | `/v1/sources/occurrences/{occurrence_id}` | R | P | → `SourceEntry` plus `versions[]` and `copies[]` |
+| GET | `/v1/sources/occurrences/{occurrence_id}` | R | L | → `SourceEntry` plus `versions[]` and `copies[]` |
 | GET | `/v1/sources/occurrences/{occurrence_id}/content` | R | P | `?version_id=` plus a `Range` header → the bytes, for inline preview |
 | GET | `/v1/sources/bad-names` | R | P | `?q=&cursor=` → `{items:[{name_id, file_name, location}]}`. This is the separate name list and is never searchable as content. |
 | GET | `/v1/sources/bad-names/{name_id}/intact` | R | P | → `SourceEntry` (the intact twin), or 404 |
@@ -82,12 +82,12 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
-| GET | `/v1/cells` | R | P | → `{items:[Cell]}` |
-| GET | `/v1/cells/{cell_id}` | R | P | → `Cell` with `packages[]` and `index_revision` |
-| POST | `/v1/cells` | D | P | `{name, description?, request_key}` → 201 `{cell_id, name, description, home_folder, b2_prefix, bucket, approved_by, created_at}` |
-| POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, description?, package_format?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
-| GET | `/v1/cells/{cell_id}/index` | R | P | → `{cell_id, index_revision, packages:[{package_id, members:[{...MemberPin, relative_path}]}]}` (the committed index) |
-| GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}`. The receipt comes from Studio's committed placement for the current members and the live Cell bucket files. A membership recorded through Studio's exact-path selection can lack a catalog `source_id`. |
+| GET | `/v1/cells` | R | L | → `{items:[Cell]}` |
+| GET | `/v1/cells/{cell_id}` | R | L | → `Cell` with `packages[]` and `index_revision` |
+| POST | `/v1/cells` | D | L | `{name, description?, request_key}` → 201 `{cell_id, name, description, home_folder, b2_prefix, bucket, approved_by, created_at}` |
+| POST | `/v1/cells/{cell_id}/packages` | D+A | L | `{name, description?, package_format?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
+| GET | `/v1/cells/{cell_id}/index` | R | L | → `{cell_id, index_revision, packages:[{package_id, members:[{...MemberPin, relative_path}]}]}` (the committed index) |
+| GET | `/v1/packages/{package_id}` | R | L | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}`. The receipt comes from Studio's committed placement for the current members and the live Cell bucket files. A membership recorded through Studio's exact-path selection can lack a catalog `source_id`. |
 | PATCH | `/v1/cells/{cell_id}` | D | P | `{description}` → `Cell`. Sets or changes the Cell description; `null` clears it. |
 | PATCH | `/v1/packages/{package_id}` | D | P | `{description}` → `Package`. Sets or changes the Package description; `null` clears it. |
 | DELETE | `/v1/cells/{cell_id}` | D | P | Removes the Cell records, keeps referenced objects and hides leftover B2 files with delete markers. Returns the Cell ID and the kept and hidden files. |
@@ -155,7 +155,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
 | GET | `/v1/activity` | R | L | `?status=running\|failed\|open_or_failed&workflow_type=&limit=` → `{items:[Operation], truncated}` |
-| GET | `/v1/activity/{operation_id}` | R | L | → `Operation` plus `pending_activities[]`. Live today without `result`; `result` is planned. |
+| GET | `/v1/activity/{operation_id}` | R | L | → `Operation` plus `pending_activities[]`. A completed Package Apply includes the verified placement receipt in `result`. |
 | POST | `/v1/activity/{operation_id}/cancel` | D | P | `{reason}` → `Operation` |
 | POST | `/v1/extraction/runs` | A | P | `{sms_run_id, thread_key}` or `{package_id}` → 202 `{extraction_run_id, operation_id}` |
 | GET | `/v1/extraction/runs/{extraction_run_id}` | R | P | → `{extraction_run_id, status, stages:[{name, status, counts, cost_usd, seconds, error?}], error?}` |

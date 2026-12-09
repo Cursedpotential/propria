@@ -148,7 +148,7 @@ paths:
       tags:
       - sources
       summary: One occurrence with versions and copies
-      x-status: planned
+      x-status: live
       x-kind: read
       parameters:
       - name: occurrence_id
@@ -351,7 +351,7 @@ paths:
       tags:
       - cells
       summary: Cells
-      x-status: planned
+      x-status: live
       x-kind: read
       x-replaces: /v1/studio/containers
       parameters:
@@ -380,7 +380,7 @@ paths:
       tags:
       - cells
       summary: Create Cell and its bucket (Matt's click); folder is the stored home_folder, never the id
-      x-status: planned
+      x-status: live
       x-kind: decision
       x-replaces: /api/studio/api/containers
       security:
@@ -415,7 +415,7 @@ paths:
       tags:
       - cells
       summary: One Cell with packages
-      x-status: planned
+      x-status: live
       x-kind: read
       parameters:
       - name: cell_id
@@ -512,7 +512,7 @@ paths:
       tags:
       - cells
       summary: Committed Cell index
-      x-status: planned
+      x-status: live
       x-kind: read
       parameters:
       - name: cell_id
@@ -537,7 +537,7 @@ paths:
       - cells
       summary: 'Apply: adopt then place in this Cell; placement failure keeps the adoption and retries idempotently on the same request_key; 409
         on version or membership-revision mismatch'
-      x-status: planned
+      x-status: live
       x-kind: decision+action
       x-replaces: /api/studio/api/proposals*, /api/proffer/placement*
       security:
@@ -579,7 +579,7 @@ paths:
       tags:
       - cells
       summary: Package with receipt and statuses
-      x-status: planned
+      x-status: live
       x-kind: read
       parameters:
       - name: package_id
