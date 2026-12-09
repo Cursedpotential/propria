@@ -24,7 +24,7 @@ import io
 import re
 import zipfile
 import yaml
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Literal, Mapping
 
@@ -400,6 +400,7 @@ def create_app(
     home_writer=None,
     volumes=None,
     package_decoder=None,
+    placed_preview_reader=None,
     source_resolver=None,
     format_registry=None,
     quality_lookup=None,
@@ -415,6 +416,7 @@ def create_app(
     ``decode_native_conversations`` wrapper; None answers 501 there). ``source_resolver`` (2026-11-16, task
     studioproc): the host's Unity file-index resolver (``pins`` module contract) that adoption and the location repair
     use to pin members to their real B2 key and version; None keeps members unpinned with the reason.
+    ``placed_preview_reader`` opens a relocated whole Package file at its verified provider version.
     ``format_registry`` (2026-11-21): the format registry file whose IDs are the package types Matt assigns
     (``package_types.PackageTypes``); None uses ``CS_FORMAT_REGISTRY_FILE``.
     Output: the FastAPI app. Side effects: none
@@ -1364,20 +1366,22 @@ def create_app(
         """Read more of an included ZIP directory without extracting it or expanding package scope."""
         return archive_page(_package_or_404(package_id), member, offset)
 
-    def unit_preview(unit: dict, path: str, entry: str, page: int):
+    def unit_preview(unit: dict, path: str, entry: str, page: int, *, placed_reader=None):
         """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
 
         Inputs: ``path`` (a package member), optional ``entry`` (a file inside that member ZIP) and
         ``page``. Refuses anything that is not a member of the package or that resolves outside the
-        authorized roots. Streams from the read-only mount; nothing is written to server disk.
+        authorized sources. Reads from the placement pin or the read-only mount.
         """
-        from .preview import preview_text
+        from .preview import PinnedPreviewUnavailable, preview_text
 
         refuse_bad_member(unit, path)
         try:
             return preview_text(
-                unit, path, entry, page, roots, superindex_prefixes()
+                unit, path, entry, page, roots, superindex_prefixes(), placed_reader=placed_reader
             )
+        except PinnedPreviewUnavailable as exc:
+            raise HTTPException(exc.status, detail=str(exc)) from exc
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
@@ -1386,9 +1390,17 @@ def create_app(
             raise HTTPException(413, detail=str(exc)) from exc
 
     @app.get("/api/packages/{package_id}/preview")
-    def package_preview(package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+    def package_preview(package_id: str, path: str, response: Response, entry: str = "",
+                        page: int = Query(1, ge=1, le=100000)):
         """Preview one text-like package member or archive entry; reads only."""
-        return unit_preview(_package_or_404(package_id), path, entry, page)
+        @contextmanager
+        def open_placed(package, member):
+            with placed_preview_reader(package, member) as source:
+                yield source
+            response.headers["X-Source-Version-Id"] = member["version_id"]
+
+        reader = open_placed if placed_preview_reader is not None else None
+        return unit_preview(_package_or_404(package_id), path, entry, page, placed_reader=reader)
 
     def unit_raw(unit: dict, path: str, entry: str):
         """Stream one package file or one ZIP entry for the preview pane (images, PDF, audio, video).

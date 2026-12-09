@@ -14,6 +14,7 @@ from __future__ import annotations
 import mimetypes
 import tarfile
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 from typing import Iterator, Literal, Mapping
 from urllib.request import url2pathname
@@ -30,6 +31,15 @@ MAX_RAW = 512 * 1024 ** 2      # a plain file streamed for preview (video, PDF, 
 
 class PreviewWindowUnavailable(ValueError):
     """A requested byte window is unsupported by this file's preview handler."""
+
+
+class PinnedPreviewUnavailable(RuntimeError):
+    """The saved placed object could not be verified or read."""
+
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+
 
 KINDS = {
     "text": {".txt", ".log", ".md", ".markdown", ".json", ".jsonl", ".ndjson", ".xml", ".yaml", ".yml",
@@ -265,7 +275,7 @@ def package_archive_page(unit: dict, member: str, offset: int, roots, prefixes) 
             "next_offset": offset + MAX_ZIP_LIST if cut else None}
 
 
-def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:
+def _checked_member(unit: dict, member: str, entry: str) -> dict:
     match = [m for m in _members(unit) if m.get("path") == member]
     if not match:
         raise PermissionError("Not a file of this package or container: " + member)
@@ -275,7 +285,12 @@ def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, 
         if kind_of(member) != "archive":
             raise PermissionError("Entries can only be read from an archive member")
     plain = [m for m in match if not (m.get("record_pointer") or "").startswith("zip:/")] or match
-    return plain[0], locate(plain[0].get("uri", ""), roots, prefixes)
+    return plain[0]
+
+
+def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:
+    match = _checked_member(unit, member, entry)
+    return match, locate(match.get("uri", ""), roots, prefixes)
 
 
 def _open(local: Path, member: str, entry: str):
@@ -283,7 +298,7 @@ def _open(local: Path, member: str, entry: str):
 
 
 def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes,
-                 *, view: Literal["head", "tail"] | None = None) -> dict:
+                 *, view: Literal["head", "tail"] | None = None, placed_reader=None) -> dict:
     """Return a preview of one file as JSON: a page of text, or a structured view for tables, email, SQLite, DOCX.
 
     Output always has ``{kind, name, size, page, pages, text}``; ``table`` (``{columns, rows, truncated}``),
@@ -291,17 +306,22 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
     DOCX comes back as paged paragraph text. Text pages are ``TEXT_PAGE`` bytes; a boundary may split a line.
     Optional ``view=head|tail`` overrides page for text/HTML: at most TEXT_PAGE bytes, with
     inclusive byte_start, exclusive byte_end, partial and UTF-8 decoding metadata. These
-    are current mounted bytes, not version-pinned reads. Archive entries support head/page
-    only; tail would require sequential decompression. Structured handlers keep their views.
+    use the exact placed B2 version when a host reader is supplied for a relocated whole file.
+    Archive entries support head/page only; tail would require sequential decompression.
+    Structured handlers keep their views.
     Raises PreviewWindowUnavailable for unsupported windows, ValueError for size limits.
     Read-only; no source writes or whole-file buffering for text windows.
     """
-    _m, local = _check(unit, member, entry, roots, prefixes)
-    record = record_entry(entry)
-    if record:
-        return _record_preview(local, member, entry, record, page)
+    match = _checked_member(unit, member, entry)
     name = entry or member
     kind = kind_of(name)
+    pinned = (placed_reader is not None and not entry and not match.get("record_pointer")
+              and (match.get("moved_from") or {}).get("plan_id")
+              and kind in ("text", "html", "table", "email", "document"))
+    local = None if pinned else locate(match.get("uri", ""), roots, prefixes)
+    record = record_entry(entry)
+    if record and local is not None:
+        return _record_preview(local, member, entry, record, page)
     if view is not None and view not in ("head", "tail"):
         raise PreviewWindowUnavailable("Text view must be head or tail")
     if view is not None and kind not in ("text", "html"):
@@ -310,15 +330,26 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
         raise PreviewWindowUnavailable("Tail is unavailable for archive entries: reading the end requires sequential "
                                        "decompression; use Head or page preview")
     page = max(1, page)
+    if pinned:
+        with placed_reader(unit, match) as (size, stream):
+            return _format_preview(name, kind, size, page, view, lambda: nullcontext(stream), archive_entry=False)
+
+    assert local is not None
     size = (entry_size(local, member, entry) if entry else local.stat().st_size)
-    out: dict = {"kind": kind, "name": name, "size": size, "page": 1, "pages": 1, "text": ""}
     if kind == "sqlite":
         if entry:
             raise ValueError("A SQLite database inside an archive needs extracting first; it is not previewed")
-        out["sqlite"] = sqlite_preview(local)
-        return out
+        return {"kind": kind, "name": name, "size": size, "page": 1, "pages": 1,
+                "text": "", "sqlite": sqlite_preview(local)}
+
+    return _format_preview(name, kind, size, page, view, lambda: _open(local, member, entry), archive_entry=bool(entry))
+
+
+def _format_preview(name, kind, size, page, view, open_stream, *, archive_entry: bool) -> dict:
+    """Format windows and structured previews over an already authorized source stream."""
+    out: dict = {"kind": kind, "name": name, "size": size, "page": 1, "pages": 1, "text": ""}
     if kind in ("table", "email", "document"):
-        with _open(local, member, entry) as stream:
+        with open_stream() as stream:
             data = read_capped(stream)
         if kind == "table":
             out["table"] = table_preview(data, name)
@@ -340,8 +371,8 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
         page = max(1, -(-size // TEXT_PAGE))
     elif size is not None:
         start = min(start, size)
-    with _open(local, member, entry) as stream:
-        if entry:
+    with open_stream() as stream:
+        if archive_entry:
             if start > MAX_ZIP_ENTRY:
                 raise ValueError("Page is past the preview limit for an archive entry")
             remaining = start
