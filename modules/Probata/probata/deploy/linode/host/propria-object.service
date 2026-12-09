@@ -6,8 +6,8 @@ RequiresMountsFor=/data
 
 [Service]
 Type=notify
-ExecStart=/usr/bin/rclone mount object:main /mnt/object --config /etc/rclone/object.conf --allow-other --umask 022 --cache-dir /data/.rclone-cache/object --vfs-cache-mode writes --vfs-cache-max-size 2G --vfs-cache-max-age 1h --vfs-cache-poll-interval 30s --dir-cache-time 5m --poll-interval 0
-ExecStop=/usr/bin/fusermount3 -u /mnt/object
+ExecStart=/usr/bin/rclone mount object:main /srv/openlist/linode/main --config /etc/rclone/object.conf --allow-other --umask 022 --cache-dir /data/.rclone-cache/object --vfs-cache-mode writes --vfs-cache-max-size 2G --vfs-cache-max-age 1h --vfs-cache-poll-interval 30s --dir-cache-time 5m --poll-interval 0
+ExecStop=/usr/bin/fusermount3 -u /srv/openlist/linode/main
 Restart=on-failure
 RestartSec=5s
 TimeoutStartSec=45s

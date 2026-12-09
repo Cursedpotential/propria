@@ -1,0 +1,43 @@
+{
+  "verified_at_utc": "2026-12-09T17:38:49.633801+00:00",
+  "cloud_mounts": [
+    {
+      "unit": "propria-b2.service",
+      "mount": "/srv/openlist/b2/salem-data",
+      "source": "b2:salem-data",
+      "alias": "/mnt/b2",
+      "alias_target": "/srv/openlist/b2/salem-data",
+      "active": true,
+      "enabled": true,
+      "propagation": "shared",
+      "full_read_bytes": 1875,
+      "sha256": "4a78234d1d52b9fd2e8db3316a0f3c486ceba878f1608e35bcd928a05b2ef8cb",
+      "provider_match_verified": true
+    },
+    {
+      "unit": "propria-gdrive.service",
+      "mount": "/srv/openlist/gdrive",
+      "source": "gdrive:",
+      "alias": "/mnt/gdrive",
+      "alias_target": "/srv/openlist/gdrive",
+      "active": true,
+      "enabled": true,
+      "propagation": "shared",
+      "mounted_root_entry_count": 61,
+      "listing_seconds": 1.23
+    },
+    {
+      "unit": "propria-object.service",
+      "mount": "/srv/openlist/linode/main",
+      "source": "object:main",
+      "alias": "/mnt/object",
+      "alias_target": "/srv/openlist/linode/main",
+      "active": true,
+      "enabled": true,
+      "propagation": "shared",
+      "backup_top_level_entries": 9
+    }
+  ],
+  "docker_restarted": false,
+  "docker_mount_ordering": "Requires=data.mount sysinit.target -.mount system.slice docker.socket\nWants=containerd.service propria-gdrive.service propria-object.service network-online.target propria-b2.service\nAfter=-.mount data.mount systemd-journald.socket network-online.target firewalld.service time-set.target propria-gdrive.service propria-object.service containerd.service nss-lookup.target propria-b2.service docker.socket basic.target sysinit.target system.slice"
+}
