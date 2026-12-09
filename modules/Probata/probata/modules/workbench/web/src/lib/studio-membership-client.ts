@@ -685,6 +685,16 @@ export interface StudioCreatedContainer {
  * Approve and reject require Matt's identity on the server (403 for anyone else, agents included); nothing here
  * approves on its own, and a failed approve leaves the proposal `failed` for another try.
  */
+export type PrepareApplySelection = { request_key: string } & (
+  { items: SelectedItem[] } | { candidate_id: string; proposal_revision: string }
+);
+
+export type PreparedApplySelection = {
+  name: string;
+  package_format?: string | null;
+  members: { path: string; size: number; occurrence_id: string; shown_version_id: string }[];
+};
+
 export const proposalApi = {
   /** One page of proposals, ordered by ID; optionally one state. */
   page: (options: { state?: StudioProposalState; after?: string; limit?: number } = {}, signal?: AbortSignal) => {
@@ -732,6 +742,8 @@ export const proposalApi = {
   /** What a package made from these items holds, dependents included. Read-only (names and sizes). */
   expandSelection: (items: SelectedItem[], signal?: AbortSignal) =>
     request<SelectionExpansion>("/selections/expand", { items }, signal),
+  prepareApply: (selection: PrepareApplySelection) =>
+    request<PreparedApplySelection>("/selections/prepare-apply", selection),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */

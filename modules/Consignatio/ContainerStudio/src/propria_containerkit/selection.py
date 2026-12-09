@@ -141,7 +141,8 @@ def _common_folder(paths: list[str]) -> str:
 
 
 def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool = False,
-           list_limit: int = LIST_LIMIT, hide: Callable[[str, list[str]], tuple[set[str], dict]] | None = None) -> dict:
+           list_limit: int | None = LIST_LIMIT,
+           hide: Callable[[str, list[str]], tuple[set[str], dict]] | None = None) -> dict:
     """What one package block made from ``items`` holds: the selected files and folders, and their dependents.
 
     Inputs: the authorized roots and ``items`` ``[{"root_id", "path"}]`` (a path inside a root, not the root itself).
@@ -160,7 +161,7 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
 
     if not isinstance(items, list) or not items:
         raise MembershipError("invalid_selection", "Select at least one file or folder", 422)
-    if len(items) > MAX_ITEMS:
+    if list_limit is not None and len(items) > MAX_ITEMS:
         raise MembershipError("invalid_selection", f"A package block takes at most {MAX_ITEMS} selected items", 422)
     located = []
     for item in items:
@@ -198,29 +199,35 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
         nonlocal count, total
         count += 1
         total += size
-        if len(files) < list_limit:
+        if list_limit is None or len(files) < list_limit:
             inside = rel[len(folder) + 1:] if folder else rel
             own = any(rel == s or rel.startswith(s + "/") for s in chosen)
             files.append({"path": inside, "size": size, "dependent": not own})
 
+    def listing_failed(exc: OSError) -> None:
+        raise MembershipError("listing_failed", f"Could not read the complete selection: {exc}", 502) from exc
+
     listed: list[tuple[str, int]] = []
     for path in wanted:
         local = base.joinpath(*path.split("/"))
-        if local.is_file():
-            listed.append((path, local.stat().st_size))
-            continue
-        for directory, dirs, names in os.walk(local, followlinks=False):
-            if not include_hidden:
-                dirs[:] = [d for d in dirs if not d.startswith(".")]
-            dirs.sort()
-            here = Path(directory).relative_to(base).as_posix()
-            for name in sorted(names):
-                if not include_hidden and name.startswith("."):
-                    continue
-                full = Path(directory) / name
-                if full.is_symlink():
-                    continue
-                listed.append((f"{here}/{name}", full.stat().st_size))
+        try:
+            if local.is_file():
+                listed.append((path, local.stat().st_size))
+                continue
+            for directory, dirs, names in os.walk(local, followlinks=False, onerror=listing_failed):
+                if not include_hidden:
+                    dirs[:] = [d for d in dirs if not d.startswith(".")]
+                dirs.sort()
+                here = Path(directory).relative_to(base).as_posix()
+                for name in sorted(names):
+                    if not include_hidden and name.startswith("."):
+                        continue
+                    full = Path(directory) / name
+                    if full.is_symlink():
+                        continue
+                    listed.append((f"{here}/{name}", full.stat().st_size))
+        except OSError as exc:
+            listing_failed(exc)
     gone, excluded = hide(root_id, [rel for rel, _ in listed]) if hide else (set(), None)
     for rel, size in listed:
         if rel not in gone:

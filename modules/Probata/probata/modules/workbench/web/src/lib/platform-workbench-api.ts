@@ -71,6 +71,7 @@ export type CellCreated = {
 export type CellPackageRequest = {
   name: string;
   description?: string | null;
+  package_format?: string;
   request_key: string;
   expected_membership_revision: string;
   members: { occurrence_id: string; shown_version_id: string }[];
@@ -83,7 +84,7 @@ export type CellPackageReceipt = {
   membership_revision: string;
   plan_digest: string;
   receipt_id: string;
-  members: { source_id: string; version_id: string; b2_key: string; bucket_file: string }[];
+  members: { source_id: string | null; version_id: string; b2_key: string; bucket_file: string }[];
   placed_at: string;
 };
 export type CursorQuery = { cursor?: string; limit?: number };
@@ -106,7 +107,7 @@ export type SourceDetail = SourceEntry & {
   versions: { version_id: string; observed_at: string; size: number }[];
   copies: SourceEntry[];
 };
-export type MemberPin = { source_id: string; occurrence_id: string; version_id: string };
+export type MemberPin = { source_id: string | null; occurrence_id: string; version_id: string };
 export type CellDetails = CellCreated & {
   vault: string;
   index_revision: string;

@@ -1,30 +1,22 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan region C, step 5; owner C1 2026-11-16: one approval, in blocks).
 // Package blocks from any selected file or folder, with a package type (Matt 2026-11-21 01:23-01:24): task searchpkg.
-import "@/app/proposals/proposals.css";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cellOperations, type CellCreated } from "@/lib/platform-workbench-api";
-import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
+import { STUDIO_KEY, studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import {
   membershipApi,
   proposalApi,
+  type PreparedApplySelection,
   type SelectedItem,
   type SelectionExpansion,
-  type StudioProposal,
 } from "@/lib/studio-membership-client";
 import { formatSize } from "@/lib/search-model";
-import {
-  NO_EDITS,
-  PROPOSALS_KEY,
-  nameProblem,
-  proposalErrorText,
-  readErrorText,
-  type BlockEdits,
-} from "@/lib/studio-proposals";
-import { PackageTypeField, ProposalBlocks } from "@/app/proposals/proposal-blocks";
-import { Decision } from "@/app/proposals/proposal-detail";
+import { nameProblem, proposalErrorText, readErrorText } from "@/lib/studio-proposals";
+import { PackageTypeField } from "@/app/proposals/proposal-blocks";
 import { CandidateList, candidateName } from "@/components/studio/candidate-list";
 import { DetectFolder, RescanCandidates } from "./detect";
+import { useApplyPlacement } from "./apply-placement";
 
 /** A package block Matt is building from rows he selected: the items, his package and folder name, his package type. */
 export interface PackageDraft {
@@ -59,7 +51,7 @@ export function PackageMembership({ drafts, onDrafts, openKey, onOpen }: Package
   ));
 }
 
-/** Create an empty Cell, then submit packages for the existing Studio review and approval. */
+/** Create the Cell independently, then review and apply the exact saved selections. */
 export function CreateBlocks({
   target,
   onTarget,
@@ -68,11 +60,13 @@ export function CreateBlocks({
   onOpen,
   picked,
   onPick,
+  onOpenPackage,
 }: Omit<PackageMembershipProps, "openKey"> & {
   target: string;
   onTarget: (id: string) => void;
   picked: Map<string, StudioCandidateSummary>;
   onPick: (next: Map<string, StudioCandidateSummary>) => void;
+  onOpenPackage: (cellId: string, packageId: string) => void;
 }) {
   const client = useQueryClient();
   const listing = useQuery({
@@ -84,20 +78,29 @@ export function CreateBlocks({
   const [description, setDescription] = useState("");
   const [createdCells, setCreatedCells] = useState<CellCreated[]>([]);
   const createKeys = useRef(new Map<string, string>());
-  const placementKeys = useRef(new Map<string, string>());
   const [creatingCell, setCreatingCell] = useState(false);
   const [cellError, setCellError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const [proposalId, setProposalId] = useState<string | null>(null);
-  const [edits, setEdits] = useState<BlockEdits>(NO_EDITS);
-  const proposal = useQuery({
-    queryKey: [...PROPOSALS_KEY, "one", proposalId ?? ""],
-    queryFn: ({ signal }) => proposalApi.get(proposalId ?? "", signal),
-    enabled: !!proposalId,
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.state === "approving" ? 5_000 : false),
+  const [review, setReview] = useState<{
+    target: string;
+    signature: string;
+    revision: string;
+    selections: PreparedApplySelection[];
+  } | null>(null);
+  const placement = useApplyPlacement((cellId) => {
+    void client.invalidateQueries({ queryKey: studioKeys.listing() });
+    void client.invalidateQueries({ queryKey: studioKeys.containerView(cellId) });
+    void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "membership", cellId] });
   });
+  const busy = preparing || placement.busy;
+  const signature = JSON.stringify([
+    target,
+    drafts.map(({ key, items, label, package_format }) => [key, items, label, package_format]),
+    [...picked.keys()],
+  ]);
+  const reviewMatches = review?.signature === signature;
+  const reviewed = reviewMatches || placement.submitted ? review : null;
   const containers = new Map(createdCells.map((cell) => [cell.cell_id, cell.name]));
   for (const cell of listing.data?.containers ?? []) {
     containers.set(cell.container_id, cell.label || cell.container_id);
@@ -106,6 +109,7 @@ export function CreateBlocks({
     !!target &&
     !busy &&
     !creatingCell &&
+    !placement.submitted &&
     picked.size + drafts.length > 0 &&
     drafts.every((d) => d.items.length > 0 && (!d.label.trim() || !nameProblem(d.label, "package")));
 
@@ -137,91 +141,53 @@ export function CreateBlocks({
     }
   };
 
-  /** Record the block proposal: the cell block first, then the selected-item blocks, then one block per candidate. */
   const reviewPlacement = async () => {
     if (!canReview) return;
-    setBusy(true);
+    setPreparing(true);
     setError("");
+    placement.reset();
+    setReview(null);
     try {
-      const packages = await Promise.all([...picked.keys()].map((id) => membershipApi.proposal(id)));
-      const head = {
-        block: "container",
-        mode: "existing",
-        container_id: target,
-        expected_membership_revision: (await membershipApi.membership(target, { limit: 1 })).membership_revision,
-      };
-      const blocks: Parameters<typeof proposalApi.proposeBlocks>[0]["blocks"] = [
-        head,
-        ...drafts.map((d) => ({
-          block: "selection",
-          items: d.items,
-          ...(d.label.trim() ? { label: d.label.trim() } : {}),
-          ...(d.package_format ? { package_format: d.package_format } : {}),
-        })),
-        ...packages.map((p) => ({
-          block: "package",
-          proposal_id: p.proposal_id,
-          proposal_revision: p.proposal_revision,
-        })),
-      ];
-      const identity = JSON.stringify(blocks);
-      const requestKey = placementKeys.current.get(identity) ?? crypto.randomUUID();
-      placementKeys.current.set(identity, requestKey);
-      const made: StudioProposal = await proposalApi.proposeBlocks({ request_key: requestKey, blocks });
-      setEdits(NO_EDITS);
-      setProposalId(made.proposal_id);
+      const [head, manual, detected] = await Promise.all([
+        cellOperations.index(target, new AbortController().signal),
+        Promise.all(
+          drafts.map(async (draft) => {
+            const selection = await proposalApi.prepareApply({ request_key: crypto.randomUUID(), items: draft.items });
+            return {
+              ...selection,
+              name: draft.label.trim() || selection.name,
+              package_format: draft.package_format || selection.package_format,
+            };
+          })
+        ),
+        Promise.all(
+          [...picked.keys()].map(async (id) => {
+            const candidate = await membershipApi.proposal(id);
+            return proposalApi.prepareApply({
+              request_key: crypto.randomUUID(),
+              candidate_id: candidate.proposal_id,
+              proposal_revision: candidate.proposal_revision,
+            });
+          })
+        ),
+      ]);
+      setReview({ target, signature, revision: head.index_revision, selections: [...manual, ...detected] });
     } catch (e) {
       setError(proposalErrorText(e));
     } finally {
-      setBusy(false);
+      setPreparing(false);
     }
   };
-  const closeReview = () => {
-    setProposalId(null);
-    setEdits(NO_EDITS);
-    setError("");
-  };
-  const reset = () => {
-    closeReview();
-    onPick(new Map());
-    onDrafts([]);
-    onOpen(null);
-  };
 
-  if (proposalId) {
-    if (proposal.isPending)
-      return (
-        <p role="status" className="studio-muted">
-          Loading…
-        </p>
-      );
-    if (proposal.isError)
-      return (
-        <div role="alert">
-          <p className="studio-error">{proposalErrorText(proposal.error)}</p>
-          <button type="button" className="pw-button" onClick={closeReview}>
-            Back
-          </button>
-        </div>
-      );
-    const p = proposal.data;
-    return (
-      <div className="src-create">
-        {p.state === "pending" && (
-          <button type="button" className="pw-button" onClick={closeReview}>
-            Back to draft
-          </button>
-        )}
-        <Decision proposal={p} edits={edits} />
-        <ProposalBlocks proposal={p} edits={edits} onEdits={setEdits} change={() => null} />
-        {(p.state === "approved" || p.state === "rejected") && (
-          <button type="button" className="pw-button" onClick={reset}>
-            New
-          </button>
-        )}
-      </div>
-    );
-  }
+  const dismissPlacement = () => {
+    if (reviewMatches) {
+      onPick(new Map());
+      onDrafts([]);
+      onOpen(null);
+    }
+    setReview(null);
+    placement.reset();
+  };
   return (
     <div className="src-create">
       <div className="src-create__container">
@@ -229,7 +195,7 @@ export function CreateBlocks({
           Destination Cell
           <select
             value={!target && newCell ? "new" : target}
-            disabled={creatingCell || busy}
+            disabled={creatingCell || busy || placement.submitted}
             onChange={(event) => {
               const value = event.target.value;
               setNewCell(value === "new");
@@ -295,15 +261,85 @@ export function CreateBlocks({
           {error}
         </p>
       )}
-      <div>
-        <button
-          type="button"
-          className="pw-button pw-primary"
-          disabled={!canReview}
-          onClick={() => void reviewPlacement()}
-        >
-          {busy ? "Preparing review…" : "Review placement"}
-        </button>
+      {placement.error && (
+        <p role="alert" className="studio-error">
+          {placement.error}
+        </p>
+      )}
+      {placement.progress && (
+        <p role="status" className="studio-muted">
+          {placement.progress}
+        </p>
+      )}
+      {reviewed && (
+        <div className="src-placement-review">
+          {reviewed.selections.map((selection, index) => {
+            const receipt = placement.receipts[index];
+            return (
+              <div key={index} className="src-placement-package">
+                <strong>{selection.name}</strong>
+                {receipt ? (
+                  <>
+                    <p role="status">Package and .PACK/ verified in the Cell.</p>
+                    <button
+                      type="button"
+                      className="pw-button"
+                      onClick={() => onOpenPackage(receipt.cell_id, receipt.package_id)}
+                    >
+                      Open Package
+                    </button>
+                  </>
+                ) : (
+                  <details>
+                    <summary>
+                      {selection.members.length} {selection.members.length === 1 ? "file" : "files"} · Saved versions
+                    </summary>
+                    <ul className="src-draft__list">
+                      {selection.members.map((member) => (
+                        <li key={member.occurrence_id}>
+                          <span>{member.path}</span>
+                          <small className="studio-muted">{member.shown_version_id}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="src-placement-actions">
+        {placement.complete ? (
+          <button type="button" className="pw-button" onClick={dismissPlacement}>
+            Start another Package
+          </button>
+        ) : reviewed && !placement.mustReview ? (
+          <>
+            <button
+              type="button"
+              className="pw-button pw-primary"
+              disabled={busy}
+              onClick={() => void placement.start(reviewed.target, reviewed.revision, reviewed.selections)}
+            >
+              {placement.busy ? "Applying…" : placement.error ? "Resume Apply" : "Apply"}
+            </button>
+            {!placement.submitted && !placement.error && (
+              <button type="button" className="pw-button" disabled={busy} onClick={() => setReview(null)}>
+                Back to draft
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            className="pw-button pw-primary"
+            disabled={!canReview}
+            onClick={() => void reviewPlacement()}
+          >
+            {preparing ? "Preparing review…" : "Review placement"}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -25,6 +25,7 @@ class PackageApplyRequest(BaseModel):
 
     name: str = Field(min_length=1)
     description: str | None = None
+    package_format: str | None = None
     request_key: str = Field(min_length=1, pattern=r"\S")
     expected_membership_revision: str = Field(pattern=r"^[1-9][0-9]*$")
     members: list[ApplyMember] = Field(min_length=1)
@@ -104,16 +105,13 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
             raise HTTPException(409, "Selected source occurrence has no saved exact B2 version and size")
         if source["source_version_id"] != member.shown_version_id:
             raise HTTPException(409, "Selected source version changed. Review the current source before applying")
-        source_id = _stored_source_id(row)
-        if not source_id:
-            raise HTTPException(409, "Selected source occurrence has no saved source ID")
         location = urlsplit(source["source_locator"])
         key = b2_key(source)
         if not key or location.fragment or location.query:
             raise HTTPException(409, "Selected source occurrence has no exact saved B2 key")
         saved.append({
             "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
-            "source_id": source_id, "version_id": source["source_version_id"],
+            "source_id": _stored_source_id(row), "version_id": source["source_version_id"],
             "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
             "size": source["size"],
         })
@@ -145,12 +143,15 @@ class ApplyPlacement(PlacementService):
 
 def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
     from propria_containerkit.documents import APPROVER
-    from propria_containerkit.membership import MembershipStore, fingerprint
+    from propria_containerkit.membership import MembershipStore, fingerprint, relative_path
     from propria_containerkit.pins import b2_key
     from propria_containerkit.workspace import digest_id
 
     command_id = digest_id("cell-apply", cell_id, body.request_key)
-    request_digest = fingerprint(body.model_dump())
+    request_data = body.model_dump()
+    if body.package_format is None:
+        request_data.pop("package_format")  # Preserve the digest of existing Apply requests.
+    request_digest = fingerprint(request_data)
     previous = ws._read("cs_meta", command_id)
     if previous:
         if previous.get("request_digest") != request_digest:
@@ -182,15 +183,31 @@ def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict
             ):
                 raise HTTPException(409, "Saved source changed before adoption. Review the current source")
             source["source_id"] = pin["source_id"]
+            # A manual preparation saved the paths under its exact selected boundary.
+            # Keep that boundary when only one file, or one deep branch, survived the listing.
+            metadata = (row.get("payload") or {}).get("metadata") or {}
+            prepared_path = metadata.get("apply_relative_path") if row.get("enumeration_id") else None
+            if prepared_path and (folder := kwargs.get("folder")):
+                entry["container_relative_path"] = relative_path(f"{folder}/{prepared_path}")
             return entry
+
+    package_edit = {"operation": "create_package", "label": body.name, "folder": body.name,
+                    "description": body.description,
+                    "member_entry_ids": [member["observation_id"] for member in members]}
+    if body.package_format is not None:
+        from propria_containerkit.package_types import PackageTypes
+        from propria_containerkit.proposals import _package_format
+        from server.studio.mount import FORMAT_REGISTRY
+
+        types = PackageTypes(os.environ.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
+        package_edit["package_format"] = _package_format(body.package_format, types)
 
     store = ApplyMembership(ws)
     command = {
         "request_key": command_id,
         "expected_membership_revision": int(body.expected_membership_revision),
         "apply_request_digest": request_digest,
-        "edits": [{"operation": "create_package", "label": body.name, "folder": body.name, "description": body.description,
-                   "member_entry_ids": [member["observation_id"] for member in members]}],
+        "edits": [package_edit],
     }
     result = store.edit(cell_id, command, actor=actor, approved_by=APPROVER)
     package_id = "pkg_" + digest_id(result["receipt_id"], "0")

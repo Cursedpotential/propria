@@ -192,5 +192,7 @@ test("a package from any selected file or folder: locate, expand, package types;
   assert.match(screen, /<PackageMembership\b/, "selected items appear in the package membership panel");
   assert.doesNotMatch(screen, /AssemblyPane|AssemblyBrowser|useStudioAssembly/, "the source tree is the single Browse picker");
   assert.match(screen, /selection=\{\{/, "Browse rows use the Dremio tree selection controls");
-  assert.match(text("../src/components/sources/create-blocks.tsx"), /block: "selection"/, "Create sends selection blocks");
+  const placement = text("../src/components/sources/create-blocks.tsx");
+  assert.match(placement, /proposalApi.prepareApply\(/, "Review freezes the complete selected membership");
+  assert.match(text("../src/components/sources/apply-placement.ts"), /cellOperations.apply\(/, "Apply places those reviewed pins");
 });

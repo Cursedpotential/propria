@@ -257,6 +257,28 @@ class ExpandSelection(BaseModel):
     items: list[SelectedItem] = Field(min_length=1, max_length=100)
 
 
+class PrepareManualApply(Command):
+    items: list[SelectedItem] = Field(min_length=1)
+
+
+class PrepareCandidateApply(Command):
+    candidate_id: str = Field(min_length=1)
+    proposal_revision: str = Field(min_length=1)
+
+
+class PreparedApplyMember(BaseModel):
+    path: str
+    size: int
+    occurrence_id: str
+    shown_version_id: str
+
+
+class PreparedApply(BaseModel):
+    name: str
+    package_format: str | None = None
+    members: list[PreparedApplyMember]
+
+
 class BlockProposal(Command):
     """A proposal made of blocks: the container block first, then one package block per package (owner C1)."""
     blocks: list[Annotated[ContainerBlock | PackageBlock | SelectionBlock, Field(discriminator="block")]] = \
@@ -510,6 +532,15 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         """
         from .selection import expand
         return invoke(expand, roots, [item.model_dump() for item in body.items], hide=root_hide())
+
+    @router.post("/selections/prepare-apply", tags=["proposals"], response_model=PreparedApply)
+    def prepare_apply_selection(body: PrepareManualApply | PrepareCandidateApply, request: Request):
+        """Freeze the full whole-file selection's saved occurrence IDs and versions for direct Apply."""
+        from .selection_apply import prepare_apply
+
+        subject = owner(request)
+        return invoke(prepare_apply, available(), body.model_dump(), actor=subject, roots=roots,
+                      resolver=source_resolver, hide=root_hide(), gate=gate)
 
     def expand_blocks(request: dict, subject: str) -> dict:
         """Turn each selection block of a block proposal into its stored shape before it is recorded.

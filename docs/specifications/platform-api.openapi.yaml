@@ -3701,6 +3701,9 @@ components:
           - string
           - 'null'
           description: Optional; how it gets filled is designed later
+        package_format:
+          type: string
+          description: Optional Studio package format from the existing registry
         request_key:
           type: string
           description: Retry with the same key resumes the same Apply; never a second adoption

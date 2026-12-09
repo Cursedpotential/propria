@@ -35,10 +35,14 @@ function plural(n: number, word: string): string {
  */
 export function ContainerDetail({
   id,
+  packageId,
+  packageHref,
   onAddPackages,
   onClose,
 }: {
   id: string;
+  packageId: string | null;
+  packageHref: (id: string) => string;
   onAddPackages: () => void;
   onClose: () => void;
 }) {
@@ -213,9 +217,15 @@ export function ContainerDetail({
             </thead>
             <tbody>
               {head.packages.map((pkg) => (
-                <tr key={pkg.package_id}>
+                <tr key={pkg.package_id} data-current={pkg.package_id === packageId}>
                   <td className="studio-ellipsis" title={pkg.package_id}>
-                    {pkg.label || pkg.package_id}
+                    <AppLink
+                      className="studio-link"
+                      aria-current={pkg.package_id === packageId ? "true" : undefined}
+                      href={packageHref(pkg.package_id)}
+                    >
+                      {pkg.label || pkg.package_id}
+                    </AppLink>
                   </td>
                   <td>{files(pkg).toLocaleString("en-US")}</td>
                   <td>

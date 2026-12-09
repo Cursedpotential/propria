@@ -12,6 +12,53 @@ from .workspace import digest_id, utcnow
 class MembershipEnumeration(MembershipStore):
     """Store bounded listing pages in existing Studio observations and metadata."""
 
+    @staticmethod
+    def entry(enumeration_id: str, path: str, uri: str, kind: str, size: int, *,
+              version: str | None = None, metadata: dict | None = None) -> tuple[str, dict]:
+        """Build a saved enumeration entry at the named source version, when available."""
+        oid = digest_id("enumeration-entry", enumeration_id, path)
+        return oid, {"unit_id": oid, "enumeration_id": enumeration_id, "container_id": None,
+                     "package_id": None, "uri": uri, "path": path,
+                     "role": "support", "kind": kind, "selectable": kind == "file",
+                     "payload": {"uri": uri, "path": path, "kind": kind, "size": size,
+                                 "version_id": version, "metadata": metadata or {}}}
+
+    @serialized
+    def prepare_apply(self, request: dict, *, actor: str, prepare) -> dict:
+        """Freeze an Apply selection and any new exact observations in one workspace transaction."""
+        eid = digest_id("prepare-apply", actor, request["request_key"])
+        digest = fingerprint(request)
+
+        def replay(saved: dict) -> dict:
+            if saved.get("fingerprint") != digest:
+                raise MembershipError("idempotency_key_reused", "Request key already names another selection")
+            return saved["prepared"]
+
+        old = self.ws._read("cs_meta", eid)
+        if old:
+            return replay(old)
+
+        prepared, entries = prepare(eid)
+        header = {"unit_id": eid, "kind": "apply_selection", "fingerprint": digest,
+                  "scope": request, "prepared": prepared, "completed_at": utcnow()}
+        rows = [{"rid": self.ws._rid("cs_occurrence", oid), "doc": row} for oid, row in entries]
+        try:
+            self.ws._query("""BEGIN TRANSACTION;
+                CREATE $selection CONTENT $header;
+                FOR $row IN $rows { CREATE $row.rid CONTENT $row.doc; };
+                COMMIT TRANSACTION;""",
+                {"selection": self.ws._rid("cs_meta", eid), "header": header, "rows": rows})
+        except Exception:
+            old = self.ws._read("cs_meta", eid)
+            if old is None:
+                raise
+            return replay(old)
+        saved = self.ws._read("cs_meta", eid)
+        if saved is None:
+            raise MembershipError("selection_not_saved", "Could not confirm the saved Apply selection; retry the request",
+                                  503)
+        return replay(saved)
+
     @serialized
     def enumerate(self, request: dict, folder: Path, *, actor: str, hide=None) -> dict:
         """List a declared direct/recursive scope completely, recording every inaccessible entry.
@@ -98,14 +145,8 @@ marks excluded are never recorded, and the header counts them in ``excluded_bad_
                             continue
                         kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
                                 "directory" if stat.S_ISDIR(info.st_mode) else "file")
-                        oid = digest_id("enumeration-entry", eid, relative)
-                        row = {"unit_id": oid, "enumeration_id": eid, "container_id": None,
-                               "package_id": None, "uri": path.as_uri(), "path": relative,
-                               "role": "support", "kind": kind, "selectable": kind == "file",
-                               "payload": {"uri": path.as_uri(), "path": relative, "kind": kind,
-                                           "size": info.st_size, "version_id": None,
-                                           "metadata": {"modified_ns": info.st_mtime_ns}}}
-                        pending.append((oid, row))
+                        pending.append(self.entry(eid, relative, path.as_uri(), kind, info.st_size,
+                                                  metadata={"modified_ns": info.st_mtime_ns}))
                         count += 1
                         if len(pending) >= 500:
                             flush()

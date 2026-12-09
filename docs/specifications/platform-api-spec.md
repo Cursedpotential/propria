@@ -85,12 +85,14 @@ Full request and response JSON for every endpoint, with examples, is in the YAML
 | GET | `/v1/cells` | R | P | → `{items:[Cell]}` |
 | GET | `/v1/cells/{cell_id}` | R | P | → `Cell` with `packages[]` and `index_revision` |
 | POST | `/v1/cells` | D | P | `{name, description?, request_key}` → 201 `{cell_id, name, description, home_folder, b2_prefix, bucket, approved_by, created_at}` |
-| POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, description?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
+| POST | `/v1/cells/{cell_id}/packages` | D+A | P | `{name, description?, package_format?, request_key, expected_membership_revision, members:[{occurrence_id, shown_version_id}]}` → 202 `{operation_id, package_id, decision_id}` |
 | GET | `/v1/cells/{cell_id}/index` | R | P | → `{cell_id, index_revision, packages:[{package_id, members:[{...MemberPin, relative_path}]}]}` (the committed index) |
 | GET | `/v1/packages/{package_id}` | R | P | → `Package`: `{package_id, cell_id, name, description, members[], receipt?, metadata_paths[], placement_status, metadata_status}`. The receipt comes from Studio's committed placement for the current members and the live Cell bucket files. A membership recorded through Studio's exact-path selection can lack a catalog `source_id`. |
 | PATCH | `/v1/cells/{cell_id}` | D | P | `{description}` → `Cell`. Sets or changes the Cell description; `null` clears it. |
 | PATCH | `/v1/packages/{package_id}` | D | P | `{description}` → `Package`. Sets or changes the Package description; `null` clears it. |
 | DELETE | `/v1/cells/{cell_id}` | D | P | Removes the Cell records, keeps referenced objects and hides leftover B2 files with delete markers. Returns the Cell ID and the kept and hidden files. |
+
+Workbench reviews a selection through Studio's `POST /api/studio/api/selections/prepare-apply`. Send a `request_key` with either `items:[{root_id,path}]` or a saved `candidate_id` and its `proposal_revision`. The owner-authorized preparation freezes the complete whole-file membership and returns each saved `occurrence_id` and `shown_version_id` with its path and size. Preparation saves source observation metadata before Apply. The same preparation key returns the same selection. Workbench submits those reviewed pins without resolving the selection again. `package_format`, when supplied, is validated by the Studio format registry.
 
 Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 - **Folder** ("ITS NECVER BEEN THE ID   VERY SPECIFDICALKLY NPT THE FUCKING ID"). A Cell's B2 folder is never the cell id. It is the stored `home_folder`, `<Label>__<ctr_id[:12]>` (for example `sms__ctr_<id12>` for Matt's `sms` cell, `katrina_data__ctr_<id12>` for Katrina's). The route reads it from the cell head through `where_it_is()` and never recomputes it. `b2_prefix` is `vault/propria-containers/<home_folder>`, and the bucket backend is `global://vault/propria-containers/<home_folder>`.

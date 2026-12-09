@@ -3,8 +3,8 @@
 import "@/donors/dremio/dremio.css";
 import "@/components/studio/studio.css";
 import "./sources.css";
-import { useEffect, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Folder } from "lucide-react";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
@@ -26,11 +26,13 @@ import {
 } from "./create-blocks";
 import { ContainerDetail } from "./container-detail";
 import { ContainersListing } from "./containers-listing";
-import { StudioVaultFile } from "@/components/studio/package-view";
+import { StudioPackageView, StudioVaultFile } from "@/components/studio/package-view";
 import { SearchInspector } from "@/app/search/search-inspector";
 
 export const DATA_MODE_PARAM = "src_data";
-type DataMode = "search" | "browse";
+const PACKAGE_PARAM = "studio_package";
+const DATA_MODES = { browse: "Browse", search: "Search", cells: "Cells" } as const;
+type DataMode = keyof typeof DATA_MODES;
 
 interface PackageActions {
   pick: (item: SelectedItem, checked: boolean) => void;
@@ -40,56 +42,92 @@ interface PackageActions {
 
 const selectionPath = ({ root_id, path }: SelectedItem) => `${root_id}/${path}`.replace(/\/$/, "");
 
-/** Keeps package drafts and the destination Cell while the operator moves between Search and Browse. */
+/** Keeps picker state, Package drafts and the destination Cell while changing modes. */
 export function SourcesScreen() {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const containerId = params.get(INTAKE_PARAMS.container);
-  const mode: DataMode = params.get(DATA_MODE_PARAM) === "search" ? "search" : "browse";
-  const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
+  const packageId = params.get(PACKAGE_PARAM);
+  const requestedMode = params.get(DATA_MODE_PARAM);
+  const mode: DataMode =
+    requestedMode === "search" || requestedMode === "cells" || requestedMode === "browse"
+      ? requestedMode
+      : containerId
+        ? "cells"
+        : "browse";
+  const go = (changes: Record<string, string | null>) => navigate.push(intakeWorkspaceHref(params, changes));
+  const [visited, setVisited] = useState(() => new Set([mode]));
+  if (!visited.has(mode)) setVisited(new Set([...visited, mode]));
   const [target, setTarget] = useState("");
-  const [drafts, setDrafts] = useState<PackageDraft[]>([]);
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [{ drafts, openKey }, setPackageDrafts] = useState<{ drafts: PackageDraft[]; openKey: string | null }>({
+    drafts: [],
+    openKey: null,
+  });
+  const setDrafts: Dispatch<SetStateAction<PackageDraft[]>> = (next) =>
+    setPackageDrafts((current) => ({ ...current, drafts: typeof next === "function" ? next(current.drafts) : next }));
+  const setOpenKey = (key: string | null) => setPackageDrafts((current) => ({ ...current, openKey: key }));
   const [candidates, setCandidates] = useState<Map<string, StudioCandidateSummary>>(new Map());
   const open = drafts.find((d) => d.key === openKey) ?? null;
   const toCreate = () => document.getElementById("src-create-title")?.scrollIntoView({ block: "start" });
+  const cellHref = (cellId: string | null, packageId: string | null = null) =>
+    intakeWorkspaceHref(params, {
+      [DATA_MODE_PARAM]: "cells",
+      [INTAKE_PARAMS.container]: cellId,
+      [PACKAGE_PARAM]: packageId,
+    });
+  const openCell = (cellId: string | null, packageId: string | null = null) =>
+    void navigate.push(cellHref(cellId, packageId));
   const newDraft = (items: SelectedItem[]) => {
     const key = crypto.randomUUID();
-    setDrafts((current) => [...current, { key, items, label: "", package_format: "" }]);
-    setOpenKey(key);
+    setPackageDrafts((current) => ({
+      drafts: [...current.drafts, { key, items, label: "", package_format: "" }],
+      openKey: key,
+    }));
   };
   const same = (a: SelectedItem, b: SelectedItem) => selectionPath(a) === selectionPath(b);
   const actions: PackageActions = {
     pick: (item, checked) => {
-      if (!open) {
-        if (checked) newDraft([item]);
-        return;
-      }
-      setDrafts((current) =>
-        current.map((draft) => {
-          if (draft.key !== open.key) return draft;
-          const items = draft.items.filter((entry) => !same(entry, item));
-          return { ...draft, items: checked ? [...items, item] : items, boundaryBefore: undefined };
-        })
-      );
+      const key = open?.key ?? crypto.randomUUID();
+      setPackageDrafts((current) => {
+        const draft = current.drafts.find((entry) => entry.key === (open?.key ?? current.openKey));
+        if (!draft) {
+          if (!checked || open) return current;
+          return {
+            drafts: [...current.drafts, { key, items: [item], label: "", package_format: "" }],
+            openKey: key,
+          };
+        }
+        const items = draft.items.filter((entry) => !same(entry, item));
+        return {
+          ...current,
+          drafts: current.drafts.map((entry) =>
+            entry.key === draft.key
+              ? { ...draft, items: checked ? [...items, item] : items, boundaryBefore: undefined }
+              : entry
+          ),
+        };
+      });
     },
     direct: (item) => open?.items.some((entry) => same(entry, item)) ?? false,
     parent: (item) => open?.items.map(selectionPath).find((path) => selectionPath(item).startsWith(`${path}/`)),
   };
   const pickerControls = (
-    <div className="src-picker-mode pw-tabs" role="group" aria-label="Find sources">
-      {(["browse", "search"] as const).map((entry) => (
+    <nav className="src-picker-mode pw-tabs" aria-label="Sources views">
+      {(Object.keys(DATA_MODES) as DataMode[]).map((entry) => (
         <button
           key={entry}
           type="button"
           aria-pressed={mode === entry}
-          onClick={() => go({ [DATA_MODE_PARAM]: entry })}
+          onClick={() => {
+            if (mode !== entry) void go({ [DATA_MODE_PARAM]: entry });
+          }}
         >
-          {entry === "search" ? "Search" : "Browse"}
+          {DATA_MODES[entry]}
         </button>
       ))}
-    </div>
+    </nav>
   );
+  const [revealFolder, setRevealFolder] = useState<{ root: string; path: string } | null>(null);
   const candidatePicker = (
     <CandidatePackagePicker
       picked={candidates}
@@ -102,28 +140,32 @@ export function SourcesScreen() {
     <div className="src-screen dremio-ui" data-sources-mode="concept-02" data-sources-layout="reviewed">
       <header className="src-header">
         <h1>Sources</h1>
+        {pickerControls}
       </header>
-      <div className="src-concept">
-        {mode === "search" ? (
+      <div className="src-concept" hidden={mode === "cells"}>
+        {visited.has("search") && (
           <DataSearch
+            active={mode === "search"}
             actions={actions}
-            controls={pickerControls}
             candidates={candidatePicker}
-            onOpenFolder={(root, path) =>
-              go({
+            onOpenFolder={(root, path) => {
+              setRevealFolder({ root, path });
+              void go({
                 [DATA_MODE_PARAM]: "browse",
                 [INTAKE_PARAMS.root]: root,
                 [INTAKE_PARAMS.path]: path,
                 [INTAKE_PARAMS.file]: null,
-              })
-            }
+              });
+            }}
           />
-        ) : (
+        )}
+        {visited.has("browse") && (
           <DataBrowse
+            active={mode === "browse"}
             actions={actions}
-            controls={pickerControls}
             candidates={candidatePicker}
             picks={open?.items.length ?? 0}
+            revealFolder={revealFolder}
           />
         )}
         <section className="src-region src-concept__members" aria-labelledby="src-members-title">
@@ -163,53 +205,175 @@ export function SourcesScreen() {
             onOpen={setOpenKey}
             picked={candidates}
             onPick={setCandidates}
+            onOpenPackage={openCell}
           />
         </section>
       </div>
-      <details className="src-region src-cells-library" aria-label="Cells" open={containerId ? true : undefined}>
-        <summary>Cells</summary>
-        <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
-      </details>
-      {containerId && (
-        <section className="src-region" aria-label="Cell">
-          <ContainerDetail
-            key={containerId}
-            id={containerId}
-            onClose={() => go({ [INTAKE_PARAMS.container]: null })}
-            onAddPackages={() => {
-              setTarget(containerId);
-              toCreate();
-            }}
-          />
-        </section>
+      {visited.has("cells") && (
+        <div className="src-cells" hidden={mode !== "cells"}>
+          <section className="src-region" aria-label="Cells" hidden={!!containerId}>
+            <ContainersListing onOpenContainer={openCell} />
+          </section>
+          {containerId && (
+            <CellsDetail
+              key={containerId}
+              id={containerId}
+              packageId={packageId}
+              onList={() => openCell(null)}
+              onClosePackage={() => openCell(containerId)}
+              packageHref={(packageId) => cellHref(containerId, packageId)}
+              onAddPackages={() => {
+                setTarget(containerId);
+                void go({ [DATA_MODE_PARAM]: "browse" }).then(() => requestAnimationFrame(toCreate));
+              }}
+            />
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-function PackageCheck({ item, actions, name }: { item: SelectedItem; actions: PackageActions; name: string }) {
-  const parent = actions.parent(item);
-  const inherited = parent !== undefined;
-  const folder = parent?.split("/").at(-1) || item.root_id;
+function CellsDetail({
+  id,
+  packageId,
+  onList,
+  onClosePackage,
+  packageHref,
+  onAddPackages,
+}: {
+  id: string;
+  packageId: string | null;
+  onList: () => void;
+  onClosePackage: () => void;
+  packageHref: (packageId: string) => string;
+  onAddPackages: () => void;
+}) {
+  const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: () => studioApi.containerListing() });
+  const cell = listing.data?.containers.find((entry) => entry.container_id === id);
+  const pkg = useQuery({
+    queryKey: studioKeys.package(packageId ?? ""),
+    queryFn: ({ signal }) => studioApi.package(packageId ?? "", signal),
+    enabled: !!packageId,
+    retry: false,
+  });
   return (
-    <span className="src-package-check" onClick={(event) => event.stopPropagation()}>
+    <>
+      <nav className="src-cell-breadcrumb" aria-label="Cell location">
+        <button type="button" className="studio-link" onClick={onList}>
+          Cells
+        </button>
+        <span aria-hidden="true">/</span>
+        {packageId ? (
+          <>
+            <button type="button" className="studio-link" onClick={onClosePackage}>
+              {cell?.label || id}
+            </button>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{pkg.data?.group_key || packageId}</span>
+          </>
+        ) : (
+          <span aria-current="page">{cell?.label || id}</span>
+        )}
+      </nav>
+      {packageId && (
+        <section className="src-region" aria-label="Package contents">
+          {pkg.isPending && (
+            <p role="status" className="studio-muted">
+              Loading Package…
+            </p>
+          )}
+          {pkg.isError && (
+            <p role="alert" className="studio-error">
+              {pkg.error.message}
+            </p>
+          )}
+          {pkg.data && pkg.data.container_id !== id && (
+            <p role="alert" className="studio-error">
+              This Package is no longer in this Cell.
+            </p>
+          )}
+          {pkg.data?.container_id === id && (
+            <StudioPackageView key={packageId} pkg={pkg.data} onClose={onClosePackage} />
+          )}
+        </section>
+      )}
+      <section className="src-region" aria-label="Cell">
+        <ContainerDetail
+          id={id}
+          packageId={packageId}
+          packageHref={packageHref}
+          onClose={onList}
+          onAddPackages={onAddPackages}
+        />
+      </section>
+    </>
+  );
+}
+
+function locateSource(path: string) {
+  return queryOptions({
+    queryKey: ["studio", "locate", path],
+    queryFn: ({ signal }) => proposalApi.locate(path, signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+function SearchPackageCheck({ path, actions, name }: { path: string; actions: PackageActions; name: string }) {
+  const client = useQueryClient();
+  const located = useQuery({ ...locateSource(path), enabled: false });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const item = located.data;
+  const parent = item && actions.parent(item);
+  const folder = parent?.split("/").at(-1);
+  const label = folder ? `${name} included by ${folder}` : `Include ${name} in Package`;
+
+  const toggle = async (checked: boolean) => {
+    setError("");
+    if (!checked && item) {
+      actions.pick(item, false);
+      return;
+    }
+    setPending(true);
+    try {
+      const { root_id, path: selectedPath } = await client.fetchQuery(locateSource(path));
+      const source = { root_id, path: selectedPath };
+      if (!actions.parent(source)) actions.pick(source, checked);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not locate source");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <span className="src-package-check">
       <input
         type="checkbox"
-        checked={actions.direct(item) || inherited}
-        disabled={inherited}
-        aria-label={inherited ? `${name} included by ${folder}` : `Include ${name} in Package`}
-        onChange={(event) => actions.pick(item, event.target.checked)}
+        checked={!!(item && (actions.direct(item) || parent))}
+        disabled={!!parent || pending}
+        aria-label={label}
+        onChange={(event) => void toggle(event.target.checked)}
       />
-      {inherited && <small>Included by {folder}</small>}
+      {folder && <small>Included by {folder}</small>}
+      {pending && <small role="status">Locating…</small>}
+      {error && (
+        <small className="studio-error" role="alert">
+          {name}: {error}
+        </small>
+      )}
     </span>
   );
 }
 
-function SourcePreview({ children }: { children?: ReactNode }) {
+function SourcePreview({ active, children }: { active: boolean; children?: ReactNode }) {
+  const title = useId();
   return (
-    <section className="src-region src-concept__preview" aria-labelledby="src-source-preview-title">
+    <section className="src-region src-concept__preview" aria-labelledby={title} hidden={!active}>
       <div className="src-region__bar">
-        <h2 id="src-source-preview-title">Source preview</h2>
+        <h2 id={title}>Source preview</h2>
       </div>
       {children || <p className="studio-muted">Open a file or folder to inspect it.</p>}
     </section>
@@ -252,13 +416,14 @@ function SourceTypeSelect({ value, onChange }: { value: string; onChange: (value
 }
 
 function DataSearch({
+  active,
   actions,
-  controls,
   candidates,
   onOpenFolder,
 }: PickerPanels & {
   onOpenFolder: (root: string, path: string) => void;
 }) {
+  const title = useId();
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [extension, setExtension] = useState("");
@@ -272,19 +437,15 @@ function DataSearch({
   const rows = result.data?.items ?? [];
   const [selected, setSelected] = useState<SearchRow | null>(null);
   const located = useQuery({
-    queryKey: ["studio", "locate", selected?.path ?? ""],
-    queryFn: ({ signal }) => proposalApi.locate(selected?.path ?? "", signal),
+    ...locateSource(selected?.path ?? ""),
     enabled: !!selected,
-    retry: false,
-    staleTime: 60_000,
   });
   return (
     <>
-      <section className="src-region src-concept__picker" aria-labelledby="src-picker-title">
+      <section className="src-region src-concept__picker" aria-labelledby={title} hidden={!active}>
         <div className="src-region__bar">
-          <h2 id="src-picker-title">Search files and folders</h2>
+          <h2 id={title}>Search files and folders</h2>
         </div>
-        {controls}
         <form
           className="src-search"
           role="search"
@@ -333,13 +494,7 @@ function DataSearch({
               const Icon = row.kind === "directory" ? Folder : File;
               return (
                 <li key={row.id ?? row.path} data-current={isSelected}>
-                  {isSelected && located.data && (
-                    <PackageCheck
-                      item={{ root_id: located.data.root_id, path: located.data.path }}
-                      actions={actions}
-                      name={name}
-                    />
-                  )}
+                  <SearchPackageCheck path={row.path} actions={actions} name={name} />
                   <button type="button" aria-pressed={isSelected} onClick={() => setSelected(row)}>
                     <Icon size={16} aria-hidden="true" />
                     <span>
@@ -352,9 +507,9 @@ function DataSearch({
             })}
           </ul>
         )}
-        {candidates}
+        {active && candidates}
       </section>
-      <SourcePreview>
+      <SourcePreview active={active}>
         {selected && (
           <div className="src-concept__preview-body">
             {located.data && (
@@ -453,14 +608,24 @@ function FolderPreview({ root, path, onClose }: { root: string; path: string; on
   );
 }
 
-type PickerPanels = { actions: PackageActions; controls: ReactNode; candidates: ReactNode };
+type PickerPanels = { active: boolean; actions: PackageActions; candidates: ReactNode };
 const TREE_PAGE_SIZE = 80;
 
 function treeItem(node: DremioNode): SelectedItem {
   return { root_id: String(node.meta?.root ?? ""), path: String(node.meta?.path ?? "") };
 }
 
-function DataBrowse({ actions, controls, candidates, picks }: PickerPanels & { picks: number }) {
+function DataBrowse({
+  active,
+  actions,
+  candidates,
+  picks,
+  revealFolder,
+}: PickerPanels & {
+  picks: number;
+  revealFolder: { root: string; path: string } | null;
+}) {
+  const title = useId();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: () => studioApi.roots() });
@@ -475,8 +640,13 @@ function DataBrowse({ actions, controls, candidates, picks }: PickerPanels & { p
   const currentRoot = roots.data?.find((root) => root.id === rootId && root.exists);
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
 
-  // Reveal linked ancestors once for an incoming URL, including a return from Search.
-  const [linkedLocation] = useState(() => ({ root: rootId, path }));
+  const [initialLocation] = useState(() => ({ root: rootId, path }));
+  const [lastReveal, setLastReveal] = useState(revealFolder);
+  if (revealFolder && revealFolder !== lastReveal) {
+    setLastReveal(revealFolder);
+    if (location && location !== revealFolder.root) setLocation(revealFolder.root);
+  }
+  const linkedLocation = revealFolder ?? initialLocation;
   const linkedRoot = roots.data?.find((root) => root.id === linkedLocation.root && root.exists);
   useEffect(() => {
     if (linkedRoot) reveal(linkedRoot, linkedLocation.path);
@@ -520,11 +690,10 @@ function DataBrowse({ actions, controls, candidates, picks }: PickerPanels & { p
 
   return (
     <>
-      <section className="src-region src-concept__picker" aria-labelledby="src-picker-title">
+      <section className="src-region src-concept__picker" aria-labelledby={title} hidden={!active}>
         <div className="src-region__bar">
-          <h2 id="src-picker-title">Browse files and folders</h2>
+          <h2 id={title}>Browse files and folders</h2>
         </div>
-        {controls}
         <div className="src-picker-filters">
           <label>
             Type
@@ -603,9 +772,9 @@ function DataBrowse({ actions, controls, candidates, picks }: PickerPanels & { p
             {note}
           </p>
         )}
-        {candidates}
+        {active && candidates}
       </section>
-      <SourcePreview>
+      <SourcePreview active={active}>
         {currentRoot && (
           <div className="src-concept__preview-body">
             {file ? (
