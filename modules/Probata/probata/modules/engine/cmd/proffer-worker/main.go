@@ -73,12 +73,13 @@ func runAgent(ctx context.Context, cfg profferworker.Config, address string) err
 		return err
 	}
 	set := &agent.Tools{Temporal: temporalClient, Settings: settings, Schedule: agent.NewQueueSchedule(temporalClient)}
-	executor, err := agent.NewExecutor(modelConfig, set)
+	toolList := set.All()
+	executor, err := agent.NewExecutor(modelConfig, toolList, settings.MaxIterations)
 	if err != nil {
 		temporalClient.Close()
 		return err
 	}
-	handler, err := agent.NewHandler(executor, set.All(), os.Getenv(agent.TokenFileEnv))
+	handler, err := agent.NewHandler(executor, toolList, os.Getenv(agent.TokenFileEnv))
 	if err != nil {
 		temporalClient.Close()
 		return err
