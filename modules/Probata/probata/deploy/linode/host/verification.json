@@ -1,0 +1,48 @@
+{
+  "verified_at_utc": "2026-12-09T14:04:55Z",
+  "host": "linode-propria",
+  "block_volume": {
+    "id": 19681527,
+    "label": "store",
+    "device_path": "/dev/disk/by-id/scsi-0Linode_Volume_store",
+    "observed_device": "/dev/sdc",
+    "mount": "/data",
+    "filesystem": "ext4",
+    "uuid": "3a28121c-8c50-4ddc-9b4e-ba3ca7ffb2f1",
+    "available_gib": 97.9,
+    "active": true,
+    "configured_in_fstab": true
+  },
+  "cloud_mounts": [
+    {
+      "mount": "/mnt/gdrive",
+      "source": "gdrive:",
+      "unit": "propria-gdrive.service",
+      "active": true,
+      "enabled": true,
+      "account_verified": true,
+      "listing_verified": true,
+      "canary_elapsed_seconds": 61.33,
+      "rate_limit_observed": true
+    },
+    {
+      "mount": "/mnt/object",
+      "source": "object:main",
+      "unit": "propria-object.service",
+      "active": true,
+      "enabled": true,
+      "listing_verified": true,
+      "canary_elapsed_seconds": 9.31
+    }
+  ],
+  "canary_on_each_mount": {
+    "performed_on_utc": "2026-12-09",
+    "write_bytes": 65536,
+    "range_offset_bytes": 4096,
+    "range_length_bytes": 512,
+    "mount_read_matched": true,
+    "provider_read_matched": true,
+    "removal_confirmed_by_provider_listing": true
+  },
+  "reboot_tested": false
+}
