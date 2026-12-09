@@ -8,15 +8,23 @@ services:
       TSNET_TAG: ${TSNET_TAG:?set the approved service identity tag}
       TSNET_AUTHKEY_FILE: /run/secrets/think-tsnet-key
       THINK_UPSTREAM_TOKEN_FILE: /run/secrets/think-upstream-token
+      THINK_HOSTED_URL: ${THINK_HOSTED_URL:?set the Analysis SurrealDB websocket endpoint}
+      THINK_HOSTED_NS: ${THINK_HOSTED_NS:?set the Think namespace}
+      THINK_HOSTED_DB: ${THINK_HOSTED_DB:?set the Think database}
+      THINK_HOSTED_USER: ${THINK_HOSTED_USER:?set the Think database editor}
+      THINK_HOSTED_PASSWORD_FILE: /run/secrets/think-hosted-password
     volumes:
       - data:/data
     secrets:
       - think-tsnet-key
       - think-upstream-token
+      - think-hosted-password
 secrets:
   think-tsnet-key:
     file: ${THINK_TSNET_AUTHKEY_FILE:?set the host auth key file}
   think-upstream-token:
     file: ${THINK_UPSTREAM_TOKEN_FILE:?set the host upstream bearer file}
+  think-hosted-password:
+    file: ${THINK_HOSTED_PASSWORD_FILE:?set the host database editor password file}
 volumes:
   data:

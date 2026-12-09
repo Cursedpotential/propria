@@ -1,0 +1,24 @@
+{
+  "name": "propria-think-graph-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.4",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@tanstack/react-db": "1.0.0-rc.1.7",
+    "@xyflow/react": "12.11.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

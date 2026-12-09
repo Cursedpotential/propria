@@ -1,0 +1,209 @@
+import { useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { tool } from "./bridge";
+import {
+  label, preferredMethod, reasoningModes, relations, stepKinds,
+} from "./model";
+import type { Entry, GraphSummary, Method, ReasoningMode, ToolArguments, ViewMode } from "./model";
+
+export type Editor =
+  | { type: "create" }
+  | { type: "entry" }
+  | { type: "revision"; entry: Entry }
+  | { type: "relation"; from?: string; to?: string }
+  | { type: "step"; parent?: string }
+  | { type: "checkpoint" }
+  | { type: "export" };
+
+interface EditorProps {
+  editor: Editor;
+  mode: ViewMode;
+  entries: Entry[];
+  graphs: GraphSummary[];
+  methods: Method[];
+  sourceGraph?: string;
+  frontier: string[];
+  busy: boolean;
+  onSave: (operation: string, args: ToolArguments) => void;
+  onCancel: () => void;
+}
+
+const editorTitles = {
+  create: "New graph", entry: "Add to graph", revision: "Revise node", relation: "Add relationship",
+  step: "Record step", checkpoint: "Save checkpoint", export: "Export graph",
+};
+
+function Footer({ busy, onCancel, children }: { busy: boolean; onCancel: () => void; children: ReactNode }) {
+  return <div className="editor-actions">
+    <button type="button" className="quiet-button" onClick={onCancel} disabled={busy}>Cancel</button>
+    <button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : children}</button>
+  </div>;
+}
+
+export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, frontier, busy, onSave, onCancel }: EditorProps) {
+  const [kind, setKind] = useState("node");
+  const [stepKind, setStepKind] = useState<(typeof stepKinds)[number]>("branch");
+  const [reasoningMode, setReasoningMode] = useState<ReasoningMode>("graph-of-thoughts");
+  const [method, setMethod] = useState("");
+  const [startSource, setStartSource] = useState("");
+  const isStart = editor.type === "create" && mode === "reasoning";
+  const reasoningEntries = entries.filter((entry) => entry.family === "reason");
+  const evidenceEntries = entries.filter((entry) => entry.family !== "reason" && entry.family !== "checkpoint");
+  const revision = editor.type === "revision" ? editor.entry : null;
+  const editorTitle = isStart ? "Start reasoning run" : editorTitles[editor.type];
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const read = (key: string) => String(form.get(key) ?? "");
+    const title = read("title").trim();
+    const text = read("text");
+    const source = read("source");
+    const evidence = [...new Set(form.getAll("evidence"))];
+    const parent = read("parent");
+    const otherParent = read("otherParent");
+    switch (editor.type) {
+      case "create":
+        onSave(isStart ? "think_step" : "graph_create", isStart ? {
+          title, text, kind: "start", mode: reasoningMode, method: read("method"), depth: read("depth"),
+          ...(read("graph") ? { graph: read("graph") } : {}),
+          ...(evidence.length ? { evidence } : {}),
+        } : { title });
+        break;
+      case "entry":
+        onSave({ node: "graph_write_node", memory: "memory_write", document: "document_write" }[kind]!, {
+          title, text, ...(source ? { source } : {}), ...(evidence.length ? { evidence } : {}),
+        });
+        break;
+      case "revision":
+        onSave("graph_revise_node", { id: editor.entry.id, title, text, source });
+        break;
+      case "relation":
+        onSave("graph_link", { from: read("from"), to: read("to"), relation: read("relation") });
+        break;
+      case "step":
+        onSave("think_step", {
+          kind: stepKind, title, text, parents: [parent, ...(otherParent ? [otherParent] : [])],
+          ...(source ? { source } : {}), ...(evidence.length ? { evidence } : {}),
+        });
+        break;
+      case "checkpoint":
+        onSave("think_checkpoint", { summary: text, frontier: form.getAll("frontier"), evidence });
+        break;
+      case "export":
+        onSave("graph_export", {});
+        break;
+    }
+  }
+
+  return (
+    <form className="graph-editor" aria-label={editorTitle} onSubmit={submit}>
+      <h2>{editorTitle}</h2>
+      {isStart && <>
+        <label>Reasoning mode
+          <select value={reasoningMode} onChange={(event) => {
+            setReasoningMode(event.target.value as ReasoningMode);
+            setMethod("");
+          }}>{Object.entries(reasoningModes).map(([mode, title]) => <option key={mode} value={mode}>{title}</option>)}</select>
+        </label>
+        <label>Thinking method
+          <select name="method" required value={method || preferredMethod(reasoningMode, methods)} onChange={(event) => setMethod(event.target.value)}>
+            {!methods.length && <option value="">No methods available</option>}
+            {methods.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
+          </select>
+        </label>
+        {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description &&
+          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description}</p>}
+        <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
+        <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>
+          {graphs.filter((graph) => graph.storage !== "run").map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
+        </select></label>
+      </>}
+      {editor.type === "entry" && <label>Entry type<select value={kind} onChange={(event) => setKind(event.target.value)}>
+        <option value="node">Node</option><option value="memory">Memory</option><option value="document">Source document</option>
+      </select></label>}
+      {editor.type === "step" && <>
+        <label>Stage<select value={stepKind} onChange={(event) => setStepKind(event.target.value as typeof stepKind)}>
+          {stepKinds.map((value) => <option key={value}>{value}</option>)}
+        </select></label>
+        <label>Parent step<select name="parent" defaultValue={editor.parent ?? ""} required>
+          <option value="">Select a step</option><EntryOptions entries={reasoningEntries} />
+        </select></label>
+        {stepKind === "merge" && <label>Second parent<select name="otherParent" required><option value="">Select a step</option><EntryOptions entries={reasoningEntries} /></select></label>}
+      </>}
+      {["create", "entry", "revision", "step"].includes(editor.type) && <label>Title
+        <input name="title" defaultValue={revision?.title ?? ""} required maxLength={2000} />
+      </label>}
+      {(isStart || ["entry", "revision", "step", "checkpoint"].includes(editor.type)) && <label>
+        {isStart ? "Objective" : editor.type === "checkpoint" ? "Findings, open questions and next steps" : "Text"}
+        <textarea name="text" required defaultValue={revision?.text ?? ""} rows={5} maxLength={editor.type === "checkpoint" ? 15000 : kind === "document" ? 900000 : 100000} />
+      </label>}
+      {["entry", "revision", "step"].includes(editor.type) && <label>Exact source reference{kind !== "document" && " (optional)"}
+        <input name="source" required={kind === "document"} maxLength={2048} defaultValue={revision?.source ?? ""} />
+      </label>}
+      {editor.type === "revision" && <p className="muted compact">Saving creates a linked revision and preserves the previous node.</p>}
+      {editor.type === "export" && <p className="muted compact">Save a copy in graph memory with its source links.</p>}
+      {editor.type === "relation" && <>
+        <label>From<select name="from" defaultValue={editor.from ?? ""} required><option value="">Select a node</option><EntryOptions entries={entries} /></select></label>
+        <label>Relationship<select name="relation">{relations.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
+        <label>To<select name="to" defaultValue={editor.to ?? ""} required><option value="">Select a node</option><EntryOptions entries={entries} /></select></label>
+      </>}
+      {editor.type === "checkpoint" && reasoningEntries.length > 0 && <label>Active frontier
+        <select name="frontier" multiple defaultValue={frontier} size={Math.min(4, reasoningEntries.length)}><EntryOptions entries={reasoningEntries}/></select>
+      </label>}
+      {["entry", "step", "checkpoint"].includes(editor.type) && evidenceEntries.length > 0 && <label>Linked evidence (optional)
+        <select name="evidence" multiple size={Math.min(4, evidenceEntries.length)}><EntryOptions entries={evidenceEntries} /></select>
+      </label>}
+      {isStart && startSource && <SourceEvidence key={startSource} graph={startSource} />}
+      {(editor.type === "step" || editor.type === "checkpoint") && sourceGraph && <SourceEvidence key={sourceGraph} graph={sourceGraph} />}
+      <Footer busy={busy} onCancel={onCancel}>{editor.type === "relation" ? "Save relationship" : editor.type === "export" ? "Export to graph memory" : editor.type === "create" ? isStart ? "Start run" : "Create graph" : editor.type === "step" ? "Save step" : editor.type === "checkpoint" ? "Save checkpoint" : "Save node"}</Footer>
+    </form>
+  );
+}
+
+function EntryOptions({ entries }: { entries: Entry[] }) {
+  return entries.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>);
+}
+
+function SourceEvidence({ graph }: { graph: string }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Entry[]>();
+  const [selected, setSelected] = useState<Record<string, Entry>>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function find() {
+    if (!query.trim() || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      setResults((await tool<{ items: Entry[] }>("graph_search", { graph, query: query.trim(), limit: 20 })).items);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const choices = new Map([...(results ?? []), ...Object.values(selected)].map((entry) => [entry.id, entry]));
+  return <fieldset className="source-chooser">
+    <legend>Evidence from source graph</legend>
+    <div className="source-query"><input aria-label="Search source graph" type="search" value={query} maxLength={512}
+      onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); void find(); }
+      }}/><button type="button" onClick={() => void find()} disabled={loading || !query.trim()}>{loading ? "…" : "Find"}</button></div>
+    {error && <p role="alert" className="compact">{error}</p>}
+    {results?.length === 0 && <p className="muted compact">No matching entries.</p>}
+    {choices.size > 0 && <ul>{[...choices.values()].map((entry) => <li key={entry.id}><label>
+      <input type="checkbox" name="evidence" value={entry.id} checked={!!selected[entry.id]} onChange={(event) => {
+        const checked = event.target.checked;
+        setSelected((old) => {
+          const next = { ...old };
+          if (checked) next[entry.id] = entry;
+          else delete next[entry.id];
+          return next;
+        });
+      }}/><span>{entry.title}</span>
+    </label></li>)}</ul>}
+  </fieldset>;
+}

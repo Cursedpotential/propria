@@ -1,7 +1,8 @@
-"""Private JSON-lines bridge to one embedded SurrealDB 4 datastore."""
+"""Private JSON-lines bridge for hosted graphs and embedded reasoning runs."""
 
-from hashlib import sha256
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from surrealdb import RecordID, Surreal
 
 
 REASONING = {"start", "branch", "action", "observation", "critique", "revision", "merge", "conclusion"}
+RUN_MODES = {"graph-of-thoughts", "tree-of-thoughts", "sequential-thinking", "react"}
 RELATIONS = {"supports", "contradicts", "relates_to", "revises"}
 PARENT_RELATION = {
     "branch": "branches_from",
@@ -22,6 +24,11 @@ PARENT_RELATION = {
     "revision": "revises",
     "merge": "merges",
     "conclusion": "concludes",
+}
+METHODS = {
+    item["id"] for item in json.loads(
+        (Path(__file__).parent / "skills/think/methods.json").read_text(encoding="utf-8")
+    )
 }
 
 
@@ -40,6 +47,13 @@ def bounded(value, default, maximum):
     return value
 
 
+def page_start(values, field="offset"):
+    offset = values.get(field, 0)
+    if not isinstance(offset, int) or offset < 0:
+        raise ValueError(f"{field} must be a non-negative integer")
+    return offset
+
+
 def identifier(table, value):
     if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{32,64}", value):
         raise ValueError(f"invalid {table} ID")
@@ -55,28 +69,15 @@ def as_json(value):
 
 
 class ThinkStore:
-    def __init__(self, db):
+    def __init__(self, db, initialize=False):
         self.db = db
-        self.methods = {
-            item["id"] for item in json.loads(
-                (Path(__file__).parent / "skills/think/methods.json").read_text(encoding="utf-8")
-            )
-        }
         engine = str(db.version())
         if not engine.startswith("surrealdb-4."):
             raise RuntimeError(f"expected SurrealDB 4, found {engine}")
         self.engine = engine
-        db.query(
-            """
-            DEFINE TABLE IF NOT EXISTS graph TYPE NORMAL SCHEMALESS;
-            DEFINE TABLE IF NOT EXISTS entry TYPE NORMAL SCHEMALESS;
-            DEFINE TABLE IF NOT EXISTS edge TYPE RELATION IN entry OUT entry ENFORCED;
-            DEFINE INDEX IF NOT EXISTS entry_graph_kind ON TABLE entry FIELDS graph, kind;
-            DEFINE INDEX IF NOT EXISTS edge_unique ON TABLE edge FIELDS in, out, relation UNIQUE;
-            DEFINE ANALYZER IF NOT EXISTS think_text TOKENIZERS blank, class FILTERS lowercase, ascii;
-            DEFINE INDEX IF NOT EXISTS entry_search ON TABLE entry FIELDS search_text FULLTEXT ANALYZER think_text BM25;
-            """
-        ).execute()
+        if initialize:
+            schema = Path(__file__).with_name("schema.surql").read_text(encoding="utf-8")
+            db.query(schema).execute()
 
     def query(self, sql, **params):
         return self.db.query(sql, params).first()
@@ -93,31 +94,35 @@ class ThinkStore:
             raise ValueError("entry does not exist in this graph")
         return record
 
-    def near(self, graph, ids):
-        return self.query(
+    def near(self, graph, ids, offset=0):
+        edges = self.query(
             "SELECT id, in, out, relation FROM edge WHERE graph = $graph "
-            "AND (in INSIDE $ids OR out INSIDE $ids) LIMIT 200",
-            graph=graph, ids=ids,
+            "AND (in INSIDE $ids OR out INSIDE $ids) ORDER BY id LIMIT 201 START $offset",
+            graph=graph, ids=ids, offset=offset,
         )
+        result = {"edges": edges[:200]}
+        if len(edges) > 200:
+            result["next_edge_offset"] = offset + 200
+        return result
 
     def search(self, graph, values, family=""):
-        needle = required(values, "query", 512).casefold()
+        needle = required(values, "query", 512)
         limit = bounded(values.get("limit"), 15, 50)
         hits = self.query(
             """
             SELECT id, title, kind, source, digest, created,
-                   string::slice(text, 0, 260) AS preview
+                   string::slice(text ?? '', 0, 260) AS preview
             FROM entry WHERE graph = $graph AND ($family = '' OR family = $family)
-            AND (string::lowercase(title) CONTAINS $needle
-              OR string::lowercase(text) CONTAINS $needle
-              OR string::lowercase(source) CONTAINS $needle)
+            AND (string::lowercase(title ?? '') CONTAINS string::lowercase($needle)
+              OR string::lowercase(text ?? '') CONTAINS string::lowercase($needle)
+              OR string::lowercase(source ?? '') CONTAINS string::lowercase($needle))
             ORDER BY created DESC LIMIT $limit
             """,
             graph=graph, family=family, needle=needle, limit=limit,
         )
         return {"items": hits}
 
-    def write(self, graph, values, family, kind):
+    def write(self, graph, values, family, kind, *, node=None, graph_record=None, evidence_records=None, revises=None):
         title = required(values, "title")
         text = required(values, "text", 900_000 if family == "document" else 100_000)
         source = values.get("source", "")
@@ -127,7 +132,7 @@ class ThinkStore:
             raise ValueError("document requires an exact source locator")
         digest = sha256(text.encode()).hexdigest()
         key = sha256(f"{graph.id}\0{source}\0{digest}".encode()).hexdigest()
-        node = RecordID("entry", key if family == "document" else uuid4().hex)
+        node = node or RecordID("entry", key if family == "document" else uuid4().hex)
         content = dict(graph=graph, family=family, kind=kind, title=title, text=text, source=source, digest=digest,
                        created=datetime.now(timezone.utc), search_text=f"{title} {text} {source}")
         if family == "document":
@@ -139,7 +144,13 @@ class ThinkStore:
         parents = values.get("parents") or []
         if len(evidence) + len(parents) > 32:
             raise ValueError("a step accepts up to 32 parent and evidence links")
-        links = [{"to": self.entry(graph, item)["id"], "relation": "grounded_in"} for item in dict.fromkeys(evidence)]
+        evidence_records = evidence_records or {}
+        links = []
+        for item in dict.fromkeys(evidence):
+            record = evidence_records.get(item) or self.entry(graph, item)
+            links.append({"to": record["id"], "relation": "grounded_in"})
+        if revises:
+            links.append({"to": revises, "relation": "revises"})
         if family == "reason":
             if kind == "start" and parents:
                 raise ValueError("a start step does not have parents")
@@ -147,15 +158,12 @@ class ThinkStore:
             if kind != "start" and len(distinct_parents) < (2 if kind == "merge" else 1):
                 raise ValueError("merge requires two distinct parents and other steps require one")
             records = [self.entry(graph, item) for item in distinct_parents]
-            if any(record["family"] != "reason" for record in records):
-                raise ValueError("reasoning parents must be reasoning steps")
-            runs = {record["run"] for record in records}
-            if len(runs) > 1:
-                raise ValueError("reasoning parents must belong to a single run")
-            content["run"] = next(iter(runs), str(node.id))
+            if any(record["family"] != "reason" or record.get("run") != str(graph.id) for record in records):
+                raise ValueError("reasoning parents must be steps from this run")
+            content["run"] = str(graph.id)
             method = values.get("method") or (records[0]["method"] if records else "")
             depth = values.get("depth") or (records[0]["depth"] if records else "micro")
-            if method not in self.methods or depth not in {"micro", "focused", "full"}:
+            if method not in METHODS or depth not in {"micro", "focused", "full"}:
                 raise ValueError("choose a method from think_methods and a supported depth")
             content.update(method=method, depth=depth)
             links.extend({"to": record["id"], "relation": PARENT_RELATION[kind]} for record in records)
@@ -163,6 +171,8 @@ class ThinkStore:
         self.db.query(
             """
             BEGIN TRANSACTION;
+            IF $create_graph { INSERT INTO graph $graph_record; };
+            IF array::len($evidence_records) > 0 { INSERT INTO entry $evidence_records; };
             CREATE $id CONTENT $content;
             FOR $item IN $links {
                 LET $target = $item.to;
@@ -170,7 +180,9 @@ class ThinkStore:
             };
             COMMIT TRANSACTION;
             """,
-            {"id": node, "graph": graph, "content": content, "links": links},
+            {"id": node, "graph": graph, "content": content, "links": links,
+             "create_graph": graph_record is not None, "graph_record": graph_record,
+             "evidence_records": list(evidence_records.values())},
         ).execute()
         return {"entry": self.query(
             "SELECT id, family, kind, title, source, digest, run, method, depth FROM ONLY $id", id=node
@@ -231,9 +243,7 @@ class ThinkStore:
         if family not in {"", "message", "event", "document"}:
             raise ValueError("kind must be message, event or document")
         page_size = bounded(values.get("limit"), 20, 100)
-        offset = values.get("offset", 0)
-        if not isinstance(offset, int) or offset < 0:
-            raise ValueError("offset must be a non-negative integer")
+        offset = page_start(values)
         hits = self.query(
             """
             SELECT id, title, kind, source, version, occurred, digest,
@@ -248,7 +258,7 @@ class ThinkStore:
             result["next_offset"] = offset + page_size
         return result
 
-    def checkpoint(self, graph, values):
+    def checkpoint(self, graph, values, evidence_records=None):
         run = self.entry(graph, values.get("run"))
         if run["kind"] != "start":
             raise ValueError("run must be the original start step ID")
@@ -263,13 +273,21 @@ class ThinkStore:
         sources = values.get("evidence") or []
         if len(sources) > 24:
             raise ValueError("checkpoint accepts up to 24 evidence IDs")
+        evidence_records = evidence_records or {}
         for item in sources:
-            self.entry(graph, item)
+            if item not in evidence_records:
+                self.entry(graph, item)
         content = dict(graph=graph, run=str(run["id"].id), family="checkpoint", kind="checkpoint",
                        title="Reasoning checkpoint", text=summary, created=datetime.now(timezone.utc),
                        frontier=cursor, evidence=sources)
-        return {"checkpoint": self.query("CREATE ONLY $id CONTENT $content",
-                                         id=RecordID("entry", uuid4().hex), content=content)}
+        node = RecordID("entry", uuid4().hex)
+        self.db.query(
+            "BEGIN TRANSACTION; "
+            "IF array::len($evidence_records) > 0 { INSERT INTO entry $evidence_records; }; "
+            "CREATE ONLY $id CONTENT $content; COMMIT TRANSACTION;",
+            {"id": node, "content": content, "evidence_records": list(evidence_records.values())},
+        ).execute()
+        return {"checkpoint": self.query("SELECT * FROM ONLY $id", id=node)}
 
     def resume(self, graph, values):
         run = self.entry(graph, values.get("run"))
@@ -286,12 +304,12 @@ class ThinkStore:
             step["text"] = step["text"][:2000]
         return {"run": run, "checkpoint": current, "frontier": frontier}
 
-    def dispatch(self, operation, values):
+    def dispatch(self, operation, values, evidence_records=None):
         if operation == "ready":
             return {"engine": self.engine}
         if operation == "graph_create":
             return {"graph": self.query(
-                "CREATE ONLY $id SET title = $title, created = time::now()",
+                "CREATE ONLY $id SET title = $title, created = time::now(), storage = 'hosted'",
                 id=RecordID("graph", uuid4().hex), title=required(values, "title"),
             )}
         if operation == "graph_list":
@@ -311,21 +329,34 @@ class ThinkStore:
                 graph=graph,
             )}
         if operation == "think_checkpoint":
-            return self.checkpoint(graph, values)
+            return self.checkpoint(graph, values, evidence_records)
         if operation == "think_resume":
             return self.resume(graph, values)
         if operation == "graph_read":
+            offset = page_start(values)
+            edge_offset = page_start(values, "edge_offset")
             entries = self.query(
-                "SELECT id, title, kind, family, source, run FROM entry WHERE graph = $graph "
-                "ORDER BY created DESC LIMIT 50", graph=graph,
+                "SELECT id, title, kind, family, source, run, created, method, depth, captured_from "
+                "FROM entry WHERE graph = $graph ORDER BY created DESC, id DESC LIMIT 51 START $offset",
+                graph=graph, offset=offset,
             )
-            return {"graph": self.query("SELECT * FROM ONLY $id", id=graph),
-                    "entries": entries, "edges": self.near(graph, [entry["id"] for entry in entries])}
+            page = entries[:50]
+            result = {"graph": self.query("SELECT * FROM ONLY $id", id=graph), "entries": page,
+                      **self.near(graph, [entry["id"] for entry in page], edge_offset)}
+            if len(entries) > 50:
+                result["next_offset"] = offset + 50
+            return result
         if operation == "graph_read_node":
             record = self.entry(graph, values.get("id"))
             if record["family"] == "document":
                 record.pop("text")
-            return {"entry": record, "edges": self.near(graph, [record["id"]])}
+            return {"entry": record, **self.near(graph, [record["id"]], page_start(values, "edge_offset"))}
+        if operation == "graph_revise_node":
+            original = self.entry(graph, values.get("id"))
+            if original["family"] not in {"node", "memory"}:
+                raise ValueError("graph revision requires a manual node or memory entry")
+            revision = {**values, "source": values.get("source", original.get("source", ""))}
+            return self.write(graph, revision, original["family"], original["kind"], revises=original["id"])
         if operation == "graph_link":
             left = self.entry(graph, values.get("from"))["id"]
             right = self.entry(graph, values.get("to"))["id"]
@@ -360,33 +391,301 @@ class ThinkStore:
             kind = values.get("kind")
             if kind not in REASONING:
                 raise ValueError("unknown reasoning step kind")
-            return self.write(graph, values, "reason", kind)
+            return self.write(graph, values, "reason", kind, evidence_records=evidence_records)
         family = {"graph_write_node": "node", "memory_write": "memory", "document_write": "document"}.get(operation)
         if not family:
             raise ValueError("unknown operation")
         return self.write(graph, values, family, family)
 
 
-def main():
-    path = Path(sys.argv[1])
-    if not path.is_absolute():
-        raise ValueError("datastore path must be absolute")
+@contextmanager
+def embedded_store(path, initialize=False):
     location = path.as_posix()
     if sys.platform == "win32":
         location = "./" + Path(os.path.relpath(path, Path.cwd())).as_posix()
     with Surreal("surrealkv://" + location) as db:
         db.use("think", "workspace")
-        store = ThinkStore(db)
-        for line in sys.stdin:
-            try:
-                request = json.loads(line)
-                response = {"result": store.dispatch(request["operation"], request["input"])}
-            except ValueError as err:
-                response = {"error": str(err)}
-            except Exception as err:
-                print(f"Think datastore operation failed: {type(err).__name__}", file=sys.stderr)
-                response = {"error": "Think datastore operation failed"}
-            print(json.dumps(response, default=as_json), flush=True)
+        yield ThinkStore(db, initialize=initialize)
+
+
+def canonical(value):
+    return json.dumps(value, default=as_json, sort_keys=True, ensure_ascii=False).encode()
+
+
+def export_id(graph, table, key):
+    return RecordID(table, sha256(canonical([str(graph.id), table, str(key)])).hexdigest())
+
+
+def graph_batches(store, table, graph):
+    # The table name comes only from the entry/edge loops in export().
+    after = None
+    while True:
+        sql = f"SELECT * FROM {table} WHERE graph = $graph"
+        if after is not None:
+            sql += " AND id > $after"
+        batch = store.query(sql + " ORDER BY id LIMIT 8", graph=graph, after=after)
+        if not batch:
+            return
+        yield batch
+        after = batch[-1]["id"]
+
+
+def snapshot_row(graph, table, source):
+    original = str(source["id"].id)
+    row = {**source, "id": export_id(graph, table, original), "graph": graph, "exported_from": original}
+    if table == "edge":
+        row["in"] = export_id(graph, "entry", row["in"].id)
+        row["out"] = export_id(graph, "entry", row["out"].id)
+    else:
+        if row.get("run"):
+            row["run"] = str(export_id(graph, "entry", row["run"]).id)
+        for field in ("frontier", "evidence"):
+            if field in row:
+                row[field] = [str(export_id(graph, "entry", item).id) for item in row[field]]
+    return row
+
+
+class ThinkRouter:
+    def __init__(self, path, legacy):
+        self.legacy = legacy
+        self.runs = path.with_name("think-runs")
+
+    @contextmanager
+    def hosted(self):
+        url = os.environ.get("THINK_HOSTED_URL", "")
+        ns = os.environ.get("THINK_HOSTED_NS", "")
+        database = os.environ.get("THINK_HOSTED_DB", "")
+        password_file = os.environ.get("THINK_HOSTED_PASSWORD_FILE")
+        token_file = os.environ.get("THINK_HOSTED_TOKEN_FILE")
+        user = os.environ.get("THINK_HOSTED_USER", "")
+        if not url.startswith(("ws://", "wss://")) or not ns or not database:
+            raise ValueError("hosted Think requires a WebSocket URL, namespace and database")
+        if token_file and not password_file:
+            auth = Path(token_file).read_text(encoding="utf-8").strip()
+            if not auth:
+                raise ValueError("hosted Think token file is empty")
+        elif password_file and user and not token_file:
+            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+            if not password:
+                raise ValueError("hosted Think password file is empty")
+            auth = dict(username=user, password=password, namespace=ns, database=database)
+        else:
+            raise ValueError("hosted Think requires one configured token or database user password")
+        with Surreal(url, auth=auth) as db:
+            db.use(ns, database)
+            yield ThinkStore(db)
+
+    @contextmanager
+    def locate(self, value):
+        graph = identifier("graph", value)
+        run_path = self.runs / value / "run.skv"
+        if run_path.exists():
+            with embedded_store(run_path) as store:
+                record = store.query("SELECT * FROM ONLY $id", id=graph)
+                if not record:
+                    raise ValueError("reasoning run does not exist")
+                yield store, record, "run"
+            return
+        if self.legacy:
+            record = self.legacy.query("SELECT * FROM ONLY $id", id=graph)
+            if record:
+                yield self.legacy, record, "legacy"
+                return
+        with self.hosted() as store:
+            record = store.query("SELECT * FROM ONLY $id", id=graph)
+            if not record:
+                raise ValueError("graph does not exist")
+            yield store, record, "hosted"
+
+    def list_graphs(self, values):
+        limit = bounded(values.get("limit"), 25, 100)
+        storage = values.get("storage") or ""
+        if storage not in {"", "hosted", "run", "legacy"}:
+            raise ValueError("storage must be hosted, run or legacy")
+        graphs = []
+        if storage in {"", "run"} and self.runs.exists():
+            for directory in self.runs.iterdir():
+                if not re.fullmatch("[0-9a-f]{32}", directory.name):
+                    continue
+                catalog = directory / "graph.json"
+                if catalog.exists():
+                    graphs.append(json.loads(catalog.read_text(encoding="utf-8")))
+                elif (directory / "run.skv").exists():
+                    # A worker can stop after committing the run but before publishing its card.
+                    with embedded_store(directory / "run.skv") as store:
+                        record = store.query("SELECT * FROM ONLY $id", id=identifier("graph", directory.name))
+                    if record:
+                        self.save_run_card(directory, record)
+                        graphs.append(record)
+        if self.legacy and storage in {"", "legacy"}:
+            graphs.extend({**graph, "storage": "legacy"}
+                          for graph in self.legacy.dispatch("graph_list", {"limit": limit})["graphs"])
+        if storage in {"", "hosted"}:
+            with self.hosted() as store:
+                graphs.extend({**graph, "storage": "hosted"}
+                              for graph in store.dispatch("graph_list", {"limit": limit})["graphs"])
+        graphs.sort(key=lambda graph: str(graph["created"]), reverse=True)
+        return {"graphs": graphs[:limit]}
+
+    @staticmethod
+    def save_run_card(directory, record):
+        pending = directory / "graph.json.tmp"
+        pending.write_bytes(canonical(record))
+        pending.replace(directory / "graph.json")
+
+    def import_evidence(self, store, graph, source_graph, ids):
+        if not ids or not source_graph:
+            return {}
+        if not isinstance(ids, list) or len(ids) > 32:
+            raise ValueError("evidence must contain up to 32 entry IDs")
+        missing = []
+        for item in dict.fromkeys(ids):
+            prior = store and store.query("SELECT graph FROM ONLY $id", id=identifier("entry", item))
+            if not prior:
+                missing.append(item)
+        if not missing:
+            return {}
+        with self.locate(source_graph) as (origin, source, storage):
+            return {
+                item: {**origin.entry(source["id"], item), "graph": graph, "captured_from": {
+                    "graph": source_graph, "entry": item, "storage": storage,
+                }}
+                for item in missing
+            }
+
+    def start(self, values):
+        mode = values.get("mode") or "graph-of-thoughts"
+        if mode not in RUN_MODES:
+            raise ValueError("mode must be graph-of-thoughts, tree-of-thoughts, sequential-thinking or react")
+        title = required(values, "title")
+        required(values, "text", 100_000)
+        if values.get("parents"):
+            raise ValueError("a start step does not have parents")
+        method = values.get("method")
+        depth = values.get("depth") or "micro"
+        if method not in METHODS or depth not in {"micro", "focused", "full"}:
+            raise ValueError("choose a method from think_methods and a supported depth")
+        key = uuid4().hex
+        graph = RecordID("graph", key)
+        record = dict(id=graph, title=title, created=datetime.now(timezone.utc), storage="run",
+                      mode=mode, method=method, depth=depth)
+        source_graph = values.get("graph")
+        if values.get("evidence") and not source_graph:
+            raise ValueError("starting with evidence requires its source graph")
+        if source_graph:
+            with self.locate(source_graph):
+                record["source_graph"] = source_graph
+        evidence = self.import_evidence(None, graph, source_graph, values.get("evidence"))
+        directory = self.runs / key
+        directory.mkdir(parents=True)
+        with embedded_store(directory / "run.skv", initialize=True) as store:
+            result = store.write(graph, values, "reason", "start", node=RecordID("entry", key),
+                                 graph_record=record, evidence_records=evidence)
+            saved = store.query("SELECT * FROM ONLY $id", id=graph)
+        self.save_run_card(directory, saved)
+        result.update(graph=key, run=key, mode=mode)
+        if source_graph:
+            result["source_graph"] = source_graph
+        return result
+
+    def export(self, source, record, storage):
+        if storage == "hosted":
+            raise ValueError("this graph is already hosted")
+        source_graph = record["id"]
+        digest = sha256(canonical([storage, record]))
+        tables = ("entry", "edge")
+        for table in tables:
+            for batch in graph_batches(source, table, source_graph):
+                for row in batch:
+                    digest.update(canonical([table, row]))
+        fingerprint = digest.hexdigest()
+        graph = RecordID("graph", fingerprint)
+        lineage = {"graph": str(source_graph.id), "storage": storage, "digest": fingerprint}
+        exported = {**record, "id": graph, "storage": "hosted", "export": lineage}
+        expected = {"entry": [], "edge": []}
+
+        def export_batches():
+            for table in tables:
+                for batch in graph_batches(source, table, source_graph):
+                    yield table, [snapshot_row(graph, table, row) for row in batch]
+
+        with self.hosted() as destination:
+            prior = destination.query("SELECT * FROM ONLY $id", id=graph)
+            if prior and canonical(prior) != canonical(exported):
+                raise ValueError("hosted graph differs from the selected source snapshot")
+            transaction = nullcontext() if prior else destination.db.begin_transaction()
+            with transaction as txn:
+                if txn is not None:
+                    txn.query("INSERT INTO graph $record", {"record": exported}).execute()
+                for table, batch in export_batches():
+                    if txn is not None:
+                        sql = "INSERT INTO entry $rows" if table == "entry" else "INSERT RELATION INTO edge $rows"
+                        txn.query(sql, {"rows": batch}).execute()
+                    expected[table].append({str(row["id"].id): sha256(canonical(row)).hexdigest() for row in batch})
+            readback = destination.query("SELECT * FROM ONLY $id", id=graph)
+            if canonical(readback) != canonical(exported):
+                raise ValueError("unable to verify the exported graph record")
+            for table, batches in expected.items():
+                for checksums in batches:
+                    rows = destination.query("SELECT * FROM $ids", ids=[RecordID(table, key) for key in checksums])
+                    if {str(row["id"].id): sha256(canonical(row)).hexdigest() for row in rows} != checksums:
+                        raise ValueError(f"unable to verify exported {table} records")
+        return {"graph": readback, "source_graph": source_graph, "digest": fingerprint,
+                "entry_count": sum(map(len, expected["entry"])), "edge_count": sum(map(len, expected["edge"]))}
+
+    def dispatch(self, operation, values):
+        if operation == "ready":
+            return {"engine": self.legacy.engine if self.legacy else None}
+        if operation == "graph_list":
+            return self.list_graphs(values)
+        if operation == "graph_create":
+            with self.hosted() as store:
+                return store.dispatch(operation, values)
+        if operation == "think_step" and values.get("kind") == "start":
+            return self.start(values)
+        with self.locate(values.get("graph")) as (store, record, storage):
+            if operation == "graph_export":
+                return self.export(store, record, storage)
+            if operation in {"memory_write", "graph_revise_node"} and storage != "hosted":
+                raise ValueError("select a hosted graph for this operation")
+            if operation in {"think_step", "think_checkpoint"} and storage != "run":
+                raise ValueError("use the graph ID returned from think_step start")
+            if storage == "legacy" and operation in {"corpus_ingest", "graph_write_node", "graph_link", "document_write"}:
+                raise ValueError("export the legacy graph before adding records")
+            evidence = None
+            if storage == "run" and operation in {"think_checkpoint", "think_resume"}:
+                if values.get("run") != str(record["id"].id):
+                    raise ValueError("run ID must match the selected reasoning graph")
+            if storage == "run" and operation in {"think_step", "think_checkpoint"}:
+                evidence = self.import_evidence(store, record["id"], record.get("source_graph"), values.get("evidence"))
+            result = store.dispatch(operation, values, evidence)
+            if operation == "graph_read":
+                result["graph"]["storage"] = storage
+            return result
+
+
+def main():
+    path = Path(sys.argv[1])
+    if not path.is_absolute():
+        raise ValueError("datastore path must be absolute")
+    if path.exists():
+        with embedded_store(path) as legacy:
+            serve(ThinkRouter(path, legacy))
+    else:
+        serve(ThinkRouter(path, None))
+
+
+def serve(store):
+    for line in sys.stdin:
+        try:
+            request = json.loads(line)
+            response = {"result": store.dispatch(request["operation"], request["input"])}
+        except ValueError as err:
+            response = {"error": str(err)}
+        except Exception as err:
+            print(f"Think datastore operation failed: {type(err).__name__}", file=sys.stderr)
+            response = {"error": "Think datastore operation failed"}
+        print(json.dumps(response, default=as_json), flush=True)
 
 
 if __name__ == "__main__":

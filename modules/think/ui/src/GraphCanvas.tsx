@@ -1,0 +1,147 @@
+import { Graph, layout } from "@dagrejs/dagre";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Background, BackgroundVariant, Controls, Handle, MarkerType, MiniMap, Position,
+  ReactFlow, useNodesState,
+} from "@xyflow/react";
+import type { Edge, Node, NodeProps, ReactFlowInstance } from "@xyflow/react";
+import { entryTone, label } from "./model";
+import type { Entry, Relationship } from "./model";
+import "@xyflow/react/dist/style.css";
+
+const card = { width: 220, height: 82 };
+type GraphNode = Node<{ entry: Entry; vertical: boolean }, "entry">;
+
+function EntryCard({ data, selected, isConnectable }: NodeProps<GraphNode>) {
+  const { entry, vertical } = data;
+  return (
+    <div className="graph-node" data-tone={entryTone(entry)} data-selected={selected}>
+      <Handle type="target" position={vertical ? Position.Top : Position.Left} isConnectable={isConnectable} />
+      <span className="node-kind"><i />{label(entry.kind)}</span>
+      <strong title={entry.title}>{entry.title}</strong>
+      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} isConnectable={isConnectable} />
+    </div>
+  );
+}
+
+const nodeTypes = { entry: EntryCard };
+
+function makeLayout(entries: Entry[], edges: Relationship[], vertical: boolean, reasoning: boolean) {
+  const graph = new Graph({ multigraph: true })
+    .setGraph({ rankdir: vertical ? "TB" : "LR", ranksep: vertical ? 82 : 142, nodesep: 36 });
+  const connectedIds = new Set(edges.flatMap((edge) => [edge.in, edge.out]));
+  for (const entry of entries) if (connectedIds.has(entry.id)) graph.setNode(entry.id, { ...card });
+  for (const edge of edges) {
+    const [source, target] = reasoning && edge.relation !== "grounded_in" ? [edge.out, edge.in] : [edge.in, edge.out];
+    graph.setEdge(source, target, { width: 100, height: 20 }, edge.id);
+  }
+  if (graph.nodeCount()) layout(graph);
+  const unconnected = { index: 0, start: graph.graph().height ? graph.graph().height! + 70 : 0 };
+  return entries.map((entry): GraphNode => {
+    const point = connectedIds.has(entry.id) ? graph.node(entry.id) : undefined;
+    const index = point ? 0 : unconnected.index++;
+    return {
+      id: entry.id,
+      type: "entry",
+      position: point
+        ? { x: point.x - card.width / 2, y: point.y - card.height / 2 }
+        : { x: (index % 3) * (card.width + 60), y: unconnected.start + Math.floor(index / 3) * (card.height + 40) },
+      width: card.width,
+      height: card.height,
+      data: { entry, vertical },
+      ariaLabel: `${label(entry.kind)}: ${entry.title}`,
+    };
+  });
+}
+
+export function GraphCanvas(props: {
+  entries: Entry[];
+  relationships: Relationship[];
+  tree: boolean;
+  reasoning: boolean;
+  selectedEntry?: string;
+  selectedEdge?: string;
+  editable: boolean;
+  onEntry: (id: string) => void;
+  onEdge: (edge: Relationship) => void;
+  onLink: (source: string, target: string) => void;
+  onClear: () => void;
+}) {
+  const { entries, relationships, tree, reasoning, selectedEntry, selectedEdge } = props;
+  const entriesById = useMemo(() => new Set(entries.map((entry) => entry.id)), [entries]);
+  const visible = useMemo(() => relationships.filter((edge) =>
+    entriesById.has(edge.in) && entriesById.has(edge.out)), [relationships, entriesById]);
+  const planned = useMemo(() => makeLayout(entries, visible, tree, reasoning), [entries, visible, tree, reasoning]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>(planned);
+  const [flow, setFlow] = useState<ReactFlowInstance<GraphNode, Edge> | null>(null);
+  const moved = useRef(new Map<string, GraphNode["position"]>());
+
+  useEffect(() => {
+    setNodes(planned.map((node) => ({ ...node, position: moved.current.get(node.id) ?? node.position })));
+  }, [planned, setNodes]);
+
+  const activeNodes = useMemo(() => nodes.map((node) => ({ ...node, selected: node.id === selectedEntry })), [nodes, selectedEntry]);
+  const edges = useMemo(() => visible.map((edge): Edge => {
+    const color = edge.relation === "contradicts" ? "#c3645c" : edge.relation === "grounded_in" ? "#338492" : "#8296b2";
+    const selected = edge.id === selectedEdge;
+    // Reasoning records point back to their parents. Display the direction of progression in the tree.
+    const progression = reasoning && edge.relation !== "grounded_in";
+    return {
+      id: edge.id,
+      source: progression ? edge.out : edge.in,
+      target: progression ? edge.in : edge.out,
+      type: "smoothstep",
+      label: label(edge.relation),
+      labelStyle: { fill: "var(--quiet)", fontSize: 11, fontWeight: 650 },
+      labelBgStyle: { fill: "var(--panel)", fillOpacity: 0.94 },
+      labelBgPadding: [5, 3],
+      labelBgBorderRadius: 3,
+      style: { stroke: color, strokeWidth: selected ? 3 : 1.5, strokeDasharray: edge.relation === "contradicts" ? "5 4" : undefined },
+      markerStart: progression ? { type: MarkerType.ArrowClosed, color } : undefined,
+      markerEnd: progression ? undefined : { type: MarkerType.ArrowClosed, color },
+      selected,
+      ariaLabel: `${label(edge.relation)} relationship`,
+    };
+  }), [visible, reasoning, selectedEdge]);
+
+  useEffect(() => {
+    if (selectedEntry && flow) {
+      const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180;
+      void flow.fitView({ nodes: [{ id: selectedEntry }], maxZoom: 1.15, duration }).catch(() => {});
+    }
+  }, [selectedEntry, flow]);
+
+  return (
+    <ReactFlow
+      aria-label={tree ? "Tree of thoughts" : "Think graph"}
+      nodes={activeNodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      onInit={setFlow}
+      onNodesChange={onNodesChange}
+      onNodeDragStop={(_, node) => { moved.current.set(node.id, node.position); }}
+      onNodeClick={(_, node) => props.onEntry(node.id)}
+      onEdgeClick={(_, eventEdge) => {
+        const edge = visible.find((candidate) => candidate.id === eventEdge.id);
+        if (edge) props.onEdge(edge);
+      }}
+      onPaneClick={props.onClear}
+      onConnect={({ source, target }) => props.onLink(source, target)}
+      isValidConnection={({ source, target }) => source !== target}
+      deleteKeyCode={null}
+      edgesReconnectable={false}
+      nodesConnectable={props.editable}
+      fitView
+      fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+      minZoom={0.08}
+      maxZoom={1.8}
+      panOnScroll
+      zoomOnScroll={false}
+      zoomOnDoubleClick={false}
+    >
+      <Background color="var(--dots)" gap={21} size={1.25} variant={BackgroundVariant.Dots} />
+      <Controls position="bottom-left" showInteractive={false} />
+      {entries.length > 4 && <MiniMap position="bottom-right" nodeColor="var(--map-node)" maskColor="var(--map-mask)" pannable zoomable />}
+    </ReactFlow>
+  );
+}
