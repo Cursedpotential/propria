@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from propria_containerkit.membership import MembershipError, MembershipStore, fingerprint, relative_path
+from propria_containerkit.workspace import digest_id
 from server.studio.placement import PlacementService
 
 
@@ -20,15 +22,41 @@ class ApplyMember(BaseModel):
     shown_version_id: str = Field(min_length=1)
 
 
-class PackageApplyRequest(BaseModel):
+class PackageApplySelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1)
     description: str | None = None
     package_format: str | None = None
     request_key: str = Field(min_length=1, pattern=r"\S")
-    expected_membership_revision: str = Field(pattern=r"^[1-9][0-9]*$")
     members: list[ApplyMember] = Field(min_length=1)
+
+
+class PackageApplyRequest(PackageApplySelection):
+    expected_membership_revision: str = Field(pattern=r"^[1-9][0-9]*$")
+    placement_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class ReviewPlacementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_membership_revision: str = Field(pattern=r"^[1-9][0-9]*$")
+    packages: list[PackageApplySelection] = Field(min_length=1)
+
+
+class DestinationMember(BaseModel):
+    relative_path: str
+    path: str
+
+
+class PackageDestination(BaseModel):
+    package_path: str
+    metadata_path: str
+    members: list[DestinationMember]
+    placement_digest: str
+
+
+class ReviewPlacementResponse(BaseModel):
+    packages: list[PackageDestination]
 
 
 def _saved_occurrence(ws: Any, occurrence_id: str) -> tuple[dict, dict]:
@@ -143,56 +171,75 @@ class ApplyPlacement(PlacementService):
         return resolved
 
 
-def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
-    from propria_containerkit.documents import APPROVER
-    from propria_containerkit.membership import MembershipStore, fingerprint, relative_path
-    from propria_containerkit.pins import b2_key
-    from propria_containerkit.workspace import digest_id
+class ApplyMembership(MembershipStore):
+    """Keep exact saved pins and validate the displayed paths before writing membership."""
 
-    command_id = digest_id("cell-apply", cell_id, body.request_key)
-    request_data = body.model_dump()
-    if body.package_format is None:
-        request_data.pop("package_format")  # Preserve the digest of existing Apply requests.
-    request_digest = fingerprint(request_data)
-    previous = ws._read("cs_meta", command_id)
-    if previous:
-        if previous.get("request_digest") != request_digest:
-            raise HTTPException(409, "Request key already names a different Apply")
-        return previous["context"]
+    def __init__(self, ws: Any, members: list[dict], *, home: str, expected: str | None = None):
+        super().__init__(ws)
+        self.selected = {member["observation_id"]: member for member in members}
+        self.home = home
+        self.expected = expected
 
-    members = _saved_members(ws, body.members)
-    selected = {member["observation_id"]: member for member in members}
+    def _decision(self, row, *args, **kwargs):
+        entry = super()._decision(row, *args, **kwargs)
+        source = entry["source"]
+        from propria_containerkit.pins import b2_key
 
-    class ApplyMembership(MembershipStore):
-        def _decision(self, row, *args, **kwargs):
-            entry = super()._decision(row, *args, **kwargs)
-            source = entry["source"]
-            pin = selected.get(source["observation_id"])
-            if pin is None or (
-                source["source_occurrence_id"],
-                source["source_version_id"],
-                urlsplit(source["source_locator"] or "").netloc,
-                b2_key(source),
-                source["provider_version"],
-                source["size"],
-            ) != (
-                pin["occurrence_id"],
-                pin["version_id"],
-                pin["bucket"],
-                pin["key"],
-                pin["provider_version"],
-                pin["size"],
-            ):
-                raise HTTPException(409, "Saved source changed before adoption. Review the current source")
-            source["source_id"] = pin.get("source_id")
-            # A manual preparation saved the paths under its exact selected boundary.
-            # Keep that boundary when only one file, or one deep branch, survived the listing.
-            metadata = (row.get("payload") or {}).get("metadata") or {}
-            prepared_path = metadata.get("apply_relative_path") if row.get("enumeration_id") else None
-            if prepared_path and (folder := kwargs.get("folder")):
-                entry["container_relative_path"] = relative_path(f"{folder}/{prepared_path}")
-            return entry
+        pin = self.selected.get(source["observation_id"])
+        if pin is None or (
+            source["source_occurrence_id"],
+            source["source_version_id"],
+            urlsplit(source["source_locator"] or "").netloc,
+            b2_key(source),
+            source["provider_version"],
+            source["size"],
+        ) != (
+            pin["occurrence_id"],
+            pin["version_id"],
+            pin["bucket"],
+            pin["key"],
+            pin["provider_version"],
+            pin["size"],
+        ):
+            raise HTTPException(409, "Saved source changed before adoption. Review the current source")
+        source["source_id"] = pin.get("source_id")
+        # A manual preparation saved the paths under its exact selected boundary.
+        # Keep that boundary when only one file, or one deep branch, survived the listing.
+        metadata = (row.get("payload") or {}).get("metadata") or {}
+        prepared_path = metadata.get("apply_relative_path") if row.get("enumeration_id") else None
+        if prepared_path and (folder := kwargs.get("folder")):
+            entry["container_relative_path"] = relative_path(f"{folder}/{prepared_path}")
+        return entry
 
+    def destination(self, package_id: str, entries, packages: dict) -> dict:
+        from propria_containerkit.metadata_paths import package_metadata_prefix
+        from propria_containerkit.placement import package_folder_of, placement_members
+
+        definition = packages[package_id]["definition"]
+        folder = package_folder_of(definition)
+        prefix = self.home + folder + "/"
+        associations = [entry for entry in entries if entry["package_id"] == package_id]
+        resolved = {oid: member | {"object_version_id": member["provider_version"]}
+                    for oid, member in self.selected.items()}
+        planned = placement_members(self.home, associations, {package_id: definition}, resolved)
+        paths = {"package_path": prefix, "metadata_path": self.home + package_metadata_prefix(package_id, folder),
+                 "members": [{"relative_path": row["destination"][len(prefix):], "path": row["destination"]}
+                             for row in planned]}
+        return paths | {"placement_digest": fingerprint({"package_id": package_id, "paths": paths,
+                                                           "members": sorted(self.selected.values(),
+                                                                             key=lambda row: row["occurrence_id"])})}
+
+    def _commit(self, changes, owners, receipt_id, request_digest, actor, **kwargs):
+        if self.expected is not None:
+            _, entries, packages = changes[0]
+            package_id = "pkg_" + digest_id(receipt_id, "0")
+            if self.destination(package_id, entries, packages)["placement_digest"] != self.expected:
+                raise HTTPException(409, "Destination changed. Review placement again")
+        return super()._commit(changes, owners, receipt_id, request_digest, actor, **kwargs)
+
+
+def _apply_command(cell_id: str, body: PackageApplySelection, members: list[dict],
+                   revision: int, request_digest: str | None = None) -> dict:
     package_edit = {"operation": "create_package", "label": body.name, "folder": body.name,
                     "description": body.description,
                     "member_entry_ids": [member["observation_id"] for member in members]}
@@ -203,14 +250,62 @@ def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict
 
         types = PackageTypes(os.environ.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
         package_edit["package_format"] = _package_format(body.package_format, types)
+    return {"request_key": digest_id("cell-apply", cell_id, body.request_key),
+            "expected_membership_revision": revision, "edits": [package_edit],
+            **({"apply_request_digest": request_digest} if request_digest else {})}
 
-    store = ApplyMembership(ws)
-    command = {
-        "request_key": command_id,
-        "expected_membership_revision": int(body.expected_membership_revision),
-        "apply_request_digest": request_digest,
-        "edits": [package_edit],
-    }
+
+def _apply_digest(body: PackageApplyRequest) -> str:
+    data = body.model_dump()
+    for field in ("package_format", "placement_digest"):
+        if data[field] is None:
+            data.pop(field)  # Preserve the fingerprint of existing Apply requests.
+    return fingerprint(data)
+
+
+def _review_destinations(ws: Any, cell_id: str, review: ReviewPlacementRequest, actor: str) -> dict:
+    from propria_containerkit.membership import package_folder
+    from server.api.cell_routes import _head, _location
+
+    head = _head(ws, cell_id)
+    revision = int(review.expected_membership_revision)
+    membership = MembershipStore(ws)
+    membership._check_expected(membership._head(cell_id), revision)
+    _, entries, packages = membership.snapshot(cell_id, revision)
+    decisions = {entry["association_id"]: entry for entry in entries}
+    _, location = _location(head)
+    home = location["prefix"].rstrip("/") + "/"
+    names = [package_folder(item.name).casefold() for item in review.packages if item.name.strip()]
+    if len(names) != len(set(names)) or len({item.request_key for item in review.packages}) != len(review.packages):
+        raise HTTPException(422, "Use a distinct name and request key for every Package")
+    destinations = []
+    folders: dict[str, str] = {}
+    for item in review.packages:
+        members = _saved_members(ws, item.members)
+        store = ApplyMembership(ws, members, home=home)
+        command = _apply_command(cell_id, item, members, revision)
+        rid, _, replay = store._receipt("edit", cell_id, command, actor)
+        if replay:
+            raise HTTPException(409, "This Package request was already applied")
+        package = store._create_package(cell_id, command["edits"][0], rid, 0, decisions, packages, folders)
+        destinations.append(store.destination(package["unit_id"], decisions.values(), packages))
+    return {"packages": destinations}
+
+
+def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str, *, home: str) -> dict:
+    from propria_containerkit.documents import APPROVER
+
+    command_id = digest_id("cell-apply", cell_id, body.request_key)
+    request_digest = _apply_digest(body)
+    previous = ws._read("cs_meta", command_id)
+    if previous:
+        if previous.get("request_digest") != request_digest:
+            raise HTTPException(409, "Request key already names a different Apply")
+        return previous["context"]
+
+    members = _saved_members(ws, body.members)
+    store = ApplyMembership(ws, members, home=home.rstrip("/") + "/", expected=body.placement_digest)
+    command = _apply_command(cell_id, body, members, int(body.expected_membership_revision), request_digest)
     result = store.edit(cell_id, command, actor=actor, approved_by=APPROVER)
     package_id = "pkg_" + digest_id(result["receipt_id"], "0")
     first_actor = ws._read("cs_audit", result["receipt_id"])["actor"]
@@ -255,6 +350,18 @@ def register_cell_apply(app: FastAPI) -> None:
 
         return _source_detail(workspace(request), occurrence_id)
 
+    @app.post("/v1/cells/{cell_id}/packages/placement-preview", tags=["cells"],
+              response_model=ReviewPlacementResponse, operation_id="previewPackagePlacement")
+    def preview_package_placement(cell_id: str, body: ReviewPlacementRequest, request: Request):
+        """Compute exact destination paths from saved source pins without changing Cell membership."""
+        from server.api.cell_routes import owner, workspace
+
+        actor = owner(request)
+        try:
+            return _review_destinations(workspace(request), cell_id, body, actor.subject)
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
     @app.post("/v1/cells/{cell_id}/packages", status_code=202, tags=["cells"], operation_id="applyPackage")
     async def apply_package(cell_id: str, body: PackageApplyRequest, request: Request):
         from propria_containerkit.membership import MembershipError
@@ -270,7 +377,7 @@ def register_cell_apply(app: FastAPI) -> None:
         service = ApplyPlacement(ws, dict(os.environ))
         try:
             bucket = CellBucket(cell_id, location["prefix"])
-            context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject)
+            context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject, home=location["prefix"])
             pid = context["package_id"]
             plan_request = _placement_request(ws, context)
             plan = await service.plan(cell_id, plan_request, context["actor"])

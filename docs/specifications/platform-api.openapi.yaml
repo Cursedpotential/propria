@@ -530,6 +530,57 @@ paths:
           $ref: '#/components/responses/E404'
         '502':
           $ref: '#/components/responses/E502'
+  /v1/cells/{cell_id}/packages/placement-preview:
+    post:
+      operationId: previewPackagePlacement
+      tags:
+      - cells
+      summary: Calculate exact destination paths for a reviewed selection of saved source versions.
+      x-status: live
+      x-kind: read
+      security:
+      - workbenchSession: []
+      parameters:
+      - name: cell_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_membership_revision, packages]
+              properties:
+                expected_membership_revision: *id001
+                packages:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/PackageApplySelection'
+      responses:
+        '200':
+          description: Exact keys in the order requested. No Package, Cell membership, or storage objects are written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packages]
+                properties:
+                  packages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PackageDestination'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
   /v1/cells/{cell_id}/packages:
     post:
       operationId: applyPackage
@@ -3692,6 +3743,38 @@ components:
       required:
       - occurrence_id
       - shown_version_id
+    PackageDestination:
+      type: object
+      required: [package_path, metadata_path, members, placement_digest]
+      properties:
+        package_path: *id001
+        metadata_path: *id001
+        placement_digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        members:
+          type: array
+          items:
+            type: object
+            required: [path, relative_path]
+            properties:
+              path: *id001
+              relative_path: *id001
+    PackageApplySelection:
+      type: object
+      properties:
+        name: *id001
+        description:
+          type: [string, 'null']
+        package_format:
+          type: [string, 'null']
+        request_key: *id001
+        members:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ApplyMember'
+      required: [name, request_key, members]
     PackageApplyRequest:
       type: object
       properties:
@@ -3710,6 +3793,10 @@ components:
         expected_membership_revision:
           type: string
           description: Cell membership revision the screen showed; 409 if the cell moved on
+        placement_digest:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{64}$'
+          description: The digest from placement preview. Apply rejects a changed destination before writing membership.
         members:
           type: array
           items:

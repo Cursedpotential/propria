@@ -554,6 +554,7 @@ type PreviewHTTPHandler struct {
 	repairs          RepairDecisionWriter
 	handlerDecisions HandlerSelectionDecisionWriter
 	cursorKey        []byte
+	readOnlyHistory  bool
 	sourceContext    sourcecontext.Validator
 	// batch is nil until UseBatchWorkflow is called; the batch routes then
 	// answer 503 instead of 404. Byline: Claude Code · Opus 5 · 2026-09-21
@@ -596,6 +597,20 @@ type OperationDetail struct {
 type OperationListResponse struct {
 	Items      []OperationSummary `json:"items"`
 	NextCursor *string            `json:"next_cursor,omitempty"`
+}
+
+// NewImportHistoryHandler exposes the durable operation reads without legacy mutation handlers.
+func NewImportHistoryHandler(workflow PreviewWorkflow, store PreviewStore, batch BatchWorkflowClient, cursorKey []byte) (http.Handler, error) {
+	if workflow == nil || store == nil || batch == nil || len(cursorKey) < 32 {
+		return nil, errors.New("import history requires workflow and batch readers, store, and cursor key")
+	}
+	h := &PreviewHTTPHandler{workflow: workflow, store: store, batch: batch,
+		cursorKey: append([]byte(nil), cursorKey...), readOnlyHistory: true}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /reference-import/operations", h.operations)
+	mux.HandleFunc("GET /reference-import/operations/{preview_handle}", h.operation)
+	mux.HandleFunc("GET /reference-import/batches/{batch_id}", h.batchStatus)
+	return mux, nil
 }
 
 func NewPreviewHTTPHandler(workflow PreviewWorkflow, store PreviewStore, repairs RepairDecisionWriter, handlerDecisions HandlerSelectionDecisionWriter, cursorKey []byte, validators ...sourcecontext.Validator) (*PreviewHTTPHandler, error) {
@@ -1088,6 +1103,8 @@ func (h *PreviewHTTPHandler) readOperationState(ctx context.Context, binding Pre
 		eligible, eligibilityReason = false, "This operation has finished; its saved artifacts remain inspectable."
 	} else if state.Lifecycle == proffer.OperationUnavailable {
 		eligible, eligibilityReason = false, "Durable workflow state is unavailable."
+	} else if h.readOnlyHistory {
+		eligible, eligibilityReason = false, "Import history is read-only."
 	}
 	return OperationSummary{
 		MutationEligible: eligible, MutationReason: eligibilityReason,

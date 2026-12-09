@@ -29,6 +29,7 @@ export const platformWorkbenchApi = {
   cell: operation("planned", "GET", "/v1/cells/{cell_id}"),
   cellCreate: operation("planned", "POST", "/v1/cells"),
   cellPackageApply: operation("planned", "POST", "/v1/cells/{cell_id}/packages"),
+  cellPackagePreview: operation("published", "POST", "/v1/cells/{cell_id}/packages/placement-preview"),
   cellIndex: operation("planned", "GET", "/v1/cells/{cell_id}/index"),
   package: operation("planned", "GET", "/v1/packages/{package_id}"),
   activities: operation("published", "GET", "/v1/activity"),
@@ -90,7 +91,14 @@ export type CellPackageRequest = {
   package_format?: string;
   request_key: string;
   expected_membership_revision: string;
+  placement_digest?: string;
   members: { occurrence_id: string; shown_version_id: string }[];
+};
+export type PackageDestination = {
+  package_path: string;
+  metadata_path: string;
+  members: { path: string; relative_path: string }[];
+  placement_digest: string;
 };
 export type CellPackageStarted = { operation_id: string; package_id: string; decision_id: string };
 export type CellPackageReceipt = {
@@ -181,6 +189,14 @@ export const sourceReads = {
 };
 
 export const cellOperations = {
+  previewPlacement: (cellId: string, body: {
+    expected_membership_revision: string;
+    packages: Omit<CellPackageRequest, "expected_membership_revision" | "placement_digest">[];
+  }) => apiFetch<{ packages: PackageDestination[] }>(cellPath(platformWorkbenchApi.cellPackagePreview.path, cellId), {
+    method: platformWorkbenchApi.cellPackagePreview.method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }),
   list: (query: CursorQuery, signal: AbortSignal) =>
     apiFetch<CursorPage<CellDetails>>(withCursor(platformWorkbenchApi.cells.path, query), { signal }),
   read: (cellId: string, signal: AbortSignal) =>

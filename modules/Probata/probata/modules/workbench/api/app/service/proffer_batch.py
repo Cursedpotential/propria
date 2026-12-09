@@ -11,7 +11,7 @@ start is the same governed action as a single start.
 from __future__ import annotations
 
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from app.repo.object_store_client import validate_source_key
 from app.service.matter_mode import (
@@ -27,6 +27,7 @@ from app.service.proffer import (
     _validated,
 )
 from app.service.proffer_errors import ProfferError
+from app.service.proffer_operations import _read_history
 from app.types.matter_mode import MatterMode
 from app.types.proffer_batch import (
     ProfferBatchStartRequest,
@@ -108,11 +109,10 @@ async def batch_status(batch_id: str, *, mode: MatterMode) -> ProfferBatchStatus
     """Read a batch only with explicit durable policy and fixed-case scope proof.
 
     Inputs: batch ID and requested policy. Output: items/counts or a closed error.
-    Effects: one engine GET. Pick over operation detail for folder progress.
+    Effects: one durable Temporal read for folder progress.
     """
-    response = await _request("GET", f"/reference-import/batches/{batch_id}")
-    raw = _json_payload(response, "batch status")
-    if not isinstance(raw, dict) or (
+    raw = await _read_history("/reference-import/batches/" + quote(batch_id, safe=""))
+    if (
         raw.get("operating_mode") != mode
         or raw.get("matter_id") != str(_mode_call(configured_matter_id))
         or raw.get("court_case_id") != str(_mode_call(configured_court_case_id))

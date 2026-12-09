@@ -7,12 +7,18 @@ import {
   type CellPackageReceipt,
   type CellPackageRequest,
   type CellPackageStarted,
+  type PackageDestination,
 } from "@/lib/platform-workbench-api";
 import type { PreparedApplySelection } from "@/lib/studio-membership-client";
 import { proposalErrorText } from "@/lib/studio-proposals";
 
+export type ReviewedPlacement = PreparedApplySelection & {
+  requestKey: string;
+  destination: PackageDestination;
+};
+
 type PlacementEntry = {
-  selection: PreparedApplySelection;
+  selection: ReviewedPlacement;
   request?: CellPackageRequest;
   started?: CellPackageStarted;
   receipt?: CellPackageReceipt;
@@ -26,6 +32,7 @@ async function waitForPlacement(
   cellId: string,
   operation: CellPackageStarted,
   request: CellPackageRequest,
+  destination: PackageDestination,
   signal: AbortSignal
 ) {
   for (;;) {
@@ -52,6 +59,9 @@ async function waitForPlacement(
     !receipt ||
     receipt.cell_id !== cellId ||
     receipt.package_id !== operation.package_id ||
+    receipt.pack_path !== destination.metadata_path ||
+    new Set(receipt.members.map(({ b2_key }) => b2_key)).size !== destination.members.length ||
+    !destination.members.every(({ path }) => receipt.members.some(({ b2_key }) => b2_key === path)) ||
     !placed.metadata_paths.includes(receipt.pack_path + "manifest.json") ||
     !placed.metadata_paths.includes(receipt.pack_path + "package.yaml") ||
     members.length !== request.members.length ||
@@ -78,7 +88,7 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
   const attempt = useRef<PlacementReview | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const start = async (target: string, revision: string, selections: PreparedApplySelection[]) => {
+  const start = async (target: string, revision: string, selections: ReviewedPlacement[]) => {
     if (controller.current || complete) return;
     const current: PlacementReview = attempt.current ?? {
       target,
@@ -103,7 +113,8 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
         entry.request ??= {
           name: entry.selection.name,
           package_format: entry.selection.package_format || undefined,
-          request_key: crypto.randomUUID(),
+          request_key: entry.selection.requestKey,
+          placement_digest: entry.selection.destination.placement_digest,
           expected_membership_revision: current.revision,
           members: entry.selection.members.map(({ occurrence_id, shown_version_id }) => ({
             occurrence_id,
@@ -117,6 +128,7 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
           current.target,
           entry.started,
           entry.request,
+          entry.selection.destination,
           monitor.signal
         );
         entry.receipt = receipt;
@@ -129,6 +141,9 @@ export function useApplyPlacement(onPlaced: (cellId: string) => void) {
       if (!monitor.signal.aborted) {
         setError(proposalErrorText(e));
         if (active && e instanceof PlacementFailed) active.started = undefined;
+        if (e instanceof ApiError && e.status === 409 && e.message === "Destination changed. Review placement again") {
+          setMustReview(true);
+        }
         if (e instanceof ApiError && e.status === 409 && e.message === "Reload and review membership changes") {
           if (!current.entries.some((entry) => entry.receipt)) {
             setMustReview(true);

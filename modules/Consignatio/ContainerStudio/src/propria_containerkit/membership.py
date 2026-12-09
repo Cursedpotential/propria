@@ -935,62 +935,7 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                                           if k not in ("conversation_count", "export_members")}
                 definition["identity"]["packaging_scope"] = "whole_files"
             elif edit.get("operation") == "create_package":
-                observations = edit.get("member_entry_ids") or []
-                label = (edit.get("label") or "").strip()
-                if not observations or len(observations) != len(set(observations)) or not label:
-                    raise MembershipError("invalid_package", "Name a package and select unique saved members", 422)
-                # ``folder`` (2026-11-16): a package Matt composed at approval lands under its own named folder.
-                new_folder = package_folder(edit.get("folder"))
-                if new_folder and (new_folder in folders.values()):
-                    raise MembershipError("duplicate_package_name", f"Two packages cannot share the folder name "
-                                          f"{new_folder}", 422, name=new_folder)
-                if new_folder:
-                    from .naming import check_unique
-                    check_unique(self.ws, new_folder, "package", kind="package")
-                pid = "pkg_" + digest_id(rid, str(index))
-                # Its folder in the container home is named after the package (Matt 2026-11-23): the folder named
-                # here, else the package's label.
-                new_folder, chat = self._home_folder(new_folder or label, pid, decisions, packages, folders,
-                                                     {"kind": "unresolved",
-                                                      "package_format": edit.get("package_format")})
-                members, rows = [], []
-                pins: dict[str, dict] = {}
-                for oid in observations:
-                    observation = self.ws._read("cs_occurrence", oid)
-                    if not observation:
-                        raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
-                    if observation.get("record_pointer"):
-                        raise MembershipError("whole_files_required", "Choose the whole source file, not an internal record", 409)
-                    rows.append(observation)
-                package_paths = [observation.get("path") for observation in rows]
-                for observation in rows:
-                    # A detector's member observation takes its physical pin (exact B2 version), as adoption does.
-                    found_in = observation.get("container_id")
-                    if found_in and observation.get("role") != "container_source":
-                        if found_in not in pins:
-                            pins[found_in] = self._physical_pins(found_in)
-                        pinned = self._pinned(observation, pins[found_in])
-                    else:
-                        pinned = observation
-                    item = self._decision(pinned, pid, package_paths=package_paths, folder=new_folder)
-                    decisions[item["association_id"]] = item
-                    members.append({"uri": observation["uri"], "path": observation["path"],
-                                    "role": item["role"], "record_pointer": observation.get("record_pointer")})
-                definition = {"id": pid, "container_id": container_id, "kind": "unresolved",
-                              "group_key": label, "confidence": "needs_review", "selection": "keep",
-                              "members": members, "representation": "logical", "identity": {}, "stats": {}}
-                definition["folder"] = new_folder
-                if chat:
-                    definition["folder_basis"] = chat
-                folders[pid] = new_folder
-                if edit.get("package_format"):
-                    # The package type Matt chose (format registry ID); it decides the parse plan (owner 01:19).
-                    definition["package_format"] = edit["package_format"]
-                packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
-                package_head = {"unit_id": pid, "container_id": container_id, "_new": True,
-                                "payload": definition, "selection": "keep"}
-                if edit.get("description") is not None:
-                    package_head["description"] = edit["description"]
+                package_head = self._create_package(container_id, edit, rid, index, decisions, packages, folders)
                 guards.append((package_head, container_id, 1))
             elif edit.get("operation") == "remove_package":
                 pid = edit["package_id"]
@@ -1028,6 +973,67 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
         return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor,
                             approved=approved)
+
+    def _create_package(self, container_id: str, edit: dict, rid: str, index: int,
+                        decisions: dict, packages: dict, folders: dict) -> dict:
+        """Resolve a whole-file Package against the supplied membership, without writing it."""
+        observations = edit.get("member_entry_ids") or []
+        label = (edit.get("label") or "").strip()
+        if not observations or len(observations) != len(set(observations)) or not label:
+            raise MembershipError("invalid_package", "Name a package and select unique saved members", 422)
+        # ``folder`` (2026-11-16): a package Matt composed at approval lands under its own named folder.
+        new_folder = package_folder(edit.get("folder"))
+        if new_folder and (new_folder in folders.values()):
+            raise MembershipError("duplicate_package_name", f"Two packages cannot share the folder name "
+                                  f"{new_folder}", 422, name=new_folder)
+        if new_folder:
+            from .naming import check_unique
+            check_unique(self.ws, new_folder, "package", kind="package")
+        pid = "pkg_" + digest_id(rid, str(index))
+        # Its folder in the container home is named after the package (Matt 2026-11-23): the folder named
+        # here, else the package's label.
+        new_folder, chat = self._home_folder(new_folder or label, pid, decisions, packages, folders,
+                                             {"kind": "unresolved",
+                                              "package_format": edit.get("package_format")})
+        members, rows = [], []
+        pins: dict[str, dict] = {}
+        for oid in observations:
+            observation = self.ws._read("cs_occurrence", oid)
+            if not observation:
+                raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
+            if observation.get("record_pointer"):
+                raise MembershipError("whole_files_required", "Choose the whole source file, not an internal record", 409)
+            rows.append(observation)
+        package_paths = [observation.get("path") for observation in rows]
+        for observation in rows:
+            # A detector's member observation takes its physical pin (exact B2 version), as adoption does.
+            found_in = observation.get("container_id")
+            if found_in and observation.get("role") != "container_source":
+                if found_in not in pins:
+                    pins[found_in] = self._physical_pins(found_in)
+                pinned = self._pinned(observation, pins[found_in])
+            else:
+                pinned = observation
+            item = self._decision(pinned, pid, package_paths=package_paths, folder=new_folder)
+            decisions[item["association_id"]] = item
+            members.append({"uri": observation["uri"], "path": observation["path"],
+                            "role": item["role"], "record_pointer": observation.get("record_pointer")})
+        definition = {"id": pid, "container_id": container_id, "kind": "unresolved",
+                      "group_key": label, "confidence": "needs_review", "selection": "keep",
+                      "members": members, "representation": "logical", "identity": {}, "stats": {}}
+        definition["folder"] = new_folder
+        if chat:
+            definition["folder_basis"] = chat
+        folders[pid] = new_folder
+        if edit.get("package_format"):
+            # The package type Matt chose (format registry ID); it decides the parse plan (owner 01:19).
+            definition["package_format"] = edit["package_format"]
+        packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
+        package_head = {"unit_id": pid, "container_id": container_id, "_new": True,
+                        "payload": definition, "selection": "keep"}
+        if edit.get("description") is not None:
+            package_head["description"] = edit["description"]
+        return package_head
 
     @staticmethod
     def _check_reshaped(request: dict, decisions: dict) -> None:

@@ -30,6 +30,9 @@ COPY modules/engine/historyagent ./historyagent
 COPY modules/engine/extraction ./extraction
 COPY modules/engine/cmd/chat-history ./cmd/chat-history
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/chat-history ./cmd/chat-history
+COPY modules/engine/ ./
+COPY modules/forks/sbv/ ../forks/sbv/
+RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o /out/proffer-history ./cmd/proffer-history
 
 FROM python:3.12-slim
 
@@ -73,6 +76,7 @@ COPY . .
 # Workbench web build, served by the Workbench static mount (STATIC_DIR).
 COPY --from=webbuild /web/dist /app/static
 COPY --from=chatsbuild /out/chat-history /usr/local/bin/chat-history
+COPY --from=chatsbuild /out/proffer-history /usr/local/bin/proffer-history
 COPY --from=sbvbuild /src/modules/forks/sbv/frontend/dist /app/sbv-static
 # Container Studio kit (propria_containerkit), imported as a library by server/studio (plan D9).
 # It lives in modules/Consignatio/ContainerStudio, outside this build context, so deploy/exec.yaml
