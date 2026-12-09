@@ -684,25 +684,23 @@ export function CandidatePackagePicker({
     <details className="src-candidate-picker" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Candidate Packages{picked.size ? ` (${picked.size} selected)` : ""}</summary>
       {open && (
-        <>
-          <div className="src-candidate-tools">
-            {root && <DetectFolder key={`${root}:${folder}`} root={root} folder={folder} />}
-            <RescanCandidates />
-          </div>
-          <CandidateList
-            enabled
-            compact
-            isChecked={(id) => picked.has(id)}
-            isDisabled={(row) => !!row.adopted_into && !picked.has(row.candidate_package_id)}
-            onToggleRow={(row) => {
-              const next = new Map(picked);
-              if (next.has(row.candidate_package_id)) next.delete(row.candidate_package_id);
-              else next.set(row.candidate_package_id, row);
-              onPick(next);
-            }}
-          />
-        </>
+        <div className="src-candidate-tools">
+          {root && <DetectFolder key={`${root}:${folder}`} root={root} folder={folder} />}
+          <RescanCandidates />
+        </div>
       )}
+      <CandidateList
+        enabled={open}
+        compact
+        isChecked={(id) => picked.has(id)}
+        isDisabled={(row) => !!row.adopted_into && !picked.has(row.candidate_package_id)}
+        onToggleRow={(row) => {
+          const next = new Map(picked);
+          if (next.has(row.candidate_package_id)) next.delete(row.candidate_package_id);
+          else next.set(row.candidate_package_id, row);
+          onPick(next);
+        }}
+      />
     </details>
   );
 }

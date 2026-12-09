@@ -1,7 +1,7 @@
 {
   "services": {
     "platform-api": {
-      "image": "platform-api:workbench-sources-history-20261209-r2",
+      "image": "platform-api:workbench-candidates-20261209",
       "pull_policy": "never",
       "container_name": "propria-platform-api",
       "init": true,
