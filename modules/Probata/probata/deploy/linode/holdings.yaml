@@ -1,0 +1,104 @@
+name: propria-holdings
+services:
+  holdings:
+    image: propria-holdings:ovh-20261209-36b754c
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+    - path: /data/probata/secrets/linode-holdings/holdings.env
+      format: raw
+    working_dir: /app
+    command:
+    - python
+    - /app/server.py
+    volumes:
+    - type: bind
+      source: /data/probata/config/holdings/resolver
+      target: /app/holdings-resolver
+      read_only: true
+    - type: bind
+      source: /data/probata/config/holdings-provider-broker/holdings.json
+      target: /app/provider-broker.json
+      read_only: true
+    - type: bind
+      source: /data/probata/volumes/duckdb-elt
+      target: /data/duckdb-elt
+      read_only: false
+    - type: bind
+      source: /data/probata/secrets/casebible-b2.json
+      target: /run/secrets/duckdb-elt-b2
+      read_only: true
+    - type: bind
+      source: /data/probata/secrets/duckdb-elt/token
+      target: /run/secrets/duckdb-elt-token
+      read_only: true
+    - type: bind
+      source: /data/probata/secrets/holdings/catalog
+      target: /run/secrets/holdings
+      read_only: true
+    networks:
+      probata:
+        aliases:
+        - holdings
+        - duckdb-elt
+    user: 10001:10001
+    mem_limit: 3221225472
+    cpus: 2.0
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import json,urllib.request; version=json.load(urllib.request.urlopen('http://127.0.0.1:9495/health',timeout=3))['version'];
+        assert int(version.split('.')[0]) >= 2
+      interval: 20000000000ns
+      timeout: 5000000000ns
+      retries: 3
+      start_period: 45000000000ns
+    ports:
+    - 127.0.0.1:9494:9494
+    - 127.0.0.1:9495:9495
+    - 100.124.0.81:9495:9495
+    depends_on:
+    - holdings-provider-broker
+  holdings-provider-broker:
+    image: propria-holdings-provider-broker:ovh-20261209-36b754c
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+    - path: /data/probata/secrets/linode-holdings/holdings-provider-broker.env
+      format: raw
+    working_dir: /app
+    command:
+    - python
+    - run_broker.py
+    volumes:
+    - type: bind
+      source: /data/probata/config/holdings-provider-broker/holdings.json
+      target: /app/provider-broker.json
+      read_only: true
+    - type: bind
+      source: /mnt/holdings-desktop-broker
+      target: /holdings-local/desktop
+      read_only: false
+    - type: bind
+      source: /data/probata/exchange
+      target: /holdings-local/exchange
+      read_only: false
+    - type: bind
+      source: /data/probata/secrets/holdings/provider
+      target: /run/secrets/provider
+      read_only: true
+    - type: bind
+      source: /data/probata/secrets/holdings/catalog/provider-broker-token
+      target: /run/secrets/holdings/provider-broker-token
+      read_only: true
+    networks:
+      probata:
+        aliases:
+        - holdings-provider-broker
+    user: 10001:10001
+    mem_limit: 134217728
+networks:
+  probata:
+    external: true

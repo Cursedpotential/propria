@@ -2,6 +2,7 @@
 import asyncio
 import hmac
 import json
+import os
 import time
 import uuid
 from starlette.responses import JSONResponse
@@ -10,7 +11,7 @@ STATES = {"queued":"submitted","running":"working","interrupted":"failed","timed
 PROFILES = {"devbox":"devbox-worker","codex":"remote-codex-worker","opencode":"remote-opencode-worker"}
 
 def agent_card(profile, legacy):
-    upstream = "http://100.91.190.107:8787/a2a/" + ("" if profile == "devbox" else profile)
+    upstream = os.environ.get("REMOTE_WORKER_BASE_URL", "http://100.91.190.107:8787").rstrip("/") + "/a2a/" + ("" if profile == "devbox" else profile)
     result = {
         "name": PROFILES[profile], "version":"1.0.0",
         "description":"Delegate a devbox task using LiteLLM. The unified endpoint defaults to Codex. Select OpenCode with metadata.harness=opencode. Submit text or continue an input-required task.",

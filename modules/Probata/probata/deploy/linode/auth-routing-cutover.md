@@ -4,13 +4,15 @@
 
 | Workload | Authoritative side | Other side |
 | --- | --- | --- |
-| Logto | OVH is live behind the existing public DNS and writes to source PostgreSQL 14 | Linode Logto is stopped. Its TLS and issuer checks passed on the 14:46 snapshot, which is now historical. |
+| Logto | OVH is live behind the existing public DNS and writes to source PostgreSQL 14 | Linode Logto is stopped. Its TLS and issuer checks passed again on the 17:36 Logto-only snapshot, which became historical when OVH resumed. |
 | LiteLLM | Linode serves the existing private `svc:litellm` and writes to shared PostgreSQL 18 | OVH LiteLLM is stopped and its Tailscale advertisement is drained. OVH PostgreSQL 16 is retained for recovery. |
 | OVH Platform API | The existing container still calls `http://100.72.169.40:4110/v1` | The active [temporary native OVH bridge](propria-litellm-ovh-bridge.service) forwards that tailnet-only address to the Linode-owned LiteLLM service over validated TLS. |
 
 The paired 14:46 bundle and staged databases are retained for recovery. Treat the paired restore as completed and superseded. Replaying its LiteLLM archive would discard writes made on Linode after cutover. All remaining public work uses a **fresh Logto-only snapshot and restore**. Keep shared PostgreSQL and Linode LiteLLM running throughout.
 
 Public Cloudflare DNS approval is pending. The earlier automatic review rejected the patch because it required an explicit user-authored instruction authorizing both public records. OVH was resumed while this approval is pending. Continue only after that approval and coordination with the ingress owner.
+
+The 17:36 UTC Logto-only attempt also passed origin acceptance but was rejected by automatic public-DNS approval review. OVH resumed healthy and normal public discovery/admin checks passed. See the [fresh Logto-only receipt](../../../../../docs/receipts/2026-12-09-linode-logto-cutover.md). Obtain the exact public DNS approval before pausing source Logto again.
 
 ## Prepare while OVH Logto is live
 
