@@ -33,9 +33,9 @@ const (
 	EnvMaxTokens  = "ENTITY_MODEL_MAX_TOKENS"
 )
 
-// Defaults: LiteLLM's tailnet door on ovh-app and its `default` route.
+// Defaults: the shared local LiteLLM gateway and its `default` route.
 const (
-	DefaultBaseURL   = "http://100.72.169.40:4110/v1"
+	DefaultBaseURL   = "http://litellm:4000/v1"
 	DefaultModelID   = "default"
 	DefaultMaxTokens = 6000
 	// MinMaxTokens: the primary is a reasoning model; below ~1500 the answer

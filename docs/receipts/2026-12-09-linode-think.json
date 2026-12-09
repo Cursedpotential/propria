@@ -100,5 +100,59 @@
       "restarts": 0,
       "image": "sha256:4002813706b78b933fc46838553b0b497063748bb2441206aa7b286bc0aa8fe1"
     }
+  },
+  "post_reboot_acceptance": {
+    "checked_utc": "2026-12-09T20:29:45.585408+00:00",
+    "url": "https://think.tilapia-skilift.ts.net/mcp",
+    "unauthenticated": 401,
+    "initialize": {
+      "status": 200,
+      "server": {
+        "name": "think",
+        "version": "3.0.1"
+      }
+    },
+    "tools": {
+      "status": 200,
+      "count": 25
+    },
+    "graph_list-hosted": {
+      "status": 200,
+      "is_error": false,
+      "structured_keys": [
+        "graphs"
+      ],
+      "list_lengths": {
+        "graphs": 2
+      }
+    },
+    "graph_list-run": {
+      "status": 200,
+      "is_error": false,
+      "structured_keys": [
+        "graphs"
+      ],
+      "list_lengths": {
+        "graphs": 6
+      }
+    },
+    "graph_read": {
+      "status": 200,
+      "is_error": false,
+      "structured_keys": [
+        "edges",
+        "entries",
+        "graph"
+      ],
+      "list_lengths": {
+        "edges": 2,
+        "entries": 4
+      }
+    },
+    "container": {
+      "status": "running",
+      "restarts": 0,
+      "image": "sha256:4002813706b78b933fc46838553b0b497063748bb2441206aa7b286bc0aa8fe1"
+    }
   }
 }

@@ -1,5 +1,7 @@
 # Linode relay and remaining dependency audit — December 9, 2026
 
+**Post-boot update:** NIM catalog and native Exchange browse/read passed on kernel 7.0.0-44-generic at 20:27:49 UTC. See the [post-boot acceptance receipt](2026-12-09-linode-postboot-auth-workers.md). The earlier local Exchange failure below is retained as pre-boot history.
+
 ## Completed local relay restoration
 
 The existing NIM relay is restored inside the current devbox without an additional container or host package change. [Deployment files](../../modules/Probata/probata/deploy/linode/remote-worker/nim-relay/README.md) preserve the original launcher, credential store, upstream, selected profiles/models, and loopback-only binding.
@@ -30,7 +32,7 @@ At **19:28:08 UTC**, a guarded transaction corrected only those three URL fields
 
 The transaction checked exact names, IDs, old URLs, and a count of three. Every non-URL field compared equal before commit. The registry retained 202 tools and 217 server/tool associations. No task was invoked. Private evidence is in `/data/probata/migration-20261209/nim-relay/generated-a2a-url-receipt.json`.
 
-## Native Holdings acceptance — B2 passed; local exchange pending
+## Native Holdings acceptance before reboot
 
 Testing used the existing `holdings-read` virtual server, original stored Filestash gateway credential, and stable `svc:filestash` hostname. The verifier used supported native administrator login, then logged out; it did not alter authorization or storage configuration.
 
@@ -45,7 +47,7 @@ Testing used the existing `holdings-read` virtual server, original stored Filest
 
 At **19:43:44 UTC**, the native file read returned the exact existing object at `/B2 Holdings/holdings-task67-transfer-canary/SHA256SUMS`. Its SHA-256 was `5ba49bd15d8e2ab42818b2ddf142f93c33d954b96ccab4382d153b8e9e438d0a`, matching all 177 bytes independently read through the restored B2 mount. Only byte count and hash were reported; no new test file was created.
 
-This verifies the native remote-storage browse/read path in addition to the earlier catalog API checks. The local exchange path remains separately blocked: the primary deployment owner found source data/root-identity restoration work and a host Landlock capability mismatch. Its ABI 8 and erratum 3 requirements were retained. The existing six virtual roots and stored credentials were preserved.
+This verifies the native remote-storage browse/read path in addition to the earlier catalog API checks. At this pre-boot check, the local exchange path was separately blocked: the primary deployment owner found source data/root-identity restoration work and a host Landlock capability mismatch. Its ABI 8 and erratum 3 requirements were retained. The existing six virtual roots and stored credentials were preserved.
 
 The sanitized receipt is `/data/probata/migration-20261209/nim-relay/native-holdings-acceptance.json`. Reusable native verification scripts are Windows Temp `task308-native-holdings-b2-read.py` and `task308-native-holdings-exchange.py`; they do not contain credentials.
 

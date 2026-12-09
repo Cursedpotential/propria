@@ -1,0 +1,90 @@
+{
+  "verified_at": "2026-12-09T20:32:36.165125+00:00",
+  "client": "Cursed-WS",
+  "base": "https://workbench.tilapia-skilift.ts.net",
+  "mode": "Normal native Tailscale HTTPS and actual owner identity, after final local dependencies.",
+  "checks": [
+    {
+      "path": "/v1/cells",
+      "status": 200,
+      "bytes": 10349,
+      "json_type": "dict",
+      "keys": [
+        "items",
+        "next_cursor"
+      ],
+      "items_count": 6
+    },
+    {
+      "path": "/v1/cells/ctr_d9feba22c8f10210714f39ab3ffd2dd3",
+      "status": 200,
+      "bytes": 7110,
+      "json_type": "dict",
+      "keys": [
+        "cell_id",
+        "name",
+        "description",
+        "home_folder",
+        "b2_prefix",
+        "bucket",
+        "approved_by",
+        "created_at",
+        "vault",
+        "index_revision",
+        "packages"
+      ],
+      "packages_count": 17
+    },
+    {
+      "path": "/v1/cells/ctr_d9feba22c8f10210714f39ab3ffd2dd3/index",
+      "status": 200,
+      "bytes": 16353,
+      "json_type": "dict",
+      "keys": [
+        "cell_id",
+        "index_revision",
+        "packages"
+      ],
+      "packages_count": 17
+    },
+    {
+      "path": "/v1/packages/pkg_d288ce51a92b0f4be1ea533ef26c2587",
+      "status": 200,
+      "bytes": 24804,
+      "json_type": "dict",
+      "keys": [
+        "package_id",
+        "cell_id",
+        "name",
+        "description",
+        "members",
+        "receipt",
+        "metadata_paths",
+        "placement_status",
+        "metadata_status"
+      ],
+      "members_count": 59,
+      "metadata_paths_count": 2
+    },
+    {
+      "path": "/v1/runs",
+      "status": 200,
+      "bytes": 70099,
+      "json_type": "list",
+      "count": 26
+    },
+    {
+      "path": "/v1/studio/containers",
+      "status": 200,
+      "bytes": 19349,
+      "json_type": "dict",
+      "keys": [
+        "contract",
+        "containers",
+        "next_cursor"
+      ],
+      "containers_count": 6
+    }
+  ],
+  "data_mutated": false
+}

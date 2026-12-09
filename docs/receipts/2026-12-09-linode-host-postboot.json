@@ -1,0 +1,229 @@
+{
+  "checked_utc": "2026-12-09T20:30:10.849153+00:00",
+  "boot_id": "64342255-e50d-4221-8225-3d694b39c316",
+  "kernel": "7.0.0-44-generic",
+  "landlock_abi": 8,
+  "landlock_errata": 15,
+  "previous_boot_id": "d31a1f90-366b-4ca5-8107-52d805bb74d0",
+  "previous_kernel": "6.8.0-149-generic",
+  "memory_kib": {
+    "MemTotal": 8127296,
+    "MemAvailable": 3338048,
+    "SwapTotal": 507900,
+    "SwapFree": 496648
+  },
+  "load": [
+    2.11474609375,
+    12.810546875,
+    9.36767578125
+  ],
+  "disk_bytes": {
+    "/": {
+      "total": 168481640448,
+      "available": 33128349696
+    },
+    "/data": {
+      "total": 105089261568,
+      "available": 39525023744
+    }
+  },
+  "containers": [
+    {
+      "name": "coolify-proxy",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a"
+    },
+    {
+      "name": "probata-db-1rwrhnojdeu8fze8b724zeze",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:a701611ea6a5716211a93ae2d933aa9cf8722b560ebf77bc80b0f796413888df"
+    },
+    {
+      "name": "propria-proffer-worker",
+      "status": "running",
+      "health": null,
+      "restarts": 3,
+      "oom_killed": false,
+      "image": "sha256:b2817d17f54f1ff6041f974bcb70bba7143e73ec13df85fcaf21629b797cdfa8"
+    },
+    {
+      "name": "coolify-sentinel",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:e65a3d3eed064f7431fd51695b69485fb2d1eddda514621f9178fd598654ac6c"
+    },
+    {
+      "name": "propria-platform-api",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:ccef56bfb8f478d400e4c12b58a7ea8bf711bf78740dbe775f3a50615ede27de"
+    },
+    {
+      "name": "propria-holdings-holdings-provider-broker-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:e9e9e6f8c9c1807ea62fdfaad63bddf168c75a5b02f3b81f10120be477a57a2e"
+    },
+    {
+      "name": "propria-think-think-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:4002813706b78b933fc46838553b0b497063748bb2441206aa7b286bc0aa8fe1"
+    },
+    {
+      "name": "propria-filestash-filestash-auth-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
+    },
+    {
+      "name": "propria-filestash-filestash-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:f68540921d03fd2225c82f197ea01b0d58bfd265454a23ba733591e75475855e"
+    },
+    {
+      "name": "propria-devbox-devbox-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:b21d71a2edc0aea99f7ff9eea342ef53a6bfdfb95dee801ef90a01f0bc92c46e"
+    },
+    {
+      "name": "propria-holdings-holdings-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:9c9d295eb0a5afb447d8c780469b14af4885dbf24a1768f9f9112846be4dd77f"
+    },
+    {
+      "name": "propria-unitycatalog-unitycatalog-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:cdacdc5e7624795e7b2a18ece0d7357c5a1ec640db17fccb4d0fb208dd0d335b"
+    },
+    {
+      "name": "propria-docstore-docstore-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:c9671ea1c1be2ecfec43107945c52cd9f577440671ea973c6ec59fdaad5feaa1"
+    },
+    {
+      "name": "propria-temporal",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:f14912b699cf73015ad5c4fc18d522d4b014db90e794039214dfb7c022c2644f"
+    },
+    {
+      "name": "propria-surreal-analysis",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:408eb8e5c9436670525e2bc2634b1e50ba74ce1b447eaf0094c35f73b67f9cb6"
+    },
+    {
+      "name": "propria-dawarich-dawarich-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:b8ee8d9fdff92a9d6ca570f98e0e875624f4bfb24b61363f8246bba124d5849d"
+    },
+    {
+      "name": "propria-dawarich-dawarich-dragonfly-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:9e1cef2265638959a81e43a96913b01f0532ace8665f3684fe24036a425ce68e"
+    },
+    {
+      "name": "propria-contextforge-contextforge-1",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:a667de4d3a6c1c6efd0a8f07cfc9cc62f69d0c896d76f1772214ac7c2c08346d"
+    },
+    {
+      "name": "litellm-bpjfimuqjkqmjdutksizfwfu",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c"
+    },
+    {
+      "name": "logto-bpjfimuqjkqmjdutksizfwfu",
+      "status": "exited",
+      "health": "unhealthy",
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:8af0135f1d71144c05285cee98a38eb226a6e85cca7c8b6c4081f90afb3c5bef"
+    },
+    {
+      "name": "propria-mcp-runtime-mcp-runtime-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:9f5eb5c87572828bef93979fa6ccf18aa5d3424de39e54f74cf388f27f103d1e"
+    },
+    {
+      "name": "propria-coolify-mcp-coolify-mcp-1",
+      "status": "running",
+      "health": null,
+      "restarts": 0,
+      "oom_killed": false,
+      "image": "sha256:0aebf08740b8542487ebb884290faea02fb0ccf72224d4013f97ac6cfcf69cdb"
+    }
+  ],
+  "broker_security": {
+    "user": "10001:10001",
+    "cap_drop": [
+      "ALL"
+    ],
+    "privileged": false
+  },
+  "private_filestash": [
+    {
+      "origin": "100.124.0.81",
+      "status": 302,
+      "tls_verify": 0,
+      "redirect": "https://login.mitechconsult.com/oidc/auth"
+    },
+    {
+      "origin": "45.79.189.78",
+      "status": 403,
+      "tls_verify": 0,
+      "redirect": ""
+    }
+  ]
+}

@@ -99,6 +99,10 @@ services:
         - holdings-provider-broker
     user: 10001:10001
     mem_limit: 134217728
+    ports:
+    - 127.0.0.1:8316:8316
+    cap_drop:
+    - ALL
 networks:
   probata:
     external: true

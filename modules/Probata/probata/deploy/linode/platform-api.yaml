@@ -1,0 +1,164 @@
+{
+  "services": {
+    "platform-api": {
+      "image": "platform-api:ovh-20261209-29c52ba",
+      "pull_policy": "never",
+      "container_name": "propria-platform-api",
+      "init": true,
+      "env_file": [
+        {
+          "path": "/data/probata/secrets/platform-api/runtime.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/workbench/r2-nexus",
+          "target": "/r2",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/workbench/copilot",
+          "target": "/data/copilot",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/workbench/inbox",
+          "target": "/data/inbox",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/srv/ingest",
+          "target": "/data/ingest",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/ingest-staging",
+          "target": "/data/ingest-staging",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/workbench/r2-sorted",
+          "target": "/data/r2-sorted",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/srv/openlist",
+          "target": "/srv/openlist",
+          "read_only": false,
+          "bind": {
+            "propagation": "rslave"
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/brain-runtime/review-key",
+          "target": "/run/secrets/brain-review-key",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/casebible-b2.json",
+          "target": "/run/secrets/casebible-b2.json",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/container-studio/password",
+          "target": "/run/secrets/container-studio-password",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/duckdb-elt/token",
+          "target": "/run/secrets/duckdb-elt-token",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/holdings/workbench",
+          "target": "/run/secrets/holdings",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/progress-board/metabase-ro",
+          "target": "/run/secrets/intake-catalog-readonly",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/platform/database-url",
+          "target": "/run/secrets/platform-database-url",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/workspace/password",
+          "target": "/run/secrets/propria-workspace-password",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/analysis-main/api-reader-password",
+          "target": "/run/secrets/s5-analysis-reader-password",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/search/litellm-key",
+          "target": "/run/secrets/search-litellm-key",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/search/surreal-case-pass",
+          "target": "/run/secrets/search-surreal-pass",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/vestigia-geo/password",
+          "target": "/run/secrets/vestigia-geo-password",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/workbench/pg-reader",
+          "target": "/run/secrets/workbench-pg-reader",
+          "read_only": true
+        }
+      ],
+      "ports": [
+        "100.124.0.81:8000:8000",
+        "100.124.0.81:9071:8000"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "platform-api",
+            "workbench"
+          ]
+        }
+      },
+      "mem_limit": "1536m",
+      "restart": "unless-stopped",
+      "environment": {
+        "TRUSTED_AUTH_PROXY_CIDRS": "172.19.255.254/32"
+      }
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true,
+      "name": "probata"
+    }
+  }
+}

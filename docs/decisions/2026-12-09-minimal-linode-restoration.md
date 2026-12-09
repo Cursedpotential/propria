@@ -4,35 +4,47 @@ Accepted on 2026-12-09. Deployment and data recovery are tracked in [Stele TASK-
 
 ## Decision
 
-Combine the required services from `ovh-app` and `ovh-files` on the existing Linode in Newark. The owner selected Linode after reviewing provider prices and created instance `113053697` (`ubuntu-us-east`, `45.79.189.78`). It has 4 vCPUs, 8 GB RAM, 160 GB root storage and Ubuntu 24.04. The attached 100 GB volume is `19681527` (`store`, `/dev/disk/by-id/scsi-0Linode_Volume_store`). Use this capacity for the restoration. The owner also requested a larger system later; that resize remains deferred while the selected resources are restored.
+Combine the required services from `ovh-app` and `ovh-files` on the existing Linode in Newark. The owner selected Linode and created instance `113053697` (`ubuntu-us-east`, `45.79.189.78`). It has 4 vCPUs, 8 GB RAM, 160 GB root storage and Ubuntu 24.04. The attached 100 GB volume is `19681527` (`store`, `/dev/disk/by-id/scsi-0Linode_Volume_store`). Use this capacity for the restoration. The larger-machine request remains deferred; no new instance or resize was purchased.
 
-The Hetzner work reached base Docker, rclone and Tailscale installation and SSH-key setup. No applications, storage mounts or data were migrated there. Preserve that host pending the owner's disposition and perform all further restoration work on Linode.
+The owner renewed the instruction to finish the restoration and explicitly confirmed that B2 and Google Drive should remain mounted. The source files server became reachable through its existing Tailscale SSH identity during this continuation. Current December data is therefore available and is the restoration source. The earlier suspension no longer blocks recovery.
+
+The Hetzner work reached base package and SSH setup only. No application data was migrated there. Its unused server and volume remain preserved pending disposition; all restoration work continues on Linode.
 
 ## Services
 
 | Capability | Restoration scope |
-|---|---|
-| Platform and processing | Restore the Platform API with Workbench and Cell Studio in the same API. Retain the required Go/Temporal processing paths, workers, task queues and persistence. Omit Temporal UI. |
-| Identity and MCP | Restore Logto, ContextForge, LiteLLM and the required existing MCP runtimes. Preserve caller identity, protected ingress and tool authorization. Leave out a separate ContextForge UI and Redis instance. |
-| Location | Keep Dawarich web and Sidekiq in one application container. Use the shared Dragonfly service for the compatible Redis-protocol dependencies and verify the existing jobs and queues. |
-| Development | Provide the existing devbox workflows on the server without the desktop GUI. Use the workstation for source inspection, editing and orchestration. |
-| Databases | Run one SurrealDB 4 server. Target one operational PostgreSQL 18 server using the compatible image and extensions. Restore Logto from PostgreSQL 14 and LiteLLM from PostgreSQL 16 into separate logical databases after checking compatibility, ownership, roles, grants and row-level security. Keep the Casebible PostgreSQL 18 server separate because both source clusters contain a database named `casebible`. |
+| --- | --- |
+| Platform and processing | Keep Workbench and Cell Studio in the existing Platform API. Restore required Go/Temporal processing, workers, task queues and persistence. Omit Temporal UI. |
+| Identity and MCP | Restore Logto, ContextForge, LiteLLM, Think and required existing MCP backends. Think retains its original saved graphs, private service identity and the shared SurrealDB. Preserve caller identities, protected ingress and tool authorization. Omit separate ContextForge UI and Redis containers. |
+| Location | Use one Dawarich web application with its existing embedded-worker capability and one Dragonfly process. Preserve the current database, queues and credentials. The observed geocoder quota failure requires the embedded worker to remain paused until that failure is resolved; the original queue is retained. |
+| Development | Restore the existing CLI workflows, configuration, sessions and unique work into the headless server devbox. Keep the workstation for source inspection, editing and orchestration. Preserve historical unique work compactly rather than creating hundreds of active checkouts. |
+| Databases | Run one SurrealDB 4 process and one shared PostgreSQL 18 process. Restore logical databases with their owners, roles, grants and RLS. The large current Casebible database keeps its original `casebible` name, which its existing security admission requires. The distinct small operational dataset is preserved as `casebible_operational`; an active-consumer audit found it had no consumers. Database OIDs, owners, ACLs and contents are preserved through the target-only rename. Never merge the two datasets by their original shared name. |
+| Storage and document services | Retain Holdings, its existing Filestash native MCP backend, the current Unity metastore backend and Docstore where live application dependencies still require them. Use their existing exact images and current data. Do not add their optional UI surfaces or replace current catalog state with a fresh empty catalog. |
 
-The scope excludes chat UI, additional monitoring and separate optional admin frontends. Leave MemSearch and Milvus out of this restoration. The installed MemSearch connector remains unresolved, and the source containers are unavailable. Preserve the Milvus data and etcd volumes for the [existing repair task](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-292).
+The scope excludes chat UI, extra monitoring and optional admin frontends. MemSearch/Milvus remain deferred under the owner's conditional instruction because the installed connector problem has not been resolved. Preserve their existing volumes for [TASK-292](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-292).
 
-Validate service dependencies and combined memory and disk use on the existing Linode. The final container count depends on live acceptance.
+Use modest cache and worker concurrency settings for the combined 8 GB host. Keep one running process per required capability and share the compatible database services. The final count follows the actual dependencies, not a new collection of helper containers.
+
+The separate Casebible recovery preserves all 130 source tables and 62,897,073 rows. Its unused retired HNSW index is deferred: the exact definition, all 447,730 vector rows, immutable dump and original source remain available. The source index had zero recorded scans, and the deployed API/worker audit found no reader of that table. Both required primary keys and the exact database/relation ACLs are restored. Active readers use the final database names while retaining their original identities and security checks. This is an explicit derived-index deferral, not a claim of full source-index parity.
+
+The existing Holdings local-folder worker requires Landlock ABI 8. Use Ubuntu 24.04's supported Linux 7.0 HWE kernel on this host, retaining the previous kernel as a fallback. The runtime isolation requirement remains enabled; do not replace it with a permissive compatibility mode.
 
 ## Storage and recovery
 
-- Mount the designated Google Drive using the existing `matt.salem85` connection and root ID `0AIo7sH_1WKoOUk9PVA`. Verify access to the expected root using the established mount path and permissions.
-- Preserve the existing Backblaze B2 Cell locators and object versions under the [Cell bucket decision](2026-12-02-cells-are-surreal-buckets-on-b2.md). Keep transfers server to server and scoped to the selected data.
-- The Linode Object Storage bucket is `main` at `us-ord-10.linodeobjects.com` in Chicago. Its S3 credentials are held outside Git. Authenticated listing, write, range read and cleanup now pass for both cloud mounts; see the [host storage receipt](../../modules/Probata/probata/deploy/linode/host/verification.json). A bulk relocation of existing B2 or Drive objects is outside this restoration.
-- The latest SurrealDB, operational PostgreSQL and Casebible data on `ovh-files` remain inaccessible while the source host is suspended. The November 20 and 24 B2 exports predate the December state. Keep them available for recovery assessment. Do not overwrite newer state with those exports. Any recovered November state must retain its backup date and identified coverage; it cannot be presented as the current December state.
-- The accessible `ovh-app` host supplied logical backups for the authentication and model services. Verify the restores and the original service identities before redirecting callers. Preserve the source servers and volumes during this work.
+- The existing 100 GB volume is ext4 at `/data`, with persistent UUID mounting and Docker ordering. Shared PostgreSQL and small application state use this volume.
+- Current SurrealDB and Proffer working artifacts use the existing root disk under `/srv/propria/volumes`. This uses the already-purchased 160 GB root capacity for the roughly 43 GB Surreal store and 36 GB of artifacts instead of purchasing another disk.
+- Mount B2 at `/srv/openlist/b2/salem-data`, Google Drive at `/srv/openlist/gdrive`, and the Chicago object bucket at `/srv/openlist/linode/main`. Preserve the host aliases `/mnt/b2`, `/mnt/gdrive` and `/mnt/object`. Applications bind the shared provider tree with slave propagation.
+- Keep the designated Drive connection and root ID `0AIo7sH_1WKoOUk9PVA`. Preserve existing B2 Cell keys and object versions under the [Cell bucket decision](2026-12-02-cells-are-surreal-buckets-on-b2.md). The mounts do not relocate the bulk corpus.
+- The Linode Object Storage bucket is `main` at `us-ord-10.linodeobjects.com`. Credentials stay outside Git. Current database recovery copies use a private prefix in this existing bucket; no new backup server or monitoring service is required.
+- Use current logical PostgreSQL dumps and a quiesced, checksum-verified Surreal data copy. Preserve frozen source files during verification. The November exports remain historical recovery material and are not substituted for the recovered December state.
+- Preserve current source identities, review state, package IDs, workflows, credentials and user data. Transfer data directly between cloud servers. No original server, volume, corpus or backup is deleted as part of these copies.
 
-## Acceptance and remaining work
+See the [host configuration and live mount receipt](../../modules/Probata/probata/deploy/linode/host/README.md).
 
-1. Verify the attached disk, designated Drive mount and authenticated S3 access on Linode. Use current source paths and exact object versions in transfer checks.
-2. Confirm that protected ingress, Logto sign-in and required MCP tools work through their normal clients. Verify Dawarich web and worker operation, a devbox task, and the equivalent model-gateway call.
-3. Once current database state becomes accessible, restore and reconcile it against the source. Verify PostgreSQL roles, grants, extensions and RLS, and confirm the existing SurrealDB namespaces and databases. Exercise Workbench, Studio and the required Temporal processing paths with their recovered data.
-4. Record the verified services, data timestamps and unresolved blockers in [TASK-308](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-308).
+## Cutover and acceptance
+
+Private Workbench and ContextForge DNS were switched to the Linode tailnet address after protected HTTPS checks. Existing private Tailscale service names are retained. The source and target writers are coordinated per database; a stopped source is preserved for recovery, not resumed against stale data after the target accepts writes.
+
+Automatic approval review separately blocked the public Logto and public MCP DNS changes pending exact user confirmation. Those actions must not be routed through another tool or an origin-forwarding workaround. Logto remains on its original live source until the two sign-in records are approved; the guarded continuation takes a fresh Logto-only snapshot and leaves the already-live Linode LiteLLM database alone.
+
+Acceptance uses the normal HTTPS clients, actual current Cell/package/index/run reads, existing actor identity, real MCP operations, authenticated Dawarich reads, preserved job state, and restored Temporal workflow state. Record actual limitations, data cutoffs and remaining gates in [the handoff](../handoffs/HANDOFF-2026-12-09-linode-restoration.md) and TASK-308.

@@ -2,6 +2,9 @@ services:
   probata-db:
     image: probata-postgres:18-duckdb
     pull_policy: never
+    # Keep maintenance within the compact host's memory and shared-memory budget.
+    shm_size: 512m
+    command: ["postgres", "-c", "max_parallel_maintenance_workers=0"]
     environment:
       POSTGRES_USER: propria_pg_admin
       POSTGRES_DB: postgres

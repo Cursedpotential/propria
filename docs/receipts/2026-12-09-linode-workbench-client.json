@@ -1,0 +1,114 @@
+{
+  "verified_at": "2026-12-09T20:32:23.786486+00:00",
+  "client": "Cursed-WS 100.65.61.2",
+  "mode": "Normal DNS, trusted HTTPS, no supplied identity headers/cookies; Tailscale Serve identity from actual user.",
+  "checks": [
+    {
+      "url": "https://workbench.int.mitechconsult.com/",
+      "status": 200,
+      "title": "Propria \u2014 Workspace",
+      "identity_verified": true,
+      "is_owner": true,
+      "may_decide": true,
+      "native_login_matches_tailnet_user": false
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/index-DanBe0zK.js",
+      "status": 200,
+      "bytes": 671927
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/rolldown-runtime-8BhlS34s.js",
+      "status": 200,
+      "bytes": 807
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/react-BYZKtKCm.js",
+      "status": 200,
+      "bytes": 7575
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/react-dom-C_n4EdHJ.js",
+      "status": 200,
+      "bytes": 3630
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/jsx-runtime-D-uI9-NZ.js",
+      "status": 200,
+      "bytes": 484
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/useQuery-BlSGJbc5.js",
+      "status": 200,
+      "bytes": 23065
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/utils-oub1FEdD.js",
+      "status": 200,
+      "bytes": 30503
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/dist-COeVjT5J.js",
+      "status": 200,
+      "bytes": 1899
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/x-RaL7NNx4.js",
+      "status": 200,
+      "bytes": 181
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/dist-xrUziVgf.js",
+      "status": 200,
+      "bytes": 817
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/dist-Bu5wY7J2.js",
+      "status": 200,
+      "bytes": 7093
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/dist-BaNxHj72.js",
+      "status": 200,
+      "bytes": 6328
+    },
+    {
+      "url": "https://workbench.int.mitechconsult.com/assets/index-Cm1BSAI2.css",
+      "status": 200,
+      "bytes": 113473
+    },
+    {
+      "url": "https://workbench.tilapia-skilift.ts.net/",
+      "status": 200,
+      "title": "Propria \u2014 Workspace",
+      "identity_verified": true,
+      "is_owner": true,
+      "may_decide": true,
+      "native_login_matches_tailnet_user": true
+    },
+    {
+      "url": "https://platform-api.tilapia-skilift.ts.net/",
+      "status": 200,
+      "title": "Propria \u2014 Workspace",
+      "identity_verified": true,
+      "is_owner": true,
+      "may_decide": true,
+      "native_login_matches_tailnet_user": true
+    },
+    {
+      "url": "https://surreal.tilapia-skilift.ts.net/health",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "url": "https://surreal-docs.tilapia-skilift.ts.net/health",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "url": "https://surreal-intake.tilapia-skilift.ts.net/health",
+      "status": 200,
+      "bytes": 0
+    }
+  ]
+}
