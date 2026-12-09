@@ -1,0 +1,80 @@
+{
+  "name": "propria-unitycatalog",
+  "services": {
+    "unitycatalog": {
+      "image": "unitycatalog/unitycatalog:v0.7.0",
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "init": true,
+      "env_file": [
+        {
+          "path": "/data/probata/secrets/unitycatalog.env",
+          "format": "raw"
+        }
+      ],
+      "ports": [
+        "127.0.0.1:8078:8080",
+        "100.124.0.81:8078:8080"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "unitycatalog"
+          ]
+        }
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/data/unity-catalog/secrets",
+          "target": "/run/uc-secrets",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/unity-catalog/conf",
+          "target": "/home/unitycatalog/etc/conf",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/unity-catalog/data",
+          "target": "/home/unitycatalog/etc/data",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/unity-catalog/db",
+          "target": "/home/unitycatalog/etc/db",
+          "read_only": false
+        }
+      ],
+      "mem_limit": "768m",
+      "user": "unitycatalog",
+      "command": [
+        "bash",
+        "-ec",
+        ". /run/uc-secrets/b2.env\nexec env \\\n  \"s3.bucketPath.0=s3://salem-data\" \\\n  \"s3.region.0=us-west-004\" \\\n  \"s3.accessKey.0=$$B2_S3_ACCESS_KEY_ID\" \\\n  \"s3.secretKey.0=$$B2_S3_SECRET_ACCESS_KEY\" \\\n  \"s3.sessionToken.0=b2-static-no-sts\" \\\n  ./bin/start-uc-server"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/api/2.1/unity-catalog/catalogs"
+        ],
+        "interval": "30000000000ns",
+        "timeout": "5000000000ns",
+        "start_period": "90000000000ns",
+        "retries": 5
+      }
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true
+    }
+  }
+}

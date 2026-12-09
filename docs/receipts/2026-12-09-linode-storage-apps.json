@@ -1,0 +1,173 @@
+{
+  "copy-receipt.json": [
+    {
+      "service": "docstore",
+      "source_container": "/docstore-ywo2qvc5catoa79zgdur5o2j-20261130T044154",
+      "image": "propria-docstore:0.9.0",
+      "image_id": "sha256:c9671ea1c1be2ecfec43107945c52cd9f577440671ea973c6ec59fdaad5feaa1",
+      "copied_mounts": [
+        "/data/probata/volumes/docstore-extras",
+        "/data/probata/volumes/docstore-sources",
+        "/data/probata/volumes/docstore-quarantine",
+        "/data/propria/releases/docstore-0.9.0/control-state",
+        "/data/probata/volumes/docstore-worker"
+      ],
+      "checksum_dry_run_empty": true,
+      "manifest": "/data/probata/deploy/linode/docstore.yaml"
+    },
+    {
+      "service": "unitycatalog",
+      "source_container": "/server-qf6nxovmoarcrxaytbxykhk5-20261122T135128",
+      "image": "unitycatalog/unitycatalog:v0.7.0",
+      "image_id": "sha256:cdacdc5e7624795e7b2a18ece0d7357c5a1ec640db17fccb4d0fb208dd0d335b",
+      "copied_mounts": [
+        "/data/unity-catalog/secrets",
+        "/data/unity-catalog/conf",
+        "/data/unity-catalog/data",
+        "/data/unity-catalog/db"
+      ],
+      "checksum_dry_run_empty": true,
+      "manifest": "/data/probata/deploy/linode/unitycatalog.yaml"
+    }
+  ],
+  "first-acceptance.json": {
+    "at": "2026-12-09T18:21:35.015007+00:00",
+    "requests": [
+      {
+        "service": "unitycatalog",
+        "path": "/api/2.1/unity-catalog/catalogs",
+        "status": 200,
+        "bytes": 788,
+        "keys": [
+          "catalogs",
+          "next_page_token"
+        ],
+        "catalogs": 2
+      },
+      {
+        "service": "unitycatalog",
+        "path": "/health",
+        "status": 404,
+        "bytes": 35
+      },
+      {
+        "service": "docstore",
+        "path": "/health",
+        "status": 200,
+        "bytes": 1083,
+        "keys": [
+          "app",
+          "environment",
+          "index_kind",
+          "contract",
+          "allowed_source_roots",
+          "allowed_file_classes",
+          "rejected_file_classes",
+          "ok",
+          "enrichment_pending",
+          "api",
+          "store",
+          "startup_or_latest_sync",
+          "execution_receipt_is_not_cdc_proof"
+        ]
+      },
+      {
+        "service": "docstore",
+        "path": "/openapi.json",
+        "status": 200,
+        "bytes": 19747,
+        "keys": [
+          "openapi",
+          "info",
+          "paths",
+          "components"
+        ],
+        "paths": [
+          "/pipeline",
+          "/runs/current",
+          "/runs",
+          "/runs/{run_id}",
+          "/attribution",
+          "/ready",
+          "/health",
+          "/stats",
+          "/recall",
+          "/doc/{record_id}",
+          "/graph/{ref}",
+          "/graph-schema",
+          "/graph-query",
+          "/release",
+          "/upgrade/{action}",
+          "/adr/{action}",
+          "/sources/retraction-plan",
+          "/knowledge/{action}",
+          "/sources/{action}",
+          "/context/pack",
+          "/surrealql/read",
+          "/memory/{action}"
+        ]
+      }
+    ]
+  },
+  "docstore-mcp-acceptance.json": {
+    "checked_at": "2026-12-09T18:40:40.940614+00:00",
+    "unauthenticated_status": 401,
+    "authenticated_initialize_status": 200,
+    "tools_list_status": 200,
+    "tools": [
+      "docstore_health",
+      "coco_docstore_search",
+      "docstore_get",
+      "docstore_open",
+      "docstore_capabilities",
+      "docstore_query"
+    ],
+    "hosted_sha256": "fd7c0725906f1af8e6cd44fece818c6cc116f9f16c7b993d3a1cc892d448f3a3",
+    "authenticated_search": {
+      "status": 200,
+      "isError": false,
+      "content_blocks": 1,
+      "structured_keys": [
+        "format",
+        "data",
+        "omissions",
+        "rows_dropped",
+        "instruction"
+      ]
+    },
+    "private_services_switched_at": "2026-12-09T18:44:29.847731+00:00",
+    "source_advertisements_drained": true,
+    "existing_services": {
+      "docstore-api": "127.0.0.1:8072",
+      "docstore-mcp": "127.0.0.1:8175"
+    }
+  },
+  "docstore-native-scope.json": {
+    "scope": "probata/docs",
+    "native_flags_read": "ok",
+    "keys": [
+      "flags",
+      "truncated",
+      "priority",
+      "status",
+      "domain",
+      "authority_is_separate_from_priority"
+    ],
+    "flag_count": 20
+  },
+  "progress.json": {
+    "time": "2026-12-09T18:50:21.415710+00:00",
+    "stage": "accepted",
+    "services": [
+      "docstore",
+      "unitycatalog"
+    ],
+    "source_auto_deploy_disabled": true,
+    "docstore_private_https_api": 200,
+    "docstore_contextforge_search": {
+      "status": 200,
+      "isError": false,
+      "tools": 6
+    }
+  }
+}
