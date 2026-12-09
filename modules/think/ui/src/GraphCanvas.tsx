@@ -1,4 +1,3 @@
-import { Graph, layout } from "@dagrejs/dagre";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background, BackgroundVariant, Controls, Handle, MarkerType, MiniMap, Position,
@@ -26,32 +25,84 @@ function EntryCard({ data, selected, isConnectable }: NodeProps<GraphNode>) {
 
 const nodeTypes = { entry: EntryCard };
 
+function flowEndpoints(edge: Relationship, reasoning: boolean) {
+  return reasoning && edge.relation !== "grounded_in" ? [edge.out, edge.in] : [edge.in, edge.out];
+}
+
 function makeLayout(entries: Entry[], edges: Relationship[], vertical: boolean, reasoning: boolean) {
-  const graph = new Graph({ multigraph: true })
-    .setGraph({ rankdir: vertical ? "TB" : "LR", ranksep: vertical ? 82 : 142, nodesep: 36 });
-  const connectedIds = new Set(edges.flatMap((edge) => [edge.in, edge.out]));
-  for (const entry of entries) if (connectedIds.has(entry.id)) graph.setNode(entry.id, { ...card });
+  const outgoing = new Map<string, Set<string>>();
+  const incoming = new Map<string, number>();
   for (const edge of edges) {
-    const [source, target] = reasoning && edge.relation !== "grounded_in" ? [edge.out, edge.in] : [edge.in, edge.out];
-    graph.setEdge(source, target, { width: 100, height: 20 }, edge.id);
+    const [source, target] = flowEndpoints(edge, reasoning);
+    const neighbors = outgoing.get(source) ?? new Set<string>();
+    if (neighbors.has(target)) continue;
+    neighbors.add(target);
+    outgoing.set(source, neighbors);
+    incoming.set(target, (incoming.get(target) ?? 0) + 1);
   }
-  if (graph.nodeCount()) layout(graph);
-  const unconnected = { index: 0, start: graph.graph().height ? graph.graph().height! + 70 : 0 };
-  return entries.map((entry): GraphNode => {
-    const point = connectedIds.has(entry.id) ? graph.node(entry.id) : undefined;
-    const index = point ? 0 : unconnected.index++;
-    return {
-      id: entry.id,
-      type: "entry",
-      position: point
-        ? { x: point.x - card.width / 2, y: point.y - card.height / 2 }
-        : { x: (index % 3) * (card.width + 60), y: unconnected.start + Math.floor(index / 3) * (card.height + 40) },
-      width: card.width,
-      height: card.height,
-      data: { entry, vertical },
-      ariaLabel: `${label(entry.kind)}: ${entry.title}`,
-    };
+  const ordered = [...entries].sort((left, right) => {
+    if (reasoning) {
+      if (left.kind === "start" && right.kind !== "start") return -1;
+      if (right.kind === "start" && left.kind !== "start") return 1;
+      const byTime = Date.parse(left.created ?? "") - Date.parse(right.created ?? "");
+      if (byTime) return byTime;
+    }
+    return left.id.localeCompare(right.id);
   });
+  const connected = ordered.filter((entry) => outgoing.has(entry.id) || incoming.has(entry.id));
+  const queue = connected.filter((entry) => !incoming.has(entry.id)).map((entry) => entry.id);
+  const pending = new Set(connected.map((entry) => entry.id));
+  const ranks = new Map<string, number>();
+  let cursor = 0;
+  // Start the oldest remaining branch when a cycle has no root. Every edge is still drawn.
+  while (pending.size) {
+    const id = queue[cursor++] ?? pending.values().next().value!;
+    cursor = Math.min(cursor, queue.length);
+    if (!pending.delete(id)) continue;
+    const rank = ranks.get(id) ?? 0;
+    ranks.set(id, rank);
+    for (const target of outgoing.get(id) ?? []) {
+      if (!pending.has(target)) continue;
+      ranks.set(target, Math.max(ranks.get(target) ?? 0, rank + 1));
+      const remaining = (incoming.get(target) ?? 0) - 1;
+      incoming.set(target, remaining);
+      if (!remaining) queue.push(target);
+    }
+  }
+
+  const layers = new Map<number, Entry[]>();
+  for (const entry of connected) {
+    const rank = ranks.get(entry.id)!;
+    if (!layers.has(rank)) layers.set(rank, []);
+    layers.get(rank)!.push(entry);
+  }
+  const widest = Math.max(0, ...Array.from(layers.values(), (layer) => layer.length));
+  const depth = Math.max(-1, ...layers.keys()) + 1;
+  const position = new Map<string, GraphNode["position"]>();
+  for (const [rank, layer] of layers) {
+    layer.forEach((entry, index) => {
+      const across = index + (widest - layer.length) / 2;
+      position.set(entry.id, vertical
+        ? { x: across * (card.width + 36), y: rank * (card.height + 82) }
+        : { x: rank * (card.width + 142), y: across * (card.height + 36) });
+    });
+  }
+  const gridTop = vertical ? depth * (card.height + 82) : widest * (card.height + 36);
+  ordered.filter((entry) => !position.has(entry.id)).forEach((entry, index) => {
+    position.set(entry.id, {
+      x: (index % 3) * (card.width + 60),
+      y: gridTop + Math.floor(index / 3) * (card.height + 40),
+    });
+  });
+  return ordered.map((entry): GraphNode => ({
+    id: entry.id,
+    type: "entry",
+    position: position.get(entry.id)!,
+    width: card.width,
+    height: card.height,
+    data: { entry, vertical },
+    ariaLabel: `${label(entry.kind)}: ${entry.title}`,
+  }));
 }
 
 export function GraphCanvas(props: {
@@ -86,10 +137,11 @@ export function GraphCanvas(props: {
     const selected = edge.id === selectedEdge;
     // Reasoning records point back to their parents. Display the direction of progression in the tree.
     const progression = reasoning && edge.relation !== "grounded_in";
+    const [source, target] = flowEndpoints(edge, reasoning);
     return {
       id: edge.id,
-      source: progression ? edge.out : edge.in,
-      target: progression ? edge.in : edge.out,
+      source,
+      target,
       type: "smoothstep",
       label: label(edge.relation),
       labelStyle: { fill: "var(--quiet)", fontSize: 11, fontWeight: 650 },

@@ -123,7 +123,7 @@ func methodCatalog() ([]map[string]string, error) {
 }
 
 func newMCP(s *store, graphUI []byte) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.0.0"}, &mcp.ServerOptions{
+	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.0.1"}, &mcp.ServerOptions{
 		Instructions: "Use graph_open to view, search, or edit graphs in supported clients. Manual graphs and memory are hosted. Start a separate reasoning run with think_step; record explicit hypotheses, actions, observations and decision summaries. Use think_code_search to discover programmable graph operations.",
 	})
 	if len(graphUI) > 0 {
@@ -348,6 +348,7 @@ func run(ctx context.Context) error {
 	serviceHost := strings.TrimSuffix(listener.FQDN, ".")
 	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{
 		Stateless:                  true,
+		JSONResponse:               true,
 		DisableLocalhostProtection: true,
 		CrossOriginProtection:      http.NewCrossOriginProtection(),
 	})

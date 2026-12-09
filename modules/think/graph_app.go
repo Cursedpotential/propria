@@ -7,7 +7,8 @@ import (
 )
 
 func graphAppToolMeta() mcp.Meta {
-	return mcp.Meta{"ui": map[string]any{"visibility": []string{"model", "app"}}}
+	audience := []string{"model", "app"}
+	return mcp.Meta{"ui": map[string]any{"visibility": audience, "audience": audience}}
 }
 
 func addGraphApp(server *mcp.Server, html []byte) {
