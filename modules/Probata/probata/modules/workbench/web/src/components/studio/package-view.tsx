@@ -1062,10 +1062,11 @@ export function StudioFileViewer({
 /** The package view (kit "Package"): a package's files and a preview, under the package table. */
 export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClose: () => void }) {
   const source = useMemo(() => packageSource(pkg.unit_id), [pkg.unit_id]);
+  const kind = pkg.kind ?? (typeof pkg.payload.kind === "string" ? pkg.payload.kind : undefined);
   return (
     <StudioFileViewer
       source={source}
-      title={`${pkg.kind.replace(/_/g, " ")} · ${pkg.group_key}`}
+      title={kind ? `${kind.replace(/_/g, " ")} · ${pkg.group_key}` : pkg.group_key}
       subtitle={pkg.representation}
       expected={pkg.member_count}
       onClose={onClose}
