@@ -287,11 +287,12 @@ function WorkspaceSession({
         onSelect={(place) => (place === "overview" ? backToCards() : open(place))}
       />
       <main className="pw-main" id="workspace-content">
-        {/* Pinned on every screen (Matt 2026-11-23 08:45 EST: "it needs to be hovering at the top. Regardless of where"). */}
-        <WaitingOnYou
-          key={expanded === "package" && native.kind === "none" ? "sources" : "workspace"}
-          compact={expanded === "package" && native.kind === "none"}
-        />
+        {expanded !== "geo" && (
+          <WaitingOnYou
+            key={expanded === "package" && native.kind === "none" ? "sources" : "workspace"}
+            compact={expanded === "package" && native.kind === "none"}
+          />
+        )}
         {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
         <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
           <div>
@@ -366,11 +367,23 @@ function WorkspaceSession({
             )}
           </div>
         </div>
-        {active && expanded !== "chat" && (expanded !== "package" || native.kind !== "none") && (
-          <button type="button" className="pw-back" onClick={backToCards}>
-            <ChevronLeft size={16} />
-            Back to all cards
-          </button>
+        {expanded === "geo" ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" className="pw-back" onClick={backToCards}>
+              <ChevronLeft size={16} />
+              Back to all cards
+            </button>
+            <AppLink className="pw-button pw-primary" href={workspaceLink("workflow", containerId)}>
+              Waiting on you
+            </AppLink>
+          </div>
+        ) : (
+          active && expanded !== "chat" && (expanded !== "package" || native.kind !== "none") && (
+            <button type="button" className="pw-back" onClick={backToCards}>
+              <ChevronLeft size={16} />
+              Back to all cards
+            </button>
+          )
         )}
         {source?.warnings?.length ? (
           <p className="pw-summary-note" role="status">
