@@ -12,11 +12,14 @@ from uuid import uuid4
 
 from surrealdb import RecordID, Surreal
 
+import process as reasoning
+
 
 REASONING = {"start", "branch", "action", "observation", "critique", "revision", "merge", "conclusion"}
 RUN_MODES = {"graph-of-thoughts", "tree-of-thoughts", "sequential-thinking", "react"}
 RELATIONS = {"supports", "contradicts", "relates_to", "revises"}
 PARENT_RELATION = {
+    "thought": "continues",
     "branch": "branches_from",
     "action": "acts_on",
     "observation": "observes",
@@ -122,7 +125,8 @@ class ThinkStore:
         )
         return {"items": hits}
 
-    def write(self, graph, values, family, kind, *, node=None, graph_record=None, evidence_records=None, revises=None):
+    def prepare_entry(self, graph, values, family, kind, *, node=None, evidence_records=None, revises=None,
+                      parent_records=None, metadata=None, extra_links=()):
         title = required(values, "title")
         text = required(values, "text", 900_000 if family == "document" else 100_000)
         source = values.get("source", "")
@@ -138,7 +142,7 @@ class ThinkStore:
         if family == "document":
             existing = self.query("SELECT id, digest, source FROM ONLY $id", id=node)
             if existing:
-                return {"entry": existing}
+                return {"existing": existing}
 
         evidence = values.get("evidence") or []
         parents = values.get("parents") or []
@@ -157,7 +161,7 @@ class ThinkStore:
             distinct_parents = list(dict.fromkeys(parents))
             if kind != "start" and len(distinct_parents) < (2 if kind == "merge" else 1):
                 raise ValueError("merge requires two distinct parents and other steps require one")
-            records = [self.entry(graph, item) for item in distinct_parents]
+            records = parent_records if parent_records is not None else [self.entry(graph, item) for item in distinct_parents]
             if any(record["family"] != "reason" or record.get("run") != str(graph.id) for record in records):
                 raise ValueError("reasoning parents must be steps from this run")
             content["run"] = str(graph.id)
@@ -167,26 +171,47 @@ class ThinkStore:
                 raise ValueError("choose a method from think_methods and a supported depth")
             content.update(method=method, depth=depth)
             links.extend({"to": record["id"], "relation": PARENT_RELATION[kind]} for record in records)
+        if metadata:
+            content.update(metadata)
+        links.extend({"to": identifier("entry", link["to"]), "relation": link["relation"]} for link in extra_links)
+        return {"id": node, "content": content, "links": links}
 
+    def save_entries(self, graph, writes, *, graph_record=None, evidence_records=None, process=None):
         self.db.query(
             """
             BEGIN TRANSACTION;
             IF $create_graph { INSERT INTO graph $graph_record; };
             IF array::len($evidence_records) > 0 { INSERT INTO entry $evidence_records; };
-            CREATE $id CONTENT $content;
-            FOR $item IN $links {
-                LET $target = $item.to;
-                RELATE $id->edge->$target SET graph = $graph, relation = $item.relation;
+            FOR $write IN $writes {
+                LET $node = $write.id;
+                CREATE $node CONTENT $write.content;
+                FOR $item IN $write.links {
+                    LET $target = $item.to;
+                    RELATE $node->edge->$target SET graph = $graph, relation = $item.relation;
+                };
             };
+            IF $update_process { UPDATE ONLY $graph SET process = $process; };
             COMMIT TRANSACTION;
             """,
-            {"id": node, "graph": graph, "content": content, "links": links,
+            {"graph": graph, "writes": writes, "process": process, "update_process": process is not None,
              "create_graph": graph_record is not None, "graph_record": graph_record,
-             "evidence_records": list(evidence_records.values())},
+             "evidence_records": list((evidence_records or {}).values())},
         ).execute()
-        return {"entry": self.query(
-            "SELECT id, family, kind, title, source, digest, run, method, depth FROM ONLY $id", id=node
-        )}
+
+    def entry_summary(self, node):
+        return self.query(
+            "SELECT id, family, kind, title, source, digest, run, method, depth, sequence, branch, "
+            "assessment, grounded, policy, action, receipt FROM ONLY $id", id=node,
+        )
+
+    def write(self, graph, values, family, kind, *, node=None, graph_record=None, evidence_records=None,
+              revises=None, metadata=None):
+        prepared = self.prepare_entry(graph, values, family, kind, node=node, evidence_records=evidence_records,
+                                      revises=revises, metadata=metadata)
+        if "existing" in prepared:
+            return {"entry": prepared["existing"]}
+        self.save_entries(graph, [prepared], graph_record=graph_record, evidence_records=evidence_records)
+        return {"entry": self.entry_summary(prepared["id"])}
 
     def ingest_corpus(self, graph, values):
         items = values.get("items") or []
@@ -258,17 +283,17 @@ class ThinkStore:
             result["next_offset"] = offset + page_size
         return result
 
-    def checkpoint(self, graph, values, evidence_records=None):
+    def checkpoint(self, graph, values, evidence_records=None, process=None):
         run = self.entry(graph, values.get("run"))
         if run["kind"] != "start":
             raise ValueError("run must be the original start step ID")
         summary = required(values, "summary", 15000)
-        cursor = values.get("frontier") or []
+        cursor = values.get("frontier") or (process["frontier"][:24] if process else [])
         if len(cursor) > 24:
             raise ValueError("checkpoint accepts up to 24 frontier steps")
         for item in cursor:
             branch = self.entry(graph, item)
-            if branch.get("run") != str(run["id"].id):
+            if branch.get("run") != str(run["id"].id) or (process and branch["family"] != "reason"):
                 raise ValueError("a frontier step belongs to a different run")
         sources = values.get("evidence") or []
         if len(sources) > 24:
@@ -280,6 +305,8 @@ class ThinkStore:
         content = dict(graph=graph, run=str(run["id"].id), family="checkpoint", kind="checkpoint",
                        title="Reasoning checkpoint", text=summary, created=datetime.now(timezone.utc),
                        frontier=cursor, evidence=sources)
+        if process:
+            content["process"] = process
         node = RecordID("entry", uuid4().hex)
         self.db.query(
             "BEGIN TRANSACTION; "
@@ -287,9 +314,12 @@ class ThinkStore:
             "CREATE ONLY $id CONTENT $content; COMMIT TRANSACTION;",
             {"id": node, "content": content, "evidence_records": list(evidence_records.values())},
         ).execute()
-        return {"checkpoint": self.query("SELECT * FROM ONLY $id", id=node)}
+        result = {"checkpoint": self.query("SELECT * FROM ONLY $id", id=node)}
+        if process:
+            result["process"] = process
+        return result
 
-    def resume(self, graph, values):
+    def resume(self, graph, values, process=None):
         run = self.entry(graph, values.get("run"))
         if run["kind"] != "start":
             raise ValueError("run must be the original start step ID")
@@ -299,10 +329,14 @@ class ThinkStore:
             graph=graph, run=str(run["id"].id),
         )
         current = checkpoint[0] if checkpoint else None
-        frontier = [self.entry(graph, item) for item in current["frontier"]] if current else []
+        ids = process["frontier"][:24] if process else current["frontier"] if current else []
+        frontier = [self.entry(graph, item) for item in ids]
         for step in frontier:
             step["text"] = step["text"][:2000]
-        return {"run": run, "checkpoint": current, "frontier": frontier}
+        result = {"run": run, "checkpoint": current, "frontier": frontier}
+        if process:
+            result["process"] = process
+        return result
 
     def dispatch(self, operation, values, evidence_records=None):
         if operation == "ready":
@@ -336,7 +370,8 @@ class ThinkStore:
             offset = page_start(values)
             edge_offset = page_start(values, "edge_offset")
             entries = self.query(
-                "SELECT id, title, kind, family, source, run, created, method, depth, captured_from "
+                "SELECT id, title, kind, family, source, run, created, method, depth, captured_from, "
+                "sequence, branch, assessment, grounded, policy "
                 "FROM entry WHERE graph = $graph ORDER BY created DESC, id DESC LIMIT 51 START $offset",
                 graph=graph, offset=offset,
             )
@@ -442,6 +477,8 @@ def snapshot_row(graph, table, source):
         for field in ("frontier", "evidence"):
             if field in row:
                 row[field] = [str(export_id(graph, "entry", item).id) for item in row[field]]
+        if row.get("process"):
+            row["process"] = reasoning.remap(row["process"], lambda item: str(export_id(graph, "entry", item).id))
     return row
 
 
@@ -530,7 +567,7 @@ class ThinkRouter:
     @staticmethod
     def save_run_card(directory, record):
         pending = directory / "graph.json.tmp"
-        pending.write_bytes(canonical(record))
+        pending.write_bytes(canonical({key: value for key, value in record.items() if key != "process"}))
         pending.replace(directory / "graph.json")
 
     def import_evidence(self, store, graph, source_graph, ids):
@@ -567,8 +604,9 @@ class ThinkRouter:
             raise ValueError("choose a method from think_methods and a supported depth")
         key = uuid4().hex
         graph = RecordID("graph", key)
+        process = reasoning.start(mode, key, values)
         record = dict(id=graph, title=title, created=datetime.now(timezone.utc), storage="run",
-                      mode=mode, method=method, depth=depth)
+                      mode=mode, method=method, depth=depth, process=process)
         source_graph = values.get("graph")
         if values.get("evidence") and not source_graph:
             raise ValueError("starting with evidence requires its source graph")
@@ -579,13 +617,90 @@ class ThinkRouter:
         directory = self.runs / key
         directory.mkdir(parents=True)
         with embedded_store(directory / "run.skv", initialize=True) as store:
+            metadata = {"sequence": 1, "policy": process["policy"]}
+            if mode == "graph-of-thoughts":
+                metadata["grounded"] = bool(process["grounded_frontier"])
             result = store.write(graph, values, "reason", "start", node=RecordID("entry", key),
-                                 graph_record=record, evidence_records=evidence)
+                                 graph_record=record, evidence_records=evidence, metadata=metadata)
             saved = store.query("SELECT * FROM ONLY $id", id=graph)
         self.save_run_card(directory, saved)
-        result.update(graph=key, run=key, mode=mode)
+        result.update(graph=key, run=key, mode=mode, process=process)
         if source_graph:
             result["source_graph"] = source_graph
+        return result
+
+    def read_action(self, store, record, action):
+        if not isinstance(action, dict) or action.get("operation") not in {"corpus_search", "document_read", "graph_read_node"}:
+            raise ValueError("native ReAct action must be corpus_search, document_read or graph_read_node")
+        operation = action["operation"]
+        params = {key: action[key] for key in ("query", "kind", "limit", "offset", "id", "start") if key in action}
+        if operation == "corpus_search":
+            params["limit"] = bounded(params.get("limit"), 15, 20)
+        source_graph = record.get("source_graph")
+        if source_graph:
+            with self.locate(source_graph) as (origin, source, _):
+                output = origin.dispatch(operation, {**params, "graph": str(source["id"].id)})
+        else:
+            source_graph = str(record["id"].id)
+            output = store.dispatch(operation, {**params, "graph": source_graph})
+        if operation == "graph_read_node":
+            output["entry"].pop("search_text", None)
+        encoded = canonical(output)
+        receipt = {"operation": operation, "source_graph": source_graph, "input": params,
+                   "result_sha256": sha256(encoded).hexdigest(), "result_bytes": len(encoded)}
+        if len(encoded) <= 64_000:
+            receipt["result"] = output
+        if operation == "corpus_search":
+            summary = f"Retrieved {len(output['items'])} source records at offset {output['offset']}."
+            receipt["hits"] = [{key: item[key] for key in ("id", "source", "version", "digest") if key in item}
+                               for item in output["items"]]
+            if "next_offset" in output:
+                receipt["next_offset"] = output["next_offset"]
+            selected = []
+        elif operation == "document_read":
+            summary = f"Read lines {output['start']}–{output['end']} from {output['title']}."
+            receipt["source"] = {key: output[key] for key in ("id", "source", "digest", "start", "end")}
+            selected = [str(output["id"].id)]
+        else:
+            entry = output["entry"]
+            summary = f"Read {entry['kind']} record: {entry['title']}."
+            receipt["source"] = {key: entry[key] for key in ("id", "source", "version", "digest") if key in entry}
+            selected = [str(entry["id"].id)]
+        return summary, receipt, selected
+
+    def step(self, store, record, values, evidence):
+        graph = record["id"]
+        previous = record["process"]
+        values = {**values, "parents": reasoning.parents_for(previous, values)}
+        if len(values["parents"]) + len(values.get("evidence") or []) > 32:
+            raise ValueError("a step accepts up to 32 parent and evidence links")
+        parents = [store.entry(graph, item) for item in values["parents"]]
+        if any(parent["family"] != "reason" or parent.get("run") != str(graph.id) for parent in parents):
+            raise ValueError("reasoning parents must be steps from this run")
+        kind = values["kind"]
+        node = RecordID("entry", uuid4().hex)
+        process, metadata, extra_links = reasoning.advance(previous, values, str(node.id), parents)
+        prepared = store.prepare_entry(graph, values, "reason", kind, node=node, evidence_records=evidence,
+                                       parent_records=parents, metadata=metadata, extra_links=extra_links)
+        writes = [prepared]
+        if "action" in values:
+            if previous["mode"] != "react" or kind != "action":
+                raise ValueError("native actions apply to ReAct action steps")
+            summary, receipt, selected = self.read_action(store, record, values["action"])
+            prepared["content"]["action"] = {key: receipt[key] for key in ("operation", "source_graph", "input")}
+            evidence = {**evidence, **self.import_evidence(store, graph, record.get("source_graph"), selected)}
+            observation = dict(kind="observation", title="Retrieval result", text=summary,
+                               parents=[str(node.id)], evidence=selected, attempt={"outcome": "succeeded"})
+            observed = RecordID("entry", uuid4().hex)
+            action_record = {**prepared["content"], "id": node}
+            process, fields, _ = reasoning.advance(process, observation, str(observed.id), [action_record])
+            fields["receipt"] = receipt
+            writes.append(store.prepare_entry(graph, observation, "reason", "observation", node=observed,
+                                              parent_records=[action_record], evidence_records=evidence, metadata=fields))
+        store.save_entries(graph, writes, evidence_records=evidence, process=process)
+        result = {"entry": store.entry_summary(node), "process": process}
+        if len(writes) > 1:
+            result["observation"] = store.entry_summary(writes[-1]["id"])
         return result
 
     def export(self, source, record, storage):
@@ -602,6 +717,8 @@ class ThinkRouter:
         graph = RecordID("graph", fingerprint)
         lineage = {"graph": str(source_graph.id), "storage": storage, "digest": fingerprint}
         exported = {**record, "id": graph, "storage": "hosted", "export": lineage}
+        if record.get("process"):
+            exported["process"] = reasoning.remap(record["process"], lambda item: str(export_id(graph, "entry", item).id))
         expected = {"entry": [], "edge": []}
 
         def export_batches():
@@ -658,9 +775,20 @@ class ThinkRouter:
                     raise ValueError("run ID must match the selected reasoning graph")
             if storage == "run" and operation in {"think_step", "think_checkpoint"}:
                 evidence = self.import_evidence(store, record["id"], record.get("source_graph"), values.get("evidence"))
+            process = record.get("process")
+            if process and operation == "think_step":
+                return self.step(store, record, values, evidence)
+            if operation == "think_step" and (values.get("todos") or values.get("attempt")):
+                raise ValueError("structured work tracking is available on runs started with the current Think runtime")
+            if process and operation == "think_checkpoint":
+                return store.checkpoint(record["id"], values, evidence, process)
+            if process and operation == "think_resume":
+                return store.resume(record["id"], values, process)
             result = store.dispatch(operation, values, evidence)
             if operation == "graph_read":
                 result["graph"]["storage"] = storage
+                if process:
+                    result["process"] = process
             return result
 
 

@@ -4,7 +4,7 @@ import { tool } from "./bridge";
 import {
   label, preferredMethod, reasoningModes, relations, stepKinds,
 } from "./model";
-import type { Entry, GraphSummary, Method, ReasoningMode, ToolArguments, ViewMode } from "./model";
+import type { Entry, GraphSummary, Method, ReasoningMode, RunProcess, ToolArguments, ViewMode } from "./model";
 
 export type Editor =
   | { type: "create" }
@@ -22,6 +22,7 @@ interface EditorProps {
   graphs: GraphSummary[];
   methods: Method[];
   sourceGraph?: string;
+  process?: RunProcess;
   frontier: string[];
   busy: boolean;
   onSave: (operation: string, args: ToolArguments) => void;
@@ -40,13 +41,19 @@ function Footer({ busy, onCancel, children }: { busy: boolean; onCancel: () => v
   </div>;
 }
 
-export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, frontier, busy, onSave, onCancel }: EditorProps) {
+export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, process, frontier, busy, onSave, onCancel }: EditorProps) {
   const [kind, setKind] = useState("node");
-  const [stepKind, setStepKind] = useState<(typeof stepKinds)[number]>("branch");
+  const [chosenStep, setChosenStep] = useState("");
   const [reasoningMode, setReasoningMode] = useState<ReasoningMode>("graph-of-thoughts");
   const [method, setMethod] = useState("");
   const [startSource, setStartSource] = useState("");
   const isStart = editor.type === "create" && mode === "reasoning";
+  const availableSteps: readonly string[] = process ? process.allowed : stepKinds.filter((step) => step !== "thought");
+  const stepKind = availableSteps.includes(chosenStep) ? chosenStep : availableSteps[0] ?? "";
+  const workTracking = isStart || (editor.type === "step" && Boolean(process));
+  const attempts = process?.attempts?.filter((item) => item.outcome !== "succeeded") ?? [];
+  const [todoId, setTodoId] = useState("");
+  const [retryOf, setRetryOf] = useState("");
   const reasoningEntries = entries.filter((entry) => entry.family === "reason");
   const evidenceEntries = entries.filter((entry) => entry.family !== "reason" && entry.family !== "checkpoint");
   const revision = editor.type === "revision" ? editor.entry : null;
@@ -62,12 +69,21 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     const evidence = [...new Set(form.getAll("evidence"))];
     const parent = read("parent");
     const otherParent = read("otherParent");
+    const todoTitle = read("todo_title").trim();
+    const todos = workTracking && (todoId || todoTitle) ? [{
+      id: todoId || crypto.randomUUID(), ...(todoTitle ? { title: todoTitle } : {}), status: read("todo_status"),
+    }] : undefined;
+    const outcome = read("attempt_outcome");
+    const retry = read("retry_of");
+    const estimated = read("estimated_steps");
     switch (editor.type) {
       case "create":
         onSave(isStart ? "think_step" : "graph_create", isStart ? {
           title, text, kind: "start", mode: reasoningMode, method: read("method"), depth: read("depth"),
           ...(read("graph") ? { graph: read("graph") } : {}),
           ...(evidence.length ? { evidence } : {}),
+          ...(todos ? { todos } : {}),
+          ...(estimated ? { estimated_steps: Number(estimated) } : {}),
         } : { title });
         break;
       case "entry":
@@ -85,6 +101,11 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         onSave("think_step", {
           kind: stepKind, title, text, parents: [parent, ...(otherParent ? [otherParent] : [])],
           ...(source ? { source } : {}), ...(evidence.length ? { evidence } : {}),
+          ...(todos ? { todos } : {}),
+          ...(outcome ? { attempt: { outcome, ...(retry ? { retry_of: retry } : {}) } } : {}),
+          ...(process?.stage && stepKind === "critique" && read("disposition") ? {
+            assessment: { disposition: read("disposition") },
+          } : {}),
         });
         break;
       case "checkpoint":
@@ -115,6 +136,7 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description &&
           <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description}</p>}
         <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
+        {reasoningMode === "sequential-thinking" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
         <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>
           {graphs.filter((graph) => graph.storage !== "run").map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
         </select></label>
@@ -123,13 +145,15 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         <option value="node">Node</option><option value="memory">Memory</option><option value="document">Source document</option>
       </select></label>}
       {editor.type === "step" && <>
-        <label>Stage<select value={stepKind} onChange={(event) => setStepKind(event.target.value as typeof stepKind)}>
-          {stepKinds.map((value) => <option key={value}>{value}</option>)}
+        <label>Stage<select required value={stepKind} onChange={(event) => setChosenStep(event.target.value)}>
+          {availableSteps.map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Parent step<select name="parent" defaultValue={editor.parent ?? ""} required>
           <option value="">Select a step</option><EntryOptions entries={reasoningEntries} />
         </select></label>
         {stepKind === "merge" && <label>Second parent<select name="otherParent" required><option value="">Select a step</option><EntryOptions entries={reasoningEntries} /></select></label>}
+        {stepKind === "critique" && process?.mode === "tree-of-thoughts" &&
+          <label>Candidate decision<select name="disposition" defaultValue="keep"><option value="keep">Keep</option><option value="prune">Prune</option></select></label>}
       </>}
       {["create", "entry", "revision", "step"].includes(editor.type) && <label>Title
         <input name="title" defaultValue={revision?.title ?? ""} required maxLength={2000} />
@@ -151,6 +175,27 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
       {editor.type === "checkpoint" && reasoningEntries.length > 0 && <label>Active frontier
         <select name="frontier" multiple defaultValue={frontier} size={Math.min(4, reasoningEntries.length)}><EntryOptions entries={reasoningEntries}/></select>
       </label>}
+      {workTracking && <details>
+        <summary>Track work</summary>
+        {Object.keys(process?.todos ?? {}).length > 0 && <label>To-do
+          <select value={todoId} onChange={(event) => setTodoId(event.target.value)}>
+            <option value="">New to-do</option>
+            {Object.entries(process?.todos ?? {}).map(([id, item]) => <option key={id} value={id}>{item.title}</option>)}
+          </select>
+        </label>}
+        <label>{todoId ? "Rename to-do (optional)" : "New to-do (optional)"}<input name="todo_title" maxLength={500} /></label>
+        <label>To-do status<select key={todoId} name="todo_status" defaultValue={process?.todos?.[todoId]?.status ?? "open"}>
+          <option value="open">Open</option><option value="done">Done</option><option value="cancelled">Cancelled</option>
+        </select></label>
+        {editor.type === "step" && stepKind !== "conclusion" && <>
+          <label>Attempt result<select name="attempt_outcome" required={Boolean(retryOf)}><option value="">No attempt</option>
+            <option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="blocked">Blocked</option>
+          </select></label>
+          {!!attempts.length && <label>Retry of<select name="retry_of" value={retryOf} onChange={(event) => setRetryOf(event.target.value)}><option value="">First attempt</option>
+            {attempts.map((item) => <option key={item.step} value={item.step}>{item.title}</option>)}
+          </select></label>}
+        </>}
+      </details>}
       {["entry", "step", "checkpoint"].includes(editor.type) && evidenceEntries.length > 0 && <label>Linked evidence (optional)
         <select name="evidence" multiple size={Math.min(4, evidenceEntries.length)}><EntryOptions entries={evidenceEntries} /></select>
       </label>}

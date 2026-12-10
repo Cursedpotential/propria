@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLiveQuery } from "@tanstack/react-db";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bridge, connect, listGraphs, tool, unpack } from "./bridge";
 import { attachEntry, entries as graphEntries, mergeGraphPage, relationships as graphRelationships, replaceGraph } from "./collections";
 import { EdgeDetails, EntryButton, NodeDetails, RunStatus, StepList } from "./Details";
@@ -18,16 +19,16 @@ const views = { graph: "Graph", tree: "Tree", steps: "Steps" } as const;
 type CanvasView = keyof typeof views;
 type GraphList = { graphs: GraphSummary[] };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+const queryClient = new QueryClient();
+const runQueryKey = (id: string | undefined) => ["think", "run", id];
 
 function ThinkGraph() {
+  const client = useQueryClient();
   const [ready, setReady] = useState(false);
   const [graphs, setGraphs] = useState<GraphSummary[]>([]);
   const [graph, setGraph] = useState<GraphSummary>();
   const [mode, setMode] = useState<ViewMode>("memory");
   const [view, setView] = useState<CanvasView>("graph");
-  const [resume, setResume] = useState<RunResume>();
-  const [lastRunRead, setLastRunRead] = useState<Date>();
-  const [runReadError, setRunReadError] = useState(false);
   const [methods, setMethods] = useState<Method[]>([]);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<GraphData>();
@@ -61,10 +62,31 @@ function ThinkGraph() {
   const { data: entries = [] } = useLiveQuery((query) => query.from({ entries: graphEntries }));
   const { data: edges = [] } = useLiveQuery((query) => query.from({ edges: graphRelationships }));
   const steps = useMemo(() => entries.filter((entry) => entry.family === "reason")
-    .sort((left, right) => (left.created ?? "").localeCompare(right.created ?? "")), [entries]);
+    .sort((left, right) => left.sequence !== undefined && right.sequence !== undefined
+      ? left.sequence - right.sequence
+      : (left.created ?? "").localeCompare(right.created ?? "")), [entries]);
   const currentStep = steps.at(-1);
   const chosenGraphType = graph?.storage === "run" ? "reasoning" : "memory";
   const availableGraphs = graphs.filter((item) => (item.storage === "run" ? "reasoning" : "memory") === mode);
+  const runID = graph?.storage === "run" ? graph.id : undefined;
+  const runQuery = useQuery({
+    queryKey: runQueryKey(runID),
+    enabled: Boolean(runID) && !saving && !loadingGraph,
+    queryFn: async () => {
+      const [data, resume] = await Promise.all([
+        tool<GraphData>("graph_read", { graph: runID }),
+        tool<RunResume>("think_resume", { graph: runID, run: runID }),
+      ]);
+      return { data, resume };
+    },
+    retry: false,
+    refetchInterval: (query) => query.state.data?.resume.process?.stage === "complete" ? false : 12_000,
+  });
+  const resume = runQuery.data?.resume;
+  const savedProcess = snapshot?.process;
+  const recentProcess = resume?.process;
+  const process = recentProcess && recentProcess.sequence >= (savedProcess?.sequence ?? 0) ? recentProcess : savedProcess;
+  const complete = process?.stage === "complete";
 
   function clearSelection() {
     activeEntry.current = "";
@@ -84,15 +106,6 @@ function ThinkGraph() {
     setSearching(false);
   }
 
-  async function readRun(id: string) {
-    try {
-      const result = await tool<RunResume>("think_resume", { graph: id, run: id });
-      if (activeGraph.current === id) setResume(result);
-    } catch (error) {
-      if (activeGraph.current === id) setError(errorText(error));
-    }
-  }
-
   async function openGraph(id: string, options: { switchMode?: boolean; keepSelection?: boolean } = {}) {
     if (!id) return;
     const request = ++graphRequest.current;
@@ -103,9 +116,6 @@ function ThinkGraph() {
     if (switching) {
       setGraph(undefined);
       setSnapshot(undefined);
-      setResume(undefined);
-      setLastRunRead(undefined);
-      setRunReadError(false);
       setEditor(undefined);
       setLayoutVersion((value) => value + 1);
       clearSearch();
@@ -123,11 +133,6 @@ function ThinkGraph() {
       if (options.switchMode) {
         setMode(result.graph.storage === "run" ? "reasoning" : "memory");
         setView(result.graph.mode === "tree-of-thoughts" ? "tree" : result.graph.mode === "sequential-thinking" ? "steps" : "graph");
-      }
-      if (result.graph.storage === "run") {
-        setLastRunRead(new Date());
-        setRunReadError(false);
-        void readRun(id);
       }
     } catch (error) {
       if (request === graphRequest.current) setError(errorText(error));
@@ -166,41 +171,9 @@ function ThinkGraph() {
   }, []);
 
   useEffect(() => {
-    if (!graph || graph.storage !== "run") return;
-    const id = graph.id;
-    let stopped = false;
-    let polling = false;
-
-    async function refreshRun() {
-      if (stopped || polling || document.hidden || activeGraph.current !== id || mutation.current) return;
-      const generation = graphRequest.current;
-      polling = true;
-      try {
-        const [latest, checkpoint] = await Promise.all([
-          tool<GraphData>("graph_read", { graph: id }),
-          tool<RunResume>("think_resume", { graph: id, run: id }),
-        ]);
-        if (stopped || activeGraph.current !== id || generation !== graphRequest.current) return;
-        mergeGraphPage(latest.entries, latest.edges);
-        setResume(checkpoint);
-        setLastRunRead(new Date());
-        setRunReadError(false);
-      } catch {
-        if (!stopped && activeGraph.current === id) setRunReadError(true);
-      } finally {
-        polling = false;
-      }
-    }
-
-    const interval = window.setInterval(() => void refreshRun(), 12_000);
-    const whenVisible = () => { if (!document.hidden) void refreshRun(); };
-    document.addEventListener("visibilitychange", whenVisible);
-    return () => {
-      stopped = true;
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", whenVisible);
-    };
-  }, [graph?.id, graph?.storage]);
+    const latest = runQuery.data?.data;
+    if (latest && latest.graph.id === activeGraph.current) mergeGraphPage(latest.entries, latest.edges);
+  }, [runQuery.data]);
 
   useEffect(() => {
     if (editor && window.matchMedia("(max-width: 880px)").matches) {
@@ -225,7 +198,6 @@ function ThinkGraph() {
       activeGraph.current = "";
       setGraph(undefined);
       setSnapshot(undefined);
-      setResume(undefined);
       setLoadingGraph(false);
       replaceGraph([], []);
     }
@@ -347,6 +319,9 @@ function ThinkGraph() {
         await openGraph(id);
         if (result.entry) await inspect(result.entry.id);
       }
+      if (startingRun || chosenGraphType === "reasoning") {
+        void client.invalidateQueries({ queryKey: runQueryKey(startingRun ? newId : id) });
+      }
       setNotice(operation === "graph_export" ? "Graph exported to memory." : savingCheckpoint ? "Checkpoint saved." : "Saved to Think.");
     } catch (error) {
       setError(errorText(error));
@@ -431,18 +406,19 @@ function ThinkGraph() {
           {graphReady && <div className="board-actions">
             <button disabled={loadingGraph || saving} onClick={() => void openGraph(graph.id, { keepSelection: true })}>Refresh</button>
             {!reasoning && !legacy && <button onClick={() => setEditor({ type: "relation" })} disabled={saving || entries.length < 2}>Connect</button>}
-            {legacy
+            {legacy || (reasoning && complete)
               ? <button className="primary" onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>
               : <button className="primary" onClick={() => setEditor(reasoning ? { type: "step", parent: currentStep?.id } : { type: "entry" })} disabled={saving || (reasoning && !currentStep)}>{reasoning ? "+ Record step" : "+ Add node"}</button>}
           </div>}
         </header>
-        {graphReady && reasoning && <><RunStatus graph={graph} latest={currentStep} resolved={resume} checkedAt={lastRunRead} syncError={runReadError} onEntry={(id) => void inspect(id)}/>
+        {graphReady && reasoning && <><RunStatus graph={graph} latest={currentStep} resolved={resume} process={process}
+          checkedAt={runQuery.dataUpdatedAt ? new Date(runQuery.dataUpdatedAt) : undefined} syncError={runQuery.isError} onEntry={(id) => void inspect(id)}/>
           <div className="reasoning-actions">
             <div className="mode-tabs" role="group" aria-label="Reasoning view">{(Object.keys(views) as CanvasView[]).map((choice) =>
               <button key={choice} aria-pressed={view === choice} onClick={() => setView(choice)}>{views[choice]}</button>)}</div>
-            {host.canMessage && <button onClick={() => void continueInChat()}>Continue in chat</button>}
+            {host.canMessage && !complete && <button onClick={() => void continueInChat()}>Continue in chat</button>}
             <button onClick={() => setEditor({ type: "checkpoint" })} disabled={!currentStep || saving}>Save checkpoint</button>
-            <button onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>
+            {!complete && <button onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>}
           </div>
         </>}
         <div className={`canvas ${view === "steps" && reasoning ? "sequence" : ""}`}>
@@ -469,14 +445,14 @@ function ThinkGraph() {
       </section>
       <aside ref={inspector} className="inspector" aria-label="Graph inspector">
         {editor ? <GraphEditor key={`${mode}/${editor.type}`} editor={editor} mode={mode} entries={entries} graphs={graphs}
-          methods={methods} sourceGraph={graph?.source_graph} frontier={resume?.frontier.map((entry) => entry.id) ?? (currentStep ? [currentStep.id] : [])}
+          methods={methods} sourceGraph={graph?.source_graph} process={process} frontier={resume?.frontier.map((entry) => entry.id) ?? (currentStep ? [currentStep.id] : [])}
           busy={saving} onSave={(operation, arguments_) => void save(operation, arguments_)} onCancel={() => setEditor(undefined)}/>
           : loadingEntry ? <p className="muted" role="status">Reading node…</p>
             : details ? <NodeDetails details={details} entries={entries} passage={passage} loadingPassage={loadingPassage}
               onPassage={(start) => void loadPassage(details.entry.id, start)} onEntry={(id) => void inspect(id)}
               onOpenLink={(url) => void bridge.openLink({ url }).then((result) => { if (result.isError) setError("The host could not open that source link."); }).catch((error: unknown) => setError(errorText(error)))}
               onRevise={!reasoning && !legacy && ["node", "memory"].includes(details.entry.kind) ? () => setEditor({ type: "revision", entry: details.entry }) : undefined}
-              onAddStep={reasoning && details.entry.family === "reason" ? () => setEditor({ type: "step", parent: details.entry.id }) : undefined}/>
+              onAddStep={reasoning && !complete && details.entry.family === "reason" ? () => setEditor({ type: "step", parent: details.entry.id }) : undefined}/>
               : selectedEdge ? <EdgeDetails edge={selectedEdge} entries={entries} onEntry={(id) => void inspect(id)}/>
                 : <div className="inspector-empty"><h2>Inspector</h2><p>Select a node or relationship to see its details.</p>
                   {graphReady && <dl className="metadata"><dt>{reasoning ? "Run ID" : "Graph ID"}</dt><dd><code>{graph.id}</code></dd>
@@ -489,4 +465,4 @@ function ThinkGraph() {
   </main>;
 }
 
-createRoot(document.getElementById("root")!).render(<ThinkGraph />);
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={queryClient}><ThinkGraph /></QueryClientProvider>);

@@ -51,20 +51,9 @@ func (s *store) call(operation string, input any) (map[string]any, error) {
 	return reply.Result, nil
 }
 
-func addTool[T any](server *mcp.Server, s *store, code map[string]codeOperation, name, description string, readOnly bool) {
-	registerCodeOperation[T](code, name, description)
-	closedWorld := false
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        name,
-		Description: description,
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &closedWorld, OpenWorldHint: &closedWorld},
-		Meta:        graphAppToolMeta(),
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, input T) (*mcp.CallToolResult, map[string]any, error) {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		result, err := s.call(name, input)
-		return nil, result, err
+func registerStoreOperation[T any](s *store, operations map[string]codeOperation, name, description string, readOnly bool) {
+	registerCodeOperation[T](operations, name, description, readOnly, func(arguments map[string]any) (map[string]any, error) {
+		return s.call(name, arguments)
 	})
 }
 
@@ -92,16 +81,40 @@ type searchInput struct {
 }
 
 type reasoningInput struct {
-	Graph    string   `json:"graph,omitempty" jsonschema:"Run graph ID for an existing run; optional source graph ID for a start"`
-	Title    string   `json:"title"`
-	Text     string   `json:"text"`
-	Source   string   `json:"source,omitempty"`
-	Evidence []string `json:"evidence,omitempty"`
-	Mode     string   `json:"mode,omitempty" jsonschema:"For start only: graph-of-thoughts, tree-of-thoughts, sequential-thinking, or react"`
-	Kind    string   `json:"kind" jsonschema:"start, branch, action, observation, critique, revision, merge or conclusion"`
-	Parents []string `json:"parents,omitempty" jsonschema:"Prior reasoning steps in the same graph"`
-	Method  string   `json:"method,omitempty" jsonschema:"Exact selected method returned by think_methods"`
-	Depth   string   `json:"depth,omitempty" jsonschema:"micro, focused, or full"`
+	Graph          string   `json:"graph,omitempty" jsonschema:"Run graph ID for an existing run; optional source graph ID for a start"`
+	Title          string   `json:"title"`
+	Text           string   `json:"text"`
+	Source         string   `json:"source,omitempty"`
+	Evidence       []string `json:"evidence,omitempty"`
+	Mode           string   `json:"mode,omitempty" jsonschema:"For start only: graph-of-thoughts, tree-of-thoughts, sequential-thinking, or react"`
+	Kind           string   `json:"kind" jsonschema:"start, thought, branch, action, observation, critique, revision, merge or conclusion"`
+	Parents        []string `json:"parents,omitempty" jsonschema:"Prior reasoning steps in the same graph"`
+	Method         string   `json:"method,omitempty" jsonschema:"Exact selected method returned by think_methods"`
+	Depth          string   `json:"depth,omitempty" jsonschema:"micro, focused, or full"`
+	EstimatedSteps int      `json:"estimated_steps,omitempty"`
+	Branch         string   `json:"branch,omitempty"`
+	Todos          []struct {
+		ID     string `json:"id" jsonschema:"Stable item ID within the run"`
+		Title  string `json:"title,omitempty" jsonschema:"Required for new items"`
+		Status string `json:"status" jsonschema:"open, done, or cancelled"`
+	} `json:"todos,omitempty"`
+	Attempt *struct {
+		Outcome string `json:"outcome" jsonschema:"succeeded, failed, or blocked"`
+		RetryOf string `json:"retry_of,omitempty" jsonschema:"Step ID of the failed or blocked attempt being retried"`
+	} `json:"attempt,omitempty"`
+	Assessment *struct {
+		Score       *float64 `json:"score,omitempty"`
+		Disposition string   `json:"disposition,omitempty"`
+	} `json:"assessment,omitempty"`
+	Action *struct {
+		Operation string `json:"operation"`
+		Query     string `json:"query,omitempty"`
+		Kind      string `json:"kind,omitempty"`
+		Limit     int    `json:"limit,omitempty"`
+		Offset    int    `json:"offset,omitempty"`
+		ID        string `json:"id,omitempty"`
+		Start     int    `json:"start,omitempty"`
+	} `json:"action,omitempty"`
 }
 
 var bundledSkills = map[string]string{
@@ -124,54 +137,54 @@ func methodCatalog() ([]map[string]string, error) {
 
 func newMCP(s *store, graphUI []byte) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.0.1"}, &mcp.ServerOptions{
-		Instructions: "Use graph_open to view, search, or edit graphs in supported clients. Manual graphs and memory are hosted. Start a separate reasoning run with think_step; record explicit hypotheses, actions, observations and decision summaries. Use think_code_search to discover programmable graph operations.",
+		Instructions: "Use think_skill for bundled guidance, think_code_search and think_code_execute for code mode, and graph_open to view saved graphs and reasoning runs.",
 	})
 	if len(graphUI) > 0 {
 		addGraphApp(server, graphUI)
 	}
 	code := make(map[string]codeOperation)
-	addTool[struct {
+	registerStoreOperation[struct {
 		Title string `json:"title"`
-	}](server, s, code, "graph_create", "Create a new named graph and return its ID.", false)
-	addTool[struct {
+	}](s, code, "graph_create", "Create a new named graph and return its ID.", false)
+	registerStoreOperation[struct {
 		Limit   int    `json:"limit,omitempty"`
 		Storage string `json:"storage,omitempty" jsonschema:"Filter by hosted, run, or legacy storage"`
-	}](server, s, code, "graph_list", "List persistent graphs.", true)
-	addTool[struct {
+	}](s, code, "graph_list", "List persistent graphs.", true)
+	registerStoreOperation[struct {
 		GraphReference
 		Offset     int `json:"offset,omitempty" jsonschema:"Entry page offset from next_offset"`
 		EdgeOffset int `json:"edge_offset,omitempty" jsonschema:"Edge page offset from next_edge_offset for the current entry page"`
-	}](server, s, code, "graph_read", "Read a graph and its node and relationship pages.", true)
-	addTool[TextEntry](server, s, code, "graph_write_node", "Write a node with optional linked supporting entries.", false)
-	addTool[struct {
+	}](s, code, "graph_read", "Read a graph and its node and relationship pages.", true)
+	registerStoreOperation[TextEntry](s, code, "graph_write_node", "Write a node with optional linked supporting entries.", false)
+	registerStoreOperation[struct {
 		EntryReference
 		Title  string `json:"title"`
 		Text   string `json:"text"`
 		Source string `json:"source,omitempty"`
-	}](server, s, code, "graph_revise_node", "Save a new revision of a graph entry, retaining the original and linking both versions.", false)
-	addTool[GraphReference](server, s, code, "graph_export", "Copy a selected embedded run or legacy graph to the hosted Think namespace, preserving source links.", false)
-	addTool[struct {
+	}](s, code, "graph_revise_node", "Save a new revision of a graph entry, retaining the original and linking both versions.", false)
+	registerStoreOperation[GraphReference](s, code, "graph_export", "Copy a selected embedded run or legacy graph to the hosted Think namespace, preserving source links.", false)
+	registerStoreOperation[struct {
 		GraphReference
 		From     string `json:"from"`
 		To       string `json:"to"`
 		Relation string `json:"relation" jsonschema:"supports, contradicts, relates_to or revises"`
-	}](server, s, code, "graph_link", "Relate two entries in the same graph.", false)
-	addTool[searchInput](server, s, code, "graph_search", "Search entries in a named graph.", true)
-	addTool[struct {
+	}](s, code, "graph_link", "Relate two entries in the same graph.", false)
+	registerStoreOperation[searchInput](s, code, "graph_search", "Search entries in a named graph.", true)
+	registerStoreOperation[struct {
 		EntryReference
 		EdgeOffset int `json:"edge_offset,omitempty" jsonschema:"Pass the previous next_edge_offset to read more relationships"`
-	}](server, s, code, "graph_read_node", "Read one entry and its neighboring relationships.", true)
-	addTool[reasoningInput](server, s, code, "think_step", "Start or extend a Graph of Thoughts, Tree of Thoughts, Sequential Thinking, or ReAct run. Record branches, actions, observations, critiques, revisions, merges, and conclusions.", false)
-	addTool[TextEntry](server, s, code, "memory_write", "Save a reusable finding and its evidence links in graph memory.", false)
-	addTool[searchInput](server, s, code, "memory_recall", "Recall saved memories by text in one graph.", true)
-	addTool[TextEntry](server, s, code, "document_write", "Save supplied UTF-8 document text under an exact source locator and return a content digest.", false)
-	addTool[struct {
+	}](s, code, "graph_read_node", "Read one entry and its neighboring relationships.", true)
+	registerStoreOperation[reasoningInput](s, code, "think_step", "Start or extend a Graph of Thoughts, Tree of Thoughts, Sequential Thinking, or ReAct run. Record branches, actions, observations, critiques, revisions, merges, and conclusions.", false)
+	registerStoreOperation[TextEntry](s, code, "memory_write", "Save a reusable finding and its evidence links in graph memory.", false)
+	registerStoreOperation[searchInput](s, code, "memory_recall", "Recall saved memories by text in one graph.", true)
+	registerStoreOperation[TextEntry](s, code, "document_write", "Save supplied UTF-8 document text under an exact source locator and return a content digest.", false)
+	registerStoreOperation[struct {
 		EntryReference
 		Start int `json:"start,omitempty" jsonschema:"First one-based line to read"`
 		Limit int `json:"limit,omitempty" jsonschema:"Maximum lines to return"`
-	}](server, s, code, "document_read", "Read a line-addressed passage from a stored document version.", true)
-	addTool[searchInput](server, s, code, "document_search", "Find stored documents by text, title or source locator.", true)
-	addTool[struct {
+	}](s, code, "document_read", "Read a line-addressed passage from a stored document version.", true)
+	registerStoreOperation[searchInput](s, code, "document_search", "Find stored documents by text, title or source locator.", true)
+	registerStoreOperation[struct {
 		GraphReference
 		Items []struct {
 			Kind     string `json:"kind" jsonschema:"message or event"`
@@ -181,67 +194,30 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 			Version  string `json:"version" jsonschema:"Native version or source export identity"`
 			Occurred string `json:"occurred,omitempty" jsonschema:"Source ISO 8601 date or timestamp"`
 		} `json:"items"`
-	}](server, s, code, "corpus_ingest", "Ingest a bounded batch of source-linked messages or events into a graph. Repeating a source version preserves identity.", false)
-	addTool[struct {
+	}](s, code, "corpus_ingest", "Ingest a bounded batch of source-linked messages or events into a graph. Repeating a source version preserves identity.", false)
+	registerStoreOperation[struct {
 		GraphReference
 		Query  string `json:"query"`
 		Kind   string `json:"kind,omitempty" jsonschema:"Optionally restrict to message, event or document"`
 		Limit  int    `json:"limit,omitempty"`
 		Offset int    `json:"offset,omitempty" jsonschema:"Pass the previous next_offset for the next ranked results page"`
-	}](server, s, code, "corpus_search", "Search and rank source-linked messages, events and documents in one graph.", true)
-	addTool[GraphReference](server, s, code, "corpus_coverage", "Count stored source records by kind in this graph so reasoning runs can report inspected coverage.", true)
-	addTool[struct {
+	}](s, code, "corpus_search", "Search and rank source-linked messages, events and documents in one graph.", true)
+	registerStoreOperation[GraphReference](s, code, "corpus_coverage", "Count stored source records by kind in this graph so reasoning runs can report inspected coverage.", true)
+	registerStoreOperation[struct {
 		GraphReference
 		Run      string   `json:"run" jsonschema:"Original start step ID"`
 		Summary  string   `json:"summary" jsonschema:"Compact objective, observations, unresolved questions and next queries"`
 		Frontier []string `json:"frontier,omitempty" jsonschema:"Current reasoning step IDs"`
 		Evidence []string `json:"evidence,omitempty" jsonschema:"Exact source or observation entry IDs"`
-	}](server, s, code, "think_checkpoint", "Cache a compact run checkpoint with source and frontier IDs before context compaction.", false)
-	addTool[struct {
+	}](s, code, "think_checkpoint", "Cache a compact run checkpoint with source and frontier IDs before context compaction.", false)
+	registerStoreOperation[struct {
 		GraphReference
 		Run string `json:"run" jsonschema:"Original start step ID"`
-	}](server, s, code, "think_resume", "Restore the latest checkpoint and active reasoning branches for a run.", true)
-	addCodeMode(server, s, code)
+	}](s, code, "think_resume", "Restore the latest checkpoint and active reasoning branches for a run.", true)
+	addSkillOperations(code)
+	addOperationTools(server, code)
+	addCodeMode(server, code)
 
-	mcp.AddTool(server, &mcp.Tool{Name: "think_methods", Description: "List selectable thinking methods, their descriptions and depth options.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Meta: graphAppToolMeta()},
-		func(_ context.Context, _ *mcp.CallToolRequest, input struct {
-			Query string `json:"query,omitempty"`
-		}) (*mcp.CallToolResult, map[string]any, error) {
-			methods, err := methodCatalog()
-			if err != nil {
-				return nil, nil, err
-			}
-			matches := make([]map[string]string, 0)
-			for _, method := range methods {
-				if strings.Contains(strings.ToLower(method["id"]+" "+method["family"]+" "+method["description"]), strings.ToLower(input.Query)) {
-					matches = append(matches, map[string]string{"id": method["id"], "family": method["family"], "description": method["description"]})
-				}
-			}
-			return nil, map[string]any{"methods": matches, "depths": []string{"micro", "focused", "full"}}, nil
-		})
-	mcp.AddTool(server, &mcp.Tool{Name: "think_skill", Description: "Load a packaged skill or the full instructions for an exact thinking method or workflow from think_methods.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
-		func(_ context.Context, _ *mcp.CallToolRequest, input struct {
-			Name string `json:"name"`
-		}) (*mcp.CallToolResult, map[string]any, error) {
-			file, ok := bundledSkills[input.Name]
-			if !ok {
-				methods, err := methodCatalog()
-				if err != nil {
-					return nil, nil, err
-				}
-				for _, method := range methods {
-					if method["id"] == input.Name {
-						file = method["path"]
-						break
-					}
-				}
-				if file == "" {
-					return nil, nil, errors.New("unknown skill or method; use think_methods to find an exact ID")
-				}
-			}
-			body, err := skillFiles.ReadFile(file)
-			return nil, map[string]any{"name": input.Name, "instructions": string(body)}, err
-		})
 	return server
 }
 
