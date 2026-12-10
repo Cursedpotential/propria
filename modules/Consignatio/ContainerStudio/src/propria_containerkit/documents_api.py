@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path as FsPath
-from typing import Callable, Mapping
+from typing import Callable, Literal, Mapping
 
 from fastapi import APIRouter, Path, Query
 from fastapi.responses import JSONResponse
@@ -188,15 +188,19 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                                                        description="Only this candidate container's packages."),
             kind: str | None = Query(None, max_length=100, description="Package kind, e.g. ai_conversation."),
             provider: str | None = Query(None, max_length=100, description="Candidate detector provider."),
+            name: str = Query("", max_length=200, description="Case-insensitive substring of the displayed name."),
+            adoption: Literal["all", "available", "adopted"] = "all",
+            sort: Literal["id", "name_asc", "name_desc", "files_asc", "files_desc"] = "id",
+            group: Literal["none", "type"] = "none",
             after: str = Query("", max_length=200, description="next_cursor of the previous page."),
             limit: int = Query(100, ge=1, le=1000)):
         """Page through candidate packages, for Matt to select and adopt into a container he created.
 
-        ``adopted_into`` names his container once he has adopted one. Candidates are never processed. Ordered by ID;
-        follow ``next_cursor``. Read-only; detects nothing.
+        ``adopted_into`` names his container once he has adopted one. Candidates are never processed. Follow
+        ``next_cursor`` with the same filters, sort and grouping. Read-only; detects nothing.
         """
         return await run("candidate_package_summaries", candidate_container_id=candidate_container_id, kind=kind,
-                         provider=provider, after=after, limit=limit)
+                         provider=provider, name=name, adoption=adoption, sort=sort, group=group, after=after, limit=limit)
 
     @router.get("/candidates/candidate_packages/{candidate_package_id}", response_model=CandidatePackageDocument,
                 responses=ERRORS, tags=[CANDIDATE_TAG], operation_id=f"{operation_prefix}_get_candidate_package",

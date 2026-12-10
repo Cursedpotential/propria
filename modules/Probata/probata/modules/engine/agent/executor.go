@@ -8,7 +8,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/model"
 	"github.com/tmc/langchaingo/agents"
 	"github.com/tmc/langchaingo/llms"
-	"github.com/tmc/langchaingo/llms/openai"
 	"github.com/tmc/langchaingo/schema"
 	"github.com/tmc/langchaingo/tools"
 )
@@ -35,19 +34,16 @@ type Executor struct {
 // Inputs: the model config (extraction/model.ConfigFromEnv: ENTITY_MODEL_BASE_URL, ENTITY_MODEL_ID default
 // "default", ENTITY_MODEL_API_KEY_FILE holding the LiteLLM virtual key) and the tools. Outputs: the executor.
 // Effects: none; no model call until Run.
-func NewExecutor(config model.Config, set *Tools) (*Executor, error) {
-	if err := config.Validate(); err != nil {
-		return nil, err
-	}
-	llm, err := openai.New(openai.WithBaseURL(config.BaseURL), openai.WithModel(config.ModelID), openai.WithToken(config.APIKey))
+func NewExecutor(config model.Config, toolList []Tool, maxIterations int) (*Executor, error) {
+	llm, err := model.NewLangChainModel(config)
 	if err != nil {
 		return nil, fmt.Errorf("agent model client: %w", err)
 	}
-	list := make([]tools.Tool, 0)
-	for _, tool := range set.All() {
+	list := make([]tools.Tool, 0, len(toolList))
+	for _, tool := range toolList {
 		list = append(list, tool)
 	}
-	return &Executor{llm: maxTokensModel{Model: llm, maxTokens: config.MaxTokens}, tools: list, maxIterations: set.Settings.MaxIterations}, nil
+	return &Executor{llm: maxTokensModel{Model: llm, maxTokens: config.MaxTokens}, tools: list, maxIterations: maxIterations}, nil
 }
 
 // maxTokensModel adds the configured max tokens to every model call. The primary model is a reasoning model and

@@ -8,10 +8,21 @@ services:
     init: true
     cpus: 2
     mem_limit: 3g
+    # Preserve the existing worker's outer namespace setup. The worker drops
+    # all capabilities before executing a job in its scoped inner filesystem.
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
     volumes:
       - type: bind
         source: /data/probata/volumes/devbox/home
         target: /home/kasm-user
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/volumes/devbox/root
+        target: /root
         bind:
           create_host_path: false
     networks:

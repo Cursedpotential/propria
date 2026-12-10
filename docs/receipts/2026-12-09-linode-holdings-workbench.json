@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-09T18:41:13.638827+00:00",
+  "query": "pdf",
+  "kind": "names",
+  "limit": 1,
+  "scope": "external",
+  "checks": [
+    {
+      "host": "workbench.int.mitechconsult.com",
+      "http": "403",
+      "transport_exit": 0,
+      "detail": {
+        "code": "forbidden"
+      }
+    },
+    {
+      "host": "workbench.tilapia-skilift.ts.net",
+      "http": "200",
+      "transport_exit": 0,
+      "backend": "holdings",
+      "count": 1,
+      "coverage": "partial",
+      "generation": "dced95dcb3f7ea056dc2feae9637374960399cda97e864b12a3850ffbc7f27e7",
+      "occurrence_ids": [
+        "0eb99394b5f9f83f2e81976891c2c711c689800fac99dc92df350053268cfe52"
+      ]
+    }
+  ]
+}

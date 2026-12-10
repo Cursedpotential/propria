@@ -37,7 +37,7 @@ import {
 } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
 import { typeLabel } from "@/lib/labels";
-import { deciderName, formatReviewWait, plainStage, readableTime } from "./review-time";
+import { deciderName, fileName, formatReviewWait, plainStage, readableTime } from "./review-time";
 import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
@@ -539,11 +539,13 @@ export function MetadataDecision({
   expanded = false,
   onlyFile,
   proposalRefreshing = false,
+  onReleased,
 }: {
   containerId: string;
   expanded?: boolean;
   onlyFile?: Pick<PackageReviewFile, "packageId" | "workflowId" | "fileKey">;
   proposalRefreshing?: boolean;
+  onReleased?: (workflowId: string) => void;
 }) {
   const pathOf = useContainerPaths([containerId]);
   const {
@@ -698,6 +700,7 @@ export function MetadataDecision({
         throw new Error("Decision does not match this package file.");
       changeDraft(value.file, (current) => ({ ...current, attempt, decision, error: decision.error ?? undefined }));
       if (messagingReview && decision.delivery_state === "applied" && decision.outcome?.outcome === "released") {
+        onReleased?.(value.file.workflowId);
         await client.cancelQueries({ queryKey: PENDING_REVIEW_KEY, exact: true });
         client.setQueryData<PendingResponse>(
           PENDING_REVIEW_KEY,
@@ -805,6 +808,7 @@ export function MetadataDecision({
   const holder = stale ? null : holderQuery.data?.suggestion;
   const proposal = draft?.file.review?.proposal;
   const messaging = !!proposal && isMessaging(proposal);
+  const compactIdentity = !!onlyFile && messaging;
   const ids = file
     ? [
         ...(file.member?.decisions ?? []),
@@ -821,12 +825,63 @@ export function MetadataDecision({
       validation = error instanceof Error ? error.message : String(error);
     }
 
+  const actions = file && draft && (draft.file.review?.proposal || draft.decision) && (
+    <div className="flex flex-wrap items-center gap-2">
+      {!finalRejection && !draft.confirmedRefusal && (
+        <Button
+          type="button"
+          disabled={
+            proposalRefreshing ||
+            send.isPending ||
+            restoring ||
+            (!draft.attempt && !draft.decision && (stale || !!validation))
+          }
+          onClick={() => send.mutate({ draft, suggested: holder })}
+        >
+          {send.isPending
+            ? "Saving…"
+            : draft.decision && ["stored", "send_failed"].includes(draft.decision.delivery_state)
+              ? "Retry delivery"
+              : draft.attempt
+                ? "Retry submission"
+                : messaging
+                  ? "Continue"
+                  : "Approve metadata"}
+        </Button>
+      )}
+      {!draft.attempt && validation && (
+        <span className="text-sm text-pw-text-muted">{messaging ? "Choose both names to continue." : validation}</span>
+      )}
+      {draft.confirmedRefusal && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={send.isPending || stale}
+          onClick={() =>
+            changeDraft(file, (previous) => ({
+              ...previous,
+              attempt: undefined,
+              decision: undefined,
+              ignoredDecisionId: previous.conflictingDecision?.decision_id ?? previous.ignoredDecisionId,
+              confirmedRefusal: false,
+              conflictingDecision: undefined,
+              error: undefined,
+              prior: [...(previous.prior ?? []), { ...previous, prior: undefined }],
+            }))
+          }
+        >
+          Edit draft
+        </Button>
+      )}
+    </div>
+  );
+
   if (applied && messaging && (!current || current.revision === draft?.revision) && !receiptId) return null;
 
   return (
     <section
       aria-label="Package metadata review"
-      className="min-w-0 space-y-4"
+      className={onlyFile ? "min-w-0 space-y-2" : "min-w-0 space-y-4"}
       data-metadata-review={expanded ? "expanded" : "compact"}
     >
       {problem && <p role="alert">{problem.message}</p>}
@@ -903,14 +958,18 @@ export function MetadataDecision({
             </div>
           )}
           {file && draft && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <strong className="break-words">{pathOf(file.packageId, file.path)}</strong>
-                <ReviewStatusChip
-                  label={plainStage(
-                    file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable")
-                  )}
-                />
+            <div className={compactIdentity ? "space-y-2" : "space-y-4"}>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <strong className="break-words" title={file.path}>
+                  {compactIdentity ? fileName(file.path) : pathOf(file.packageId, file.path)}
+                </strong>
+                {!onlyFile && (
+                  <ReviewStatusChip
+                    label={plainStage(
+                      file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable")
+                    )}
+                  />
+                )}
               </div>
               {!messaging && <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>}
               {file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}
@@ -926,7 +985,7 @@ export function MetadataDecision({
                   return (
                     <>
                       {messaging && (
-                        <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+                        <div className={compactIdentity ? "pk-identity-fields" : "grid max-w-xl gap-3 sm:grid-cols-2"}>
                           {identityFields.map(({ name, label }) => {
                             const key = correctionKey(name);
                             const identity = identityValue(draft, name, cellLabel, holder);
@@ -980,6 +1039,7 @@ export function MetadataDecision({
                               </div>
                             );
                           })}
+                          {compactIdentity && actions}
                         </div>
                       )}
                       {(summaryFields.length > 0 || range) && (
@@ -1012,7 +1072,7 @@ export function MetadataDecision({
                         </dl>
                       )}
                       <details className="space-y-3">
-                        <summary className="cursor-pointer font-medium">
+                        <summary className={compactIdentity ? "pk-review-details" : "cursor-pointer font-medium"}>
                           {messaging ? "Backup details" : "Edit metadata or view details"}
                         </summary>
                         {messaging && <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>}
@@ -1113,58 +1173,7 @@ export function MetadataDecision({
               {applied ? (
                 <p role="status">Saved. Processing carries on from here.</p>
               ) : (
-                (draft.file.review?.proposal || draft.decision) && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {!finalRejection && !draft.confirmedRefusal && (
-                      <Button
-                        type="button"
-                        disabled={
-                          proposalRefreshing ||
-                          send.isPending ||
-                          restoring ||
-                          (!draft.attempt && !draft.decision && (stale || !!validation))
-                        }
-                        onClick={() => send.mutate({ draft, suggested: holder })}
-                      >
-                        {send.isPending
-                          ? "Saving…"
-                          : draft.decision && ["stored", "send_failed"].includes(draft.decision.delivery_state)
-                            ? "Retry delivery"
-                            : draft.attempt
-                              ? "Retry submission"
-                              : messaging
-                                ? "Continue"
-                                : "Approve metadata"}
-                      </Button>
-                    )}
-                    {!draft.attempt && validation && (
-                      <span className="text-sm text-pw-text-muted">
-                        {messaging ? "Choose both names to continue." : validation}
-                      </span>
-                    )}
-                    {draft.confirmedRefusal && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={send.isPending || stale}
-                        onClick={() =>
-                          changeDraft(file, (previous) => ({
-                            ...previous,
-                            attempt: undefined,
-                            decision: undefined,
-                            ignoredDecisionId: previous.conflictingDecision?.decision_id ?? previous.ignoredDecisionId,
-                            confirmedRefusal: false,
-                            conflictingDecision: undefined,
-                            error: undefined,
-                            prior: [...(previous.prior ?? []), { ...previous, prior: undefined }],
-                          }))
-                        }
-                      >
-                        Edit draft
-                      </Button>
-                    )}
-                  </div>
-                )
+                (!compactIdentity || !proposal) && actions
               )}
               {(finalRejection ||
                 (stale && (applied || draft.confirmedRefusal || (!draft.attempt && !draft.decision)))) &&

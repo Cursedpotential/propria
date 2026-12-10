@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16.
+import type { PackageProcessMember } from "@/lib/intake-client";
 
 /** Measure a file's wait at its last successful read without inventing a backend time.
  * Inputs: waiting timestamp and observed query read time. Output: elapsed label; effects: none.
@@ -43,4 +44,40 @@ export function formatReviewWait(since: string, readAt: number): string {
       : minutes < 1440
         ? `${Math.floor(minutes / 60)} h ${minutes % 60} min`
         : `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`;
+}
+
+const stageLabels: Record<string, string> = {
+  parsing: "Reading the file",
+  verifying: "Verifying the file",
+  verified: "File verified",
+  proposing_metadata: "Preparing metadata",
+  awaiting_metadata: "Review metadata",
+  chunking: "Preparing sections",
+  awaiting_chunks: "Review sections",
+  brain_documents: "Preparing documents",
+  extracting_held: "Finding candidates",
+  awaiting_candidates: "Review candidates",
+  awaiting_commit: "Review before saving",
+  awaiting_analysis_publish: "Review before publishing",
+  committing: "Saving reviewed results",
+  publishing: "Publishing results",
+  held_brain_stages_off: "Processing paused",
+  ended_at_parse: "Reading complete",
+  committed: "Saved",
+  failed: "Processing failed",
+  cancelled: "Processing cancelled",
+  rejected: "Review declined",
+};
+
+export function memberActivity(member: PackageProcessMember, open: boolean) {
+  if (member.error || member.stage_error) return { label: "Processing failed", action: false };
+  const stage = member.stage || member.step;
+  const action = open && (!!member.pause || stage.startsWith("awaiting_"));
+  const label =
+    action &&
+    (member.pause === "P1" || stage === "awaiting_metadata") &&
+    ["smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml"].includes(member.detected_format)
+      ? "Confirm backup details"
+      : (stageLabels[stage] ?? (action ? "Review required" : plainStage(stage) || "Status unavailable"));
+  return { label, action };
 }

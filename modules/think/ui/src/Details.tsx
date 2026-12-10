@@ -1,5 +1,5 @@
 import { entryTone, label, reasoningModes } from "./model";
-import type { Entry, EntryDetails, GraphSummary, Passage, Relationship, RunResume } from "./model";
+import type { Entry, EntryDetails, GraphSummary, Passage, Relationship, RunProcess, RunResume } from "./model";
 
 export function EntryButton({ entry, chosen, onClick }: { entry: Entry; chosen?: boolean; onClick: () => void }) {
   return <button type="button" className="entry-button" data-current={chosen} onClick={onClick}>
@@ -24,18 +24,23 @@ export function StepList({ entries, current, selected, onEntry }: {
   </ol>;
 }
 
-export function RunStatus({ graph, latest, resolved, checkedAt, syncError, onEntry }: {
+export function RunStatus({ graph, latest, resolved, process, checkedAt, syncError, onEntry }: {
   graph: GraphSummary;
   latest?: Entry;
   resolved?: RunResume;
+  process?: RunProcess;
   checkedAt?: Date;
   syncError: boolean;
   onEntry: (id: string) => void;
 }) {
+  const todos = Object.entries(process?.todos ?? {});
+  const attempts = process?.attempts ?? [];
   return <div className="run-status">
     <div><span className="type-dot" data-tone="reason" />
       <strong>{graph.mode ? reasoningModes[graph.mode] : "Reasoning run"}</strong>
-      {latest && <span className="stage-chip" aria-label="Current process stage">{label(latest.kind)}</span>}
+      {(process || latest) && <span className="stage-chip" aria-label="Current process stage">{label(process?.stage ?? latest!.kind)}</span>}
+      {process && <span>Step {process.sequence}{process.estimated_steps ? ` of ${process.estimated_steps}` : ""}</span>}
+      {process?.iteration !== undefined && <span>Iteration {process.iteration}</span>}
     </div>
     <div>{(graph.method ?? latest?.method) && <span>{label(graph.method ?? latest!.method!)}</span>}
       {resolved?.checkpoint && <button className="text-button" onClick={() => onEntry(resolved.checkpoint!.id)}>Latest checkpoint</button>}
@@ -44,6 +49,19 @@ export function RunStatus({ graph, latest, resolved, checkedAt, syncError, onEnt
     {!!resolved?.frontier.length && <div className="frontier"><span>Saved frontier</span>
       {resolved.frontier.map((entry) => <button key={entry.id} className="text-button" onClick={() => onEntry(entry.id)}>{entry.title}</button>)}
     </div>}
+    {!!todos.length && <details>
+      <summary>To-dos ({todos.filter(([, item]) => item.status === "open").length} open)</summary>
+      <ul>{todos.map(([id, item]) => <li key={id}>
+        <button className="text-button" onClick={() => onEntry(item.step)}>{item.title}</button> · {item.status}
+      </li>)}</ul>
+    </details>}
+    {!!attempts.length && <details>
+      <summary>Attempts ({attempts.filter((item) => item.retry_of).length} retries)</summary>
+      <ol>{attempts.map((item) => <li key={item.step}>
+        <button className="text-button" onClick={() => onEntry(item.step)}>{item.title}</button> · {item.outcome}
+        {item.retry_of && <> · <button className="text-button" onClick={() => onEntry(item.retry_of!)}>Previous attempt</button></>}
+      </li>)}</ol>
+    </details>}
   </div>;
 }
 

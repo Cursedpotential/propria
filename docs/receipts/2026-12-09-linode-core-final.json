@@ -1,0 +1,479 @@
+{
+  "schema": "propria-core-restoration/v1",
+  "verified_at": "2026-12-09T20:35:53.165056+00:00",
+  "boot_id": "64342255-e50d-4221-8225-3d694b39c316",
+  "kernel": "7.0.0-44-generic",
+  "minimum_restoration_complete": true,
+  "new_processing_workload_started": false,
+  "operational_databases": [
+    {
+      "source_database": "contextforge",
+      "final_target_database": "contextforge",
+      "receipt": {
+        "bytes": 14686652,
+        "sha256": "ce4af66343ff2804b8d8f312a12af776b85961a3c8004832f8eb7eea0676d53d",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "dawarich",
+      "final_target_database": "dawarich",
+      "receipt": {
+        "bytes": 40489989,
+        "sha256": "e89abe014bead63640ac177df74b8a3b1812be262cf56c30447db1db74d323ab",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "platform",
+      "final_target_database": "platform",
+      "receipt": {
+        "bytes": 45505326,
+        "sha256": "1ee3482d96bef54284b239114340b06e5c6369f662d53f9a9194d28573622c08",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "temporal",
+      "final_target_database": "temporal",
+      "receipt": {
+        "bytes": 1591867,
+        "sha256": "0139aae2a7ba22b0ed2116da9f2b7a8ef3ace2e96f8184a3e18ea866ad4e472f",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "temporal_visibility",
+      "final_target_database": "temporal_visibility",
+      "receipt": {
+        "bytes": 64936,
+        "sha256": "8419da0db01d19883b68c292615350f46fd66531d0f4904fd7103bc305b2c8d4",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "archive",
+      "final_target_database": "archive",
+      "receipt": {
+        "bytes": 203646403,
+        "sha256": "76d90062b3e4d586d90fa30b64cb844228142270abc39830e15f93d619731a2f",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "casebible",
+      "final_target_database": "casebible_operational",
+      "receipt": {
+        "bytes": 44226070,
+        "sha256": "08d471429d7728585f48f1f6347ba77b84db34fab68c8e612f6edb564281dcf3",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "traceiq",
+      "final_target_database": "traceiq",
+      "receipt": {
+        "bytes": 14187787,
+        "sha256": "7b981f90f170f91fc635558d58e79a06d0648e1872400eee788d5146a9cee24f",
+        "restore_exit": 0
+      }
+    },
+    {
+      "source_database": "holdings_ducklake",
+      "final_target_database": "holdings_ducklake",
+      "receipt": {
+        "bytes": 923879,
+        "sha256": "1701ab806947e9f52a438565785f1fd2dd83bd720ae146d1971509dbd5d1fbee",
+        "restore_exit": 0
+      }
+    }
+  ],
+  "casebible": {
+    "source_capture": {
+      "source_database": "casebible",
+      "bytes": 9877021114,
+      "sha256": "a247cb9f8b9e4c3598e93f3cabb83bbfc94f94af61ae9f4f6dc4b4c5ce6f5a9e",
+      "source_snapshot_start": "2026-12-09T17:53:30+00:00",
+      "source_snapshot_finished": "2026-12-09T18:05:38+00:00",
+      "original_restore_exit": 1,
+      "postdata_restore_exit": 0,
+      "postdata_toc_ids": [
+        6357,
+        6599
+      ],
+      "object_acls_restore_exit": 0,
+      "object_acl_toc_entries": 163
+    },
+    "final_database_identities": {
+      "casebible": {
+        "name": "casebible",
+        "oid": 132930,
+        "owner": "postgres"
+      },
+      "casebible_operational": {
+        "name": "casebible_operational",
+        "oid": 112542,
+        "owner": "casebible"
+      }
+    },
+    "name_cutover": {
+      "at": "2026-12-09T19:53:13.797236+00:00",
+      "oids_owners_acls_preserved": true,
+      "data_copied_or_merged": false,
+      "source_databases_unchanged": true,
+      "small_operational_database": "casebible_operational",
+      "large_current_database": "casebible",
+      "reason": "Preserve existing fixed database identity checks in toolkit recovery/working/AI-work-product admission without broadening any security gate.",
+      "consumer_audit": "No active target consumer of the small operational DB; API/worker large-DB DSNs and discovery settings follow the large original OID."
+    },
+    "table_data": {
+      "at": "2026-12-09T18:58:11.502649+00:00",
+      "tables_compared": 130,
+      "source_total_rows": 62897073,
+      "target_total_rows": 62897073,
+      "different": [],
+      "vector_table_rows": 447730,
+      "bucket_table_rows": 48694021
+    },
+    "relation_metadata": {
+      "at": "2026-12-09T19:54:09.107926+00:00",
+      "source_relations": 181,
+      "target_relations": 181,
+      "missing": 0,
+      "extra": 0,
+      "different": 0,
+      "database_owner_acl_identical": true,
+      "acl_comparison": "NULL relation ACLs are resolved through PostgreSQL acldefault; explicit owner-only ACL and the identical implicit default confer the same privileges."
+    },
+    "postdata": {
+      "source_objects": 1406,
+      "target_objects": 1405,
+      "required_primary_keys_present": true,
+      "unexpected_missing": 0,
+      "unexpected_different": 0,
+      "equivalent_check_deparser_differences": 3,
+      "equivalence_reason": "Three named CHECK constraints retain identical validated predicates; target deparsing flattens associative AND grouping, including identical outer IS TRUE semantics."
+    },
+    "deferred_index": {
+      "reason": "Retired derived HNSW index has no reader in the exact deployed API source or worker binary; defer under the owner's minimum-restoration scope.",
+      "toc": "6597; 1259 1164454 INDEX si si_text_vector_nim_20261015_hnsw postgres",
+      "index": "si.si_text_vector_nim_20261015_hnsw",
+      "source_index_bytes": 3667812352,
+      "retained_vector_rows": 447730,
+      "source_index_scans": 0,
+      "last_source_index_scan": null,
+      "data_preserved": true,
+      "exact_ddl": "deferred-hnsw.sql",
+      "source_dump_preserved": true
+    }
+  },
+  "database_consumer_reads": {
+    "at": "2026-12-09T20:25:06.586785+00:00",
+    "checks": [
+      {
+        "name": "recovery",
+        "authenticated_read": {
+          "role": "casebible_toolkit_recovery_service",
+          "table": "casebible_recovery.toolkit_registration",
+          "database": "casebible",
+          "existing_row_present": true
+        }
+      },
+      {
+        "name": "working",
+        "authenticated_read": {
+          "role": "casebible_toolkit_working_service",
+          "table": "library_catalog.toolkit_working_operation",
+          "database": "casebible",
+          "existing_row_present": true
+        }
+      },
+      {
+        "name": "placement",
+        "authenticated_read": {
+          "role": "source_placement_runtime",
+          "database": "casebible",
+          "authenticated": true,
+          "capability": "source_placement_api.read_unit(text)",
+          "status": "existing_source_gap",
+          "sqlstate": "42P01",
+          "missing_relation": "si.si_source_placement_units",
+          "source_target_failure_identical": true,
+          "permissions_widened": false
+        }
+      },
+      {
+        "name": "discovery",
+        "authenticated_read": {
+          "role": "metabase_ro",
+          "table": "si.si_intake_catalog_fs_20260917",
+          "database": "casebible",
+          "existing_row_present": true
+        }
+      }
+    ],
+    "foreign_table_reads": [
+      {
+        "foreign_table": "registry_fdw.vw_case_identifier",
+        "read_succeeded": true,
+        "existing_row_present": true
+      },
+      {
+        "foreign_table": "registry_fdw.vw_identifier_dismissed",
+        "read_succeeded": true,
+        "existing_row_present": false
+      }
+    ]
+  },
+  "postgres_memory_activation": {
+    "at": "2026-12-09T20:17:31.564110+00:00",
+    "phase": "after",
+    "container_id": "6b54fa42680d7b50d30002fb3b3af89222ad1f8d057c13612a11b8ab430da244",
+    "image": "sha256:a701611ea6a5716211a93ae2d933aa9cf8722b560ebf77bc80b0f796413888df",
+    "started_at": "2026-12-09T20:17:20.630229571Z",
+    "shm_size_bytes": 536870912,
+    "large_catalog_objects": 498,
+    "same_cluster_image_volume_databases_roles_and_relation_files": true,
+    "max_parallel_maintenance_workers": 0,
+    "data_volume": "/data/probata/volumes/pgdata:/var/lib/postgresql"
+  },
+  "postgres_memory_postboot": {
+    "at": "2026-12-09T20:25:04.705269+00:00",
+    "phase": "postboot",
+    "container_id": "6b54fa42680d7b50d30002fb3b3af89222ad1f8d057c13612a11b8ab430da244",
+    "image": "sha256:a701611ea6a5716211a93ae2d933aa9cf8722b560ebf77bc80b0f796413888df",
+    "started_at": "2026-12-09T20:21:43.202360798Z",
+    "shm_size_bytes": 536870912,
+    "large_catalog_objects": 498,
+    "same_cluster_image_volume_databases_roles_and_relation_files": true,
+    "max_parallel_maintenance_workers": 0,
+    "data_volume": "/data/probata/volumes/pgdata:/var/lib/postgresql"
+  },
+  "worker_build": {
+    "source_commit": "2ba5313004413aa8fd16f63b545b1b2d523ba326",
+    "source_path": "modules/Probata/probata/modules/engine/extraction/model/client.go",
+    "baseline_sha256": "dd7cbfa0895a87e21c1fb9177eaf8b6045630a076332bed55c2479b2361b9c1c",
+    "modified_sha256": "18038963698ec28432db3782331b41dc865b6fc7706640f7176bb54be2403c07",
+    "archive_bytes": 21104640,
+    "archive_sha256": "a070a5316b524697fe8ccae55b86b29f6848df42f0a7148452e906e162cf741d",
+    "started_at": "2026-12-09T20:14:00.572316+00:00",
+    "finished_at": "2026-12-09T20:14:13.681517+00:00",
+    "exit_code": 0,
+    "base_image": "sha256:79b55957cabee086e351089c179e7bb0a650c47340e70623196baf5dcb087095",
+    "tag": "platform-proffer-worker:linode-20261209-litellm",
+    "build_profile": {
+      "go": "1.26.12",
+      "os": "bookworm",
+      "cgo_enabled": 1,
+      "tags": [
+        "fts5"
+      ],
+      "trimpath": true,
+      "ldflags": "-s -w",
+      "GOMAXPROCS": 2,
+      "GOMEMLIMIT": "1536MiB",
+      "GOFLAGS": "-p=1"
+    },
+    "patch_scope": "One model-gateway default URL and its descriptive comment; equality guard/model/key unchanged.",
+    "log": "/srv/propria/builds/linode-worker-endpoint-20261209/build-tools.log",
+    "rebuilt_binaries": [
+      "/usr/local/bin/proffer-worker",
+      "/usr/local/bin/toolkit-currency-review"
+    ],
+    "clean_source_files_verified": 1230,
+    "only_modified_source": "modules/Probata/probata/modules/engine/extraction/model/client.go",
+    "builder_digest": "sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff",
+    "recipe_sha256": "6383a1b41da5463060e266b181bac8cca3e0bf2084b5dad915c67f571a32cf5b",
+    "image": "sha256:b2817d17f54f1ff6041f974bcb70bba7143e73ec13df85fcaf21629b797cdfa8",
+    "runtime_base_layers_preserved": true
+  },
+  "worker_activation": {
+    "at": "2026-12-09T20:15:28.934489+00:00",
+    "compose_project": "propria-proffer-worker",
+    "previous_container_id": "91a42f28520c4566aa374461166a0d1fad9198e63ddc3ea96bdd5d8e71459572",
+    "container_id": "ca66b692d49e50dd7d4ce28c0b5b026bea79db1e36ca893c96c0bc084f144f53",
+    "image": "sha256:b2817d17f54f1ff6041f974bcb70bba7143e73ec13df85fcaf21629b797cdfa8",
+    "runtime_base_image": "sha256:79b55957cabee086e351089c179e7bb0a650c47340e70623196baf5dcb087095",
+    "source_commit": "2ba5313004413aa8fd16f63b545b1b2d523ba326",
+    "same_bind_mounts": true,
+    "change": "Relocate existing model gateway pin in worker and existing currency-review CLI; original equality gate/model/key and runtime preserved."
+  },
+  "worker_acceptance": {
+    "at": "2026-12-09T20:32:28.700893+00:00",
+    "container": "propria-proffer-worker",
+    "container_id": "ca66b692d49e50dd7d4ce28c0b5b026bea79db1e36ca893c96c0bc084f144f53",
+    "image": "sha256:b2817d17f54f1ff6041f974bcb70bba7143e73ec13df85fcaf21629b797cdfa8",
+    "started_at": "2026-12-09T20:24:27.235002441Z",
+    "restart_count": 3,
+    "documented_boot_recovery": {
+      "at": "2026-12-09T20:28:40.697480+00:00",
+      "boot_id": "64342255-e50d-4221-8225-3d694b39c316",
+      "container_id": "ca66b692d49e50dd7d4ce28c0b5b026bea79db1e36ca893c96c0bc084f144f53",
+      "started_at": "2026-12-09T20:24:27.235002441Z",
+      "automatic_restart_count": 3,
+      "steady_seconds_observed": 253.462478,
+      "oom_killed": false,
+      "qualified_cold_boot_only": true,
+      "failure_classes": [
+        "connect to platform database: unavailable",
+        "connect to Temporal: failed reaching server: connection error:",
+        "connect to Temporal: failed reaching server: Frontend is not healthy yet"
+      ],
+      "error_timestamps": [
+        "2026-12-09T20:22:48.102570280Z",
+        "2026-12-09T20:24:05.648805927Z",
+        "2026-12-09T20:24:21.568165183Z"
+      ],
+      "counter_reset": false,
+      "application_code_or_auth_changed": false,
+      "recovery": "Existing restart policy retried while PostgreSQL and Temporal started; current worker registered and completed schema setup."
+    },
+    "oom_killed": false,
+    "memory_limit": 4294967296,
+    "cpu_limit": 2.0,
+    "activity_concurrency": 1,
+    "step_budget_mib": 3584,
+    "namespace": "default",
+    "task_queue": "proffer-desktop-v1",
+    "pollers": [
+      {
+        "type": "workflow",
+        "count": 1,
+        "identities": [
+          "7@ca66b692d49e@"
+        ],
+        "latest_access": [
+          "2026-12-09T20:31:47.076027+00:00"
+        ]
+      },
+      {
+        "type": "activity",
+        "count": 1,
+        "identities": [
+          "7@ca66b692d49e@"
+        ],
+        "latest_access": [
+          "2026-12-09T20:31:50.053754+00:00"
+        ]
+      }
+    ],
+    "startup_reached_registered_worker": true,
+    "platform_schema_setup_completed": true,
+    "migration_toolkit_skip_warnings_absent": true,
+    "source_baseline": "2ba5313004413aa8fd16f63b545b1b2d523ba326",
+    "runtime_base_layers_preserved": true,
+    "warnings": [
+      "2026/12/09 20:24:35 INFO send to surreal is disabled on this worker reason=\"SURREAL_CASE_USER_FILE: surreal-case is not configured on this worker (SURREAL_CASE_URL and the credential files are not set): /run/secrets/surreal-case-user is not a mounted file\"",
+      "2026/12/09 20:24:36 WARN optional lane skipped; the worker starts without it and its Activities return this error when called lane=\"analytical context graph (ANALYSIS_GRAPH_ROOT, ANALYSIS_SURREAL_*)\" error=\"explicit propria/platform DATABASE identity required\"",
+      "2026/12/09 20:24:44 WARN optional lane skipped; the worker starts without it and its Activities return this error when called lane=\"approved context graph (APPROVED_CONTEXT_GRAPH_ENABLED)\" error=\"proffer worker: approved graph analysis configuration: explicit propria/platform DATABASE identity required\"",
+      "2026/12/09 20:24:44 WARN optional lane skipped; the worker starts without it and its Activities return this error when called lane=\"engine agent Brain reads (BRAIN_BASE_URL, BRAIN_API_KEY_FILE)\" error=\"BRAIN_API_KEY_FILE is not set\""
+    ],
+    "verification_scope": "Restored original runtime with only the gateway-pin worker rebuild, current database configuration, original queue, and active Workflow/Activity pollers; no new workload or owner-review action was started."
+  },
+  "worker_model_gateway": {
+    "status": 200,
+    "configured_model_present": true,
+    "configured_model": "default",
+    "model_count": 802,
+    "endpoint": "http://litellm:4000/v1",
+    "original_mounted_key_used": true,
+    "inference_requested": false,
+    "at": "2026-12-09T20:32:35.436292+00:00"
+  },
+  "existing_workflows": {
+    "at": "2026-12-09T20:25:04.957751+00:00",
+    "namespace": "default",
+    "reads_only": true,
+    "workflows": [
+      {
+        "workflow_id": "container-studio-proposal-prop_a533960071a25f4662cddc850618cfa6",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "type": {
+          "name": "ContainerStudioProposalWorkflow"
+        },
+        "task_queue": {
+          "name": "proffer-desktop-v1",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "history_length": "47",
+        "pending_activities": [],
+        "pending_workflow_task": null
+      },
+      {
+        "workflow_id": "package-process-5e32a961d3ff91314e4af9e4f2d18b8f0555b6e76c2b5642814112bc332e023d",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "type": {
+          "name": "PackageProcessWorkflow"
+        },
+        "task_queue": {
+          "name": "proffer-desktop-v1",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "history_length": "684",
+        "pending_activities": [],
+        "pending_workflow_task": null
+      },
+      {
+        "workflow_id": "container-studio-proposal-prop_d311dfbde3416f3435d4ad7f20181d66",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "type": {
+          "name": "ContainerStudioProposalWorkflow"
+        },
+        "task_queue": {
+          "name": "proffer-desktop-v1",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "history_length": "29",
+        "pending_activities": [],
+        "pending_workflow_task": null
+      }
+    ]
+  },
+  "api_proxy_trust_repair": {
+    "at": "2026-12-09T20:30:41.229058+00:00",
+    "previous_container_id": "3e3bae66f373b5c8063a614f63badfb77948f2df40685eff8084b66d6fb254aa",
+    "container_id": "d977396098d01d2cd27d3066a92e530600a804a0c709f9950d74b6cb17bdcb38",
+    "image": "sha256:ccef56bfb8f478d400e4c12b58a7ea8bf711bf78740dbe775f3a50615ede27de",
+    "changed_environment_keys": [
+      "TRUSTED_AUTH_PROXY_CIDRS"
+    ],
+    "old_proxy_peer": "172.19.0.8/32",
+    "new_proxy_peer": "172.19.255.254/32",
+    "native_peer_preserved": "100.124.0.81/32",
+    "auth_rules_widened": false,
+    "image_command_and_mounts_preserved": true
+  },
+  "preserved_current_files": {
+    "surreal_cold_bytes": 42705262087,
+    "surreal_namespaces": 15,
+    "proffer_apparent_bytes": 36029821979,
+    "proffer_regular_files": 90310,
+    "proffer_total_entries": 105045
+  },
+  "backup_history": {
+    "large_casebible_source_capture": "main/backups/propria/linode-20261209/large-casebible-capture-20261209T185342Z",
+    "completion_evidence_before_name_cutover": "main/backups/propria/linode-20261209/large-casebible-completion-20261209T194751Z",
+    "immutable_capture_history_preserved": true,
+    "later_name_cutover_and_boot_evidence": "This final receipt and the named current Linode proof files; prior backup manifests were not rewritten."
+  },
+  "limits": [
+    "The retired, unused 3.67GB HNSW derived index is deferred; all 447,730 vector rows and its exact DDL/source dump are retained.",
+    "The source-placement function has the same source/target SQLSTATE 42P01 missing-relation gap; role permissions were not expanded.",
+    "Four optional worker startup warnings match the original source configuration; separate graph/Brain credentials were not invented.",
+    "Configured old ports 8091/8096 and Case MCP at 9077 have no existing source listener/equivalent backend; those existing application gaps are not claimed fixed.",
+    "Broken MemSearch/Milvus, extra monitoring and new chat UI are excluded.",
+    "The 8 GB host has limited simultaneous heavy-job headroom; worker concurrency is 1 with its existing step caps."
+  ],
+  "normal_client_receipts": {
+    "2026-12-09-linode-workbench-client.json": {
+      "verified_at": "2026-12-09T20:32:23.786486+00:00",
+      "checks": 19,
+      "sha256": "1c677648fcde77ac21567025545aded0b471a8da8aa1c0448d0f81b8c4dcd632"
+    },
+    "2026-12-09-linode-core-client.json": {
+      "verified_at": "2026-12-09T20:32:36.165125+00:00",
+      "checks": 6,
+      "sha256": "aaec6f3a6ae1c16f1b27c11fe695d9835a81ff84ebf1eb33c2df3dc80c1e02c4"
+    }
+  }
+}

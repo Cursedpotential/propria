@@ -1,0 +1,49 @@
+{
+  "services": {
+    "temporal": {
+      "image": "temporalio/auto-setup:1.29.7",
+      "pull_policy": "never",
+      "container_name": "propria-temporal",
+      "env_file": [
+        {
+          "path": "/data/probata/secrets/linode-core/temporal.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/temporal-archive",
+          "target": "/etc/temporal/archive",
+          "read_only": false
+        }
+      ],
+      "command": [
+        "autosetup"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "temporal"
+          ]
+        }
+      },
+      "restart": "unless-stopped",
+      "ports": [
+        "100.124.0.81:7233:7233"
+      ],
+      "mem_limit": "768m",
+      "user": "temporal",
+      "working_dir": "/etc/temporal",
+      "entrypoint": [
+        "/etc/temporal/entrypoint.sh"
+      ]
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true,
+      "name": "probata"
+    }
+  }
+}

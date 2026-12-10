@@ -1,0 +1,12 @@
+{
+  "checked_utc": "2026-12-09T20:29:58.709624+00:00",
+  "cause": "Dynamic Surreal container received old proxy address during boot",
+  "previous_ip": "172.19.0.8",
+  "new_ip": "172.19.255.254",
+  "configuration_diff_only_ip": true,
+  "same_image": true,
+  "image": "sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a",
+  "state": "running",
+  "actual_ip": "172.19.255.254",
+  "compose_exit": 0
+}

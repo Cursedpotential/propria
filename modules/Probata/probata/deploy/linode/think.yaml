@@ -1,0 +1,68 @@
+{
+  "name": "propria-think",
+  "services": {
+    "think": {
+      "build": {
+        "context": "../../../../think",
+        "dockerfile": "Dockerfile"
+      },
+      "restart": "unless-stopped",
+      "init": true,
+      "env_file": [
+        {
+          "path": "/data/probata/secrets/linode-think/think.env",
+          "format": "raw"
+        }
+      ],
+      "working_dir": "/app",
+      "entrypoint": [
+        "/usr/local/bin/think"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "think"
+          ]
+        }
+      },
+      "mem_limit": "512m",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/think",
+          "target": "/data",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/think-legacy",
+          "target": "/legacy-think-data",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/think/analysis-editor.password",
+          "target": "/run/secrets/think-hosted-password",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/think/tsnet.key",
+          "target": "/run/secrets/think-tsnet-key",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/think/upstream.key",
+          "target": "/run/secrets/think-upstream-token",
+          "read_only": true
+        }
+      ]
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true
+    }
+  }
+}

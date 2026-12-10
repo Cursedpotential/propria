@@ -216,6 +216,63 @@
   border-radius: var(--pw-radius-card);
   background: var(--pw-color-surface);
 }
+.pk-flow[data-package-step="page"] {
+  gap: 10px;
+  padding-bottom: 20px;
+}
+.pk-next.pk-review-step {
+  gap: 8px;
+  padding: 12px 14px;
+}
+.pk-review-step .pk-sentence {
+  font-size: var(--pw-type-card-size);
+  font-weight: var(--pw-type-card-weight);
+  line-height: 1.4;
+}
+.pk-review-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--pw-color-text-secondary);
+  font-size: 0.875rem;
+}
+.pk-identity-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.pk-identity-fields > div:has(select) {
+  flex: 1 1 142px;
+  max-width: 215px;
+}
+.pk-identity-fields button {
+  white-space: nowrap;
+}
+.pk-review-details {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--pw-color-text-secondary);
+  font-size: 0.875rem;
+}
+.pk-live-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.pk-workspace-tools {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.pk-workspace-actions {
+  margin-top: 8px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
 .pk-next--failed {
   border-color: color-mix(in srgb, var(--pw-color-danger) 55%, transparent);
   color: var(--pw-color-danger);

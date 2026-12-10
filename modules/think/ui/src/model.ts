@@ -5,7 +5,7 @@ export const reasoningModes = {
   react: "ReAct",
 } as const;
 
-export const stepKinds = ["branch", "action", "observation", "critique", "revision", "merge", "conclusion"] as const;
+export const stepKinds = ["thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion"] as const;
 export const relations = ["supports", "contradicts", "relates_to", "revises"] as const;
 export const reasoningMethodDefaults: Record<ReasoningMode, string> = {
   "graph-of-thoughts": "graph-thinking",
@@ -43,6 +43,7 @@ export interface Entry {
   version?: string;
   occurred?: string;
   created?: string;
+  sequence?: number;
 }
 
 export interface Relationship {
@@ -58,6 +59,7 @@ export interface GraphData {
   edges: Relationship[];
   next_offset?: number;
   next_edge_offset?: number;
+  process?: RunProcess;
 }
 
 export interface EntryDetails {
@@ -85,6 +87,18 @@ export interface RunResume {
   run: Entry;
   checkpoint: (Entry & { frontier?: string[]; evidence?: string[] }) | null;
   frontier: Entry[];
+  process?: RunProcess;
+}
+
+export interface RunProcess {
+  mode: ReasoningMode;
+  stage: string;
+  sequence: number;
+  iteration?: number;
+  estimated_steps?: number;
+  allowed: string[];
+  todos?: Record<string, { title: string; status: string; step: string }>;
+  attempts?: { step: string; title: string; outcome: string; retry_of?: string }[];
 }
 
 export const label = (value: string) => value.replace(/[_-]/g, " ");

@@ -695,22 +695,31 @@
 .src-package-options[open] > :not(summary) {
   margin-top: 10px;
 }
-.src-candidates--compact,
+.studio-candidates--compact,
 .src-result-list {
   max-height: 18rem;
   overflow: auto;
 }
-.src-candidates--compact table {
+.studio-candidates--compact .studio-browser__files {
   table-layout: fixed;
   width: 100%;
+  min-width: 0;
 }
-.src-candidates--compact :is(th, td):first-child {
-  width: 30px;
+.studio-candidates--compact .studio-browser__files thead th[data-column="select"] {
+  width: 2rem;
 }
-.src-candidates--compact :is(th, td):last-child {
-  width: 48px;
+.studio-candidates--compact .studio-browser__files thead th[data-column="name"] {
+  width: auto;
 }
-.src-candidates--compact .studio-link {
+.studio-candidates--compact .studio-browser__files thead th[data-column="files"] {
+  width: 4rem;
+}
+.studio-candidates--compact .studio-browser__files thead th {
+  position: sticky;
+  top: 0;
+  background: var(--pw-color-surface);
+}
+.studio-candidates--compact .studio-ellipsis .studio-link {
   display: block;
   max-width: 100%;
   overflow: hidden;

@@ -1,0 +1,224 @@
+{
+  "verified_at_utc": "2026-12-09T20:26:59.591190+00:00",
+  "host": "linode-propria",
+  "passed": true,
+  "initial_probe": {
+    "at_utc": "2026-12-09T20:23:08.194666+00:00",
+    "kernel": "7.0.0-44-generic",
+    "boot_id": "64342255-e50d-4221-8225-3d694b39c316",
+    "expected_boot_matches": true,
+    "data": {
+      "target": "/data",
+      "source": "/dev/sdc",
+      "fstype": "ext4",
+      "uuid": "3a28121c-8c50-4ddc-9b4e-ba3ca7ffb2f1",
+      "propagation": "shared",
+      "uuid_matches": true,
+      "fstab_matches": true,
+      "active": true,
+      "available_bytes": 39528378368,
+      "passed": true
+    },
+    "mounts": [
+      {
+        "unit": "propria-b2.service",
+        "mount": "/srv/openlist/b2/salem-data",
+        "source": "b2:salem-data",
+        "alias": "/mnt/b2",
+        "fstype": "fuse.rclone",
+        "observed_source": "b2:salem-data",
+        "propagation": "shared",
+        "active": true,
+        "enabled": true,
+        "requires_data": true,
+        "after_data": true,
+        "alias_matches": true,
+        "active_enter_monotonic": "6881261",
+        "passed": true
+      },
+      {
+        "unit": "propria-gdrive.service",
+        "mount": "/srv/openlist/gdrive",
+        "source": "gdrive:",
+        "alias": "/mnt/gdrive",
+        "fstype": "fuse.rclone",
+        "observed_source": "gdrive:",
+        "propagation": "shared",
+        "active": true,
+        "enabled": true,
+        "requires_data": true,
+        "after_data": true,
+        "alias_matches": true,
+        "active_enter_monotonic": "7152711",
+        "passed": true
+      },
+      {
+        "unit": "propria-object.service",
+        "mount": "/srv/openlist/linode/main",
+        "source": "object:main",
+        "alias": "/mnt/object",
+        "fstype": "fuse.rclone",
+        "observed_source": "object:main",
+        "propagation": "shared",
+        "active": true,
+        "enabled": true,
+        "requires_data": true,
+        "after_data": true,
+        "alias_matches": true,
+        "active_enter_monotonic": "6884235",
+        "passed": true
+      }
+    ],
+    "docker_ordering": {
+      "active": false,
+      "requires_data": true,
+      "wants_cloud_mounts": true,
+      "after_data_and_cloud_mounts": true,
+      "active_enter_monotonic": "0",
+      "passed": false
+    },
+    "container_propagation": {
+      "passed": false,
+      "error_type": "TimeoutExpired"
+    },
+    "actual_reads": [
+      {
+        "bytes": 1875,
+        "sha256": "4a78234d1d52b9fd2e8db3316a0f3c486ceba878f1608e35bcd928a05b2ef8cb",
+        "passed": true,
+        "name": "b2_manifest",
+        "seconds": 43.39
+      },
+      {
+        "name": "drive_root",
+        "passed": false,
+        "timed_out": true,
+        "seconds": 23.72,
+        "pending_probe_pid": 4802
+      },
+      {
+        "backup_folders": 7,
+        "manifest_bytes": 5326,
+        "manifest_sha256": "ec4ddbdccfc31b6f6370a66210b79ef7e36e0bf3ed767c71bd3203c08efb0e4c",
+        "manifest_complete": true,
+        "passed": true,
+        "name": "chicago_backup_folder",
+        "seconds": 9.95
+      }
+    ],
+    "passed": false,
+    "completed_at_utc": "2026-12-09T20:24:00.780404+00:00",
+    "private_evidence_path": "/data/probata/migration-20261209/storage/post-reboot-20261209T202400Z.json"
+  },
+  "completed_checks": {
+    "at_utc": "2026-12-09T20:26:59.345359+00:00",
+    "initial_evidence": "/data/probata/migration-20261209/storage/post-reboot-20261209T202400Z.json",
+    "kernel": "7.0.0-44-generic",
+    "boot_id": "64342255-e50d-4221-8225-3d694b39c316",
+    "expected_boot_matches": true,
+    "docker_ordering": {
+      "active": true,
+      "requires_data": true,
+      "wants_cloud_mounts": true,
+      "after_data_and_cloud_mounts": true,
+      "active_enter": "Wed 2026-12-09 20:24:46 UTC",
+      "exec_start": "Wed 2026-12-09 20:21:41 UTC",
+      "passed": true
+    },
+    "container_propagation": {
+      "consumers": [
+        {
+          "container": "propria-proffer-worker",
+          "bind_propagation": "rslave",
+          "nested_cloud_mounts": [
+            {
+              "path": "/srv/openlist/linode/main",
+              "fstype": "fuse.rclone",
+              "source": "object:main",
+              "tags": [
+                "master:204"
+              ]
+            },
+            {
+              "path": "/srv/openlist/b2/salem-data",
+              "fstype": "fuse.rclone",
+              "source": "b2:salem-data",
+              "tags": [
+                "master:240"
+              ]
+            },
+            {
+              "path": "/srv/openlist/gdrive",
+              "fstype": "fuse.rclone",
+              "source": "gdrive:",
+              "tags": [
+                "master:257"
+              ]
+            }
+          ],
+          "passed": true
+        },
+        {
+          "container": "propria-platform-api",
+          "bind_propagation": "rslave",
+          "nested_cloud_mounts": [
+            {
+              "path": "/srv/openlist/linode/main",
+              "fstype": "fuse.rclone",
+              "source": "object:main",
+              "tags": [
+                "master:204"
+              ]
+            },
+            {
+              "path": "/srv/openlist/b2/salem-data",
+              "fstype": "fuse.rclone",
+              "source": "b2:salem-data",
+              "tags": [
+                "master:240"
+              ]
+            },
+            {
+              "path": "/srv/openlist/gdrive",
+              "fstype": "fuse.rclone",
+              "source": "gdrive:",
+              "tags": [
+                "master:257"
+              ]
+            }
+          ],
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "drive_root": {
+      "root_entries": 61,
+      "passed": true,
+      "seconds": 0.03
+    },
+    "retained_passed_reads": [
+      {
+        "bytes": 1875,
+        "sha256": "4a78234d1d52b9fd2e8db3316a0f3c486ceba878f1608e35bcd928a05b2ef8cb",
+        "passed": true,
+        "name": "b2_manifest",
+        "seconds": 43.39
+      },
+      {
+        "backup_folders": 7,
+        "manifest_bytes": 5326,
+        "manifest_sha256": "ec4ddbdccfc31b6f6370a66210b79ef7e36e0bf3ed767c71bd3203c08efb0e4c",
+        "manifest_complete": true,
+        "passed": true,
+        "name": "chicago_backup_folder",
+        "seconds": 9.95
+      }
+    ],
+    "passed": true,
+    "completed_at_utc": "2026-12-09T20:26:59.591190+00:00",
+    "private_evidence_path": "/data/probata/migration-20261209/storage/post-reboot-followup-20261209T202659Z.json"
+  },
+  "configuration_changed": false,
+  "new_backups_created": false
+}

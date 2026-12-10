@@ -1,0 +1,238 @@
+"""Versioned transitions for the reasoning artifacts Think owns."""
+
+from copy import deepcopy
+
+
+VERSION = 1
+KINDS = ("thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion")
+
+
+def default_policy(scope):
+    return {
+        "id": "karpathy-guidelines",
+        "version": 1,
+        "scope": scope,
+        "outcome": "defaulted",
+        "checks": ["surface assumptions", "prefer the simplest sufficient approach",
+                   "keep changes scoped", "identify observable verification"],
+    }
+
+
+def estimate(values, previous, sequence):
+    planned = values.get("estimated_steps")
+    if planned is not None and (type(planned) is not int or planned < 1):
+        raise ValueError("estimated_steps must be a positive integer")
+    return max(sequence, planned if planned is not None else previous)
+
+
+def allowed(state):
+    if state["stage"] == "complete":
+        return []
+    mode = state["mode"]
+    if mode == "react":
+        if state.get("pending_action"):
+            return ["observation"]
+        next_kinds = ["thought", "branch", "critique", "revision", "action"]
+        return next_kinds + (["conclusion"] if state.get("observed") else [])
+    if mode == "tree-of-thoughts":
+        if not state["frontier"]:
+            return ["branch"]
+        if state["stage"] == "planning":
+            return ["thought", "branch"]
+        next_kinds = ["thought", "branch", "critique", "revision"]
+        return next_kinds + (["conclusion"] if set(state["frontier"]) & state["assessments"].keys() else [])
+    if mode == "sequential-thinking":
+        return [kind for kind in KINDS if kind != "merge"]
+    return list(KINDS)
+
+
+def start(mode, root, values):
+    state = dict(version=VERSION, mode=mode, stage="planning", sequence=1, frontier=[root],
+                 policy=default_policy("run"))
+    if mode == "sequential-thinking":
+        state.update(tips={"main": root}, estimated_steps=estimate(values, 1, 1))
+    elif mode == "tree-of-thoughts":
+        state.update(assessments={}, pruned=[])
+    elif mode == "graph-of-thoughts":
+        state["grounded_frontier"] = [root] if values.get("evidence") else []
+    state["allowed"] = allowed(state)
+    track(state, values, root)
+    return state
+
+
+def track(state, values, node):
+    todos = state.setdefault("todos", {})
+    attempts = state.setdefault("attempts", [])
+    state.setdefault("iteration", 1)
+    changes = values.get("todos") or []
+    if len(changes) > 24:
+        raise ValueError("a step accepts up to 24 to-do changes")
+    seen = set()
+    for change in changes:
+        key = change["id"]
+        if not key or key != key.strip() or len(key) > 80 or key in seen:
+            raise ValueError("to-do IDs must be distinct nonempty strings of at most 80 characters")
+        seen.add(key)
+        title = change.get("title", todos.get(key, {}).get("title", "")).strip()
+        status = change["status"]
+        if not title or len(title) > 500 or status not in {"open", "done", "cancelled"}:
+            raise ValueError("a to-do needs a title and an open, done, or cancelled status")
+        todos[key] = {"title": title, "status": status, "step": node}
+
+    attempt = values.get("attempt")
+    if attempt:
+        outcome = attempt["outcome"]
+        retry_of = attempt.get("retry_of")
+        if values["kind"] in {"start", "conclusion"} or outcome not in {"succeeded", "failed", "blocked"}:
+            raise ValueError("record attempt results on an intermediate step as succeeded, failed, or blocked")
+        if retry_of and not any(item["step"] == retry_of and item["outcome"] != "succeeded" for item in attempts):
+            raise ValueError("retry_of must identify a failed or blocked attempt in this run")
+        record = {"step": node, "title": values["title"], "outcome": outcome}
+        if retry_of:
+            record["retry_of"] = retry_of
+        attempts.append(record)
+    if values.get("kind") == "revision" or (attempt and attempt.get("retry_of")):
+        state["iteration"] += 1
+
+
+def parents_for(state, values):
+    kind = values.get("kind")
+    if kind not in state["allowed"]:
+        raise ValueError(f"{kind} is unavailable during {state['stage']}; choose from {', '.join(state['allowed']) or 'no further steps'}")
+    supplied = list(dict.fromkeys(values.get("parents") or []))
+    if supplied:
+        return supplied
+    if state["mode"] == "sequential-thinking" and kind not in {"branch", "revision"}:
+        branch = values.get("branch") or "main"
+        tip = state["tips"].get(branch)
+        if tip:
+            return [tip]
+    if state["mode"] != "sequential-thinking" and len(state["frontier"]) == 1 and kind != "merge":
+        return [state["frontier"][0]]
+    raise ValueError("choose a prior step for this operation")
+
+
+def advance(previous, values, node, records):
+    state = deepcopy(previous)
+    kind = values["kind"]
+    parents = [str(record["id"].id) for record in records]
+    sequence = state["sequence"] + 1
+    metadata = {"sequence": sequence}
+    if kind == "branch":
+        metadata["policy"] = default_policy("branch")
+    mode = state["mode"]
+    extra_links = []
+    if mode != "graph-of-thoughts" and len(parents) != 1:
+        raise ValueError("this mode requires one parent per step")
+
+    if mode == "sequential-thinking":
+        target = records[0]
+        lane = target.get("branch") or "main"
+        tips = state["tips"]
+        if kind == "branch":
+            lane = values.get("branch") or f"branch-{sequence}"
+            if not isinstance(lane, str) or not lane.strip() or len(lane) > 80 or lane in tips:
+                raise ValueError("choose a new branch name of at most 80 characters")
+        else:
+            if values.get("branch") and values["branch"] != lane:
+                raise ValueError("the selected parent is on a different branch")
+            if kind == "revision" and parents[0] != tips[lane]:
+                extra_links.append({"to": tips[lane], "relation": "continues"})
+            elif parents[0] != tips[lane]:
+                raise ValueError("continue from the latest step on the selected branch")
+        tips[lane] = node
+        metadata["branch"] = lane
+        state["frontier"] = list(tips.values())
+        state["estimated_steps"] = estimate(values, state["estimated_steps"], sequence)
+    elif mode == "tree-of-thoughts":
+        parent = parents[0]
+        frontier = state["frontier"]
+        assessments = state["assessments"]
+        if parent in state["pruned"] or records[0]["kind"] == "critique":
+            raise ValueError("choose an eligible tree candidate")
+        if kind == "critique":
+            if parent not in frontier or records[0]["kind"] == "start":
+                raise ValueError("evaluate a candidate on the active tree frontier")
+            assessment = values.get("assessment") or {}
+            score = assessment.get("score")
+            disposition = assessment.get("disposition")
+            if score is None and not disposition:
+                raise ValueError("tree evaluation requires a score or an explicit keep/prune decision")
+            if score is not None and (type(score) not in {int, float} or not 0 <= score <= 1):
+                raise ValueError("tree candidate score must be between 0 and 1")
+            if disposition not in {None, "keep", "prune"}:
+                raise ValueError("tree evaluation disposition must be keep or prune")
+            review = {"disposition": disposition or "keep"}
+            if score is not None:
+                review["score"] = score
+            metadata["assessment"] = review
+            if review["disposition"] == "prune":
+                frontier.remove(parent)
+                state["pruned"].append(parent)
+                assessments.pop(parent, None)
+            else:
+                assessments[parent] = review
+        elif kind == "conclusion":
+            if parent not in frontier or parent not in assessments:
+                raise ValueError("conclude from an evaluated active tree candidate")
+        else:
+            if parent in frontier:
+                frontier.remove(parent)
+            assessments.pop(parent, None)
+            frontier.append(node)
+        frontier.sort(key=lambda item: (item not in assessments, -assessments.get(item, {}).get("score", 0)))
+    elif mode == "react":
+        if parents != state["frontier"]:
+            raise ValueError("continue from the current ReAct step")
+        if kind == "action":
+            state["pending_action"] = node
+        elif kind == "observation":
+            if parents != [state.get("pending_action")]:
+                raise ValueError("an observation must answer the pending action")
+            state.pop("pending_action")
+            state["observed"] = True
+        state["frontier"] = [node]
+    else:
+        if kind == "merge" and len(parents) < 2:
+            raise ValueError("merge requires two distinct steps from this run")
+        grounded = bool(values.get("evidence")) or any(record.get("grounded") for record in records)
+        metadata["grounded"] = grounded
+        state["frontier"] = [entry for entry in state["frontier"] if entry not in parents] + [node]
+        state["grounded_frontier"] = [entry for entry in state["grounded_frontier"] if entry not in parents]
+        if grounded:
+            state["grounded_frontier"].append(node)
+
+    stage = "awaiting-observation" if state.get("pending_action") else kind
+    if kind == "conclusion":
+        stage = "complete"
+        state["frontier"] = []
+        if mode == "graph-of-thoughts":
+            state["grounded_frontier"] = []
+    elif mode == "tree-of-thoughts" and not state["frontier"]:
+        stage = "backtracking"
+    state.update(stage=stage, sequence=sequence)
+    track(state, values, node)
+    if values.get("attempt", {}).get("retry_of"):
+        extra_links.append({"to": values["attempt"]["retry_of"], "relation": "retries"})
+    state["allowed"] = allowed(state)
+    return state, metadata, extra_links
+
+
+def remap(state, entry_id):
+    result = deepcopy(state)
+    for field in ("frontier", "grounded_frontier", "pruned"):
+        if field in result:
+            result[field] = [entry_id(value) for value in result[field]]
+    if result.get("pending_action"):
+        result["pending_action"] = entry_id(result["pending_action"])
+    if "tips" in result:
+        result["tips"] = {lane: entry_id(value) for lane, value in result["tips"].items()}
+    if "assessments" in result:
+        result["assessments"] = {entry_id(key): value for key, value in result["assessments"].items()}
+    for item in result.get("todos", {}).values():
+        item["step"] = entry_id(item["step"])
+    for item in result.get("attempts", []):
+        item["step"] = entry_id(item["step"])
+        if item.get("retry_of"):
+            item["retry_of"] = entry_id(item["retry_of"])
+    return result

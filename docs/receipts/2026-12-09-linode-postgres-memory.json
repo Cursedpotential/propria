@@ -1,0 +1,43 @@
+{
+  "staging": {
+    "at": "2026-12-09T18:58:56.448213+00:00",
+    "service_uuid": "1rwrhnojdeu8fze8b724zeze",
+    "changed_compose_fields": [
+      "services.probata-db.shm_size",
+      "services.probata-db.command"
+    ],
+    "shm_size_staged": "512m",
+    "max_parallel_maintenance_workers_staged": 0,
+    "instant_deploy": false,
+    "managed_readback_verified": true,
+    "runtime_restarted": false,
+    "activation": "Next planned service recreation; the current restored PG continues running with its original container."
+  },
+  "activation": {
+    "at": "2026-12-09T20:17:31.564110+00:00",
+    "phase": "after",
+    "container_id": "6b54fa42680d7b50d30002fb3b3af89222ad1f8d057c13612a11b8ab430da244",
+    "image": "sha256:a701611ea6a5716211a93ae2d933aa9cf8722b560ebf77bc80b0f796413888df",
+    "started_at": "2026-12-09T20:17:20.630229571Z",
+    "shm_size_bytes": 536870912,
+    "large_catalog_objects": 498,
+    "same_cluster_image_volume_databases_roles_and_relation_files": true,
+    "max_parallel_maintenance_workers": 0,
+    "data_volume": "/data/probata/volumes/pgdata:/var/lib/postgresql"
+  },
+  "post_boot_verification": {
+    "at": "2026-12-09T20:25:04.705269+00:00",
+    "phase": "postboot",
+    "container_id": "6b54fa42680d7b50d30002fb3b3af89222ad1f8d057c13612a11b8ab430da244",
+    "image": "sha256:a701611ea6a5716211a93ae2d933aa9cf8722b560ebf77bc80b0f796413888df",
+    "started_at": "2026-12-09T20:21:43.202360798Z",
+    "shm_size_bytes": 536870912,
+    "large_catalog_objects": 498,
+    "same_cluster_image_volume_databases_roles_and_relation_files": true,
+    "max_parallel_maintenance_workers": 0,
+    "data_volume": "/data/probata/volumes/pgdata:/var/lib/postgresql"
+  },
+  "runtime_restarted": true,
+  "data_reinitialized": false,
+  "all_identity_and_access_guards_passed": true
+}

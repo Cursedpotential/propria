@@ -1,0 +1,166 @@
+{
+  "checked_utc": "2026-12-09T19:23:36.592010+00:00",
+  "source": "ovh-app",
+  "target": "linode-propria",
+  "evidence": {
+    "copy-receipt.json": {
+      "time": "2026-12-09T19:12:09.240425+00:00",
+      "copies": [
+        {
+          "source": "/var/lib/docker/volumes/rde5k1xdda3q5fb73o8r9if5_propria-filestash-preview/_data",
+          "target": "/data/probata/volumes/filestash",
+          "checksum_equal": true
+        },
+        {
+          "source": "/data/probata/config/filestash-direct",
+          "target": "/data/probata/config/filestash-direct",
+          "checksum_equal": true
+        },
+        {
+          "source": "/data/probata/secrets/filestash-auth/allowed-emails",
+          "target": "/data/probata/secrets/filestash-auth/allowed-emails",
+          "checksum_equal": true
+        },
+        {
+          "source": "/data/probata/secrets/filestash-auth/oauth2-proxy.cfg",
+          "target": "/data/probata/secrets/filestash-auth/oauth2-proxy.cfg",
+          "checksum_equal": true
+        }
+      ],
+      "images": [
+        {
+          "name": "propria-filestash:8a85e85b-plugins-f68540921d03",
+          "sha256": "sha256:f68540921d03fd2225c82f197ea01b0d58bfd265454a23ba733591e75475855e"
+        },
+        {
+          "name": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6",
+          "sha256": "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
+        }
+      ],
+      "manifest": "/data/probata/deploy/linode/filestash.yaml",
+      "proxy": "/data/coolify/proxy/dynamic/filestash-owner-logto.yaml"
+    },
+    "images.json": [
+      {
+        "image": "propria-filestash:8a85e85b-plugins-f68540921d03",
+        "sha256": "sha256:f68540921d03fd2225c82f197ea01b0d58bfd265454a23ba733591e75475855e"
+      },
+      {
+        "image": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6",
+        "sha256": "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
+      }
+    ],
+    "first-acceptance.json": [
+      {
+        "url": "http://127.0.0.1:8334/",
+        "status": 200
+      },
+      {
+        "url": "http://127.0.0.1:3023/ping",
+        "status": 200
+      },
+      {
+        "url": "http://127.0.0.1:8316/",
+        "status": 401
+      },
+      {
+        "origin": "100.124.0.81",
+        "status": 302,
+        "tls_verify": 0,
+        "redirect": "https://login.mitechconsult.com/oidc/auth"
+      },
+      {
+        "origin": "45.79.189.78",
+        "status": 403,
+        "tls_verify": 0,
+        "redirect": ""
+      }
+    ],
+    "private-service-cutover.json": {
+      "completed_utc": "2026-12-09T19:20:40.299468+00:00",
+      "target_node": "nq8HmnQAmF11CNTRL",
+      "target": "100.124.0.81",
+      "services": [
+        "svc:holdings",
+        "svc:filestash"
+      ],
+      "source_ads_drained": true
+    }
+  },
+  "normal_client": [
+    {
+      "url": "https://filestash.int.mitechconsult.com/",
+      "status": 302,
+      "tls_verify": 0,
+      "redirect": "https://login.mitechconsult.com/oidc/auth",
+      "remote_ip": "100.124.0.81"
+    },
+    {
+      "url": "https://filestash.tilapia-skilift.ts.net/",
+      "status": 302,
+      "tls_verify": 0,
+      "redirect": "https://filestash.int.mitechconsult.com/",
+      "remote_ip": "100.68.161.145"
+    },
+    {
+      "url": "https://holdings.tilapia-skilift.ts.net/",
+      "status": 401,
+      "tls_verify": 0,
+      "remote_ip": "100.76.152.232"
+    }
+  ],
+  "dns": {
+    "name": "filestash.int.mitechconsult.com",
+    "before": "100.72.169.40",
+    "after": "100.124.0.81",
+    "proxied": false,
+    "ttl": 300
+  },
+  "native_mcp_acceptance": {
+    "b2": {
+      "checked_utc": "2026-12-09T19:43:44Z",
+      "status": 200,
+      "is_error": false,
+      "bytes": 177,
+      "sha256": "5ba49bd15d8e2ab42818b2ddf142f93c33d954b96ccab4382d153b8e9e438d0a",
+      "independent_mounted_file_match": true
+    },
+    "exchange_postboot": {
+      "checked_utc": "2026-12-09T20:27:49Z",
+      "status": 200,
+      "is_error": false,
+      "bytes": 1383,
+      "sha256": "8af5c2358689238ce8147aacc56bb11556d1c4735066eff64b884210dd5b4a5e",
+      "independent_restored_file_match": true
+    },
+    "credential": "original stored ContextForge holdings-read/holdings-filestash credential; unchanged"
+  },
+  "public_auth_cutover": "unchanged; original Logto remains authoritative",
+  "secrets_in_receipt": false,
+  "post_reboot_private_https": [
+    {
+      "origin": "100.124.0.81",
+      "status": 302,
+      "tls_verify": 0,
+      "redirect": "https://login.mitechconsult.com/oidc/auth"
+    },
+    {
+      "origin": "45.79.189.78",
+      "status": 403,
+      "tls_verify": 0,
+      "redirect": ""
+    }
+  ],
+  "post_reboot_kernel": {
+    "kernel": "7.0.0-44-generic",
+    "landlock_abi": 8,
+    "landlock_errata": 15,
+    "broker_security": {
+      "user": "10001:10001",
+      "cap_drop": [
+        "ALL"
+      ],
+      "privileged": false
+    }
+  }
+}

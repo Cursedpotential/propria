@@ -17,7 +17,7 @@ FROM python:3.12-slim-bookworm
 WORKDIR /app
 RUN pip install --no-cache-dir 'surrealdb[embedded]==3.0.0'
 COPY --from=build /out/think /usr/local/bin/think
-COPY store.py schema.surql ./
+COPY store.py process.py schema.surql ./
 COPY skills ./skills
 COPY --from=graph-ui /src/dist/index.html ./graph.html
 ENV THINK_DATABASE_PATH=/data/think.skv TSNET_STATE_DIR=/data/tsnet THINK_UI_PATH=/app/graph.html

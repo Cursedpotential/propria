@@ -1,0 +1,43 @@
+http:
+  routers:
+    filestash-logto-owner:
+      rule: Host(`filestash.int.mitechconsult.com`)
+      priority: 250
+      entryPoints: [https]
+      middlewares: ["tailnet-only@file"]
+      service: filestash-authenticated
+      tls:
+        certResolver: letsencrypt-dns
+
+    filestash-native-oauth-private:
+      rule: >-
+        Host(`filestash.int.mitechconsult.com`) &&
+        (Path(`/api/mcp`) || PathPrefix(`/api/mcp/`) || Path(`/mcp`) || PathPrefix(`/mcp/`) ||
+        PathPrefix(`/.well-known/oauth-authorization-server`) ||
+        PathPrefix(`/.well-known/oauth-protected-resource`))
+      priority: 300
+      entryPoints: [https]
+      middlewares: ["tailnet-only@file"]
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt-dns
+
+    filestash-tailnet-canonical:
+      rule: Host(`filestash.tilapia-skilift.ts.net`)
+      priority: 250
+      entryPoints: [http]
+      middlewares: [filestash-canonical]
+      service: noop@internal
+
+  middlewares:
+    filestash-canonical:
+      redirectRegex:
+        regex: '^https?://filestash\.tilapia-skilift\.ts\.net(?::[0-9]+)?/(.*)$'
+        replacement: 'https://filestash.int.mitechconsult.com/${1}'
+
+  services:
+    filestash-authenticated:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://filestash-auth:4180

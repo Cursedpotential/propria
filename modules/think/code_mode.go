@@ -18,13 +18,12 @@ type codeOperation struct {
 	Name        string             `json:"name"`
 	Description string             `json:"description"`
 	Input       *jsonschema.Schema `json:"input_schema"`
+	ReadOnly    bool               `json:"read_only"`
 	validate    func(any) error
+	run         func(map[string]any) (map[string]any, error)
 }
 
-func registerCodeOperation[T any](operations map[string]codeOperation, name, description string) {
-	if strings.HasPrefix(name, "think_") {
-		return
-	}
+func registerCodeOperation[T any](operations map[string]codeOperation, name, description string, readOnly bool, run func(map[string]any) (map[string]any, error)) {
 	schema, err := jsonschema.For[T](nil)
 	if err != nil {
 		panic(fmt.Sprintf("derive code schema for %s: %v", name, err))
@@ -33,24 +32,75 @@ func registerCodeOperation[T any](operations map[string]codeOperation, name, des
 	if err != nil {
 		panic(fmt.Sprintf("resolve code schema for %s: %v", name, err))
 	}
-	operations[name] = codeOperation{name, description, schema, resolved.Validate}
+	operations[name] = codeOperation{Name: name, Description: description, Input: schema, ReadOnly: readOnly, validate: resolved.Validate, run: run}
+}
+
+type OperationInput struct {
+	Operation string         `json:"operation,omitempty" jsonschema:"Exact operation name discovered with think_code_search"`
+	Arguments map[string]any `json:"arguments,omitempty" jsonschema:"Typed argument object for the selected operation"`
 }
 
 type codeInput struct {
-	Code string         `json:"code" jsonschema:"JavaScript function body. Call think.graph_read({...}) and return a JSON value."`
-	Vars map[string]any `json:"vars,omitempty" jsonschema:"Variables available as vars.*, including multiline source text. Never interpolate source text into code."`
+	OperationInput
+	Code string         `json:"code,omitempty" jsonschema:"JavaScript function body. Call think.graph_read({...}) and return a JSON value."`
+	Vars map[string]any `json:"vars,omitempty" jsonschema:"JSON variables available as vars.*, including multiline text"`
 }
 
-func addCodeMode(server *mcp.Server, s *store, operations map[string]codeOperation) {
+func callOperation(ctx context.Context, operations map[string]codeOperation, name string, args map[string]any, readOnly bool) (map[string]any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	op, ok := operations[name]
+	if !ok {
+		return nil, fmt.Errorf("unknown operation %q; discover it with think_code_search", name)
+	}
+	if readOnly && !op.ReadOnly {
+		return nil, fmt.Errorf("%s mutates data; use think_code_execute", name)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	if err := op.validate(args); err != nil {
+		return nil, fmt.Errorf("%s arguments: %w", name, err)
+	}
+	return op.run(args)
+}
+
+func addOperationTools(server *mcp.Server, operations map[string]codeOperation) {
+	closedWorld := false
+	for name, operation := range operations {
+		mcp.AddTool(server, &mcp.Tool{
+			Name: name, Description: operation.Description, InputSchema: operation.Input,
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: operation.ReadOnly, DestructiveHint: &closedWorld, OpenWorldHint: &closedWorld},
+			Meta:        graphAppToolMeta(),
+		}, func(ctx context.Context, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, map[string]any, error) {
+			result, err := callOperation(ctx, operations, name, args, false)
+			return nil, result, err
+		})
+	}
+}
+
+func addCodeMode(server *mcp.Server, operations map[string]codeOperation) {
 	names := make([]string, 0, len(operations))
 	for name := range operations {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	mcp.AddTool(server, &mcp.Tool{Name: "think_code_search", Description: "Discover typed graph, memory, document and corpus functions callable from Think JavaScript.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
-		func(_ context.Context, _ *mcp.CallToolRequest, input struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "think_code_search", Description: "Discover Think operations and their schemas by query, or perform an exact read using operation and arguments.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Meta: graphAppToolMeta()},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+			OperationInput
 			Query string `json:"query,omitempty"`
 		}) (*mcp.CallToolResult, map[string]any, error) {
+			if input.Operation != "" {
+				if input.Query != "" {
+					return nil, nil, errors.New("provide either a discovery query or an operation")
+				}
+				result, err := callOperation(ctx, operations, input.Operation, input.Arguments, true)
+				return nil, result, err
+			}
+			if len(input.Arguments) != 0 {
+				return nil, nil, errors.New("operation is required when passing arguments")
+			}
 			matches := make([]codeOperation, 0, len(names))
 			for _, name := range names {
 				op := operations[name]
@@ -58,23 +108,26 @@ func addCodeMode(server *mcp.Server, s *store, operations map[string]codeOperati
 					matches = append(matches, op)
 				}
 			}
-			return nil, map[string]any{
-				"operations": matches,
-				"examples": map[string]string{
-					"read_graph": `return think.graph_read({graph: vars.graph});`,
-					"find_nodes": `return think.graph_search({graph: vars.graph, query: vars.query});`,
-					"make_graph": `const {graph} = think.graph_create({title: vars.title}); return think.graph_write_node({graph: graph.id, title: vars.nodeTitle, text: vars.text});`,
-				},
-			}, nil
+			return nil, map[string]any{"operations": matches}, nil
 		})
-	mcp.AddTool(server, &mcp.Tool{Name: "think_code_execute", Description: "Run JavaScript over registered Think functions with dynamic vars. Each completed operation persists independently. Use think_code_search for schemas and examples."},
+	mcp.AddTool(server, &mcp.Tool{Name: "think_code_execute", Description: "Execute one typed Think operation or a JavaScript program with JSON variables. Each successful operation persists independently.", Meta: graphAppToolMeta()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input codeInput) (*mcp.CallToolResult, map[string]any, error) {
-			result, err := executeThinkCode(ctx, s, operations, input)
+			if input.Operation != "" {
+				if input.Code != "" || len(input.Vars) != 0 {
+					return nil, nil, errors.New("provide either one operation or a JavaScript program")
+				}
+				result, err := callOperation(ctx, operations, input.Operation, input.Arguments, false)
+				return nil, result, err
+			}
+			if len(input.Arguments) != 0 {
+				return nil, nil, errors.New("use vars for JavaScript or provide an operation")
+			}
+			result, err := executeThinkCode(ctx, operations, input)
 			return nil, result, err
 		})
 }
 
-func executeThinkCode(ctx context.Context, s *store, operations map[string]codeOperation, input codeInput) (map[string]any, error) {
+func executeThinkCode(ctx context.Context, operations map[string]codeOperation, input codeInput) (map[string]any, error) {
 	if len(input.Code) == 0 || len(input.Code) > 24*1024 {
 		return nil, errors.New("code must contain 1..24576 bytes")
 	}
@@ -104,7 +157,7 @@ func executeThinkCode(ctx context.Context, s *store, operations map[string]codeO
 	api := vm.NewObject()
 	completed := make([]string, 0)
 	attempts := 0
-	for name, operation := range operations {
+	for name := range operations {
 		if err := api.Set(name, func(call goja.FunctionCall) goja.Value {
 			attempts++
 			if attempts > 24 || ctx.Err() != nil {
@@ -118,10 +171,7 @@ func executeThinkCode(ctx context.Context, s *store, operations map[string]codeO
 			if err := json.Unmarshal([]byte(raw.String()), &args); err != nil || args == nil {
 				panic(vm.NewTypeError("operation arguments must be a JSON object"))
 			}
-			if err := operation.validate(args); err != nil {
-				panic(vm.NewTypeError("%s: %s", name, err))
-			}
-			result, err := s.call(name, args)
+			result, err := callOperation(ctx, operations, name, args, false)
 			if err != nil {
 				panic(vm.NewTypeError("%s: %s", name, err))
 			}

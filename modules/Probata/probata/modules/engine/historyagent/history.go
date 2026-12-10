@@ -23,7 +23,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/chatshistory"
 	"github.com/Cursedpotential/probata/engine/extraction/model"
 	"github.com/tmc/langchaingo/llms"
-	"github.com/tmc/langchaingo/llms/openai"
 )
 
 type Request struct {
@@ -560,16 +559,13 @@ func (r *reads) answerQuestion(ctx context.Context, question string, client llms
 // Run uses the existing LiteLLM configuration. The model is given only the
 // section's read tools. Source bodies stay in this direct request.
 func Run(ctx context.Context, req Request, config model.Config, platform string) (Answer, error) {
-	if err := config.Validate(); err != nil {
-		return Answer{}, err
-	}
 	if req.PackageID == "" || strings.TrimSpace(req.Instruction) == "" {
 		return Answer{}, errors.New("package and question required")
 	}
 	if err := req.Scope.Validate(); err != nil {
 		return Answer{}, err
 	}
-	modelClient, err := openai.New(openai.WithBaseURL(config.BaseURL), openai.WithModel(config.ModelID), openai.WithToken(config.APIKey))
+	modelClient, err := model.NewLangChainModel(config)
 	if err != nil {
 		return Answer{}, err
 	}

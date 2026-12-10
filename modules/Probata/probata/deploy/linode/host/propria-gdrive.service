@@ -6,8 +6,8 @@ RequiresMountsFor=/data
 
 [Service]
 Type=notify
-ExecStart=/usr/bin/rclone mount gdrive: /mnt/gdrive --config /etc/rclone/gdrive.conf --allow-other --umask 022 --cache-dir /data/.rclone-cache/gdrive --vfs-cache-mode writes --vfs-cache-max-size 2G --vfs-cache-max-age 1h --vfs-cache-poll-interval 30s --dir-cache-time 5m --poll-interval 1m
-ExecStop=/usr/bin/fusermount3 -u /mnt/gdrive
+ExecStart=/usr/bin/rclone mount gdrive: /srv/openlist/gdrive --config /etc/rclone/gdrive.conf --allow-other --umask 022 --cache-dir /data/.rclone-cache/gdrive --vfs-cache-mode writes --vfs-cache-max-size 2G --vfs-cache-max-age 1h --vfs-cache-poll-interval 30s --dir-cache-time 5m --poll-interval 1m
+ExecStop=/usr/bin/fusermount3 -u /srv/openlist/gdrive
 Restart=on-failure
 RestartSec=5s
 TimeoutStartSec=45s

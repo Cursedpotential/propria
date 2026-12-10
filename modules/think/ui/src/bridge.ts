@@ -20,8 +20,8 @@ export function unpack<T>(result: BridgeResult): T {
   throw new Error("Think returned no graph data.");
 }
 
-export async function tool<T>(name: string, args: ToolArguments = {}): Promise<T> {
-  return unpack<T>(await bridge.callServerTool({ name: resolveName(name), arguments: args }));
+export function tool<T>(operation: string, args: ToolArguments = {}): Promise<T> {
+  return bridge.callServerTool({ name: resolveName(operation), arguments: args }).then(unpack<T>);
 }
 
 type NameResolver = (name: string) => string;

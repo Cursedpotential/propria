@@ -21,7 +21,6 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
         not container
         or str(container["container"]["membership_revision"]) != revision
         or plan["container_id"] != container_id
-        or str(plan["membership_revision"]) != revision
     ):
         raise HTTPException(409, "Studio placement does not match the package's current membership revision")
 
@@ -40,6 +39,17 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     }
     if not associations:
         raise HTTPException(409, "Studio package has no included members in the placement revision")
+
+    if str(plan["membership_revision"]) != revision:
+        # A later Cell revision can add unrelated packages. The selected Package
+        # must retain the exact source pins and paths from its placement receipt.
+        _, entries, _ = store.membership.snapshot(container_id, int(revision))
+        current_associations = {
+            item["association_id"]: item for item in entries
+            if item.get("package_id") == package_id and item.get("decision") == "include"
+        }
+        if current_associations != associations:
+            raise HTTPException(409, "Package files changed after placement. Review its current placement.")
 
     publication = plan["publication"]
     relocation = store.relocation(receipt_id)

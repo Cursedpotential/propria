@@ -1,11 +1,12 @@
 """Locate the current Coolify devbox and run OpenCode's private API in its namespace."""
 import json
+import os
 import subprocess
 
 DOCKER = "/usr/bin/docker"
 MODEL = "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free"
 FILTERS = [
-    "--filter", "label=com.docker.compose.project=pd3xc78ahqkfswq12bpfqgy1",
+    "--filter", "label=com.docker.compose.project=" + os.environ.get("DEVBOX_COMPOSE_PROJECT", "pd3xc78ahqkfswq12bpfqgy1"),
     "--filter", "label=com.docker.compose.service=devbox",
 ]
 

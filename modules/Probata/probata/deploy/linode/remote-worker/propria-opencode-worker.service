@@ -1,0 +1,23 @@
+[Unit]
+Description=Propria existing headless OpenCode worker in the devbox
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=propria-worker
+Group=propria-worker
+SupplementaryGroups=docker
+WorkingDirectory=/opt/remote-codex-mcp
+ExecStart=/opt/remote-codex-mcp/venv-linode/bin/python /opt/remote-codex-mcp/opencode_supervisor.py
+Environment=DEVBOX_COMPOSE_PROJECT=propria-devbox
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

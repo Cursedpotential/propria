@@ -1,0 +1,65 @@
+name: propria-dawarich
+
+services:
+  dawarich:
+    image: local/propria-dawarich:20261209-b8ee8d9fdff9
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    entrypoint: [web-entrypoint.sh]
+    command: [bin/rails, server, "-p", "3000", "-b", "::"]
+    # Private file preserves source credentials; embedded workers are paused
+    # (SIDEKIQ_EMBEDDED=false) while the existing geocoder quota issue is resolved.
+    # BACKGROUND_PROCESSING_CONCURRENCY=2 is retained for a later resume.
+    env_file:
+      - path: /data/probata/secrets/dawarich/app.env
+        format: raw
+    volumes:
+      - /data/probata/volumes/dawarich/public:/var/app/public
+      - /data/probata/volumes/dawarich/storage:/var/app/storage
+      - /data/probata/volumes/dawarich/watched:/var/app/tmp/imports/watched
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      probata:
+        aliases: [dawarich, dawarich-app]
+    depends_on:
+      dawarich-dragonfly:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  dawarich-dragonfly:
+    image: local/propria-dawarich-dragonfly:1.30.0-9e1cef226563
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    command: [dragonfly, --logtostderr, --default_lua_flags=allow-undeclared-keys]
+    volumes:
+      - /data/probata/volumes/dragonfly:/data
+    networks:
+      probata:
+        aliases: [dawarich-dragonfly]
+    healthcheck:
+      test: [CMD-SHELL, /usr/local/bin/healthcheck.sh]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  probata:
+    external: true

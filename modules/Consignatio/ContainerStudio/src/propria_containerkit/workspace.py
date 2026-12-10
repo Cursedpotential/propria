@@ -942,17 +942,29 @@ class SurrealWorkspace:
 
     @reads
     def candidate_package_summaries(self, *, candidate_container_id: str | None = None, kind: str | None = None,
-                                    provider: str | None = None, after: str = "", limit: int = 100) -> dict:
+                                    provider: str | None = None, name: str = "", adoption: str = "all",
+                                    sort: str = "id", group: str = "none", after: str = "", limit: int = 100) -> dict:
         """List candidate packages (what detectors suggested), a page at a time, from ``cs_package``.
 
-        Inputs: optional ``candidate_container_id``, ``kind``, ``after`` (previous ``next_cursor``), ``limit``
-        1-1000. Output: ``{candidate_packages: [candidate_package_summary], next_cursor}`` ordered by ID. A package
+        Filter by candidate container, detector, type, displayed name and adoption. Optional type groups and name
+        or file count ordering use ID as the final tie-breaker. A package
         Matt made inside his own container is not a candidate and is not listed; one he adopted stays a candidate
         here, with ``adopted_into`` naming his container. Read-only.
         """
         if not 1 <= limit <= 1000:
             raise ValueError("limit must be 1-1000")
-        tests, variables = ["unit_id > $after"], {"after": after, "limit": limit + 1}
+        tests, variables = ["unit_id != NONE"], {"after": after, "limit": limit + 1}
+        display_name = ("string::lowercase(IF string::trim(payload.identity.title ?? '') != '' "
+                        "THEN string::trim(payload.identity.title ?? '') "
+                        "ELSE IF string::trim(group_key ?? '') != '' THEN string::trim(group_key ?? '') "
+                        "ELSE unit_id END)")
+        if name.strip():
+            tests.append(f"string::contains({display_name}, $name)")
+            variables["name"] = name.strip().lower()
+        if adoption == "available":
+            tests.append("(owner_container_id ?? '') = ''")
+        elif adoption == "adopted":
+            tests.append("(owner_container_id ?? '') != ''")
         if candidate_container_id:
             tests.append("container_id = $c")
             variables["c"] = candidate_container_id
@@ -972,8 +984,30 @@ class SurrealWorkspace:
         if kind:
             tests.append("(kind ?? payload.kind) = $kind")
             variables["kind"] = kind
-        rows = self._query(f"SELECT {docs.CANDIDATE_PACKAGE_SELECT} FROM cs_package WHERE "
-                           + " AND ".join(tests) + " ORDER BY unit_id LIMIT $limit;", variables) or []
+        order = []
+        if group == "type":
+            order.append(("sort_group", "kind ?? payload.kind ?? ''", "ASC"))
+        if sort.startswith("name_"):
+            order.append(("sort_value", display_name, "DESC" if sort == "name_desc" else "ASC"))
+        elif sort.startswith("files_"):
+            order.append(("sort_value", "array::len(payload.members ?? [])", "DESC" if sort == "files_desc" else "ASC"))
+        extra_fields = "".join(f", ({expression}) AS {alias}" for alias, expression, _ in order)
+        order_by = "".join(f"{alias} {direction}, " for alias, _, direction in order) + "unit_id ASC"
+        cursor_test = "unit_id > $after"
+        if after and order:
+            anchors = self._query(f"SELECT unit_id{extra_fields} FROM cs_package WHERE unit_id = $after LIMIT 1;",
+                                  {"after": after}) or []
+            if not anchors:
+                return {"candidate_packages": [], "next_cursor": None}
+            for alias, expression, direction in reversed(order):
+                variables[alias] = anchors[0][alias]
+                comparison = "<" if direction == "DESC" else ">"
+                cursor_test = (f"(({expression}) {comparison} ${alias} OR "
+                               f"(({expression}) = ${alias} AND {cursor_test}))")
+        if after or not order:
+            tests.append(cursor_test)
+        rows = self._query(f"SELECT {docs.CANDIDATE_PACKAGE_SELECT}{extra_fields} FROM cs_package WHERE "
+                           + " AND ".join(tests) + f" ORDER BY {order_by} LIMIT $limit;", variables) or []
         items = [docs.candidate_package_summary(r) for r in rows[:limit]]
         return {"candidate_packages": items,
                 "next_cursor": items[-1]["candidate_package_id"] if len(rows) > limit else None}

@@ -50,38 +50,10 @@ def in_package_folder(path: str, folder: str) -> str:
     return path if unquote(path).startswith(folder + "/") else f"{folder}/{path}"
 
 
-def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
-               resolved_sources: dict | None = None, package_ids: list[str] | None = None) -> dict:
-    """Resolve accepted associations into explicit pinned objects and safe destinations.
-
-    Inputs: server-read bundle/volume/exclusions and reviewed relative directory, and optionally ``package_ids``: only
-    those packages' files are planned (the packages one approval adopted; another package's move in flight is left
-    alone). Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
-
-    Layout (Matt 2026-11-23 17:03-17:06): a packaged file lands at ``<home>/<package folder>/<original file or
-    directory, original name>``; the package's ``.PACK/`` sits in that folder (``home.build_home``). Each member
-    records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
-    """
-    if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
-            or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
-        raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
-    relative_path(directory)
-    if not directory:
-        raise MembershipError("invalid_directory", "Choose a container directory below Containers", 422)
-    if bundle.get("contract") != "container-studio.membership/v1":
-        raise MembershipError("invalid_membership", "Placement requires a committed membership revision", 422)
-    source_digest = bundle.get("manifest_digest")
-    if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
-        raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
-    home = HOME_PREFIX + directory + "/"
+def placement_members(home: str, associations: list[dict], definitions: dict,
+                      resolved_sources: dict | None = None) -> list[dict]:
+    """Resolve exact physical file destinations for both review and execution."""
     objects, destinations = {}, {}
-    definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
-    scope = set(package_ids) if package_ids is not None else None
-    if scope is not None and not scope <= set(definitions):
-        raise MembershipError("package_not_found", "These packages are not in this membership revision", 404,
-                              packages=sorted(scope - set(definitions)))
-    associations = [item for item in bundle["included_associations"]
-                    if scope is None or item.get("package_id") in scope]
     for association in associations:
         if association.get("decision") != "include":
             raise MembershipError("invalid_membership", "Execution manifest contains an exclusion", 409)
@@ -136,7 +108,41 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         destinations[destination] = physical
     if not objects:
         raise MembershipError("empty_membership", "Adopt at least one package or supporting file before placement", 422)
-    members = sorted(objects.values(), key=lambda row: (row["destination"], row["key"], row["b2_version"]))
+    return sorted(objects.values(), key=lambda row: (row["destination"], row["key"], row["b2_version"]))
+
+
+def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
+               resolved_sources: dict | None = None, package_ids: list[str] | None = None) -> dict:
+    """Resolve accepted associations into explicit pinned objects and safe destinations.
+
+    Inputs: server-read bundle/volume/exclusions and reviewed relative directory, and optionally ``package_ids``: only
+    those packages' files are planned (the packages one approval adopted; another package's move in flight is left
+    alone). Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
+
+    Layout (Matt 2026-11-23 17:03-17:06): a packaged file lands at ``<home>/<package folder>/<original file or
+    directory, original name>``; the package's ``.PACK/`` sits in that folder (``home.build_home``). Each member
+    records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
+    """
+    if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
+            or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
+        raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
+    relative_path(directory)
+    if not directory:
+        raise MembershipError("invalid_directory", "Choose a container directory below Containers", 422)
+    if bundle.get("contract") != "container-studio.membership/v1":
+        raise MembershipError("invalid_membership", "Placement requires a committed membership revision", 422)
+    source_digest = bundle.get("manifest_digest")
+    if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
+        raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
+    home = HOME_PREFIX + directory + "/"
+    definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
+    scope = set(package_ids) if package_ids is not None else None
+    if scope is not None and not scope <= set(definitions):
+        raise MembershipError("package_not_found", "These packages are not in this membership revision", 404,
+                              packages=sorted(scope - set(definitions)))
+    associations = [item for item in bundle["included_associations"]
+                    if scope is None or item.get("package_id") in scope]
+    members = placement_members(home, associations, definitions, resolved_sources)
     result = {"contract": CONTRACT, "container_id": bundle["container_id"],
         "membership_revision": bundle["membership_revision"], "membership_revision_id": bundle["membership_revision_id"],
         "membership_digest": bundle["membership_digest"], "manifest_digest": source_digest,

@@ -2,106 +2,128 @@
 
 [Stele TASK-308](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-308) · [Accepted scope](../decisions/2026-12-09-minimal-linode-restoration.md)
 
-## Outcome and current authority
+## Current outcome
 
-The compact Linode host and recoverable services are prepared and verified. The full Workbench restoration is blocked by the current databases on the suspended OVH files server. Public Logto cutover was rejected by automatic approval review because the reviewer requires explicit user approval for the two production DNS changes. Existing public sign-in was resumed on OVH.
+Workbench serves the current December data from the existing Linode. The preferred fully authenticated entry is **https://workbench.tilapia-skilift.ts.net**. Actual owner identity, current Cells, packages, indexes, runs and Holdings search have passed. The normal **https://workbench.int.mitechconsult.com/** address also serves the application; its existing tailnet-owner alias retains the Holdings subject-authorization403, so use the native Tailscale entry for the verified full owner identity.
 
-| Capability | Current authoritative service | Linode state |
+This checkpoint is **20:34 UTC / 3:34 p.m. Eastern**. Data restoration, all five off-host backup sets, the two-binary worker rebuild, PostgreSQL shared-memory activation and the supported kernel reboot are complete. Post-boot storage, database identities, actual Workbench data, native file reads, Think and model-catalog checks passed. Public Logto and public MCP DNS remain approval-gated.
+
+## Authority and verified services
+
+| Capability | Current authority and evidence |
+| --- | --- |
+| Workbench / Platform API / Cell Studio | Linode, source API image from `29c52ba24b27fecd9e79d4787cb2211ff45a9c64`. Six Cells,26 runs,17 packages in the SMS Cell index, the59-member package, and six Studio containers read successfully. Existing review decisions remain intact. |
+| PostgreSQL | One shared PostgreSQL18.7 process. All nine operational restores completed. The distinct large Casebible recovery completed its required PK/ACL repairs and exact data comparison. Final names are described below. |
+| SurrealDB | One exact-source4.0.1 process with15 namespaces. Current43GB cold store passed full source/target checksum comparison. Think's two existing databases are present in this same process. |
+| Temporal | Restored namespace and three existing PackageProcess/Studio workflows, all RUNNING. Existing history and queued work were retained. A previously scheduled Studio reminder completed through its existing workflow; no new workflow or review decision was launched for testing. |
+| Proffer worker | Original runtime and artifacts preserved. One activity at a time,3,584MiB step budget,4GiB container limit. Final validation required one model-gateway address correction. Both existing consumers were rebuilt from exact deployed baseline `2ba5313004413aa8fd16f63b545b1b2d523ba326`; the final image is `sha256:b2817d17f54f1ff6041f974bcb70bba7143e73ec13df85fcaf21629b797cdfa8`. The equality gate, model and key remain unchanged. |
+| Holdings / Filestash | Backend, broker, existing Filestash native MCP and original OAuth2 proxy run on Linode. Native authenticated B2 browse and a177-byte read passed through ContextForge with an exact independent hash match. Existing Exchange data matches26,324 entries and21,831 file hashes; its verified mount identity is rebound. After the kernel reboot, a native 1,383-byte Exchange read passed with an exact independent hash match. |
+| Docstore | Exact0.9.0 image,2,529 documents and31,746 chunks. API recall, protected six-tool discovery/search and actual governance flags passed. Existing private API/MCP service names moved to Linode. |
+| Unity Catalog | Exact0.7.0 image and current H2 metastore. Two catalogs read successfully; Platform's placement reader resolved the existing vault volume and original B2 locator. |
+| Think | Exact source image and original embedded private-service identity restored.25 tools, two hosted graphs and six run graphs read successfully. Saved run `dbbc8cd85e44410b9e704b2362065123` retained its four entries and two edges. |
+| Dawarich | Live through https://dawarich.tilapia-skilift.ts.net. Current1 user,55,919 points,5,436 tracks; authenticated health and point read passed. Original64,261 queued jobs retained with background geocoding paused. |
+| ContextForge | Linode is the sole current registry writer. Private ContextForge addresses work.26 gateways,17 servers,202 tools and217 associations retained. Real time, Coolify, Holdings, Docstore and agent-worker operations passed. Public DNS still points to paused OVH. |
+| LiteLLM | Authoritative on Linode at https://litellm.tilapia-skilift.ts.net.80 database model entries,six virtual keys and802 exposed aliases retained. Existing credentials passed non-generating model-list checks. |
+| Logto | OVH remains live and authoritative. A fresh Logto-only rehearsal passed on Linode, then the target was stopped after public DNS approval was rejected. |
+| Devbox / native agents | Persistent headless devbox with original CLI credentials/session state,36-row worker registry, private OpenCode bridge and original NIM relay. Isolation, SQLite integrity and non-generating model checks passed. Historical work is backed up compactly. |
+| MemSearch / Milvus | Deferred under the owner's explicit instruction; original data remains preserved. |
+
+## Host and storage
+
+Existing instance `113053697`, `linode-propria`, Newark:4 vCPUs,8GB RAM,160GB root. Public `45.79.189.78`; Tailscale `100.124.0.81`; node `nq8HmnQAmF11CNTRL`. No new instance, disk or resize was purchased.
+
+The existing100GB volume `19681527`, label `store`, is ext4 at `/data`, UUID `3a28121c-8c50-4ddc-9b4e-ba3ca7ffb2f1`. Docker requires that mount. Current Surreal and Proffer working artifacts use existing root capacity under `/srv/propria/volumes`.
+
+| Provider | Application-facing mount | Host alias |
 | --- | --- | --- |
-| Logto | OVH application and PostgreSQL 14. Public DNS still resolves through Cloudflare to the OVH origin. | Final 14:46:27 UTC snapshot restored on shared PostgreSQL 18.7; issuer, signing key, RLS, DCR and HTTPS verified. Linode Logto is stopped while public cutover approval is pending. |
-| LiteLLM | Linode PostgreSQL 18.7 and LiteLLM 1.111.1. | Live through the existing private Tailscale service. The original OVH LiteLLM application is stopped and its service advertisement drained. |
-| Existing Platform API client | Still running on OVH, with its existing image, environment and old private LiteLLM URL. | A temporary native TLS forwarding service on OVH preserves that URL and forwards to the authoritative Linode LiteLLM service. Platform API itself is staged but not started on Linode. |
-| Shared PostgreSQL | Linode for the restored LiteLLM database and staged Logto copy. | Healthy, private Docker alias `probata-db:5432`, no public database port. |
-| Devbox | New persistent headless environment on Linode. | Clean private Git checkout; parser test, tools and workspace persistence verified. Older devbox home, credentials and agent sessions remain on the inaccessible source. |
-| MCP runtime and Coolify MCP | Private Linode runtimes. | Real time and Coolify inventory calls passed after a host reboot. Public ContextForge routes have not been switched. |
-| Workbench / Cell Studio / Dawarich / current ContextForge | Their current operational and SurrealDB state remains on suspended `ovh-files`. | Blocked on that data. No empty replacement registry or older database was promoted as current. |
-| Think and other database-backed tools | Current hosted data remains on `ovh-files`. | Exact Think image and local state are preserved; local verification found six runs and one legacy graph. No live hosted Think route on Linode. |
-| MemSearch / Milvus | Deferred by owner instruction. | Excluded from restoration; original data is preserved. |
+| B2 salem-data | /srv/openlist/b2/salem-data | /mnt/b2 |
+| Google Drive | /srv/openlist/gdrive | /mnt/gdrive |
+| Chicago object bucket main | /srv/openlist/linode/main | /mnt/object |
 
-**Do not replay the original paired Logto/LiteLLM restore.** LiteLLM has accepted new writes on Linode. A later Logto cutover must capture and restore **Logto only**, leaving Linode LiteLLM authoritative and running. See the [current auth acceptance](../../modules/Probata/probata/deploy/linode/auth-routing-acceptance.md) and [guarded cutover procedure](../../modules/Probata/probata/deploy/linode/auth-routing-cutover.md).
+All three are native systemd/rclone mounts, with shared host propagation and recursive-slave application binds. Each has a2GiB soft cache target. Existing cloud object keys and versions remain unchanged.
 
-## Selected resources and access
+B2 passed a1,875-byte Cell-manifest comparison. Drive listed61 root entries. Native Filestash additionally read the existing B2 SHA256SUMS file:177 bytes, SHA-256 `5ba49bd15d8e2ab42818b2ddf142f93c33d954b96ccab4382d153b8e9e438d0a`.
 
-The owner created Linode instance `113053697`, label `ubuntu-us-east`, in Newark (`us-east`). The OS hostname is `linode-propria`. It has 4 vCPUs, 8 GB RAM and 160 GB root storage. No additional instance or resize was purchased.
+The Exchange source has2,744 hardlink aliases that were expanded in the existing target copy. Full inventory/hash comparison found zero missing, extra, type, content or ownership/mode differences. The apparent673.7MB versus758.8MB size difference is explained by those expanded links. No overwrite was performed. Its root remains owned by root with mode01777; only the verified mount-identity fingerprint changed, and source `cap_drop: ALL` was restored.
 
-| Resource | Address or identity |
-| --- | --- |
-| SSH | `root@45.79.189.78`; existing fleet key `C:\Users\matts\.ssh\ovh` |
-| Tailscale host | `100.124.0.81` |
-| Coolify server | `snqgfjkhypwrseewksjhlava`, managed by existing IONOS control plane |
-| PostgreSQL service | `1rwrhnojdeu8fze8b724zeze` |
-| Logto / LiteLLM service | `bpjfimuqjkqmjdutksizfwfu` |
-| Private model gateway | `https://litellm.tilapia-skilift.ts.net` (`svc:litellm`) |
-| Private Go MCP runtime | `http://mcp-runtime-linode.tilapia-skilift.ts.net/<name>/mcp`, node `100.79.119.67` |
-| Coolify MCP | Host `http://127.0.0.1:8765/mcp`; Docker network `coolify-mcp:8765` |
-| Devbox workspace | `/home/kasm-user/work/Propria` inside `propria-devbox-devbox-1` |
+Ubuntu's supported `linux-generic-hwe-24.04` kernel is running as **7.0.0-44-generic** after the controlled reboot. Boot ID is `64342255-e50d-4221-8225-3d694b39c316`. Actual Landlock ABI8 and errata15 meet the existing local-folder admission; its check remains enabled. Linode's existing profile already used GRUB2, and the old 6.8 kernel remains as fallback. [Host reboot and capacity evidence](../receipts/2026-12-09-linode-host-postboot.md).
 
-After connecting by SSH, open the development shell with:
+## Restart acceptance
 
-```sh
-docker exec -it --user 1000:1000 \
-  --workdir /home/kasm-user/work/Propria \
-  propria-devbox-devbox-1 bash
-```
+[Storage](../receipts/2026-12-09-linode-storage-reboot.md), [native auth/worker reads](../receipts/2026-12-09-linode-postboot-auth-workers.md), [core data](../receipts/2026-12-09-linode-core-restoration.md) and [Think](../receipts/2026-12-09-linode-think.md) contain the detailed receipts.
 
-The devbox is capped at 2 CPUs and 3 GiB RAM. The new checkout was verified clean on `main` tracking `origin/main` at `d96558fde2f168613399743ec38ca52199b7c400`. It does not contain the canonical workstation's uncommitted changes. The GitHub credential used to fetch was transient and is not stored in the devbox. Agent CLI binaries are installed; the inaccessible old agent sign-in sessions were not recovered.
+Docker became active at 20:24:46 UTC. The first Drive read exceeded its bounded deadline, then recovered without any remount or credential change. All three mounts and actual application propagation passed. The worker made three automatic dependency-readiness retries before becoming stable; those counters are preserved and no OOM occurred.
 
-## Storage
+The proxy's original low static address collided with SurrealDB's dynamically allocated address at boot. The proxy now uses `172.19.255.254`; the API trusts only `172.19.255.254/32` for that peer. Existing native Tailscale trust values remain unchanged. This corrected the startup failure without interrupting SurrealDB.
 
-| Mount or storage | Verified configuration |
-| --- | --- |
-| `/data` | 100 GB volume `19681527`, label `store`, ext4 UUID `3a28121c-8c50-4ddc-9b4e-ba3ca7ffb2f1`. Persistent provider path `/dev/disk/by-id/scsi-0Linode_Volume_store`. |
-| `/mnt/gdrive` | Existing `matt.salem85@gmail.com` My Drive root `0AIo7sH_1WKoOUk9PVA`. |
-| `/mnt/object` | Bucket `main`, Chicago endpoint `https://us-ord-10.linodeobjects.com`. |
-| B2 Cell objects | Existing `salem-data` bucket and locators retained. Authenticated list, HEAD and full 1,875-byte read passed for the existing SMS Cell manifest. |
+At 20:30:10 UTC, the host had 33.1 GB available on root, 39.5 GB available on the data volume and about 3.18 GiB available memory. There were 21 running containers; the prepared target Logto was intentionally stopped. All running containers with Docker healthchecks were healthy. Existing runtime checks covered the services without those healthchecks.
 
-Application data belongs under `/data/probata` and `/data/consignatio`. Both cloud mounts are native systemd services with small VFS write caches on `/data`. The 2 GiB cache setting per mount is a soft target.
+## Database identity and completed data recovery
 
-A real host reboot verified that all three mounts return and Docker starts after `data.mount`. Both MCP services completed actual calls after reboot, and the development checkout remained clean. See the [host receipt](../../modules/Probata/probata/deploy/linode/host/verification.json).
+Two different source clusters originally used the same database name. They remain separate:
 
-Google Drive intermittently returns `403 rateLimitExceeded` through the shared OAuth client. The first post-reboot FUSE probe blocked for about 148 seconds, then exited; direct provider listing and mounted browsing subsequently succeeded. The saved dedicated-client candidate is invalid (`401 deleted_client`). No replacement OAuth client or cloud project was created. Avoid repeated filesystem probes while Google is throttling. The object-storage mount passed independently.
+| Source dataset | Original name | Final Linode name | Preserved database OID |
+| --- | --- | --- | --- |
+| Small operational dataset | casebible | casebible_operational |112542 |
+| Large current Casebible cluster | casebible | casebible |132930 |
 
-The sealed authentication snapshot was copied directly to private object storage at:
+The large database must retain `casebible` because the deployed worker's existing security admission checks that identity. An active-consumer audit found no consumers of the small operational database. The target-only rename completed19:53:13UTC with both OIDs, owners and ACLs unchanged. No dataset was merged, copied over the other, or reset. Actual large-database DSNs and FDW settings were retargeted; original credential reads and FDW views passed.
 
-`main/backups/propria/linode-20261209/auth-routing-final-20261209T144600Z/`
+The nine operational datasets are `contextforge`, `dawarich`, `platform`, `casebible_operational`, `archive`, `temporal`, `temporal_visibility`, `traceiq` and `holdings_ducklake`. The immutable current-core backup captures the small operational database under its original source name `casebible`; use the mapping above when restoring it alongside the separate large dump.
 
-All 21 objects (3,203,615 bytes) were read back and verified by SHA-256. Anonymous access to the manifest and dumps was denied. This is a point-in-time recovery copy, with source cutoff `2026-12-09T14:46:27Z`; no scheduled backup or retention deletion was added. [Backup receipt](../receipts/2026-12-09-linode-auth-backup.md)
+All130 large Casebible tables match the frozen source:62,897,073 rows, including48,694,021 bucket rows and447,730 vector rows. Both required primary keys and exact ACL/default-ACL repairs completed successfully. All181 relation metadata/effective-ACL comparisons passed. The original failed restore attempt and subsequent repair receipts are preserved.
 
-## Verified service behavior
+The unused retired HNSW index remains explicitly deferred. Its exact DDL, all vector rows, immutable dump and original source survive. The source index was3,667,812,352 bytes with zero recorded scans, and the deployed API/worker audit found no reader. This is a derived-index deferral, not full source-index parity.
 
-Logto retained the issuer `https://login.mitechconsult.com/oidc` and the exact public signing key. Tenant roles retained row-level security: each saw its own user and zero cross-tenant rows. DCR rejected malformed input and accepted a valid test client; the test client was removed. Both original TLS certificates and the three additional OAuth discovery paths were preserved.
+The PostgreSQL service recreation completed at **20:17:31 UTC**. Its live shared-memory allocation is **512 MiB** and `max_parallel_maintenance_workers=0`. The exact image, data bind, system identifier, all database identities/owners/ACLs, role attributes/password hashes and all 498 large-database relation identities/files were preserved. Original credential reads and FDW reads passed again after reboot.
 
-LiteLLM retained 80 database-managed model entries and six virtual keys; the authenticated model list exposes 802 configured aliases. The untouched OVH Platform API successfully used its existing credential and old URL through the temporary bridge. A free Nemotron inference returned a nonempty final answer with `finish_reason=stop`, zero gateway cost and no retries or fallbacks. An earlier 32-token test exhausted its allowance on reasoning; the corrected 256-token test established final-answer behavior.
+## Verified recovery copies
 
-The temporary OVH bridge uses the existing `socat` binary, binds only the existing private `100.72.169.40:4110` address, and verifies TLS and SNI for the stable private model gateway. It adds no container. It is needed until the old caller is migrated. Its [unit](../../modules/Probata/probata/deploy/linode/propria-litellm-ovh-bridge.service) and rollback ordering are recorded with the auth deployment.
+All five sets received full authenticated GET readback with byte count and SHA-256 verification. Anonymous reads were denied, manifests verified, and zero unfinished multipart uploads remained under each exact prefix. Total verified payload is **67,625,541,164 bytes**, approximately67.6GB, excluding manifests.
 
-There is one Traefik on Linode. Its unused error-pages sidecar was removed through Coolify's supported setting. Coolify's required health reporter remains; metrics, traffic analytics and debug reporting are disabled. No chat UI, extra monitoring stack, separate ContextForge UI/Redis, Temporal UI or devbox desktop was installed.
+| Set | Payload bytes | Receipt |
+| --- | ---: | --- |
+| Current core / cold Surreal / nine operational dumps |32,873,508,051| [Current core](../receipts/2026-12-09-linode-current-core-backup.md) |
+| Devbox historical work and session state |24,385,912,603| [Devbox](../receipts/2026-12-09-linode-devbox-restoration.md) |
+| Immutable large Casebible dump and globals |9,877,026,996| [Large capture](../receipts/2026-12-09-linode-casebible-capture-backup.md) |
+| Filestash, Think, Exchange and private recovery evidence |489,076,598| [Supplemental apps](../receipts/2026-12-09-linode-supplemental-apps-backup.md) |
+| Final Casebible completion evidence |16,916| [Completion evidence](../receipts/2026-12-09-linode-casebible-completion-backup.md) |
 
-## Current data recovery blocker
+All are in the existing private `main` bucket at `us-ord-10.linodeobjects.com`, under `backups/propria/linode-20261209/`. Earlier auth snapshots are separately preserved. No bulk archive was routed through Windows or staged on the100GB data volume.
 
-OVH suspended `ovh-files` for an unpaid invoice on December 9. Its current PostgreSQL, SurrealDB, Temporal and SSH endpoints remain inaccessible. The original application data is on the additional 500 GB disk; a provider root-disk backup cannot be assumed to cover it.
+## Existing capability limitations
 
-The November 20 broad SurrealDB export and November 24 partial export predate the December state. They remain recovery material and were not substituted for current Workbench metadata, identities, memberships, workflow state or the ContextForge registry. The separate Casebible PostgreSQL cluster also requires recovery; both source clusters contain a database called `casebible`, so they must not be merged by name.
+Dawarich's geocoder raises `OverQueryLimitError`; background processing remains disabled with its original64,261 jobs intact. The old Keycloak issuer does not resolve, and no matching Logto app/provider identity was found. Existing API credentials and application data work; fresh interactive SSO is not claimed fixed.
 
-The exact running Platform API image from commit `29c52ba24b27fecd9e79d4787cb2211ff45a9c64` is staged on Linode as `platform-api:ovh-20261209-29c52ba`. Effective configuration and 13 individual read-only configuration files are preserved privately at `/data/probata/migration-20261209/platform-api/`. No blocked OpenList tree was traversed or copied. [MCP, devbox and Platform preservation receipt](../receipts/2026-12-09-linode-mcp-devbox.md)
+The Desktop SMB mount was already absent/failed on OVH-files. Its original configuration and credentials are preserved. It remains unavailable in this minimum restoration; no local-directory substitute or broadened share permission was introduced.
 
-Once access returns, take current database and volume snapshots before changing the source, reconcile source counts/roles/identities, restore current operational PostgreSQL and SurrealDB state, and then exercise Workbench, Dawarich, ContextForge and processing against that state. Preserve the existing B2 object locators. Size the recovered data against the remaining local capacity before copying the full Casebible cluster.
+The four historical CLI ContextForge entries were already disabled on source and their referenced token variable absent. They remain disabled, with no replacement identity minted.
 
-## Remaining approval and cost decisions
+Older starter8091, Brain8096, Case MCP9077, and the three old Surreal/docs MCP listeners8190–8192 were unavailable on source. Seven OpenList registrations are stale under the newer native Holdings decision. These older feature gaps are documented, not silently remapped to incompatible APIs. Optional probe/Temporal UI surfaces remain excluded.
 
-The public DNS records are still proxied A records pointing to `40.160.5.19`:
+## Public cutover approval gates
 
-- `login.mitechconsult.com`: record `eeb32c15867b6c622b673e6f1db49e2c`
-- `logto.mitechconsult.com`: record `9004203afb80128d2757c1c4eb101407`
+Automatic approval review rejected both production DNS cutovers and requires explicit user-authored approval naming the records. Unaffected restoration continued while the exact questions remained unanswered.
 
-The prepared destination is `45.79.189.78`. Automatic approval review explicitly rejected that production change pending user-authored approval. No alternate tool or origin-forwarding workaround was used. Source Logto was resumed, so approval must be followed by a fresh **Logto-only** snapshot. Preserve Cloudflare proxying, the issuer, key material and metadata routes. The original DNS records are captured privately on Linode under `/data/probata/migration/linode-20261209/ingress/`.
+| Records | Current origin | Prepared destination | Authority |
+| --- | --- | --- | --- |
+| login.mitechconsult.com, logto.mitechconsult.com |40.160.5.19|45.79.189.78| OVH Logto live; Linode Logto stopped |
+| mcp.mitechconsult.com, *.mcp.mitechconsult.com |40.160.5.19|45.79.189.78| Linode ContextForge current privately; source gateway stopped |
 
-The unused Hetzner server `179740440` at `5.222.78.62` and its 250 GB volume `107813685` remain allocated. Read-only provider and SSH checks found zero containers, including stopped ones, and an empty volume except for empty `lost+found`. A request for explicit authorization to permanently delete that unused setup is pending. No source OVH server or volume is a retirement candidate yet.
+Do not bypass those rejections with another DNS tool, origin forwarding, or host overrides. Do not resume stale source ContextForge while the target accepts writes.
 
-Published Linode rates for this selected configuration are $48/month compute plus $10/month for the 100 GB volume. Object Storage has a $5/month base covering 250 GB stored, then $0.02/GB-month. The separate 1 TB allowance is outbound transfer. The selected Linode configuration therefore starts around $63/month before tax and overages, or about $78/month with 1,000 GB actually stored. These figures exclude the retained old providers. Sources: [CPU pricing](https://www.akamai.com/cloud/pricing/cpu), [volume pricing](https://www.akamai.com/cloud/pricing/block-storage), [object pricing](https://www.akamai.com/cloud/pricing/object-storage).
+If Logto approval arrives, take a **fresh Logto-only** capture, then perform its guarded cutover. **Never replay the paired Logto/LiteLLM restore:** LiteLLM has accepted new writes on Linode. Preserve issuer, signing key, tenant policies and public metadata routes. Public MCP can move after its exact approval and final target readback.
 
-The owner's later larger-machine request remains deferred. No upgrade or new instance was purchased.
+See [auth acceptance](../../modules/Probata/probata/deploy/linode/auth-routing-acceptance.md) and [cutover procedure](../../modules/Probata/probata/deploy/linode/auth-routing-cutover.md).
 
-## Continuation discipline
+## Retention and continuation
 
-Keep the canonical checkout at `E:\AI_Workspace\Projects\Propria` and its unrelated dirty changes intact. The restoration's committed files are explicit-path changes on existing `main`; builds, database work and data transfers ran on the servers. Credentials are outside Git. Read current auth authority and TASK-308 before resuming. The task remains incomplete until the current-data applications are recovered and verified.
+Original OVH volumes, snapshots and cloud objects remain preserved. Migrated source writers and private-service advertisements are stopped/drained. Source auto-deployment settings for the migrated applications were disabled where applicable. Logto intentionally remains on OVH pending its gate.
+
+Unused Hetzner server `179740440` and250GB volume `107813685` remain allocated pending the earlier deletion-approval request. Earlier checks found zero containers and an empty volume. No provider billing resource was silently deleted.
+
+The deployment omits chat UI, extra monitoring, separate ContextForge UI/Redis, Temporal UI and a devbox desktop. Coolify's required health reporter has metrics/traffic analytics disabled.
+
+Canonical repository: `E:\AI_Workspace\Projects\Propria`, private GitHub `Cursedpotential/propria`. Preserve unrelated dirty work. Root publishes explicit-path restoration commits; all builds, data work and tests run on servers. Secrets remain outside Git.
+
+Authorized private restoration and post-boot acceptance are complete. The exact public DNS cutovers remain the outstanding approval boundaries; TASK-308 stays in progress for them. Apply only the cutovers explicitly approved by the owner, following the fresh Logto-only procedure where required.

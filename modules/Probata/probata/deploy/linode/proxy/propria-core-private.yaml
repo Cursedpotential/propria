@@ -1,0 +1,30 @@
+http:
+  routers:
+    workbench-public-fixed:
+      rule: Host(`workbench.int.mitechconsult.com`)
+      entryPoints:
+      - https
+      service: workbench-svc
+      middlewares:
+      - tailnet-only@file
+      priority: 50
+      tls:
+        certResolver: letsencrypt-dns
+    contextforge-public:
+      rule: Host(`contextforge.int.mitechconsult.com`)
+      entryPoints:
+      - https
+      service: contextforge-svc
+      middlewares:
+      - tailnet-only@file
+      tls:
+        certResolver: letsencrypt-dns
+  services:
+    workbench-svc:
+      loadBalancer:
+        servers:
+        - url: http://platform-api:8000
+    contextforge-svc:
+      loadBalancer:
+        servers:
+        - url: http://contextforge:4444

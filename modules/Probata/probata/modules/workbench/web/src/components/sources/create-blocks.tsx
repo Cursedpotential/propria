@@ -2,13 +2,12 @@
 // Package blocks from any selected file or folder, with a package type (Matt 2026-11-21 01:23-01:24): task searchpkg.
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { cellOperations, platformActivityHref, type CellCreated } from "@/lib/platform-workbench-api";
+import { cellOperations, platformActivityHref, type CellCreated, type PackageDestination } from "@/lib/platform-workbench-api";
 import { AppLink } from "@/lib/router-compat";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import {
   membershipApi,
   proposalApi,
-  type PreparedApplySelection,
   type SelectedItem,
   type SelectionExpansion,
 } from "@/lib/studio-membership-client";
@@ -17,7 +16,7 @@ import { nameProblem, proposalErrorText, readErrorText } from "@/lib/studio-prop
 import { PackageTypeField } from "@/app/proposals/proposal-blocks";
 import { CandidateList, candidateName } from "@/components/studio/candidate-list";
 import { DetectFolder, RescanCandidates } from "./detect";
-import { useApplyPlacement } from "./apply-placement";
+import { useApplyPlacement, type ReviewedPlacement } from "./apply-placement";
 import { CopyValue } from "@/components/intake/intake-status";
 
 /** A package block Matt is building from rows he selected: the items, his package and folder name, his package type. */
@@ -88,7 +87,7 @@ export function CreateBlocks({
     target: string;
     signature: string;
     revision: string;
-    selections: PreparedApplySelection[];
+    selections: ReviewedPlacement[];
   } | null>(null);
   const placement = useApplyPlacement((cellId) => {
     void client.invalidateQueries({ queryKey: studioKeys.listing() });
@@ -173,7 +172,23 @@ export function CreateBlocks({
           })
         ),
       ]);
-      setReview({ target, signature, revision: head.index_revision, selections: [...manual, ...detected] });
+      const selections = [...manual, ...detected].map((selection) => ({ ...selection, requestKey: crypto.randomUUID() }));
+      const destinations = await cellOperations.previewPlacement(target, {
+        expected_membership_revision: head.index_revision,
+        packages: selections.map(({ name, package_format, requestKey, members }) => ({
+          name,
+          package_format: package_format || undefined,
+          request_key: requestKey,
+          members: members.map(({ occurrence_id, shown_version_id }) => ({ occurrence_id, shown_version_id })),
+        })),
+      });
+      if (destinations.packages.length !== selections.length) throw new Error("Destination paths are incomplete.");
+      setReview({
+        target,
+        signature,
+        revision: head.index_revision,
+        selections: selections.map((selection, index) => ({ ...selection, destination: destinations.packages[index] })),
+      });
     } catch (e) {
       setError(proposalErrorText(e));
     } finally {
@@ -282,38 +297,12 @@ export function CreateBlocks({
         <div className="src-placement-review">
           {reviewed.selections.map((selection, index) => {
             const receipt = placement.receipts[index];
-            const packageFolder = receipt?.pack_path.replace(/\.PACK\/$/, "");
             return (
-              <div key={index} className="src-placement-package">
-                <strong>Package {selection.name}</strong>
+              <div key={selection.requestKey} className="src-placement-package">
                 {receipt ? (
                   <>
                     <p role="status">Package and .PACK/ verified in the Cell.</p>
-                    <details>
-                      <summary>Exact destination paths</summary>
-                      {packageFolder && (
-                        <p className="src-receipt-path">
-                          <code>{packageFolder}</code>
-                          <CopyValue value={packageFolder} label="Package folder path" />
-                        </p>
-                      )}
-                      <ul className="src-draft__list">
-                        <li className="src-receipt-path">
-                          <code>.PACK/</code>
-                          <CopyValue value={receipt.pack_path} label=".PACK folder path" />
-                        </li>
-                        {receipt.members.map(({ b2_key: path }) => {
-                          const name =
-                            packageFolder && path.startsWith(packageFolder) ? path.slice(packageFolder.length) : path;
-                          return (
-                            <li className="src-receipt-path" key={path}>
-                              <code>{name}</code>
-                              <CopyValue value={path} label={`full path for ${name}`} />
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </details>
+                    <PlacementPaths plan={selection.destination} />
                     <button
                       type="button"
                       className="pw-button"
@@ -323,20 +312,20 @@ export function CreateBlocks({
                     </button>
                   </>
                 ) : (
-                  <details>
-                    <summary>
-                      {selection.members.length} {selection.members.length === 1 ? "source file" : "source files"} ·
-                      Saved versions
-                    </summary>
-                    <ul className="src-draft__list">
-                      {selection.members.map((member) => (
-                        <li key={member.occurrence_id}>
-                          <span>{member.path}</span>
-                          <small className="studio-muted">{member.shown_version_id}</small>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
+                  <>
+                    <PlacementPaths plan={selection.destination} />
+                    <details>
+                      <summary>{selection.members.length} saved source {selection.members.length === 1 ? "version" : "versions"}</summary>
+                      <ul className="src-draft__list">
+                        {selection.members.map((member) => (
+                          <li key={member.occurrence_id}>
+                            <span>{member.path}</span>
+                            <small className="studio-muted">{member.shown_version_id}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </>
                 )}
               </div>
             );
@@ -344,7 +333,7 @@ export function CreateBlocks({
         </div>
       )}
       <div className="src-placement-actions">
-        {placement.complete ? (
+        {placement.complete || (placement.mustReview && placement.submitted) ? (
           <button type="button" className="pw-button" onClick={dismissPlacement}>
             Start another Package
           </button>
@@ -375,6 +364,29 @@ export function CreateBlocks({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+function PlacementPaths({ plan }: { plan: Omit<PackageDestination, "placement_digest"> }) {
+  return (
+    <div aria-label="Exact destination paths">
+      <p className="src-receipt-path">
+        <code>{plan.package_path}</code>
+        <CopyValue value={plan.package_path} label="Package folder path" />
+      </p>
+      <ul className="src-draft__list">
+        {plan.members.map(({ path, relative_path }) => (
+          <li className="src-receipt-path" key={path}>
+            <code>{relative_path}</code>
+            <CopyValue value={path} label={"full path for " + relative_path} />
+          </li>
+        ))}
+        <li className="src-receipt-path">
+          <code>.PACK/</code>
+          <CopyValue value={plan.metadata_path} label=".PACK folder path" />
+        </li>
+      </ul>
     </div>
   );
 }
@@ -672,25 +684,23 @@ export function CandidatePackagePicker({
     <details className="src-candidate-picker" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Candidate Packages{picked.size ? ` (${picked.size} selected)` : ""}</summary>
       {open && (
-        <>
-          <div className="src-candidate-tools">
-            {root && <DetectFolder key={`${root}:${folder}`} root={root} folder={folder} />}
-            <RescanCandidates />
-          </div>
-          <CandidateList
-            enabled
-            compact
-            isChecked={(id) => picked.has(id)}
-            isDisabled={(row) => !!row.adopted_into && !picked.has(row.candidate_package_id)}
-            onToggleRow={(row) => {
-              const next = new Map(picked);
-              if (next.has(row.candidate_package_id)) next.delete(row.candidate_package_id);
-              else next.set(row.candidate_package_id, row);
-              onPick(next);
-            }}
-          />
-        </>
+        <div className="src-candidate-tools">
+          {root && <DetectFolder key={`${root}:${folder}`} root={root} folder={folder} />}
+          <RescanCandidates />
+        </div>
       )}
+      <CandidateList
+        enabled={open}
+        compact
+        isChecked={(id) => picked.has(id)}
+        isDisabled={(row) => !!row.adopted_into && !picked.has(row.candidate_package_id)}
+        onToggleRow={(row) => {
+          const next = new Map(picked);
+          if (next.has(row.candidate_package_id)) next.delete(row.candidate_package_id);
+          else next.set(row.candidate_package_id, row);
+          onPick(next);
+        }}
+      />
     </details>
   );
 }

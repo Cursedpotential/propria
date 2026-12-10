@@ -1,0 +1,84 @@
+{
+  "name": "propria-docstore",
+  "services": {
+    "docstore": {
+      "image": "propria-docstore:0.9.0",
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "init": true,
+      "env_file": [
+        {
+          "path": "/data/probata/secrets/docstore.env",
+          "format": "raw"
+        }
+      ],
+      "ports": [
+        "127.0.0.1:8072:8000",
+        "100.124.0.81:8072:8000",
+        "127.0.0.1:8175:8084",
+        "100.124.0.81:8175:8084"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "docstore"
+          ]
+        }
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/docstore-extras",
+          "target": "/extras",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/docstore-sources",
+          "target": "/app/docs",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/docstore-quarantine",
+          "target": "/app/to_be_deleted",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/propria/releases/docstore-0.9.0/control-state",
+          "target": "/data/control",
+          "read_only": false
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/volumes/docstore-worker",
+          "target": "/data/state",
+          "read_only": false
+        }
+      ],
+      "mem_limit": "1536m",
+      "command": [
+        "python",
+        "scripts/docstore/service.py"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import json,urllib.request,sys; value=json.load(urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)); sys.exit(0 if value.get('ok') is True else 1)"
+        ],
+        "interval": "30000000000ns",
+        "timeout": "10000000000ns",
+        "start_period": "60000000000ns",
+        "retries": 5
+      }
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true
+    }
+  }
+}

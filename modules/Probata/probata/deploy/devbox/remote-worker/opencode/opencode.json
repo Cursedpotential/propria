@@ -10,7 +10,7 @@
       "npm": "@ai-sdk/openai",
       "name": "Propria LiteLLM",
       "options": {
-        "baseURL": "http://100.72.169.40:4110/v1"
+        "baseURL": "http://litellm:4000/v1"
       },
       "models": {
         "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free": {

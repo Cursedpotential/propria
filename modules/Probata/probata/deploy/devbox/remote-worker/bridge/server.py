@@ -24,7 +24,7 @@ DB = ROOT / "tasks.sqlite3"
 DEFAULT_WORKSPACE = "/home/kasm-user/agent-sandbox"
 DOCKER = "/usr/bin/docker"
 CODEX = "/home/kasm-user/.local/bin/codex-nim"
-HOST = "100.91.190.107"
+HOST = os.environ.get("REMOTE_CODEX_HOST", "100.91.190.107")
 PORT = 8787
 executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="codex")
 lock = threading.RLock()

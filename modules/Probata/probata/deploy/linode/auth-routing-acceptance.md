@@ -2,15 +2,17 @@
 
 TASK-308 deployed shared PostgreSQL and the auth-routing service on Linode on 2026-12-09. The latest result supersedes the initial 13:48 UTC rehearsal.
 
-## Current authority after the 14:46 UTC cutover window
+## Current authority after the 17:36 UTC Logto-only cutover window
 
 | Workload | Current authoritative runtime and storage | Retained recovery side |
 | --- | --- | --- |
-| Logto | OVH Logto resumed healthy on PostgreSQL 14. Existing issuer and admin DNS still point to OVH. | Linode Logto is stopped. Its 14:46 UTC restore passed TLS, issuer, JWKS and RLS checks before source resumption. |
+| Logto | OVH Logto resumed healthy on PostgreSQL 14. Existing issuer and admin DNS still point to OVH. | Linode Logto is stopped. Its fresh 17:36 UTC restore passed TLS, issuer, JWKS and RLS checks before source resumption. |
 | LiteLLM | Linode LiteLLM is healthy and the sole writer on PostgreSQL 18. Tailscale auto-approved Linode for the original `svc:litellm` endpoint at `litellm.tilapia-skilift.ts.net:443`. | OVH's app is stopped and advertisement drained. Its PostgreSQL 16 database remains available for recovery. |
 | Existing OVH Platform API | The running container still uses `http://100.72.169.40:4110/v1`. Its existing credential obtained HTTP 200 and 802 model aliases through the active native bridge. | The bridge binds only the original OVH tailnet address and verifies TLS against the stable service hostname. Its source container and FUSE bind were untouched. |
 
 The public DNS patch was rejected by automatic approval review, which requested explicit user-authored approval for the public change. No public DNS changes were applied. Plain public curl from both Windows and Linode confirmed discovery and the RFC metadata alias at HTTP 200 and the admin route at HTTP 302 on the unchanged DNS. Python urllib received Cloudflare error 1010 for the same URLs, an edge browser-signature denial. Direct OVH origin TLS returned the expected 200 and 302 responses. The remaining [cutover procedure](auth-routing-cutover.md) is Logto-only and starts with another fresh snapshot after approval. The paired snapshot is historical. Linode LiteLLM has received requests since that snapshot and its database must remain authoritative.
+
+A second Logto-only snapshot and restore completed at **17:36:02 UTC** after the owner resumed the build. Automatic approval review again rejected the public DNS change. Target Logto was stopped and source Logto resumed healthy; public discovery and its RFC alias returned HTTP 200 and admin returned HTTP 302 at 17:38 UTC. The fresh 11-file snapshot has a verified private off-host copy. See the [Logto-only receipt](../../../../../docs/receipts/2026-12-09-linode-logto-cutover.md) for checksums, retained database and acceptance. No LiteLLM data or lifecycle changed. Another fresh Logto-only snapshot is required after explicit public approval because the source has resumed.
 
 A fresh final paired export at `/data/probata/migration/linode-20261209/auth-routing-final-20261209T144600Z` ended at **14:46:27 UTC**. The manifest SHA-256 is `6a7e179e3e6ccd21aa476966275c34350b784b092943ab977420ea3e2305e5bd`. The archives moved directly from OVH to Linode, passed verification, and have a verified private recovery copy in Chicago storage. The private rehearsal databases remain `logto_staged_20261209_144706` and `litellm_admin_staged_20261209_144706`. The final restore preserved the original role memberships through two PostgreSQL 18 grantor mappings. Logto read back 14 apps, two tenants, two users and 153 policies, and LiteLLM read back 80 DB-managed models and six virtual keys.
 

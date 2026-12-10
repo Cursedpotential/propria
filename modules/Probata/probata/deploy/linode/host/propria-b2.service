@@ -1,0 +1,17 @@
+[Unit]
+Description=Propria Backblaze B2 mount
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/data
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/rclone mount b2:salem-data /srv/openlist/b2/salem-data --config /etc/rclone/b2.conf --allow-other --umask 022 --cache-dir /data/.rclone-cache/b2 --vfs-cache-mode writes --vfs-cache-max-size 2G --vfs-cache-max-age 1h --vfs-cache-poll-interval 30s --dir-cache-time 5m --poll-interval 0
+ExecStop=/usr/bin/fusermount3 -u /srv/openlist/b2/salem-data
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=45s
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=multi-user.target

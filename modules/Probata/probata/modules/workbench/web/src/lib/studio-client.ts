@@ -100,7 +100,17 @@ export interface StudioDetectionRun {
   result?: unknown;
   [key: string]: unknown;
 }
-/** One page of candidate packages, ordered by ID; `next_cursor` is null on the last page. */
+export type StudioCandidateSort = "name_asc" | "name_desc" | "files_asc" | "files_desc";
+
+export interface StudioCandidateFilters {
+  provider?: string;
+  name?: string;
+  adoption?: "all" | "available" | "adopted";
+  sort?: StudioCandidateSort;
+  group?: "none" | "type";
+}
+
+/** One page of candidate packages; `next_cursor` is null on the last page. */
 export interface StudioCandidatePage {
   candidate_packages: StudioCandidateSummary[];
   next_cursor: string | null;
@@ -327,13 +337,17 @@ export const studioApi = {
   /** One page of candidate packages (`GET /candidates/candidate_packages`), optionally of one candidate cell. Sources reads
    * candidates only this way, a page at a time and only when they are shown; the whole-table `GET /packages` read was 81 MB live. */
   candidatePackages: (
-    options: { after?: string; limit?: number; candidateContainerId?: string; provider?: string } = {},
+    options: StudioCandidateFilters & { after?: string; limit?: number; candidateContainerId?: string } = {},
     signal?: AbortSignal
   ) => {
     const query = new URLSearchParams({ limit: String(options.limit ?? 50) });
     if (options.after) query.set("after", options.after);
     if (options.candidateContainerId) query.set("candidate_container_id", options.candidateContainerId);
     if (options.provider) query.set("provider", options.provider);
+    if (options.name) query.set("name", options.name);
+    if (options.adoption && options.adoption !== "all") query.set("adoption", options.adoption);
+    if (options.sort) query.set("sort", options.sort);
+    if (options.group && options.group !== "none") query.set("group", options.group);
     return studioRequest<StudioCandidatePage>(`/candidates/candidate_packages?${query}`, { signal });
   },
   /** Start SMS Backup & Restore detection on one folder as a workflow (`POST /sms/sets/propose`). Writes candidate rows only;

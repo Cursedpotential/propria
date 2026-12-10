@@ -5,14 +5,14 @@
  */
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import { workspaceLink } from "@/app/unit-workspace/workspace-chrome";
 import { containerLabel, useStudioContainerView } from "@/app/unit-workspace/container-data";
 import { MetadataDecision } from "@/components/review/metadata-decision";
 import { CandidateDecision } from "@/components/review/candidate-decision";
 import { ChunkCheck } from "@/components/review/chunk-check";
 import { useContainerPaths } from "@/components/review/use-container-paths";
-import { readableTime } from "@/components/review/review-time";
+import { memberActivity, readableTime } from "@/components/review/review-time";
 import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
 import {
   newRequestKey,
@@ -65,6 +65,7 @@ export function PackageNextStep({
   });
   const [rowWorkflow, setRowWorkflow] = useState("");
   const [showSmsPreview, setShowSmsPreview] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const proposal =
     (inline ? undefined : proposals.data?.find((p) => p.proposal_id === params.get("proposal"))) ??
     proposals.data?.filter((p) => mentions(p, packageId)).sort((a, b) => b.proposed_at.localeCompare(a.proposed_at))[0];
@@ -75,7 +76,7 @@ export function PackageNextStep({
   const placement = useQuery({
     queryKey: ["studio", "package-placement", packageId],
     queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
-    enabled: !inline && !!packageId,
+    enabled: workspaceOpen && !!packageId,
     retry: false,
   });
   const workspace = useMutation({ mutationFn: preparePlacedWorkspace });
@@ -117,7 +118,7 @@ export function PackageNextStep({
   const current = runs
     .slice()
     .sort((a, b) => (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0))[0];
-  const chosen = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
+  const chosen = (!inline && params.get("workflow")) || rowWorkflow || current?.workflow_id || "";
   const latest = useQuery({
     queryKey: ["intake-package-latest-run", packageId],
     queryFn: ({ signal }) => readLatestPackageRun(packageId, signal),
@@ -126,7 +127,11 @@ export function PackageNextStep({
   });
   const workflowId = chosen || latest.data?.workflow_id || "";
   const pendingRun = runs.find((run) => run.workflow_id === workflowId)?.pending;
-  const pause = pendingRun?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
+  const waiting = pendingRun?.reviews ?? [];
+  const metadataWaiting = waiting.filter((review) => review.pause === "P1").length;
+  const pause = waiting
+    .filter((review) => ["P1", "P2", "P3"].includes(review.pause))
+    .sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
   const run = useQuery({
     queryKey: ["intake-package-process", packageId, workflowId],
     queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
@@ -149,7 +154,7 @@ export function PackageNextStep({
   const nativeChat = useQuery({
     queryKey: ["ai-chat-package-reader", packageId, revision],
     queryFn: ({ signal }) => aiChatReader.conversations(packageId, "0", 1, signal),
-    enabled: !inline && !chatFormat && !!placed?.files.some((file) => file.placed && /\.zip$/i.test(file.path)),
+    enabled: !inline && !chatFormat && !!pkg?.payload?.members?.some((file) => /\.zip$/i.test(file.path)),
     retry: false,
   });
   const summaries = usePackageSmsSummaries(packageId);
@@ -237,6 +242,7 @@ export function PackageNextStep({
             void proposals.refetch();
             void view.refetch();
             void pending.refetch();
+            if (!chosen) void latest.refetch();
           }}
         >
           Try again
@@ -329,9 +335,7 @@ export function PackageNextStep({
   } else if (pause?.pause === "P3" && pause.batch_key) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">
-          What the Brain learned. Waiting for you since {readableTime(pause.waiting_since)}.
-        </p>
+        <p className="pk-sentence">Review candidates.</p>
         <CandidateDecision
           batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }}
           container={containerId}
@@ -340,8 +344,13 @@ export function PackageNextStep({
     );
   } else if (pause?.pause === "P1") {
     body = (
-      <div className="pk-next">
-        <p className="pk-sentence">Waiting for metadata confirmation since {readableTime(pause.waiting_since)}.</p>
+      <div className="pk-next pk-review-step">
+        <div className="pk-review-heading">
+          <p className="pk-sentence" title={readableTime(pause.waiting_since)}>
+            Confirm backup details
+          </p>
+          {metadataWaiting > 1 && <span>{metadataWaiting} files waiting</span>}
+        </div>
         {detectAgain && (
           <details>
             <summary>Refresh a stale proposal</summary>
@@ -354,6 +363,7 @@ export function PackageNextStep({
             expanded
             onlyFile={{ packageId, workflowId, fileKey: pause.file_key }}
             proposalRefreshing={redetect.isPending}
+            onReleased={setRowWorkflow}
           />
         )}
       </div>
@@ -365,20 +375,38 @@ export function PackageNextStep({
         {detectAgain}
       </div>
     );
-  } else if (run.data && runIsOpen(run.data.state)) {
+  } else if (workflowId && !run.data && run.isPending) {
     body = (
-      <div className="pk-next">
-        <p className="pk-sentence">
-          {current?.started_at
-            ? `Reading and splitting it, since ${readableTime(current.started_at)}.`
-            : "Reading and splitting it now."}
-        </p>
+      <p className="pk-next pk-live-status" role="status">
+        Checking workflow status…
+      </p>
+    );
+  } else if (run.data && runIsOpen(run.data.state)) {
+    const counts = new Map<string, number>();
+    for (const member of run.data.members) {
+      const activity = memberActivity(member, true);
+      if (!activity.action || waiting.some((review) => review.file_key === member.file_key)) {
+        counts.set(activity.label, (counts.get(activity.label) ?? 0) + 1);
+      }
+    }
+    const queued = run.data.pollers === 0;
+    body = (
+      <div className="pk-next pk-live-status" role="status">
+        {queued
+          ? "Queued · waiting for a worker"
+          : counts.size
+            ? [...counts]
+                .map(([label, count]) => label + " · " + count + (count === 1 ? " file" : " files"))
+                .join(" / ")
+            : "Waiting for a workflow update…"}
       </div>
     );
   } else if (run.data) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">Done.</p>
+        <p className="pk-sentence">
+          {run.data.state === "completed_with_issues" ? "Completed with issues" : "Processing complete"}
+        </p>
         <div>
           <AppLink className="pw-button" href={workspaceLink("context", containerId)}>
             Open in Context
@@ -417,7 +445,7 @@ export function PackageNextStep({
     );
   }
   return (
-    <div className="pk-flow">
+    <div className="pk-flow" data-package-step={inline ? "row" : "page"}>
       {!inline && (
         <header className="pk-head">
           <h1>{title}</h1>
@@ -432,28 +460,42 @@ export function PackageNextStep({
           Open Chats
         </AppLink>
       )}
-      {!inline && completePlacement && (
-        <div className="pk-next">
-          {workspaceMatchesPlacement && workspace.isSuccess ? (
-            <p role="status" className="pk-sentence">
-              Workspace prepared for this package revision.
-            </p>
-          ) : (
-            <button
-              type="button"
-              className="pw-button"
-              disabled={workspace.isPending}
-              onClick={() => workspace.mutate({ packageId, revision, planId })}
-            >
-              {workspace.isPending ? "Preparing workspace…" : "Prepare workspace"}
-            </button>
+      {!inline && !pause && pkg && (
+        <details className="pk-workspace-tools" onToggle={(event) => setWorkspaceOpen(event.currentTarget.open)}>
+          <summary className="pk-review-details">Workspace tools</summary>
+          {workspaceOpen && (
+            <div className="pk-workspace-actions">
+              {placement.isPending ? (
+                <p className="pk-live-status" role="status">
+                  <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                  Checking the placed files…
+                </p>
+              ) : placement.isError ? (
+                <p className="pk-bad" role="alert">
+                  {placement.error.message}
+                </p>
+              ) : !completePlacement ? (
+                <p role="status">Workspace preparation needs a verified placement.</p>
+              ) : workspaceMatchesPlacement && workspace.isSuccess ? (
+                <p role="status">Workspace ready</p>
+              ) : (
+                <button
+                  type="button"
+                  className="pw-button"
+                  disabled={workspace.isPending}
+                  onClick={() => workspace.mutate({ packageId, revision, planId })}
+                >
+                  {workspace.isPending ? "Preparing workspace…" : "Prepare workspace"}
+                </button>
+              )}
+              {workspaceMatchesPlacement && workspace.isError && (
+                <p role="alert" className="pk-bad">
+                  {workspace.error.message}
+                </p>
+              )}
+            </div>
           )}
-          {workspaceMatchesPlacement && workspace.isError && (
-            <p className="pk-bad" role="alert">
-              {workspace.error.message}
-            </p>
-          )}
-        </div>
+        </details>
       )}
     </div>
   );
