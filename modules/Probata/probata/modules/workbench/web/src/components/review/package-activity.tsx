@@ -2,48 +2,12 @@
 import { packageHref } from "@/app/package/package-links";
 import { PackageProcessMembers } from "@/components/intake/package-process-panel";
 import { ReviewStatusChip } from "@/platform-ui/review-controls";
-import { noWorkerWarning, runIsOpen, type PackageProcessMember, type PackageProcessStatus } from "@/lib/intake-client";
+import { noWorkerWarning, runIsOpen, type PackageProcessStatus } from "@/lib/intake-client";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { heldBatchProcessingHref } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
 import { usePackageReviews } from "./use-package-reviews";
-import { fileName, formatReviewWait, plainStage } from "./review-time";
-
-const stageLabels: Record<string, string> = {
-  parsing: "Reading the file",
-  verifying: "Verifying the file",
-  verified: "File verified",
-  proposing_metadata: "Preparing metadata",
-  awaiting_metadata: "Review metadata",
-  chunking: "Preparing sections",
-  awaiting_chunks: "Review sections",
-  brain_documents: "Preparing documents",
-  extracting_held: "Finding candidates",
-  awaiting_candidates: "Review candidates",
-  awaiting_commit: "Review before saving",
-  awaiting_analysis_publish: "Review before publishing",
-  committing: "Saving reviewed results",
-  publishing: "Publishing results",
-  held_brain_stages_off: "Processing paused",
-  ended_at_parse: "Reading complete",
-  committed: "Saved",
-  failed: "Processing failed",
-  cancelled: "Processing cancelled",
-  rejected: "Review declined",
-};
-
-function memberActivity(member: PackageProcessMember, open: boolean) {
-  if (member.error || member.stage_error) return { label: "Processing failed", action: false };
-  const stage = member.stage || member.step;
-  const action = open && (!!member.pause || stage.startsWith("awaiting_"));
-  const label =
-    action &&
-    (member.pause === "P1" || stage === "awaiting_metadata") &&
-    member.detected_format === "smsbackuprestore_sms_xml"
-      ? "Confirm device holder and source party"
-      : (stageLabels[stage] ?? (action ? "Review required" : plainStage(stage) || "Status unavailable"));
-  return { label, action };
-}
+import { fileName, formatReviewWait, memberActivity, plainStage } from "./review-time";
 
 function runLabel(run: PackageProcessStatus) {
   const open = runIsOpen(run.state);

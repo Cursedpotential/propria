@@ -1,7 +1,7 @@
 {
   "services": {
     "platform-api": {
-      "image": "platform-api:langchaingo-shared-20261209",
+      "image": "platform-api:call-review-compact-20261209",
       "pull_policy": "never",
       "container_name": "propria-platform-api",
       "init": true,
