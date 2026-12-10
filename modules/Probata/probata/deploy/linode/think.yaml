@@ -2,8 +2,10 @@
   "name": "propria-think",
   "services": {
     "think": {
-      "image": "propria-think:23baf472a2d9",
-      "pull_policy": "never",
+      "build": {
+        "context": "../../../../think",
+        "dockerfile": "Dockerfile"
+      },
       "restart": "unless-stopped",
       "init": true,
       "env_file": [
