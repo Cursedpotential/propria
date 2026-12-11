@@ -54,6 +54,8 @@ export interface ScopeState {
   night: NightLabel;
 }
 
+export const DEFAULT_INITIAL_WINDOW_DAYS = 90;
+
 export function defaultScope(first: string, last: string): ScopeState {
   return {
     start: first.slice(0, 10),
@@ -71,6 +73,22 @@ export function defaultScope(first: string, last: string): ScopeState {
     overnightOnly: false,
     lateOnly: false,
     night: "",
+  };
+}
+
+/** Bounded initial scope (most recent 90 days ending at `last`, clamped to `first`) so opening Geo never triggers a multi-year scan. */
+export function initialWindowScope(
+  first: string,
+  last: string,
+  maxDays: number = DEFAULT_INITIAL_WINDOW_DAYS
+): ScopeState {
+  const firstDay = first.slice(0, 10);
+  const lastDay = last.slice(0, 10);
+  const clampedStart = addDays(lastDay, -(Math.max(1, maxDays) - 1));
+  const start = clampedStart > firstDay ? clampedStart : firstDay;
+  return {
+    ...defaultScope(start, lastDay),
+    bucket: "week",
   };
 }
 

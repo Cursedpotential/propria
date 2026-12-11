@@ -39,6 +39,61 @@ MAX_LIMIT = (
     50000  # the whole record is 6,545 paths and 39,974 fixes; a window read may return all of it (owner 2026-11-11)
 )
 ORDERS = ("visits", "overnights", "late_nights", "time", "recent")
+DEFAULT_MAX_WINDOW_DAYS = 366
+DEFAULT_QUERY_TIMEOUT_SECONDS = 30.0
+
+
+def max_window_days(env: Mapping[str, str] | None = None) -> int:
+    """Maximum allowed date span in days for a single Geo query (configurable via PROPRIA_GEO_MAX_WINDOW_DAYS)."""
+    raw = ((dict(os.environ) if env is None else env).get("PROPRIA_GEO_MAX_WINDOW_DAYS") or "").strip()
+    if raw:
+        try:
+            parsed = int(raw)
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    return DEFAULT_MAX_WINDOW_DAYS
+
+
+def query_timeout_seconds(env: Mapping[str, str] | None = None) -> float:
+    """Per-query timeout in seconds for SurrealDB Geo calls (configurable via PROPRIA_GEO_QUERY_TIMEOUT_SECONDS)."""
+    raw = ((dict(os.environ) if env is None else env).get("PROPRIA_GEO_QUERY_TIMEOUT_SECONDS") or "").strip()
+    if raw:
+        try:
+            parsed = float(raw)
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    return DEFAULT_QUERY_TIMEOUT_SECONDS
+
+
+def validate_window_span(
+    start: datetime | None,
+    end: datetime | None,
+    *,
+    require_bounds: bool = False,
+    env: Mapping[str, str] | None = None,
+) -> None:
+    """Refuse unbounded or multi-year Geo queries before they can OOM-kill surreal-analysis."""
+    limit_days = max_window_days(env)
+    if start is None or end is None:
+        if require_bounds:
+            raise HTTPException(
+                400,
+                f"Geo queries require both `from` and `to` within {limit_days} days; narrow the date range.",
+            )
+        return
+    if end <= start:
+        raise HTTPException(400, "`to` must be after `from`")
+    span_days = (end - start).total_seconds() / 86400.0
+    if span_days > limit_days + 1e-6:
+        raise HTTPException(
+            400,
+            f"Geo time window spans {int(span_days)} days, exceeding the {limit_days}-day safety limit. "
+            "Narrow the date range to 1 year or less.",
+        )
 
 
 @dataclass(frozen=True)
@@ -138,9 +193,15 @@ async def _geo_raw_call(sql: str, params: dict[str, Any], database: str | None =
     (the Accuracy routes pass the geo graph database). Output: the statement's result. Effects: one connection. A
     SurrealDB error answers 502 with its message.
     """
+    timeout = query_timeout_seconds()
     async with geo_client(database=database) as db:
         try:
-            result = await db.query(sql, params)
+            result = await asyncio.wait_for(db.query(sql, params), timeout=timeout)
+        except TimeoutError as exc:
+            raise HTTPException(
+                504,
+                f"Geo database query timed out after {int(timeout)}s; narrow the date range or filters.",
+            ) from exc
         except Exception as exc:  # the SDK raises several error types; all mean the read failed
             raise HTTPException(502, f"Geo database read failed: {exc}") from exc
     if isinstance(result, list) and len(result) == 1:
@@ -687,8 +748,7 @@ def register_geo(app: FastAPI) -> None:
         return await call(f"RETURN fn::geo_summary({src});", {"sha": source_sha(sha)})
 
     async def window(kind: str, sha: str, start: datetime, end: datetime, limit: int) -> Any:
-        if end <= start:
-            raise HTTPException(400, "`to` must be after `from`")
+        validate_window_span(start, end, require_bounds=True)
         return await call(
             f"RETURN fn::geo_window_{kind}({src}, <datetime> $from, <datetime> $to, $limit);",
             {"sha": source_sha(sha), "from": plain(start), "to": plain(end), "limit": bounded(limit)},
@@ -792,6 +852,7 @@ def register_geo(app: FastAPI) -> None:
         types, stay length, overnight or late-night only) and, within that scope, the rows, per-bucket series, calendar
         days, weekday x hour grid, stay-length bins, arrival times and top places. One SurrealDB function
         (fn::geo_query); read-only. Datetimes in the body are UTC; every time returned is Eastern."""
+        validate_window_span(scope.from_, scope.to, require_bounds=not scope.loc_keys)
         params = scope.as_params()
         sql = f"RETURN fn::geo_query({src}, $scope);"
         return await call(sql, {"sha": source_sha(sha), "scope": params})
@@ -1135,6 +1196,7 @@ def register_geo(app: FastAPI) -> None:
         UTC start. Reads existing geo_event and visit rows only; never rebuilds or changes them.
         Pick for All records with applied filters; GET /events retains its time-window contract.
         """
+        validate_window_span(scope.from_, scope.to, require_bounds=not scope.loc_keys)
         return await call(
             f"RETURN fn::geo_scoped_events({src}, $scope);",
             {"sha": source_sha(sha), "scope": scope.as_params()},
@@ -1147,8 +1209,7 @@ def register_geo(app: FastAPI) -> None:
         """Every event in [from, to) from the flat table geo_event, in time order: visits at every level, activities,
         paths and data gaps, each with Eastern times, place, address, Google label, Maps links, home, night labels,
         the next event and the gap to it, and twin/flip/noise point counts. Read-only."""
-        if end <= start:
-            raise HTTPException(400, "`to` must be after `from`")
+        validate_window_span(start, end, require_bounds=True)
         return await call(
             f"RETURN fn::geo_events({src}, <datetime> $from, <datetime> $to, $limit);",
             {"sha": source_sha(sha), "from": plain(start), "to": plain(end), "limit": bounded(limit)},

@@ -54,6 +54,7 @@ import {
   nearRowFilter,
   hasFilters,
   defaultScope,
+  initialWindowScope,
   spanDays,
   toApiScope,
   easternMidnightUtc,
@@ -583,7 +584,7 @@ export function GeoModule() {
   const source = view.source || sources.data?.[0]?.sha256 || "";
   const status = useGeoVerificationStatus(source);
   const summary = useGeoSummary(source);
-  const targetScope = summary.data ? defaultScope(summary.data.first_et, summary.data.last_et) : null;
+  const targetScope = summary.data ? initialWindowScope(summary.data.first_et, summary.data.last_et) : null;
   const cache = useQueryClient();
   const onSaved = useCallback(
     (revision: number, notice?: GeoCorrectionNotice) => {
@@ -660,7 +661,7 @@ function GeoModuleContent() {
   const monthly = useGeoPart<GeoMonthly>(sha, "monthly");
   const flags = useGeoFlags();
   const s = summary.data;
-  const fallbackScope = useMemo(() => (s ? defaultScope(s.first_et, s.last_et) : null), [s]);
+  const fallbackScope = useMemo(() => (s ? initialWindowScope(s.first_et, s.last_et) : null), [s]);
   const scopeA = view.scope ?? fallbackScope;
   const spec = tabSpec(tab);
   const group = spec.group;
