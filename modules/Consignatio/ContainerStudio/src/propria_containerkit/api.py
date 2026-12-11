@@ -572,10 +572,11 @@ def create_app(
         """List authorized browser mount choices once, with current availability.
 
         No inputs. Returns root IDs, names and exists flags without database access or
-        source writes. Redundant child aliases stay authorized for existing deep links.
+        source writes. An unreachable mount remains listed as unavailable. Redundant
+        child aliases stay authorized for existing deep links.
         """
         return [
-            {"id": key, "name": key, "exists": value.is_dir()}
+            {"id": key, "name": key, "exists": os.path.isdir(value)}
             for key, value in sorted(visible_scan_roots(roots).items())
         ]
 
@@ -589,11 +590,15 @@ def create_app(
         """
         try:
             root_id, sub, folder = resolve_scoped(roots, root, path)
+            if not folder.is_dir():
+                raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
+            entries = list_folder(folder, sub)  # cached unfiltered; the quality filter runs on every request
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
-        if not folder.is_dir():
-            raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
-        entries = list_folder(folder, sub)  # cached unfiltered; the quality filter runs on every request
+        except FileNotFoundError as exc:
+            raise HTTPException(404, detail="Folder not found: " + (path or root)) from exc
+        except OSError as exc:
+            raise HTTPException(503, detail="Source storage is unavailable: " + root) from exc
         # Bad copies stay out (Matt 2026-11-24 16:05): files Unity marks excluded (registry copy_quality.yaml) are not
         # listed; ``excluded_bad_copies`` counts them. A failed lookup lists nothing (502), like the scan.
         try:

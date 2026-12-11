@@ -1,7 +1,7 @@
 {
   "services": {
     "platform-api": {
-      "image": "platform-api:messages-first-20261210-r3",
+      "image": "platform-api:drive-browse-20261211",
       "pull_policy": "never",
       "container_name": "propria-platform-api",
       "init": true,
