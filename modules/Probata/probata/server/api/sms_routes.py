@@ -17,6 +17,7 @@ SMSRAW_SOURCE_PREFIX, B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID, B2_APPLICATION_KEY; 
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -143,10 +144,46 @@ def _saved_contact_name(value: Any) -> str:
     return "" if re.fullmatch(r"[+0-9() /.-]+", label) else label
 
 
+def _group_conversation_names(
+    groups: dict[str, list[str]], registry: dict[str, set[tuple[str, str]]], own_numbers: set[str],
+) -> dict[str, str]:
+    owner_ids = {person for number in own_numbers for person, _ in registry.get(number, ())}
+    if len(owner_ids) == 1:
+        own_numbers.update(
+            number for number, matches in registry.items()
+            if len(matches) == 1 and next(iter(matches))[0] in owner_ids
+        )
+
+    fingerprints = {address: hashlib.sha256(address.encode()).hexdigest().upper() for address in groups}
+    labels = {}
+    for address, participants in groups.items():
+        digest = fingerprints[address]
+        length = 6
+        while any(other.startswith(digest[:length]) for key, other in fingerprints.items() if key != address):
+            length += 1
+        members = []
+        for participant in participants:
+            number = _phone_registry_key(participant)
+            if not participant or participant.casefold() == "self" or number in own_numbers:
+                continue
+            matches = registry.get(number, ())
+            if len(matches) == 1:
+                members.append(next(iter(matches))[1])
+            else:
+                members.append(f"…{number[-4:]}" if number else participant)
+        people = ", ".join(members) or "Participants unavailable"
+        labels[address] = f"Group {digest[:length]} ({people})"
+    return labels
+
+
 async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str, str]:
     if not addresses:
         return {}
 
+    groups = {
+        address: [part.strip() for part in re.split(r"[,~]", address)]
+        for address in addresses if re.search(r"[,~]", address)
+    }
     labels, = await _sql(
         f"SELECT thread_key, contact_name, count() AS uses, math::max(<int>date) AS last_date "
         f"FROM {table} WHERE thread_key != NONE AND contact_name != NONE GROUP BY thread_key, contact_name;"
@@ -154,7 +191,7 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
     candidates: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
     for row in labels:
         label = _saved_contact_name(row.get("contact_name"))
-        if label:
+        if label and row["thread_key"] not in groups:
             candidates[row["thread_key"]].append((row["uses"], row.get("last_date") or 0, label))
 
     names = {
@@ -163,25 +200,34 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
     }
     missing = {
         address: [_phone_registry_key(part) for part in re.split(r"[,~]", address)]
-        for address in addresses if address not in names
+        for address in addresses if address not in names and address not in groups
     }
-    if not any(any(numbers) for numbers in missing.values()):
+    if not groups and not any(any(numbers) for numbers in missing.values()):
         return names
 
     contacts, = await _sql(
-        "SELECT in.normalized_value AS phone, out.name AS name FROM identifies WHERE in.kind = 'phone';"
+        "SELECT in.normalized_value AS phone, out AS person, out.name AS name FROM identifies WHERE in.kind = 'phone';"
     )
-    registry: dict[str, set[str]] = defaultdict(set)
+    registry: dict[str, set[tuple[str, str]]] = defaultdict(set)
     for row in contacts:
         phone = _phone_registry_key(row.get("phone") or "")
         label = _saved_contact_name(row.get("name"))
         if phone and label:
-            registry[phone].add(label)
+            registry[phone].add((row["person"], label))
 
     for address, numbers in missing.items():
-        matches = [next(iter(registry[number])) for number in numbers if len(registry.get(number, ())) == 1]
+        matches = [next(iter(registry[number]))[1] for number in numbers if len(registry.get(number, ())) == 1]
         if matches:
             names[address] = ", ".join(dict.fromkeys(matches))
+    if groups:
+        runs, = await _sql(
+            f"SELECT own_lines_used_for_key FROM run WHERE tables CONTAINS {json.dumps(table)};"
+        )
+        own_numbers = {
+            phone for run in runs for line in (run.get("own_lines_used_for_key") or [])
+            if isinstance(line, str) and (phone := _phone_registry_key(line))
+        }
+        names.update(_group_conversation_names(groups, registry, own_numbers))
     return names
 
 
