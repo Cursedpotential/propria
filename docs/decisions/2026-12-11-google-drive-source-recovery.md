@@ -1,0 +1,9 @@
+# Google Drive for Propria source recovery
+
+**Owner direction, 2026-12-11.** Run Propria from Google Drive after the loss of access to B2 and R2. The existing private `salem85` Drive is the recovery destination. This decision updates the availability and recovery direction in [Holdings D15–D20](2026-11-27-holdings-storage-boundaries.md). B2 and R2 source references remain part of the source history. Their objects have an unverified availability state while provider requests are denied.
+
+For each retained source, establish which copy is readable. Keep its original provider identity, exact version or observed checksum, and the relationship to any previously catalogued copy. Recover priority originals and dependent package members to the existing private Drive, verify the complete destination bytes, and preserve originals. A listing or a native export filename alone does not establish full bytes or event-date coverage.
+
+The live Workbench `google-drive` root is available for path browsing and preview. Registered evidence processing still needs a Drive source pin that carries the native file ID and revision into the existing Platform API, Studio placement receipt, and native processing workflow. A mounted path preview alone does not establish this identity. Prove a saved Drive occurrence through Apply, Package files and `.PACK/`, and native Process before treating the source workflow as cut over. Preserve the existing case databases, holder identities, and provenance during the file-storage change.
+
+Work is tracked in [TASK-25](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-25) for recovery, [TASK-24](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-24) for exact external reads and catalog access, and [TASK-20](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-20) for Studio placement. The associated live and recovery evidence is in the [December 11 handoff](../handoffs/HANDOFF-2026-12-11-drive-recovery.md).
