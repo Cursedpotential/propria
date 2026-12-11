@@ -23,6 +23,7 @@ import { AgentChat } from "@/components/agent-chat/agent-chat";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import { queryClient } from "@/lib/query-client";
+import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { navigationSections, navLabels } from "./workspace-sections";
@@ -150,6 +151,13 @@ export function WorkspaceRail({
         <span>{label}</span>
       </>
     );
+    if (place === "viewer") {
+      return (
+        <a key={place} href={messageTablesHref(container)} {...shared}>
+          {body}
+        </a>
+      );
+    }
     return onSelect && place !== "search" && place !== "proposals" && place !== "workflow" ? (
       <button type="button" key={place} {...shared} onClick={() => onSelect(place)}>
         {body}

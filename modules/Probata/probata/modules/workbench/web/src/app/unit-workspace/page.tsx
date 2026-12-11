@@ -5,7 +5,7 @@
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderOpen, MessagesSquare, Search } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
@@ -33,7 +33,7 @@ import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryPro
 import { AnalysisGraph } from "./analysis-graph";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { AnalysisTimelineModule } from "./analysis-timeline";
-import { AnalysisMessages } from "./analysis-messages";
+import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
@@ -191,6 +191,10 @@ function WorkspaceSession({
     containerId,
   };
   const open = (section: WorkspaceSection) => {
+    if (section === "viewer") {
+      window.location.assign(messageTablesHref(containerId));
+      return;
+    }
     if (!expanded)
       origin.current = {
         section,
@@ -378,7 +382,9 @@ function WorkspaceSession({
             </AppLink>
           </div>
         ) : (
-          active && expanded !== "chat" && (expanded !== "package" || native.kind !== "none") && (
+          active &&
+          expanded !== "chat" &&
+          (expanded !== "package" || native.kind !== "none") && (
             <button type="button" className="pw-back" onClick={backToCards}>
               <ChevronLeft size={16} />
               Back to all cards
@@ -506,6 +512,17 @@ function WorkspaceSession({
 }
 
 /** Reuse complete existing readers and operational panels only in expanded mode; unavailable bindings stay explicit. */
+/** Keep older Messages links working while exact source links stay in their reader. */
+function MessageTablesRedirect({ container }: { container?: string }) {
+  const href = messageTablesHref(container);
+  useEffect(() => window.location.replace(href), [href]);
+  return (
+    <a className="pw-button" href={href}>
+      Open message tables
+    </a>
+  );
+}
+
 function ExpandedModule(
   props: WorkspaceSummaryProps & {
     selectedOrdinal?: number;
@@ -693,21 +710,13 @@ function ExpandedModule(
         </div>
       );
     if (section === "viewer") {
-      const scoped =
-        props.containerId ||
+      const sourceLinked =
         handle ||
         props.params.get("context_unit") ||
         props.params.get("unit") ||
         props.params.has("raw_message_source") ||
         props.params.get("view") === "reader";
-      return (
-        <div className="space-y-3">
-          <a className="pw-button inline-flex" href="/sbv/">
-            Browse raw and normalized messages
-          </a>
-          {scoped ? <UnitIntakeWorkspace /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />}
-        </div>
-      );
+      return sourceLinked ? <UnitIntakeWorkspace /> : <MessageTablesRedirect container={props.containerId} />;
     }
     return (
       <div className="pw-module-state">

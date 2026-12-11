@@ -15,6 +15,10 @@ export default function PlatformMessages() {
   const [tablesError, setTablesError] = useState(false)
   const [tablesLoaded, setTablesLoaded] = useState(false)
   const table = tables.find(item => item.id === tableId)
+  const container = new URLSearchParams(window.location.search).get('container')
+  const returnHref = container && /^ctr_[0-9a-f]+$/.test(container)
+    ? '/workspace?container=' + encodeURIComponent(container)
+    : '/workspace'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,7 +46,7 @@ export default function PlatformMessages() {
         <h1>Messages</h1>
         <nav aria-label="Workbench">
           <a href="/sms">Import a backup</a>
-          <a href="/workspace">Workbench</a>
+          <a href={returnHref}>Workbench</a>
         </nav>
       </header>
       <label className="platform-messages__table-select">
@@ -103,6 +107,10 @@ function TableMessages({ table }) {
     const controller = new AbortController()
     axios.get(endpoint + '/conversations', { signal: controller.signal }).then(({ data }) => {
       setConversations(data.items)
+      if (data.items.length) {
+        setConversation(data.items[0])
+        setShowThread(true)
+      }
       setLoading(false)
     }).catch(error => {
       if (axios.isCancel(error)) return
