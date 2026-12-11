@@ -860,8 +860,6 @@ export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
   metadata: "This card does not read cells yet. A cell's fields will show here once it is bound to Cell Studio.",
   provenance:
     "This card does not read cells yet. Where a cell's files came from will show here once it is bound to Cell Studio.",
-  viewer:
-    "Messages wait on the work step that reads and parses a cell. Nothing has been parsed, so no messages are shown.",
   context:
     "AI conversations wait on the work step that reads and parses a cell. Nothing has been parsed, so none are shown.",
   chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
@@ -914,12 +912,8 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
     !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource)
     return <ContainerSummary containerId={props.containerId} params={props.params} />;
-  if (section === "viewer" && !props.containerId && !legacySource && !props.params.has("raw_message_source")) {
-    return (
-      <SummaryState title="Analysis messages">
-        Open Messages to read selected conversations and follow their exact source links.
-      </SummaryState>
-    );
+  if (section === "viewer" && !legacySource && !props.params.has("raw_message_source")) {
+    return <p className="pw-summary-description">Read stored conversations from raw and normalized tables.</p>;
   }
   if (section === "chunks" && props.containerId && !legacySource)
     return <ChunkDecision containerId={props.containerId} />;

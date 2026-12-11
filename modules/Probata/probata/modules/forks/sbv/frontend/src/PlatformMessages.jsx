@@ -106,9 +106,10 @@ function TableMessages({ table }) {
   useEffect(() => {
     const controller = new AbortController()
     axios.get(endpoint + '/conversations', { signal: controller.signal }).then(({ data }) => {
-      setConversations(data.items)
-      if (data.items.length) {
-        setConversation(data.items[0])
+      const rows = data.items.map(item => ({ ...item, contact_name: item.contact_name?.trim() || null }))
+      setConversations(rows)
+      if (rows.length) {
+        setConversation(rows[0])
         setShowThread(true)
       }
       setLoading(false)
