@@ -27,6 +27,7 @@ from typing import Any, BinaryIO, Callable, Iterable, Mapping
 
 from .grouping import takeout_part
 from .inventory import inventory_from_records
+from .locations import primary_storage_scheme
 from .models import DiscoveryReport
 from .reassembly import Lookup, reassemble
 
@@ -112,9 +113,10 @@ def propose_takeout_set(rows: list[Mapping[str, Any]], *, set_name: str, key_pre
         raise KeyError(set_name)
     entry = census[set_name]
     wanted = set(entry["keys"])
-    records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
+    scheme = primary_storage_scheme()
+    records = [{"uri": f"{scheme}://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
-                "metadata": {"source": "mount_scan", "provider": "b2", "bucket": bucket, "key": r["key"],
+                "metadata": {"source": "mount_scan", "provider": scheme, "bucket": bucket, "key": r["key"],
                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
                for r in rows if r["key"] in wanted]
     report, stats = reassemble(inventory_from_records(records), opener=opener, lookup=lookup, scope=key_prefix,

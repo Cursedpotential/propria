@@ -7,14 +7,44 @@ never source ingestion, approval, graph edits or evidence promotion.
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
 
+from app.repo import analysis_store
 from app.repo.analysis_artifacts import read_query_artifact
 from app.service.actor_headers import actor_headers as _actor_headers
 from app.service import proffer
 from app.service.matter_mode import MatterModeError, configured_court_case_id, configured_matter_id
 from app.service.proffer_errors import ProfferError
 from app.types.analysis import AnalysisContent, AnalysisQuery, AnalysisResult, ProjectionSnapshot
+from app.types.analysis_timeline import TimelineError
 
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
+_PROJECTION_TABLE = "ana_approved_projection"
+_PROJECTION_LIMIT = 50
+
+
+def _extract_tables(info_result) -> dict:
+    """Extract the tables mapping from SurrealDB's INFO FOR DB response."""
+    if isinstance(info_result, dict):
+        tables = info_result.get("tables")
+        if isinstance(tables, dict):
+            return tables
+        result = info_result.get("result")
+        if isinstance(result, dict) and isinstance(result.get("tables"), dict):
+            return result["tables"]
+    if isinstance(info_result, list) and info_result:
+        return _extract_tables(info_result[0])
+    return {}
+
+
+def _extract_rows(query_result) -> list[dict]:
+    """Extract row dicts from SurrealDB's query response (SDK or wrapped list)."""
+    if isinstance(query_result, list):
+        if query_result and isinstance(query_result[0], dict) and "result" in query_result[0]:
+            inner = query_result[0].get("result")
+            return [row for row in inner if isinstance(row, dict)] if isinstance(inner, list) else []
+        return [row for row in query_result if isinstance(row, dict)]
+    if isinstance(query_result, dict) and isinstance(query_result.get("result"), list):
+        return [row for row in query_result["result"] if isinstance(row, dict)]
+    return []
 
 
 def _case() -> dict[str, str]:
@@ -29,26 +59,54 @@ def _fail(error):
 
 @router.get("/projections")
 async def analysis_projections(request: Request, cursor: str = Query(default="", max_length=2048)):
-    """List real completed checkpoints for the existing case with stable pagination.
+    """List real completed checkpoints for the existing case directly from the analysis store.
 
     Inputs: opaque returned cursor. Output: recorded projection/source pins.
-    Effects: one bounded Go read; no graph writes or new approval requirements.
+    Effects: one bounded SurrealDB read; no retired Proffer starter hop, no graph writes.
     """
+    del request
     try:
         case = _case()
-        response = await proffer._request("GET", "/reference-import/analysis/projections",
-            params={**case, "limit": 50, **({"cursor": cursor} if cursor else {})}, headers=_actor_headers(request))
-        payload = proffer._json_payload(response, "analysis projection catalog")
-        if not isinstance(payload, dict) or not isinstance(payload.get("items"), list) or len(payload["items"]) > 50 or not isinstance(payload.get("has_more"), bool):
-            raise ProfferError("Analysis returned an invalid projection catalog", 502)
-        items = [proffer._validated(ProjectionSnapshot, item, "analysis checkpoint") for item in payload["items"]]
-        next_cursor = payload.get("next_cursor", "")
-        if not isinstance(next_cursor, str) or len(next_cursor) > 2048 or payload["has_more"] != bool(next_cursor) or any(any(getattr(item, k) != v for k, v in case.items()) for item in items):
-            raise ProfferError("Analysis checkpoint catalog escaped its case or pagination bounds", 502)
-        return {"items": [item.model_dump(mode="json") for item in items], "has_more": payload["has_more"], "next_cursor": next_cursor}
+        async with analysis_store.open_store() as store:
+            tables = _extract_tables(await store.query("INFO FOR DB;", {}))
+            if _PROJECTION_TABLE not in tables:
+                return {
+                    "available": False,
+                    "reason": "The analysis store has no initialized approved projection catalog yet. Snapshot selection and new queries are unavailable.",
+                    "items": [],
+                    "has_more": False,
+                    "next_cursor": "",
+                }
+            params: dict[str, object] = {**case, "limit": _PROJECTION_LIMIT + 1}
+            if cursor:
+                params["cursor"] = cursor
+                sql = (
+                    f"SELECT * FROM {_PROJECTION_TABLE} "
+                    "WHERE matter_id = $matter_id AND court_case_id = $court_case_id "
+                    "AND projection_generation_id < $cursor "
+                    "ORDER BY projection_generation_id DESC LIMIT $limit;"
+                )
+            else:
+                sql = (
+                    f"SELECT * FROM {_PROJECTION_TABLE} "
+                    "WHERE matter_id = $matter_id AND court_case_id = $court_case_id "
+                    "ORDER BY projection_generation_id DESC LIMIT $limit;"
+                )
+            rows = _extract_rows(await store.query(sql, params))
+        has_more = len(rows) > _PROJECTION_LIMIT
+        page_rows = [analysis_store.plain(row) for row in rows[:_PROJECTION_LIMIT]]
+        items = [proffer._validated(ProjectionSnapshot, row, "analysis checkpoint") for row in page_rows]
+        if any(any(getattr(item, k) != v for k, v in case.items()) for item in items):
+            raise ProfferError("Analysis checkpoint catalog escaped its case bounds", 502)
+        next_cursor = items[-1].projection_generation_id if has_more and items else ""
+        return {
+            "items": [item.model_dump(mode="json") for item in items],
+            "has_more": bool(next_cursor),
+            "next_cursor": next_cursor,
+        }
+    except TimelineError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     except (ProfferError, MatterModeError) as error:
-        if isinstance(error, ProfferError) and error.status_code == 404:
-            return {"available": False, "reason": "The deployed analysis service does not expose the completed snapshot catalog. Snapshot selection and new queries are unavailable.", "items": [], "has_more": False, "next_cursor": ""}
         _fail(error)
 
 

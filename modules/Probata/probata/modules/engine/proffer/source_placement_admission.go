@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/placement"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
@@ -65,8 +66,8 @@ func ValidatePlacementProofShape(in WorkflowInput) error {
 		return &placement.Blocker{Code: "missing_selection", Message: "Each processing request must select exactly one native member from its completed placement receipt.", Action: "review-members", UnitID: proof.UnitID}
 	}
 	u, e := url.Parse(string(in.SourceRef))
-	if e != nil || u.Scheme != "b2" || u.Host == "" || u.User != nil || u.Fragment != "" || u.Opaque != "" || u.Path == "" || u.Path == "/" {
-		return &placement.Blocker{Code: "source_selection_conflict", Message: "Select the exact final B2 member with its retained provider version before processing.", Action: "compare-location", UnitID: proof.UnitID, MemberID: proof.MemberIDs[0], Cause: placement.ErrConflict}
+	if e != nil || !objectstores.IsSupportedPrimaryScheme(u.Scheme) || u.Host == "" || u.User != nil || u.Fragment != "" || u.Opaque != "" || u.Path == "" || u.Path == "/" {
+		return &placement.Blocker{Code: "source_selection_conflict", Message: "Select the exact final object-store member with its retained provider version before processing.", Action: "compare-location", UnitID: proof.UnitID, MemberID: proof.MemberIDs[0], Cause: placement.ErrConflict}
 	}
 	q, e := url.ParseQuery(u.RawQuery)
 	if e != nil || len(q) != 1 || len(q["versionId"]) != 1 || q.Get("versionId") == "" || q.Get("versionId") == "null" {

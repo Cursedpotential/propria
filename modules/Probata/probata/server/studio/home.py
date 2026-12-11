@@ -15,58 +15,57 @@ import asyncio
 
 import httpx
 
-HOME_PREFIX = "vault/propria-containers/"
+try:
+    from propria_containerkit.locations import primary_storage_home_prefix
+    HOME_PREFIX = primary_storage_home_prefix()
+except ImportError:
+    HOME_PREFIX = "vault/propria-containers/"
 
 
 class B2HomeWriter:
     """Put/delete objects under ``vault/propria-containers/`` in ``salem-data`` and confirm each put."""
 
     def __init__(self) -> None:
-        from casebible_index.investigation.container_move import BUCKET
         from casebible_index.object_store import configured_credentials
+        from propria_containerkit.locations import primary_storage_bucket
 
-        self.bucket = BUCKET
+        self.bucket = primary_storage_bucket()
         # Resolved now so a missing credential shows at startup as "not configured", not mid-write.
-        self.credentials = configured_credentials("b2")
+        self.credentials = configured_credentials()
 
     def _check(self, bucket: str, key: str) -> None:
         """Refuse any write outside the home bucket and prefix, or with an unsafe path."""
-        if bucket != self.bucket or not key.startswith(HOME_PREFIX) or any(
-            part in ("", ".", "..") for part in key[len(HOME_PREFIX):].split("/")
+        from propria_containerkit.locations import primary_storage_home_prefix
+
+        home_prefix = primary_storage_home_prefix()
+        if bucket != self.bucket or not key.startswith(home_prefix) or any(
+            part in ("", ".", "..") for part in key[len(home_prefix):].split("/")
         ):
-            raise ValueError(f"Home writes are limited to {self.bucket}/{HOME_PREFIX}: {bucket}/{key}")
+            raise ValueError(f"Home writes are limited to {self.bucket}/{home_prefix}: {bucket}/{key}")
 
     async def _put(self, key: str, body: bytes, content_type: str) -> str:
-        from casebible_index.investigation.container_move import CaseVaultStore
-        from casebible_index.object_store import ObjectStoreError
+        from casebible_index.object_store import ObjectStoreError, open_object_store
 
         async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=20)) as client:
-            store = CaseVaultStore(self.credentials, self.bucket, client)
-            response = await store.request("PUT", key, headers={"content-type": content_type}, body=body)
-            version = response.headers.get("x-amz-version-id")
-            if response.status_code != 200 or not version:
-                raise ObjectStoreError(f"B2 PUT {key} returned HTTP {response.status_code}")
+            store = open_object_store(self.credentials, self.bucket, client, vault=True)
+            version = await store.put_bytes(key, body, content_type)
             stored = await store.head_optional(key, version)
             if not stored or stored["size"] != len(body):
-                raise ObjectStoreError(f"B2 readback of {key} did not match the written length")
+                raise ObjectStoreError(f"Primary storage readback of {key} did not match the written length")
             return version
 
     async def _delete(self, key: str) -> None:
-        from casebible_index.investigation.container_move import CaseVaultStore
-        from casebible_index.object_store import ObjectStoreError
+        from casebible_index.object_store import open_object_store
 
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
-            store = CaseVaultStore(self.credentials, self.bucket, client)
-            # No versionId: B2 adds a delete marker and keeps the earlier versions.
-            response = await store.request("DELETE", key)
-            if response.status_code not in (200, 204):
-                raise ObjectStoreError(f"B2 DELETE {key} returned HTTP {response.status_code}")
+            store = open_object_store(self.credentials, self.bucket, client, vault=True)
+            await store.delete_key(key)
 
     async def _list(self, prefix: str) -> list[dict]:
-        from casebible_index.investigation.container_move import CaseVaultStore
+        from casebible_index.object_store import open_object_store
 
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
-            store = CaseVaultStore(self.credentials, self.bucket, client)
+            store = open_object_store(self.credentials, self.bucket, client, vault=True)
             found: list[dict] = []
             key_marker = version_marker = None
             while True:

@@ -80,8 +80,7 @@ const (
 	UploadIndexStep     = "unity_files_refresh_upload_step"
 	// unityIndexWaits is how many minutes an upload waits for another refresh to finish before it fails visibly.
 	unityIndexWaits = 240
-	// uploadBucket and uploadPrefix are the only place an uploaded object can be (Matt's landing).
-	uploadBucket = "salem-data"
+	// uploadPrefix is the only key prefix an uploaded object can occupy (Matt's landing).
 	uploadPrefix = "uploads/"
 )
 
@@ -153,9 +152,10 @@ func (in UploadRequest) validate(continued bool) error {
 // Validate checks a file reference before its object is read: the landing bucket and prefix, an exact version and a
 // size. Pure.
 func (f UploadFile) Validate() error {
-	if !uploadFilePattern.MatchString(f.FileID) || f.Bucket != uploadBucket || !strings.HasPrefix(f.Key, uploadPrefix) ||
+	bucket := objectstores.UploadBucket()
+	if !uploadFilePattern.MatchString(f.FileID) || f.Bucket != bucket || !strings.HasPrefix(f.Key, uploadPrefix) ||
 		len(f.Key) > 1024 || f.VersionID == "" || f.VersionID == "null" || f.Size < 0 {
-		return errors.New("an uploaded file is a file ID, salem-data, a key under uploads/, an exact version and a size")
+		return fmt.Errorf("an uploaded file is a file ID, %s, a key under uploads/, an exact version and a size", bucket)
 	}
 	// The same rule as the Platform API's key check: a '..', '.' or empty path segment, never '..' inside a name.
 	for _, segment := range strings.Split(f.Key, "/") {
@@ -312,33 +312,38 @@ func (a *Activities) RefreshUnityForUpload(ctx context.Context, raw json.RawMess
 // UploadObjectHasher hashes one exact object version (acquisition.HashObjectVersion over the b2 store's client).
 type UploadObjectHasher func(ctx context.Context, bucket, key, versionID string, onProgress func(int64)) ([]byte, int64, error)
 
-// UploadHasherFromEnv builds the hasher over the configured b2 store (OBJECT_STORES_JSON), its credential file read on
-// first use. Outputs: the hasher, or nil and the reason (no b2 store configured).
+// UploadHasherFromEnv builds the hasher over the configured upload store (PROPRIA_UPLOAD_STORAGE_SCHEME /
+// PROPRIA_PRIMARY_STORAGE_SCHEME in OBJECT_STORES_JSON, defaulting to b2), its credential file read on
+// first use. Outputs: the hasher, or nil and the reason (no configured upload store).
 func UploadHasherFromEnv() (UploadObjectHasher, string) {
 	stores, err := objectstores.StoresFromEnv()
 	if err != nil {
 		return nil, err.Error()
 	}
-	if !stores.Has("b2") {
-		return nil, "OBJECT_STORES_JSON has no b2 store"
+	scheme := objectstores.UploadScheme()
+	if !stores.Has(scheme) && scheme != "b2" && stores.Has("b2") {
+		scheme = "b2"
 	}
-	client := acquisition.NewLazyObjectClient("b2", stores["b2"])
+	if !stores.Has(scheme) {
+		return nil, fmt.Sprintf("OBJECT_STORES_JSON has no %s store", scheme)
+	}
+	client := acquisition.NewLazyObjectClient(scheme, stores[strings.ToLower(scheme)])
 	return func(ctx context.Context, bucket, key, versionID string, onProgress func(int64)) ([]byte, int64, error) {
 		return acquisition.HashObjectVersion(ctx, client, bucket, key, versionID, onProgress)
 	}, ""
 }
 
 // HashUploadObject takes one uploaded file's original-file initial hash (Activity hash_upload_object).
-// Inputs: UploadFile (validated: salem-data, uploads/, exact version). Output: UploadHash. Effects: one B2 GET of that
-// version, streamed through SHA-256 and discarded, heartbeating the bytes read. Errors: ProposalInvalid for a bad
-// reference, ProposalConfiguration when no b2 store is configured, UploadHashFailed (final) when B2 holds a different
-// size than the batch recorded; a read failure is retried.
+// Inputs: UploadFile (validated: configured upload bucket, uploads/, exact version). Output: UploadHash. Effects: one
+// GET of that version, streamed through SHA-256 and discarded, heartbeating the bytes read. Errors: ProposalInvalid for
+// a bad reference, ProposalConfiguration when no upload store is configured, UploadHashFailed (final) when the store
+// holds a different size than the batch recorded; a read failure is retried.
 func (a *Activities) HashUploadObject(ctx context.Context, file UploadFile) (UploadHash, error) {
 	if err := file.Validate(); err != nil {
 		return UploadHash{}, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
 	if a == nil || a.Hasher == nil {
-		reason := "no b2 object store is configured on this worker"
+		reason := fmt.Sprintf("no %s object store is configured on this worker", objectstores.UploadScheme())
 		if a != nil && a.HasherReason != "" {
 			reason += ": " + a.HasherReason
 		}

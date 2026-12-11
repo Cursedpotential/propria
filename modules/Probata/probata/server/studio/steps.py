@@ -276,12 +276,15 @@ def sms_backup_refs(report: Any, census_result: dict[str, Any]) -> list[dict[str
     (``<calls>`` = ``smsbackuprestore_calls_xml``, otherwise ``smsbackuprestore_sms_xml``; the file name's
     ``calls-`` prefix when no root was read) and its size. Pure; reads no file. Claude Code · Opus 5.5 · 2026-11-23.
     """
+    from propria_containerkit.locations import accepted_storage_schemes
+
+    prefixes = tuple(f"{s}://" for s in accepted_storage_schemes()) + ("r2://",)
     files = {f["path"]: f for f in census_result.get("files", [])}
     refs, seen = [], set()
     for package in report.packages:
         for member in package.members:
             backup = files.get(member.path)
-            if backup is None or member.path in seen or not str(member.uri).startswith(("b2://", "r2://")):
+            if backup is None or member.path in seen or not str(member.uri).startswith(prefixes):
                 continue
             seen.add(member.path)
             tag = (backup.get("root") or {}).get("tag") or ("calls" if backup.get("kind") == "calls" else "smses")

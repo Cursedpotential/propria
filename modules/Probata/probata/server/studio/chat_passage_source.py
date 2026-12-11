@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from fastapi import HTTPException
+from propria_containerkit.locations import accepted_storage_schemes
 
 from server.context_chunks import package_plan as pp
 from server.context_chunks.brain_handoff import BrainPlanPin, HandoffInputError, submitted_layout
@@ -85,7 +86,7 @@ def _same_source(registered, original: dict) -> bool:
     receipt = original.get("location_receipt") or {}
     uri = urlsplit(registered.source_ref)
     key = unquote(uri.path.lstrip("/"))
-    return (uri.scheme == "b2" and receipt.get("package_id") == registered.unit_id
+    return (uri.scheme in accepted_storage_schemes() and receipt.get("package_id") == registered.unit_id
             and uri.netloc == receipt.get("bucket") and key == receipt.get("key")
             and registered.provider_version_id == receipt.get("b2_version")
             and _pinned_length(registered, original) is not None)
@@ -356,7 +357,7 @@ class ChatPassageSource:
         if not wanted:
             return {}
         uri = urlsplit(a.registered.source_ref)
-        if uri.scheme != "b2" or not uri.netloc:
+        if uri.scheme not in accepted_storage_schemes() or not uri.netloc:
             raise HTTPException(409, "The placed original is not a versioned B2 source")
         filesystem = self.studio.app.state.container_filesystem
         with os.fdopen(os.memfd_create("approved-chat-original"), "w+b") as memory:

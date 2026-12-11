@@ -79,32 +79,10 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 		closePool()
 		return fail("SOURCE_PLACEMENT_MAX_BYTES must be an integer from 1 to 5000000000")
 	}
-	rawStores := os.Getenv("OBJECT_STORES_JSON")
-	if len(rawStores) > 64<<10 {
+	stores, err := loadObjectStoresFromJSON(os.Getenv("OBJECT_STORES_JSON"))
+	if err != nil {
 		closePool()
-		return fail("OBJECT_STORES_JSON is larger than 64 KiB")
-	}
-	var files map[string]string
-	if json.Unmarshal([]byte(rawStores), &files) != nil {
-		closePool()
-		return fail("OBJECT_STORES_JSON is not a JSON object of scheme to credential file")
-	}
-	stores := map[string]placementio.ObjectAPI{}
-	for scheme, path := range files {
-		if scheme != "b2" && scheme != "r2" && scheme != "s3" {
-			continue
-		}
-		c, e := acquisition.LoadObjectStorageConfigFile(path)
-		if e != nil {
-			closePool()
-			return fail("an object-store credential file in OBJECT_STORES_JSON cannot be loaded")
-		}
-		client, e := acquisition.NewS3Client(c)
-		if e != nil {
-			closePool()
-			return fail("an object-store client in OBJECT_STORES_JSON cannot be built")
-		}
-		stores[scheme] = client
+		return fail(err.Error())
 	}
 	// Locks hold a connection throughout provider I/O. A separate bounded pool
 	// leaves catalog connections available for the committed write-intent call.
@@ -127,6 +105,41 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 		return fail("SOURCE_PLACEMENT_BUCKET or SOURCE_PLACEMENT_PREFIX is invalid")
 	}
 	return service, closePool, nil
+}
+
+// loadObjectStoresFromJSON validates OBJECT_STORES_JSON entries, routing Google Drive
+// OAuth credentials through LoadGDriveConfigFile and S3-compatible stores through NewS3Client.
+func loadObjectStoresFromJSON(rawStores string) (map[string]placementio.ObjectAPI, error) {
+	if len(rawStores) > 64<<10 {
+		return nil, errors.New("OBJECT_STORES_JSON is larger than 64 KiB")
+	}
+	var files map[string]string
+	if json.Unmarshal([]byte(rawStores), &files) != nil {
+		return nil, errors.New("OBJECT_STORES_JSON is not a JSON object of scheme to credential file")
+	}
+	stores := map[string]placementio.ObjectAPI{}
+	for scheme, path := range files {
+		if strings.EqualFold(scheme, "gdrive") || acquisition.IsGDriveCredentialFile(path) {
+			c, e := acquisition.LoadGDriveConfigFile(path)
+			if e != nil {
+				return nil, errors.New("a gdrive credential file in OBJECT_STORES_JSON cannot be loaded")
+			}
+			if _, e := acquisition.NewGDriveClient(c); e != nil {
+				return nil, errors.New("a gdrive client in OBJECT_STORES_JSON cannot be built")
+			}
+			continue
+		}
+		c, e := acquisition.LoadObjectStorageConfigFile(path)
+		if e != nil {
+			return nil, errors.New("an object-store credential file in OBJECT_STORES_JSON cannot be loaded")
+		}
+		client, e := acquisition.NewS3Client(c)
+		if e != nil {
+			return nil, errors.New("an object-store client in OBJECT_STORES_JSON cannot be built")
+		}
+		stores[scheme] = client
+	}
+	return stores, nil
 }
 
 // withMemberLock serializes a durable destination reservation across starter and worker processes.

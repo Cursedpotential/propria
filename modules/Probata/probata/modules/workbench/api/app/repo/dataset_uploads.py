@@ -9,7 +9,7 @@ import re
 from urllib.parse import quote
 from uuid import uuid4
 
-from app.repo.object_store_client import get_source_root, get_store_client
+from app.repo.object_store_client import DEFAULT_SOURCE_ROOT_ID, get_source_root, get_store_client
 
 
 def retain_original(file, name: str, media_type: str, size: int) -> dict:
@@ -21,9 +21,11 @@ def retain_original(file, name: str, media_type: str, size: int) -> dict:
     """
     if not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name):
         raise ValueError("A plain original filename is required")
-    root = get_source_root(os.environ.get("DATASETS_ORIGINAL_ROOT_ID", "b2-vault"))
-    if root.scheme != "b2":
-        raise ValueError("Dataset originals require the configured canonical B2 root")
+    root = get_source_root(os.environ.get("DATASETS_ORIGINAL_ROOT_ID") or DEFAULT_SOURCE_ROOT_ID)
+    primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    accepted_schemes = {"b2", "gdrive", "linode", "s3", primary}
+    if root.scheme not in accepted_schemes:
+        raise ValueError("Dataset originals require a configured canonical object-store root")
     occurrence = str(uuid4())
     key = f"{root.key_prefix}SourceCorpus/DatasetUploads/{occurrence}/{name}"
     client = get_store_client(root.scheme)
@@ -37,5 +39,5 @@ def retain_original(file, name: str, media_type: str, size: int) -> dict:
         raise RuntimeError("Original retained but provider returned no exact version; no dataset membership was created")
     return {"occurrence_id": f"dataset-upload:{occurrence}", "version_id": version,
             "provider_version_id": version,
-            "source_ref": f"b2://{root.bucket}/{quote(key, safe='/')}?versionId={quote(version, safe='')}",
+            "source_ref": f"{root.scheme}://{root.bucket}/{quote(key, safe='/')}?versionId={quote(version, safe='')}",
             "metadata": {"filename": name, "media_type": media_type, "byte_length": size}}

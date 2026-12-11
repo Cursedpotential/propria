@@ -72,27 +72,41 @@ def _required(value: str, label: str, setting_name: str) -> str:
     return value
 
 
-def _b2_credentials() -> tuple[str, str]:
-    """Return (account, key) from the b2 key file: a JSON object, two ``account=``/``key=`` lines, or an rclone ini."""
+def _storage_credentials() -> tuple[str, str, str, str]:
+    """Return (account, key, endpoint_url, region) from the key file: JSON, two lines, or rclone ini."""
     text = _read_secret(settings.search_b2_key_file, "names side", "search_b2_key_file")
     if text.lstrip().startswith("{"):
         try:
             blob = json.loads(text)
-            return blob["access_key_id"], blob["secret_access_key"]
+            account = blob["access_key_id"]
+            key = blob["secret_access_key"]
         except (ValueError, KeyError) as error:
             raise RuntimeError(f"names side: search_b2_key_file JSON lacks access_key_id/secret_access_key: {error}") from None
+        endpoint_url = str(blob.get("endpoint_url") or "").strip() or _B2_ENDPOINT
+        region = str(blob.get("region") or "").strip() or _B2_REGION
+        return account, key, endpoint_url, region
     section = text
     match = re.search(r"^\[b2\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
     if match:
         section = match.group(1)
-    account = re.search(r"^\s*account\s*=\s*(\S+)\s*$", section, re.MULTILINE)
-    key = re.search(r"^\s*key\s*=\s*(\S+)\s*$", section, re.MULTILINE)
+    account = re.search(r"^\s*(?:account|access_key_id)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
+    key = re.search(r"^\s*(?:key|secret_access_key)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
     if not account or not key:
         raise RuntimeError(
             f"names side: search_b2_key_file {settings.search_b2_key_file!r} has no account=/key= pair "
             "(expected two lines or an rclone [b2] section)"
         )
-    return account.group(1), key.group(1)
+    endpoint_match = re.search(r"^\s*(?:endpoint_url|endpoint)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
+    region_match = re.search(r"^\s*region\s*=\s*(\S+)\s*$", section, re.MULTILINE)
+    endpoint_url = endpoint_match.group(1).strip() if endpoint_match else _B2_ENDPOINT
+    region = region_match.group(1).strip() if region_match else _B2_REGION
+    return account.group(1), key.group(1), endpoint_url, region
+
+
+def _b2_credentials() -> tuple[str, str]:
+    """Return (account, key) from the b2 key file: a JSON object, two ``account=``/``key=`` lines, or an rclone ini."""
+    account, key, _, _ = _storage_credentials()
+    return account, key
 
 
 def _table_location(unity: str, name: str, label: str, schema: str = "casevault.index") -> str | None:
@@ -113,10 +127,10 @@ def _table_location(unity: str, name: str, label: str, schema: str = "casevault.
 
 
 def _delta_options() -> dict[str, str]:
-    """S3 options for the Delta tables on B2, from the b2 key file."""
-    account, key = _b2_credentials()
+    """S3 options for the Delta tables, from the key file (falling back to B2 endpoint/region when absent)."""
+    account, key, endpoint_url, region = _storage_credentials()
     return {"AWS_ACCESS_KEY_ID": account, "AWS_SECRET_ACCESS_KEY": key,
-            "AWS_ENDPOINT_URL": _B2_ENDPOINT, "AWS_REGION": _B2_REGION}
+            "AWS_ENDPOINT_URL": endpoint_url, "AWS_REGION": region}
 
 
 def _locator(unity: str) -> search_cache.Locate:

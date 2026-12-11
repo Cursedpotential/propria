@@ -28,6 +28,7 @@ from typing import Any, BinaryIO
 
 from .detectors.sms_backup import SmsBackupDetector
 from .inventory import inventory_from_records
+from .locations import primary_storage_scheme
 from .models import Container, DiscoveryReport, Evidence
 from .paths import stable_id
 from .reader import SourceReader
@@ -160,9 +161,10 @@ def propose_group(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, g
 
     beside = {r["key"] for r in rows
               if (r["key"].rsplit("/", 1)[0] + "/" if "/" in r["key"] else "") in folders and classify(r["key"])}
-    records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
+    scheme = primary_storage_scheme()
+    records = [{"uri": f"{scheme}://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
-                "metadata": {"source": "mount_scan", "provider": "b2", "bucket": bucket, "key": r["key"],
+                "metadata": {"source": "mount_scan", "provider": scheme, "bucket": bucket, "key": r["key"],
                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
                for r in rows if r["key"] in keep or r["key"] in attached or r["key"] in beside]
     inventory = inventory_from_records(records)

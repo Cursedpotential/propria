@@ -227,6 +227,7 @@ def register_cell_routes(app: FastAPI) -> None:
     @app.delete("/v1/cells/{cell_id}", tags=["cells"], operation_id="removeCell")
     def remove_cell(cell_id: str, request: Request):
         from casebible_index.object_store import ObjectStoreError
+        from propria_containerkit.locations import accepted_storage_schemes
         from server.studio.home import B2HomeWriter
 
         owner(request)
@@ -239,11 +240,12 @@ def register_cell_routes(app: FastAPI) -> None:
             raise HTTPException(502, "The Cell's B2 files could not be listed") from exc
         removed = ws.remove_cell(cell_id)
         bucket = location["bucket"]
+        schemes = accepted_storage_schemes()
         kept = set(removed["kept_files"])
         hidden = []
         try:
             for key in sorted(keys):
-                if key in kept or f"b2://{bucket}/{key}" in kept or f"b2:{bucket}/{key}" in kept:
+                if key in kept or any(f"{s}://{bucket}/{key}" in kept or f"{s}:{bucket}/{key}" in kept for s in schemes):
                     continue
                 writer.delete(bucket, key)
                 hidden.append(key)

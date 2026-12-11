@@ -123,11 +123,27 @@ func ObjectStoreResolvers(root string, stores objectstores.Stores, legacy map[st
 	resolvers := make(map[string]platformpostgres.ImmutableAcquisitionResolver, len(stores))
 	for _, scheme := range stores.Schemes() {
 		// Credentials are read on first use so a bad file never stops the worker starting.
-		resolver, err := newObjectStorageAcquisitionResolver(root, scheme, NewLazyObjectClient(scheme, stores[scheme]))
+		credPath := stores[scheme]
+		var (
+			resolver platformpostgres.ImmutableAcquisitionResolver
+			err      error
+		)
+		if strings.EqualFold(scheme, "gdrive") || isGDriveCredentialFile(credPath) {
+			resolver, err = newLazyGDriveAcquisitionResolver(root, scheme, credPath)
+		} else {
+			resolver, err = newObjectStorageAcquisitionResolver(root, scheme, NewLazyObjectClient(scheme, credPath))
+		}
 		if err != nil {
 			return nil, err
 		}
 		resolvers[scheme] = resolver
+	}
+	if _, ok := resolvers["gdrive"]; !ok && hasGDriveEnvConfig() {
+		resolver, err := newLazyGDriveAcquisitionResolver(root, "gdrive", "")
+		if err != nil {
+			return nil, err
+		}
+		resolvers["gdrive"] = resolver
 	}
 	return resolvers, nil
 }

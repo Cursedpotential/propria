@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 from typing import Mapping
 
+from .locations import primary_storage_volume_name, primary_storage_volume_root
 from .placement import VOLUME_NAME, VOLUME_ROOT
 
 API_PATH = "/api/2.1/unity-catalog"
@@ -45,18 +46,20 @@ class ContainersVolume:
         Raises UnityError when Unity is unreachable, the volume is missing, or its name, type (must be EXTERNAL)
         or location differs from ``placement.VOLUME_NAME`` / ``VOLUME_ROOT``. Read-only; one GET.
         """
-        request = urllib.request.Request(f"{self.base_url}{API_PATH}/volumes/{VOLUME_NAME}",
+        volume_name = primary_storage_volume_name()
+        volume_root = primary_storage_volume_root()
+        request = urllib.request.Request(f"{self.base_url}{API_PATH}/volumes/{volume_name}",
                                          headers={"accept": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 volume = json.loads(response.read())
         except urllib.error.HTTPError as exc:
-            raise UnityError(f"Unity volume {VOLUME_NAME} is unavailable (HTTP {exc.code})") from exc
+            raise UnityError(f"Unity volume {volume_name} is unavailable (HTTP {exc.code})") from exc
         except (urllib.error.URLError, OSError, ValueError) as exc:
             raise UnityError(f"Unity at {self.base_url} is unreachable: {exc}") from exc
-        if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
-                or (volume.get("storage_location") or "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
-            raise UnityError(f"Unity volume {VOLUME_NAME} differs from the approved external volume at {VOLUME_ROOT}")
+        if (volume.get("full_name") != volume_name or volume.get("volume_type") != "EXTERNAL"
+                or (volume.get("storage_location") or "").rstrip("/") != volume_root or not volume.get("volume_id")):
+            raise UnityError(f"Unity volume {volume_name} differs from the approved external volume at {volume_root}")
         return {key: volume[key] for key in ("full_name", "volume_id", "volume_type", "storage_location")}
 
 

@@ -3,10 +3,15 @@
 package profferworker
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
@@ -14,10 +19,41 @@ import (
 	"github.com/Cursedpotential/probata/engine/smsraw"
 )
 
+type gdriveSMSClient struct {
+	client *acquisition.GDriveClient
+}
+
+func (g *gdriveSMSClient) GetObject(ctx context.Context, in *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	key := aws.ToString(in.Key)
+	versionID := aws.ToString(in.VersionId)
+	byteRange := aws.ToString(in.Range)
+	var (
+		body io.ReadCloser
+		size int64
+		err  error
+	)
+	if byteRange != "" {
+		body, size, err = g.client.OpenObjectRange(ctx, key, versionID, byteRange)
+	} else {
+		body, size, err = g.client.OpenObject(ctx, key, versionID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &s3.GetObjectOutput{
+		Body:      body,
+		VersionId: aws.String(versionID),
+	}
+	if size >= 0 {
+		out.ContentLength = aws.Int64(size)
+	}
+	return out, nil
+}
+
 // smsRawService builds the SMS scan and copy from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
 // Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_NS, SMSRAW_SURREAL_DB, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET,
-// SMSRAW_CACHE_ROOT (the SMS cache folder) and the b2 entry of OBJECT_STORES_JSON (the worker's B2 client, which only reads the backup;
-// attachments are put into the cell's Surreal bucket).
+// SMSRAW_CACHE_ROOT (the SMS cache folder) and the configured primary scheme (or b2) entry of OBJECT_STORES_JSON
+// (the worker's primary store client, which only reads the backup; attachments are put into the cell's Surreal bucket).
 func smsRawService() (*smsraw.Service, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
 	if url == "" {
@@ -35,17 +71,38 @@ func smsRawService() (*smsraw.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	credPath, ok := stores["b2"]
+	scheme := objectstores.PrimaryScheme()
+	credPath, ok := stores[scheme]
+	if !ok && scheme != "b2" {
+		credPath, ok = stores["b2"]
+		if ok {
+			scheme = "b2"
+		}
+	}
 	if !ok {
-		return nil, errors.New("sms raw needs a b2 object store in OBJECT_STORES_JSON")
+		return nil, fmt.Errorf("sms raw needs a %s object store in OBJECT_STORES_JSON", objectstores.PrimaryScheme())
 	}
-	cfg, err := acquisition.LoadObjectStorageConfigFile(credPath)
-	if err != nil {
-		return nil, err
-	}
-	client, err := acquisition.NewS3Client(cfg)
-	if err != nil {
-		return nil, err
+	var client smsraw.S3
+	if strings.EqualFold(scheme, "gdrive") || acquisition.IsGDriveCredentialFile(credPath) {
+		gcfg, err := acquisition.LoadGDriveConfigFile(credPath)
+		if err != nil {
+			return nil, err
+		}
+		gc, err := acquisition.NewGDriveClient(gcfg)
+		if err != nil {
+			return nil, err
+		}
+		client = &gdriveSMSClient{client: gc}
+	} else {
+		cfg, err := acquisition.LoadObjectStorageConfigFile(credPath)
+		if err != nil {
+			return nil, err
+		}
+		s3c, err := acquisition.NewS3Client(cfg)
+		if err != nil {
+			return nil, err
+		}
+		client = s3c
 	}
 	return smsraw.New(smsraw.Config{Bucket: os.Getenv("SMSRAW_BUCKET"), CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
 		Surreal: rawcopy.Target{URL: url, Namespace: ns, Database: db, User: user, Pass: pass}}, client)

@@ -29,7 +29,12 @@ from __future__ import annotations
 import json
 from urllib.parse import quote, unquote, urlsplit
 
-from .locations import DEFAULT_BUCKET  # the one bucket declaration (TASK-263)
+from .locations import (
+    DEFAULT_BUCKET,
+    accepted_storage_schemes,
+    primary_storage_bucket,
+    primary_storage_scheme,
+)  # the one storage declaration (TASK-263)
 
 PINNED = "pinned"
 #: ``resolution_basis`` of a pin to the verified destination of a completed move (the source is hidden).
@@ -38,23 +43,28 @@ PLACEMENT_MOVE = "placement_move"
 PIN_KEYS = ("catalog", "observed_locator", "unpinned_reason")
 
 
+def primary_uri(bucket: str, key: str, *, scheme: str | None = None) -> str:
+    """``<scheme>://<bucket>/<key>`` with the key percent-encoded except ``/``."""
+    return f"{scheme or primary_storage_scheme()}://{bucket}/{quote(key, safe='/')}"
+
+
 def b2_uri(bucket: str, key: str) -> str:
-    """``b2://<bucket>/<key>`` with the key percent-encoded except ``/`` (the form placement already writes). Pure."""
-    return f"b2://{bucket}/{quote(key, safe='/')}"
+    """Primary object-store URI (uses configured PROPRIA_PRIMARY_STORAGE_SCHEME; defaults to ``b2://``)."""
+    return primary_uri(bucket, key)
 
 
 def is_pinned(source: dict) -> bool:
-    """True when a membership source names an exact B2 object version (``b2://`` locator and a version). Pure."""
+    """True when a membership source names an exact pinned object version under an accepted storage scheme. Pure."""
     parsed = urlsplit(source.get("source_locator") or "")
     version = source.get("provider_version") or source.get("source_version_id")
-    return (parsed.scheme == "b2" and bool(parsed.netloc) and bool(version) and version != "null"
+    return (parsed.scheme in accepted_storage_schemes() and bool(parsed.netloc) and bool(version) and version != "null"
             and source.get("version_state") == PINNED)
 
 
 def b2_key(source: dict) -> str | None:
-    """The B2 key of a ``b2://`` source locator, decoded; None for any other locator. Pure."""
+    """The object key of a configured/``b2://``/``s3://`` source locator, decoded; None for any other locator. Pure."""
     parsed = urlsplit(source.get("source_locator") or "")
-    return unquote(parsed.path).lstrip("/") if parsed.scheme in ("b2", "s3") else None
+    return unquote(parsed.path).lstrip("/") if parsed.scheme in accepted_storage_schemes() else None
 
 
 def placed_pins(publications: list[dict], removals: list[dict] | None = None) -> dict[str, dict]:
@@ -129,7 +139,7 @@ def resolve_pins(sources: list[dict], *, placed: dict[str, dict] | None = None, 
         oid = source["observation_id"]
         row = placed.get(oid)
         if row and row.get("key") and row.get("object_version_id"):
-            queries.append(source | {"source_locator": b2_uri(row["bucket"] or DEFAULT_BUCKET, row["key"]),
+            queries.append(source | {"source_locator": primary_uri(row["bucket"] or primary_storage_bucket(), row["key"]),
                                      "provider_version": row["object_version_id"],
                                      "source_occurrence_id": row.get("file_id") or source.get("source_occurrence_id")})
         else:
@@ -164,7 +174,7 @@ def pinned_source(source: dict, row: dict) -> dict:
     if source.get("size") is not None and row.get("size") is not None and source["size"] != row["size"]:
         raise ValueError(f"indexed size {row['size']} differs from the adopted size {source['size']}")
     old = source.get("source_locator")
-    new = b2_uri(row.get("bucket") or DEFAULT_BUCKET, row["key"])
+    new = primary_uri(row.get("bucket") or primary_storage_bucket(), row["key"])
     out = {k: v for k, v in source.items() if k != "unpinned_reason"}
     out.update({"source_locator": new, "provider_version": row["object_version_id"],
                 "source_version_id": row["object_version_id"], "version_state": PINNED,

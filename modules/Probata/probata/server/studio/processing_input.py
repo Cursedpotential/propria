@@ -111,7 +111,10 @@ class ProcessingInput:
         selected = await filesystem.original_sources(cid, package_id)
         if selected["membership_revision"] != home["membership_revision"]:
             raise HTTPException(409, "The Cell membership changed while preparing to process it. Try again.")
+        from propria_containerkit.locations import primary_storage_scheme
+
         members = []
+        default_scheme = primary_storage_scheme()
         async with filesystem.placement.object_store() as objects:
             for original in selected["sources"]:
                 if not original["consolidated"]:
@@ -136,7 +139,7 @@ class ProcessingInput:
                         "source_kind": package.get("kind")
                         if package.get("kind") in {"ai_conversation", "human_messaging", "document", "image", "geodata"}
                         else "",
-                        "source_ref": "b2://" + location["bucket"] + "/" + location["key"],
+                        "source_ref": f"{location.get('provider') or default_scheme}://{location['bucket']}/{location['key']}",
                         "b2_version": location["version"],
                         "byte_length": location["size"],
                         "record_pointer": source.get("internal_locator"),

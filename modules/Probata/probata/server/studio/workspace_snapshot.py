@@ -5,9 +5,12 @@ from fastapi import HTTPException
 
 def read_workspace_catalog(workspace, store, package_id: str, revision: str, receipt_id: str) -> dict:
     """Read the current adopted package, frozen plan and both placement audits without moving a source."""
+    from propria_containerkit.locations import primary_storage_scheme
     from propria_containerkit.membership import fingerprint
     from propria_containerkit.pins import b2_uri
     from propria_containerkit.placement import validate_publication
+
+    provider = primary_storage_scheme()
 
     package = workspace.package_document(package_id, member_limit=5000)
     if not package or not package.get("adopted"):
@@ -113,11 +116,11 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
                 "native_locator": native_locator,
                 "byte_length": row["size"],
                 "originals": [{
-                    "provider": "b2", "bucket": row["bucket"], "key": row["destination"],
+                    "provider": provider, "bucket": row["bucket"], "key": row["destination"],
                     "provider_version_id": row["destination_version"],
                 }],
                 "received_source": {
-                    "provider": "b2", "bucket": row["bucket"], "key": row["key"],
+                    "provider": provider, "bucket": row["bucket"], "key": row["key"],
                     "provider_version_id": row["b2_version"],
                 },
             })

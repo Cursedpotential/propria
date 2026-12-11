@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/surrealsink"
 	"go.temporal.io/sdk/activity"
 )
@@ -105,7 +106,7 @@ func (in MessengerSelectionInput) validate() error {
 		u, err := url.Parse(s.SourceRef)
 		digest, hashErr := hex.DecodeString(s.CatalogHash)
 		key := s.generation(in.MatterID)
-		if err != nil || u.Scheme != "b2" || u.Host == "" || len(u.Path) <= 1 || u.User != nil || u.Fragment != "" || u.RawQuery != "" ||
+		if err != nil || !objectstores.IsSupportedPrimaryScheme(u.Scheme) || u.Host == "" || len(u.Path) <= 1 || u.User != nil || u.Fragment != "" || u.RawQuery != "" ||
 			s.Path == "" || s.B2Version == "" || s.CommitDecision == "" || s.OccurrenceID == "" || s.VersionID == "" || s.GenerationID == "" ||
 			s.ByteLength <= 0 || s.RecordCount <= 0 || hashErr != nil || s.CatalogHash != strings.ToLower(s.CatalogHash) ||
 			!((s.CatalogHashAlgo == "sha1" && len(digest) == 20) || (s.CatalogHashAlgo == "sha256" && len(digest) == 32)) ||

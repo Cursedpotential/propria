@@ -37,9 +37,11 @@ def identity(params):
     if not isinstance(ref, str) or len(ref) > 4096:
         raise ContextInvalid("source_ref must be bounded")
     uri = urlsplit(ref)
+    primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    allowed_schemes = {"file", "r2", "b2", "s3", "gdrive", primary}
     upload = re.fullmatch(r"upload://[0-9a-f]{64}", ref) is not None
     if (
-        (uri.scheme not in {"file", "r2", "b2"} and not upload)
+        (uri.scheme not in allowed_schemes and not upload)
         or (not uri.path and not upload)
         or uri.query
         or uri.fragment
@@ -386,6 +388,120 @@ def _cached(params, stage):
     return _receipt(path.as_uri(), _read(params, stage, path.as_uri()), params) if path.exists() else None
 
 
+def _object_store_path(scheme: str) -> str | None:
+    """Resolve a scheme's credential file path from OBJECT_STORES_JSON when configured."""
+    raw = os.environ.get("OBJECT_STORES_JSON", "").strip()
+    if not raw:
+        return None
+    try:
+        stores = json.loads(raw)
+    except ValueError as exc:
+        raise ContextInvalid("OBJECT_STORES_JSON is not valid JSON") from exc
+    if isinstance(stores, dict):
+        candidate = stores.get(scheme)
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return None
+
+
+def _credentials_path_for_scheme(scheme: str, endpoint: str | None) -> str | None:
+    """Resolve the credential file path for an object-store URI scheme."""
+    if scheme == "gdrive":
+        return (
+            os.environ.get("AI_CONTEXT_GDRIVE_CREDENTIALS_FILE")
+            or os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE")
+            or os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+            or _object_store_path("gdrive")
+            or ""
+        ).strip() or None
+    if scheme == "b2":
+        direct = os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE", "").strip()
+        if direct:
+            return direct
+        if not endpoint:
+            return (
+                os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+                or _object_store_path("b2")
+                or ""
+            ).strip() or None
+        return None
+    if not endpoint:
+        path = _object_store_path(scheme)
+        if path:
+            return path
+        primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+        if scheme == primary:
+            return (
+                os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE")
+                or os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+                or ""
+            ).strip() or None
+    return None
+
+
+def _is_gdrive_credentials(credentials: dict) -> bool:
+    """Return True when a parsed credential JSON configures Google Drive OAuth."""
+    try:
+        from casebible_index.gdrive_store import is_gdrive_document
+    except ImportError:
+        return credentials.get("type") == "gdrive_oauth" or "refresh_token" in credentials
+    return is_gdrive_document(credentials)
+
+
+def _read_gdrive_bytes(
+    credentials: dict | None,
+    *,
+    bucket: str,
+    key: str,
+    version_id: str | None,
+    maximum: int,
+) -> bytes:
+    """Read one Google Drive object via GoogleDriveStore + open_gdrive_pinned_file."""
+    import asyncio
+
+    from casebible_index.gdrive_store import (
+        GDriveCredentials,
+        GoogleDriveStore,
+        open_gdrive_pinned_file,
+        parse_version_id,
+    )
+    from casebible_index.object_store import ObjectStoreError, configured_credentials
+
+    try:
+        if credentials is not None:
+            creds = GDriveCredentials.from_document(credentials)
+        else:
+            loaded = configured_credentials("gdrive")
+            if not isinstance(loaded, GDriveCredentials):
+                raise ContextInvalid("Google Drive credentials are required")
+            creds = loaded
+    except ObjectStoreError as exc:
+        raise ContextInvalid(str(exc)) from None
+
+    async def _head() -> tuple[str, int]:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as async_client:
+            store = GoogleDriveStore(creds, bucket, async_client)
+            info = await store.head_object(key, version_id=version_id)
+            return str(info["version_id"]), int(info["size"])
+
+    try:
+        resolved_version, size = asyncio.run(_head())
+        if size > maximum:
+            raise ContextInvalid("document exceeds source bound")
+        if version_id:
+            req_fid, req_rev = parse_version_id(version_id)
+            res_fid, res_rev = parse_version_id(resolved_version)
+            if res_fid != req_fid or (req_rev is not None and res_rev != req_rev):
+                raise ContextInvalid("document provider version differs")
+        with httpx.Client(timeout=60, follow_redirects=False) as client:
+            with open_gdrive_pinned_file(creds, resolved_version, size, client) as stream:
+                return stream.read(maximum + 1)
+    except ContextInvalid:
+        raise
+    except (FileNotFoundError, ValueError, ObjectStoreError, httpx.HTTPError) as exc:
+        raise ContextInvalid(f"document Google Drive read failed: {exc}") from None
+
+
 def _source_bytes(params):
     """Read one configured file or exact provider object; inputs source, output bounded bytes, effects GET/read."""
     source = identity(params)
@@ -435,36 +551,49 @@ def _source_bytes(params):
         with path.open("rb") as stream:
             body = stream.read(maximum + 1)
     else:
-        import boto3
-
         endpoint = os.environ.get("AI_CONTEXT_B2_ENDPOINT_URL" if uri.scheme == "b2" else "AI_CONTEXT_S3_ENDPOINT_URL")
         options = {}
-        credentials_path = os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE") if uri.scheme == "b2" else None
+        credentials = None
+        credentials_path = _credentials_path_for_scheme(uri.scheme, endpoint)
         if credentials_path:
             path = Path(credentials_path)
             if not path.is_file() or path.stat().st_size > 16384:
                 raise ContextInvalid("object credentials unavailable")
             credentials = json.loads(path.read_text(encoding="utf-8"))
-            endpoint = endpoint or credentials.get("endpoint_url")
-            options = {
-                "aws_access_key_id": credentials["access_key_id"],
-                "aws_secret_access_key": credentials["secret_access_key"],
-                "region_name": credentials.get("region"),
-            }
-        if not endpoint:
-            raise ContextInvalid("document object endpoint is required")
-        args = {"Bucket": uri.netloc, "Key": unquote(uri.path.lstrip("/"))}
-        if source["provider_version_id"]:
-            args["VersionId"] = source["provider_version_id"]
-        response = boto3.client("s3", endpoint_url=endpoint, **options).get_object(**args)
-        if response.get("ContentLength", 0) > maximum:
-            raise ContextInvalid("document exceeds source bound")
-        try:
-            body = response["Body"].read(maximum + 1)
-        finally:
-            response["Body"].close()
-        if source["provider_version_id"] and response.get("VersionId") != source["provider_version_id"]:
-            raise ContextInvalid("document provider version differs")
+            if not isinstance(credentials, dict):
+                raise ContextInvalid("object credentials unavailable")
+        if uri.scheme == "gdrive" or (credentials is not None and _is_gdrive_credentials(credentials)):
+            body = _read_gdrive_bytes(
+                credentials,
+                bucket=uri.netloc,
+                key=unquote(uri.path.lstrip("/")),
+                version_id=source["provider_version_id"],
+                maximum=maximum,
+            )
+        else:
+            import boto3
+
+            if credentials is not None:
+                endpoint = endpoint or credentials.get("endpoint_url")
+                options = {
+                    "aws_access_key_id": credentials["access_key_id"],
+                    "aws_secret_access_key": credentials["secret_access_key"],
+                    "region_name": credentials.get("region"),
+                }
+            if not endpoint:
+                raise ContextInvalid("document object endpoint is required")
+            args = {"Bucket": uri.netloc, "Key": unquote(uri.path.lstrip("/"))}
+            if source["provider_version_id"]:
+                args["VersionId"] = source["provider_version_id"]
+            response = boto3.client("s3", endpoint_url=endpoint, **options).get_object(**args)
+            if response.get("ContentLength", 0) > maximum:
+                raise ContextInvalid("document exceeds source bound")
+            try:
+                body = response["Body"].read(maximum + 1)
+            finally:
+                response["Body"].close()
+            if source["provider_version_id"] and response.get("VersionId") != source["provider_version_id"]:
+                raise ContextInvalid("document provider version differs")
     if len(body) > maximum:
         raise ContextInvalid("document exceeds source bound")
     return body

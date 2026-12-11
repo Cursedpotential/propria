@@ -65,11 +65,13 @@ def identity(params: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(ref, str) or len(ref) > 4096:
         raise ContextInvalid("source_ref must be a bounded exact URI")
     parsed = urlsplit(ref)
-    if parsed.scheme not in {"file", "r2", "b2"} or parsed.query or parsed.fragment or not parsed.path:
-        raise ContextInvalid("source_ref must be a file://, r2:// or b2:// URI without query or fragment")
+    primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    object_schemes = {"r2", "b2", "s3", "gdrive", primary}
+    if parsed.scheme not in {"file", *object_schemes} or parsed.query or parsed.fragment or not parsed.path:
+        raise ContextInvalid("source_ref must be a configured file or object-store URI without query or fragment")
     if parsed.scheme == "file" and parsed.netloc:
         raise ContextInvalid("file source_ref cannot have a host")
-    if parsed.scheme in {"r2", "b2"} and not parsed.netloc:
+    if parsed.scheme in object_schemes and not parsed.netloc:
         raise ContextInvalid("object source_ref needs a bucket")
     fields: dict[str, str | None] = {"source_ref": ref}
     for name in ("provider_version_id", "package_ref", "source_format"):
@@ -199,11 +201,126 @@ def _receipt(ref: str, bundle: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _object_store_path(scheme: str) -> str | None:
+    """Resolve a scheme's credential file path from OBJECT_STORES_JSON when configured."""
+    raw = os.environ.get("OBJECT_STORES_JSON", "").strip()
+    if not raw:
+        return None
+    try:
+        stores = json.loads(raw)
+    except ValueError as exc:
+        raise ContextInvalid("OBJECT_STORES_JSON is not valid JSON") from exc
+    if isinstance(stores, dict):
+        candidate = stores.get(scheme)
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return None
+
+
+def _credentials_path_for_scheme(scheme: str, endpoint: str | None) -> str | None:
+    """Resolve the credential file path for an object-store URI scheme."""
+    if scheme == "gdrive":
+        return (
+            os.environ.get("AI_CONTEXT_GDRIVE_CREDENTIALS_FILE")
+            or os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE")
+            or os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+            or _object_store_path("gdrive")
+            or ""
+        ).strip() or None
+    if scheme == "b2":
+        direct = os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE", "").strip()
+        if direct:
+            return direct
+        if not endpoint:
+            return (
+                os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+                or _object_store_path("b2")
+                or ""
+            ).strip() or None
+        return None
+    if not endpoint:
+        path = _object_store_path(scheme)
+        if path:
+            return path
+        primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+        if scheme == primary:
+            return (
+                os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE")
+                or os.environ.get("INTAKE_OBJECT_STORE_CREDENTIALS")
+                or ""
+            ).strip() or None
+    return None
+
+
+def _is_gdrive_credentials(credentials: dict[str, Any]) -> bool:
+    """Return True when a parsed credential JSON configures Google Drive OAuth."""
+    try:
+        from casebible_index.gdrive_store import is_gdrive_document
+    except ImportError:
+        return credentials.get("type") == "gdrive_oauth" or "refresh_token" in credentials
+    return is_gdrive_document(credentials)
+
+
+def _read_gdrive_bytes(
+    credentials: dict[str, Any] | None,
+    *,
+    bucket: str,
+    key: str,
+    version_id: str | None,
+    maximum: int,
+) -> bytes:
+    """Read one Google Drive object via GoogleDriveStore + open_gdrive_pinned_file."""
+    import asyncio
+
+    import httpx
+    from casebible_index.gdrive_store import (
+        GDriveCredentials,
+        GoogleDriveStore,
+        open_gdrive_pinned_file,
+        parse_version_id,
+    )
+    from casebible_index.object_store import ObjectStoreError, configured_credentials
+
+    try:
+        if credentials is not None:
+            creds = GDriveCredentials.from_document(credentials)
+        else:
+            loaded = configured_credentials("gdrive")
+            if not isinstance(loaded, GDriveCredentials):
+                raise ContextInvalid("Google Drive credentials are required")
+            creds = loaded
+    except ObjectStoreError as exc:
+        raise ContextInvalid(str(exc)) from None
+
+    async def _head() -> tuple[str, int]:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as async_client:
+            store = GoogleDriveStore(creds, bucket, async_client)
+            info = await store.head_object(key, version_id=version_id)
+            return str(info["version_id"]), int(info["size"])
+
+    try:
+        resolved_version, size = asyncio.run(_head())
+        if size > maximum:
+            raise ContextInvalid("source exceeds byte bound")
+        if version_id:
+            req_fid, req_rev = parse_version_id(version_id)
+            res_fid, res_rev = parse_version_id(resolved_version)
+            if res_fid != req_fid or (req_rev is not None and res_rev != req_rev):
+                raise ContextInvalid("provider object version differs")
+        with httpx.Client(timeout=60, follow_redirects=False) as client:
+            with open_gdrive_pinned_file(creds, resolved_version, size, client) as stream:
+                return stream.read(maximum + 1)
+    except ContextInvalid:
+        raise
+    except (FileNotFoundError, ValueError, ObjectStoreError, httpx.HTTPError) as exc:
+        raise ContextInvalid(f"AI context Google Drive read failed: {exc}") from None
+
+
 def _source_bytes(params: dict[str, Any]) -> bytes:
-    """Read one exact file or provider-versioned R2 object with a byte ceiling.
+    """Read one exact file or provider-versioned object with a byte ceiling.
 
     Inputs: source URI, optional provider version and maximum. Outputs: original
-    bytes. Effects: bounded file or S3 GET. Choose before native decoding.
+    bytes. Effects: bounded file, S3 GET, or Google Drive read. Choose before native decoding.
     """
     source = identity(params)
     maximum = _bound(params, "max_source_bytes", MAX_SOURCE_BYTES)
@@ -218,36 +335,49 @@ def _source_bytes(params: dict[str, Any]) -> bytes:
         with path.open("rb") as stream:
             body = stream.read(maximum + 1)
     else:
-        import boto3
-
         endpoint = os.environ.get(
             "AI_CONTEXT_B2_ENDPOINT_URL" if parsed.scheme == "b2" else "AI_CONTEXT_S3_ENDPOINT_URL"
         )
-        credentials_path = os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE") if parsed.scheme == "b2" else None
+        credentials_path = _credentials_path_for_scheme(parsed.scheme, endpoint)
         options = {}
+        credentials = None
         if credentials_path:
             credentials_file = Path(credentials_path)
             if not credentials_file.is_file() or credentials_file.stat().st_size > 16384:
                 raise ContextInvalid("AI context B2 credential file is unavailable")
             credentials = json.loads(credentials_file.read_text(encoding="utf-8"))
-            endpoint = endpoint or credentials.get("endpoint_url")
-            options = {
-                "aws_access_key_id": credentials["access_key_id"],
-                "aws_secret_access_key": credentials["secret_access_key"],
-                "region_name": credentials.get("region"),
-            }
-        if not endpoint:
-            raise ContextInvalid("AI context object-store endpoint is required")
-        client = boto3.client("s3", endpoint_url=endpoint, **options)
-        kwargs = {"Bucket": parsed.netloc, "Key": unquote(parsed.path.lstrip("/"))}
-        if source["provider_version_id"]:
-            kwargs["VersionId"] = source["provider_version_id"]
-        response = client.get_object(**kwargs)
-        if response.get("ContentLength", 0) > maximum:
-            raise ContextInvalid("source exceeds byte bound")
-        body = response["Body"].read(maximum + 1)
-        if source["provider_version_id"] and response.get("VersionId") != source["provider_version_id"]:
-            raise ContextInvalid("provider object version differs")
+            if not isinstance(credentials, dict):
+                raise ContextInvalid("AI context B2 credential file is unavailable")
+        if parsed.scheme == "gdrive" or (credentials is not None and _is_gdrive_credentials(credentials)):
+            body = _read_gdrive_bytes(
+                credentials,
+                bucket=parsed.netloc,
+                key=unquote(parsed.path.lstrip("/")),
+                version_id=source["provider_version_id"],
+                maximum=maximum,
+            )
+        else:
+            import boto3
+
+            if credentials is not None:
+                endpoint = endpoint or credentials.get("endpoint_url")
+                options = {
+                    "aws_access_key_id": credentials["access_key_id"],
+                    "aws_secret_access_key": credentials["secret_access_key"],
+                    "region_name": credentials.get("region"),
+                }
+            if not endpoint:
+                raise ContextInvalid("AI context object-store endpoint is required")
+            client = boto3.client("s3", endpoint_url=endpoint, **options)
+            kwargs = {"Bucket": parsed.netloc, "Key": unquote(parsed.path.lstrip("/"))}
+            if source["provider_version_id"]:
+                kwargs["VersionId"] = source["provider_version_id"]
+            response = client.get_object(**kwargs)
+            if response.get("ContentLength", 0) > maximum:
+                raise ContextInvalid("source exceeds byte bound")
+            body = response["Body"].read(maximum + 1)
+            if source["provider_version_id"] and response.get("VersionId") != source["provider_version_id"]:
+                raise ContextInvalid("provider object version differs")
     if len(body) > maximum:
         raise ContextInvalid("source exceeds byte bound")
     return body

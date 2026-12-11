@@ -141,14 +141,17 @@ _LANDING = re.compile(r"uploads/\d{4}-\d{2}-\d{2}/upl_[0-9a-f]{32}/")
 
 
 def _b2_document() -> dict[str, str]:
-    """The b2 credential document named by ``OBJECT_STORES_JSON`` (fields as the Platform API reads them)."""
+    """The upload storage credential document named by ``OBJECT_STORES_JSON`` (fields as the Platform API reads them)."""
+    from propria_containerkit.locations import primary_storage_scheme
+
+    scheme = (os.environ.get("PROPRIA_UPLOAD_STORAGE_SCHEME") or "").strip().lower() or primary_storage_scheme()
     try:
-        path = json.loads(os.environ.get("OBJECT_STORES_JSON") or "{}")["b2"]
+        path = json.loads(os.environ.get("OBJECT_STORES_JSON") or "{}")[scheme]
         with open(path, encoding="utf-8") as handle:
             document = json.load(handle)
         return {k: str(document[k]).strip() for k in ("endpoint_url", "region", "access_key_id", "secret_access_key")}
     except (KeyError, OSError, ValueError, TypeError):
-        raise _error("set OBJECT_STORES_JSON with a readable b2 credential document on the proffer worker",
+        raise _error(f"set OBJECT_STORES_JSON with a readable {scheme} credential document on the proffer worker",
                      ERROR_CONFIGURATION, True) from None
 
 

@@ -15,7 +15,8 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
-from casebible_index.object_store import ObjectStore, configured_credentials
+from casebible_index.object_store import configured_credentials, open_object_store
+from propria_containerkit.locations import accepted_storage_schemes
 from temporalio.exceptions import ApplicationError
 
 from server.studio.cell_bucket import CellBucket
@@ -87,7 +88,9 @@ async def split_chat_export_step(request: dict) -> dict:
         pin = export.original
         # Keep both the ZIP and its JSON member in anonymous memory. Only finished documents reach storage.
         with os.fdopen(os.memfd_create("bulk-chat-export"), "w+b") as archive:
-            store = ObjectStore(configured_credentials("b2"), pin["bucket"], client)
+            provider = pin.get("provider")
+            creds = configured_credentials(None if provider == "s3" else provider)
+            store = open_object_store(creds, pin["bucket"], client)
             async for chunk in store.stream(pin["key"], version_id=pin["provider_version_id"]):
                 archive.write(chunk)
             if archive.tell() != export.source["byte_length"]:
@@ -112,7 +115,7 @@ async def resolve_chat_export(client: httpx.AsyncClient, request: dict) -> Place
         raise ApplicationError("Choose a placed Package with one official export ZIP", non_retryable=True)
     member = snapshot["members"][0]
     pin = member["originals"][0]
-    if pin["provider"] != "b2" or not pin["key"].lower().endswith(".zip"):
+    if pin["provider"] not in accepted_storage_schemes() or not pin["key"].lower().endswith(".zip"):
         raise ApplicationError("Expected a placed bulk export ZIP", non_retryable=True)
 
     cell_id = snapshot["unit_metadata"]["container_id"]

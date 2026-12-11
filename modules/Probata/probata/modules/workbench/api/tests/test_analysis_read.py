@@ -161,4 +161,32 @@ def test_findings_validate_actor_scope_and_as_lived_source_clock(monkeypatch, vi
         assert got.claims[0].native_span_end == 5
         assert got.claims[0].native_span_unit == "unicode_codepoint"
         assert got.claims[0].native_span_sha256 == "f" * 64
+
+
+def test_analysis_projections_reads_surreal_directly_without_proffer_502(monkeypatch):
+    """Return available=False cleanly when ana_approved_projection is absent, without calling retired Proffer."""
+    from contextlib import asynccontextmanager
+
+    class FakeStore:
+        async def query(self, sql, params):
+            if sql.strip().upper().startswith("INFO FOR DB"):
+                return {"tables": {}}
+            raise AssertionError(f"unexpected query: {sql}")
+
+    @asynccontextmanager
+    async def fake_open_store():
+        yield FakeStore()
+
+    async def fail_proffer(*_args, **_kwargs):
+        raise AssertionError("analysis_projections must not call retired proffer._request")
+
+    monkeypatch.setattr(analysis, "_case", lambda: dict(matter_id="matter-one", court_case_id="case-one"))
+    monkeypatch.setattr(analysis.analysis_store, "open_store", fake_open_store)
+    monkeypatch.setattr(analysis.proffer, "_request", fail_proffer)
+
+    payload = asyncio.run(analysis.analysis_projections(request()))
+    assert payload["available"] is False
+    assert payload["items"] == []
+    assert payload["has_more"] is False
+    assert payload["next_cursor"] == ""
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

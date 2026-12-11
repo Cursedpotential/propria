@@ -32,6 +32,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from . import documents as docs
+from .locations import accepted_storage_schemes
 from .models import DiscoveryReport
 from .manifest import validate_report
 from .sessions import DatastoreBusy, ReentrantReadWriteLock, SessionLease, SessionManager, SessionUnavailable
@@ -1519,8 +1520,9 @@ class SurrealWorkspace:
         packages = self._query("SELECT unit_id, payload FROM cs_package WHERE owner_container_id = $c "
                                "OR container_id = $c;", {"c": container_id}) or []
         package_ids = [row["unit_id"] for row in packages]
+        prefixes = tuple(f"{s}://" for s in accepted_storage_schemes())
         kept = sorted({member["uri"] for row in packages for member in ((row.get("payload") or {}).get("members") or [])
-                       if str(member.get("uri") or "").startswith("b2://")})
+                       if str(member.get("uri") or "").startswith(prefixes)})
         revisions = self._query("SELECT VALUE unit_id FROM cs_membership_revision WHERE container_id = $c;",
                                 {"c": container_id}) or []
         for package_id in package_ids:

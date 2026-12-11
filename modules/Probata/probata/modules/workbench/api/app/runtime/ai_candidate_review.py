@@ -24,7 +24,7 @@ class ReviewSource(BaseModel):
     Effects: none; never replace empty native object IDs with generated IDs.
     """
     source_version_id: UUID
-    source_ref: str = Field(pattern=r"^b2://", min_length=8, max_length=2048)
+    source_ref: str = Field(pattern=r"^(b2|gdrive|linode|s3)://", min_length=8, max_length=2048)
     version_id: str | None = Field(default=None, min_length=1, max_length=512)
     source_object_id: Literal[""] = ""
     source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")

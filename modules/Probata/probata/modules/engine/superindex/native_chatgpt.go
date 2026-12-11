@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -101,9 +102,9 @@ func NativeChatGPTExportWorkflow(ctx workflow.Context, in NativeChatGPTExportReq
 		}
 	}
 	source, err := url.Parse(in.SourceURI)
-	if err != nil || !strings.HasPrefix(in.SourceURI, "b2://") || source.Host == "" ||
+	if err != nil || !objectstores.IsSupportedPrimaryScheme(source.Scheme) || source.Host == "" ||
 		strings.Trim(source.Path, "/") == "" || source.User != nil || source.RawQuery != "" || source.Fragment != "" {
-		return fail("source_uri must identify an exact b2:// bucket and object key", nil)
+		return fail("source_uri must identify an exact object-store bucket and object key", nil)
 	}
 
 	python := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{

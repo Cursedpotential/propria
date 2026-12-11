@@ -36,7 +36,7 @@ from .inventory import inventory_from_records
 from .quality import QUALITY_FIELDS, copy_quality_policy, exclusion_summary
 from .models import InventoryRow
 
-from .locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
+from .locations import DEFAULT_BUCKET as BUCKET, primary_storage_scheme  # the one bucket declaration (TASK-263)
 SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit <= 100)
 
 # Names Matt's SMS Backup & Restore flow produces: the backups (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) and the
@@ -157,10 +157,11 @@ class VaultListing:
         return kept
 
     def records(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Map rows to inventory records: path relative to the prefix and the ``b2://bucket/key`` URI."""
-        return [{"uri": f"b2://{self.bucket}/{r['key']}", "path": r["key"][len(self.key_prefix):],
+        """Map rows to inventory records: path relative to the prefix and the primary object-store URI."""
+        scheme = primary_storage_scheme()
+        return [{"uri": f"{scheme}://{self.bucket}/{r['key']}", "path": r["key"][len(self.key_prefix):],
                  "size": r.get("size"), "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
-                 "metadata": {"source": "mount_scan", "provider": "b2", "bucket": self.bucket, "key": r["key"],
+                 "metadata": {"source": "mount_scan", "provider": scheme, "bucket": self.bucket, "key": r["key"],
                               "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime"),
                               **{k: r[k] for k in QUALITY_FIELDS if r.get(k) is not None}}}
                 for r in rows]

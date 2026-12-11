@@ -62,6 +62,11 @@ var stepEnv = []steprunner.EnvBinding{
 	{Child: "CS_SCAN_ROOTS_JSON"}, {Child: "CS_MOUNT_ALIASES_JSON"}, {Child: "CS_SUPERINDEX_PREFIXES_JSON"},
 	{Child: "CS_RETIRED_KEY_PREFIXES_JSON"}, {Child: "CS_OWNER_SUBJECTS"},
 	{Child: "OBJECT_STORES_JSON"}, {Child: "PROPRIA_PLACEMENT_UNITY_URL"},
+	{Child: "PROPRIA_PRIMARY_STORAGE_SCHEME"}, {Child: "PROPRIA_PRIMARY_STORAGE_BUCKET"},
+	{Child: "PROPRIA_PRIMARY_STORAGE_HOME_PREFIX"}, {Child: "PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES"},
+	{Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_NAME"}, {Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT"},
+	{Child: "PROPRIA_UPLOAD_STORAGE_SCHEME"}, {Child: "PROPRIA_UPLOAD_STORAGE_BUCKET"},
+	{Child: "CS_SOURCE_BUCKET"},
 	// The kit's search client reads the Platform API's internal address from PLATFORM_API_URL only (2026-11-25; the
 	// SMS proposal's copy-quality lookup and the rescan's Unity re-find both call it).
 	{Child: "PLATFORM_API_URL"},

@@ -22,8 +22,11 @@ from xml.etree import ElementTree
 
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
-from propria_containerkit.locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
-HOME_PREFIX = "vault/propria-containers/"
+from propria_containerkit.locations import (
+    DEFAULT_BUCKET as BUCKET,  # the one bucket declaration (TASK-263)
+    primary_storage_home_prefix,
+)
+HOME_PREFIX = primary_storage_home_prefix()
 SINGLE_COPY_LIMIT = 5_000_000_000  # B2's largest CopyObject
 PART = 128 * 1024 * 1024
 MAX_PARTS = 10_000
@@ -130,6 +133,35 @@ class CaseVaultStore(ObjectStore):
         if response.status_code not in (200, 204):
             raise ObjectStoreError(f"B2 DeleteObject returned HTTP {response.status_code}")
         return {"state": "hidden", "delete_marker_version": response.headers.get("x-amz-version-id")}
+
+    async def put_bytes(
+        self,
+        key: str,
+        body: bytes,
+        content_type: str = "application/octet-stream",
+        *,
+        if_none_match: bool = False,
+        metadata: dict[str, str] | None = None,
+    ) -> str:
+        """Write one object and return its provider version ID."""
+        headers: dict[str, str] = {"content-type": content_type}
+        if if_none_match:
+            headers["if-none-match"] = "*"
+        if metadata:
+            for meta_key, meta_val in metadata.items():
+                name = meta_key if meta_key.lower().startswith("x-amz-meta-") else f"x-amz-meta-{meta_key}"
+                headers[name] = str(meta_val)
+        response = await self.request("PUT", key, headers=headers, body=body)
+        version = response.headers.get("x-amz-version-id")
+        if response.status_code != 200 or not version:
+            raise ObjectStoreError(f"Object store PUT {key} returned HTTP {response.status_code}")
+        return version
+
+    async def delete_key(self, key: str) -> None:
+        """Hide one object behind a delete marker without deleting prior versions."""
+        response = await self.request("DELETE", key)
+        if response.status_code not in (200, 204):
+            raise ObjectStoreError(f"Object store DELETE {key} returned HTTP {response.status_code}")
 
 
 async def move_file(store: CaseVaultStore, member: dict) -> dict:

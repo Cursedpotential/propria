@@ -41,7 +41,66 @@ from urllib.request import url2pathname
 
 from .quality import QUALITY_FIELDS, copy_quality_policy
 
-DEFAULT_BUCKET = "salem-data"
+def primary_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
+    """Configured locator scheme for the primary object store (e.g. 'gdrive', 'linode', 'b2')."""
+    env = os.environ if environ is None else environ
+    return (env.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+
+
+def primary_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
+    """Configured primary bucket name (PROPRIA_PRIMARY_STORAGE_BUCKET -> CS_SOURCE_BUCKET -> 'salem-data')."""
+    env = os.environ if environ is None else environ
+    return (
+        env.get("PROPRIA_PRIMARY_STORAGE_BUCKET")
+        or env.get("CS_SOURCE_BUCKET")
+        or "salem-data"
+    ).strip()
+
+
+def primary_storage_home_prefix(environ: Mapping[str, str] | None = None) -> str:
+    """Configured key prefix under the primary bucket for container and package homes (trailing '/')."""
+    env = os.environ if environ is None else environ
+    raw = (env.get("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX") or "vault/propria-containers/").strip().strip("/")
+    return f"{raw}/" if raw else ""
+
+
+def primary_storage_home_root(environ: Mapping[str, str] | None = None) -> str:
+    """Configured home prefix without trailing slash."""
+    return primary_storage_home_prefix(environ).rstrip("/")
+
+
+def primary_storage_source_prefixes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Allowed source key prefixes inside the primary bucket (comma-separated; '*' admits any key)."""
+    env = os.environ if environ is None else environ
+    raw = env.get("PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES")
+    if raw is None or not raw.strip():
+        return ("archive/", "consignatio/")
+    if raw.strip() == "*":
+        return ("",)
+    return tuple(part.strip().lstrip("/").rstrip("/") + "/" for part in raw.split(",") if part.strip())
+
+
+def primary_storage_volume_name(environ: Mapping[str, str] | None = None) -> str:
+    """Configured Unity external volume name for containers."""
+    env = os.environ if environ is None else environ
+    return (env.get("PROPRIA_PRIMARY_STORAGE_VOLUME_NAME") or "casevault.placement.vault").strip()
+
+
+def primary_storage_volume_root(environ: Mapping[str, str] | None = None) -> str:
+    """Configured Unity external volume storage_location (without trailing slash)."""
+    env = os.environ if environ is None else environ
+    explicit = (env.get("PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    return f"s3://{primary_storage_bucket(env)}/vault"
+
+
+def accepted_storage_schemes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Object-store locator schemes accepted for pinned sources (configured primary plus legacy b2/s3)."""
+    return tuple(dict.fromkeys((primary_storage_scheme(environ), "b2", "s3")))
+
+
+DEFAULT_BUCKET = primary_storage_bucket()
 
 #: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already
 #: whole-file; its selected-export route narrows members) and ``generic`` candidates are left as they are and listed.
@@ -114,7 +173,8 @@ class SourceLocations:
     prefixes: Mapping[str, str] = field(default_factory=dict)
     mount_aliases: Mapping[str, str] = field(default_factory=dict)
     retired_prefixes: Mapping[str, str] = field(default_factory=dict)
-    bucket: str = DEFAULT_BUCKET
+    bucket: str = field(default_factory=primary_storage_bucket)
+    scheme: str = field(default_factory=primary_storage_scheme)
     _memo: dict = field(default_factory=dict, repr=False, compare=False)
 
     def _cached(self, key: tuple, compute):
@@ -141,7 +201,8 @@ class SourceLocations:
         env = environ if environ is not None else os.environ
         return cls(roots=configured_roots(env), prefixes=superindex_prefixes(env), mount_aliases=mount_aliases(env),
                    retired_prefixes=retired_key_prefixes(env),
-                   bucket=env.get("CS_SOURCE_BUCKET") or DEFAULT_BUCKET)
+                   bucket=primary_storage_bucket(env),
+                   scheme=primary_storage_scheme(env))
 
     def public(self) -> dict:
         """The configuration in force (root folders, prefixes, aliases), for a report. Holds no secret."""
@@ -205,8 +266,11 @@ class SourceLocations:
             return None
         return match, self.roots[match].joinpath(*relative.split("/")), relative
 
+    def _schemes(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys((self.scheme, "b2", "s3")))
+
     def _from_uri(self, uri: str | None) -> tuple[str, Path, str] | None:
-        """(root ID, local file, relative path) from a stored ``file://`` or ``b2://`` URI, through aliases and prefixes."""
+        """(root ID, local file, relative path) from a stored ``file://`` or object-store URI, through aliases and prefixes."""
         if not uri:
             return None
         from .preview import aliased
@@ -216,31 +280,32 @@ class SourceLocations:
             local = Path(url2pathname(aliased(parsed.path, self.mount_aliases)))
             hit = self._inside(local)
             return (hit[0], local, self._resolved(local).relative_to(hit[1]).as_posix()) if hit else None
-        if parsed.scheme in ("b2", "s3"):
+        if parsed.scheme in self._schemes():
             return self.local_for_key(current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes))
         return None
 
     def key_for_uri(self, uri: str | None) -> str | None:
-        """The current B2 key a stored member's URI stands for, or None.
+        """The current object-store key a stored member's URI stands for, or None.
 
-        A ``b2://``/``s3://`` URI names its key (a retired prefix read as its current one); a ``file://`` path counts
+        A configured-scheme/``b2://``/``s3://`` URI names its key (a retired prefix read as its current one); a ``file://`` path counts
         when a root with a key prefix holds it. Used by the copy-quality gate (``quality.CopyQualityGate``).
         """
         if not uri:
             return None
         parsed = urlparse(uri)
-        if parsed.scheme in ("b2", "s3"):
+        if parsed.scheme in self._schemes():
             return current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes) or None
         hit = self._from_uri(uri) if parsed.scheme == "file" else None
         prefix = None if hit is None else self._key_prefix(hit[0])
         return None if prefix is None else prefix + hit[2]
 
     def _uri_for(self, root_id: str, relative: str, local: Path, scheme: str) -> str:
-        """The current URI in the stored URI's scheme: ``b2://bucket/<current prefix><path>`` or the local file URI."""
-        if scheme in ("b2", "s3"):
+        """The current URI in the stored URI's scheme: ``<scheme>://bucket/<current prefix><path>`` or the local file URI."""
+        if scheme in self._schemes():
             prefix = self._key_prefix(root_id)
             if prefix is not None:
-                return f"b2://{self.bucket}/{prefix}{relative}"
+                target_scheme = self.scheme if scheme == "s3" else scheme
+                return f"{target_scheme}://{self.bucket}/{prefix}{relative}"
         return local.as_uri()
 
     # -- the contract ------------------------------------------------------------------------------------------
@@ -473,7 +538,7 @@ def _under_roots(locations: SourceLocations, copies: list[dict], size, path: str
     ones with the stored file name (all of them when none has it)."""
     found = []
     for copy in copies:
-        if copy.get("provider") not in (None, "b2") or copy.get("bucket") != locations.bucket:
+        if copy.get("provider") not in (None, *accepted_storage_schemes()) or copy.get("bucket") != locations.bucket:
             continue
         if size is not None and copy.get("size") is not None and copy["size"] != size:
             continue
@@ -543,14 +608,15 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str, po
                    f"{len(found)} under the roots, so which one sits beside its dependent files is not known")
                 + (f" (copies: {keys})" if keys else ""))
     copy, (root_id, local, relative) = found[0]
-    uri = f"b2://{locations.bucket}/{copy['key']}" if (row.get("uri") or "").startswith(("b2://", "s3://")) \
-        else locations._resolved(local).as_uri()
+    uri = f"{locations.scheme}://{locations.bucket}/{copy['key']}" if (row.get("uri") or "").startswith(
+        tuple(f"{s}://" for s in accepted_storage_schemes())
+    ) else locations._resolved(local).as_uri()
     return Resolved(root_id, relative, locations._resolved(local), uri, basis, True)
 
 
 def _member_key(locations: SourceLocations, hit: Resolved) -> str | None:
-    """The B2 key of a resolved member: from its b2:// URI, else its root's key prefix plus its path; None if unknown."""
-    if hit.uri.startswith(("b2://", "s3://")):
+    """The object-store key of a resolved member: from its locator URI, else its root's key prefix plus its path; None if unknown."""
+    if hit.uri.startswith(tuple(f"{s}://" for s in accepted_storage_schemes())):
         return hit.uri.split("://", 1)[1].partition("#")[0].partition("/")[2] or None
     prefix = locations._key_prefix(hit.root_id)
     return None if prefix is None else prefix + hit.relative_path
@@ -583,7 +649,8 @@ def _exclude_bad_members(locations: SourceLocations, finder, quality, policy,
             found = _under_roots(locations, copies, resolved[path].local.stat().st_size, path)
         if len(found) == 1:
             copy, (root_id, local, relative) = found[0]
-            uri = (f"b2://{locations.bucket}/{copy['key']}" if resolved[path].uri.startswith(("b2://", "s3://"))
+            uri = (f"{locations.scheme}://{locations.bucket}/{copy['key']}" if resolved[path].uri.startswith(
+                   tuple(f"{s}://" for s in accepted_storage_schemes()))
                    else locations._resolved(local).as_uri())
             resolved[path] = Resolved(root_id, relative, locations._resolved(local), uri, "unity_intact_twin", True)
             swapped += 1

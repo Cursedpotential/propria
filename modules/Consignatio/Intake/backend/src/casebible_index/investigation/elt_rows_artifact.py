@@ -6,27 +6,228 @@ import asyncio
 import hashlib
 import json
 import re
+import threading
 from uuid import uuid4
 
+import httpx
 from temporalio.exceptions import ApplicationError
+
+from ..gdrive_store import GDriveCredentials, GoogleDriveStore, RangedGDriveFile, open_gdrive_pinned_file
 
 PART_BYTES = 8 * 1024 * 1024
 READ_BYTES = 1024 * 1024
 
 
+class _GDriveObjectBody(RangedGDriveFile):
+    """Seekable pinned Drive body that closes its dedicated sync httpx.Client on close()."""
+
+    @classmethod
+    def from_pinned(cls, pinned: RangedGDriveFile) -> _GDriveObjectBody:
+        return cls(
+            pinned._credentials,
+            pinned._token,
+            pinned._file_id,
+            pinned._rev_id,
+            pinned._is_head,
+            pinned._size,
+            pinned._client,
+        )
+
+    def iter_chunks(self, chunk_size: int = READ_BYTES):
+        while chunk := self.read(chunk_size):
+            yield chunk
+
+    def close(self) -> None:
+        try:
+            super().close()
+        finally:
+            self._client.close()
+
+
+class _GDriveArtifactClient:
+    """S3-compatible subset adapter over GoogleDriveStore for B2ContainerArtifact."""
+
+    def __init__(
+        self,
+        credentials: GDriveCredentials,
+        *,
+        transport: httpx.BaseTransport | httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._credentials = credentials
+        self._transport = transport
+        self._state_lock = threading.Lock()
+        self._access_token: str | None = None
+        self._token_expires_at: float = 0.0
+        self._folder_cache: dict[str, str] = {}
+        self._uploads: dict[str, dict] = {}
+
+    def _run(self, bucket: str, coro_factory):
+        async def _execute():
+            kwargs: dict = {"timeout": httpx.Timeout(120, connect=20), "follow_redirects": False}
+            if self._transport is not None:
+                kwargs["transport"] = self._transport
+            async with httpx.AsyncClient(**kwargs) as http:
+                store = GoogleDriveStore(self._credentials, bucket, http)
+                with self._state_lock:
+                    store._access_token = self._access_token
+                    store._token_expires_at = self._token_expires_at
+                    store._folder_cache = dict(self._folder_cache)
+                try:
+                    return await coro_factory(store)
+                finally:
+                    with self._state_lock:
+                        if store._access_token is not None:
+                            self._access_token = store._access_token
+                            self._token_expires_at = store._token_expires_at
+                        self._folder_cache = dict(store._folder_cache)
+
+        return asyncio.run(_execute())
+
+    def put_object(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        Body: bytes | bytearray | memoryview = b"",
+        ContentType: str = "application/octet-stream",
+        **_kwargs,
+    ) -> dict[str, str]:
+        payload = bytes(Body)
+        version_id = self._run(
+            Bucket,
+            lambda store: store.put_bytes(Key, payload, content_type=ContentType),
+        )
+        return {"VersionId": version_id}
+
+    def create_multipart_upload(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        ContentType: str = "application/octet-stream",
+        **_kwargs,
+    ) -> dict[str, str]:
+        upload_id = uuid4().hex
+        with self._state_lock:
+            self._uploads[upload_id] = {
+                "bucket": Bucket,
+                "key": Key,
+                "content_type": ContentType,
+                "parts": {},
+            }
+        return {"UploadId": upload_id}
+
+    def upload_part(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        UploadId: str,
+        PartNumber: int,
+        Body: bytes | bytearray | memoryview,
+        **_kwargs,
+    ) -> dict[str, str]:
+        payload = bytes(Body)
+        etag = f'"{hashlib.md5(payload).hexdigest()}"'
+        with self._state_lock:
+            upload = self._uploads.get(UploadId)
+            if upload is None or upload["bucket"] != Bucket or upload["key"] != Key:
+                raise ValueError(f"Unknown Google Drive multipart upload: {UploadId}")
+            upload["parts"][PartNumber] = (etag, payload)
+        return {"ETag": etag}
+
+    def complete_multipart_upload(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        UploadId: str,
+        MultipartUpload: dict,
+        **_kwargs,
+    ) -> dict[str, str]:
+        with self._state_lock:
+            upload = self._uploads.pop(UploadId, None)
+        if upload is None or upload["bucket"] != Bucket or upload["key"] != Key:
+            raise ValueError(f"Unknown Google Drive multipart upload: {UploadId}")
+        ordered_parts = sorted(MultipartUpload.get("Parts") or [], key=lambda p: p["PartNumber"])
+        if not ordered_parts:
+            raise ValueError("Multipart upload requires at least one part")
+        chunks: list[bytes] = []
+        parts_map = upload["parts"]
+        for entry in ordered_parts:
+            part_num = entry["PartNumber"]
+            stored = parts_map.get(part_num)
+            if stored is None or stored[0] != entry.get("ETag"):
+                raise ValueError(f"Invalid part {part_num} for Google Drive multipart upload")
+            chunks.append(stored[1])
+        payload = b"".join(chunks)
+        del chunks
+        parts_map.clear()
+        version_id = self._run(
+            Bucket,
+            lambda store: store.put_bytes(Key, payload, content_type=upload["content_type"]),
+        )
+        return {"VersionId": version_id}
+
+    def head_object(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        VersionId: str | None = None,
+        **_kwargs,
+    ) -> dict[str, object]:
+        info = self._run(Bucket, lambda store: store.head_object(Key, version_id=VersionId))
+        return {
+            "VersionId": str(info["version_id"]),
+            "ContentLength": int(info["size"]),
+            "ETag": str(info.get("etag") or ""),
+        }
+
+    def get_object(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+        VersionId: str | None = None,
+        **_kwargs,
+    ) -> dict[str, object]:
+        info = self._run(Bucket, lambda store: store.head_object(Key, version_id=VersionId))
+        version = str(info["version_id"])
+        size = int(info["size"])
+        sync_kwargs: dict = {"timeout": httpx.Timeout(120, connect=20), "follow_redirects": False}
+        if self._transport is not None:
+            sync_kwargs["transport"] = self._transport
+        sync_client = httpx.Client(**sync_kwargs)
+        try:
+            pinned = open_gdrive_pinned_file(self._credentials, version, size, sync_client)
+            body = _GDriveObjectBody.from_pinned(pinned)
+        except Exception:
+            sync_client.close()
+            raise
+        return {
+            "VersionId": version,
+            "ContentLength": size,
+            "Body": body,
+        }
+
+
 def existing_b2_client():
-    """Open the existing B2 credential binding; no credentials enter receipts.
+    """Open the existing primary object-store credential binding; no credentials enter receipts.
 
     Inputs: the existing OBJECT_STORES_JSON/INTAKE_OBJECT_STORE_CREDENTIALS.
-    Output: an S3 client for that same provider. Effects: reads the existing
+    Output: an S3 client or Google Drive adapter for that same provider. Effects: reads the existing
     credential file only; network operations happen at their explicit callers.
     """
+    from ..object_store import configured_credentials
+
+    credentials = configured_credentials()
+    if isinstance(credentials, GDriveCredentials):
+        return _GDriveArtifactClient(credentials)
+
     import boto3
     from botocore.config import Config
 
-    from ..object_store import configured_credentials
-
-    credentials = configured_credentials("b2")
     return boto3.client(
         "s3",
         endpoint_url=credentials.endpoint_url,
@@ -207,9 +408,11 @@ class B2ContainerArtifact:
             raise ApplicationError(
                 "Derived ELT artifact readback differs from its write receipt", non_retryable=True
             )
+        from propria_containerkit.locations import primary_storage_scheme
+
         self.buffer.clear()
         self.ref = {
-            "source_ref": f"b2://{self.bucket}/{self.key}",
+            "source_ref": f"{primary_storage_scheme()}://{self.bucket}/{self.key}",
             "bucket": self.bucket,
             "key": self.key,
             "provider_version_id": version,
@@ -268,13 +471,15 @@ class B2ContainerArtifact:
         artifact handle. Effects: none until records() reads the pinned B2 version.
         Choose on retries; immutable generation metadata keeps the first complete output.
         """
+        from propria_containerkit.locations import accepted_storage_schemes
+
         artifact = cls(client, container_id, package_id, generation_id)
         prefix = artifact.key.rsplit("/", 2)[0] + "/"
         if (
             ref.get("bucket") != artifact.bucket
             or not isinstance(ref.get("key"), str)
             or not ref["key"].startswith(prefix)
-            or ref.get("source_ref") != f"b2://{artifact.bucket}/{ref['key']}"
+            or ref.get("source_ref") not in {f"{s}://{artifact.bucket}/{ref['key']}" for s in accepted_storage_schemes()}
             or not ref.get("provider_version_id")
             or type(ref.get("byte_length")) is not int
             or ref["byte_length"] < 0

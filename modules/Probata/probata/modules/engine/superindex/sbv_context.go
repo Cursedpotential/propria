@@ -17,6 +17,7 @@ import (
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 	"go.temporal.io/sdk/activity"
@@ -97,8 +98,8 @@ func sbvOriginal(source sbvSourceVersion, in SynapseRequest, format string) (hum
 		return humancontext.Source{}, errors.New("SBV registered source selection or native provider version differs")
 	}
 	uri, err := url.Parse(source.SourceRef)
-	if err != nil || uri.Scheme != "b2" || uri.Host == "" {
-		return humancontext.Source{}, errors.New("SBV original must be the registered B2 source")
+	if err != nil || !objectstores.IsSupportedPrimaryScheme(uri.Scheme) || uri.Host == "" {
+		return humancontext.Source{}, errors.New("SBV original must be the registered object-store source")
 	}
 	out := humancontext.Source{SourceRef: source.SourceRef, SourceVersionRef: source.VersionID, ProviderVersionID: source.ProviderVersionID, ETag: source.Metadata.ETag, Format: format}
 	if source.Metadata.ByteLength != nil {

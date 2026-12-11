@@ -174,36 +174,54 @@ async def read_package_context(
         ) as (store, source, matches, _):
             if not matches or any(x.get("metadata_state") != "enriched_from_retained_generation" for x in matches):
                 continue
-            if source.metadata.get("container_id") != container_id:
-                raise ValueError("Retained generation is not bound to this adopted container")
-            generation = await store.get_generation(
-                matter_ref, selection["occurrence_id"], selection["version_id"], selection["generation_id"]
-            )
-            if generation is None:
-                raise ValueError("Published generation is missing; reopen its processing receipt")
-            summary, digest, after = GenerationSummary(selection), RecordsDigest(), -1
-            while True:
-                page = await store.list_records(
-                    matter_ref,
-                    selection["occurrence_id"],
-                    selection["version_id"],
-                    selection["generation_id"],
-                    after_ordinal=after,
-                    limit=500,
+            try:
+                if source.metadata.get("container_id") not in (None, container_id):
+                    raise ValueError("Retained generation is not bound to this adopted container")
+                generation = await store.get_generation(
+                    matter_ref, selection["occurrence_id"], selection["version_id"], selection["generation_id"]
                 )
-                for row in page["items"]:
-                    digest.add(row)
-                    summary.add(row)
-                if digest.count > 50000 or len(summary.conversations) > 5000:
-                    raise ValueError("Container summary exceeds its bounded read; open the exact source reader")
-                after = page["next_after_ordinal"]
-                if after is None:
-                    break
-            metadata = generation.metadata
-            if digest.count != metadata.get("record_count") or digest.hexdigest() != metadata.get("records_sha256"):
-                raise ValueError(
-                    "Retained generation count/digest mismatch; records remain available in the source reader"
+                if generation is None:
+                    raise ValueError("Published generation is missing; reopen its processing receipt")
+                summary, digest, after = GenerationSummary(selection), RecordsDigest(), -1
+                while True:
+                    page = await store.list_records(
+                        matter_ref,
+                        selection["occurrence_id"],
+                        selection["version_id"],
+                        selection["generation_id"],
+                        after_ordinal=after,
+                        limit=500,
+                    )
+                    for row in page["items"]:
+                        digest.add(row)
+                        summary.add(row)
+                    if digest.count > 50000 or len(summary.conversations) > 5000:
+                        raise ValueError("Container summary exceeds its bounded read; open the exact source reader")
+                    after = page["next_after_ordinal"]
+                    if after is None:
+                        break
+                metadata = generation.metadata
+                if digest.count != metadata.get("record_count") or digest.hexdigest() != metadata.get("records_sha256"):
+                    raise ValueError(
+                        "Retained generation count/digest mismatch; records remain available in the source reader"
+                    )
+            except ValueError as error:
+                generations.append(
+                    {
+                        "selection": selection,
+                        "source_kind": source.source_kind,
+                        "source_ref": source.source_ref,
+                        "provider_version_id": source.provider_version_id,
+                        "verified": False,
+                        "verification_error": str(error),
+                        "record_count": 0,
+                        "conversation_count": 0,
+                        "conversations": [],
+                        "chunking": "no_chunk_receipt",
+                        "analysis": "no_analysis_receipt",
+                    }
                 )
+                continue
             generations.append(
                 {
                     **summary.payload(),

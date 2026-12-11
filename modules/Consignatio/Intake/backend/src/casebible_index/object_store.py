@@ -79,11 +79,34 @@ class StoreCredentials:
         return cls.from_document(document)
 
 
-def configured_credentials(scheme: str = "b2") -> StoreCredentials:
+def primary_storage_scheme() -> str:
+    """Configured locator scheme for the primary object store (defaults to 'b2')."""
+    return (os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+
+
+def _load_credentials(path: str, scheme: str | None = None):
+    """Load either S3 StoreCredentials or Google Drive GDriveCredentials from JSON."""
+    from .gdrive_store import GDriveCredentials, is_gdrive_document
+
+    try:
+        with open(path, encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ObjectStoreError(f"Object store credential document unreadable: {path}") from exc
+    if not isinstance(document, dict):
+        raise ObjectStoreError("Object store credential document must be a JSON object")
+    if scheme == "gdrive" or is_gdrive_document(document):
+        return GDriveCredentials.from_document(document)
+    return StoreCredentials.from_document(document)
+
+
+def configured_credentials(scheme: str | None = None):
     """Resolve credentials for one locator scheme, Probata's convention first."""
+    if scheme is None:
+        scheme = primary_storage_scheme()
     direct = os.getenv("INTAKE_OBJECT_STORE_CREDENTIALS", "").strip()
     if direct:
-        return StoreCredentials.from_path(direct)
+        return _load_credentials(direct, scheme)
     raw = os.getenv("OBJECT_STORES_JSON", "").strip()
     if not raw:
         raise ObjectStoreError(
@@ -98,7 +121,27 @@ def configured_credentials(scheme: str = "b2") -> StoreCredentials:
     path = stores.get(scheme)
     if not isinstance(path, str) or not path.startswith("/"):
         raise ObjectStoreError(f"OBJECT_STORES_JSON has no absolute path for scheme {scheme!r}")
-    return StoreCredentials.from_path(path)
+    return _load_credentials(path, scheme)
+
+
+def open_object_store(
+    credentials,
+    bucket: str,
+    client: httpx.AsyncClient,
+    *,
+    counters: ReadCounters | None = None,
+    vault: bool = False,
+):
+    """Build the matching async object store (GoogleDriveStore, CaseVaultStore, or ObjectStore)."""
+    from .gdrive_store import GDriveCredentials, GoogleDriveStore
+
+    if isinstance(credentials, GDriveCredentials):
+        return GoogleDriveStore(credentials, bucket, client, counters=counters)
+    if vault:
+        from .investigation.container_move import CaseVaultStore
+
+        return CaseVaultStore(credentials, bucket, client, counters=counters)
+    return ObjectStore(credentials, bucket, client, counters=counters)
 
 
 def _sign(key: bytes, message: str) -> bytes:

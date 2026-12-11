@@ -18,8 +18,8 @@ from .metadata_paths import CELL_METADATA, LEGACY_METADATA
 from .workspace import digest_id
 
 CONTRACT = "container-studio.listing/v1"
-from .locations import DEFAULT_BUCKET as HOME_BUCKET  # the one bucket declaration (TASK-263)
-HOME_ROOT = "vault/propria-containers"
+from .locations import DEFAULT_BUCKET as HOME_BUCKET, accepted_storage_schemes, primary_storage_bucket, primary_storage_home_root
+HOME_ROOT = primary_storage_home_root()
 SUMMARY_KIND = "listing_summary/v2"  # v2 (2026-11-23): each package carries its ``folder``
 
 
@@ -43,13 +43,13 @@ def home_of(container_id: str, folder: str | None = None, written: dict | None =
     ``folder`` is the stored home folder (``stored_home_folder``); without it the legacy ``<ctr_id>`` folder is used
     (owner ruling 2026-11-09). Readers that have a workspace call ``home_for`` so they never guess the folder.
     """
-    prefix = f"{HOME_ROOT}/{folder or container_id}/"
+    prefix = f"{primary_storage_home_root()}/{folder or container_id}/"
     metadata_prefix = f"{prefix}{CELL_METADATA}/"
     legacy_prefix = f"{prefix}{LEGACY_METADATA}/"
     keys = (written or {}).get("keys", [])
     selected = (legacy_prefix if metadata_prefix + "manifest.json" not in keys
                 and legacy_prefix + "manifest.json" in keys else metadata_prefix)
-    return {"bucket": HOME_BUCKET, "prefix": prefix, "metadata_prefix": metadata_prefix,
+    return {"bucket": primary_storage_bucket(), "prefix": prefix, "metadata_prefix": metadata_prefix,
             "propria_prefix": legacy_prefix,
             "manifest_key": selected + "manifest.json",
             "inventory_key": selected + "inventory.parquet",
@@ -64,10 +64,13 @@ def home_for(workspace, container_id: str) -> dict:
 
 
 def b2_locator(uri: str | None) -> dict | None:
-    """Split ``b2://bucket/key`` into bucket and key; any other scheme returns None (the caller keeps the URI)."""
-    if not uri or not uri.startswith("b2://"):
+    """Split ``<scheme>://bucket/key`` for any accepted storage scheme into bucket and key; else None."""
+    if not uri:
         return None
-    bucket, _, key = uri[len("b2://"):].partition("/")
+    scheme, sep, rest = uri.partition("://")
+    if not sep or scheme not in accepted_storage_schemes():
+        return None
+    bucket, _, key = rest.partition("/")
     # Pinned locators are percent-encoded except '/' (pins.b2_uri, placement); the listing shows the real key.
     key = unquote(key)
     return {"bucket": bucket, "key": key} if bucket and key else None

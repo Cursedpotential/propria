@@ -27,9 +27,14 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .locations import DEFAULT_BUCKET as HOME_BUCKET  # the one bucket declaration (TASK-263); HOME_ROOT as listing
-HOME_ROOT = "vault/propria-containers"
-CONTAINERS_VOLUME = "casevault.placement.vault"
+from .locations import (
+    DEFAULT_BUCKET as HOME_BUCKET,  # the one bucket declaration (TASK-263); HOME_ROOT as listing
+    primary_storage_bucket,
+    primary_storage_home_root,
+    primary_storage_volume_name,
+)
+HOME_ROOT = primary_storage_home_root()
+CONTAINERS_VOLUME = primary_storage_volume_name()
 
 # The only stage these tables hold (owner, 2026-11-11 22:52-22:55): there is no candidate stage in them.
 CREATED_STAGE = "created"
@@ -70,7 +75,8 @@ def where_it_is(container_id: str, payload: dict | None) -> dict:
     """
     meta = (payload or {}).get("metadata") or {}
     folder = (payload or {}).get("home_folder") or container_id
-    return {"volume": CONTAINERS_VOLUME, "bucket": HOME_BUCKET, "prefix": f"{HOME_ROOT}/{folder}/",
+    return {"volume": primary_storage_volume_name(), "bucket": primary_storage_bucket(),
+            "prefix": f"{primary_storage_home_root()}/{folder}/",
             "found_at": meta.get("source_identity")}
 
 

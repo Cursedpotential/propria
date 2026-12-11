@@ -8,6 +8,7 @@ from urllib.parse import unquote, urlsplit
 import httpx
 from casebible_index.archive_members import RangedObjectFile
 from casebible_index.object_store import ObjectStore, ObjectStoreError, canonical_query, configured_credentials
+from propria_containerkit.locations import accepted_storage_schemes
 from propria_containerkit.membership import MembershipError
 from propria_containerkit.placement import PlacementStore
 from propria_containerkit.preview import PinnedPreviewUnavailable
@@ -22,8 +23,9 @@ def placed_preview_reader(workspace, bucket_name: str):
         location = urlsplit(uri)
         key = unquote(location.path.removeprefix("/"))
         version = member.get("version_id")
-        if (location.scheme != "b2" or location.netloc != bucket_name or location.query or location.fragment
-                or not key or any(part in ("", ".", "..") for part in key.split("/"))):
+        if (location.scheme not in accepted_storage_schemes() or location.netloc != bucket_name
+                or location.query or location.fragment or not key
+                or any(part in ("", ".", "..") for part in key.split("/"))):
             raise PinnedPreviewUnavailable("The placed file is outside the configured B2 bucket", 403)
         if not isinstance(version, str) or not version.strip() or version == "null":
             raise PinnedPreviewUnavailable("The placed file has no exact B2 version", 409)
@@ -50,20 +52,34 @@ def placed_preview_reader(workspace, bucket_name: str):
         query = {"versionId": version}
         try:
             with httpx.Client(timeout=httpx.Timeout(60, connect=20), follow_redirects=False) as client:
+                creds = configured_credentials() if location.scheme == "s3" else configured_credentials(location.scheme)
+                from casebible_index.gdrive_store import GDriveCredentials, open_gdrive_pinned_file
+
+                if isinstance(creds, GDriveCredentials):
+                    try:
+                        stream = open_gdrive_pinned_file(creds, version, size, client)
+                    except FileNotFoundError as exc:
+                        raise PinnedPreviewUnavailable("The placed Drive version is unavailable", 404) from exc
+                    except ValueError as exc:
+                        raise PinnedPreviewUnavailable("Drive returned a different file version or size", 409) from exc
+                    with stream:
+                        yield size, stream
+                    return
+
                 # The ranged reader uses ObjectStore's signer with this same synchronous client.
-                signer = ObjectStore(configured_credentials("b2"), bucket_name, client)  # type: ignore[arg-type]
+                signer = ObjectStore(creds, bucket_name, client)  # type: ignore[arg-type]
                 head = client.head(signer._url(key, query),
                                    headers=signer._headers("HEAD", key, query=canonical_query(query)))
                 if head.status_code == 404:
-                    raise PinnedPreviewUnavailable("The placed B2 version is unavailable", 404)
+                    raise PinnedPreviewUnavailable("The placed object version is unavailable", 404)
                 if head.status_code != 200:
-                    raise PinnedPreviewUnavailable("B2 could not open the placed file version", 502)
+                    raise PinnedPreviewUnavailable("Object store could not open the placed file version", 502)
                 if head.headers.get("x-amz-version-id") != version or head.headers.get("content-length") != str(size):
-                    raise PinnedPreviewUnavailable("B2 returned a different file version or size", 409)
+                    raise PinnedPreviewUnavailable("Object store returned a different file version or size", 409)
 
                 with RangedObjectFile(signer, key, size, client, version_id=version) as stream:
                     yield size, stream
         except (httpx.HTTPError, ObjectStoreError) as exc:
-            raise PinnedPreviewUnavailable("Could not read the placed B2 file version", 502) from exc
+            raise PinnedPreviewUnavailable("Could not read the placed file version", 502) from exc
 
     return open_placed_file

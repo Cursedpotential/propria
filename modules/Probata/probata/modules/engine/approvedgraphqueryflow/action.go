@@ -15,6 +15,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/extraction/entities"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/surrealsink"
 	"github.com/google/uuid"
 )
@@ -129,7 +130,7 @@ func (a Activities) Run(ctx context.Context, in Request) (Result, error) {
 	if err := in.Validate(); err != nil {
 		return Result{}, err
 	}
-	if a.Reader == nil || a.Artifacts.Validate() != nil || a.Artifacts.Bucket != ApprovedQueryBucket || !strings.HasPrefix(a.Artifacts.Prefix, ApprovedQueryPrefixRoot) || len(a.Artifacts.Prefix) <= len(ApprovedQueryPrefixRoot) {
+	if a.Reader == nil || a.Artifacts.Validate() != nil || a.Artifacts.Bucket != objectstores.PrimaryBucket() || !strings.HasPrefix(a.Artifacts.Prefix, ApprovedQueryPrefixRoot) || len(a.Artifacts.Prefix) <= len(ApprovedQueryPrefixRoot) {
 		return Result{}, errors.New("approved graph query requires a separate CaseVault query-derivative prefix and reader")
 	}
 	got, err := a.Reader.QueryApprovedClaims(ctx, in.Scope)

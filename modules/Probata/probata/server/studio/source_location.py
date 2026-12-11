@@ -19,22 +19,24 @@ import httpx
 SELECTED_SOURCE = "selected_source"
 
 
-async def _heads(keys: dict[str, str]) -> dict[str, dict | None]:
-    """One B2 HEAD per distinct key with the existing B2 client: ``{key: {version, size} | None}``."""
-    from casebible_index.investigation.container_move import BUCKET, CaseVaultStore
-    from casebible_index.object_store import configured_credentials
+async def _heads(keys: dict[str, str], env: dict[str, str] | None = None) -> dict[str, dict | None]:
+    """One HEAD per distinct key with the configured primary storage client: ``{key: {version, size} | None}``."""
+    from casebible_index.object_store import configured_credentials, open_object_store
+    from propria_containerkit.locations import primary_storage_bucket
 
-    credentials = configured_credentials("b2")
+    credentials = configured_credentials()
+    bucket = primary_storage_bucket(env)
     async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
-        store = CaseVaultStore(credentials, BUCKET, client)
+        store = open_object_store(credentials, bucket, client, vault=True)
         return {key: await store.head_optional(key) for key in sorted(set(keys.values()))}
 
 
 def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict]:
     """Each source's B2 object as selected: ``{observation_id: row | {"error"}}``. Never searches; never raises per source."""
-    from casebible_index.investigation.container_move import BUCKET
-    from propria_containerkit.locations import SourceLocations
+    from propria_containerkit.locations import SourceLocations, accepted_storage_schemes, primary_storage_bucket
 
+    bucket = primary_storage_bucket(env)
+    schemes = accepted_storage_schemes(env)
     locations = SourceLocations.from_environment(env)
     keys: dict[str, str] = {}
     result: dict[str, dict] = {}
@@ -42,19 +44,19 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         oid = source["observation_id"]
         uri = source.get("source_locator") or ""
         parsed = urlparse(uri)
-        if parsed.scheme in ("b2", "s3") and parsed.netloc != BUCKET:
-            result[oid] = {"error": f"Selected file is outside bucket {BUCKET}: {uri}"}
+        if parsed.scheme in schemes and parsed.netloc != bucket:
+            result[oid] = {"error": f"Selected file is outside bucket {bucket}: {uri}"}
             continue
         key = locations.key_for_uri(uri)
         if key:
             keys[oid] = key
         else:
             result[oid] = {"error": f"Selected file's saved path names no B2 key: {uri}"}
-    heads = asyncio.run(_heads(keys)) if keys else {}
+    heads = asyncio.run(_heads(keys, env)) if keys else {}
     for oid, key in keys.items():
         head = heads.get(key)
         result[oid] = ({"error": f"Selected file is not in B2 at {key}"} if head is None else
-                       {"bucket": BUCKET, "key": key, "object_version_id": head["version"], "size": head["size"],
+                       {"bucket": bucket, "key": key, "object_version_id": head["version"], "size": head["size"],
                         "resolution_basis": SELECTED_SOURCE})
     return result
 

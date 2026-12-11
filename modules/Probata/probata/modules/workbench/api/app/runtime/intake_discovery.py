@@ -1,6 +1,7 @@
 """Read-only Intake discovery endpoints. Byline: Codex · 2026-09-20."""
 import base64
 import hashlib
+import os
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -189,7 +190,11 @@ class QualityRequest(BaseModel):
     """B2 keys whose copy quality is wanted (at most 5,000 per call)."""
 
     model_config = ConfigDict(extra="forbid")
-    bucket: str = Field("salem-data", min_length=1, max_length=200)
+    bucket: str = Field(
+        default_factory=lambda: (os.getenv("PROPRIA_PRIMARY_STORAGE_BUCKET") or "salem-data").strip(),
+        min_length=1,
+        max_length=200,
+    )
     keys: list[str] = Field(..., max_length=5000)
 
 

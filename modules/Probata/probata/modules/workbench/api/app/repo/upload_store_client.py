@@ -14,13 +14,33 @@ exactly as given (never trimmed or rewritten), no ``..``, no backslash, no NUL/C
 from __future__ import annotations
 
 import math
+import os
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.repo.object_store_client import MAX_SOURCE_KEY_LENGTH, get_store_client, validate_source_key
 
-UPLOAD_SCHEME = "b2"
-UPLOAD_BUCKET = "salem-data"
+
+def upload_scheme() -> str:
+    """Configured object-store locator scheme for browser uploads (defaults to 'b2')."""
+    return (
+        os.getenv("PROPRIA_UPLOAD_STORAGE_SCHEME")
+        or os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME")
+        or "b2"
+    ).strip().lower()
+
+
+def upload_bucket() -> str:
+    """Configured bucket name for browser uploads (defaults to 'salem-data')."""
+    return (
+        os.getenv("PROPRIA_UPLOAD_STORAGE_BUCKET")
+        or os.getenv("PROPRIA_PRIMARY_STORAGE_BUCKET")
+        or "salem-data"
+    ).strip()
+
+
+UPLOAD_SCHEME = upload_scheme()
+UPLOAD_BUCKET = upload_bucket()
 UPLOAD_PREFIX = "uploads/"
 MIB = 1 << 20
 #: S3/B2 limits: every part but the last is at least 5 MiB and at most 5 GiB; at most 10,000 parts; B2 objects <= 10 TB.
@@ -84,16 +104,16 @@ def validate_upload_key(key: str) -> str:
 
 
 def _client():
-    """The configured B2 client (``OBJECT_STORES_JSON`` scheme ``b2``); a missing configuration is a 503."""
+    """The configured upload object-store client (``OBJECT_STORES_JSON`` scheme from ``upload_scheme()``); missing config is 503."""
     try:
-        return get_store_client(UPLOAD_SCHEME)
+        return get_store_client(upload_scheme())
     except (RuntimeError, ValueError) as error:
         raise UploadStoreError("b2_not_configured", str(error), 503, retryable=False) from None
 
 
 def create_upload(key: str, content_type: str | None) -> str:
-    """Start one multipart upload; return its upload ID. Effects: one CreateMultipartUpload in ``salem-data``."""
-    request = {"Bucket": UPLOAD_BUCKET, "Key": validate_upload_key(key)}
+    """Start one multipart upload; return its upload ID. Effects: one CreateMultipartUpload in ``upload_bucket()``."""
+    request = {"Bucket": upload_bucket(), "Key": validate_upload_key(key)}
     if content_type:
         request["ContentType"] = content_type
     try:
@@ -121,7 +141,7 @@ def presign_parts(key: str, upload_id: str, *, first: int, count: int, part_coun
         return [{"part_number": number,
                  "url": client.generate_presigned_url(
                      "upload_part", HttpMethod="PUT", ExpiresIn=expires,
-                     Params={"Bucket": UPLOAD_BUCKET, "Key": key, "UploadId": upload_id, "PartNumber": number})}
+                     Params={"Bucket": upload_bucket(), "Key": key, "UploadId": upload_id, "PartNumber": number})}
                 for number in range(first, last + 1)]
     except (ClientError, BotoCoreError) as error:
         raise _provider(error, "signing part URLs") from None
@@ -129,7 +149,7 @@ def presign_parts(key: str, upload_id: str, *, first: int, count: int, part_coun
 
 def list_parts(key: str, upload_id: str) -> list[dict]:
     """Every part B2 has for this upload (for a resume): ``[{part_number, etag, size}]``, all pages."""
-    request = {"Bucket": UPLOAD_BUCKET, "Key": validate_upload_key(key), "UploadId": upload_id, "MaxParts": 1000}
+    request = {"Bucket": upload_bucket(), "Key": validate_upload_key(key), "UploadId": upload_id, "MaxParts": 1000}
     parts: list[dict] = []
     client = _client()
     try:
@@ -154,12 +174,13 @@ def complete_upload(key: str, upload_id: str, parts: list[dict]) -> dict:
     if not ordered or [p["part_number"] for p in ordered] != list(range(1, len(ordered) + 1)):
         raise UploadStoreError("parts_incomplete", "Parts must be numbered 1..n with none missing", 409, False)
     client = _client()
+    bucket = upload_bucket()
     try:
         done = client.complete_multipart_upload(
-            Bucket=UPLOAD_BUCKET, Key=key, UploadId=upload_id,
+            Bucket=bucket, Key=key, UploadId=upload_id,
             MultipartUpload={"Parts": [{"PartNumber": p["part_number"], "ETag": p["etag"]} for p in ordered]})
         version = done.get("VersionId")
-        head = client.head_object(Bucket=UPLOAD_BUCKET, Key=key, **({"VersionId": version} if version else {}))
+        head = client.head_object(Bucket=bucket, Key=key, **({"VersionId": version} if version else {}))
     except (ClientError, BotoCoreError) as error:
         raise _provider(error, "completing the upload") from None
     return {"version_id": version or head.get("VersionId"), "etag": done.get("ETag"),
@@ -172,7 +193,7 @@ def head_upload(key: str) -> dict | None:
     Used when CompleteMultipartUpload succeeded at B2 but its answer was lost (the retry then gets NoSuchUpload).
     """
     try:
-        head = _client().head_object(Bucket=UPLOAD_BUCKET, Key=validate_upload_key(key))
+        head = _client().head_object(Bucket=upload_bucket(), Key=validate_upload_key(key))
     except ClientError as error:
         if str(error.response.get("Error", {}).get("Code", "")) in ("404", "NoSuchKey", "NotFound"):
             return None
@@ -185,7 +206,7 @@ def head_upload(key: str) -> dict | None:
 def abort_upload(key: str, upload_id: str) -> None:
     """Abort one multipart upload; B2 drops its parts. An upload B2 no longer knows counts as aborted."""
     try:
-        _client().abort_multipart_upload(Bucket=UPLOAD_BUCKET, Key=validate_upload_key(key), UploadId=upload_id)
+        _client().abort_multipart_upload(Bucket=upload_bucket(), Key=validate_upload_key(key), UploadId=upload_id)
     except ClientError as error:
         if str(error.response.get("Error", {}).get("Code", "")) != "NoSuchUpload":
             raise _provider(error, "aborting the upload") from None
@@ -195,7 +216,7 @@ def abort_upload(key: str, upload_id: str) -> None:
 
 def put_empty(key: str, content_type: str | None) -> str:
     """Write an empty file (a multipart upload cannot carry zero bytes); return its B2 version ID."""
-    request = {"Bucket": UPLOAD_BUCKET, "Key": validate_upload_key(key), "Body": b""}
+    request = {"Bucket": upload_bucket(), "Key": validate_upload_key(key), "Body": b""}
     if content_type:
         request["ContentType"] = content_type
     try:

@@ -263,8 +263,19 @@ async def canonical_selection(
         )
     selection = Selection(unit_id, occurrence_id, version_id, generation_id, p2_workflow_id)
     matter = matter_id
+    cm = graph_session(subject)
     try:
-        async with graph_session(subject) as (store, _, _):
+        store, _, _ = await cm.__aenter__()
+    except HTTPException:
+        raise
+    except (ContextStoreError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(
+            503, "Canonical context or its visibility projection is unavailable"
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(503, "Hosted canonical context reader is unavailable") from exc
+    try:
+        try:
             projection, matches = await _authorize(store, matter, selection)
             source = await store.get_source(matter, selection.occurrence_id, selection.version_id)
             if source is None:
@@ -298,15 +309,17 @@ async def canonical_selection(
                     **({"review_state": review_state} if review_state else {}),
                 },
             }
-            yield store, source, matches, envelope
-    except HTTPException:
-        raise
-    except (ContextStoreError, ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(
-            503, "Canonical context or its visibility projection is unavailable"
-        ) from exc
-    except Exception as exc:
-        raise HTTPException(503, "Hosted canonical context reader is unavailable") from exc
+        except HTTPException:
+            raise
+        except (ContextStoreError, ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(
+                503, "Canonical context or its visibility projection is unavailable"
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(503, "Hosted canonical context reader is unavailable") from exc
+        yield store, source, matches, envelope
+    finally:
+        await cm.__aexit__(None, None, None)
 
 
 @asynccontextmanager

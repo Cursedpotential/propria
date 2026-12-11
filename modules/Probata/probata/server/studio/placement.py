@@ -81,20 +81,22 @@ class PlacementService:
         Input: existing Unity URL configuration. Output: current destination metadata.
         Effects: one metadata GET; use before plan/start instead of credential vending.
         """
-        from propria_containerkit.placement import VOLUME_NAME, VOLUME_ROOT
+        from propria_containerkit.locations import primary_storage_volume_name, primary_storage_volume_root
 
+        volume_name = primary_storage_volume_name(self.env)
+        volume_root = primary_storage_volume_root(self.env)
         base = self.env.get("PROPRIA_PLACEMENT_UNITY_URL") or self.env.get("PROPRIA_NATIVE_CHATGPT_UNITY_URL")
         if not base:
             raise HTTPException(503, "Set PROPRIA_PLACEMENT_UNITY_URL to the existing Unity service")
         async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.get(base.rstrip("/") + "/api/2.1/unity-catalog/volumes/" + VOLUME_NAME)
+            response = await client.get(base.rstrip("/") + "/api/2.1/unity-catalog/volumes/" + volume_name)
         if response.status_code != 200:
             raise HTTPException(503, f"Registered Containers volume is unavailable (Unity HTTP {response.status_code})")
         volume = response.json()
         if (
-            volume.get("full_name") != VOLUME_NAME
+            volume.get("full_name") != volume_name
             or volume.get("volume_type") != "EXTERNAL"
-            or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT
+            or volume.get("storage_location", "").rstrip("/") != volume_root
             or not volume.get("volume_id")
         ):
             raise HTTPException(409, "Unity Containers registration differs from the approved external destination")
@@ -102,13 +104,13 @@ class PlacementService:
 
     @asynccontextmanager
     async def object_store(self):
-        """Open the existing configured B2 client for exact-version reads and copy receipts."""
-        from casebible_index.investigation.container_move import BUCKET, CaseVaultStore
-        from casebible_index.object_store import configured_credentials
+        """Open the configured primary object store (S3 or Google Drive) for exact-version reads and copy receipts."""
+        from casebible_index.object_store import configured_credentials, open_object_store
+        from propria_containerkit.locations import primary_storage_bucket
 
-        credentials = configured_credentials("b2")
+        credentials = configured_credentials()
         async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=20)) as client:
-            yield CaseVaultStore(credentials, BUCKET, client)
+            yield open_object_store(credentials, primary_storage_bucket(self.env), client, vault=True)
 
     async def client(self):
         """Connect to the existing Go workflow service without adding service credentials."""

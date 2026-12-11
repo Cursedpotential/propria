@@ -71,6 +71,18 @@
         },
         {
           "type": "bind",
+          "source": "/data/probata/secrets/gdrive",
+          "target": "/run/secrets/gdrive",
+          "read_only": true
+        },
+        {
+          "type": "bind",
+          "source": "/data/probata/secrets/linode-object",
+          "target": "/run/secrets/linode-object",
+          "read_only": true
+        },
+        {
+          "type": "bind",
           "source": "/data/probata/secrets/container-studio/password",
           "target": "/run/secrets/container-studio-password",
           "read_only": true

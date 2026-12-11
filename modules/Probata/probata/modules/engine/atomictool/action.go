@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/extraction/entities"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/toolgateway"
 )
@@ -53,7 +54,12 @@ func (r Request) Validate() error {
 	if !toolgateway.IsInitialSourceTool(r.ToolID) {
 		return errors.New("atomic tool action is not in the initial source-backed catalog")
 	}
-	if !strings.HasPrefix(r.SourceRef, "r2://") && !strings.HasPrefix(r.SourceRef, "b2://") && !strings.HasPrefix(r.SourceRef, "upload://") {
+	if !strings.HasPrefix(r.SourceRef, "r2://") &&
+		!strings.HasPrefix(r.SourceRef, "b2://") &&
+		!strings.HasPrefix(r.SourceRef, "upload://") &&
+		!strings.HasPrefix(r.SourceRef, "linode://") &&
+		!strings.HasPrefix(r.SourceRef, "gdrive://") &&
+		!strings.HasPrefix(r.SourceRef, objectstores.PrimaryScheme()+"://") {
 		return errors.New("atomic tool action requires a supported immutable source locator")
 	}
 	if len(r.SourceSHA256) != 64 {

@@ -3,6 +3,7 @@
 Inputs: recorded projection pins and perspective. Outputs: typed Go contracts.
 Effects: none; use for reading analysis, never ingestion or evidence promotion.
 """
+import os
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -10,6 +11,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 Identifier = Annotated[str, Field(min_length=1, max_length=240, pattern=r"^[^\s\x00]+$")]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+def _accepted_locator_prefixes() -> tuple[str, ...]:
+    """Accepted object-store locator prefixes for native original citations."""
+    primary = (os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    schemes = dict.fromkeys(("b2", "gdrive", "linode", "s3", primary))
+    return tuple(f"{scheme}://" for scheme in schemes if scheme)
 
 
 class ProjectionPin(BaseModel):
@@ -71,7 +79,7 @@ class ProjectionSourcePin(BaseModel):
         if self.source_object_id == "":
             UUID(self.source_id)
             UUID(self.source_version_id)
-            if not self.source_object_uri.startswith("b2://"):
+            if not self.source_object_uri.startswith(_accepted_locator_prefixes()):
                 raise ValueError("native original needs its actual B2 locator")
         return self
 
@@ -161,7 +169,7 @@ class AnalysisClaim(BaseModel):
         if self.source_object_id == "":
             UUID(self.source_id)
             UUID(self.source_version_id)
-            if (not self.source_object_uri.startswith("b2://")
+            if (not self.source_object_uri.startswith(_accepted_locator_prefixes())
                     or self.native_span_unit != "unicode_codepoint"
                     or self.native_span_start is None or self.native_span_end is None
                     or self.native_span_end <= self.native_span_start

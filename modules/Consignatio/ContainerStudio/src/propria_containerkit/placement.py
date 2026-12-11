@@ -17,13 +17,23 @@ from urllib.parse import quote, unquote, urlsplit
 from .membership import MembershipError, MembershipStore, fingerprint, relative_path, serialized
 from .workspace import digest_id, utcnow
 
+from .locations import (
+    DEFAULT_BUCKET as BUCKET,
+    accepted_storage_schemes,
+    primary_storage_bucket,
+    primary_storage_home_prefix,
+    primary_storage_scheme,
+    primary_storage_source_prefixes,
+    primary_storage_volume_name,
+    primary_storage_volume_root,
+)
+
 CONTRACT = "container-studio.placement/v1"
-VOLUME_NAME = "casevault.placement.vault"
-VOLUME_ROOT = "s3://salem-data/vault"  # one Unity volume over vault/ (owner, 2026-11-11 18:30-21:29)
-from .locations import DEFAULT_BUCKET as BUCKET  # the one bucket declaration (TASK-263)
-HOME_PREFIX = "vault/propria-containers/"
-# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
-SOURCE_PREFIXES = ("archive/", "consignatio/")
+VOLUME_NAME = primary_storage_volume_name()
+VOLUME_ROOT = primary_storage_volume_root()
+HOME_PREFIX = primary_storage_home_prefix()
+# Recorded refs keep their old consignatio/ key and version id, so readers accept configured prefixes; new writes use configured primary.
+SOURCE_PREFIXES = primary_storage_source_prefixes()
 
 
 def package_folder_of(definition: dict) -> str:
@@ -53,24 +63,28 @@ def in_package_folder(path: str, folder: str) -> str:
 def placement_members(home: str, associations: list[dict], definitions: dict,
                       resolved_sources: dict | None = None) -> list[dict]:
     """Resolve exact physical file destinations for both review and execution."""
+    bucket = primary_storage_bucket()
+    scheme = primary_storage_scheme()
+    schemes = accepted_storage_schemes()
+    source_prefixes = primary_storage_source_prefixes()
     objects, destinations = {}, {}
     for association in associations:
         if association.get("decision") != "include":
             raise MembershipError("invalid_membership", "Execution manifest contains an exclusion", 409)
         original_source = association["source"]
         indexed = (resolved_sources or {}).get(original_source.get("observation_id"))
-        source = (original_source | {"source_locator": f"b2://{indexed['bucket']}/{quote(indexed['key'], safe='/')}",
+        source = (original_source | {"source_locator": f"{scheme}://{indexed['bucket']}/{quote(indexed['key'], safe='/')}",
                                      "provider_version": indexed["object_version_id"], "size": indexed["size"]}
                   if indexed else original_source)
         parsed = urlsplit(source.get("source_locator") or "")
         pin = source.get("provider_version")
         size = source.get("size")
-        if (parsed.scheme not in ("b2", "s3") or parsed.netloc != BUCKET or parsed.query or parsed.fragment
+        if (parsed.scheme not in schemes or parsed.netloc != bucket or parsed.query or parsed.fragment
                 or not isinstance(pin, str) or not pin or pin == "null" or type(size) is not int or size < 0):
-            raise MembershipError("source_unpinned", "Refresh source metadata: exact B2 version and size required",
+            raise MembershipError("source_unpinned", "Refresh source metadata: exact object version and size required",
                                   409, association_id=association["association_id"])
         key = indexed["key"] if indexed else parsed.path.lstrip("/")
-        if not key or (not indexed and not key.startswith(SOURCE_PREFIXES)):
+        if not key or (not indexed and not key.startswith(source_prefixes)):
             raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
         path = relative_path(association.get("container_relative_path"))
         if not path:
@@ -98,7 +112,7 @@ def placement_members(home: str, associations: list[dict], definitions: dict,
             raise MembershipError("destination_collision", "Distinct source objects have the same destination path")
         if old and old["size"] != size:
             raise MembershipError("source_size_conflict", "Shared source version has conflicting sizes")
-        member = objects.setdefault(physical, {"bucket": BUCKET, "key": key, "b2_version": pin,
+        member = objects.setdefault(physical, {"bucket": bucket, "key": key, "b2_version": pin,
             "size": size, "path": path, "destination": destination, "package_id": pid, "package_folder": folder,
             "source_refs": [], "association_ids": []})
         member["source_refs"].append(original_source)
@@ -123,8 +137,10 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
     directory, original name>``; the package's ``.PACK/`` sits in that folder (``home.build_home``). Each member
     records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
     """
-    if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
-            or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
+    volume_name = primary_storage_volume_name()
+    volume_root = primary_storage_volume_root()
+    if (volume.get("full_name") != volume_name or volume.get("volume_type") != "EXTERNAL"
+            or volume.get("storage_location", "").rstrip("/") != volume_root or not volume.get("volume_id")):
         raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
     relative_path(directory)
     if not directory:
@@ -134,7 +150,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
     source_digest = bundle.get("manifest_digest")
     if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
         raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
-    home = HOME_PREFIX + directory + "/"
+    home = primary_storage_home_prefix() + directory + "/"
     definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
     scope = set(package_ids) if package_ids is not None else None
     if scope is not None and not scope <= set(definitions):

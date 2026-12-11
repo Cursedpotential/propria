@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Cursedpotential/probata/engine/objectstores"
 )
 
 const MaxSourceBytes int64 = 256 << 20
@@ -212,8 +214,12 @@ func (c *Client) ExtractLocator(ctx context.Context, template, expectedHash, loc
 		return nil, errors.New("dedicated DuckDB extraction is not configured")
 	}
 	trimmed := strings.TrimSpace(locator)
-	if !strings.HasPrefix(trimmed, "s3://") && !strings.HasPrefix(trimmed, "b2://") {
-		return nil, errors.New("locator extraction requires an s3:// or b2:// source locator")
+	if !strings.HasPrefix(trimmed, "s3://") &&
+		!strings.HasPrefix(trimmed, "b2://") &&
+		!strings.HasPrefix(trimmed, "linode://") &&
+		!strings.HasPrefix(trimmed, "gdrive://") &&
+		!strings.HasPrefix(trimmed, objectstores.PrimaryScheme()+"://") {
+		return nil, errors.New("locator extraction requires a supported object-store source locator")
 	}
 	if size <= 0 || size > MaxSourceBytes {
 		return nil, fmt.Errorf("dedicated DuckDB source size %d exceeds supported bounds", size)
