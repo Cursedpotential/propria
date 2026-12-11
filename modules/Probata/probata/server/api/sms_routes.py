@@ -21,6 +21,7 @@ import json
 import os
 import re
 import uuid
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -122,6 +123,66 @@ def _message_table(table: str) -> bool:
     if table not in MESSAGE_TABLES:
         raise HTTPException(404, "Message table not found")
     return table == NORMALIZED_MESSAGE_TABLE
+
+
+def _phone_registry_key(value: str) -> str:
+    if not re.fullmatch(r"[+0-9 ().-]+", value.strip()):
+        return ""
+    digits = re.sub(r"[^0-9]", "", value)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    return digits if len(digits) >= 7 else ""
+
+
+def _saved_contact_name(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    label = value.strip()
+    if label.casefold() in {"", "null", "none", "unknown", "(unknown)", "n/a"}:
+        return ""
+    return "" if re.fullmatch(r"[+0-9() /.-]+", label) else label
+
+
+async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str, str]:
+    if not addresses:
+        return {}
+
+    labels, = await _sql(
+        f"SELECT thread_key, contact_name, count() AS uses, math::max(<int>date) AS last_date "
+        f"FROM {table} WHERE thread_key != NONE AND contact_name != NONE GROUP BY thread_key, contact_name;"
+    )
+    candidates: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
+    for row in labels:
+        label = _saved_contact_name(row.get("contact_name"))
+        if label:
+            candidates[row["thread_key"]].append((row["uses"], row.get("last_date") or 0, label))
+
+    names = {
+        key: min(values, key=lambda item: (-item[0], -item[1], item[2].casefold(), item[2]))[2]
+        for key, values in candidates.items()
+    }
+    missing = {
+        address: [_phone_registry_key(part) for part in re.split(r"[,~]", address)]
+        for address in addresses if address not in names
+    }
+    if not any(any(numbers) for numbers in missing.values()):
+        return names
+
+    contacts, = await _sql(
+        "SELECT in.normalized_value AS phone, out.name AS name FROM identifies WHERE in.kind = 'phone';"
+    )
+    registry: dict[str, set[str]] = defaultdict(set)
+    for row in contacts:
+        phone = _phone_registry_key(row.get("phone") or "")
+        label = _saved_contact_name(row.get("name"))
+        if phone and label:
+            registry[phone].add(label)
+
+    for address, numbers in missing.items():
+        matches = [next(iter(registry[number])) for number in numbers if len(registry.get(number, ())) == 1]
+        if matches:
+            names[address] = ", ".join(dict.fromkeys(matches))
+    return names
 
 
 def _message_time(value: Any, *, milliseconds: bool) -> str | None:
@@ -500,10 +561,10 @@ def register_sms_routes(app: FastAPI) -> None:
             by_id = {thread["id"]: thread for thread in threads}
         else:
             rows, = await _sql(
-                f"SELECT thread_key AS address, count() AS message_count, math::max(<int>date) AS last_date, "
-                f"array::first(contact_name) AS contact_name FROM {table} "
+                f"SELECT thread_key AS address, count() AS message_count, math::max(<int>date) AS last_date FROM {table} "
                 "WHERE thread_key != NONE GROUP BY thread_key ORDER BY last_date DESC;"
             )
+            raw_names = await _raw_conversation_names(table, [row["address"] for row in rows])
         items = []
         for row in rows:
             if normalized:
@@ -512,9 +573,8 @@ def register_sms_routes(app: FastAPI) -> None:
                 contact = ", ".join(dict.fromkeys(name for name in thread.get("names", []) if name))
                 contact = contact or thread.get("conversation_key") or "Conversation"
             else:
-                address, contact = row["address"], row.get("contact_name")
-                if isinstance(contact, str) and contact.strip().lower() in ("", "null", "unknown", "(unknown)"):
-                    contact = None
+                address = row["address"]
+                contact = raw_names.get(address)
             items.append({"address": address, "type": "message", "contact_name": contact,
                           "message_count": row["message_count"],
                           "last_date": _message_time(row.get("last_date"), milliseconds=not normalized)})
