@@ -1,288 +1,198 @@
-{
-  "services": {
-    "proffer-worker": {
-      "image": "platform-proffer-worker:linode-20261209-litellm",
-      "pull_policy": "never",
-      "container_name": "propria-proffer-worker",
-      "env_file": [
-        {
-          "path": "/data/probata/secrets/linode-core/proffer-worker.env",
-          "format": "raw"
-        }
-      ],
-      "volumes": [
-        {
-          "type": "bind",
-          "source": "/srv/openlist",
-          "target": "/srv/openlist",
-          "read_only": true,
-          "bind": {
-            "propagation": "rslave"
-          }
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/derive-scratch",
-          "target": "/data/proffer/derive-scratch",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/inventory-manifests",
-          "target": "/data/proffer/inventory-manifests",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/library-validation",
-          "target": "/data/proffer/library-validation",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/normalized-bundles",
-          "target": "/data/proffer/normalized-bundles",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/parser-bundles",
-          "target": "/data/proffer/parser-bundles",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/source-objects",
-          "target": "/data/proffer/source-objects",
-          "read_only": false
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/ai-content-providers",
-          "target": "/run/secrets/ai-content",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
-          "target": "/run/secrets/ai-context-catalog-database-url",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-password",
-          "target": "/run/secrets/analysis-surreal-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-user",
-          "target": "/run/secrets/analysis-surreal-user",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/brain-runtime/proffer-worker-agent-key",
-          "target": "/run/secrets/brain-agent-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/brain-runtime/proffer-worker-review-key",
-          "target": "/run/secrets/brain-review-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/case-mcp-token",
-          "target": "/run/secrets/case-mcp-token",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
-          "target": "/run/secrets/casebible-recovery-database-url",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/casebible-toolkit-working-database-url",
-          "target": "/run/secrets/casebible-toolkit-working-database-url",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/container-studio/password",
-          "target": "/run/secrets/container-studio-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/currency-approval-key",
-          "target": "/run/secrets/currency-approval-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/currency-review-password",
-          "target": "/run/secrets/currency-review-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/currency-review-user",
-          "target": "/run/secrets/currency-review-user",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/currency-signing-key",
-          "target": "/run/secrets/currency-signing-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/duckdb-elt/token",
-          "target": "/run/secrets/duckdb-elt-token",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/gdrive",
-          "target": "/run/secrets/gdrive",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/linode-object",
-          "target": "/run/secrets/linode-object",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/intake-engine/metabase-ro",
-          "target": "/run/secrets/intake-catalog-readonly",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/intake-engine/litellm-api-key",
-          "target": "/run/secrets/litellm-api-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/n8n/proffer-auth",
-          "target": "/run/secrets/n8n-proffer-auth",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/intake-engine/nvidia-api-key",
-          "target": "/run/secrets/nvidia-api-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/platform/database-url",
-          "target": "/run/secrets/platform-database-url",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/workspace/password",
-          "target": "/run/secrets/propria-workspace-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/analysis-main/s5-writer",
-          "target": "/run/secrets/s5-analysis-writer",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/source-placement/database-url",
-          "target": "/run/secrets/source-placement-database-url",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/surreal-case/password",
-          "target": "/run/secrets/surreal-case-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/surreal-case/user",
-          "target": "/run/secrets/surreal-case-user",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/tool-gateway/service-token",
-          "target": "/run/secrets/tool-gateway-service-token",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/library-sync-token",
-          "target": "/run/secrets/toolkit-library-sync-token",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/validation-signing-key",
-          "target": "/run/secrets/validation-signing-key",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/validator-password",
-          "target": "/run/secrets/validator-password",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/data/probata/secrets/family-court/validator-user",
-          "target": "/run/secrets/validator-user",
-          "read_only": true
-        },
-        {
-          "type": "bind",
-          "source": "/srv/propria/volumes/proffer/derive-scratch/source-placement",
-          "target": "/data/proffer/derive-scratch/source-placement",
-          "read_only": false
-        }
-      ],
-      "command": null,
-      "networks": {
-        "probata": {
-          "aliases": [
-            "proffer-worker"
-          ]
-        }
-      },
-      "restart": "unless-stopped",
-      "init": true,
-      "mem_limit": "4g",
-      "cpus": 2,
-      "user": "10001:10001",
-      "working_dir": "/",
-      "entrypoint": [
-        "/bin/sh",
-        "-c",
-        "umask 077\nprintf '{\"endpoint_url\":\"%s\",\"region\":\"%s\",\"access_key_id\":\"%s\",\"secret_access_key\":\"%s\"}' \"$${PRIMARY_STORAGE_ENDPOINT:-$$B2_S3_ENDPOINT}\" \"$${PRIMARY_STORAGE_REGION:-$$B2_REGION}\" \"$${PRIMARY_STORAGE_ACCESS_KEY_ID:-$$B2_KEY_ID}\" \"$${PRIMARY_STORAGE_SECRET_ACCESS_KEY:-$$B2_APPLICATION_KEY}\" > /run/b2/casebible-b2.json\nexec /usr/local/bin/proffer-worker\n"
-      ],
-      "tmpfs": [
-        "/run/b2:uid=10001,gid=10001,mode=0700,size=1m"
-      ]
-    }
-  },
-  "networks": {
-    "probata": {
-      "external": true,
-      "name": "probata"
-    }
-  }
-}
+name: propria-proffer-worker
+services:
+  proffer-worker:
+    image: platform-proffer-worker:linode-coolify
+    build:
+      context: ../../../..
+      dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
+    container_name: propria-proffer-worker
+    env_file:
+      - path: /data/probata/secrets/linode-core/proffer-worker.env
+        format: raw
+    volumes:
+      - type: bind
+        source: /srv/openlist
+        target: /srv/openlist
+        read_only: true
+        bind:
+          propagation: rslave
+      - type: bind
+        source: /srv/propria/volumes/proffer/derive-scratch
+        target: /data/proffer/derive-scratch
+        read_only: false
+      - type: bind
+        source: /srv/propria/volumes/proffer/inventory-manifests
+        target: /data/proffer/inventory-manifests
+        read_only: false
+      - type: bind
+        source: /srv/propria/volumes/proffer/library-validation
+        target: /data/proffer/library-validation
+        read_only: false
+      - type: bind
+        source: /srv/propria/volumes/proffer/normalized-bundles
+        target: /data/proffer/normalized-bundles
+        read_only: false
+      - type: bind
+        source: /srv/propria/volumes/proffer/parser-bundles
+        target: /data/proffer/parser-bundles
+        read_only: false
+      - type: bind
+        source: /srv/propria/volumes/proffer/source-objects
+        target: /data/proffer/source-objects
+        read_only: false
+      - type: bind
+        source: /data/probata/secrets/ai-content-providers
+        target: /run/secrets/ai-content
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/casebible-recovery-database-url
+        target: /run/secrets/ai-context-catalog-database-url
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-password
+        target: /run/secrets/analysis-surreal-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-user
+        target: /run/secrets/analysis-surreal-user
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/brain-runtime/proffer-worker-agent-key
+        target: /run/secrets/brain-agent-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/brain-runtime/proffer-worker-review-key
+        target: /run/secrets/brain-review-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/case-mcp-token
+        target: /run/secrets/case-mcp-token
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/casebible-recovery-database-url
+        target: /run/secrets/casebible-recovery-database-url
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/casebible-toolkit-working-database-url
+        target: /run/secrets/casebible-toolkit-working-database-url
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/container-studio/password
+        target: /run/secrets/container-studio-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/currency-approval-key
+        target: /run/secrets/currency-approval-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/currency-review-password
+        target: /run/secrets/currency-review-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/currency-review-user
+        target: /run/secrets/currency-review-user
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/currency-signing-key
+        target: /run/secrets/currency-signing-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/duckdb-elt/token
+        target: /run/secrets/duckdb-elt-token
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/gdrive
+        target: /run/secrets/gdrive
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/linode-object
+        target: /run/secrets/linode-object
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/intake-engine/metabase-ro
+        target: /run/secrets/intake-catalog-readonly
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/intake-engine/litellm-api-key
+        target: /run/secrets/litellm-api-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/n8n/proffer-auth
+        target: /run/secrets/n8n-proffer-auth
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/intake-engine/nvidia-api-key
+        target: /run/secrets/nvidia-api-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/platform/database-url
+        target: /run/secrets/platform-database-url
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/workspace/password
+        target: /run/secrets/propria-workspace-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/analysis-main/s5-writer
+        target: /run/secrets/s5-analysis-writer
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/source-placement/database-url
+        target: /run/secrets/source-placement-database-url
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/surreal-case/password
+        target: /run/secrets/surreal-case-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/surreal-case/user
+        target: /run/secrets/surreal-case-user
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/tool-gateway/service-token
+        target: /run/secrets/tool-gateway-service-token
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/library-sync-token
+        target: /run/secrets/toolkit-library-sync-token
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/validation-signing-key
+        target: /run/secrets/validation-signing-key
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/validator-password
+        target: /run/secrets/validator-password
+        read_only: true
+      - type: bind
+        source: /data/probata/secrets/family-court/validator-user
+        target: /run/secrets/validator-user
+        read_only: true
+      - type: bind
+        source: /srv/propria/volumes/proffer/derive-scratch/source-placement
+        target: /data/proffer/derive-scratch/source-placement
+        read_only: false
+    command: null
+    networks:
+      probata:
+        aliases:
+          - proffer-worker
+    restart: unless-stopped
+    init: true
+    mem_limit: 4g
+    cpus: 2
+    user: "10001:10001"
+    working_dir: /
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        umask 077
+        printf '{"endpoint_url":"%s","region":"%s","access_key_id":"%s","secret_access_key":"%s"}' "$${PRIMARY_STORAGE_ENDPOINT:-$$B2_S3_ENDPOINT}" "$${PRIMARY_STORAGE_REGION:-$$B2_REGION}" "$${PRIMARY_STORAGE_ACCESS_KEY_ID:-$$B2_KEY_ID}" "$${PRIMARY_STORAGE_SECRET_ACCESS_KEY:-$$B2_APPLICATION_KEY}" > /run/b2/casebible-b2.json
+        exec /usr/local/bin/proffer-worker
+    tmpfs:
+      - "/run/b2:uid=10001,gid=10001,mode=0700,size=1m"
+networks:
+  probata:
+    external: true
+    name: probata
