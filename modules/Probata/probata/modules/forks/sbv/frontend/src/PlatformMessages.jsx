@@ -9,6 +9,14 @@ import './PlatformMessages.css'
 
 const tablesUrl = '/v1/sms/tables'
 
+function contactLabel(value) {
+  const names = [value].flat(Infinity)
+  const label = names.find(name =>
+    typeof name === 'string' && !['', 'null', 'unknown', '(unknown)'].includes(name.trim().toLowerCase())
+  )
+  return label?.trim() || null
+}
+
 export default function PlatformMessages() {
   const [tables, setTables] = useState([])
   const [tableId, setTableId] = useState('')
@@ -106,7 +114,7 @@ function TableMessages({ table }) {
   useEffect(() => {
     const controller = new AbortController()
     axios.get(endpoint + '/conversations', { signal: controller.signal }).then(({ data }) => {
-      const rows = data.items.map(item => ({ ...item, contact_name: item.contact_name?.trim() || null }))
+      const rows = data.items.map(item => ({ ...item, contact_name: contactLabel(item.contact_name) }))
       setConversations(rows)
       if (rows.length) {
         setConversation(rows[0])
