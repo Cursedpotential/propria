@@ -1,0 +1,8 @@
+*
+!modules/Probata/probata/modules/engine/**
+!modules/Probata/probata/modules/forks/sbv/**
+!modules/Probata/probata/server/**
+!modules/Consignatio/ContainerStudio/src/propria_containerkit/**
+!modules/Consignatio/Intake/backend/src/casebible_index/**
+**/node_modules
+**/__pycache__

@@ -1,6 +1,13 @@
-FROM platform-api:gdrive-primary-20261211 AS static_donor
+FROM node:22-alpine AS webbuild
+ENV NODE_OPTIONS=--max-old-space-size=1024
+WORKDIR /web
+COPY modules/Probata/probata/modules/workbench/web/package.json modules/Probata/probata/modules/workbench/web/package-lock.json ./
+RUN --mount=type=cache,id=propria-linode-web-npm,target=/root/.npm npm ci --no-audit --no-fund
+COPY modules/Probata/probata/modules/workbench/web/ ./
+RUN npm run build
+
 FROM platform-api:sbv-groups-6fa179d27
-COPY --from=static_donor /app/static/ /app/static/
+COPY --from=webbuild /web/dist/ /app/static/
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/
 COPY modules/Probata/probata/server/ /app/server/
