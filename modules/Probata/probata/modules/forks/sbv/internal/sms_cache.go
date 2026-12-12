@@ -218,6 +218,38 @@ func SMSCacheSource(path string) (string, error) {
 	return meta["source"], nil
 }
 
+// MatchSMSCacheThreadKeys reads only the exact requested keys present in the cache.
+func MatchSMSCacheThreadKeys(path string, keys []string) ([]string, error) {
+	matched := make([]string, 0, len(keys))
+	if len(keys) == 0 {
+		return matched, nil
+	}
+	db, _, err := openSMSCache(path)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	args := make([]any, len(keys))
+	for i, key := range keys {
+		args[i] = key
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
+	rows, err := db.Query(`SELECT DISTINCT thread_key FROM cache_row
+		WHERE kind = 'messages' AND thread_key IN (`+placeholders+`) ORDER BY thread_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		matched = append(matched, key)
+	}
+	return matched, rows.Err()
+}
+
 // ReadSMSThreads lists a cache's threads with their counts, participants, contact names and date range.
 func ReadSMSThreads(path string) ([]SMSThread, error) {
 	db, _, err := openSMSCache(path)

@@ -52,13 +52,14 @@ var Names = func() NameSet {
 
 // StartRequest is POST /v1/sms/runs.
 type StartRequest struct {
-	SourceID     string   `json:"source_id"`
-	ThreadKeys   []string `json:"thread_keys"`
-	CellID       string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
-	VersionID    string   `json:"source_b2_version_id"`
-	SourceSize   int64    `json:"source_size"`
-	OwnLines     []string `json:"own_lines"`
-	BackupHolder string   `json:"backup_holder,omitempty"`
+	SourceID       string   `json:"source_id"`
+	ThreadKeys     []string `json:"thread_keys"`
+	UseKeptThreads bool     `json:"use_kept_threads,omitempty"`
+	CellID         string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
+	VersionID      string   `json:"source_b2_version_id"`
+	SourceSize     int64    `json:"source_size"`
+	OwnLines       []string `json:"own_lines"`
+	BackupHolder   string   `json:"backup_holder,omitempty"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.

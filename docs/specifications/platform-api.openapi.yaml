@@ -1219,6 +1219,8 @@ paths:
                 $ref: '#/components/schemas/SmsRunStarted'
         '404':
           $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '422':
           $ref: '#/components/responses/E422'
         '502':
@@ -3953,10 +3955,21 @@ components:
           description: ID of the Cell whose bucket receives this run's attachments
         thread_keys:
           type: array
+          minItems: 1
           items: *id001
+        use_kept_threads:
+          type: boolean
+          description: Select only saved Keep keys present in this exact backup of Matt's SMS Cell.
+      oneOf:
+      - required: [thread_keys]
+        properties:
+          use_kept_threads: {const: false}
+      - required: [use_kept_threads]
+        properties:
+          use_kept_threads: {const: true}
+          thread_keys: false
       required:
       - source_id
-      - thread_keys
       - cell_id
       example:
         source_id: sms-20251102230302
@@ -4017,6 +4030,7 @@ components:
         created_at: *id001
         parse_started_at: *id007
         parse_finished_at: *id007
+        cache_flushed_at: *id007
     SmsMessage:
       type: object
       required:

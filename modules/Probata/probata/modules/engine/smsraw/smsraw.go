@@ -11,7 +11,7 @@
 // decoding pictures"): SBV reads each backup once into an SQLite cache under CacheRoot; a copy publishes the chosen threads
 // from it and decodes only their pictures, from byte ranges of the same pinned B2 version, into
 // <package folder>/attachments/<thread>/.
-// Nothing here waits on a device, holder, P1 or review. A copy always runs.
+// The copy workflow queries saved thread decisions before publishing Matt's raw rows.
 package smsraw
 
 import (
@@ -26,17 +26,20 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 	"github.com/lowcarbdev/sbv/pkg/smsaddress"
+	"golang.org/x/sync/semaphore"
 )
 
 var backupName = regexp.MustCompile(`(^|/)sms-[0-9]+\.xml$`)
@@ -61,9 +64,10 @@ type Config struct {
 
 // Service runs the scan and the copy.
 type Service struct {
-	cfg  Config
-	s3   S3
-	http *http.Client
+	cfg        Config
+	s3         S3
+	http       *http.Client
+	cacheLocks sync.Map // exact local cache path to its lease
 }
 
 // New builds the service.
@@ -166,20 +170,21 @@ type Started struct {
 
 // Prepared is a run ready to copy: what POST /runs answers, plus the source key and the copy options (which carry the cell).
 type Prepared struct {
-	Started   Started         `json:"started"`
-	Key       string          `json:"key"`
-	VersionID string          `json:"version_id"`
-	Options   rawcopy.Options `json:"options"`
+	Started        Started         `json:"started"`
+	Key            string          `json:"key"`
+	VersionID      string          `json:"version_id"`
+	Options        rawcopy.Options `json:"options"`
+	UseKeptThreads bool            `json:"use_kept_threads,omitempty"`
 }
 
-// Prepare checks the source, mints the run id and builds the copy options. Nothing is written. Nothing gates it.
+// Prepare validates the request, mints the run id and builds the copy options without writing any records.
 func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	key, err := keyOf(r.SourceID)
 	if err != nil {
 		return nil, err
 	}
-	if len(r.ThreadKeys) == 0 {
-		return nil, errors.New("thread_keys is empty")
+	if r.UseKeptThreads == (len(r.ThreadKeys) > 0) {
+		return nil, errors.New("provide thread_keys or request saved Keep threads")
 	}
 	if !cellName.MatchString(r.CellID) {
 		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
@@ -194,6 +199,9 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	if holderTable := Names.HolderRawTables[r.BackupHolder]; holderTable != "" {
 		rawTable = holderTable
 	}
+	if r.UseKeptThreads && r.BackupHolder != "matt" {
+		return nil, errors.New("saved Keep threads are only available for Matt's SMS table")
+	}
 	extra := map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}
 	if r.BackupHolder != "" {
 		extra["backup_holder"] = r.BackupHolder
@@ -202,7 +210,7 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
 		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
 		Extra: extra}
-	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{rawTable}}}, nil
 }
 
@@ -226,10 +234,11 @@ func (s *Service) Process(ctx context.Context, r ProcessRequest) (*Processed, er
 	if !cellName.MatchString(r.CellID) {
 		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
 	}
-	cache, err := s.Cache(ctx, key, r.VersionID, r.SourceSize, ownLines(r.OwnLines))
+	cache, release, err := s.acquireCache(ctx, key, r.VersionID, r.SourceSize, ownLines(r.OwnLines))
 	if err != nil {
 		return nil, err
 	}
+	defer release()
 	pkg := path.Base(path.Dir(key))
 	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, r.CellID, pkg)
 	if err != nil {
@@ -249,26 +258,34 @@ func ownLines(values []string) []string {
 	return slices.Compact(lines)
 }
 
-// Cache keeps each exact source version and grouping separate. A corrected line cannot replace a cache another run is using.
-func (s *Service) Cache(ctx context.Context, key, version string, size int64, lines []string) (string, error) {
+// acquireCache keeps an exact source version and grouping available until its consumer finishes.
+func (s *Service) acquireCache(ctx context.Context, key, version string, size int64, lines []string) (string, func(), error) {
 	if s.cfg.CacheRoot == "" {
-		return "", errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
+		return "", nil, errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
 	}
 	want := "b2:" + s.cfg.Bucket + "/" + key + "@" + version
 	cacheID := sha256.Sum256([]byte(lit(want) + lit(lines)))
 	cache := filepath.Join(s.cfg.CacheRoot, path.Base(key)+"-"+hex.EncodeToString(cacheID[:])+".sqlite")
+	value, _ := s.cacheLocks.LoadOrStore(cache, semaphore.NewWeighted(1))
+	lock := value.(*semaphore.Weighted)
+	if err := lock.Acquire(ctx, 1); err != nil {
+		return "", nil, err
+	}
+	release := func() { lock.Release(1) }
 	if source, err := rawcopy.CacheSource(cache); err == nil && source == want {
-		return cache, nil
+		return cache, release, nil
 	}
 	body, err := s.open(ctx, key, version, size)
 	if err != nil {
-		return "", err
+		release()
+		return "", nil, err
 	}
 	defer body.Close()
 	if _, err := rawcopy.Cache(body, cache, rawcopy.CacheOptions{Filename: path.Base(key), Own: lines, Source: want}); err != nil {
-		return "", fmt.Errorf("cache %s: %w", key, err)
+		release()
+		return "", nil, fmt.Errorf("cache %s: %w", key, err)
 	}
-	return cache, nil
+	return cache, release, nil
 }
 
 // openRange opens n bytes at offset of the pinned source version: where one picture's base64 sits.
@@ -299,16 +316,31 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 		"source_b2_address: %s, source_file_name: %s, selected_threads: %s, tables: %s, created_at: time::now()});",
 		lit(p.Started.RunID), lit(p.Options.Extra), lit(p.Started.RunID), lit(p.Options.B2Address),
 		lit(p.Options.Filename), lit(p.Options.Threads), lit(p.Started.Tables)))
-	cache, err := s.Cache(ctx, p.Key, p.VersionID, p.Options.FileSize, p.Options.Own)
+	cache, release, err := s.acquireCache(ctx, p.Key, p.VersionID, p.Options.FileSize, p.Options.Own)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}
+	defer release()
+	selected, err := s.selectThreads(ctx, cache, p)
+	if err != nil {
+		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
+		return err
+	}
+	if len(selected) == 0 {
+		_, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) MERGE {status: 'completed', selected_threads: [], selected_count: 0, rows_added: 0, rows_already_present: 0, attachment_count: 0};", lit(p.Started.RunID)))
+		return err
+	}
+	p.Options.Threads = selected
 	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, p.Key, p.VersionID)); err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}
-	return nil
+	if err := os.Remove(cache); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("raw copy completed, but the SQLite cache could not be flushed: %w", err)
+	}
+	_, err = s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
+	return err
 }
 
 // fail records a run that could not even start; a run that started records its own failure.

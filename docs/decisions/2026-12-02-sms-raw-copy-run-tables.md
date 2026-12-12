@@ -170,10 +170,11 @@ Matt directed eight and a half years of messaging across every platform and devi
 Matt approved storing the reviewed **Keep** and **Always Remove** thread decisions in a SurrealDB lookup table. The scope is Matt’s `analysis/main/sms_raw`. Match the exact stored `thread_key`, including the whole key for a group.
 
 - Reject a write to `sms_raw` when its exact thread key is on **Always Remove**. This is the scoped exception to the earlier raw copy rule.
-- **Keep** records Matt’s decisions. The existing owner selection step applies to Keep and unlisted threads. The list does not initiate an import.
+- **Keep** records Matt’s decisions. The existing copy workflow can be started with those saved decisions for one exact adopted backup. It queries the saved decisions and intersects Keep with the SQLite cache before publishing. An unlisted thread still needs explicit selection.
 - The keeper and removal decisions apply to Matt’s raw SMS only. Katrina’s separate raw table and the normalized message table are outside this ruling.
+- The copy workflow can flush the backup’s temporary SQLite cache once the raw copy completes. Its run receipt records when the cache was flushed.
 
-Status at approval: lookup and enforcement pending. [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)
+The lookup rollout, seed and live workflow acceptance are tracked in [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21).
 
 ### Shared contact aliases and Katrina’s retained SMS
 

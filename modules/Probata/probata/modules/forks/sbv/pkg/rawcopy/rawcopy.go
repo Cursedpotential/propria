@@ -42,6 +42,11 @@ func Threads(path string) ([]Thread, error) {
 	return internal.ReadSMSThreads(path)
 }
 
+// MatchThreadKeys returns the requested exact keys present in the SQLite cache.
+func MatchThreadKeys(path string, keys []string) ([]string, error) {
+	return internal.MatchSMSCacheThreadKeys(path, keys)
+}
+
 // WriteThreadIndex writes a cache's thread list as <package>/.PACK/threads.json in the cell's bucket.
 func WriteThreadIndex(path string, t Target, bucket, packageDir string) (int, error) {
 	return internal.WriteSMSThreadIndex(path, t, bucket, packageDir)

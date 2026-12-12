@@ -65,7 +65,8 @@ class RunRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     source_id: str = Field(min_length=1)
-    thread_keys: list[str] = Field(min_length=1)
+    thread_keys: list[str] = Field(default_factory=list, min_length=1)
+    use_kept_threads: bool = False
     cell_id: str = Field(pattern=r"^ctr_[0-9a-f]+$")
 
 
@@ -571,6 +572,8 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
         """Returns {run_id, status, counts, tables}. The copy runs on as workflow <run_id>; GET the run for status and final counts."""
+        if body.use_kept_threads == bool(body.thread_keys):
+            raise HTTPException(422, "Provide thread_keys or use_kept_threads, exactly one")
         cell_id, inside, version, size = await _pinned(app, body.source_id)
         if body.cell_id != cell_id:
             raise HTTPException(409, "The backup belongs to a different Cell")
@@ -581,9 +584,11 @@ def register_sms_routes(app: FastAPI) -> None:
         head = await run_in_threadpool(workspace.get_created_container, cell_id)
         if not head:
             raise HTTPException(409, "The backup's Cell no longer exists")
-        request = body.model_dump() | {"source_b2_version_id": version, "source_size": size,
-                                      "own_lines": index.get("own_lines") or []}
         holder = HOLDER_BY_CELL.get(head["label"])
+        if body.use_kept_threads and holder != "matt":
+            raise HTTPException(409, "Saved Keep decisions apply only to Matt's SMS Cell")
+        request = body.model_dump(exclude_unset=True) | {"source_b2_version_id": version, "source_size": size,
+                                                         "own_lines": index.get("own_lines") or []}
         if holder:
             request["backup_holder"] = holder
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),

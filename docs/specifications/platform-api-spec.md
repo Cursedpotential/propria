@@ -126,7 +126,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` |
 | POST | `/v1/sms/sources/{source_id}/process` | A | L | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |
-| POST | `/v1/sms/runs` | A | L | `{source_id, thread_keys[], cell_id}` → 202 `{run_id, status:"running", counts, tables[]}`. The Cell bucket receives the attachments. `run_id` is also the `operation_id`. |
+| POST | `/v1/sms/runs` | A | L | `{source_id, cell_id, thread_keys[]}` or `{source_id, cell_id, use_kept_threads:true}` → 202 `{run_id, status:"running", counts, tables[]}`. Saved Keep mode is scoped to Matt's SMS Cell. The copy workflow matches saved keys against SQLite before writing raw rows and flushes the cache after the raw copy succeeds. The Cell bucket receives the selected attachments. `run_id` is also the `operation_id`. |
 | GET | `/v1/sms/runs` | R | L | `?source_id=` → `{items:[SmsRun]}` |
 | GET | `/v1/sms/runs/{run_id}` | R | L | → `SmsRun` |
 | GET | `/v1/sms/runs/{run_id}/messages` | R | L | `?cursor=&limit=` → `{items:[{idx, ...SBV fields}], next_cursor}` |

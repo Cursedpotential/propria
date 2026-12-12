@@ -46,7 +46,7 @@ Thread keys use the selected backup's device lines. Process saves them in the ba
 | GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}`. Backups are listed straight from B2 (`SMSRAW_SOURCE_PREFIX`, files named `sms-<digits>.xml`). |
 | GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
 | POST | `/v1/sms/sources/{source_id}/process` | Optional `{own_lines: string[]}`. With no body, reuse the saved lines for the same version when present. | `{source_id, cell_id, package, threads, thread_index, source_b2_version_id}`. SBV saves the thread index for that version. |
-| POST | `/v1/sms/runs` | `{source_id, thread_keys[], cell_id}` (`cell_id` = the cell, `ctr_...`, whose bucket receives the attachments) | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
+| POST | `/v1/sms/runs` | `{source_id, cell_id, thread_keys[]}` or `{source_id, cell_id, use_kept_threads:true}` for Matt's SMS Cell. | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
 | GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_b2_version_id, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. A failed staged run reports `staged_row_counts` separately from destination rows. |
 | GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=0&limit=200` (limit 1 to 1000) | `{items:[{idx, ...SBV messages fields}], next_cursor}`; `next_cursor` is null on the last page. |
@@ -55,6 +55,8 @@ Thread keys use the selected backup's device lines. Process saves them in the ba
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
 
 ## Errors
+
+The copy workflow checks Matt's saved exact thread decisions before any cached records or attachments are published. Explicit selection rejects a request containing any Always Remove key. Saved Keep selection intersects the Keep keys with the exact source's SQLite cache. A successful raw copy flushes that cache after the raw rows, attachments and run receipt are persisted.
 
 404 unknown source, run or attachment. 422 invalid body. 502 the engine, B2 or SurrealDB failed (detail says which). 503 Temporal
 is not configured or unreachable, or the worker did not answer in time. A run that fails after starting is not an HTTP error: its run row has `status: "failed"` and `error`.
