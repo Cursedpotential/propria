@@ -58,3 +58,7 @@ modules/vestigia-geodata_processor/05_Installers_Zips -text
 # 47068 bytes / ccf2e533, zip 47723 / 5df2be8a) and only matched on Windows via autocrlf.
 # -text disables all conversion, so the blob equals the working file on every machine.
 docs/planning/intermediate-intelligence-20261113/handoff-original/** -text
+
+# These three-line schema artifacts retain the CRLF bytes pinned by the Dec 8 rollout.
+modules/Probata/probata/sql/surreal/analysis-main/database/schema/tables/katrina_sms_raw.surql -text
+modules/Probata/probata/sql/surreal/analysis-main/database/rollouts/20261208170449__katrina_sms_raw/schema/tables/katrina_sms_raw.surql -text
