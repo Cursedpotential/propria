@@ -4,6 +4,8 @@ Agent: `recover_t2`, GPT-6.2-Sol. Date: December 12, 2026. Read-only review; no 
 
 TASK-310 remains partially implemented. No T2 rollout manifest, generated schema/types, deployed SDK verification or live parity receipt was found in its task, linked Engram record or scoped repository artifacts. An existing Linode devbox directory, `/home/kasm-user/work/task310-t2`, contains unfinished work and a SurrealKit binary.
 
+Parent follow-up verified that the existing binary is `1.0.0-rc.3 for linux on x86_64`. Its help includes `rollout`, `typegen` and `compile`. Reuse this existing task directory/tool after confirming the approved pinned version; no replacement installation or test database was created during recovery.
+
 ## Concrete recovery findings
 
 | Area | Existing patch and consequence | Required continuation within the existing task |

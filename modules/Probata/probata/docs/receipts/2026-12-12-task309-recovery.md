@@ -16,7 +16,7 @@ Used `propria-devbox-devbox-1` on Linode `100.124.0.81`, existing checkout `/hom
 | --- | --- |
 | Owned-file formatting | Passed; formatted bytes returned to the workstation for the exact commit. |
 | Scoped ESLint | Exit 0, zero errors, five existing fast-refresh warnings. |
-| Workbench TypeScript/Vite build | Initial build passed. A final check of the later committed shared API client revision is recorded separately below. |
+| Workbench TypeScript/Vite build | Initial build passed; final current-source build also passed with the production Dockerfile's 1024MiB heap setting. |
 | Storybook build | Exit 0. |
 | New T1 contract checks | 4 passed, 0 failed. |
 | Full serial source smoke | 307 tests: 276 passed, 23 failed, 8 skipped. |
@@ -26,7 +26,9 @@ Used `propria-devbox-devbox-1` on Linode `100.124.0.81`, existing checkout `/hom
 
 The first `npm run smoke` repeated the successful build and was killed with exit 137. Kernel logs confirmed host memory exhaustion; the failing attempt is retained. Subsequent source contracts ran serially with a bounded 512MiB Node heap against the successful build. No repeat heavy build fleet was launched.
 
-The later shared-client commit changes `CellPackageReceipt` types. A final build at a deliberately reduced 768MiB heap exited 134 with an explicit V8 heap-limit failure. The current production Dockerfile uses a 1024MiB heap. After checking available host capacity, the final check uses that existing build setting; its result must be read before claiming current-source build success.
+The later shared-client commit changes `CellPackageReceipt` types. A final build at a deliberately reduced 768MiB heap exited 134 with an explicit V8 heap-limit failure. The current production Dockerfile uses a 1024MiB heap. After checking available host capacity, the final check used that existing build setting and passed (exit 0; Vite 15.24 seconds). Both failed attempts remain in their logs.
+
+The SHA-256 values for all nine formatted frontend files matched between the VPS-checked source and workstation bytes. The source increment was committed and pushed as `59f8e07c4cf603c17232eed8d1ce2c0ba66a9e56`. No production deployment was performed. The full lint/format/smoke gates and actual rendered acceptance remain outstanding; this receipt does not waive them or close the task.
 
 Evidence logs remain in the existing devbox `/home/kasm-user/work/task309-*.log` and `*.exit`. This is a source verification receipt. The full repository gate is not green, and no deployed/browser acceptance is established by these results. TASK-309 must retain its outstanding acceptance explicitly rather than being closed from this receipt alone.
 
