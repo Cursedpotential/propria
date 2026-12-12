@@ -1,0 +1,407 @@
+id = "20261212213648__task310_analysis_contract_parity"
+name = "task310_analysis_contract_parity"
+source_schema_hash = "adb59da08157b62033f5c8503ec059ed4232c44ad55ff2a8804a5b44f8595cba"
+target_schema_hash = "9c228539e7248cfef686b835ef0881ba41d83431f2085be06e2c9b5d7dbedfea"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/analysis_candidate.surql"
+hash = "108d950308611556e438b686d90e320e51cc0375515fb11e25e32c341be9a5e8"
+
+[[steps.files]]
+path = "schema/tables/behavior_observation.surql"
+hash = "a6f0590c774f00ad9a51bec4bebbea2c36a5969f53627c6284eb1da7feb1a838"
+
+[[steps.files]]
+path = "schema/tables/review_decision.surql"
+hash = "f961e2174ce7e5531af60d61be473e05bee9a9d8bd9bb6d342ea5d85d80c1d77"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchor_sources"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchor_sources.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.conversation_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.cp_end"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.cp_start"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.exact_text"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.generation"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.locator"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.occurrence_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.ordinal"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.source"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.unit_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "anchors.*.version_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "candidate_type"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "container_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.account"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.context_record_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.conversation"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.conversation_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.cp_end"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.cp_start"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.exact_text"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.export"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.generation"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.generation_key"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.occurrence_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.ordinal"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.platform"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.turn"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.unit_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "context_anchors.*.version_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "created_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "decided_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "decided_by"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "decision"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "domain"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "edited_payload"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "exact_text"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "extraction_run_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "knowledge_snapshot_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "matter_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "note"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "package_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "payload"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "processing_run"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "provenance"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "published_target"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "relevance"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "row_indexes"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "row_indexes.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "run_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "sensitivity"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_chunk_refs"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_chunk_refs.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_kind"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_role"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_run_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_span_refs"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "source_span_refs.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "statement"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "status"
+
+[[steps.entities]]
+kind = "field"
+scope = "analysis_candidate"
+name = "updated_at"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_anchor_src"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_context_conv"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_package_status"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_run_status"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_status_created"
+
+[[steps.entities]]
+kind = "index"
+scope = "analysis_candidate"
+name = "analysis_candidate_type_status"
+
+[[steps.entities]]
+kind = "table"
+name = "analysis_candidate"
+
+[[steps]]
+id = "rollback_modified_schema"
+phase = "rollback"
+kind = "restore_definitions"
+
+[[steps.entities]]
+kind = "field"
+scope = "behavior_observation"
+name = "knowledge_basis"
+
+[[steps.entities]]
+kind = "field"
+scope = "review_decision"
+name = "decided_by"

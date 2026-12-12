@@ -52,7 +52,7 @@ DEFINE FIELD OVERWRITE input_revision_refs ON behavior_observation TYPE array<sc
 DEFINE FIELD OVERWRITE input_revision_refs.* ON behavior_observation TYPE scoped_revision_ref PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE kept ON behavior_observation TYPE none | record<review_decision> PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE knowledge_as_of ON behavior_observation TYPE none | datetime PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE knowledge_basis ON behavior_observation TYPE 'firsthand' | 'reported' | 'inferred' | 'unknown' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE knowledge_basis ON behavior_observation TYPE 'recorded_communication' | 'reported_firsthand_observation' | 'recollection' | 'reported_by_another' | 'unknown' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE knowledge_snapshot_ref ON behavior_observation TYPE scoped_revision_ref PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE matter_ref ON behavior_observation TYPE string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE missing_context ON behavior_observation TYPE array<string> DEFAULT [] PERMISSIONS FULL;

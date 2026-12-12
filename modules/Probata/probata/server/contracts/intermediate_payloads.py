@@ -35,7 +35,7 @@ AnyConditions.model_rebuild()
 class RecordEffectiveInterval(StrictModel):
     start: Union[str, None]
     end: Union[str, None]
-    precision: Literal["exact", "day", "month", "year", "range", "unknown"]
+    precision: Literal["exact", "day", "month", "year", "season", "range", "relative", "unknown"]
     timezone: Union[str, None]
     basis: Annotated[str, Field(min_length=1)]
 

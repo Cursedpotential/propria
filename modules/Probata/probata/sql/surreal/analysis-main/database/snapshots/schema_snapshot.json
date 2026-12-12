@@ -18,6 +18,10 @@
       "hash": "4d8034f26842872b5abb36c93f920abde0eb67c067a2eced27c1c3a7a2e72fa9"
     },
     {
+      "path": "schema/tables/analysis_candidate.surql",
+      "hash": "108d950308611556e438b686d90e320e51cc0375515fb11e25e32c341be9a5e8"
+    },
+    {
       "path": "schema/tables/assesses.surql",
       "hash": "340f877cf4fd46447d80361783bc696c228cbe74f1ebf362dd577f61bd458438"
     },
@@ -39,7 +43,7 @@
     },
     {
       "path": "schema/tables/behavior_observation.surql",
-      "hash": "6b4b6cc14112d50e8c846103fb9d4ff76f9eb4bfa7c470d4ab2adc218cc62d63"
+      "hash": "a6f0590c774f00ad9a51bec4bebbea2c36a5969f53627c6284eb1da7feb1a838"
     },
     {
       "path": "schema/tables/brain_link.surql",
@@ -423,7 +427,7 @@
     },
     {
       "path": "schema/tables/review_decision.surql",
-      "hash": "3ef962b808a03dddeb9cc52d0200375a5c3033e69a9e2243ee40e0a67a970d7c"
+      "hash": "f961e2174ce7e5531af60d61be473e05bee9a9d8bd9bb6d342ea5d85d80c1d77"
     },
     {
       "path": "schema/tables/run.surql",

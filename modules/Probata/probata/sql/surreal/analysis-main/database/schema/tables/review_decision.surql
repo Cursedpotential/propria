@@ -14,7 +14,7 @@ DEFINE FIELD OVERWRITE brain_candidate_ref ON review_decision TYPE none | scoped
 DEFINE FIELD OVERWRITE candidate_disposition ON review_decision TYPE none | 'keep' | 'modify_to_keep' | 'not_now' | 'drop' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE correction_group ON review_decision TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE decided_at ON review_decision TYPE datetime READONLY PERMISSIONS FULL;
-DEFINE FIELD OVERWRITE decided_by ON review_decision TYPE string READONLY ASSERT $value = 'matt' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE decided_by ON review_decision TYPE string READONLY ASSERT string::len(string::trim($value)) > 0 PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE decided_value ON review_decision TYPE none | object FLEXIBLE COMMENT '{ v: <value> }' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE decision_scope ON review_decision TYPE none | string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE domain ON review_decision TYPE none | 'Personal history' | 'Legal' | 'Development' ASSERT $value != 'Development' PERMISSIONS FULL;
