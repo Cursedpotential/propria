@@ -3,7 +3,7 @@
 Date: 2026-12-11 · Stele `TASK-296`, `TASK-308` · Engram `conv_7POX_j0YGopcjGMd3vBeZ`
 
 ## Where the task stands
-**Complete and verified live on `linode-propria` (`100.124.0.81`) under Coolify (`coolify.managed=true`).**
+**The core services and endpoint repairs below were verified live under Coolify on `linode-propria` (`100.124.0.81`).** The modular storage code was deployed. Activation of the Google Drive primary profile and the live Studio → SMS run remain open. See the [approved cutover plan](../planning/2026-12-11-primary-storage-cutover-plan.md) and the [current SMS cutover handoff](../../modules/Probata/probata/docs/handoffs/HANDOFF-2026-12-12-sms-drive-cutover.md).
 
 ## What changed (commits on `origin/main`)
 - `70e7e7e51`: Modularized primary & upload storage configuration (`PROPRIA_PRIMARY_STORAGE_*`, `PROPRIA_UPLOAD_STORAGE_*`) across Consignatio (`propria_containerkit`, `casebible_index`), Probata Python (`server/`, `workbench/api/`), and Probata Go engine (`objectstores/primary.go`, `acquisition/gdrive.go`, etc.); added direct in-process Google Drive v3 adapters; fixed `/api/analysis/projections` 502 (direct SurrealDB read) and Chats Cell `/overview` 503.
