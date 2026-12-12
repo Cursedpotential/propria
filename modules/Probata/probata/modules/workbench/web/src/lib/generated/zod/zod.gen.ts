@@ -476,6 +476,36 @@ export const zChatMessage = z.object({
 });
 
 /**
+ * ChatPlanPin
+ */
+export const zChatPlanPin = z.object({
+  package_id: z.string(),
+  occurrence_id: z.string(),
+  version_id: z.string(),
+  archive_member: z.string(),
+  generation_id: z.string(),
+  plan_ref: z.string(),
+  plan_revision: z.int().gte(1),
+  plan_digest: z.string(),
+});
+
+/**
+ * ChatIndexCoverage
+ */
+export const zChatIndexCoverage = z.object({
+  state: z.string(),
+  expected: z.int(),
+  completed: z.int(),
+  failed: z.int(),
+  excluded: z.int(),
+  outstanding: z.int(),
+  failures: z.record(z.string(), z.string()).optional(),
+  exclusions: z.record(z.string(), z.string()).optional(),
+  source: zChatPlanPin.nullish(),
+  workflow_id: z.string().nullish(),
+});
+
+/**
  * ChatSource
  */
 export const zChatSource = z.object({
@@ -485,6 +515,22 @@ export const zChatSource = z.object({
   source_version_id: z.string(),
   placed_version_id: z.string(),
   archive_member: z.string(),
+});
+
+/**
+ * ChatSourcePiece
+ */
+export const zChatSourcePiece = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  field_pointer: z.string(),
+  start: z.int().gte(0),
+  end: z.int().gt(0),
+  author: z.string().optional().default(""),
+  role: z.string().optional().default(""),
+  chunk_start: z.int(),
+  chunk_end: z.int(),
+  time: z.record(z.string(), z.unknown()).optional(),
 });
 
 /**
@@ -867,6 +913,14 @@ export const zDecodedThreadPage = z.object({
  */
 export const zDescriptionPatch = z.object({
   description: z.string().nullable(),
+});
+
+/**
+ * DestinationMember
+ */
+export const zDestinationMember = z.object({
+  relative_path: z.string(),
+  path: z.string(),
 });
 
 /**
@@ -1637,6 +1691,34 @@ export const zGeneration = z.object({
 });
 
 /**
+ * KnowledgeScope
+ */
+export const zKnowledgeScope = z.object({
+  person_id: z.string().nullish(),
+  snapshot_id: z.string().nullish(),
+  as_of: z.iso.datetime().nullish(),
+  event_start: z.iso.datetime().nullish(),
+  event_end: z.iso.datetime().nullish(),
+});
+
+/**
+ * ChatQuestion
+ */
+export const zChatQuestion = z.object({
+  instruction: z.string().min(1).max(8192).regex(/\S/),
+  scope: zKnowledgeScope.optional(),
+});
+
+/**
+ * ChatSearchRequest
+ */
+export const zChatSearchRequest = z.object({
+  query: z.string().min(1).max(8192).regex(/\S/),
+  limit: z.int().gte(1).lte(100).optional().default(10),
+  scope: zKnowledgeScope.optional(),
+});
+
+/**
  * KnowledgeSourceRef
  */
 export const zKnowledgeSourceRef = z.object({
@@ -1891,6 +1973,43 @@ export const zObservedSource = z.object({
 });
 
 /**
+ * OpenedPiece
+ */
+export const zOpenedPiece = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  turn: z.int(),
+  role: z.string(),
+  text: z.string(),
+  side: z.string().nullish(),
+  author: z.string().optional().default(""),
+  field_pointer: z.string(),
+  start: z.int(),
+  end: z.int(),
+});
+
+/**
+ * OpenedTurn
+ */
+export const zOpenedTurn = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  turn: z.int(),
+  role: z.string(),
+  text: z.string(),
+  side: z.string().nullish(),
+});
+
+/**
+ * OpenedChatPassage
+ */
+export const zOpenedChatPassage = z.object({
+  source: zChatPlanPin,
+  pieces: z.array(zOpenedPiece),
+  neighbors: z.array(zOpenedTurn),
+});
+
+/**
  * OperatorAction
  *
  * An action the current backend contract can execute in this state.
@@ -2007,14 +2126,68 @@ export const zOperatorUnavailableControl = z.object({
 });
 
 /**
+ * OriginalConversationTurn
+ */
+export const zOriginalConversationTurn = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  turn: z.int(),
+  role: z.string(),
+  text: z.string(),
+  side: z.string().nullish(),
+  author: z.string().optional().default(""),
+  at: z.string().nullish(),
+  parent_id: z.string().nullish(),
+  child_ids: z.array(z.string()),
+  content_type: z.string().nullish(),
+  native_content: z.record(z.string(), z.unknown()).nullish(),
+});
+
+/**
+ * OriginalChatConversation
+ */
+export const zOriginalChatConversation = z.object({
+  source: zChatPlanPin,
+  conversation_id: z.string(),
+  title: z.string(),
+  turns: z.array(zOriginalConversationTurn),
+});
+
+/**
  * PackageApplyRequest
  */
 export const zPackageApplyRequest = z.object({
   name: z.string().min(1),
   description: z.string().nullish(),
+  package_format: z.string().nullish(),
   request_key: z.string().min(1).regex(/\S/),
-  expected_membership_revision: z.string().regex(/^[1-9][0-9]*$/),
   members: z.array(zApplyMember).min(1),
+  expected_membership_revision: z.string().regex(/^[1-9][0-9]*$/),
+  placement_digest: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullish(),
+});
+
+/**
+ * PackageApplySelection
+ */
+export const zPackageApplySelection = z.object({
+  name: z.string().min(1),
+  description: z.string().nullish(),
+  package_format: z.string().nullish(),
+  request_key: z.string().min(1).regex(/\S/),
+  members: z.array(zApplyMember).min(1),
+});
+
+/**
+ * PackageDestination
+ */
+export const zPackageDestination = z.object({
+  package_path: z.string(),
+  metadata_path: z.string(),
+  members: z.array(zDestinationMember),
+  placement_digest: z.string(),
 });
 
 /**
@@ -2303,6 +2476,15 @@ export const zPreviewSource = z.object({
  */
 export const zProcessPackageCommand = z.object({
   request_key: z.string().min(1).max(512),
+});
+
+/**
+ * ProcessRequest
+ *
+ * Optional phone lines belonging to the device that produced this backup.
+ */
+export const zProcessRequest = z.object({
+  own_lines: z.array(z.string()),
 });
 
 /**
@@ -3383,7 +3565,7 @@ export const zPublishRequest = z.object({
  * B2 keys whose copy quality is wanted (at most 5,000 per call).
  */
 export const zQualityRequest = z.object({
-  bucket: z.string().min(1).max(200).optional().default("salem-data"),
+  bucket: z.string().min(1).max(200).optional(),
   keys: z.array(z.string()).max(5000),
 });
 
@@ -3402,7 +3584,7 @@ export const zRecordAddressee = z.object({
 export const zRecordEffectiveInterval = z.object({
   start: z.string().nullable(),
   end: z.string().nullable(),
-  precision: z.enum(["exact", "day", "month", "year", "range", "unknown"]),
+  precision: z.enum(["exact", "day", "month", "year", "season", "range", "relative", "unknown"]),
   timezone: z.string().nullable(),
   basis: z.string().min(1),
 });
@@ -3770,11 +3952,41 @@ export const zReviewPayloadChecksItem = z.object({
 });
 
 /**
+ * ReviewPlacementRequest
+ */
+export const zReviewPlacementRequest = z.object({
+  expected_membership_revision: z.string().regex(/^[1-9][0-9]*$/),
+  packages: z.array(zPackageApplySelection).min(1),
+});
+
+/**
+ * ReviewPlacementResponse
+ */
+export const zReviewPlacementResponse = z.object({
+  packages: z.array(zPackageDestination),
+});
+
+/**
  * ReviewState
  *
  * Review states shared with ``ai.review_state``.
  */
 export const zReviewStateInput = z.enum(["unreviewed", "in_review", "approved", "rejected", "needs_more_evidence"]);
+
+/**
+ * ReviewedThread
+ */
+export const zReviewedThread = z.object({
+  thread_key: z.string().min(1),
+});
+
+/**
+ * ReviewedThreads
+ */
+export const zReviewedThreads = z.object({
+  keep: z.array(zReviewedThread).min(1),
+  always_remove: z.array(zReviewedThread),
+});
 
 /**
  * RevisionRef
@@ -4743,6 +4955,109 @@ export const zSourceVersionResponse = z.object({
   provider_version_id: z.string().min(1),
   byte_length: z.int().gte(0),
   etag: z.string().min(1).max(512),
+});
+
+/**
+ * SpanRef
+ */
+export const zSpanRef = z.object({
+  conversation_id: z.string(),
+  turn_id: z.string(),
+  field_pointer: z.string(),
+  start: z.int().gte(0),
+  end: z.int().gt(0),
+});
+
+/**
+ * PassageCitation
+ */
+export const zPassageCitation = z.object({
+  package_id: z.string(),
+  occurrence_id: z.string(),
+  version_id: z.string(),
+  archive_member: z.string(),
+  generation_id: z.string(),
+  plan_ref: z.string(),
+  plan_revision: z.int().gte(1),
+  plan_digest: z.string(),
+  chunk_id: z.string(),
+  spans: z.array(zSpanRef).min(1),
+  scope: zKnowledgeScope,
+});
+
+/**
+ * ChatAnswer
+ */
+export const zChatAnswer = z.object({
+  output: z.string(),
+  tools: z.array(z.string()),
+  citations: z.array(zPassageCitation),
+});
+
+/**
+ * ChatOpenRequest
+ */
+export const zChatOpenRequest = z.object({
+  citation: zPassageCitation,
+  scope: zKnowledgeScope.optional(),
+});
+
+/**
+ * ChatPassageHit
+ */
+export const zChatPassageHit = z.object({
+  chunk_id: z.string(),
+  excerpt: z.string(),
+  source_pieces: z.array(zChatSourcePiece),
+  citation: zPassageCitation,
+  contributions: z.record(z.string(), z.number()),
+  matched_windows: z.array(z.string()).optional(),
+});
+
+/**
+ * ChatSearchResponse
+ */
+export const zChatSearchResponse = z.object({
+  coverage: zChatIndexCoverage,
+  hits: z.array(zChatPassageHit),
+});
+
+/**
+ * RelationSource
+ */
+export const zRelationSource = z.object({
+  text: z.string(),
+  citation: zPassageCitation,
+});
+
+/**
+ * ReviewedRelation
+ */
+export const zReviewedRelation = z.object({
+  relation_id: z.string(),
+  decision: z.string(),
+  recorded_at: z.string(),
+  subject: z.string(),
+  subject_revision: z.int(),
+  object: z.string(),
+  object_revision: z.int(),
+  basis: z.array(z.string()),
+  support: z.array(z.record(z.string(), z.unknown())),
+  subject_source: z.array(zRelationSource),
+  object_source: z.array(zRelationSource),
+});
+
+/**
+ * StallFlag
+ *
+ * The identity of the two recorded fixes and the operator's annotation.
+ */
+export const zStallFlag = z.object({
+  after_utc: z.iso.datetime(),
+  segment: z.int().gte(0),
+  seq: z.int().gte(0),
+  before_id: z.string().min(1).max(512),
+  note: z.string().max(400).optional().default(""),
 });
 
 /**
@@ -6449,7 +6764,8 @@ export const zServerApiRunRoutesRunReviewActionRequest = z.object({
  */
 export const zServerApiSmsRoutesRunRequest = z.object({
   source_id: z.string().min(1),
-  thread_keys: z.array(z.string()).min(1),
+  thread_keys: z.array(z.string()).min(1).optional(),
+  use_kept_threads: z.boolean().optional().default(false),
   cell_id: z.string().regex(/^ctr_[0-9a-f]+$/),
 });
 
@@ -6902,235 +7218,6 @@ export const zEvidenceItemDetail = z.object({
 });
 
 /**
- * ChatPlanPin
- */
-export const zChatPlanPin = z.object({
-  package_id: z.string(),
-  occurrence_id: z.string(),
-  version_id: z.string(),
-  archive_member: z.string(),
-  generation_id: z.string(),
-  plan_ref: z.string(),
-  plan_revision: z.int().gte(1),
-  plan_digest: z.string(),
-});
-
-/**
- * ChatIndexCoverage
- */
-export const zChatIndexCoverage = z.object({
-  state: z.string(),
-  expected: z.int(),
-  completed: z.int(),
-  failed: z.int(),
-  excluded: z.int(),
-  outstanding: z.int(),
-  failures: z.record(z.string(), z.string()).optional(),
-  exclusions: z.record(z.string(), z.string()).optional(),
-  source: zChatPlanPin.nullish(),
-  workflow_id: z.string().nullish(),
-});
-
-/**
- * ChatSourcePiece
- */
-export const zChatSourcePiece = z.object({
-  conversation_id: z.string(),
-  turn_id: z.string(),
-  field_pointer: z.string(),
-  start: z.int().gte(0),
-  end: z.int().gt(0),
-  author: z.string().optional().default(""),
-  role: z.string().optional().default(""),
-  chunk_start: z.int(),
-  chunk_end: z.int(),
-  time: z.record(z.string(), z.unknown()).optional(),
-});
-
-/**
- * KnowledgeScope
- */
-export const zKnowledgeScope = z.object({
-  person_id: z.string().nullish(),
-  snapshot_id: z.string().nullish(),
-  as_of: z.iso.datetime().nullish(),
-  event_start: z.iso.datetime().nullish(),
-  event_end: z.iso.datetime().nullish(),
-});
-
-/**
- * ChatQuestion
- */
-export const zChatQuestion = z.object({
-  instruction: z.string().min(1).max(8192).regex(/\S/),
-  scope: zKnowledgeScope.optional(),
-});
-
-/**
- * ChatSearchRequest
- */
-export const zChatSearchRequest = z.object({
-  query: z.string().min(1).max(8192).regex(/\S/),
-  limit: z.int().gte(1).lte(100).optional().default(10),
-  scope: zKnowledgeScope.optional(),
-});
-
-/**
- * OpenedPiece
- */
-export const zOpenedPiece = z.object({
-  conversation_id: z.string(),
-  turn_id: z.string(),
-  turn: z.int(),
-  role: z.string(),
-  text: z.string(),
-  side: z.string().nullish(),
-  author: z.string().optional().default(""),
-  field_pointer: z.string(),
-  start: z.int(),
-  end: z.int(),
-});
-
-/**
- * OpenedTurn
- */
-export const zOpenedTurn = z.object({
-  conversation_id: z.string(),
-  turn_id: z.string(),
-  turn: z.int(),
-  role: z.string(),
-  text: z.string(),
-  side: z.string().nullish(),
-});
-
-/**
- * OpenedChatPassage
- */
-export const zOpenedChatPassage = z.object({
-  source: zChatPlanPin,
-  pieces: z.array(zOpenedPiece),
-  neighbors: z.array(zOpenedTurn),
-});
-
-/**
- * SpanRef
- */
-export const zSpanRef = z.object({
-  conversation_id: z.string(),
-  turn_id: z.string(),
-  field_pointer: z.string(),
-  start: z.int().gte(0),
-  end: z.int().gt(0),
-});
-
-/**
- * PassageCitation
- */
-export const zPassageCitation = z.object({
-  package_id: z.string(),
-  occurrence_id: z.string(),
-  version_id: z.string(),
-  archive_member: z.string(),
-  generation_id: z.string(),
-  plan_ref: z.string(),
-  plan_revision: z.int().gte(1),
-  plan_digest: z.string(),
-  chunk_id: z.string(),
-  spans: z.array(zSpanRef).min(1),
-  scope: zKnowledgeScope,
-});
-
-/**
- * ChatAnswer
- */
-export const zChatAnswer = z.object({
-  output: z.string(),
-  tools: z.array(z.string()),
-  citations: z.array(zPassageCitation),
-});
-
-/**
- * ChatOpenRequest
- */
-export const zChatOpenRequest = z.object({
-  citation: zPassageCitation,
-  scope: zKnowledgeScope.optional(),
-});
-
-/**
- * ChatPassageHit
- */
-export const zChatPassageHit = z.object({
-  chunk_id: z.string(),
-  excerpt: z.string(),
-  source_pieces: z.array(zChatSourcePiece),
-  citation: zPassageCitation,
-  contributions: z.record(z.string(), z.number()),
-  matched_windows: z.array(z.string()).optional(),
-});
-
-/**
- * ChatSearchResponse
- */
-export const zChatSearchResponse = z.object({
-  coverage: zChatIndexCoverage,
-  hits: z.array(zChatPassageHit),
-});
-
-/**
- * RelationSource
- */
-export const zRelationSource = z.object({
-  text: z.string(),
-  citation: zPassageCitation,
-});
-
-/**
- * ReviewedRelation
- */
-export const zReviewedRelation = z.object({
-  relation_id: z.string(),
-  decision: z.string(),
-  recorded_at: z.string(),
-  subject: z.string(),
-  subject_revision: z.int(),
-  object: z.string(),
-  object_revision: z.int(),
-  basis: z.array(z.string()),
-  support: z.array(z.record(z.string(), z.unknown())),
-  subject_source: z.array(zRelationSource),
-  object_source: z.array(zRelationSource),
-});
-
-/**
- * OriginalConversationTurn
- */
-export const zOriginalConversationTurn = z.object({
-  conversation_id: z.string(),
-  turn_id: z.string(),
-  turn: z.int(),
-  role: z.string(),
-  text: z.string(),
-  side: z.string().nullish(),
-  author: z.string().optional().default(""),
-  at: z.string().nullish(),
-  parent_id: z.string().nullish(),
-  child_ids: z.array(z.string()),
-  content_type: z.string().nullish(),
-  native_content: z.record(z.string(), z.unknown()).nullish(),
-});
-
-/**
- * OriginalChatConversation
- */
-export const zOriginalChatConversation = z.object({
-  source: zChatPlanPin,
-  conversation_id: z.string(),
-  title: z.string(),
-  turns: z.array(zOriginalConversationTurn),
-});
-
-/**
  * AllConditions
  */
 export const zAllConditions = z.object({
@@ -7419,6 +7506,34 @@ export const zListActivityV1ActivityGetResponse = z.record(z.string(), z.unknown
 export const zGetActivityV1ActivityWorkflowIdGetResponse = z.record(z.string(), z.unknown());
 
 /**
+ * Response Load Thread Decisions V1 Sms Thread Decisions Put
+ *
+ * Successful Response
+ */
+export const zLoadThreadDecisionsV1SmsThreadDecisionsPutResponse = z.record(z.string(), z.int());
+
+/**
+ * Response Message Tables V1 Sms Tables Get
+ *
+ * Successful Response
+ */
+export const zMessageTablesV1SmsTablesGetResponse = z.record(z.string(), z.unknown());
+
+/**
+ * Response Message Table Conversations V1 Sms Tables  Table  Conversations Get
+ *
+ * Successful Response
+ */
+export const zMessageTableConversationsV1SmsTablesTableConversationsGetResponse = z.record(z.string(), z.unknown());
+
+/**
+ * Response Message Table Messages V1 Sms Tables  Table  Messages Get
+ *
+ * Successful Response
+ */
+export const zMessageTableMessagesV1SmsTablesTableMessagesGetResponse = z.record(z.string(), z.unknown());
+
+/**
  * Successful Response
  */
 export const zListMattersV1MattersGetResponse = zMatterList;
@@ -7581,11 +7696,55 @@ export const zListAiConversationsResponse = zConversationPage;
 export const zListAiTurnsResponse = zTurnPage;
 
 /**
+ * Successful Response
+ */
+export const zGetAiChatIndexStatusResponse = zChatIndexCoverage;
+
+/**
+ * Successful Response
+ */
+export const zSearchAiChatPassagesResponse = zChatSearchResponse;
+
+/**
+ * Successful Response
+ */
+export const zOpenAiChatPassageResponse = zOpenedChatPassage;
+
+/**
+ * Successful Response
+ */
+export const zOpenAiChatPassageConversationResponse = zOriginalChatConversation;
+
+/**
+ * Response Getaichatpassagerelations
+ *
+ * Successful Response
+ */
+export const zGetAiChatPassageRelationsResponse = z.array(zReviewedRelation);
+
+/**
+ * Successful Response
+ */
+export const zAskAiChatHistoryResponse = zChatAnswer;
+
+/**
+ * Response Indexapprovedaichatpassages
+ *
+ * Successful Response
+ */
+export const zIndexApprovedAiChatPassagesResponse = z.record(z.string(), z.string());
+
+/**
  * Response Live Status Api Live Status Get
  *
  * Successful Response
  */
 export const zLiveStatusApiLiveStatusGetResponse = z.record(z.string(), z.unknown());
+
+/**
+ * Successful Response
+ */
+export const zPreviewPackagePlacementResponse = zReviewPlacementResponse;
 
 /**
  * Response Context Products V1 Intermediate Context Products Post
@@ -8661,45 +8820,6 @@ export const zSessionDetailApiAgentChatSessionsSessionIdGetResponse = z.record(z
  * Successful Response
  */
 export const zChangeSessionModelApiAgentChatSessionsSessionIdModelPatchResponse = z.record(z.string(), z.unknown());
-
-/**
- * Successful Response
- */
-export const zGetAiChatIndexStatusResponse = zChatIndexCoverage;
-
-/**
- * Successful Response
- */
-export const zSearchAiChatPassagesResponse = zChatSearchResponse;
-
-/**
- * Successful Response
- */
-export const zOpenAiChatPassageResponse = zOpenedChatPassage;
-
-/**
- * Response Getaichatpassagerelations
- *
- * Successful Response
- */
-export const zGetAiChatPassageRelationsResponse = z.array(zReviewedRelation);
-
-/**
- * Successful Response
- */
-export const zAskAiChatHistoryResponse = zChatAnswer;
-
-/**
- * Response Indexapprovedaichatpassages
- *
- * Successful Response
- */
-export const zIndexApprovedAiChatPassagesResponse = z.record(z.string(), z.string());
-
-/**
- * Successful Response
- */
-export const zOpenAiChatPassageConversationResponse = zOriginalChatConversation;
 
 /**
  * Successful Response

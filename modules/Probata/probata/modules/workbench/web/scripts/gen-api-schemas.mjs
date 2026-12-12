@@ -1,7 +1,7 @@
 // Generates Zod schemas for the platform API's success responses from its OpenAPI document.
 //   src/lib/generated/zod/zod.gen.ts           one schema per operation response (+ the component schemas they use), by @hey-api/openapi-ts
 //   src/lib/generated/api-response-schemas.ts  lookup keyed by "METHOD /path/{template}" -> success response schema
-// The API origin comes from VITE_API_URL, the same variable the app's clients use as their base.
+// Read a captured document from PLATFORM_OPENAPI_FILE or fetch it from VITE_API_URL.
 // Operations without a typed JSON success schema get NO entry; they are printed as backend gaps.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -9,9 +9,10 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@hey-api/openapi-ts";
 import { operationList, successSchema, isTyped } from "./lib/openapi-operations.mjs";
 
+const openapiFile = process.env.PLATFORM_OPENAPI_FILE;
 const base = process.env.VITE_API_URL;
-if (!base) {
-  console.error("VITE_API_URL is not set; set it to the platform API origin (the OpenAPI document is read from <origin>/openapi.json).");
+if (!openapiFile && !base) {
+  console.error("Set PLATFORM_OPENAPI_FILE to a captured OpenAPI JSON file or VITE_API_URL to the platform API origin.");
   process.exit(1);
 }
 
@@ -19,12 +20,17 @@ const generated = fileURLToPath(new URL("../src/lib/generated/", import.meta.url
 const zodDir = `${generated}zod`;
 const mapFile = `${generated}api-response-schemas.ts`;
 
-const res = await fetch(`${base.replace(/\/+$/, "")}/openapi.json`);
-if (!res.ok) {
-  console.error(`GET openapi.json failed: HTTP ${res.status}`);
-  process.exit(1);
+let spec;
+if (openapiFile) {
+  spec = JSON.parse(readFileSync(openapiFile, "utf8"));
+} else {
+  const res = await fetch(`${base.replace(/\/+$/, "")}/openapi.json`);
+  if (!res.ok) {
+    console.error(`GET openapi.json failed: HTTP ${res.status}`);
+    process.exit(1);
+  }
+  spec = await res.json();
 }
-const spec = await res.json();
 
 await createClient({
   input: spec,

@@ -126,6 +126,9 @@ import {
   zGetRunDetailV1RunsRunIdGetResponse,
   zGetRunReportV1RunsRunIdReportGetResponse,
   zSearchStatusV1SearchStatusGetResponse,
+  zMessageTablesV1SmsTablesGetResponse,
+  zMessageTableConversationsV1SmsTablesTableConversationsGetResponse,
+  zMessageTableMessagesV1SmsTablesTableMessagesGetResponse,
   zV1StudioListCandidateContainersResponse,
   zV1StudioGetCandidateContainerResponse,
   zV1StudioListCandidatePackagesResponse,
@@ -216,6 +219,7 @@ import {
   zOpenAiChatPassageResponse,
   zGetAiChatPassageRelationsResponse,
   zSearchAiChatPassagesResponse,
+  zPreviewPackagePlacementResponse,
   zCreateEntityRouteV1EntitiesPostResponse,
   zCreateFlagV1FlagsPostResponse,
   zCreateProfferPotentialPromotionFlagV1FlagsProfferPotentialPromotionPostResponse,
@@ -234,6 +238,7 @@ import {
   zCreateRunReviewActionV1RunsRunIdReviewActionsPostResponse,
   zVerifyHashV1VerifySha256PostResponse,
   zPutChunkContextAttachmentsAttachmentIdChunksIndexPutResponse,
+  zLoadThreadDecisionsV1SmsThreadDecisionsPutResponse,
 } from "./zod/zod.gen";
 
 export const apiResponseSchemas = {
@@ -390,6 +395,9 @@ export const apiResponseSchemas = {
   "GET /v1/runs/{run_id}": zGetRunDetailV1RunsRunIdGetResponse,
   "GET /v1/runs/{run_id}/report": zGetRunReportV1RunsRunIdReportGetResponse,
   "GET /v1/search/status": zSearchStatusV1SearchStatusGetResponse,
+  "GET /v1/sms/tables": zMessageTablesV1SmsTablesGetResponse,
+  "GET /v1/sms/tables/{table}/conversations": zMessageTableConversationsV1SmsTablesTableConversationsGetResponse,
+  "GET /v1/sms/tables/{table}/messages": zMessageTableMessagesV1SmsTablesTableMessagesGetResponse,
   "GET /v1/studio/candidates/candidate_containers": zV1StudioListCandidateContainersResponse,
   "GET /v1/studio/candidates/candidate_containers/{candidate_container_id}": zV1StudioGetCandidateContainerResponse,
   "GET /v1/studio/candidates/candidate_packages": zV1StudioListCandidatePackagesResponse,
@@ -499,6 +507,7 @@ export const apiResponseSchemas = {
   "POST /v1/ai-chats/{package_id}/passages/open": zOpenAiChatPassageResponse,
   "POST /v1/ai-chats/{package_id}/passages/relations": zGetAiChatPassageRelationsResponse,
   "POST /v1/ai-chats/{package_id}/passages/search": zSearchAiChatPassagesResponse,
+  "POST /v1/cells/{cell_id}/packages/placement-preview": zPreviewPackagePlacementResponse,
   "POST /v1/entities": zCreateEntityRouteV1EntitiesPostResponse,
   "POST /v1/flags": zCreateFlagV1FlagsPostResponse,
   "POST /v1/flags/proffer-potential-promotion":
@@ -523,6 +532,7 @@ export const apiResponseSchemas = {
   "POST /v1/verify/{sha256}": zVerifyHashV1VerifySha256PostResponse,
   "PUT /context/attachments/{attachment_id}/chunks/{index}":
     zPutChunkContextAttachmentsAttachmentIdChunksIndexPutResponse,
+  "PUT /v1/sms/thread-decisions": zLoadThreadDecisionsV1SmsThreadDecisionsPutResponse,
 } as const;
 
 export type ApiOperationKey = keyof typeof apiResponseSchemas;
