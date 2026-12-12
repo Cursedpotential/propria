@@ -2,6 +2,7 @@ name: propria-proffer-worker
 services:
   proffer-worker:
     image: platform-proffer-worker:linode-coolify
+    pull_policy: never
     build:
       context: .
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile

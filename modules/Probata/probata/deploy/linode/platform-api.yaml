@@ -2,6 +2,7 @@ name: propria-platform-api
 services:
   platform-api:
     image: platform-api:linode-coolify
+    pull_policy: never
     build:
       context: .
       dockerfile: modules/Probata/probata/deploy/linode/platform-api.linode.Dockerfile
