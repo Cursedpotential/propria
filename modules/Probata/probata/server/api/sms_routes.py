@@ -29,11 +29,12 @@ from typing import Any
 from urllib.parse import quote, urlparse
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from server.api.sms_drive_attachments import drive_attachment_response
 from server.temporal_bridge import BridgeError, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
@@ -653,7 +654,9 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.get("/v1/sms/tables/{table}/attachments/{record_key}/{part_index}", tags=["sms"],
              summary="Open a stored attachment from one message")
-    async def message_table_attachment(table: str, record_key: str, part_index: int) -> StreamingResponse:
+    async def message_table_attachment(
+        table: str, record_key: str, part_index: int, request: Request,
+    ) -> StreamingResponse:
         normalized = _message_table(table)
         if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
             raise HTTPException(404, "Attachment not found")
@@ -676,7 +679,7 @@ def register_sms_routes(app: FastAPI) -> None:
         content_type = mime.split(";", 1)[0].strip().lower()
         inline = content_type.startswith(("image/", "audio/", "video/")) and content_type != "image/svg+xml"
         return await _stream_attachment(*locator, mime, name, "Attachment not found",
-                                        disposition="inline" if inline else "attachment")
+                                        disposition="inline" if inline else "attachment", range_header=request.headers.get("range"))
 
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
     async def list_runs(source_id: str | None = Query(default=None)) -> Any:
@@ -736,20 +739,29 @@ def register_sms_routes(app: FastAPI) -> None:
         return {"items": await _attachments(run_id)}
 
     @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file")
-    async def attachment_content(run_id: str, index: int) -> StreamingResponse:
-        """Stream the attachment through its native Cell bucket file pointer."""
+    async def attachment_content(run_id: str, index: int, request: Request) -> StreamingResponse:
+        """Stream the file from the storage backing its saved Cell and Package."""
         rows = [item for item in await _attachments(run_id) if item["index"] == index and item["link"]]
         if not rows:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
         row = rows[0]
         bucket, _, key = row["link"].partition(":")
         return await _stream_attachment(bucket, key.lstrip("/"), row.get("mime_type"),
-                                        str(row.get("file_name") or index), f"no attachment {index} in {run_id}")
+                                        str(row.get("file_name") or index), f"no attachment {index} in {run_id}",
+                                        range_header=request.headers.get("range"))
 
 
 async def _stream_attachment(
-    cell: str, key: str, mime: str | None, name: str, missing: str, *, disposition: str = "inline",
+    cell: str, key: str, mime: str | None, name: str, missing: str, *,
+    disposition: str = "inline", range_header: str | None = None,
 ) -> StreamingResponse:
+    headers = {
+        "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}",
+        "X-Content-Type-Options": "nosniff",
+    }
+    recovered = await drive_attachment_response(cell, key, mime, headers, range_header)
+    if recovered is not None:
+        return recovered
     url = _bucket_url(cell, key)
     auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
     client = httpx.AsyncClient(auth=auth, timeout=None)
@@ -775,5 +787,5 @@ async def _stream_attachment(
 
     return StreamingResponse(
         content(), media_type=mime or "application/octet-stream",
-        headers={"Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}", "X-Content-Type-Options": "nosniff"},
+        headers=headers,
     )
