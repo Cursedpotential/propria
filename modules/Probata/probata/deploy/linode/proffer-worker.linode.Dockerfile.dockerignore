@@ -1,4 +1,5 @@
 *
+!modules/Probata/probata/requirements.txt
 !modules/Probata/probata/modules/engine/**
 !modules/Probata/probata/modules/forks/sbv/**
 !modules/Probata/probata/server/**

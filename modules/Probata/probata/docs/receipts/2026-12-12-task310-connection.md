@@ -31,3 +31,5 @@ Eight changed Python modules compiled on the VPS. Ruff 0.15.17, taken from the e
 ## Remaining acceptance
 
 Commit this finished source increment, release the actual consuming API and worker through Coolify, then verify the installed runtime versions and normal production Workbench/Cell reads. Complete the independently reviewed forward schema rollout, original 18-definition seed and live schema/type generation before closing TASK-310. [T2 analysis and account matrix](../../../../../docs/reviews/antigravity-recovery-20261212/T2-REVIEW.md). [Operational original-byte recovery](../../../../../docs/receipts/2026-12-12-operational-storage-recovery.md).
+
+The source increment was committed/pushed as `beeb86cf0`. Its first actual API deployment, `bulas7setk0iq22xaiip2ear`, failed at 21:26:53Z before replacing the serving container: the Dockerfile-specific context allowlist omitted the newly consumed `requirements.txt`. Both existing image context files now include that exact dependency file. This is a packaging correction; the failed build is retained as evidence and is not a runtime acceptance result.
