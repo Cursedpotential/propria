@@ -6,7 +6,7 @@ Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c · 2026-12-12 (Eastern)
 - **PIVOTED** — Original SMS sources use their exact Drive placement. Operational `.PACK/` and SMS attachment writes still use the existing Surreal Cell bucket under the approved [split storage plan](../../../../../docs/planning/2026-12-11-primary-storage-cutover-plan.md).
 - **RULINGS** — The current owner request requires the production workflow, raw row readback and the post-copy cache flush receipt. [Keep/Always Remove decision](../../../../../docs/decisions/2026-12-02-sms-raw-copy-run-tables.md#matt-sms-thread-decisions-2026-12-12).
 - **UNCOMMITTED** — Independent work remains in the shared checkout. The task code and rollout paths are committed separately.
-- **BLOCKED ON OWNER** — Fresh production Google OAuth consent for an account authorized for the exact source. The approved primary Drive binding and exact source must be verified together before switching the runtime.
+- **BLOCKED** — The owner directed reuse of the signed-in rclone connection. The running Linode remote is signed in, but Google's Drive API returned `rateLimitExceeded` for both the source-path metadata check and the account quota query. The supplied desktop OAuth client JSON contains client registration details but no grant for that client. The approved Drive binding and an exact source need live readback before switching the runtime.
 
 ## Production evidence
 
