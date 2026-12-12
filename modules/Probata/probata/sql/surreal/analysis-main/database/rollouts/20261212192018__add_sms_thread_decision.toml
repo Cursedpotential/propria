@@ -1,0 +1,39 @@
+id = "20261212192018__add_sms_thread_decision"
+name = "add_sms_thread_decision"
+source_schema_hash = "f0a85af055f09f0a13f83d936cb8a8f9a3b9b9e5dd7d2c09003beeaaaff35fab"
+target_schema_hash = "adb59da08157b62033f5c8503ec059ed4232c44ad55ff2a8804a5b44f8595cba"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/sms_thread_decision.surql"
+hash = "d0c6861c1ab786a52577a760a02367f7c428bbe3e24685c2372f724f4ac7a108"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "sms_thread_decision"
+name = "decision"
+
+[[steps.entities]]
+kind = "field"
+scope = "sms_thread_decision"
+name = "thread_key"
+
+[[steps.entities]]
+kind = "index"
+scope = "sms_thread_decision"
+name = "sms_thread_decision_key"
+
+[[steps.entities]]
+kind = "table"
+name = "sms_thread_decision"

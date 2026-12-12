@@ -4827,6 +4827,78 @@
     },
     {
       "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "chunk_id",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "da481fb71df062f417991e2d9234f3875c908bc168b5453f7e602c155f421497",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "embedding_dim",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "927a30ca5736e9eaa1a840ca84bb997a9ee49035dc8a0e1128be33d56bc75a36",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "embedding_model",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "fff5c31febf3e754711a8bb0b5e5367e336b164c5e9e111dbfc74b73f52d0872",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "embedding_space",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "5f8ac573a47088f25f1cfdf878c115ed12a95b532482003e902e56910908a134",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "pin_hash",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "b4932c208d03e8f961bf3828d1bf58a81e3621ce14d467c8ab1bb5ebbd18d307",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "recipe",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "c3c5d52ee8eb7b3e3a5f88a8c79ea3b31802bd0cee25cccb8c62a8920ea6551f",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "source_hash",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "c8a107717986f33931fead7d066664e25e043dea56cbb80fd3bc49f10fbb23e8",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "window_count",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "b4c6b0928839d6fc9c346f79cef4b067b3c21a9ff74d4d143298aff959debe9f",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
+      "scope": "chat_passage_window",
+      "name": "window_vectors",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "2f824ea6f8e2e64dc89b28b1c54a7baeceff7dbb8f06adb39d465cb4c4e161ab",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "field",
       "scope": "chunk",
       "name": "char_end",
       "source_path": "schema/tables/chunk.surql",
@@ -23763,6 +23835,22 @@
     },
     {
       "kind": "field",
+      "scope": "sms_thread_decision",
+      "name": "decision",
+      "source_path": "schema/tables/sms_thread_decision.surql",
+      "statement_hash": "4ee261bd2575d46dc3faaba9997abac843315d5d193775937a3abc388b16c8b1",
+      "file_hash": "d0c6861c1ab786a52577a760a02367f7c428bbe3e24685c2372f724f4ac7a108"
+    },
+    {
+      "kind": "field",
+      "scope": "sms_thread_decision",
+      "name": "thread_key",
+      "source_path": "schema/tables/sms_thread_decision.surql",
+      "statement_hash": "af3b29bc83114e7768bc3432b7e823ddebc17c46dac5404460fa8721aae75128",
+      "file_hash": "d0c6861c1ab786a52577a760a02367f7c428bbe3e24685c2372f724f4ac7a108"
+    },
+    {
+      "kind": "field",
       "scope": "source_file",
       "name": "account",
       "source_path": "schema/tables/source_file.surql",
@@ -27323,6 +27411,14 @@
     },
     {
       "kind": "index",
+      "scope": "chat_passage_window",
+      "name": "chat_passage_window_manifest",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "32436fb4fc199568cd226e2e901c6542c173b91207f7d41a8a4dd61331ae91e9",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
+    },
+    {
+      "kind": "index",
       "scope": "chunk",
       "name": "chunk_content",
       "source_path": "schema/tables/chunk.surql",
@@ -28563,6 +28659,14 @@
     },
     {
       "kind": "index",
+      "scope": "sms_thread_decision",
+      "name": "sms_thread_decision_key",
+      "source_path": "schema/tables/sms_thread_decision.surql",
+      "statement_hash": "ac9fa80ee3fb32c97f23b47be5d30b3b22a4ef953a1973d6cf1a5984dc032c0d",
+      "file_hash": "d0c6861c1ab786a52577a760a02367f7c428bbe3e24685c2372f724f4ac7a108"
+    },
+    {
+      "kind": "index",
       "scope": "source_file",
       "name": "source_file_geo_export",
       "source_path": "schema/tables/source_file.surql",
@@ -28824,6 +28928,14 @@
       "source_path": "schema/tables/chat_passage.surql",
       "statement_hash": "1e6381bdbf66dd4138876bb447f848fe99aba7e3164e70eed3e9c775ecc79c47",
       "file_hash": "46ef5c05b0981e1e9b2e13156aaf1aa1601db6c2c28f44ef984d4126fac8696a"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "chat_passage_window",
+      "source_path": "schema/tables/chat_passage_window.surql",
+      "statement_hash": "65aea5e610326c38f46fdddf08a4df80053207fb61df6f4cca18ad73f7a35009",
+      "file_hash": "56d2e2ef76a41d86de4305ee9ef8296e752c62a7a1b24184956a481dcaae4638"
     },
     {
       "kind": "table",
@@ -29592,6 +29704,14 @@
       "source_path": "schema/tables/sms_raw.surql",
       "statement_hash": "91e9b8c99b8fb727edc4666efd50e308ac3177d6b0a1ff3ed025bbd0355c0096",
       "file_hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "sms_thread_decision",
+      "source_path": "schema/tables/sms_thread_decision.surql",
+      "statement_hash": "7a7340e991524fd966cc3b8878e842eee4b0d9e1e22ac390abd1b9200bb335ad",
+      "file_hash": "d0c6861c1ab786a52577a760a02367f7c428bbe3e24685c2372f724f4ac7a108"
     },
     {
       "kind": "table",
