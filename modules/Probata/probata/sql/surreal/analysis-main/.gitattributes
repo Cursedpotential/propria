@@ -2,3 +2,7 @@
 *.surql text eol=lf
 *.toml text eol=lf
 *.json text eol=lf
+
+# Preserve the exact CRLF bytes already pinned by the Dec 8 Katrina rollout.
+database/schema/tables/katrina_sms_raw.surql -text !eol
+database/rollouts/20261208170449__katrina_sms_raw/schema/tables/katrina_sms_raw.surql -text !eol
