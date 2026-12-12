@@ -20,9 +20,10 @@ The owner explicitly directed takeover while Antigravity is out of usage, preser
 
 - `cda5d29bf`: recovered approved reconciliation plan and all three independent reports committed/pushed. [Recovery record](../reviews/antigravity-recovery-20261212/README.md).
 - `59f8e07c4`: repaired eight T1 source files plus its existing smoke contract and scoped receipt committed/pushed. All nine checked-source SHA-256 values matched workstation bytes. Current-source Workbench build, Storybook, owned formatting, scoped lint and four new contract checks pass. [T1 receipt](../../modules/Probata/probata/docs/receipts/2026-12-12-task309-recovery.md).
-- Full source smoke has exactly the same 23 failing test names before and after T1, with four additional passing T1 checks. Full lint has 13 formatting errors in three unchanged files; full format names four unchanged files. Findings are linked to existing TASK-305. Failed OOM/heap-limited command attempts are preserved alongside successful checks.
-- TASK-309 was transferred from Antigravity's generic hosted-mcp claim to Codex under the explicit takeover instruction. It stays in progress. No production deployment or rendered acceptance was performed by this recovery.
-- No new branch, worktree, runtime stack, database, DDL apply, source processing or owner review decision. All seven other registered worktrees were clean at inventory.
+- Initial baseline failures are superseded: `4771c6e97` fixed formatting-only paths; `cd62a97f0` individually reconciled all 23 source-check failures with two independent reciprocal reviews. Full lint, format, build/smoke (299 passed, zero failed, eight existing skips), and Storybook pass. Failed attempts and original logs remain preserved.
+- `8b742a2b0` fixed the existing pair-row cascade. `355533790` corrected speculative ChatGPT → Claude reader probing and reused exact Context member pins. Coolify deployment `py465fcm3ilyhmpid4l3sngb` finished at that exact source on 21:07:46Z. Final actual browser acceptance completed 20 steps at 21:09:35Z: 487 requests, zero HTTP failures/JS exceptions/writes. Wide/narrow screenshots inspected. [Full T1 receipt](../../modules/Probata/probata/docs/receipts/2026-12-12-task309-acceptance.md).
+- Owner reconfirmed existing Drive/new-server Object Storage/local recovery after the erroneous B2 restoration question. `896374329` publishes all three storage agent analyses and the [operational recovery receipt](../receipts/2026-12-12-operational-storage-recovery.md). Existing Surreal global storage now uses Linode through Coolify deployment `mtsunt3h2efamlwiqgpqim6p`, exact local original recovered with matching whole-ZIP/member hashes, provider versions and full deployed native Cell read. Studio's saved placement has not been rebound; primary Drive grant remains separate unfinished work.
+- No new branch, worktree, runtime stack, database, DDL apply, ingest run or owner review decision. All seven other registered worktrees were clean at initial inventory.
 
 ## UNCOMMITTED
 
@@ -30,11 +31,11 @@ The current main checkout still holds the partial TASK-310 SDK/helper/schema/see
 
 ## BLOCKED ON OWNER
 
-No unanswered owner question blocks the completed recovery/publication. TASK-309's remaining global checks and actual deployed acceptance are not waived. TASK-310 requires reconciling its exact contract, runtime and retained-data issues before a controlled rollout; do not infer permission for a test-only instance or destructive data repair from its stale throwaway-instance criterion.
+No unanswered owner question blocks T1 or resumption of preserved T2. No B2 restoration is requested. Native Drive's missing/invalid grant and exact cross-provider Studio publication remain under TASK-20/24/25 and the existing SMS lane; no mere copied filename substitutes for a placement receipt. TASK-310 requires reconciling its exact contract, runtime and retained-data issues before a controlled rollout; do not infer permission for a test-only instance or destructive data repair from its stale throwaway-instance criterion.
 
 ## Exact resumption point
 
-1. Continue existing TASK-309 acceptance: resolve/coordinate the recorded shared lint/format and preexisting smoke failures, then use the normal release and actual VPS browser journey. Keep source-tested, deployed and live-accepted separate.
+1. TASK-309 interface acceptance is complete, with exact production/source evidence in its receipt. Record closeout on the existing task, then resume TASK-310 from its preserved implementation.
 2. Continue TASK-310's preserved implementation through its existing task directory and tooling, after the preceding task's acceptance is accounted for. Correct caller credential scope, actual runtime SDK pins/result semantics, candidate source attribution, exact disposition event and seed/ref mapping. Reconcile a forward rollout, type generation and live readback; exclude TASK-21's separately owned SMS migration.
 3. Preserve TASK-311..318 blocking edges and sequence. Do not begin a new pipeline or redesign.
 4. DOC-319 independently resumes at prepared phase 4 (auth/gateway). Fresh Hetzner inventory had no auth-pg, Dragonfly or Logto containers. Do not restart the completed controller-cutover phases or treat local compose files as deployed services.
