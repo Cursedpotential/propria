@@ -63,9 +63,11 @@ test("the actions are built from the app's own components, not new UI", () => {
 
 test("a conversation row's checkbox sits beside the link, so ticking it never opens the conversation", () => {
   assert.match(list, /selection\?: ConversationSelection/);
-  const checkbox = list.indexOf('data-testid="conversation-select"');
-  const link = list.indexOf("<AppLink href={item.href}");
-  assert.ok(checkbox > 0 && link > checkbox, "the checkbox is rendered before and outside the AppLink");
+  assert.match(
+    list,
+    /data-testid="conversation-select"\s*\/>\s*<\/label>\s*\)\s*:\s*null\}\s*<AppLink\s+href=\{item\.href\}/,
+    "the checkbox ends inside its own label before the conversation link opens"
+  );
   assert.match(list, /Select \$\{displayName\(item\)\}/);
 });
 

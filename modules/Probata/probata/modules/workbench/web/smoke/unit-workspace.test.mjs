@@ -112,9 +112,13 @@ test("unavailable unit reports the read failure, not a zero-count success", () =
   assert.doesNotMatch(html, /0 messages|normalization verified/i);
 });
 
-test("selected-source entry exits discovery before global search is mounted", () => {
+test("selected-source and thread links bypass the imported library discovery screen", () => {
   const source = readFileSync(new URL("../src/components/read/read-workspace.tsx", import.meta.url), "utf8");
-  assert.match(source, /if \(sourceId\) return <UnitWorkspace/);
-  assert.match(source, /if \(threadId\) return <ThreadUnitEntry/);
-  assert.ok(source.indexOf("if (sourceId) return <UnitWorkspace") < source.indexOf("<ReadSearch"));
+  const sourceEntry = /if \(sourceId\)\s*return\s*\(?\s*<UnitWorkspace\b[^>]*sourceId=\{sourceId\}[^>]*threadId=\{threadId\}[^>]*params=\{params\}/.exec(source);
+  const threadEntry = /if \(threadId\)\s*return\s*\(?\s*<ThreadUnitEntry\b[^>]*threadId=\{threadId\}[^>]*params=\{params\}/.exec(source);
+  const discovery = /<ImportedLibrary\s+params=\{params\}\s+selectedSourceId=\{null\}/.exec(source);
+  assert.ok(sourceEntry, "a source link returns the pinned reader");
+  assert.ok(threadEntry, "a thread-only link returns the thread entry");
+  assert.ok(discovery, "unselected entry still renders the library");
+  assert.ok(sourceEntry.index < threadEntry.index && threadEntry.index < discovery.index);
 });

@@ -172,11 +172,18 @@ test("the Sources card mounts the native Sources module and the old picker, unit
 
 test("workspace controls use the approved semantic tokens with accessible contrast", () => {
   const css = text("../src/app/unit-workspace/workspace.css");
-  const tokenValues = (source) => Object.fromEntries([...source.matchAll(/(--pw-[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+  const tokenValues = (source) => Object.fromEntries(
+    [...source.matchAll(/(--pw-[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => {
+      const token = value.trim();
+      return [name, /^#[\da-f]{6}$/i.test(token) ? token.toLowerCase() : token];
+    })
+  );
   const approved = tokenValues(text("../../../../../../../docs/design/workspace-system/tokens.css"));
   const current = tokenValues(text("../src/app/unit-workspace/workspace-tokens.css"));
   assert.ok(Object.keys(approved).length > 0, "the governed token source was loaded");
-  assert.deepEqual(current, approved, "the app token projection matches the approved design package");
+  // Owner's 2026-11-12 compact menu ruling, implemented in 890c06954.
+  const compactRail = { "--pw-layout-sidebar": "164px", "--pw-layout-navigation-height": "32px" };
+  assert.deepEqual(current, { ...approved, ...compactRail }, "the projection matches the approved tokens and compact rail");
   assert.match(css, /@import\s+["']\.\/workspace-tokens\.css["']/);
   assert.match(css, /--ctl:\s*var\(--pw-color-border-control\)/, "legacy control edges map to the approved control token");
   assert.match(css, /\.pw-shell :is\(\.ds-app, \.ds-dialog\) :is\(select, input, textarea\)\s*\{[^}]*border-color:\s*var\(--pw-color-border-control\)/, "embedded reader controls use the approved edge color");

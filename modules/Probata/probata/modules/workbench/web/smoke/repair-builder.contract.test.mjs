@@ -407,8 +407,11 @@ test("the builder proposes, composes from the tool list, validates, runs and pol
   assert.match(runView, /getProfferBatch\(batchId, mode, signal\)/);
   // Controls are the shared primitives, never hand-rolled.
   for (const file of [builder, steps, runView]) assert.doesNotMatch(file, /<button|<select|<input/);
-  assert.match(steps, /<Switch /);
-  assert.match(steps, /<DropdownMenuItem /);
+  assert.match(steps, /<Switch\s+id=\{id\}\s+checked=\{checked\}\s+disabled=\{disabled\}\s+onCheckedChange=/);
+  assert.match(
+    steps,
+    /<DropdownMenuItem\s+key=\{tool\.id\}\s+className="[^"]*"\s+onSelect=\{\(\)\s*=>\s*onChange\(addStep\(steps, tool\.id\)\)\}/,
+  );
 });
 
 test("nothing renders for agent_available: no roadmap, no coming-soon, no placeholder", () => {

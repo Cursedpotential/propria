@@ -1,6 +1,7 @@
 /* Approved workspace-system token projection, revision 1.0.1 (2026-11-05, Claude Code · Fable 5.1).
    Source: docs/design/workspace-system/tokens.css. Values are sampled from the owner-approved
-   reference image (assets/approved-workspace.png) at 1672 × 941; keep both files identical. */
+   reference image (assets/approved-workspace.png) at 1672 × 941. The owner’s 2026-11-12 compact
+   menu ruling (commit 890c06954) updates the sidebar width and navigation height in this projection. */
 /* Shared font registration lets direct reader routes use the approved typeface. */
 @font-face {
   font-family: "Inter";

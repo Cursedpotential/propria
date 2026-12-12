@@ -31,7 +31,14 @@ test("needs an exact generation and a plain origin", () => {
   assert.equal(new URL(buildSbvViewerUrl(selection, 1, "https://sbv.example.invalid")).origin, "https://sbv.example.invalid");
 });
 
-test("the stored-messages reader links to the viewer, not to copied components", () => {
-  assert.match(readerSource, /buildSbvViewerUrl\(selection, ordinal, import\.meta\.env\.VITE_SBV_WEB_ORIGIN\)/);
-  assert.match(readerSource, /Open in SBV viewer/);
+test("the stored-messages reader opens the pinned SBV viewer", () => {
+  assert.match(
+    readerSource,
+    /const sbvViewerUrl\s*=\s*humanMessages\s*\?\s*buildSbvViewerUrl\(selection, ordinal, import\.meta\.env\.VITE_SBV_WEB_ORIGIN\)\s*:\s*null/,
+  );
+  assert.match(
+    readerSource,
+    /\{sbvViewerUrl\s*&&\s*\(\s*<Button\b[^>]*>\s*<a\s+href=\{sbvViewerUrl\}\s+target="_blank"\s+rel="noopener noreferrer"/,
+  );
+  assert.match(readerSource, /data-testid="open-in-sbv-viewer"\s+aria-label="Read file in SBV"\s*>\s*Read file\s*<\/a>/);
 });

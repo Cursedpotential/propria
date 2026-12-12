@@ -37,7 +37,12 @@ test("any message can be marked as an event worth recalling, and flags stay smal
   assert.ok(mark.includes("Mark as event worth recalling"));
   assert.match(mark, /actions\.markEvent\(recordId, title\.trim\(\) \|\| undefined\)/);
   // DF-27 (2026-09-27): the button renders once, on the selected message's detail panel.
-  assert.match(read("../src/components/sbv/message-detail-panel.tsx"), /<MarkEventButton key=\{message\.message_id\} previewHandle=\{previewHandle\} mode=\{mode\} recordId=\{message\.message_id\} compact \/>/);
+  const detail = read("../src/components/sbv/message-detail-panel.tsx");
+  assert.equal([...detail.matchAll(/<MarkEventButton\b/g)].length, 1);
+  assert.match(
+    detail,
+    /!message\.native_record\s*&&\s*\(\s*<MarkEventButton\s+key=\{message\.message_id\}\s+previewHandle=\{previewHandle\}\s+mode=\{mode\}\s+recordId=\{message\.message_id\}\s+compact\s+\/>/
+  );
   assert.doesNotMatch(read("../src/components/entities/record-peek.tsx"), /MarkEventButton/);
   const card = read("../src/components/entities/event-card.tsx");
   assert.ok(card.includes("worth recalling"));

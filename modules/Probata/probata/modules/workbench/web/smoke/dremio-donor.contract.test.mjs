@@ -57,7 +57,7 @@ test("upstream copies carry the Dremio copyright header (the file the port deriv
 test("the capability checklist exists and states a plan for every row", () => {
   const text = read("CAPABILITIES.md").toString("utf8");
   for (const heading of ["## 1. Compatibility", "### A. Spaces", "### B. Folder and dataset contents", "### C. Dataset page", "### D. Wiki", "### E. Labels", "## 3. Dremio concept to ADR-0101 mapping"]) assert.ok(text.includes(heading), heading);
-  const rows = text.split("\n").filter((line) => /^\| [A-F]\d+ \|/.test(line));
+  const rows = text.split("\n").filter((line) => /^\|\s+[A-F]\d+\s+\|/.test(line));
   assert.ok(rows.length >= 30, `${rows.length} checklist rows`);
   for (const row of rows) assert.match(row, /\b(copy|adapt|out|new)\b/i, row);
   assert.ok(text.includes(upstream.revision), "the checklist names the pinned commit");

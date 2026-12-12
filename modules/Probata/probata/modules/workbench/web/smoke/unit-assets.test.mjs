@@ -138,7 +138,10 @@ test("SBV bubble retains both its existing derived media and the source-original
   assert.match(source, /\{attachmentsContent\}/);
   assert.match(source, /message\.attachments\.map/);
   const workspace = readFileSync(new URL("../src/components/read/unit-workspace.tsx", import.meta.url), "utf8");
-  assert.match(workspace, /attachmentsContent=\{<UnitMessageAssets/);
+  assert.match(
+    workspace,
+    /attachmentsContent=\{\s*<UnitMessageAssets\s+items=\{message\.attachment_items\}\s+count=\{message\.attachments\}\s+status=\{message\.attachment_read_status\}\s*\/>\s*\}/,
+  );
   assert.match(workspace, /Media & files/);
   assert.match(workspace, /unit_folder: next \|\| null/);
 });

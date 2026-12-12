@@ -22,20 +22,20 @@ const nativePin = { unitId: "native-unit", memberId: "native-member", generation
 
 test("overview wins over retained source-browser and package state", () => {
   const query = new URLSearchParams("view=overview&source_mode=intake&studio_container=c1&package=h1");
-  assert.equal(workspaceSection(query, "/workspace"), null);
+  assert.equal(workspaceSection(query), null);
 });
 
 test("explicit module navigation survives existing source mode parameters", () => {
   for (const [view, section] of [["metadata", "metadata"], ["context", "context"], ["knowledge", "chunks"], ["process", "workflow"], ["geo", "geo"]]) {
-    assert.equal(workspaceSection(new URLSearchParams({ view, source_mode: "catalog" }), "/workspace"), section);
+    assert.equal(workspaceSection(new URLSearchParams({ view, source_mode: "catalog" })), section);
   }
 });
 
 test("compatibility reader links open the verified source domain", () => {
   const query = new URLSearchParams("view=reader&context_unit=u1&occurrence=o1&version=v1");
-  assert.equal(workspaceSection(query, "/workspace", "human_messaging"), "viewer");
-  assert.equal(workspaceSection(query, "/workspace", "ai_conversation"), "context");
-  assert.equal(workspaceSection(query, "/workspace", "document"), "document");
+  assert.equal(workspaceSection(query, "human_messaging"), "viewer");
+  assert.equal(workspaceSection(query, "ai_conversation"), "context");
+  assert.equal(workspaceSection(query, "document"), "document");
 });
 
 test("card navigation names a view without mutating the selected source", () => {
@@ -71,9 +71,9 @@ test("native Context takes precedence over every residual legacy identity and re
   assert.equal(location.native.kind, "selected");
   assert.equal(location.legacyParams.size, 0, "no legacy metadata, original, chunks or processing identity remains readable");
   assert.equal(rawMessageSelection(location.legacyParams), null);
-  assert.equal(workspaceSection(query, "/workspace", "human_messaging"), "context");
+  assert.equal(workspaceSection(query, "human_messaging"), "context");
   query.set("view", "reader");
-  assert.equal(workspaceSection(query, "/workspace", "human_messaging"), "context");
+  assert.equal(workspaceSection(query, "human_messaging"), "context");
   const opened = queryFrom(workspaceHref(query, "context"));
   assert.equal(opened.get("view"), "context");
   for (const legacy of ["context_unit", "occurrence", "version", "generation", "package", "raw_message_source", "source_mode"]) assert.equal(opened.has(legacy), false);
@@ -87,9 +87,9 @@ test("explicit invalid native pins fail closed through overview and module navig
     const location = workspaceLocation(query);
     assert.equal(location.native.kind, "invalid");
     assert.equal(location.legacyParams.size, 0);
-    assert.equal(workspaceSection(query, "/workspace"), "context", "a processing URL cannot open a legacy run");
+    assert.equal(workspaceSection(query), "context", "a processing URL cannot open a legacy run");
     const overview = queryFrom(workspaceHref(query, null));
-    assert.equal(workspaceSection(overview, "/workspace"), null);
+    assert.equal(workspaceSection(overview), null);
     assert.equal(workspaceLocation(overview).native.kind, "invalid", "returning to cards cannot erase the invalid native intent");
     assert.equal(workspaceLocation(queryFrom(workspaceHref(overview, "viewer"))).native.kind, "invalid");
     assert.equal(overview.has("context_unit"), false);

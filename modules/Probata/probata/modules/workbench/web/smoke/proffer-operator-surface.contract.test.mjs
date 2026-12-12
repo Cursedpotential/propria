@@ -71,9 +71,11 @@ test("the Review workspace exposes every required operator view", () => {
   ]) assert.match(surface, new RegExp(`label: "${label.replaceAll("/", "\\/")}"`));
   assert.match(surface, /aria-label="Context review views"/);
   // Owner ruling 2026-09-20 23:48 (docs/pending-review/2026-09-20-review-screen-layout-diagnosis.md):
-  // a messaging source lands on Messages, a calls-only source on Calls, anything else on Overview;
-  // a tab the operator picked always wins.
-  assert.match(surface, /pickedTab \?\? \(messagingSource \? "messages" : callsSource \? "calls" : content\?\.records\.length \? "records" : "overview"\)/);
+  // The operator's selection wins. Otherwise open Messages, Calls, or retained Records if available.
+  assert.match(
+    surface,
+    /const tab: ReviewTab\s*=\s*pickedTab\s*\?\?\s*\(\s*messagingSource\s*\?\s*"messages"\s*:\s*callsSource\s*\?\s*"calls"\s*:\s*content\?\.records\.length\s*\?\s*"records"\s*:\s*"overview"\s*\)/,
+  );
 });
 
 test("available source records, chunks, files, and lineage use returned API data", () => {
@@ -92,8 +94,10 @@ test("available source records, chunks, files, and lineage use returned API data
 test("entities come from the extraction panel; relationships and graph stay truthful and do not fabricate rows", () => {
   // 2026-09-26 (Claude Code · Opus 5.5): the Entities tab renders the entity/event extraction panel
   // (propose, correct, commit) instead of the old "unavailable" placeholder.
-  assert.match(surface, /tab === "entities" && \(preview\.results\?\.source_kind === "ai_chat"/);
-  assert.match(surface, /: <EntitiesPanel previewHandle=\{snapshot\.preview_handle\} mode=\{snapshot\.matter_mode\} extractionUnavailableReason=/);
+  assert.match(
+    surface,
+    /tab === "entities"\s*&&\s*\(preview\.results\?\.source_kind === "ai_chat"\s*\?\s*\(\s*<p\b[^>]*>\s*AI entity, event, timeline and artifact proposals use the native context candidate reader\.[^<]*<\/p>\s*\)\s*:\s*\(\s*<EntitiesPanel\s+previewHandle=\{snapshot\.preview_handle\}\s+mode=\{snapshot\.matter_mode\}\s+extractionUnavailableReason=/,
+  );
   assert.match(surface, /Relationship rows will appear here when the backend returns/);
   assert.match(surface, /This view needs a read API that returns attempt-bound nodes, relationships, and write receipts/);
   assert.doesNotMatch(surface, /demoEntit|sampleNode|mockRelationship|fakeGraph/i);
@@ -102,7 +106,7 @@ test("entities come from the extraction panel; relationships and graph stay trut
 test("SurrealDB is explicitly later and manual", () => {
   assert.match(surface, /SurrealDB projection is separate/);
   assert.match(surface, /later, manual projection/);
-  assert.match(surface, /is not run or implied by this Context review/);
+  assert.match(surface, /is not run\s+or implied by this Context review/);
 });
 
 test("attempt history limitations, warnings, events, and receipts remain visible", () => {

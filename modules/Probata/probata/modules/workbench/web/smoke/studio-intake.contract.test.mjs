@@ -143,14 +143,17 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   assert.match(page, /<WorkspaceSummary /, "collapsed cards use read-only source-aware summaries");
   const summary = text("../src/app/unit-workspace/workspace-summary.tsx");
   assert.match(summary, /useSourcesCounts\(\)/, "the Sources summary uses the existing catalog counts");
-  assert.match(summary, /label: "Containers"/);
+  assert.match(summary, /value: count\(counts\.containers\),\s*label: "Cells"/);
   assert.doesNotMatch(summary, /Cataloged units|Working containers/, "the retired intake unit catalog is not read for counts (owner, 2026-11-09)");
   assert.match(summary, /<ContainerSummary /, "the Sources card lists the live Container Studio containers");
   const card = text("../src/app/unit-workspace/container-summary.tsx");
-  assert.ok(card.indexOf("<B2Search />") < card.indexOf("<CreatedContainers") && card.indexOf("<CreatedContainers") < card.indexOf("<CreateContainer />"),
-    "the Sources card shows the B2 search first, then the created containers, then the place to create one");
-  assert.match(card, /No containers created yet/, "the card says plainly that there are no containers");
-  assert.match(card, /A container exists only when you create one/, "the card says a container exists only when a person creates it");
+  assert.match(
+    card,
+    /<B2Search\s*\/>\s*<CreatedContainers\s+listing=\{listing\}\s+params=\{params\}\s*\/>\s*<CreateContainer\s*\/>/,
+    "the Sources card shows B2 search, the created cells, and the create form in that order",
+  );
+  assert.match(card, /rows\.length\s*\?\s*"Your cells"\s*:\s*"No cells created yet"/);
+  assert.match(card, /A cell exists only when you create one/);
   assert.match(text("../src/app/unit-workspace/create-container.tsx"), /membershipApi\.create\(/, "creating a container goes through the one membership client");
   for (const file of ["container-summary.tsx", "create-container.tsx", "b2-search.tsx"]) {
     assert.doesNotMatch(text(`../src/app/unit-workspace/${file}`).replace(/\/\*[\s\S]*?\*\//g, ""), /\b(unit|accept(ed)?|seal(ed)?|kit|mark(ed)?|approved)\b/i, `${file} uses none of the retired words`);

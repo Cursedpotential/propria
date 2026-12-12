@@ -19,7 +19,10 @@ const sourcePanel = read("../src/components/sbv/message-source-panel.tsx");
 
 test("the Review file name and every attachment open the full metadata screen", () => {
   assert.match(surface, /data-testid="review-file-metadata"/);
-  assert.match(surface, /<FileMetadataScreen open=\{metadataOpen\} onOpenChange=\{setMetadataOpen\} previewHandle=\{snapshot\.preview_handle\} mode=\{snapshot\.matter_mode\} \/>/);
+  assert.match(
+    surface,
+    /<FileMetadataScreen\s+open=\{metadataOpen\}\s+onOpenChange=\{setMetadataOpen\}\s+previewHandle=\{snapshot\.preview_handle\}\s+mode=\{snapshot\.matter_mode\}\s*\/>/,
+  );
   assert.match(sourcePanel, /All metadata/);
   assert.match(sourcePanel, /subjectSha256=\{metadataFor\?\.sha256\}/);
   assert.match(screen, /data-testid="file-metadata-screen"/);
@@ -48,7 +51,10 @@ test("unavailable data is one small flag, never a banner", () => {
 });
 
 test("context review saves to / about / child / relevant; foreshadowing is a separate hindsight-only overlay", () => {
-  assert.match(detail, /<ContextReviewPanel key=\{message\.message_id\} previewHandle=\{previewHandle\} mode=\{mode\} messageId=\{message\.message_id\} \/>/);
+  assert.match(
+    detail,
+    /<ContextReviewPanel\s+key=\{message\.message_id\}\s+previewHandle=\{previewHandle\}\s+mode=\{mode\}\s+messageId=\{message\.message_id\}\s*\/>/,
+  );
   assert.match(review, /getContextReview\(previewHandle, mode, messageId, "hindsight"\)/, "the owner surface asks for hindsight explicitly");
   assert.match(review, /postContextReview\(previewHandle, mode, messageId, \{\s+\.\.\.value,\s+supersedes_ref: current\?\.review_ref \?\? "",/);
   assert.match(review, /postForeshadowing\(previewHandle, mode, messageId, \{/);

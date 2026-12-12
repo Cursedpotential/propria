@@ -65,13 +65,20 @@ test("Read keeps the existing analysis discovery alongside the imported library"
   const root = new URL("../src/components/", import.meta.url);
   const read = readFileSync(new URL("read/read-workspace.tsx", root), "utf8");
   const library = readFileSync(new URL("library/imported-library.tsx", root), "utf8");
-  assert.match(read, /<ImportedLibrary /);
-  assert.match(read, /<UnitWorkspace /);
+  assert.match(read, /<ImportedLibrary\s+params=\{params\}/);
   const unit = readFileSync(new URL("read/unit-workspace.tsx", root), "utf8");
-  assert.match(unit, /<MessageBubble /);
-  assert.match(unit, /unitMessages/);
-  assert.match(read, /<ReadAnalysis params=\{params\} \/>/, "the global Read workspace keeps existing analysis discovery");
-  assert.match(read, /if \(sourceId\) return <UnitWorkspace/, "opening a source retains its separate reader state");
+  assert.match(unit, /<MessageBubble\s+/);
+  assert.match(unit, /importedApi\.unitMessages\(/);
+  assert.match(
+    read,
+    /<ReadAnalysis\s+params=\{params\}\s*\/>/,
+    "the global Read workspace keeps existing analysis discovery"
+  );
+  assert.match(
+    read,
+    /if\s*\(sourceId\)\s*return\s*\(?\s*<UnitWorkspace\s+key=\{`\$\{sourceId\}:\$\{threadId\s*\?\?\s*""\}`\}\s+sourceId=\{sourceId\}\s+threadId=\{threadId\}\s+params=\{params\}/,
+    "opening a source keeps its reader keyed by the source and thread"
+  );
   assert.match(library, /importedApi\.sources/);
   assert.match(library, /Load more recorded imports/);
   assert.match(library, /Name match only/);

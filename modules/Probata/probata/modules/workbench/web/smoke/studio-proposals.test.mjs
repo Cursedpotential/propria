@@ -224,11 +224,11 @@ test("the proposal URL round-trips, and approval results are spelled out", () =>
   assert.equal(p.proposalIdFromPath("/proposals/a/b"), "");
   assert.equal(
     p.approvalResultText({ container_id: "ctr_9", membership_revision: 1 }),
-    "container ctr_9, membership revision 1",
+    "cell ctr_9, membership revision 1",
   );
   assert.equal(
     p.readErrorText({ status: 503, message: "documents_unavailable" }),
-    "Container Studio returned 503: documents_unavailable",
+    "Cell Studio returned 503: documents_unavailable",
   );
 });
 
@@ -237,10 +237,10 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
     new URL("../src/router.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(router, /path: "proposals", component: proposalsPage/);
+  assert.match(router, /path:\s*"proposals",\s*component:\s*proposalsPage\b/);
   assert.match(
     router,
-    /path: "proposals\/\$proposalId", component: proposalsPage/,
+    /path:\s*"proposals\/\$proposalId",\s*component:\s*proposalsPage\b/,
   );
   assert.match(
     readFileSync(

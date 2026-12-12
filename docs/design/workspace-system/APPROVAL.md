@@ -6,6 +6,8 @@ The November 5 release record below preserves approval of the original design ba
 
 The historical package digest identifies the originally reviewed bytes, not the current state of every file in this directory. Later donor and workflow dispositions govern their own scope; this administrative update does not change the reviewed token or asset files or claim current manifest parity.
 
+The owner requested a smaller, tighter menu on November 12 at 11:22 EST. Commit `890c06954cabc82aae5c3ad8d58c3afe076802fa` records the applied dimensions implementing that direction: sidebar 182px to 164px and navigation rows 47px to 32px. The application projection retains these two implemented overrides; the original reviewed token file and its manifest remain preserved. Token parity checks compare the baseline plus these exact overrides, with equivalent hexadecimal color capitalization normalized. The direction is the owner's; the exact dimensions are the recorded implementation.
+
 ## November 5 release record
 
 Matthew said **“Begin.”** in the design-system chat on 2026-11-05 at **14:26 EST**, after the completed package was written, checked and described. This authorizes implementation of the completed design baseline through its bounded slice plans. The owner independently instructed the Docstore/backend/coordinator chats to coordinate with the design-kit chat and resume work.

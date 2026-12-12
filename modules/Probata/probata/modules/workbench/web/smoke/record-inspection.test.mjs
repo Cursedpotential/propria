@@ -127,7 +127,10 @@ test("surrounding message view reuses SBV, keeps historical scope and preserves 
 test("the expanded inspector integrates comparison without adding mutations", () => {
   const inspector = readFileSync(new URL("../src/components/read/unit-inspector.tsx", import.meta.url), "utf8");
   const component = readFileSync(new URL("../src/components/read/record-inspection.tsx", import.meta.url), "utf8");
-  assert.match(inspector, /<RecordInspection /);
+  assert.match(
+    inspector,
+    /<RecordInspection\s+key=\{\x60\$\{record\.data\.id\}:\$\{record\.data\.generation_id\}\x60\}\s+sourceId=\{unit\.source_id\}\s+record=\{record\.data\}\s*\/>/,
+  );
   assert.doesNotMatch(component, /useMutation|method:\s*["']POST/);
   assert.match(component, /generation_id/);
 });

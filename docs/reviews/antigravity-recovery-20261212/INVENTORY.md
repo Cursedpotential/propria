@@ -19,3 +19,9 @@ These local notes are discovery evidence. Current Stele DOC-320, its ten tickets
 Read-only `hetzner-ts` Docker inventory showed the existing Coolify controller/core, proxy and Coolify MCP containers. No auth-pg, Dragonfly or Logto container was present, running or stopped. Therefore the three local Hetzner compose files are prepared source, not evidence that DOC-319 phase 4 is deployed. No matching remote task/test directory was found in the scoped Hetzner search.
 
 The parent separately verified current Linode access and found the existing `propria-devbox-devbox-1`, `/home/kasm-user/work/Propria`, and `/home/kasm-user/work/task310-t2`. All execution continues through those existing resources. The inventory agent made no changes and ran no builds or tests.
+
+## T1 live-verification resource follow-up
+
+The existing Linode devbox has no full Chrome in the standard paths, but already contains the executable Chromium headless shell at `/home/kasm-user/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`. The existing Workbench browser scripts contain the reusable CDP pipe transport; their synthetic Storybook servers were not run for live acceptance. No browser install or new runtime stack is needed.
+
+Read-only release inspection identified existing Platform app `oltuvcuurvahvbzjfgfwwa92`, `propria-platform-api-linode`, on the existing Hetzner-controlled Coolify. The latest finished release at this preliminary inspection was `31435a5abbcfbe6066884b06e0c1497471995ec4`. The parent then launched a bounded actual production browser read using the existing executable and verified real API reads; final post-release acceptance is recorded separately in the [T1 acceptance receipt](../../../modules/Probata/probata/docs/receipts/2026-12-12-task309-acceptance.md).

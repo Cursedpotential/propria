@@ -44,7 +44,7 @@ test("adopted unprocessed packages keep exact names and IDs under the actual con
   const entity = adapter.studioCatalogEntity(node.resources[0], [container], document);
   const fields = Object.fromEntries(entity.overview.map((field) => [field.label, field.value]));
   assert.equal(fields["Source locator"], pkg.source_uri, "old source location is retained independently of container home");
-  assert.equal(fields["Container home"], `b2://salem-data/${container.where_it_is.prefix}`);
+  assert.equal(fields["Cell home"], `b2://salem-data/${container.where_it_is.prefix}`);
   assert.equal(fields.Membership, "Adopted");
 });
 
@@ -54,8 +54,8 @@ test("missing location is unknown while created membership stays visible", () =>
   assert.equal(node.name, container.label);
   const fields = Object.fromEntries(adapter.studioCatalogEntity(node, [unknown]).overview.map((field) => [field.label, field.value]));
   assert.equal(fields.Membership, "Created");
-  assert.equal(fields["Container home"], "Not recorded");
-  assert.doesNotMatch(JSON.stringify(fields), /Not in the Case Vault yet|No container recorded/);
+  assert.equal(fields["Cell home"], "Not recorded");
+  assert.doesNotMatch(JSON.stringify(fields), /Not in the Case Vault yet|No (?:cell|container) recorded/);
 });
 
 test("selected document cannot populate a different container's package children", () => {

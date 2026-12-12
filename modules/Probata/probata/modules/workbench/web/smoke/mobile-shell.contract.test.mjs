@@ -47,8 +47,11 @@ test("routes: /m is a sibling of the desktop shell with Imported, Calls, Search 
   for (const path of ['"/"', '"source/$sourceId"', '"thread/$threadId"', '"calls"', '"search"', '"review"', '"review/$handle"']) {
     assert.ok(router.includes(`mobileChild(${path},`), `missing mobile route ${path}`);
   }
-  // proposals routes: Claude Code · Opus 5.5 · 2026-11-12; processing (Codex) and search in the one app frame: 2026-11-23
-  assert.match(router, /rootRoute\.addChildren\(\[desktopTree, mobileTree(?:, unitWorkspaceRoute)?(?:, proposalsRoute, proposalRoute)?(?:, processingRoute)?(?:, searchRoute)?(?:, packageRoute)?\]\)/);
+  assert.match(router, /const mobileTree = mobileRoute\.addChildren\(\[/);
+  const rootChildren = router.match(/rootRoute\.addChildren\(\s*\[([^\]]+)\]\s*\)/)?.[1];
+  assert.ok(rootChildren, "the router registers root children");
+  const siblings = rootChildren.split(",").map((child) => child.trim());
+  assert.ok(siblings.includes("desktopTree") && siblings.includes("mobileTree"), "desktop and mobile are root siblings");
 });
 
 test("phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic viewport height", () => {
