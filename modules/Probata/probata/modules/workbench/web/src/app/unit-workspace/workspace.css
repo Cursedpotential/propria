@@ -457,10 +457,6 @@ a.pw-brand {
   flex: 1;
   min-height: 0;
 }
-.pw-grid-row--pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 /* ---------- Waiting on you: runs stopped at a review step (Matt 2026-11-22 20:25 EST). Claude Code · Opus 5.5 ---------- */
 .pw-waiting {
   position: sticky;
@@ -692,6 +688,9 @@ a.pw-brand {
 }
 .pw-grid-row--analysis {
   grid-template-columns: minmax(0, 36fr) minmax(0, 32fr) minmax(0, 32fr);
+}
+.pw-grid-row--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pw-card {
   display: flex;
