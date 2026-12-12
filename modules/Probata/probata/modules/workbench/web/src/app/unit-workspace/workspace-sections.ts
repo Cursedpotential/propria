@@ -124,3 +124,10 @@ export const navLabels: Partial<Record<WorkspaceSection, string>> = {
   media: "Media",
 };
 export const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
+
+/** Visual groups for the left rail (preserving settled section labels per the Dec 10 delivery plan). */
+export const railGroups: Array<{ label: string; ids: WorkspaceSection[] }> = [
+  { label: "Sources & Readers", ids: ["package", "viewer", "context", "media"] },
+  { label: "Analysis", ids: ["chunks", "timeline", "geo", "graph", "claims", "chat"] },
+  { label: "Operations", ids: ["workflow"] },
+];

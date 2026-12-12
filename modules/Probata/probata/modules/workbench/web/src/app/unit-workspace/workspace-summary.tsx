@@ -16,7 +16,6 @@ import {
   FileText,
   HardDrive,
   Image as ImageIcon,
-  Info,
   Layers3,
   Smartphone,
 } from "lucide-react";
@@ -31,6 +30,7 @@ import {
 } from "@/lib/context-reader-client";
 import { packageProcessParam, readPackageProcess, runIsOpen } from "@/lib/intake-client";
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
+import { useCopy } from "@/platform-ui/donors/origin-ui/use-copy";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import { ContainerSummary } from "./container-summary";
@@ -115,7 +115,30 @@ export function Pill({
   );
 }
 
-/** Read-only preview switch styled as the reference's segmented pills; it never navigates. */
+/** Copy a full provenance identifier or locator with accessible live confirmation. */
+function CopyValueButton({ value, label }: { value?: string | null; label: string }) {
+  const { copied, error, copy } = useCopy();
+  if (!value || value === DASH) return null;
+  const feedback = error || (copied ? `${label} copied` : "");
+  return (
+    <>
+      <button
+        type="button"
+        className="pw-inline-icon-button"
+        onClick={() => void copy(value)}
+        aria-label={`Copy ${label}`}
+        title={feedback || `Copy ${label}`}
+      >
+        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      </button>
+      <span className="sr-only" aria-live="polite">
+        {feedback}
+      </span>
+    </>
+  );
+}
+
+/** Read-only preview switch styled as segmented pills when interactive; quiet caption when read-only. */
 export function Tabs({
   items,
   active,
@@ -127,16 +150,13 @@ export function Tabs({
   onChange?: (id: string) => void;
   label: string;
 }) {
+  if (!onChange) {
+    return <p className="pw-preview-caption">{label}</p>;
+  }
   return (
     <div className="pw-tabs" role="group" aria-label={label}>
       {items.map((item) => (
-        <button
-          type="button"
-          key={item.id}
-          aria-pressed={item.id === active}
-          disabled={!onChange}
-          onClick={() => onChange?.(item.id)}
-        >
+        <button type="button" key={item.id} aria-pressed={item.id === active} onClick={() => onChange(item.id)}>
           {item.label}
         </button>
       ))}
@@ -373,46 +393,48 @@ function ProvenanceSummary({ source, raw, selection }: WorkspaceSummaryProps) {
           [
             "Catalog Version",
             <>
-              {shortId(selection?.version_id, 10)}
-              <Copy size={15} aria-hidden="true" className="pw-field-glyph" />
+              <span title={selection?.version_id}>{shortId(selection?.version_id, 10)}</span>
+              <CopyValueButton value={selection?.version_id} label="catalog version" />
             </>,
           ],
           [
             "Native Locator",
             <>
-              {locator ? shortId(locator, 14) : DASH}
-              <Copy size={15} aria-hidden="true" className="pw-field-glyph" />
+              <span title={locator}>{locator ? shortId(locator, 14) : DASH}</span>
+              <CopyValueButton value={locator} label="native locator" />
             </>,
           ],
           [
             "Version Pin",
             <>
-              {version ? shortId(version, 10) : "Not pinned"}
-              <Info size={15} aria-hidden="true" className="pw-field-glyph" />
+              <span title={version || undefined}>{version ? shortId(version, 10) : "Not pinned"}</span>
+              <CopyValueButton value={version} label="version pin" />
             </>,
           ],
         ]}
       />
-      <div className="pw-field-row pw-field-row--lineage">
-        <dt className="pw-field-label">Lineage Summary</dt>
-        <dd className="pw-field-value">
-          <Lineage
-            entries={
-              source
-                ? [
-                    { title: "Registered in catalog", when: `Revision ${source.catalog.revision}` },
-                    { title: "Acquired", when: when(source.source.acquired_at || source.source.raw_acquired_at) },
-                    {
-                      title: selection?.generation_id ? "Generation retained" : "No generation retained",
-                      when: shortId(selection?.generation_id, 8),
-                    },
-                    { title: "Membership", when: readableLabel(source.catalog.membership_state) },
-                  ]
-                : [{ title: "No source selected", when: "Lineage appears after selection" }]
-            }
-          />
-        </dd>
-      </div>
+      <dl className="pw-field-list">
+        <div className="pw-field-row pw-field-row--lineage">
+          <dt className="pw-field-label">Lineage Summary</dt>
+          <dd className="pw-field-value">
+            <Lineage
+              entries={
+                source
+                  ? [
+                      { title: "Registered in catalog", when: `Revision ${source.catalog.revision}` },
+                      { title: "Acquired", when: when(source.source.acquired_at || source.source.raw_acquired_at) },
+                      {
+                        title: selection?.generation_id ? "Generation retained" : "No generation retained",
+                        when: shortId(selection?.generation_id, 8),
+                      },
+                      { title: "Membership", when: readableLabel(source.catalog.membership_state) },
+                    ]
+                  : [{ title: "No source selected", when: "Lineage appears after selection" }]
+              }
+            />
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -689,26 +711,6 @@ function WorkflowSummary({ params, source }: WorkspaceSummaryProps) {
   );
 }
 
-function MediaSummary() {
-  return (
-    <div className="pw-summary">
-      <Tiles
-        label="Media metrics"
-        tiles={[
-          { value: DASH, label: "Recordings" },
-          { value: DASH, label: "Duration" },
-          { value: DASH, label: "Transcripts" },
-        ]}
-      />
-      <div className="pw-wave" aria-hidden="true">
-        {Array.from({ length: 48 }, (_, i) => (
-          <i key={i} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Native ChatGPT reader pins describe identity and position, not metadata or processing completion. */
 function NativeSummary(props: WorkspaceSummaryProps) {
   const { section, native, knowledgeView, onKnowledgeView } = props;
@@ -759,41 +761,37 @@ function NativeSummary(props: WorkspaceSummaryProps) {
             [
               "Package",
               <>
-                {shortId(pin.unitId, 10)}
-                <Copy size={15} aria-hidden="true" className="pw-field-glyph" />
+                <span title={pin.unitId}>{shortId(pin.unitId, 10)}</span>
+                <CopyValueButton value={pin.unitId} label="package ID" />
               </>,
             ],
             [
               "Generation",
               <>
-                {shortId(pin.generationId, 10)}
-                <Copy size={15} aria-hidden="true" className="pw-field-glyph" />
+                <span title={pin.generationId}>{shortId(pin.generationId, 10)}</span>
+                <CopyValueButton value={pin.generationId} label="generation ID" />
               </>,
             ],
-            [
-              "Version Pin",
-              <>
-                Not loaded
-                <Info size={15} aria-hidden="true" className="pw-field-glyph" />
-              </>,
-            ],
+            ["Version Pin", "Not loaded"],
           ]}
         />
-        <div className="pw-field-row pw-field-row--lineage">
-          <dt className="pw-field-label">Lineage Summary</dt>
-          <dd className="pw-field-value">
-            <Lineage
-              entries={[
-                { title: "Native export retained", when: shortId(pin.generationId, 8) },
-                {
-                  title: "Conversation selected",
-                  when: pin.conversationIndex !== undefined ? `Position ${pin.conversationIndex + 1}` : DASH,
-                },
-                { title: "Original locator", when: "Not loaded" },
-              ]}
-            />
-          </dd>
-        </div>
+        <dl className="pw-field-list">
+          <div className="pw-field-row pw-field-row--lineage">
+            <dt className="pw-field-label">Lineage Summary</dt>
+            <dd className="pw-field-value">
+              <Lineage
+                entries={[
+                  { title: "Native export retained", when: shortId(pin.generationId, 8) },
+                  {
+                    title: "Conversation selected",
+                    when: pin.conversationIndex !== undefined ? `Position ${pin.conversationIndex + 1}` : DASH,
+                  },
+                  { title: "Original locator", when: "Not loaded" },
+                ]}
+              />
+            </dd>
+          </div>
+        </dl>
       </div>
     );
   if (section === "context") {
@@ -877,6 +875,33 @@ const READS_PINNED_SOURCE: ReadonlySet<WorkspaceSection> = new Set([
   "workflow",
 ]);
 
+/** True when an overview card currently renders only an unwired stub for the active workspace binding. */
+export function isSectionUnwired(
+  section: WorkspaceSection,
+  binding: Pick<WorkspaceSummaryProps, "native" | "selection" | "raw" | "handle" | "params" | "containerId">
+): boolean {
+  if (section === "timeline" || section === "claims" || section === "geo" || section === "package") return false;
+  if (section === "viewer") return false;
+  const legacySource =
+    binding.native.kind === "selected" ||
+    !!(
+      binding.selection ||
+      binding.raw ||
+      binding.handle ||
+      binding.params.get("context_unit") ||
+      binding.params.get("unit")
+    );
+  if (
+    binding.native.kind === "selected" &&
+    ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)
+  )
+    return false;
+  if (section === "chunks" && binding.containerId && !legacySource) return false;
+  if (binding.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section)) return false;
+  const reason = NOT_WIRED[section];
+  return Boolean(reason && (!legacySource || !READS_PINNED_SOURCE.has(section)));
+}
+
 /** Route each card to its body; unavailable data stays an explicit dash or sentence, never zero. */
 export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   const { section, native, selection, sourcePending, sourceError } = props;
@@ -946,8 +971,6 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
       return <GraphSummary {...props} />;
     case "workflow":
       return <WorkflowSummary {...props} />;
-    case "media":
-      return <MediaSummary />;
     default:
       return null;
   }

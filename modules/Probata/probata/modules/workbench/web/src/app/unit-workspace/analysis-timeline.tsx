@@ -10,7 +10,7 @@
  */
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { ChevronDown, Clock3, Lightbulb, MapPin, MoreHorizontal } from "lucide-react";
+import { Clock3, Lightbulb, MapPin } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
@@ -104,9 +104,6 @@ export function AnalysisTimelineSummary() {
             <strong>{count} events</strong>
             <span>{caption}</span>
           </div>
-          <span className="pw-select" aria-hidden="true">
-            Events <ChevronDown size={14} />
-          </span>
         </div>
         <svg className="pw-timeline-chart" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
           <line x1="0" y1="79.5" x2="400" y2="79.5" className="pw-timeline-axis" />
@@ -164,14 +161,12 @@ export function AnalysisClaimsSummary() {
               <Lightbulb size={16} strokeWidth={1.75} aria-hidden="true" />
               <span title={claim.quote || undefined}>{claim.quote || claim.proposition || claim.id}</span>
               <ReviewPill state={claim.review.review_state} />
-              <MoreHorizontal size={16} aria-hidden="true" className="pw-muted" />
             </li>
           ))
         ) : (
           <li>
             <Lightbulb size={16} aria-hidden="true" />
             <span>No attributed claims in this window.</span>
-            <span />
             <span />
           </li>
         )}
@@ -286,7 +281,7 @@ function ReviewMeaning({ item }: { item: TimelineClaim | TimelineEvent }) {
 
 function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchParams }) {
   return (
-    <li className="pw-card p-3">
+    <li className="pw-record-card">
       <div className="pw-source-title">
         <h3>{event.description || event.id}</h3>
         <span className="pw-pill pw-pill--blue" title={`resolution_state: ${event.resolution_state ?? "none"}`}>
@@ -341,7 +336,7 @@ function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchPa
 
 function ClaimRow({ claim, params }: { claim: TimelineClaim; params: URLSearchParams }) {
   return (
-    <li className="pw-card p-3">
+    <li className="pw-record-card">
       <div className="pw-source-title">
         <h3>{claim.quote ? `“${claim.quote}”` : "Attributed claim"}</h3>
         <span className="pw-pill pw-pill--blue">
@@ -377,7 +372,7 @@ function ClaimRow({ claim, params }: { claim: TimelineClaim; params: URLSearchPa
 
 function PlaceRow({ entry }: { entry: TimelinePlace }) {
   return (
-    <li className="pw-card p-3">
+    <li className="pw-record-card">
       <div className="pw-source-title">
         <h3>
           <MapPin size={16} aria-hidden="true" /> {entry.place.place_name || "Unnamed place"}
@@ -460,7 +455,7 @@ function Filters({
           Person key{" "}
           <input
             value={state.subject}
-            placeholder="katrina_kinzel"
+            placeholder="person_key"
             onChange={(e) => onChange({ subject: e.target.value.trim().toLowerCase() })}
           />
         </label>
@@ -532,27 +527,35 @@ export function AnalysisTimelineModule({
   return (
     <div className="pw-module-content">
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
-      <p className="pw-summary-description">
-        <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · bare dates are Eastern midnight · read from
-        analysis/main
+      <p className="pw-summary-description px-5 pt-3">
+        <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · Dates without a time start at midnight ET
       </p>
       {needsSubject ? (
-        <StateNote title="Choose a person">
-          Place lanes are read for one person at a time. Enter the person key.
-        </StateNote>
+        <div className="px-5 pb-4">
+          <StateNote title="Choose a person">
+            Place lanes are read for one person at a time. Enter the person key.
+          </StateNote>
+        </div>
       ) : pages.isPending ? (
-        <StateNote title="Reading Analysis…">One bounded page at a time.</StateNote>
+        <div className="px-5 pb-4">
+          <StateNote title="Reading Analysis…">One bounded page at a time.</StateNote>
+        </div>
       ) : pages.isError ? (
-        <StateNote title="Analysis read unavailable" error>
-          {pages.error.message}
-        </StateNote>
+        <div className="px-5 pb-4">
+          <StateNote title="Analysis read unavailable" error>
+            {pages.error.message}
+          </StateNote>
+        </div>
       ) : !items.length ? (
-        <StateNote title="No items">
-          Analysis returned no{" "}
-          {view === "claims" ? "attributed claims" : view === "places" ? "place entries" : "events"} for these filters.
-        </StateNote>
+        <div className="px-5 pb-4">
+          <StateNote title="No items">
+            Analysis returned no{" "}
+            {view === "claims" ? "attributed claims" : view === "places" ? "place entries" : "events"} for these
+            filters.
+          </StateNote>
+        </div>
       ) : (
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="m-0 grid list-none gap-2 px-5 pb-4 pt-2">
           {items.map((item) =>
             item.kind === "event" ? (
               <EventRow key={item.id} event={item} params={params} />
@@ -565,14 +568,16 @@ export function AnalysisTimelineModule({
         </ul>
       )}
       {pages.hasNextPage && (
-        <button
-          type="button"
-          className="pw-button"
-          disabled={pages.isFetchingNextPage}
-          onClick={() => void pages.fetchNextPage()}
-        >
-          {pages.isFetchingNextPage ? "Reading…" : "Load more"}
-        </button>
+        <div className="px-5 pb-4">
+          <button
+            type="button"
+            className="pw-button"
+            disabled={pages.isFetchingNextPage}
+            onClick={() => void pages.fetchNextPage()}
+          >
+            {pages.isFetchingNextPage ? "Reading…" : "Load more"}
+          </button>
+        </div>
       )}
     </div>
   );

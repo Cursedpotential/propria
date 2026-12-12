@@ -5,9 +5,9 @@
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FolderOpen, MessagesSquare, Search } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, FolderOpen, MessagesSquare, Search } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { queryClient } from "@/lib/query-client";
@@ -29,7 +29,13 @@ import { SourcesScreen } from "@/components/sources/sources-regions";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
-import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
+import {
+  isSectionUnwired,
+  SummaryFields,
+  SummaryState,
+  WorkspaceSummary,
+  type WorkspaceSummaryProps,
+} from "./workspace-summary";
 import { AnalysisGraph } from "./analysis-graph";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { AnalysisTimelineModule } from "./analysis-timeline";
@@ -61,15 +67,14 @@ function SourcesView({ active }: { active: boolean }) {
   return <SourcesScreen />;
 }
 
-/* Right-side chat dock (owner 2026-11-22 19:06 EST, "Go with A: right-side chat dock"): Agent Chat leaves the card grid,
- * so the overview is the other eleven cards in their own order and Metadata is back in the top row. Claude Code · Opus 5.5. */
+/* The owner moved Agent Chat from the card grid into a right-side dock on 2026-11-22. */
 const overviewSections = sections.filter((section) => section.id !== "chat");
-const overviewRows = [
-  overviewSections.slice(0, 3),
-  overviewSections.slice(3, 6),
-  overviewSections.slice(6, 9),
-  overviewSections.slice(9),
-];
+
+function chunkOverviewRows<T>(items: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3));
+  return rows;
+}
 
 /** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
@@ -190,8 +195,17 @@ function WorkspaceSession({
     onKnowledgeView: setKnowledgeView,
     containerId,
   };
+  const messageSourceLinked = Boolean(
+    native.kind !== "none" ||
+    selection ||
+    raw ||
+    handle ||
+    packageId ||
+    legacyParams.has("raw_message_source") ||
+    legacyParams.get("view") === "reader"
+  );
   const open = (section: WorkspaceSection) => {
-    if (section === "viewer") {
+    if (section === "viewer" && !messageSourceLinked) {
       window.location.assign(messageTablesHref(containerId));
       return;
     }
@@ -272,7 +286,11 @@ function WorkspaceSession({
             >
               <Search size={18} />
             </AppLink>
-            <button type="button" className="pw-button" onClick={() => open("package")}>
+            <button
+              type="button"
+              className={selected ? "pw-button" : "pw-button pw-primary"}
+              onClick={() => open("package")}
+            >
               <FolderOpen size={16} />
               Open Source
             </button>
@@ -288,6 +306,7 @@ function WorkspaceSession({
         open={navigationOpen}
         current={expanded ?? "overview"}
         container={containerId}
+        messageSourceLinked={messageSourceLinked}
         onSelect={(place) => (place === "overview" ? backToCards() : open(place))}
       />
       <main className="pw-main" id="workspace-content">
@@ -305,7 +324,7 @@ function WorkspaceSession({
             </h1>
             <p>
               {(expanded === "chat" ? undefined : active?.detail) ??
-                "Explore source content, generate knowledge, and build connections — all in one place."}
+                "Select a cell or source to inspect originals, review processing, and trace analysis."}
             </p>
           </div>
           <div className="pw-unit">
@@ -406,46 +425,65 @@ function WorkspaceSession({
             </AppLink>
           </div>
         )}
-        <div className="pw-grid" hidden={!!expanded || native.kind === "invalid"}>
-          {overviewRows.map((row, index) => (
-            <div
-              className={
-                "pw-grid-row" +
-                (index >= 2 ? " pw-grid-row--analysis" : "") +
-                (row.length === 2 ? " pw-grid-row--pair" : "")
-              }
-              key={index}
-            >
-              {row.map((section) => {
-                const Icon = section.icon;
-                return (
-                  <section
-                    key={section.id}
-                    className={"pw-card pw-" + section.id}
-                    aria-labelledby={"pw-title-" + section.id}
-                  >
-                    <header className="pw-card-heading">
-                      <h2 id={"pw-title-" + section.id}>
-                        <button
-                          type="button"
-                          className="pw-card-heading-button"
-                          id={"pw-open-" + section.id}
-                          aria-label={"Open " + section.title}
-                          onClick={() => open(section.id)}
-                        >
-                          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-                          <span>{section.compact ?? section.title}</span>
-                          <ChevronRight size={18} aria-hidden="true" />
-                        </button>
-                      </h2>
-                    </header>
-                    <WorkspaceSummary {...summaryProps} section={section.id} />
-                  </section>
-                );
-              })}
+        {(() => {
+          const activeOverview = overviewSections.filter((section) => !isSectionUnwired(section.id, summaryProps));
+          const unwiredOverview = overviewSections.filter((section) => isSectionUnwired(section.id, summaryProps));
+          const renderCard = (section: (typeof overviewSections)[number]) => {
+            const Icon = section.icon;
+            const externalMessages = section.id === "viewer" && !messageSourceLinked;
+            return (
+              <section
+                key={section.id}
+                className={"pw-card pw-" + section.id}
+                aria-labelledby={"pw-title-" + section.id}
+              >
+                <header className="pw-card-heading">
+                  <h2 id={"pw-title-" + section.id}>
+                    <button
+                      type="button"
+                      className="pw-card-heading-button"
+                      id={"pw-open-" + section.id}
+                      aria-label={externalMessages ? "Open Messages in SBV tables" : "Open " + section.title}
+                      title={externalMessages ? "Opens SBV message tables" : undefined}
+                      onClick={() => open(section.id)}
+                    >
+                      <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                      <span>{section.compact ?? section.title}</span>
+                      {externalMessages ? (
+                        <ArrowUpRight size={18} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={18} aria-hidden="true" />
+                      )}
+                    </button>
+                  </h2>
+                </header>
+                <WorkspaceSummary {...summaryProps} section={section.id} />
+              </section>
+            );
+          };
+          return (
+            <div className="pw-grid" hidden={!!expanded || native.kind === "invalid"}>
+              {chunkOverviewRows(activeOverview).map((row, index) => (
+                <div
+                  className={
+                    "pw-grid-row" +
+                    (index >= 2 ? " pw-grid-row--analysis" : "") +
+                    (row.length === 2 ? " pw-grid-row--pair" : "")
+                  }
+                  key={index}
+                >
+                  {row.map(renderCard)}
+                </div>
+              ))}
+              {unwiredOverview.length > 0 && (
+                <details className="pw-unwired-disclosure">
+                  <summary>Not yet connected ({unwiredOverview.length})</summary>
+                  <div className="pw-unwired-grid">{unwiredOverview.map(renderCard)}</div>
+                </details>
+              )}
             </div>
-          ))}
-        </div>
+          );
+        })()}
         {allSections
           .filter((section) => section.id === "chat" || visited.includes(section.id) || expanded === section.id)
           .map((section) => (
@@ -482,6 +520,7 @@ function WorkspaceSession({
                     <ExpandedModule
                       {...summaryProps}
                       section={section.id}
+                      messageSourceLinked={messageSourceLinked}
                       selectedOrdinal={recordOrdinal}
                       onSelectRecord={updateRecord}
                       onNativeSelectionChange={updateNativeSelection}
@@ -512,19 +551,25 @@ function WorkspaceSession({
 }
 
 /** Reuse complete existing readers and operational panels only in expanded mode; unavailable bindings stay explicit. */
-/** Keep older Messages links working while exact source links stay in their reader. */
+/** Keep direct unpinned Messages links in the workspace until the user opens SBV. */
 function MessageTablesRedirect({ container }: { container?: string }) {
   const href = messageTablesHref(container);
-  useEffect(() => window.location.replace(href), [href]);
   return (
-    <a className="pw-button" href={href}>
-      Open message tables
-    </a>
+    <div className="pw-module-state">
+      <SummaryState title="Stored message tables">
+        No single message source is pinned here. Open the SBV tables reader to browse raw and normalized threads.
+      </SummaryState>
+      <a className="pw-button pw-primary" href={href}>
+        Open SBV message tables
+        <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
+    </div>
   );
 }
 
 function ExpandedModule(
   props: WorkspaceSummaryProps & {
+    messageSourceLinked: boolean;
     selectedOrdinal?: number;
     onSelectRecord: (ordinal: number) => void;
     onNativeSelectionChange: (selection: NativeChatGPTSelection) => void;
@@ -710,13 +755,11 @@ function ExpandedModule(
         </div>
       );
     if (section === "viewer") {
-      const sourceLinked =
-        handle ||
-        props.params.get("context_unit") ||
-        props.params.get("unit") ||
-        props.params.has("raw_message_source") ||
-        props.params.get("view") === "reader";
-      return sourceLinked ? <UnitIntakeWorkspace /> : <MessageTablesRedirect container={props.containerId} />;
+      return props.messageSourceLinked ? (
+        <UnitIntakeWorkspace />
+      ) : (
+        <MessageTablesRedirect container={props.containerId} />
+      );
     }
     return (
       <div className="pw-module-state">

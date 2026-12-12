@@ -8,6 +8,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   Home,
   Inbox,
   Maximize2,
@@ -26,7 +27,7 @@ import { queryClient } from "@/lib/query-client";
 import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
-import { navigationSections, navLabels } from "./workspace-sections";
+import { navigationSections, navLabels, railGroups } from "./workspace-sections";
 import { WaitingOnYou } from "./waiting-on-you";
 import { workspaceView, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
@@ -131,27 +132,32 @@ export function WorkspaceRail({
   open,
   current,
   container,
+  messageSourceLinked = false,
   onSelect,
 }: {
   open: boolean;
   current: RailPlace | null;
   container?: string;
+  messageSourceLinked?: boolean;
   onSelect?: (place: WorkspaceSection | "overview") => void;
 }) {
+  const byId = new Map(navigationSections.map((section) => [section.id, section]));
   const entry = (place: RailPlace, Icon: LucideIcon, label: string, title?: string) => {
     const active = current === place;
+    const externalMessages = place === "viewer" && !messageSourceLinked;
     const shared = {
       className: active ? "pw-nav-active" : "",
       "aria-current": active ? ("page" as const) : undefined,
-      title,
+      title: externalMessages ? "Opens SBV message tables" : title,
     };
     const body = (
       <>
         <Icon size={20} />
         <span>{label}</span>
+        {externalMessages && <ArrowUpRight size={14} aria-hidden="true" className="pw-nav-external" />}
       </>
     );
-    if (place === "viewer") {
+    if (externalMessages) {
       return (
         <a key={place} href={messageTablesHref(container)} {...shared}>
           {body}
@@ -176,13 +182,27 @@ export function WorkspaceRail({
       aria-label="Workspace navigation"
     >
       {entry("overview", Home, "Workspace")}
-      {navigationSections
-        .filter((section) => !["metadata", "provenance"].includes(section.id))
-        .map((section) =>
-          entry(section.id, section.icon, navLabels[section.id] ?? section.compact ?? section.title, section.title)
-        )}
-      {entry("search", Search, "Search", "Search")}
-      {entry("proposals", Inbox, "Proposals", "Review and approve what agents propose")}
+      {railGroups.map((group) => (
+        <div key={group.label} className="pw-sidebar-group" role="group" aria-label={group.label}>
+          <span className="pw-sidebar-group-label">{group.label}</span>
+          {group.ids.map((id) => {
+            const section = byId.get(id);
+            if (!section) return null;
+            return entry(
+              section.id,
+              section.icon,
+              navLabels[section.id] ?? section.compact ?? section.title,
+              section.title
+            );
+          })}
+          {group.label === "Operations" && (
+            <>
+              {entry("search", Search, "Search", "Search")}
+              {entry("proposals", Inbox, "Proposals", "Review and approve what agents propose")}
+            </>
+          )}
+        </div>
+      ))}
       <div className="pw-sidebar-bottom">
         <AppLink href="/tools">
           <Settings2 size={20} />
@@ -301,11 +321,20 @@ function Frame({
   const [navOpen, setNavOpen] = useState(false);
   const [dockOpen, setDockOpen] = useChatDockOpen();
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const pathPackageMatch = pathname.match(/^\/package\/([^/]+)/);
+  const framePackageId =
+    (pathPackageMatch ? decodeURIComponent(pathPackageMatch[1]) : "") ||
+    params.get("package") ||
+    params.get("context_unit") ||
+    params.get("unit") ||
+    params.get("chat_package") ||
+    "";
   const context: AgentChatContext = {
     source_label: containerName || "No source selected",
     path: pathname,
     href: `${pathname}${params.size ? `?${params}` : ""}`,
     container_id: container || undefined,
+    package_id: framePackageId || undefined,
   };
   const tools = useAgentWorkspaceTools(context);
   return (

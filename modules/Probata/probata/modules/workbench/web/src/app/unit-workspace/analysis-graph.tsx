@@ -159,14 +159,26 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
     );
   if (events.isError || claims.isError)
     return (
-      <p className="pk-bad" role="alert">
-        Couldn&apos;t read Analysis: {(events.error ?? claims.error)!.message}
-      </p>
+      <div className="pw-module-state">
+        <p className="pw-waiting-note" role="alert">
+          Couldn&apos;t read Analysis: {(events.error ?? claims.error)!.message}
+        </p>
+        <button
+          type="button"
+          className="pw-button"
+          onClick={() => {
+            void events.refetch();
+            void claims.refetch();
+          }}
+        >
+          Retry
+        </button>
+      </div>
     );
   if (!eventList.length && !claimList.length)
     return (
       <p className="pw-summary-description">
-        Nothing is in Analysis for this yet. It fills in when the Brain&apos;s findings are kept.
+        Nothing is in Analysis for this yet. It fills in as reviewed claims and events are published.
       </p>
     );
   const open = (id: string) => {
@@ -177,7 +189,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   return (
     <div className="ag">
       {cut && (
-        <p className="pk-bad" role="alert">
+        <p className="pw-waiting-note" role="alert">
           This view is cut off: it shows the first {eventList.length.toLocaleString()} events and{" "}
           {claimList.length.toLocaleString()} statements, and more exist. Narrow it to one cell or package.
         </p>
@@ -315,7 +327,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
             </div>
           </div>
         ) : (
-          <p className="pw-summary-description">Pick an event in &quot;Events in order&quot; or on the graph.</p>
+          <p className="pw-summary-description">Pick an event in &quot;Events by date&quot; or on the graph.</p>
         ))}
     </div>
   );

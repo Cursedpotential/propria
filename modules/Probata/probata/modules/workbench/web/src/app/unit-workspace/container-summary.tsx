@@ -80,7 +80,7 @@ function CreatedContainers({ listing, params }: { listing: Listing; params: URLS
   return (
     <>
       <div className="pw-source-title">
-        <h3>{rows.length ? "Your containers" : "No containers created yet"}</h3>
+        <h3>{rows.length ? "Your cells" : "No cells created yet"}</h3>
       </div>
       {rows.length ? (
         <ul className="pw-container-list" aria-label="Cells you created">
