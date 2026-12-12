@@ -384,7 +384,7 @@ def _source_key(source_id: str) -> str:
     return key
 
 
-async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, str, str, int]:
+async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, str, dict[str, Any]]:
     """Resolve the exact key through the current committed Studio placement."""
     from propria_containerkit.listing import HOME_ROOT
 
@@ -413,7 +413,7 @@ async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, st
             location = member["location"]
             if (member["placed"] and member["package_id"] and location["bucket"] == bucket
                     and location["key"] == key and location["version"]):
-                return cell_id, status["home"]["prefix"], location["version"], location["size"]
+                return cell_id, status["home"]["prefix"], location
         after = status.get("next_cursor")
         if not after:
             raise HTTPException(409, "The SMS source has no current pinned Package placement")
@@ -434,8 +434,11 @@ async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
     placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
     if placement is None:
         raise HTTPException(503, "Studio placement is unavailable")
-    cell_id, home_prefix, version, size = await _placed_source(placement, bucket, key)
+    cell_id, home_prefix, location = await _placed_source(placement, bucket, key)
+    version, size = location["version"], location["size"]
     if scheme != "b2":
+        if scheme == "gdrive" and (location.get("storage_scheme") != "gdrive" or not location.get("sha256")):
+            raise HTTPException(409, "The backup needs a verified Google Drive placement")
         try:
             async with httpx.AsyncClient(timeout=60) as client:
                 store = open_object_store(configured_credentials(scheme), bucket, client)
@@ -444,6 +447,8 @@ async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
             raise HTTPException(502, "The configured source store could not verify the placed SMS backup") from exc
         if head is None or head["version"] != version or head["size"] != size:
             raise HTTPException(409, "The placed SMS version and size are unavailable in the configured source store")
+        if scheme == "gdrive" and head["sha256"] != location["sha256"]:
+            raise HTTPException(409, "The placed SMS backup does not match its Drive checksum")
     if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
         raise HTTPException(409, "The SMS source has an invalid Cell bucket")
     database = (await _sql("INFO FOR DB;"))[0]

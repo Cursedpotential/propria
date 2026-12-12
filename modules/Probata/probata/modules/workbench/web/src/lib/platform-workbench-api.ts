@@ -108,7 +108,15 @@ export type CellPackageReceipt = {
   membership_revision: string;
   plan_digest: string;
   receipt_id: string;
-  members: { source_id: string | null; version_id: string; b2_key: string; bucket_file: string }[];
+  members: {
+    source_id: string | null;
+    version_id: string;
+    b2_key: string;
+    bucket_file?: string;
+    storage_uri?: string;
+    destination_version?: string;
+    sha256?: string;
+  }[];
   placed_at: string;
 };
 export type CursorQuery = { cursor?: string; limit?: number };

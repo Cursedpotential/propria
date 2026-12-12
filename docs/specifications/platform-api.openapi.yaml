@@ -1201,7 +1201,7 @@ paths:
       operationId: loadSmsThreadDecisions
       tags: [sms]
       summary: Load Matt's reviewed SMS decisions
-      x-status: planned
+      x-status: live
       x-kind: action
       requestBody:
         required: true
@@ -3891,6 +3891,15 @@ components:
               bucket_file:
                 type: string
                 description: Pointer in the cell bucket, type::file(<cell_id>, /<package folder>/<path>)
+              storage_uri:
+                type: string
+                description: Native object URI for a Drive-placed original.
+              destination_version:
+                type: string
+                description: Verified Drive file ID and revision of the placed original.
+              sha256:
+                type: string
+                description: SHA-256 verified at both Drive placement endpoints.
         placed_at: *id001
     Package:
       type: object

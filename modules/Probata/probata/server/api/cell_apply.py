@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -437,9 +437,27 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
 
 
+async def _verify_drive_placement(placed: list[dict]) -> None:
+    import httpx
+    from casebible_index.gdrive_store import GoogleDriveStore
+    from casebible_index.object_store import ObjectStoreError, configured_credentials
+
+    try:
+        credentials = configured_credentials("gdrive")
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
+            store = GoogleDriveStore(credentials, placed[0]["bucket"], client)
+            for member in placed:
+                head = await store.head_optional(member["destination"], member["destination_version"])
+                if (head is None or head["size"] != member["size"]
+                        or head["sha256"] != member["destination_sha256"]):
+                    raise HTTPException(502, "The published member failed Google Drive revision and SHA-256 readback")
+    except (ObjectStoreError, httpx.HTTPError) as exc:
+        raise HTTPException(502, "Google Drive could not verify the published package member") from exc
+
+
 def _verify_package_placement(plan: dict, relocation: dict, package_id: str, placed: list[dict],
                               source_ids: dict[tuple[str, str], str | None]) -> dict:
-    """Read the committed Package files through its native Cell bucket."""
+    """Read operational metadata from the Cell bucket and verify each member at its recorded provider."""
     from propria_containerkit.metadata_paths import package_metadata_prefix
 
     from server.studio.cell_bucket import CellBucket, CellBucketError
@@ -455,16 +473,23 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
         for name in ("package.yaml", "manifest.json"):
             if not bucket.head(pack_path + name):
                 raise HTTPException(502, "The committed package metadata is missing from the Cell bucket")
+        drive_members = [member for member in placed if member.get("storage_scheme") == "gdrive"]
+        if drive_members:
+            asyncio.run(_verify_drive_placement(drive_members))
         for member in placed:
             key = member["destination"]
-            head = bucket.head(key)
-            if not head or head.get("size") != member["size"]:
-                raise HTTPException(502, "The published member failed Cell bucket readback")
+            if member.get("storage_scheme") == "gdrive":
+                published = {"storage_uri": f"gdrive://{member['bucket']}/{quote(key, safe='/')}",
+                             "destination_version": member["destination_version"],
+                             "sha256": member["destination_sha256"]}
+            else:
+                head = bucket.head(key)
+                if not head or head.get("size") != member["size"]:
+                    raise HTTPException(502, "The published member failed Cell bucket readback")
+                published = {"bucket_file": bucket.file(key)}
             for source in member["source_refs"]:
                 pin = (source["source_occurrence_id"], source["source_version_id"])
-                members.append({"source_id": source_ids[pin],
-                                "version_id": pin[1], "b2_key": key,
-                                "bucket_file": bucket.file(key)})
+                members.append({"source_id": source_ids[pin], "version_id": pin[1], "b2_key": key} | published)
     except CellBucketError as exc:
         raise HTTPException(502, str(exc)) from exc
     return {"package_id": package_id, "cell_id": cell_id, "pack_path": pack_path,

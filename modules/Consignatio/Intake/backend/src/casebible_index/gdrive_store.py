@@ -322,8 +322,8 @@ class GoogleDriveStore:
             self._api_url("/drive/v3/files"),
             params={
                 "q": " and ".join(clauses),
-                "fields": f"files({_FILE_FIELDS})",
-                "pageSize": "1",
+                "fields": f"nextPageToken,files({_FILE_FIELDS})",
+                "pageSize": "2",
                 "orderBy": "modifiedTime desc",
                 "supportsAllDrives": "true",
                 "includeItemsFromAllDrives": "true",
@@ -331,6 +331,8 @@ class GoogleDriveStore:
             context="files.list",
         )
         files = data.get("files")
+        if isinstance(files, list) and (len(files) > 1 or data.get("nextPageToken")):
+            raise ObjectStoreError(f"Google Drive has ambiguous children named {name!r}")
         if isinstance(files, list) and files and isinstance(files[0], dict):
             return files[0]
         return None
@@ -448,7 +450,7 @@ class GoogleDriveStore:
             self._api_url(
                 f"/drive/v3/files/{quote(file_id, safe='')}/revisions/{quote(rev_id, safe='')}"
             ),
-            params={"fields": "id,size,modifiedTime,md5Checksum"},
+            params={"fields": "id,size,modifiedTime,md5Checksum,keepForever"},
             context="revisions.get",
         )
 
@@ -518,6 +520,7 @@ class GoogleDriveStore:
         return {
             "version": pin,
             "size": int(meta.get("size") or 0),  # type: ignore[call-overload]
+            "sha256": str(meta.get("sha256Checksum") or ""),
             "copy_metadata": copy_metadata,
         }
 
@@ -533,14 +536,10 @@ class GoogleDriveStore:
 
         file_id, rev_id = parse_version_id(version_id)
         if rev_id is not None:
-            meta = await self._get_file_by_id(file_id)
-            assert meta is not None
-            head_rev = str(meta.get("headRevisionId") or "").strip()
-            if head_rev and rev_id != head_rev:
-                return self._api_url(
-                    f"/drive/v3/files/{quote(file_id, safe='')}"
-                    f"/revisions/{quote(rev_id, safe='')}?alt=media"
-                )
+            return self._api_url(
+                f"/drive/v3/files/{quote(file_id, safe='')}"
+                f"/revisions/{quote(rev_id, safe='')}?alt=media"
+            )
         return self._api_url(
             f"/drive/v3/files/{quote(file_id, safe='')}?alt=media&supportsAllDrives=true"
         )
@@ -828,11 +827,15 @@ class GoogleDriveStore:
     async def copy_object(
         self, key: str, version: str, size: int, target: str, metadata: dict
     ) -> None:
-        """Server-side copy of ``version`` to ``target`` without streaming bytes through host."""
-        del key, size
+        """Copy an exact current binary revision, and retain the verified new revision."""
+        from .investigation.container_move import MoveFailed
+
+        source = await self._placement_source(key, version, size)
         file_id, _ = parse_version_id(version)
         folder_path, target_name = _split_key(target)
         parent_id = await self.ensure_folder(folder_path)
+        if await self._find_child(parent_id, target_name) is not None:
+            raise MoveFailed(f"Google Drive placement destination already exists at {target}")
 
         copy_body: dict[str, object] = {
             "name": target_name,
@@ -851,13 +854,41 @@ class GoogleDriveStore:
             if app_props:
                 copy_body["appProperties"] = app_props
 
-        await self._json(
+        copied = await self._json(
             "POST",
             self._api_url(f"/drive/v3/files/{quote(file_id, safe='')}/copy"),
-            params={"fields": _FILE_FIELDS, "supportsAllDrives": "true"},
+            params={"fields": _FILE_FIELDS, "supportsAllDrives": "true", "keepRevisionForever": "true"},
             json_body=copy_body,
             context="files.copy",
         )
+        after = await self._placement_source(key, version, size)
+        copied_size = int(str(copied.get("size") or 0))
+        if (after["sha256"] != source["sha256"] or copied.get("sha256Checksum") != source["sha256"]
+                or copied_size != size or not copied.get("headRevisionId")):
+            raise MoveFailed("Google Drive copy did not match the exact source revision and SHA-256")
+
+    async def _placement_source(self, key: str, version: str, size: int) -> dict[str, object]:
+        from .investigation.container_move import MoveFailed
+
+        _, revision = parse_version_id(version)
+        head = await self.head_optional(key)
+        if (revision is None or head is None or head["version"] != version or head["size"] != size
+                or not head["sha256"]):
+            raise MoveFailed("Google Drive did not confirm the placement source revision, size and SHA-256")
+        return head
+
+    async def verified_placement(self, key: str, version: str, size: int, target: str) -> dict[str, object]:
+        """Verify a Drive placement or retry against its retained, exact original."""
+        from .investigation.container_move import MoveFailed
+
+        source = await self._placement_source(key, version, size)
+        destination = source if key == target else await self.head_optional(target)
+        if (destination is None or destination["size"] != size or destination["sha256"] != source["sha256"]):
+            raise MoveFailed("Google Drive placement destination did not match the source size and SHA-256")
+        file_id, revision = parse_version_id(str(destination["version"]))
+        if revision is None or (await self._get_revision(file_id, revision)).get("keepForever") is not True:
+            raise MoveFailed("Google Drive placement destination revision was not retained")
+        return destination
 
     async def hide_version(self, key: str, version: str) -> dict[str, object]:
         """Move ``key`` to Trash if its current version matches ``version``."""
@@ -1042,4 +1073,4 @@ def open_gdrive_pinned_file(
     if actual_size != expected_size:
         raise ValueError("Google Drive returned a different file version or size")
 
-    return RangedGDriveFile(credentials, access_token, file_id, rev_id, is_head, expected_size, client)
+    return RangedGDriveFile(credentials, access_token, file_id, rev_id, rev_id is None, expected_size, client)

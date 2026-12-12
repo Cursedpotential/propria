@@ -1,0 +1,24 @@
+# SMS Drive cutover and live decision seed
+
+Session: 01a23798-43c5-78d2-9253-319c9a9dbb6c · 2026-12-12 (Eastern)
+
+- **DEAD** — Use the existing Studio Apply, SMS Process, and SMS Copy workflows for this lane.
+- **PIVOTED** — Original SMS sources use their exact Drive placement. Operational `.PACK/` and SMS attachment writes still use the existing Surreal Cell bucket under the approved [split storage plan](../../../../../docs/planning/2026-12-11-primary-storage-cutover-plan.md).
+- **RULINGS** — The current owner request requires the production workflow, raw row readback and the post-copy cache flush receipt. [Keep/Always Remove decision](../../../../../docs/decisions/2026-12-02-sms-raw-copy-run-tables.md#matt-sms-thread-decisions-2026-12-12).
+- **UNCOMMITTED** — Independent work remains in the shared checkout. The task code and rollout paths are committed separately.
+- **BLOCKED ON OWNER** — Fresh production Google OAuth consent for an account authorized for the exact source. The approved primary Drive binding and exact source must be verified together before switching the runtime.
+
+## Production evidence
+
+- SurrealKit rollout `20261212192018__add_sms_thread_decision` completed in `analysis/main`. Readback showed the two fields and unique key index. Rollout commit `e043bf21f` repaired the snapshot to the already-applied predecessor and added only the decision table definitions.
+- Coolify Platform API deployment `0bahifkitnc5kby25atuts9k` finished at `01f8875df`. The live owner-authenticated `PUT /v1/sms/thread-decisions` received the existing private reviewed Drive artifact and returned HTTP 200 after committing and reading back 23 Keep and 232 Always Remove. This call touched the decision lookup.
+- The unprocessed `sms-20261110101341.xml` has a pending Studio Package under Matt's SMS Cell. The source's exact native Drive revision and SHA-256 were verified through the connected Drive provider, and its prior Studio path has the matching digest prefix. The current Package has no Drive placement receipt. This is the first source to try once both source and target are accessible.
+- Production has no `/run/secrets/gdrive/oauth.json`. Google returned `invalid_grant` for the existing dedicated grants and `rateLimitExceeded` for the fallback mount client on the source metadata check. The native app’s Unity placement volume and Surreal global bucket still point to B2. The code and devbox compile receipts do not establish a live raw run or a flush.
+
+## Resume
+
+1. Restore the existing managed Drive grant and verify the exact source and owner-approved primary Drive scope. Ensure the approved Unity external volume and the operational Linode Cell bucket configuration match the actual destination before switching the live profile. Preserve historical source IDs and receipts.
+2. Use Studio prepare/apply and verify the live receipt includes the Drive destination revision, SHA-256 and `.PACK/` metadata. Then use normal Process and the `use_kept_threads` copy request.
+3. Verify a positive `rows_added`, no Always Remove rows, and `cache_flushed_at` on the completed run. Open an added thread through the normal Workbench reader.
+
+[Stele TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)

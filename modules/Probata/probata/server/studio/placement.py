@@ -247,12 +247,16 @@ class PlacementService:
             expected = home["prefix"] + relative if relative else None
             member = placed.get((entry["association_id"], expected)) if expected else None
             source = entry["source"]
+            location = {"source_locator": source.get("source_locator"),
+                        "version": source.get("source_version_id"), "size": source.get("size")}
+            if member is not None:
+                location = {"bucket": member["bucket"], "key": member["destination"],
+                            "version": member["destination_version"], "size": member["size"]}
+                if member.get("storage_scheme") == "gdrive":
+                    location |= {"storage_scheme": "gdrive", "sha256": member["destination_sha256"]}
             return {"association_id": entry["association_id"], "package_id": entry["package_id"],
                     "path": relative, "expected_destination": expected, "placed": member is not None,
-                    "location": ({"bucket": home["bucket"], "key": member["destination"],
-                                  "version": member["destination_version"], "size": member["size"]} if member
-                                 else {"source_locator": source.get("source_locator"),
-                                       "version": source.get("source_version_id"), "size": source.get("size")}),
+                    "location": location,
                     "source_retained": (member["key"], member["b2_version"]) not in hidden if member else True,
                     "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
                     "moved_at": first_seen.get((member["destination"], member["destination_version"]))
@@ -555,11 +559,18 @@ class PlacementService:
         One HEAD per file reads the version now at its destination (no bytes are read). Running it again writes
         nothing new. Output: ``{plan_id, plan_digest, state: "recorded", member_count, relocation_receipt_id, ...}``.
         """
+        from casebible_index.gdrive_store import GoogleDriveStore
         from casebible_index.investigation.container_move import MoveFailed
 
         rows = []
         async with self.object_store() as store:
             for member in plan["members"]:
+                if isinstance(store, GoogleDriveStore):
+                    current = await store.verified_placement(member["key"], member["b2_version"],
+                                                             member["size"], member["destination"])
+                    rows.append(member | {"destination_version": current["version"],
+                                          "destination_sha256": current["sha256"], "storage_scheme": "gdrive"})
+                    continue
                 current = await store.head_optional(member["destination"])
                 if current is None or current["size"] != member["size"]:
                     raise MoveFailed(f"{member['path']}: {member['destination']} is not in B2 at {member['size']} bytes")

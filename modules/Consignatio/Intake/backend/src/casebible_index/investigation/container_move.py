@@ -17,6 +17,7 @@ Byline: Claude Code · Opus 5.5 · 2026-11-24 (replaces the staged copy/verify/r
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 from xml.etree import ElementTree
 
@@ -26,6 +27,10 @@ from propria_containerkit.locations import (
     DEFAULT_BUCKET as BUCKET,  # the one bucket declaration (TASK-263)
     primary_storage_home_prefix,
 )
+
+if TYPE_CHECKING:
+    from ..gdrive_store import GoogleDriveStore
+
 HOME_PREFIX = primary_storage_home_prefix()
 SINGLE_COPY_LIMIT = 5_000_000_000  # B2's largest CopyObject
 PART = 128 * 1024 * 1024
@@ -164,18 +169,29 @@ class CaseVaultStore(ObjectStore):
             raise ObjectStoreError(f"Object store DELETE {key} returned HTTP {response.status_code}")
 
 
-async def move_file(store: CaseVaultStore, member: dict) -> dict:
+async def move_file(store: CaseVaultStore | GoogleDriveStore, member: dict) -> dict:
     """Move one planned file: copy server-side, confirm the destination at the same size, hide the old name.
 
     Input: a plan member ``{path, key, b2_version, size, destination}``. Output: ``{destination_version,
     hidden}`` (``hidden`` is None when the file was already home). A destination already there at the same
     size is not copied again (a resumed move). A destination already there at a different size is never written
     over: MoveFailed names both paths and sizes and the run stops. Raises MoveFailed in plain words for a
-    missing source or a size that differs, ObjectStoreError for a B2 error.
+    missing source or a size that differs, ObjectStoreError for a provider error. Drive retains the
+    source and validates the recorded revision and SHA-256 at the destination.
     """
+    from ..gdrive_store import GoogleDriveStore
+
     name, key, version, size = member.get("path") or member["key"], member["key"], member["b2_version"], member["size"]
     target = member["destination"]
     current = await store.head_optional(target)
+    if isinstance(store, GoogleDriveStore):
+        if key != target and current is None:
+            source = await store.head_optional(key)
+            if source is None or source["version"] != version or source["size"] != size:
+                raise MoveFailed(f"{name}: Google Drive could not verify the pinned source")
+            await store.copy_object(key, version, size, target, source["copy_metadata"])
+        verified = await store.verified_placement(key, version, size, target)
+        return {"destination_version": verified["version"], "hidden": None}
     if key != target and current is not None and current["size"] != size:
         raise MoveFailed(f"{name}: a different file with the same name is already in the package folder. "
                          f"Destination {target} holds {current['size']} bytes; the source {key} holds {size} bytes. "
