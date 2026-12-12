@@ -164,3 +164,13 @@ Status (not done yet):
 ## Coverage and device scope (2026-12-05)
 
 Matt directed eight and a half years of messaging across every platform and device, for his history and as much of Katrina’s history as he has. Each SMS backup uses the lines of its own device to group messages. The deployment-wide line setting is superseded. Keep the original source and version and the existing separation of the holders’ Cells. [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)
+
+## Matt SMS thread decisions (2026-12-12)
+
+Matt approved storing the reviewed **Keep** and **Always Remove** thread decisions in a SurrealDB lookup table. The scope is Matt’s `analysis/main/sms_raw`. Match the exact stored `thread_key`, including the whole key for a group.
+
+- Reject a write to `sms_raw` when its exact thread key is on **Always Remove**. This is the scoped exception to the earlier raw copy rule.
+- **Keep** records Matt’s decisions. The existing owner selection step applies to Keep and unlisted threads. The list does not initiate an import.
+- The keeper and removal decisions apply to Matt’s raw SMS only. Katrina’s separate raw table and the normalized message table are outside this ruling.
+
+Status at approval: lookup and enforcement pending. [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)
