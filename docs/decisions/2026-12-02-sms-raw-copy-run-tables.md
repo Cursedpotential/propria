@@ -174,3 +174,7 @@ Matt approved storing the reviewed **Keep** and **Always Remove** thread decisio
 - The keeper and removal decisions apply to Matt’s raw SMS only. Katrina’s separate raw table and the normalized message table are outside this ruling.
 
 Status at approval: lookup and enforcement pending. [TASK-21](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-21)
+
+### Shared contact aliases and Katrina’s retained SMS
+
+Matt confirmed on December 12 that both holders use the same contact alias registry. Add source-backed phone and name matches from either holder’s exports to that registry. Katrina’s messages stay in `katrina_sms_raw`; the Keep and Always Remove lists apply only to Matt’s `sms_raw`.
