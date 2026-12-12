@@ -50,3 +50,5 @@ Existing execution resources: Linode `100.124.0.81`, container `propria-devbox-d
 ## Claude coordination
 
 All source/review/receipt work above is committed and pushed. TASK-309 is done; TASK-310 stays open only on strict native database type generation. Keep TASK-311..318 dependency order and the independent TASK-20/24/25 provider-binding/Drive grant frontier. The [bridge availability report](../reviews/antigravity-recovery-20261212/BRIDGE-AVAILABILITY.md) found no exposed messaging tool, live configured listener or Claude peer. No bridge message was delivered. This handoff is indexed in Engram `conv_LohVE7W44Y0_fIoRJ4UBY` and linked from DOC-320/TASK-310 as the durable coordination fallback.
+
+Engram final readback verified both owner storage corrections byte-for-byte. The final agent reply was submitted verbatim, but the connector's readback substitutes `[REDACTED]` for some object IDs and absolute path segments; agent readback is therefore not byte-for-byte verifiable through that connector. The exact operational IDs and paths remain in the committed receipts and this handoff. This is a readback limitation, not evidence of message delivery to Claude.
