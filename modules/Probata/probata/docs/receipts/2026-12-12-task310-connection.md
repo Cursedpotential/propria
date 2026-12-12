@@ -1,0 +1,33 @@
+# TASK-310 connection and runtime SDK increment
+
+Existing T2 implementation resumed after [T1 production acceptance](2026-12-12-task309-acceptance.md). This receipt records the connection increment; it does not close the schema/seed/typegen or deployment work.
+
+## Source changes
+
+The existing shared helper resolves the API Analysis login, the explicit intermediate Platform Store and the dedicated S5 writer independently. It preserves root/database authentication scope in both SDK and HTTP calls. Cell reads, chat file requests and SMS repair uploads use that same resolved connection. The intermediate caller uses the existing session manager with an optional hosted login key; embedded datastore identity is unchanged. S5 reads `INFO FOR DB` through native `.first()` and retains the authenticated stored decision principal instead of writing a fixed actor.
+
+`pyproject.toml` and the actual production `requirements.txt` select `surrealdb[pydantic]==3.0.0`. Its published dependency requires Pydantic >=2.13.5, so the frozen runtime is moved minimally from 2.13.4/core 2.46.4 to **2.13.5/core 2.46.5**. Both Linode inherited-image Dockerfiles now install the SDK with the existing frozen requirements as constraints. No unrelated runtime packages are requested by that installation.
+
+The local `uv.lock` is explicitly ignored by the module and is not a committed production consumer. Regeneration and `uv lock --check` passed in the existing task directory. Besides the SDK, regeneration reconciled its old Torch 2.15 entry to the already-existing pyproject 2.14.1 constraint and removed retired Weaviate entries; no new package-policy decision was made. The ignored lock is retained locally and in the existing devbox.
+
+## Read-only real-service verification
+
+The existing devbox installed the exact future runtime SDK/Pydantic versions into task-local `sdk-runtime`, without changing its global environment. Those code-only libraries and the exact patched source were staged privately in the existing API/worker containers for read-only credential and data verification. **Their serving processes were not changed by these probes.** No credentials were copied to scratch, no database or stack was created, and no synthetic data was written.
+
+| Existing service/account | HTTP SQL | Native SDK `INFO` | Native SDK Pydantic `.into(..., rows=True)` |
+| --- | --- | --- | --- |
+| API legacy Analysis, root | Pass | Pass | One actual retained review row |
+| API current Analysis, database | Pass | Pass | One actual retained review row |
+| API Platform Store, root | Pass | Pass | One actual retained review row |
+| Worker legacy Analysis, root | Pass | Pass | One actual retained review row |
+| Worker current Analysis, database | Pass | Pass | One actual retained review row |
+| Worker Platform Store, database | Pass | Pass | One actual retained review row |
+| Worker dedicated S5 writer, database | Pass | Pass | One actual retained review row |
+
+The integrated intermediate `PlatformWorkspace` read a real existing revision on both API/root and worker/database profiles through the patched existing pool. The actual S5 `_analysis_store` opened the dedicated writer and checked all required tables successfully (126 live tables at this checkpoint). Both patched Cell readers HEADed and read the **495,086-byte recovered original** through the real existing Cell bucket. All checks were reads; no owner decision or analytical publication was submitted.
+
+Eight changed Python modules compiled on the VPS. Ruff 0.15.17, taken from the existing project lock, passed its F checks on those modules. An initial unused `Path` import was removed; an initial wrong relative lint path was corrected. Source checks supplement these live proofs; the synthetic configuration cases in the preserved Antigravity parity test were not used as live acceptance.
+
+## Remaining acceptance
+
+Commit this finished source increment, release the actual consuming API and worker through Coolify, then verify the installed runtime versions and normal production Workbench/Cell reads. Complete the independently reviewed forward schema rollout, original 18-definition seed and live schema/type generation before closing TASK-310. [T2 analysis and account matrix](../../../../../docs/reviews/antigravity-recovery-20261212/T2-REVIEW.md). [Operational original-byte recovery](../../../../../docs/receipts/2026-12-12-operational-storage-recovery.md).

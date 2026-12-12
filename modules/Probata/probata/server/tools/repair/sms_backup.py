@@ -119,7 +119,7 @@ def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) 
 
 async def _publish(
     b2, bucket: str, original_key: str, original_version: str, original_size: int,
-    upload_url: str, auth: tuple[str, str], identity: bytes,
+    upload_url: str, auth: tuple[str, str], identity: bytes, auth_headers: dict[str, str] | None,
 ) -> tuple[int, int, list[dict]]:
     import httpx
     from lxml import etree
@@ -149,7 +149,7 @@ async def _publish(
                 # A failed recovery prevents HTTP from sending its terminating chunk.
                 await asyncio.wrap_future(producer)
 
-            async with httpx.AsyncClient(auth=auth, timeout=None) as client:
+            async with httpx.AsyncClient(auth=auth, headers=auth_headers, timeout=None) as client:
                 response = await client.put(upload_url, content=chunks(), headers={"Content-Type": "application/xml"})
     finally:
         # Closing the pipe releases a producer blocked on output if the upload was cancelled.
@@ -159,6 +159,7 @@ async def _publish(
 
 async def repair_in_place(
     b2, *, bucket: str, key: str, version: str, size: int, upload_url: str, auth: tuple[str, str],
+    auth_headers: dict[str, str] | None = None,
 ) -> dict:
     """Repair one placed backup where it sits. Inputs: the B2 client, the backup's bucket, key, exact version and
     size, and the Cell bucket URL of that same key with the credentials to write it.
@@ -190,7 +191,7 @@ async def repair_in_place(
 
     kept = await run_in_threadpool(backup)
     status, written, problems = await _publish(b2, bucket, key, version, size, upload_url, auth,
-                                               _identity(bucket, key, version))
+                                               _identity(bucket, key, version), auth_headers)
     if status not in (200, 201):
         raise RepairFailure(f"The Cell bucket rejected the repaired XML upload with HTTP {status}")
     current = await run_in_threadpool(lambda: b2.head_object(Bucket=bucket, Key=key))

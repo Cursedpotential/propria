@@ -26,3 +26,21 @@ Parent follow-up verified that the existing binary is `1.0.0-rc.3 for linux on x
 Keep the separate TASK-21 SMS decision rollout, private seed, and December 8 SMS snapshots outside this staging/apply scope. TASK-311 and TASK-312 remain blocked by T2. Reference provenance, existing native readers, retained review decisions and source occurrence identity remain part of their current contracts.
 
 Official API references checked by the reviewer: [Python 3 migration](https://surrealdb.com/docs/reference/python/migrating-to-3x), [SDK builders](https://surrealdb.com/docs/reference/python/api/core/builders), [HTTP account scope](https://surrealdb.com/docs/reference/protocols/http-protocol#authentication), and [SurrealKit seeding](https://github.com/surrealdb/surrealkit#seeding). These references inform the source review; they do not establish deployed acceptance.
+
+## Connection implementation follow-up, December 12, 2026
+
+The shared loader resolves the API’s legacy or current Analysis binding by default. S5 requests its dedicated mounted writer credentials explicitly. Intermediate records request the configured `PLATFORM_STORE` explicitly. The official Python SDK 3.0.0 builder in the existing devbox target exposes `.first()` for one statement and `.into(model, rows=True)` for typed result rows. The reader uses the latter instead of manually unwrapping query results.
+
+The intermediate reader uses the existing `SessionManager` with a hosted login-scope key. The running Studio and Platform bindings address the same Analysis database with different account scopes, so a pool keyed only by endpoint, namespace, and database could select the wrong login. The optional key preserves the existing embedded file lock and other callers’ cache behavior. The HTTP SQL and Cell file callers attach account headers according to their actual login. The selected database still comes from SQL headers or the bucket URL. SMS repair passes the same account headers through its existing upload call.
+
+### Read-only live authentication receipt
+
+The existing Linode `propria-platform-api` container used its mounted credentials against `analysis/main` for `POST /sql` with `RETURN 1`. Both legacy and current Analysis profiles were present in the running container. Only HTTP status and Surreal statement status were captured.
+
+| Configured credential profile | Basic auth evaluated at root | Basic auth evaluated at `analysis/main` |
+| --- | --- | --- |
+| `ANALYSIS_SURREAL_*` | HTTP 401 | HTTP 200, `OK` |
+| `SURREAL_ANALYSIS_*` | HTTP 200, `OK` | HTTP 401 |
+| `PROPRIA_PLATFORM_SURREAL_*` for `PLATFORM_STORE` | HTTP 200, `OK` | HTTP 401 |
+
+The matrix verifies account scope against the running service. The integrated loader, dedicated S5 SDK binding, and an exact Cell file read remain separate gates in the parent run. The probe did not modify database records, bucket files, or credential settings.

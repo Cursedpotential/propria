@@ -9,7 +9,6 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -186,7 +185,8 @@ def _decision_action(row: dict, target, field: str, value: Any, anchor: dict, *,
                    "generation_key": anchor["generation_key"], "conversation": anchor["conversation"],
                    "cp_start": anchor["cp_start"], "cp_end": anchor["cp_end"]},
         "decision_scope": row["workflow_id"], "correction_group": row["decision_id"],
-        "surface": "P3", "request_key": row["request_key"], "decided_by": "matt", "decided_at": decided,
+        "surface": "P3", "request_key": row["request_key"],
+        "decided_by": row.get("decided_principal") or row["decided_by"], "decided_at": decided,
     }}
 
 
@@ -281,30 +281,15 @@ def _packet(conversation: str, entries: list[dict], consumed: dict, plan_ref: di
 
 @contextmanager
 def _analysis_store(env: Mapping[str, str]):
-    from surrealdb import Surreal
+    from server.analysis.surreal_client import AnalysisDBConfigError, load_analysis_db_config, open_analysis_sdk
 
-    url = env.get("PACKAGE_ANALYSIS_SURREAL_URL", "").strip()
-    auth = env.get("PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL", "database").strip() or "database"
-    if not url or auth not in {"database", "namespace", "root"}:
-        raise invalid("S5 requires the dedicated Analysis URL and a supported authentication scope")
-    values = {}
-    for key, suffix in (("username", "USER_FILE"), ("password", "PASSWORD_FILE")):
-        name = "PACKAGE_ANALYSIS_SURREAL_" + suffix
-        try:
-            value = Path(env[name]).read_text(encoding="utf-8").rstrip("\r\n")
-        except (KeyError, OSError, UnicodeError):
-            raise invalid(f"S5 requires a readable {name}") from None
-        if not value:
-            raise invalid(f"S5 credential {name} is empty")
-        values[key] = value
-    if auth in {"database", "namespace"}:
-        values["namespace"] = NAMESPACE
-    if auth == "database":
-        values["database"] = DATABASE
-    with Surreal(url) as db:
-        db.signin(values)
-        db.use(NAMESPACE, DATABASE)
-        info = db.query("INFO FOR DB;").execute()
+    try:
+        config = load_analysis_db_config(env, convention="PACKAGE_ANALYSIS_SURREAL",
+                                         default_namespace=NAMESPACE, default_database=DATABASE)
+    except AnalysisDBConfigError as exc:
+        raise invalid(f"S5 requires a valid analysis/main SurrealDB configuration: {exc}") from None
+    with open_analysis_sdk(config) as db:
+        info = db.query("INFO FOR DB;").first()
         required = {"claim", "event", "review_decision", "item_revision", "conversation_analysis_packet",
                     "said_by", "describes", "processing_run", "knowledge_snapshot"}
         if not isinstance(info, dict) or not required <= (info.get("tables") or {}).keys():

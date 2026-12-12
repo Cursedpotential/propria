@@ -1,13 +1,16 @@
-"""Native Surreal file access to the B2-backed bucket of a committed Cell."""
+"""Native Surreal file access to the bucket of a committed Cell."""
 
 from __future__ import annotations
 
 import json
-import os
 import re
-from urllib.parse import urlsplit, urlunsplit
 
-import httpx
+from server.analysis.surreal_client import (
+    AnalysisDBConfigError,
+    AnalysisDBQueryError,
+    load_analysis_db_config,
+    query_sql_sync,
+)
 
 
 class CellBucketError(RuntimeError):
@@ -21,29 +24,20 @@ class CellBucket:
         self.cell_id = cell_id
         self.prefix = prefix.rstrip("/") + "/"
         try:
-            parts = urlsplit(os.environ["SURREAL_ANALYSIS_URL"])
-            namespace = os.environ["SURREAL_ANALYSIS_NS"]
-            database = os.environ["SURREAL_ANALYSIS_DB"]
-        except KeyError as exc:
-            raise CellBucketError(f"Missing Platform API analysis database setting {exc.args[0]}") from exc
-        scheme = {"ws": "http", "wss": "https"}.get(parts.scheme, parts.scheme)
-        self.url = urlunsplit((scheme, parts.netloc, "/sql", "", ""))
-        self.headers = {"Accept": "application/json", "Surreal-NS": namespace, "Surreal-DB": database}
+            self._config = load_analysis_db_config()
+        except AnalysisDBConfigError as exc:
+            raise CellBucketError(f"Missing Platform API analysis database setting: {exc}") from exc
+
+    def bucket_url(self, relative_key: str) -> str:
+        return self._config.bucket_url(self.cell_id, relative_key)
 
     def query(self, statement: str):
-        user = os.environ.get("SURREAL_ANALYSIS_USER")
-        password = os.environ.get("SURREAL_ANALYSIS_PASSWORD")
-        if not user or not password:
-            raise CellBucketError("The Platform API's Surreal root credentials are unavailable")
         try:
-            response = httpx.post(self.url, content=statement, headers=self.headers, auth=(user, password), timeout=60)
-            response.raise_for_status()
-            result, = response.json()
-        except (httpx.HTTPError, ValueError) as exc:
-            raise CellBucketError("Surreal Cell bucket request failed") from exc
-        if result.get("status") != "OK":
-            raise CellBucketError(str(result.get("result")))
-        return result.get("result")
+            results = query_sql_sync(statement, config=self._config, timeout=60.0)
+            (result,) = results
+        except (AnalysisDBQueryError, ValueError) as exc:
+            raise CellBucketError(f"Surreal Cell bucket request failed: {exc}") from exc
+        return result
 
     def define(self):
         backend = json.dumps("global://" + self.prefix.rstrip("/"))

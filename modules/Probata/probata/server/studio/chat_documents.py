@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import BinaryIO
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -151,18 +151,19 @@ def chat_export_folder(cell_id: str, prefix: str, key: str) -> tuple[CellBucket,
 
 
 def _bucket_client() -> httpx.AsyncClient:
+    from server.analysis.surreal_client import load_analysis_db_config
+
+    config = load_analysis_db_config()
     return httpx.AsyncClient(
-        auth=(os.environ["SURREAL_ANALYSIS_USER"], os.environ["SURREAL_ANALYSIS_PASSWORD"]),
+        auth=config.basic_auth,
+        headers=config.auth_headers,
         trust_env=False,
         timeout=60,
     )
 
 
 def _bucket_url(native: CellBucket, path: PurePosixPath) -> str:
-    endpoint = urlsplit(native.url)
-    ns, db = (quote(native.headers[name], safe="") for name in ("Surreal-NS", "Surreal-DB"))
-    key = quote(str(path), safe="/")
-    return urlunsplit((endpoint.scheme, endpoint.netloc, f"/ns/{ns}/db/{db}/bucket/{native.cell_id}/{key}", "", ""))
+    return native.bucket_url(str(path))
 
 
 async def _publish_documents(native: CellBucket, root: PurePosixPath,

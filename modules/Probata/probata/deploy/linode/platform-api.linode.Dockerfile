@@ -7,6 +7,8 @@ COPY modules/Probata/probata/modules/workbench/web/ ./
 RUN npm run build
 
 FROM platform-api:sbv-groups-6fa179d27
+COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
+RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=webbuild /web/dist/ /app/static/
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/

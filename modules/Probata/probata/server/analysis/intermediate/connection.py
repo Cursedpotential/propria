@@ -38,27 +38,23 @@ class PlatformWorkspace:
             pooled=True,
             open_client=self._open_client,
             record_factory=RecordID,
+            login_scope=(config.auth_level, config.username),
         )
 
     @classmethod
     def from_environment(cls) -> PlatformWorkspace:
-        """Resolve explicit platform credentials at point of use, without a legacy fallback.
+        """Resolve the configured Platform Store and borrow its existing hosted transport."""
+        from server.analysis.surreal_client import load_analysis_db_config
 
-        Inputs: PLATFORM_STORE and existing platform credentials. Output: lazy
-        pooled binding. Effects: reads the existing server credential file only.
-        Pick for platform records; Studio and Intake credentials keep their scopes.
-        """
-        from casebible_index.platform_connection import platform_connection
-
-        connection = platform_connection()
+        cfg = load_analysis_db_config(convention="PLATFORM_STORE")
         return cls(
             PlatformConfig(
-                url=connection.endpoint,
-                username=connection.username,
-                password=connection.password,
-                namespace=connection.namespace,
-                database=connection.database,
-                auth_level=connection.auth_level,
+                url=cfg.rpc_url,
+                username=cfg.username,
+                password=cfg.password,
+                namespace=cfg.namespace,
+                database=cfg.database,
+                auth_level=cfg.auth_level,
             )
         )
 

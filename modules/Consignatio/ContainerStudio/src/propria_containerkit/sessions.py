@@ -250,10 +250,11 @@ class SessionManager:
 
     Managers are cached per ``(url, namespace, database)`` so a second
     ``SurrealWorkspace`` pointed at the same embedded path reuses the existing
-    session instead of hitting the exclusive file lock.
+    session instead of hitting the exclusive file lock. A hosted caller with
+    distinct credentials can add its authentication level and account name.
     """
 
-    _registry: ClassVar[dict[tuple[str, str, str], SessionManager]] = {}
+    _registry: ClassVar[dict[tuple[str, ...], SessionManager]] = {}
     _registry_lock = threading.Lock()
 
     def __init__(
@@ -287,8 +288,11 @@ class SessionManager:
         open_client: Callable[[], Any],
         record_factory: Any,
         pool_size: int = 8,
+        login_scope: tuple[str, str] | None = None,
     ) -> SessionManager:
-        key = (url, namespace, database)
+        key: tuple[str, ...] = (url, namespace, database)
+        if pooled and login_scope is not None:
+            key += login_scope
         with cls._registry_lock:
             existing = cls._registry.get(key)
             if existing is not None:

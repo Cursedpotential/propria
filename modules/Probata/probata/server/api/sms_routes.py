@@ -26,7 +26,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -34,6 +34,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from server.analysis.surreal_client import (
+    AnalysisDBConfig,
+    AnalysisDBConfigError,
+    AnalysisDBQueryError,
+    load_analysis_db_config,
+    query_sql_async,
+)
 from server.api.sms_drive_attachments import drive_attachment_response
 from server.temporal_bridge import BridgeError, execute
 
@@ -91,34 +98,20 @@ def _run_id(run_id: str) -> str:
     return run_id
 
 
+def _analysis_config() -> AnalysisDBConfig:
+    try:
+        return load_analysis_db_config()
+    except AnalysisDBConfigError as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
 async def _sql(query: str) -> list[Any]:
     """Run SurrealQL against the configured analysis database over HTTP."""
-    url = _analysis_url()
+    cfg = _analysis_config()
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{url}/sql", content=query,
-                auth=(_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD")),
-                headers={"Accept": "application/json", "Surreal-NS": _setting("SURREAL_ANALYSIS_NS"),
-                         "Surreal-DB": _setting("SURREAL_ANALYSIS_DB")})
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, f"SurrealDB analysis database unreachable: {exc}") from None
-    try:
-        statements = response.json()
-    except ValueError:
-        raise HTTPException(502, f"SurrealDB {response.status_code}: {response.text[:200]}") from None
-    out = []
-    for statement in statements:
-        if statement.get("status") != "OK":
-            raise HTTPException(502, f"SurrealDB: {str(statement.get('result'))[:300]}")
-        out.append(statement.get("result"))
-    return out
-
-
-def _analysis_url() -> str:
-    url = urlparse(_setting("SURREAL_ANALYSIS_URL"))
-    scheme = {"ws": "http", "wss": "https"}.get(url.scheme, url.scheme)
-    return f"{scheme}://{url.netloc}"
+        return await query_sql_async(query, config=cfg, timeout=60.0)
+    except AnalysisDBQueryError as exc:
+        raise HTTPException(502, str(exc)) from None
 
 
 def _message_table(table: str) -> bool:
@@ -419,12 +412,6 @@ async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, st
             raise HTTPException(409, "The SMS source has no current pinned Package placement")
 
 
-def _bucket_url(cell_id: str, key: str) -> str:
-    namespace = quote(_setting("SURREAL_ANALYSIS_NS"), safe="")
-    database = quote(_setting("SURREAL_ANALYSIS_DB"), safe="")
-    return f"{_analysis_url()}/ns/{namespace}/db/{database}/bucket/{quote(cell_id, safe='')}/{quote(key, safe='/')}"
-
-
 async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
     """Resolve the exact Studio placement and the Cell that holds the SMS artifacts."""
     from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
@@ -472,13 +459,14 @@ def _pack_key(inside: str, name: str) -> str:
 
 async def _pack_json(cell_id: str, key: str, document: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Read one of a package's .PACK JSON files (None when it is not there), or write it when a document is given."""
-    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+    cfg = _analysis_config()
+    url = cfg.bucket_url(cell_id, key)
     try:
-        async with httpx.AsyncClient(auth=auth, timeout=60) as client:
+        async with httpx.AsyncClient(auth=cfg.basic_auth, headers=cfg.auth_headers, timeout=60) as client:
             if document is None:
-                response = await client.get(_bucket_url(cell_id, key))
+                response = await client.get(url)
             else:
-                response = await client.put(_bucket_url(cell_id, key), content=json.dumps(document, indent=1).encode(),
+                response = await client.put(url, content=json.dumps(document, indent=1).encode(),
                                             headers={"Content-Type": "application/json"})
     except httpx.HTTPError as exc:
         raise HTTPException(502, f"SurrealDB could not reach {key}") from exc
@@ -610,11 +598,12 @@ def register_sms_routes(app: FastAPI) -> None:
         lint = await _stored_lint(app, source_id)
         if lint["ok"]:
             raise HTTPException(409, "This backup passed its lint; there is nothing to repair")
-        auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
+        cfg = _analysis_config()
         try:
             with closing(_b2()) as b2:
                 result = await repair_in_place(b2, bucket=bucket, key=key, version=version, size=size,
-                                               upload_url=_bucket_url(cell_id, inside), auth=auth)
+                                               upload_url=cfg.bucket_url(cell_id, inside), auth=cfg.basic_auth,
+                                               auth_headers=cfg.auth_headers)
         except RepairCollision as exc:
             raise HTTPException(409, str(exc)) from exc
         except (RepairFailure, BotoCoreError, ClientError, httpx.HTTPError) as exc:
@@ -832,9 +821,9 @@ async def _stream_attachment(
     recovered = await drive_attachment_response(cell, key, mime, headers, range_header)
     if recovered is not None:
         return recovered
-    url = _bucket_url(cell, key)
-    auth = (_setting("SURREAL_ANALYSIS_USER"), _setting("SURREAL_ANALYSIS_PASSWORD"))
-    client = httpx.AsyncClient(auth=auth, timeout=None)
+    cfg = _analysis_config()
+    url = cfg.bucket_url(cell, key)
+    client = httpx.AsyncClient(auth=cfg.basic_auth, headers=cfg.auth_headers, timeout=None)
     try:
         response = await client.send(client.build_request("GET", url), stream=True)
     except httpx.HTTPError as exc:
