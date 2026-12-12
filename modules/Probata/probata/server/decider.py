@@ -30,6 +30,7 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/runs/[^/]+/(continue|abort|review-actions)$",
     r"^/v1/knowledge-reconcile/reviews/[^/]+/decision$",
     r"^/v1/matters/[^/]+/evidence-items/[^/]+/reviews$",
+    r"^/v1/sms/thread-decisions$",
 ))
 
 CELL_IDENTITY_PATHS = (

@@ -73,14 +73,8 @@ func smsRawService() (*smsraw.Service, error) {
 	}
 	scheme := objectstores.PrimaryScheme()
 	credPath, ok := stores[scheme]
-	if !ok && scheme != "b2" {
-		credPath, ok = stores["b2"]
-		if ok {
-			scheme = "b2"
-		}
-	}
 	if !ok {
-		return nil, fmt.Errorf("sms raw needs a %s object store in OBJECT_STORES_JSON", objectstores.PrimaryScheme())
+		return nil, fmt.Errorf("sms raw needs a %s object store in OBJECT_STORES_JSON", scheme)
 	}
 	var client smsraw.S3
 	if strings.EqualFold(scheme, "gdrive") || acquisition.IsGDriveCredentialFile(credPath) {
@@ -104,7 +98,11 @@ func smsRawService() (*smsraw.Service, error) {
 		}
 		client = s3c
 	}
-	return smsraw.New(smsraw.Config{Bucket: os.Getenv("SMSRAW_BUCKET"), CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
+	bucket := os.Getenv("SMSRAW_BUCKET")
+	if scheme != "b2" {
+		bucket = objectstores.PrimaryBucket()
+	}
+	return smsraw.New(smsraw.Config{Scheme: scheme, Bucket: bucket, CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
 		Surreal: rawcopy.Target{URL: url, Namespace: ns, Database: db, User: user, Pass: pass}}, client)
 }
 

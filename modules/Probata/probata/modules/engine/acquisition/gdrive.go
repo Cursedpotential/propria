@@ -678,7 +678,7 @@ func (c *GDriveClient) openObjectWithRange(ctx context.Context, key, versionID, 
 		if revID != "" && headRevID == "" {
 			return nil, -1, errors.New("acquisition: google drive did not confirm headRevisionId")
 		}
-		return c.downloadMedia(ctx, fileID, "", expectedSize, byteRange)
+		return c.downloadMedia(ctx, fileID, revID, expectedSize, byteRange)
 	}
 
 	meta, err := c.statPath(ctx, key)

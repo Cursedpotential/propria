@@ -57,7 +57,8 @@ type S3 interface {
 
 // Config is everything the service needs; the only secret is the Surreal login.
 type Config struct {
-	Bucket    string // B2 bucket (SOURCE_BUCKET); the source backups are read from it
+	Scheme    string // provider scheme of the configured source store
+	Bucket    string // source bucket or Drive root alias
 	Surreal   rawcopy.Target
 	CacheRoot string // folder of the SMS caches, one SQLite file per backup (SMSRAW_CACHE_ROOT)
 }
@@ -74,6 +75,9 @@ type Service struct {
 func New(cfg Config, store S3) (*Service, error) {
 	if store == nil || cfg.Bucket == "" || cfg.Surreal.URL == "" || cfg.Surreal.Namespace == "" || cfg.Surreal.Database == "" {
 		return nil, errors.New("smsraw: bucket, surreal target (url, namespace, database) and object store are required")
+	}
+	if cfg.Scheme == "" {
+		cfg.Scheme = "b2"
 	}
 	// The shared SURREAL_ANALYSIS_URL is the websocket form (ws://host:port/rpc); the copy talks HTTP to the same
 	// host and port, whose SQL endpoint is at the root (/sql), so only the scheme and host are kept.
@@ -129,9 +133,13 @@ func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error
 
 func lit(v any) string { b, _ := json.Marshal(v); return string(b) }
 
+func (s *Service) sourceAddress(key string) string {
+	return s.cfg.Scheme + ":" + s.cfg.Bucket + "/" + key
+}
+
 func (s *Service) open(ctx context.Context, key, version string, size int64) (io.ReadCloser, error) {
 	if version == "" || version == "null" || size <= 0 {
-		return nil, errors.New("SMS copy requires a pinned B2 source version and size")
+		return nil, errors.New("SMS copy requires a pinned source version and size")
 	}
 	o, err := s.s3.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), VersionId: aws.String(version),
@@ -141,7 +149,7 @@ func (s *Service) open(ctx context.Context, key, version string, size int64) (io
 	}
 	if aws.ToString(o.VersionId) != version || aws.ToInt64(o.ContentLength) != size {
 		o.Body.Close()
-		return nil, fmt.Errorf("open %s: B2 response did not match the pinned version and size", key)
+		return nil, fmt.Errorf("open %s: source response did not match the pinned version and size", key)
 	}
 	return &sizedSource{ReadCloser: o.Body, size: size}, nil
 }
@@ -190,7 +198,7 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
 	}
 	if r.VersionID == "" || r.VersionID == "null" || r.SourceSize <= 0 {
-		return nil, errors.New("SMS copy requires a pinned B2 source version and size")
+		return nil, errors.New("SMS copy requires a pinned source version and size")
 	}
 	buf := make([]byte, 6)
 	_, _ = rand.Read(buf)
@@ -206,7 +214,7 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	if r.BackupHolder != "" {
 		extra["backup_holder"] = r.BackupHolder
 	}
-	opts := rawcopy.Options{RawTable: rawTable, RunID: run, Filename: path.Base(key), B2Address: "b2:" + s.cfg.Bucket + "/" + key,
+	opts := rawcopy.Options{RawTable: rawTable, RunID: run, Filename: path.Base(key), B2Address: s.sourceAddress(key),
 		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
 		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
 		Extra: extra}
@@ -263,7 +271,7 @@ func (s *Service) acquireCache(ctx context.Context, key, version string, size in
 	if s.cfg.CacheRoot == "" {
 		return "", nil, errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
 	}
-	want := "b2:" + s.cfg.Bucket + "/" + key + "@" + version
+	want := s.sourceAddress(key) + "@" + version
 	cacheID := sha256.Sum256([]byte(lit(want) + lit(lines)))
 	cache := filepath.Join(s.cfg.CacheRoot, path.Base(key)+"-"+hex.EncodeToString(cacheID[:])+".sqlite")
 	value, _ := s.cacheLocks.LoadOrStore(cache, semaphore.NewWeighted(1))
@@ -301,7 +309,7 @@ func (s *Service) openRange(ctx context.Context, key, version string) rawcopy.Ra
 		}
 		if aws.ToString(o.VersionId) != version || aws.ToInt64(o.ContentLength) != n {
 			o.Body.Close()
-			return nil, fmt.Errorf("open %s bytes %d+%d: B2 response did not match the pinned version and length", key, offset, n)
+			return nil, fmt.Errorf("open %s bytes %d+%d: source response did not match the pinned version and length", key, offset, n)
 		}
 		return o.Body, nil
 	}
