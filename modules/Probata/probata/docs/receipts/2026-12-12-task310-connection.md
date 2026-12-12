@@ -41,3 +41,9 @@ Worker deployment `cvt2tdypr36b2z16qgpvxvl9` stopped before replacement at 21:32
 Worker replacement `zrns6otce3b2uib9dbfghrzx` finished at **21:36:36Z**, commit `e9098cce4`. The actual serving-image code and installed packages passed the same four account profiles, native typed real-row reads, intermediate read, recovered Cell original and dedicated S5 schema check, with zero writes. The worker joined the existing `default` / `proffer-desktop-v1` queue; normal schema setup completed at 21:36:39Z. A first operator probe started in `/` and could not import `server`; the corrected `/app` invocation uses the shipped code without a source/library override.
 
 At 21:39:36Z the actual browser repeated all 20 Workbench/reader steps successfully against the new API runtime: 487 requests, zero HTTP failures, JavaScript exceptions or writes. Evidence: existing devbox `task310-live-runtime/`. The later Python precision-contract patch is committed with the schema and still requires the final consuming-image deployment before that part is reported live.
+
+## Final consuming releases
+
+The final eight-value Python precision patch was subsequently deployed at `fc1f3488d` in API `d6qx568jydtxjxjck62c4uzy` (22:06:15Z) and worker `v5op1q9dbrjpgydb0pab5ucv` (22:11:29Z). Both actual serving images read back the expected SDK/Pydantic versions, precision literals, real dedicated S5 schema and 18 definitions. The combined browser passed 22 checks at 22:13:34Z with 583 requests and zero HTTP/JavaScript failures or writes.
+
+The final frontend API contract refresh is pushed as `b2f6799cb` and deployed in API `m1bgboltxkk5ozo6tq9pt8dk` at 22:31:06Z. Its actual serving-image versions and precision readback pass. At 22:32:33Z, all 23 actual browser steps and three real JSON response validations passed. [Exact final acceptance](2026-12-12-task310-openapi.md). Native DB type generation remains the separate open T2 gate; connection/runtime delivery is complete.
