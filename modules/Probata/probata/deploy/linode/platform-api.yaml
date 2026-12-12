@@ -3,7 +3,7 @@ services:
   platform-api:
     image: platform-api:linode-coolify
     build:
-      context: ../../../..
+      context: .
       dockerfile: modules/Probata/probata/deploy/linode/platform-api.linode.Dockerfile
     container_name: propria-platform-api
     init: true

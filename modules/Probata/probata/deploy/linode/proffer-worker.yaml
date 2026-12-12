@@ -3,7 +3,7 @@ services:
   proffer-worker:
     image: platform-proffer-worker:linode-coolify
     build:
-      context: ../../../..
+      context: .
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
     container_name: propria-proffer-worker
     env_file:
