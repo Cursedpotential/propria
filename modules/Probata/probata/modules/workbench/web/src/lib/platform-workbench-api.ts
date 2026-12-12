@@ -197,14 +197,18 @@ export const sourceReads = {
 };
 
 export const cellOperations = {
-  previewPlacement: (cellId: string, body: {
-    expected_membership_revision: string;
-    packages: Omit<CellPackageRequest, "expected_membership_revision" | "placement_digest">[];
-  }) => apiFetch<{ packages: PackageDestination[] }>(cellPath(platformWorkbenchApi.cellPackagePreview.path, cellId), {
-    method: platformWorkbenchApi.cellPackagePreview.method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }),
+  previewPlacement: (
+    cellId: string,
+    body: {
+      expected_membership_revision: string;
+      packages: Omit<CellPackageRequest, "expected_membership_revision" | "placement_digest">[];
+    }
+  ) =>
+    apiFetch<{ packages: PackageDestination[] }>(cellPath(platformWorkbenchApi.cellPackagePreview.path, cellId), {
+      method: platformWorkbenchApi.cellPackagePreview.method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   list: (query: CursorQuery, signal: AbortSignal) =>
     apiFetch<CursorPage<CellDetails>>(withCursor(platformWorkbenchApi.cells.path, query), { signal }),
   read: (cellId: string, signal: AbortSignal) =>

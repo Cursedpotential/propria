@@ -2,15 +2,15 @@
 // Package blocks from any selected file or folder, with a package type (Matt 2026-11-21 01:23-01:24): task searchpkg.
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { cellOperations, platformActivityHref, type CellCreated, type PackageDestination } from "@/lib/platform-workbench-api";
+import {
+  cellOperations,
+  platformActivityHref,
+  type CellCreated,
+  type PackageDestination,
+} from "@/lib/platform-workbench-api";
 import { AppLink } from "@/lib/router-compat";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
-import {
-  membershipApi,
-  proposalApi,
-  type SelectedItem,
-  type SelectionExpansion,
-} from "@/lib/studio-membership-client";
+import { membershipApi, proposalApi, type SelectedItem, type SelectionExpansion } from "@/lib/studio-membership-client";
 import { formatSize } from "@/lib/search-model";
 import { nameProblem, proposalErrorText, readErrorText } from "@/lib/studio-proposals";
 import { PackageTypeField } from "@/app/proposals/proposal-blocks";
@@ -172,7 +172,10 @@ export function CreateBlocks({
           })
         ),
       ]);
-      const selections = [...manual, ...detected].map((selection) => ({ ...selection, requestKey: crypto.randomUUID() }));
+      const selections = [...manual, ...detected].map((selection) => ({
+        ...selection,
+        requestKey: crypto.randomUUID(),
+      }));
       const destinations = await cellOperations.previewPlacement(target, {
         expected_membership_revision: head.index_revision,
         packages: selections.map(({ name, package_format, requestKey, members }) => ({
@@ -315,7 +318,10 @@ export function CreateBlocks({
                   <>
                     <PlacementPaths plan={selection.destination} />
                     <details>
-                      <summary>{selection.members.length} saved source {selection.members.length === 1 ? "version" : "versions"}</summary>
+                      <summary>
+                        {selection.members.length} saved source{" "}
+                        {selection.members.length === 1 ? "version" : "versions"}
+                      </summary>
                       <ul className="src-draft__list">
                         {selection.members.map((member) => (
                           <li key={member.occurrence_id}>

@@ -72,7 +72,9 @@ export default function SmsPage() {
   return (
     <>
       <div className="px-4 pt-4">
-        <a href="/sbv/" className="text-sm underline">Open SBV Messages</a>
+        <a href="/sbv/" className="text-sm underline">
+          Open SBV Messages
+        </a>
       </div>
       <SmsWorkspace
         data={{
