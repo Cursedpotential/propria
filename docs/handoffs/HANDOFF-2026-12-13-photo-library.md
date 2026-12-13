@@ -16,6 +16,8 @@ The owner states that images will occupy the most space and must be stored on Go
 
 The owner subsequently completed the requirement verbatim: "and able to work with our app some how". The missing requirement is now resolved: the photo manager must integrate with Propria. No particular product, deployment or data move was selected by that clarification.
 
+The owner also clarified that existing and future collections include exports with sidecars, including Google Takeout. The [photo library review](../reviews/2026-12-13-photo-library-candidates.md#existing-and-future-exports-with-sidecars) applies Container Studio's existing Takeout and Package boundaries to that input.
+
 ## Objective and evidenced state
 
 Compare existing photo software before proposing custom implementation. [Preliminary review and primary sources](../reviews/2026-12-13-photo-library-candidates.md) distinguish complete-application, API and code-donor candidates. Public documentation is reviewed; live compatibility is unverified. Existing TASK-25 remains the library/migration task. Prior TASK-310 and downstream sequence are not changed.
@@ -30,4 +32,4 @@ The missing words are resolved. Application selection and integration architectu
 
 ## Resumption
 
-Compare the candidates' actual API/extension points and Drive source identity against an exact release. The report now describes a proposed Propria search → preview → source-linked Package/work-product journey, official Immich SDK/OpenAPI evidence and PhotoPrism's explicit third-party Go client caveat. Keep catalog/search/previews distinct from full originals and from Propria analytical ownership. No product was tested on case images and no files were moved.
+Compare the candidates' API and sidecar support against an exact release. The proposed acceptance journey uses real exported images and their sidecars, keeps the export boundaries intact, checks metadata fidelity and opens both original source members from Propria. Repeat with a later export to check earlier links. The [review](../reviews/2026-12-13-photo-library-candidates.md) records the differences between Immich's XMP support, the community Takeout upload tool and PhotoPrism's JSON indexing.
