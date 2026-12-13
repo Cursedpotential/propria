@@ -1,0 +1,18 @@
+# Docker and reverse proxy
+
+Production baseline as of December 13, 2026 is Seafile Pro 13.0.32, the newest non-beta Pro patch shown in the vendor changelog when checked. Pro 14.0.12 was marked beta. Use the 14.0 manual only with the 14.0 image and component templates. Recheck before deployment, verify the exact image tag and architecture by registry inspection, record its digest, and pin all component images and Compose inputs. Save the upstream template hashes and your redacted environment diff. The official minor-version tag can move. Confirm registry visibility of the intended Pro patch before choosing a digest. Confirm the running version in System Admin.
+
+## Topology
+
+Model the single-user deployment as one Compose project on private Linode data/compute, behind Propria’s existing reverse proxy. Resolve the actual hostnames, bind addresses, Docker networks, and private or owner-approved edge routes before filling the environment. Keep the database, cache, SeaSearch, metadata and thumbnail upstreams private. Route public access, if selected later, over the existing Hetzner edge and private transport. Keep Seafile’s OAuth/browser login decision distinct from DAV, SeaDrive and MCP authentication. Avoid a generic ForwardAuth challenge in front of Seafile callbacks or client API routes that require native authentication. Test each route from its actual caller.
+
+1. Obtain the release-matched Pro env template and Compose files from the Pro Docker guide. Review system requirements for Pro and add headroom for indexing, Office and thumbnails. Record volume location, free space and ownership. Persist database, application state, index, and feature-specific data. Use Docker Compose v2.
+2. Configure the release's server hostname, HTTPS protocol, database name/user/passwords and application JWT. Set the initial admin on first initialization and confirm actual login. Store generated secrets in the existing environment's secret store. Bind and route the documented backends for optional services. Choose native storage before the first substantive library import.
+3. Include either the upstream Caddy routing setup or an existing-proxy overlay using the official routing map. Expose only the intended listener over the private network. Preserve Host and forwarded scheme and support streaming request bodies, bounded long transfers and upgrades where the component requires them. Seafile application paths include the UI and API, file traffic under /seafhttp, and DAV under /seafdav when enabled. Follow the selected release’s route and prefix treatment for thumbnails, notification, SeaDoc and Office. A direct 404 at a subservice root does not establish failure.
+4. Verify interpolated settings with `docker compose config --quiet`, then inspect the service and image lists via `docker compose config --services` and `docker compose config --images`. Do not paste rendered secrets into chat. On the authorized host, use `docker compose pull`, `docker compose up -d`, `docker compose ps` and per-service logs. Use matching persistent volumes when changing Compose inputs. Never substitute a new empty volume for an existing data path during an upgrade.
+5. Prove login, upload, range download, large file transfer, client access, browser/Office callbacks, persistence on restart, and independent feature acceptance. Retain the resolved image map, route map, test results and rollback point.
+
+- [Pro 13.0 Docker guide](https://manual.seafile.com/13.0/setup/setup_pro_by_docker/)
+- [Pro 14.0 Docker guide](https://manual.seafile.com/14.0/setup/setup_pro_by_docker/)
+- [Existing reverse proxy](https://manual.seafile.com/13.0/setup/use_other_reverse_proxy/)
+- [Pro changelog](https://plus.seafile.com/wiki/publish/seafile-wiki/v5D5/)
