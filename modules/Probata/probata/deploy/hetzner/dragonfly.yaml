@@ -1,0 +1,40 @@
+name: propria-dragonfly
+services:
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.30.3
+    container_name: propria-dragonfly
+    restart: unless-stopped
+    env_file:
+      - path: /data/probata/secrets/hetzner/dragonfly.env
+        format: raw
+    ulimits:
+      memlock: -1
+    command:
+      - --maxmemory=512mb
+      - --dir=/data
+      - --dbfilename=dump
+      - --proactor_threads=2
+    volumes:
+      - type: bind
+        source: /mnt/HC_Volume_107813685/dragonfly
+        target: /data
+        read_only: false
+    ports:
+      - "127.0.0.1:6379:6379"
+      - "100.77.129.19:6379:6379"
+    networks:
+      probata:
+        aliases:
+          - dragonfly
+          - redis
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$DFLY_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+networks:
+  probata:
+    external: true
+    name: probata

@@ -1,0 +1,32 @@
+name: propria-auth-pg
+services:
+  auth-pg:
+    image: postgres:18-alpine
+    container_name: propria-auth-pg
+    restart: unless-stopped
+    env_file:
+      - path: /data/probata/secrets/hetzner/auth-pg.env
+        format: raw
+    volumes:
+      - type: bind
+        source: /mnt/HC_Volume_107813685/auth-pg
+        target: /var/lib/postgresql/data
+        read_only: false
+    ports:
+      - "127.0.0.1:5435:5432"
+    networks:
+      probata:
+        aliases:
+          - auth-pg
+    mem_limit: 768m
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+networks:
+  probata:
+    external: true
+    name: probata
