@@ -39,7 +39,7 @@ from server.analysis.surreal_client import (
     AnalysisDBConfigError,
     AnalysisDBQueryError,
     load_analysis_db_config,
-    query_sql_async,
+    query_sdk_async,
 )
 from server.api.sms_drive_attachments import drive_attachment_response
 from server.temporal_bridge import BridgeError, execute
@@ -105,13 +105,16 @@ def _analysis_config() -> AnalysisDBConfig:
         raise HTTPException(503, str(exc)) from None
 
 
-async def _sql(query: str) -> list[Any]:
-    """Run SurrealQL against the configured analysis database over HTTP."""
+async def _sql(*statements: str) -> list[Any]:
+    """Read through the SDK while preserving SurrealDB's JSON representation for SMS clients."""
     cfg = _analysis_config()
+    # The server's JSON encoder preserves record IDs and full timestamp precision as sent by /sql.
+    query = "\n".join(f"RETURN encoding::json::encode(({statement.removesuffix(';')}));" for statement in statements)
     try:
-        return await query_sql_async(query, config=cfg, timeout=60.0)
+        results = await query_sdk_async(query, config=cfg)
     except AnalysisDBQueryError as exc:
         raise HTTPException(502, str(exc)) from None
+    return [json.loads(result) for result in results]
 
 
 def _message_table(table: str) -> bool:
@@ -667,8 +670,8 @@ def register_sms_routes(app: FastAPI) -> None:
         if normalized:
             rows, threads = await _sql(
                 "SELECT thread, count() AS message_count, math::max(time::unix(date)) AS last_date "
-                "FROM message GROUP BY thread ORDER BY last_date DESC;"
-                "SELECT id, conversation_key, counterparts.name AS names FROM thread;"
+                "FROM message GROUP BY thread ORDER BY last_date DESC;",
+                "SELECT id, conversation_key, counterparts.name AS names FROM thread;",
             )
             by_id = {thread["id"]: thread for thread in threads}
         else:
@@ -706,8 +709,8 @@ def register_sms_routes(app: FastAPI) -> None:
         else:
             predicate, columns, order = f"thread_key = {key}", RAW_MESSAGE_COLUMNS, "date_sort, id"
         rows, count = await _sql(
-            f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};"
-            f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;"
+            f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
+            f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
         )
         return {"total": count[0] if count else 0,
                 "items": [_message_item(table, address, row, normalized=normalized) for row in rows]}

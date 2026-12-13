@@ -6,6 +6,7 @@ credentials for one another (Stele TASK-310 / T2, DOC-320).
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from collections.abc import Iterator, Mapping
@@ -360,6 +361,21 @@ def query_into(
 ) -> list[T]:
     """Execute one SurrealQL statement via the official SDK and deserialize rows into Pydantic models."""
     return db.query(query, dict(variables or {})).into(model, rows=True)
+
+
+async def query_sdk_async(query: str, *, config: AnalysisDBConfig, timeout: float = 60.0) -> list[Any]:
+    """Execute SurrealQL over WebSocket RPC using the caller's Analysis account."""
+    from surrealdb import AsyncSurreal, SurrealError
+
+    try:
+        async with asyncio.timeout(timeout), AsyncSurreal(config.rpc_url) as db:
+            await db.signin(config.signin_params())
+            await db.use(config.namespace, config.database)
+            return await db.query(query).execute()
+    except TimeoutError as exc:
+        raise AnalysisDBQueryError("SurrealDB analysis query timed out") from exc
+    except SurrealError as exc:
+        raise AnalysisDBQueryError(f"SurrealDB: {str(exc)[:300]}") from exc
 
 
 def _unwrap_sql_response(response: httpx.Response) -> list[Any]:
