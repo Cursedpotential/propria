@@ -1,5 +1,7 @@
 # Urgent Propria follow-ups
 
+- [ ] Container Studio consolidation (TASK-296, December 13 owner direction). After the SMS SDK cutover is verified and its blocker clears, finish the approved internal Go library and single published Platform API contract. Verify real callers and their live workflows on the replacement, then remove the superseded routes and code before closing the task. [TASK-296](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-296)
+
 - [x] Coolify Write hosted CLI. Updated the legacy package, loaded its hosted skill through ContextForge, and verified a reversible application-description write with the runtime credential.
 - [ ] Coolify in ChatGPT. Resolve the old Coolify RW connection's internal error and verify the new hosted CLI tools in that harness.
 - [ ] MemSearch. Restore a working hosted connection and verify a real search.
