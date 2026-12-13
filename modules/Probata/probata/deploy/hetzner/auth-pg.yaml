@@ -10,7 +10,7 @@ services:
     volumes:
       - type: bind
         source: /mnt/HC_Volume_107813685/auth-pg
-        target: /var/lib/postgresql/data
+        target: /var/lib/postgresql
         read_only: false
     ports:
       - "127.0.0.1:5435:5432"
