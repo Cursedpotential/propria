@@ -1,7 +1,7 @@
 name: propria-logto
 services:
   logto:
-    image: local/propria-logto:1.46.0-dcr-r4
+    image: local/propria-logto:1.46.0-dcr-r5
     pull_policy: never
     build:
       context: ./modules/Probata/probata/deploy/docker/logto

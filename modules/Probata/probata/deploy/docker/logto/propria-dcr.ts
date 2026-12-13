@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { ApplicationType, type Json } from '@logto/schemas';
 import { generateStandardId } from '@logto/shared';
 import type { Middleware } from 'koa';
@@ -27,6 +29,8 @@ export const dcrRegistration = (envSet: EnvSet) => ({
   initialAccessToken: false as const,
   issueRegistrationAccessToken: false,
   idFactory: () => generateStandardId(),
+  // Logto's legacy application secret column accepts up to 64 characters.
+  secretFactory: async () => randomBytes(32).toString('base64url'),
 });
 
 const registrationDescription = (method: string) =>
