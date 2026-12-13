@@ -1,13 +1,13 @@
 $ORIGIN int.mitechconsult.com.
 $TTL 60
-@ IN SOA ns1.int.mitechconsult.com. hostmaster.mitechconsult.com. (2026121301 300 60 86400 60)
+@ IN SOA ns1.int.mitechconsult.com. hostmaster.mitechconsult.com. (2026121302 300 60 86400 60)
 @ IN NS ns1.int.mitechconsult.com.
 @ IN NS ns2.int.mitechconsult.com.
 ns1 IN A 100.77.129.19
 ns2 IN A 100.124.0.81
 logto IN A 100.77.129.19
 coolify IN A 100.77.129.19
-contextforge IN A 100.124.0.81
+contextforge IN A 100.77.129.19
 contextforge-ui IN A 100.72.169.40
 devbox IN A 100.72.169.40
 family-court IN A 100.72.169.40
