@@ -12,7 +12,7 @@ No new architecture or selected application. Existing Drive bulk-originals direc
 
 ## RULINGS
 
-The owner states that images will occupy the most space and must be stored on Google Drive, and is considering a customizable photo manager for storage/catalog/search/library. The remainder of the message is unfinished. Full text is recorded in the session's Engram record; no additional feature requirement is inferred from the keyboard spill.
+The owner states that images will occupy the most space and must be stored on Google Drive, and is considering a customizable photo manager for storage/catalog/search/library. The remainder of the message is unfinished. The full message was submitted verbatim to Engram `conv_zdTdKjbXmIuFcgYGjNPeT`; readback preserves the meaningful requirement but replaces the long keyboard-spill tail with `[REDACTED]`. Some agent URLs are also redacted by the connector, so full byte-for-byte readback is not claimed. No additional feature requirement is inferred from the keyboard spill.
 
 ## Objective and evidenced state
 
