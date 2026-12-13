@@ -26,9 +26,11 @@ The owner also asked where to reconcile metadata from multiple sources and how t
 
 Compare existing photo software before proposing custom implementation. [Preliminary review and primary sources](../reviews/2026-12-13-photo-library-candidates.md) distinguish complete-application, API and code-donor candidates. Public documentation is reviewed; live compatibility is unverified. Existing TASK-25 remains the library/migration task. Prior TASK-310 and downstream sequence are not changed.
 
+The owner requested a complete diagrammed development and operator workflow. The [workflow guide](../planning/2026-12-13-photo-library-intake-workflow.md) traces current Workbench/Intake entry points through source, Package, processing and review, then maps the missing PhotoPrism and photo-specific wiring, requirements and acceptance. It labels previously verified source browsing separately from the proposed photo operation.
+
 ## UNCOMMITTED
 
-Only these two documentation files belong to this increment. Existing unrelated dirty source and session files remain preserved; they are excluded from this commit.
+This increment covers the workflow guide and the two existing photo documentation links. Existing unrelated source and session changes remain with their owners.
 
 ## BLOCKED ON OWNER
 

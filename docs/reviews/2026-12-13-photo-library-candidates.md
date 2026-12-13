@@ -2,6 +2,8 @@
 
 Date: December 13, 2026, America/New_York. Session: Codex `01a1e504-2443-74e2-bf4c-3c57a81257b0`.
 
+For the operator and developer walkthrough, system and review diagrams, dependencies and acceptance sequence, see the [photo library and Intake workflow](../planning/2026-12-13-photo-library-intake-workflow.md).
+
 Status: preliminary documentation review. The owner identifies images as the largest expected storage category, requires Google Drive, and is considering a customizable photo-management application for storage, catalog, search and library. The owner completed the requirement: "and able to work with our app some how". Integration with Propria is required; a final product and runtime boundary remain unselected. No new architecture is approved and no runtime compatibility is claimed.
 
 ## Existing Propria context
