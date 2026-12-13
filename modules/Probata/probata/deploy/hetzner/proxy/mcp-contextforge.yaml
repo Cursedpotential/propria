@@ -1,21 +1,1828 @@
-http:
-  routers:
-    public-mcp-contextforge:
-      rule: 'Host(`mcp.mitechconsult.com`) || HostRegexp(`^[a-z0-9-]+\.mcp\.mitechconsult\.com$`)'
-      entryPoints: [https]
-      service: linode-contextforge-ingress
-      tls:
-        certResolver: letsencrypt-dns
-        domains:
-          - main: mcp.mitechconsult.com
-            sans: ["*.mcp.mitechconsult.com"]
-  services:
-    linode-contextforge-ingress:
-      loadBalancer:
-        passHostHeader: true
-        serversTransport: linode-mcp-tls
-        servers:
-          - url: https://100.124.0.81:443
-  serversTransports:
-    linode-mcp-tls:
-      serverName: mcp.mitechconsult.com
+{
+  "http": {
+    "routers": {
+      "contextforge": {
+        "entryPoints": [
+          "https"
+        ],
+        "rule": "Host(`mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-advocatio": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-advocatio-mcp",
+          "mcp-advocatio-sse",
+          "mcp-advocatio-wk",
+          "mcp-advocatio-hdr"
+        ],
+        "rule": "Host(`advocatio.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-cloudflare-docs": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-cloudflare-docs-mcp",
+          "mcp-cloudflare-docs-sse",
+          "mcp-cloudflare-docs-wk",
+          "mcp-cloudflare-docs-hdr"
+        ],
+        "rule": "Host(`cloudflare-docs.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-codex": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-codex-mcp",
+          "mcp-codex-sse",
+          "mcp-codex-wk",
+          "mcp-codex-hdr"
+        ],
+        "rule": "Host(`codex.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-context7": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-context7-mcp",
+          "mcp-context7-sse",
+          "mcp-context7-wk",
+          "mcp-context7-hdr"
+        ],
+        "rule": "Host(`context7.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-coolify": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-coolify-mcp",
+          "mcp-coolify-sse",
+          "mcp-coolify-wk",
+          "mcp-coolify-hdr"
+        ],
+        "rule": "Host(`coolify.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-court": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-court-mcp",
+          "mcp-court-sse",
+          "mcp-court-wk",
+          "mcp-court-hdr"
+        ],
+        "rule": "Host(`court.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-dev-docs": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-dev-docs-mcp",
+          "mcp-dev-docs-sse",
+          "mcp-dev-docs-wk",
+          "mcp-dev-docs-hdr"
+        ],
+        "rule": "Host(`dev-docs.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-docstore": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-docstore-mcp",
+          "mcp-docstore-sse",
+          "mcp-docstore-wk",
+          "mcp-docstore-hdr"
+        ],
+        "rule": "Host(`docstore.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-glide": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-glide-mcp",
+          "mcp-glide-sse",
+          "mcp-glide-wk",
+          "mcp-glide-hdr"
+        ],
+        "rule": "Host(`glide.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-memsearch": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-memsearch-mcp",
+          "mcp-memsearch-sse",
+          "mcp-memsearch-wk",
+          "mcp-memsearch-hdr"
+        ],
+        "rule": "Host(`memsearch.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-path-advocatio": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-advocatio-mcp",
+          "mcp-path-advocatio-sse",
+          "mcp-path-advocatio-wk",
+          "mcp-path-advocatio-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/advocatio/mcp`) || Path(`/advocatio/mcp/`) || Path(`/advocatio/sse`) || Path(`/advocatio/sse/`) || Path(`/.well-known/oauth-protected-resource/advocatio/mcp`) || Path(`/.well-known/oauth-protected-resource/advocatio/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-cloudflare-docs": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-cloudflare-docs-mcp",
+          "mcp-path-cloudflare-docs-sse",
+          "mcp-path-cloudflare-docs-wk",
+          "mcp-path-cloudflare-docs-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/cloudflare-docs/mcp`) || Path(`/cloudflare-docs/mcp/`) || Path(`/cloudflare-docs/sse`) || Path(`/cloudflare-docs/sse/`) || Path(`/.well-known/oauth-protected-resource/cloudflare-docs/mcp`) || Path(`/.well-known/oauth-protected-resource/cloudflare-docs/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-codex": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-codex-mcp",
+          "mcp-path-codex-sse",
+          "mcp-path-codex-wk",
+          "mcp-path-codex-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/codex/mcp`) || Path(`/codex/mcp/`) || Path(`/codex/sse`) || Path(`/codex/sse/`) || Path(`/.well-known/oauth-protected-resource/codex/mcp`) || Path(`/.well-known/oauth-protected-resource/codex/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-context-awesome": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-context-awesome-mcp",
+          "mcp-path-context-awesome-sse",
+          "mcp-path-context-awesome-wk",
+          "mcp-path-context-awesome-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/context-awesome/mcp`) || Path(`/context-awesome/mcp/`) || Path(`/context-awesome/sse`) || Path(`/context-awesome/sse/`) || Path(`/.well-known/oauth-protected-resource/context-awesome/mcp`) || Path(`/.well-known/oauth-protected-resource/context-awesome/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-context7": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-context7-mcp",
+          "mcp-path-context7-sse",
+          "mcp-path-context7-wk",
+          "mcp-path-context7-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/context7/mcp`) || Path(`/context7/mcp/`) || Path(`/context7/sse`) || Path(`/context7/sse/`) || Path(`/.well-known/oauth-protected-resource/context7/mcp`) || Path(`/.well-known/oauth-protected-resource/context7/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-coolify": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-coolify-mcp",
+          "mcp-path-coolify-sse",
+          "mcp-path-coolify-wk",
+          "mcp-path-coolify-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/coolify/mcp`) || Path(`/coolify/mcp/`) || Path(`/coolify/sse`) || Path(`/coolify/sse/`) || Path(`/.well-known/oauth-protected-resource/coolify/mcp`) || Path(`/.well-known/oauth-protected-resource/coolify/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-court": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-court-mcp",
+          "mcp-path-court-sse",
+          "mcp-path-court-wk",
+          "mcp-path-court-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/court/mcp`) || Path(`/court/mcp/`) || Path(`/court/sse`) || Path(`/court/sse/`) || Path(`/.well-known/oauth-protected-resource/court/mcp`) || Path(`/.well-known/oauth-protected-resource/court/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-dev-docs": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-dev-docs-mcp",
+          "mcp-path-dev-docs-sse",
+          "mcp-path-dev-docs-wk",
+          "mcp-path-dev-docs-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/dev-docs/mcp`) || Path(`/dev-docs/mcp/`) || Path(`/dev-docs/sse`) || Path(`/dev-docs/sse/`) || Path(`/.well-known/oauth-protected-resource/dev-docs/mcp`) || Path(`/.well-known/oauth-protected-resource/dev-docs/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-docstore": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-docstore-mcp",
+          "mcp-path-docstore-sse",
+          "mcp-path-docstore-wk",
+          "mcp-path-docstore-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/docstore/mcp`) || Path(`/docstore/mcp/`) || Path(`/docstore/sse`) || Path(`/docstore/sse/`) || Path(`/.well-known/oauth-protected-resource/docstore/mcp`) || Path(`/.well-known/oauth-protected-resource/docstore/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-glide": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-glide-mcp",
+          "mcp-path-glide-sse",
+          "mcp-path-glide-wk",
+          "mcp-path-glide-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/glide/mcp`) || Path(`/glide/mcp/`) || Path(`/glide/sse`) || Path(`/glide/sse/`) || Path(`/.well-known/oauth-protected-resource/glide/mcp`) || Path(`/.well-known/oauth-protected-resource/glide/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-holdings-write": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-holdings-write-mcp",
+          "mcp-path-holdings-write-sse",
+          "mcp-path-holdings-write-wk",
+          "mcp-path-holdings-write-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/holdings-write/mcp`) || Path(`/holdings-write/mcp/`) || Path(`/holdings-write/sse`) || Path(`/holdings-write/sse/`) || Path(`/.well-known/oauth-protected-resource/holdings-write/mcp`) || Path(`/.well-known/oauth-protected-resource/holdings-write/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-holdings": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-holdings-mcp",
+          "mcp-path-holdings-sse",
+          "mcp-path-holdings-wk",
+          "mcp-path-holdings-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/holdings/mcp`) || Path(`/holdings/mcp/`) || Path(`/holdings/sse`) || Path(`/holdings/sse/`) || Path(`/.well-known/oauth-protected-resource/holdings/mcp`) || Path(`/.well-known/oauth-protected-resource/holdings/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-hugging-face": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-hugging-face-mcp",
+          "mcp-path-hugging-face-sse",
+          "mcp-path-hugging-face-wk",
+          "mcp-path-hugging-face-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/hugging-face/mcp`) || Path(`/hugging-face/mcp/`) || Path(`/hugging-face/sse`) || Path(`/hugging-face/sse/`) || Path(`/.well-known/oauth-protected-resource/hugging-face/mcp`) || Path(`/.well-known/oauth-protected-resource/hugging-face/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-memsearch": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-memsearch-mcp",
+          "mcp-path-memsearch-sse",
+          "mcp-path-memsearch-wk",
+          "mcp-path-memsearch-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/memsearch/mcp`) || Path(`/memsearch/mcp/`) || Path(`/memsearch/sse`) || Path(`/memsearch/sse/`) || Path(`/.well-known/oauth-protected-resource/memsearch/mcp`) || Path(`/.well-known/oauth-protected-resource/memsearch/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-remote-mcp": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-remote-mcp-mcp",
+          "mcp-path-remote-mcp-sse",
+          "mcp-path-remote-mcp-wk",
+          "mcp-path-remote-mcp-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/remote-mcp/mcp`) || Path(`/remote-mcp/mcp/`) || Path(`/remote-mcp/sse`) || Path(`/remote-mcp/sse/`) || Path(`/.well-known/oauth-protected-resource/remote-mcp/mcp`) || Path(`/.well-known/oauth-protected-resource/remote-mcp/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-search": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-search-mcp",
+          "mcp-path-search-sse",
+          "mcp-path-search-wk",
+          "mcp-path-search-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/search/mcp`) || Path(`/search/mcp/`) || Path(`/search/sse`) || Path(`/search/sse/`) || Path(`/.well-known/oauth-protected-resource/search/mcp`) || Path(`/.well-known/oauth-protected-resource/search/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-storage-read-canonical-discovery": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-storage-read-canonical-discovery-rewrite",
+          "mcp-path-storage-read-canonical-discovery-resource"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp`) || Path(`/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-storage-read": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-storage-read-mcp",
+          "mcp-path-storage-read-sse",
+          "mcp-path-storage-read-wk",
+          "mcp-path-storage-read-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/storage-read/mcp`) || Path(`/storage-read/mcp/`) || Path(`/storage-read/sse`) || Path(`/storage-read/sse/`) || Path(`/.well-known/oauth-protected-resource/storage-read/mcp`) || Path(`/.well-known/oauth-protected-resource/storage-read/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-storage-write-canonical-discovery": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-storage-write-canonical-discovery-rewrite",
+          "mcp-path-storage-write-canonical-discovery-resource"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp`) || Path(`/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-storage-write": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-storage-write-mcp",
+          "mcp-path-storage-write-sse",
+          "mcp-path-storage-write-wk",
+          "mcp-path-storage-write-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/storage-write/mcp`) || Path(`/storage-write/mcp/`) || Path(`/storage-write/sse`) || Path(`/storage-write/sse/`) || Path(`/.well-known/oauth-protected-resource/storage-write/mcp`) || Path(`/.well-known/oauth-protected-resource/storage-write/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-surreal-agent-memory": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-surreal-agent-memory-mcp",
+          "mcp-path-surreal-agent-memory-wk",
+          "mcp-path-surreal-agent-memory-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/surreal-agent-memory/mcp`) || Path(`/surreal-agent-memory/mcp/`) || Path(`/.well-known/oauth-protected-resource/surreal-agent-memory/mcp`) || Path(`/.well-known/oauth-protected-resource/surreal-agent-memory/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-surreal-cloud-db": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-surreal-cloud-db-mcp",
+          "mcp-path-surreal-cloud-db-wk",
+          "mcp-path-surreal-cloud-db-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/surreal-cloud-db/mcp`) || Path(`/surreal-cloud-db/mcp/`) || Path(`/.well-known/oauth-protected-resource/surreal-cloud-db/mcp`) || Path(`/.well-known/oauth-protected-resource/surreal-cloud-db/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-surrealdb": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-surrealdb-mcp",
+          "mcp-path-surrealdb-sse",
+          "mcp-path-surrealdb-wk",
+          "mcp-path-surrealdb-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/surrealdb/mcp`) || Path(`/surrealdb/mcp/`) || Path(`/surrealdb/sse`) || Path(`/surrealdb/sse/`) || Path(`/.well-known/oauth-protected-resource/surrealdb/mcp`) || Path(`/.well-known/oauth-protected-resource/surrealdb/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-path-think": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-path-think-mcp",
+          "mcp-path-think-sse",
+          "mcp-path-think-wk",
+          "mcp-path-think-hdr"
+        ],
+        "priority": 500,
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/think/mcp`) || Path(`/think/mcp/`) || Path(`/think/sse`) || Path(`/think/sse/`) || Path(`/.well-known/oauth-protected-resource/think/mcp`) || Path(`/.well-known/oauth-protected-resource/think/mcp/`))",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      },
+      "mcp-search": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-search-mcp",
+          "mcp-search-sse",
+          "mcp-search-wk",
+          "mcp-search-hdr"
+        ],
+        "rule": "Host(`search.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "mcp-surrealdb": {
+        "entryPoints": [
+          "https"
+        ],
+        "middlewares": [
+          "mcp-surrealdb-mcp",
+          "mcp-surrealdb-sse",
+          "mcp-surrealdb-wk",
+          "mcp-surrealdb-hdr"
+        ],
+        "rule": "Host(`surrealdb.mcp.mitechconsult.com`)",
+        "service": "hetzner-contextforge",
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        },
+        "priority": 300
+      },
+      "contextforge-tailnet-admin": {
+        "rule": "Host(`contextforge.int.mitechconsult.com`)",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge",
+        "middlewares": [
+          "tailnet-only@file"
+        ],
+        "tls": {
+          "certResolver": "letsencrypt-dns"
+        },
+        "priority": 400
+      },
+      "public-mcp-contextforge": {
+        "rule": "Host(`mcp.mitechconsult.com`) || HostRegexp(`^[a-z0-9-]+\\.mcp\\.mitechconsult\\.com$`)",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge",
+        "priority": 100,
+        "tls": {
+          "certResolver": "letsencrypt-dns",
+          "domains": [
+            {
+              "main": "mcp.mitechconsult.com",
+              "sans": [
+                "*.mcp.mitechconsult.com"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "middlewares": {
+      "mcp-advocatio-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://advocatio.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-advocatio-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/48d341d4e7b441618ec79c96e6671dc1/mcp"
+        }
+      },
+      "mcp-advocatio-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/48d341d4e7b441618ec79c96e6671dc1/sse"
+        }
+      },
+      "mcp-advocatio-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/48d341d4e7b441618ec79c96e6671dc1/mcp"
+        }
+      },
+      "mcp-cloudflare-docs-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://cloudflare-docs.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-cloudflare-docs-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp"
+        }
+      },
+      "mcp-cloudflare-docs-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/cdb7aa4198bc4fc394ee8b11037559d6/sse"
+        }
+      },
+      "mcp-cloudflare-docs-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp"
+        }
+      },
+      "mcp-codex-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://codex.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-codex-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-codex-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/184bba45ab93427696fea7f62d578ade/sse"
+        }
+      },
+      "mcp-codex-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-context7-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://context7.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-context7-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/afab426b3755478080a349052f99254a/mcp"
+        }
+      },
+      "mcp-context7-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/afab426b3755478080a349052f99254a/sse"
+        }
+      },
+      "mcp-context7-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/afab426b3755478080a349052f99254a/mcp"
+        }
+      },
+      "mcp-coolify-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://coolify.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-coolify-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/e0bc95b5e93148e785154c350fc72830/mcp"
+        }
+      },
+      "mcp-coolify-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/e0bc95b5e93148e785154c350fc72830/sse"
+        }
+      },
+      "mcp-coolify-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/e0bc95b5e93148e785154c350fc72830/mcp"
+        }
+      },
+      "mcp-court-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://court.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-court-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/0b85f64905be468ba477d75cb2a80323/mcp"
+        }
+      },
+      "mcp-court-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/0b85f64905be468ba477d75cb2a80323/sse"
+        }
+      },
+      "mcp-court-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/0b85f64905be468ba477d75cb2a80323/mcp"
+        }
+      },
+      "mcp-dev-docs-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://dev-docs.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-dev-docs-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/e6bf594590134686a2f10990c244f97b/mcp"
+        }
+      },
+      "mcp-dev-docs-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/e6bf594590134686a2f10990c244f97b/sse"
+        }
+      },
+      "mcp-dev-docs-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/e6bf594590134686a2f10990c244f97b/mcp"
+        }
+      },
+      "mcp-docstore-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://docstore.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-docstore-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/87cc9de6ea614d6b9bb816061be4c172/mcp"
+        }
+      },
+      "mcp-docstore-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/87cc9de6ea614d6b9bb816061be4c172/sse"
+        }
+      },
+      "mcp-docstore-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/87cc9de6ea614d6b9bb816061be4c172/mcp"
+        }
+      },
+      "mcp-glide-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://glide.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-glide-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/4c217785d57f48da9b12014eec7d91e7/mcp"
+        }
+      },
+      "mcp-glide-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/4c217785d57f48da9b12014eec7d91e7/sse"
+        }
+      },
+      "mcp-glide-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/4c217785d57f48da9b12014eec7d91e7/mcp"
+        }
+      },
+      "mcp-memsearch-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://memsearch.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-memsearch-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp"
+        }
+      },
+      "mcp-memsearch-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/3b578fe024194f4ca1ef93c8ad362d95/sse"
+        }
+      },
+      "mcp-memsearch-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp"
+        }
+      },
+      "mcp-path-advocatio-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/advocatio/mcp"
+          }
+        }
+      },
+      "mcp-path-advocatio-mcp": {
+        "replacePathRegex": {
+          "regex": "^/advocatio/mcp/?$",
+          "replacement": "/servers/48d341d4e7b441618ec79c96e6671dc1/mcp"
+        }
+      },
+      "mcp-path-advocatio-sse": {
+        "replacePathRegex": {
+          "regex": "^/advocatio/sse/?$",
+          "replacement": "/servers/48d341d4e7b441618ec79c96e6671dc1/sse"
+        }
+      },
+      "mcp-path-advocatio-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/advocatio/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/48d341d4e7b441618ec79c96e6671dc1/mcp"
+        }
+      },
+      "mcp-path-cloudflare-docs-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/cloudflare-docs/mcp"
+          }
+        }
+      },
+      "mcp-path-cloudflare-docs-mcp": {
+        "replacePathRegex": {
+          "regex": "^/cloudflare-docs/mcp/?$",
+          "replacement": "/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp"
+        }
+      },
+      "mcp-path-cloudflare-docs-sse": {
+        "replacePathRegex": {
+          "regex": "^/cloudflare-docs/sse/?$",
+          "replacement": "/servers/cdb7aa4198bc4fc394ee8b11037559d6/sse"
+        }
+      },
+      "mcp-path-cloudflare-docs-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/cloudflare-docs/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp"
+        }
+      },
+      "mcp-path-codex-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/codex/mcp"
+          }
+        }
+      },
+      "mcp-path-codex-mcp": {
+        "replacePathRegex": {
+          "regex": "^/codex/mcp/?$",
+          "replacement": "/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-path-codex-sse": {
+        "replacePathRegex": {
+          "regex": "^/codex/sse/?$",
+          "replacement": "/servers/184bba45ab93427696fea7f62d578ade/sse"
+        }
+      },
+      "mcp-path-codex-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/codex/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-path-context-awesome-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/context-awesome/mcp"
+          }
+        }
+      },
+      "mcp-path-context-awesome-mcp": {
+        "replacePathRegex": {
+          "regex": "^/context-awesome/mcp/?$",
+          "replacement": "/servers/d3874e7f6e1f490a91d98cd4ee769969/mcp"
+        }
+      },
+      "mcp-path-context-awesome-sse": {
+        "replacePathRegex": {
+          "regex": "^/context-awesome/sse/?$",
+          "replacement": "/servers/d3874e7f6e1f490a91d98cd4ee769969/sse"
+        }
+      },
+      "mcp-path-context-awesome-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/context-awesome/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/d3874e7f6e1f490a91d98cd4ee769969/mcp"
+        }
+      },
+      "mcp-path-context7-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/context7/mcp"
+          }
+        }
+      },
+      "mcp-path-context7-mcp": {
+        "replacePathRegex": {
+          "regex": "^/context7/mcp/?$",
+          "replacement": "/servers/afab426b3755478080a349052f99254a/mcp"
+        }
+      },
+      "mcp-path-context7-sse": {
+        "replacePathRegex": {
+          "regex": "^/context7/sse/?$",
+          "replacement": "/servers/afab426b3755478080a349052f99254a/sse"
+        }
+      },
+      "mcp-path-context7-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/context7/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/afab426b3755478080a349052f99254a/mcp"
+        }
+      },
+      "mcp-path-coolify-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/coolify/mcp"
+          }
+        }
+      },
+      "mcp-path-coolify-mcp": {
+        "replacePathRegex": {
+          "regex": "^/coolify/mcp/?$",
+          "replacement": "/servers/e0bc95b5e93148e785154c350fc72830/mcp"
+        }
+      },
+      "mcp-path-coolify-sse": {
+        "replacePathRegex": {
+          "regex": "^/coolify/sse/?$",
+          "replacement": "/servers/e0bc95b5e93148e785154c350fc72830/sse"
+        }
+      },
+      "mcp-path-coolify-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/coolify/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/e0bc95b5e93148e785154c350fc72830/mcp"
+        }
+      },
+      "mcp-path-court-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/court/mcp"
+          }
+        }
+      },
+      "mcp-path-court-mcp": {
+        "replacePathRegex": {
+          "regex": "^/court/mcp/?$",
+          "replacement": "/servers/0b85f64905be468ba477d75cb2a80323/mcp"
+        }
+      },
+      "mcp-path-court-sse": {
+        "replacePathRegex": {
+          "regex": "^/court/sse/?$",
+          "replacement": "/servers/0b85f64905be468ba477d75cb2a80323/sse"
+        }
+      },
+      "mcp-path-court-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/court/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/0b85f64905be468ba477d75cb2a80323/mcp"
+        }
+      },
+      "mcp-path-dev-docs-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/dev-docs/mcp"
+          }
+        }
+      },
+      "mcp-path-dev-docs-mcp": {
+        "replacePathRegex": {
+          "regex": "^/dev-docs/mcp/?$",
+          "replacement": "/servers/e6bf594590134686a2f10990c244f97b/mcp"
+        }
+      },
+      "mcp-path-dev-docs-sse": {
+        "replacePathRegex": {
+          "regex": "^/dev-docs/sse/?$",
+          "replacement": "/servers/e6bf594590134686a2f10990c244f97b/sse"
+        }
+      },
+      "mcp-path-dev-docs-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/dev-docs/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/e6bf594590134686a2f10990c244f97b/mcp"
+        }
+      },
+      "mcp-path-docstore-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/docstore/mcp"
+          }
+        }
+      },
+      "mcp-path-docstore-mcp": {
+        "replacePathRegex": {
+          "regex": "^/docstore/mcp/?$",
+          "replacement": "/servers/87cc9de6ea614d6b9bb816061be4c172/mcp"
+        }
+      },
+      "mcp-path-docstore-sse": {
+        "replacePathRegex": {
+          "regex": "^/docstore/sse/?$",
+          "replacement": "/servers/87cc9de6ea614d6b9bb816061be4c172/sse"
+        }
+      },
+      "mcp-path-docstore-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/docstore/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/87cc9de6ea614d6b9bb816061be4c172/mcp"
+        }
+      },
+      "mcp-path-glide-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/glide/mcp"
+          }
+        }
+      },
+      "mcp-path-glide-mcp": {
+        "replacePathRegex": {
+          "regex": "^/glide/mcp/?$",
+          "replacement": "/servers/4c217785d57f48da9b12014eec7d91e7/mcp"
+        }
+      },
+      "mcp-path-glide-sse": {
+        "replacePathRegex": {
+          "regex": "^/glide/sse/?$",
+          "replacement": "/servers/4c217785d57f48da9b12014eec7d91e7/sse"
+        }
+      },
+      "mcp-path-glide-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/glide/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/4c217785d57f48da9b12014eec7d91e7/mcp"
+        }
+      },
+      "mcp-path-holdings-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/holdings/mcp"
+          }
+        }
+      },
+      "mcp-path-holdings-mcp": {
+        "replacePathRegex": {
+          "regex": "^/holdings/mcp/?$",
+          "replacement": "/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp"
+        }
+      },
+      "mcp-path-holdings-sse": {
+        "replacePathRegex": {
+          "regex": "^/holdings/sse/?$",
+          "replacement": "/servers/fe850a62acf4458eb6d6b966ae888bbf/sse"
+        }
+      },
+      "mcp-path-holdings-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/holdings/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/fe850a62acf4458eb6d6b966ae888bbf/mcp"
+        }
+      },
+      "mcp-path-holdings-write-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/holdings-write/mcp"
+          }
+        }
+      },
+      "mcp-path-holdings-write-mcp": {
+        "replacePathRegex": {
+          "regex": "^/holdings-write/mcp/?$",
+          "replacement": "/servers/371eceefc50d40a6bcbab6b310bc37d0/mcp"
+        }
+      },
+      "mcp-path-holdings-write-sse": {
+        "replacePathRegex": {
+          "regex": "^/holdings-write/sse/?$",
+          "replacement": "/servers/371eceefc50d40a6bcbab6b310bc37d0/sse"
+        }
+      },
+      "mcp-path-holdings-write-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/holdings-write/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/371eceefc50d40a6bcbab6b310bc37d0/mcp"
+        }
+      },
+      "mcp-path-hugging-face-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/hugging-face/mcp"
+          }
+        }
+      },
+      "mcp-path-hugging-face-mcp": {
+        "replacePathRegex": {
+          "regex": "^/hugging-face/mcp/?$",
+          "replacement": "/servers/22a05294f54140ab89167f8020e1db42/mcp"
+        }
+      },
+      "mcp-path-hugging-face-sse": {
+        "replacePathRegex": {
+          "regex": "^/hugging-face/sse/?$",
+          "replacement": "/servers/22a05294f54140ab89167f8020e1db42/sse"
+        }
+      },
+      "mcp-path-hugging-face-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/hugging-face/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/22a05294f54140ab89167f8020e1db42/mcp"
+        }
+      },
+      "mcp-path-memsearch-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/memsearch/mcp"
+          }
+        }
+      },
+      "mcp-path-memsearch-mcp": {
+        "replacePathRegex": {
+          "regex": "^/memsearch/mcp/?$",
+          "replacement": "/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp"
+        }
+      },
+      "mcp-path-memsearch-sse": {
+        "replacePathRegex": {
+          "regex": "^/memsearch/sse/?$",
+          "replacement": "/servers/3b578fe024194f4ca1ef93c8ad362d95/sse"
+        }
+      },
+      "mcp-path-memsearch-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/memsearch/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp"
+        }
+      },
+      "mcp-path-remote-mcp-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/remote-mcp/mcp"
+          }
+        }
+      },
+      "mcp-path-remote-mcp-mcp": {
+        "replacePathRegex": {
+          "regex": "^/remote-mcp/mcp/?$",
+          "replacement": "/servers/306e0207273548d2b6ebd524732caa19/mcp"
+        }
+      },
+      "mcp-path-remote-mcp-sse": {
+        "replacePathRegex": {
+          "regex": "^/remote-mcp/sse/?$",
+          "replacement": "/servers/306e0207273548d2b6ebd524732caa19/sse"
+        }
+      },
+      "mcp-path-remote-mcp-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/remote-mcp/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/306e0207273548d2b6ebd524732caa19/mcp"
+        }
+      },
+      "mcp-path-search-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/search/mcp"
+          }
+        }
+      },
+      "mcp-path-search-mcp": {
+        "replacePathRegex": {
+          "regex": "^/search/mcp/?$",
+          "replacement": "/servers/5ed4b88921104386876ffbb3ba8fc326/mcp"
+        }
+      },
+      "mcp-path-search-sse": {
+        "replacePathRegex": {
+          "regex": "^/search/sse/?$",
+          "replacement": "/servers/5ed4b88921104386876ffbb3ba8fc326/sse"
+        }
+      },
+      "mcp-path-search-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/search/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/5ed4b88921104386876ffbb3ba8fc326/mcp"
+        }
+      },
+      "mcp-path-storage-read-canonical-discovery-resource": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": ""
+          }
+        }
+      },
+      "mcp-path-storage-read-canonical-discovery-rewrite": {
+        "replacePath": {
+          "path": "/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp"
+        }
+      },
+      "mcp-path-storage-read-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/storage-read/mcp"
+          }
+        }
+      },
+      "mcp-path-storage-read-mcp": {
+        "replacePathRegex": {
+          "regex": "^/storage-read/mcp/?$",
+          "replacement": "/servers/c83487af917a423b96aa2e8c601a5605/mcp"
+        }
+      },
+      "mcp-path-storage-read-sse": {
+        "replacePathRegex": {
+          "regex": "^/storage-read/sse/?$",
+          "replacement": "/servers/c83487af917a423b96aa2e8c601a5605/sse"
+        }
+      },
+      "mcp-path-storage-read-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/storage-read/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/c83487af917a423b96aa2e8c601a5605/mcp"
+        }
+      },
+      "mcp-path-storage-write-canonical-discovery-resource": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": ""
+          }
+        }
+      },
+      "mcp-path-storage-write-canonical-discovery-rewrite": {
+        "replacePath": {
+          "path": "/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp"
+        }
+      },
+      "mcp-path-storage-write-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/storage-write/mcp"
+          }
+        }
+      },
+      "mcp-path-storage-write-mcp": {
+        "replacePathRegex": {
+          "regex": "^/storage-write/mcp/?$",
+          "replacement": "/servers/e97971505cba4833ab5c1149f233c323/mcp"
+        }
+      },
+      "mcp-path-storage-write-sse": {
+        "replacePathRegex": {
+          "regex": "^/storage-write/sse/?$",
+          "replacement": "/servers/e97971505cba4833ab5c1149f233c323/sse"
+        }
+      },
+      "mcp-path-storage-write-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/storage-write/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/e97971505cba4833ab5c1149f233c323/mcp"
+        }
+      },
+      "mcp-path-surreal-agent-memory-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/surreal-agent-memory/mcp"
+          }
+        }
+      },
+      "mcp-path-surreal-agent-memory-mcp": {
+        "replacePathRegex": {
+          "regex": "^/surreal-agent-memory/mcp/?$",
+          "replacement": "/servers/73e159b542594f47828a373a9c53bf39/mcp"
+        }
+      },
+      "mcp-path-surreal-agent-memory-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/surreal-agent-memory/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/73e159b542594f47828a373a9c53bf39/mcp"
+        }
+      },
+      "mcp-path-surreal-cloud-db-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/surreal-cloud-db/mcp"
+          }
+        }
+      },
+      "mcp-path-surreal-cloud-db-mcp": {
+        "replacePathRegex": {
+          "regex": "^/surreal-cloud-db/mcp/?$",
+          "replacement": "/servers/a23fe9af556c4f19841c67b55f2a7cf5/mcp"
+        }
+      },
+      "mcp-path-surreal-cloud-db-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/surreal-cloud-db/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/a23fe9af556c4f19841c67b55f2a7cf5/mcp"
+        }
+      },
+      "mcp-path-surrealdb-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/surrealdb/mcp"
+          }
+        }
+      },
+      "mcp-path-surrealdb-mcp": {
+        "replacePathRegex": {
+          "regex": "^/surrealdb/mcp/?$",
+          "replacement": "/servers/b67cbe99052a46209acad26308a871e9/mcp"
+        }
+      },
+      "mcp-path-surrealdb-sse": {
+        "replacePathRegex": {
+          "regex": "^/surrealdb/sse/?$",
+          "replacement": "/servers/b67cbe99052a46209acad26308a871e9/sse"
+        }
+      },
+      "mcp-path-surrealdb-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/surrealdb/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/b67cbe99052a46209acad26308a871e9/mcp"
+        }
+      },
+      "mcp-path-think-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/think/mcp"
+          }
+        }
+      },
+      "mcp-path-think-mcp": {
+        "replacePathRegex": {
+          "regex": "^/think/mcp/?$",
+          "replacement": "/servers/0b1f3fa3a6604cc39189b852e6ef313f/mcp"
+        }
+      },
+      "mcp-path-think-sse": {
+        "replacePathRegex": {
+          "regex": "^/think/sse/?$",
+          "replacement": "/servers/0b1f3fa3a6604cc39189b852e6ef313f/sse"
+        }
+      },
+      "mcp-path-think-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/think/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/0b1f3fa3a6604cc39189b852e6ef313f/mcp"
+        }
+      },
+      "mcp-search-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://search.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-search-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/5ed4b88921104386876ffbb3ba8fc326/mcp"
+        }
+      },
+      "mcp-search-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/5ed4b88921104386876ffbb3ba8fc326/sse"
+        }
+      },
+      "mcp-search-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/5ed4b88921104386876ffbb3ba8fc326/mcp"
+        }
+      },
+      "mcp-surrealdb-hdr": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://surrealdb.mcp.mitechconsult.com/mcp"
+          }
+        }
+      },
+      "mcp-surrealdb-mcp": {
+        "replacePathRegex": {
+          "regex": "^/mcp/?$",
+          "replacement": "/servers/b67cbe99052a46209acad26308a871e9/mcp"
+        }
+      },
+      "mcp-surrealdb-sse": {
+        "replacePathRegex": {
+          "regex": "^/sse/?$",
+          "replacement": "/servers/b67cbe99052a46209acad26308a871e9/sse"
+        }
+      },
+      "mcp-surrealdb-wk": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource(/mcp)?/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/b67cbe99052a46209acad26308a871e9/mcp"
+        }
+      }
+    },
+    "services": {
+      "hetzner-contextforge": {
+        "loadBalancer": {
+          "passHostHeader": true,
+          "servers": [
+            {
+              "url": "http://contextforge:4444"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

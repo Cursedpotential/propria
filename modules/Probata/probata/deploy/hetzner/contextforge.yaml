@@ -1,0 +1,61 @@
+{
+  "name": "propria-contextforge",
+  "services": {
+    "contextforge": {
+      "image": "local/propria-contextforge:1.1.2-plugins-20261202",
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "env_file": [
+        {
+          "path": "/mnt/HC_Volume_107813685/contextforge/contextforge.env",
+          "format": "raw"
+        }
+      ],
+      "command": [
+        "./docker-entrypoint.sh"
+      ],
+      "networks": {
+        "probata": {
+          "aliases": [
+            "contextforge"
+          ]
+        }
+      },
+      "ports": [
+        "127.0.0.1:4444:4444"
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/mnt/HC_Volume_107813685/contextforge/data",
+          "target": "/data"
+        },
+        {
+          "type": "bind",
+          "source": "/mnt/HC_Volume_107813685/contextforge/plugins",
+          "target": "/app/plugins/propria",
+          "read_only": true
+        }
+      ],
+      "labels": {
+        "traefik.enable": "false"
+      },
+      "mem_limit": "1g",
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "python3 -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4444/health').status==200 else 1)\""
+        ],
+        "interval": "30000000000ns",
+        "timeout": "5000000000ns",
+        "retries": 5,
+        "start_period": "40000000000ns"
+      }
+    }
+  },
+  "networks": {
+    "probata": {
+      "external": true
+    }
+  }
+}

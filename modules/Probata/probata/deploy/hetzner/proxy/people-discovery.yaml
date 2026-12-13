@@ -1,0 +1,37 @@
+{
+  "http": {
+    "routers": {
+      "people-discovery-private": {
+        "rule": "Host(`contextforge.int.mitechconsult.com`) && (Path(`/people-discovery/mcp`) || Path(`/people-discovery/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge@file",
+        "middlewares": [
+          "tailnet-only@file",
+          "people-discovery-private-rewrite",
+          "people-discovery-private-identity"
+        ],
+        "tls": {
+          "certResolver": "letsencrypt-dns"
+        },
+        "priority": 600
+      }
+    },
+    "middlewares": {
+      "people-discovery-private-rewrite": {
+        "replacePath": {
+          "path": "/servers/6c8adfa46bb74dfdba30afa366daabc0/mcp"
+        }
+      },
+      "people-discovery-private-identity": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-Context-Forge-Gateway-Id": "281e24404c2e41a1b9f5a1a7dc721603",
+            "X-MCP-Resource": "https://contextforge.int.mitechconsult.com/people-discovery/mcp"
+          }
+        }
+      }
+    }
+  }
+}
