@@ -402,28 +402,6 @@ def _unwrap_sql_response(response: httpx.Response) -> list[Any]:
     return out
 
 
-async def query_sql_async(
-    query: str,
-    *,
-    config: AnalysisDBConfig | None = None,
-    env: Mapping[str, str] | None = None,
-    timeout: float = 60.0,
-) -> list[Any]:
-    """Run SurrealQL over HTTP ``/sql`` asynchronously using the unified ``analysis/main`` config."""
-    cfg = load_analysis_db_config(env) if config is None else config
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(
-                cfg.sql_url,
-                content=query,
-                auth=cfg.basic_auth,
-                headers=cfg.sql_headers,
-            )
-    except httpx.HTTPError as exc:
-        raise AnalysisDBQueryError(f"SurrealDB analysis database unreachable: {exc}") from None
-    return _unwrap_sql_response(response)
-
-
 def query_sql_sync(
     query: str,
     *,
