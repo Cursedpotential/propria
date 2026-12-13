@@ -1,0 +1,10 @@
+services:
+  coredns:
+    image: local/propria-split-dns:1.12.0
+    pull_policy: never
+    build:
+      context: ./modules/Probata/probata/deploy/dns
+    restart: unless-stopped
+    ports:
+      - "${DNS_TAILNET_IP:?Set the server Tailnet IP}:53:53/udp"
+      - "${DNS_TAILNET_IP:?Set the server Tailnet IP}:53:53/tcp"
