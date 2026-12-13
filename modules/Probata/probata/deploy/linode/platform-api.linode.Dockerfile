@@ -6,7 +6,8 @@ RUN --mount=type=cache,id=propria-linode-web-npm,target=/root/.npm npm ci --no-a
 COPY modules/Probata/probata/modules/workbench/web/ ./
 RUN npm run build
 
-FROM platform-api:sbv-groups-6fa179d27
+# The Linode build host pins the accepted b2f6799cb Platform runtime under this tag.
+FROM platform-api:linode-base-b2f6799cb
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=webbuild /web/dist/ /app/static/
