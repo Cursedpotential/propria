@@ -1,0 +1,12 @@
+[Unit]
+Description=Preserve Tailnet client addresses for Hetzner HTTPS
+Wants=network-online.target tailscaled.service docker.service
+After=network-online.target tailscaled.service docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/propria-preserve-tailnet-https-source
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
