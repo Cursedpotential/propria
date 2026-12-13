@@ -30,4 +30,12 @@ Commit `7d35f7358` routes SMS SurrealQL through official Python SDK v3 over WebS
 
 Linode Platform API rollout `cy0ilyye6h6mky9gjql5f9oz` finished at `1ad653aa65829478628267bca1fab8c0700da6a4`. Both changed Python files in the serving image match their Git blobs. The public API matched all **17** incumbent results from the existing Linode devbox: three message tables and conversation lists, both pages for each tested conversation, run list and receipt, two raw pages with cursor, attachment list, one real HTTP 206 attachment byte range, and the expected HTTP 404 for an unknown table. Production reads performed no case writes or workflow starts.
 
-Resume the strict generator work in the existing TASK-310 workspace. Preserve the queued TASK-296 order and its end-to-end Studio retirement acceptance.
+The strict generator work remains in the existing TASK-310 workspace. The SMS transport cutover is complete independently.
+
+## Studio approval callback retirement
+
+Commit `f300369c2` removes the two private Studio approval worker HTTP callbacks and their generated contract entries. The current Go worker already runs approval execution and reminders through native child steps. The live queue had one activity poller and retained histories showed 26 completed approval executions and 12 completed reminders.
+
+Coolify rollout `qawfxef02rsyey9wjrximucr` serves `f300369c231f98388d88c057453ef2c653192235`. The three changed server files match the deployed Git blobs. The 449-path root OpenAPI document exactly matches the generated input with the two old operations removed. Calls to the retired POST paths return the same 405 as an unmatched POST. Real running and completed proposals still open through the normal Studio status route with the same states as Temporal. All 17 SMS comparisons passed again after this release.
+
+TASK-296 remains open for the native Go Studio library and migration of the active Workbench routes. The mounted Python Studio still serves the actual caller groups. The existing worker bridge launches Python child steps and the current root `/v1` routes are tailnet-open. Carry the existing actor checks through the shared Platform boundary while migrating callers, then retire the corresponding old routes and implementation.
