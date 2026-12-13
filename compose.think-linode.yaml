@@ -1,9 +1,10 @@
 {
-  "name": "propria-think",
   "services": {
     "think": {
+      "image": "propria-think:linode-coolify",
+      "pull_policy": "never",
       "build": {
-        "context": ".",
+        "context": "./modules/think",
         "dockerfile": "Dockerfile"
       },
       "restart": "unless-stopped",
