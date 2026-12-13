@@ -3,7 +3,7 @@
   "services": {
     "think": {
       "build": {
-        "context": "../../../../think",
+        "context": ".",
         "dockerfile": "Dockerfile"
       },
       "restart": "unless-stopped",
