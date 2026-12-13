@@ -1,0 +1,39 @@
+http:
+  routers:
+    propria-logto-core:
+      rule: "Host(`login.mitechconsult.com`)"
+      entryPoints: [https]
+      service: propria-logto-core
+      tls:
+        certResolver: letsencrypt-dns
+    propria-logto-oauth-metadata:
+      rule: >-
+        Host(`login.mitechconsult.com`) && (
+        Path(`/.well-known/oauth-authorization-server/oidc`) ||
+        Path(`/.well-known/openid-configuration/oidc`) ||
+        Path(`/oidc/.well-known/oauth-authorization-server`))
+      priority: 300
+      entryPoints: [https]
+      service: propria-logto-core
+      middlewares: [propria-logto-oauth-metadata-path]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-logto-admin:
+      rule: "Host(`logto.int.mitechconsult.com`)"
+      entryPoints: [https]
+      service: propria-logto-admin
+      middlewares: [tailnet-only@file]
+      tls: {}
+  middlewares:
+    propria-logto-oauth-metadata-path:
+      replacePath:
+        path: /oidc/.well-known/openid-configuration
+  services:
+    propria-logto-core:
+      loadBalancer:
+        servers:
+          - url: http://logto:3001
+    propria-logto-admin:
+      loadBalancer:
+        servers:
+          - url: http://logto:3002

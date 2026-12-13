@@ -13,6 +13,8 @@ export const dcrPath = '/reg';
 const issuer = process.env.PROPRIA_DCR_ISSUER;
 const mcpOrigin = URL.parse(process.env.PROPRIA_DCR_MCP_ORIGIN ?? '');
 const registeredAppDescription = 'Automatically registered MCP OAuth client';
+const confidentialAuthMethods = ['client_secret_basic', 'client_secret_post'] as const;
+const allowedAuthMethods = new Set(['none', 'client_secret_post', 'client_secret_basic']);
 const grantTypes = ['authorization_code', 'refresh_token'] as const;
 const responseTypes = ['code'] as const;
 const allowedUserScopes = new Set(['profile', 'email']);
@@ -26,6 +28,14 @@ export const dcrRegistration = (envSet: EnvSet) => ({
   issueRegistrationAccessToken: false,
   idFactory: () => generateStandardId(),
 });
+
+const registrationDescription = (method: string) =>
+  `${registeredAppDescription} [auth:${method}]`;
+
+export function registeredClientMetadata(description: string | null | undefined): AllClientMetadata {
+  const method = confidentialAuthMethods.find((auth) => description === registrationDescription(auth));
+  return method ? { application_type: 'native', token_endpoint_auth_method: method } : {};
+}
 
 // Any client may register its own callbacks (RFC 7591). The provider then
 // exact-matches the redirect_uri at authorization against what was registered.
@@ -49,9 +59,14 @@ function normalizeRegistration(body: unknown): Json {
     throw new errors.InvalidRedirectUri('Register one to five valid redirect URIs.');
   }
 
-  if (request.token_endpoint_auth_method !== undefined
-      && request.token_endpoint_auth_method !== 'none') {
-    throw invalidMetadata('MCP dynamic registration accepts public OAuth clients.');
+  const authMethod =
+    request.token_endpoint_auth_method === undefined
+      ? 'none'
+      : request.token_endpoint_auth_method;
+  if (typeof authMethod !== 'string' || !allowedAuthMethods.has(authMethod)) {
+    throw invalidMetadata(
+      'MCP dynamic registration accepts none, client_secret_post, or client_secret_basic.'
+    );
   }
 
   if (request.grant_types !== undefined && (!Array.isArray(request.grant_types)
@@ -77,7 +92,7 @@ function normalizeRegistration(body: unknown): Json {
     client_name: typeof name === 'string' ? name.trim() : 'MCP client',
     redirect_uris: [...new Set(redirects as string[])],
     application_type: 'native',
-    token_endpoint_auth_method: 'none',
+    token_endpoint_auth_method: authMethod,
     grant_types: [...grantTypes],
     response_types: [...responseTypes],
   };
@@ -121,11 +136,19 @@ export function createDcrMiddleware(envSet: EnvSet): Middleware {
 
 export async function persistRegisteredClient(queries: Queries, id: string, properties: unknown) {
   const client = properties as AllClientMetadata;
+  const authMethod = client.token_endpoint_auth_method ?? 'none';
   if (!mcpOrigin || client.client_id !== id || !client.client_name || client.application_type !== 'native'
-      || client.token_endpoint_auth_method !== 'none' || !client.redirect_uris?.length
+      || !allowedAuthMethods.has(authMethod) || !client.redirect_uris?.length
       || !client.redirect_uris.every(isAllowedCallback)) {
     throw invalidMetadata('MCP registration metadata did not pass validation.');
   }
+
+  const isConfidential = authMethod !== 'none';
+  const clientSecret =
+    isConfidential && typeof client.client_secret === 'string' && client.client_secret.length > 0
+      ? client.client_secret
+      : generateInternalSecret();
+  const description = isConfidential ? registrationDescription(authMethod) : registeredAppDescription;
 
   const [userScopes, permittedScopes] = await Promise.all([
     queries.cimd.userScopes.findAll(),
@@ -145,10 +168,10 @@ export async function persistRegisteredClient(queries: Queries, id: string, prop
     const applications = createApplicationQueries(transaction);
     await applications.insertApplication({
       id,
-      secret: generateInternalSecret(),
+      secret: clientSecret,
       name,
-      description: registeredAppDescription,
-      type: ApplicationType.Native,
+      description,
+      type: isConfidential ? ApplicationType.Traditional : ApplicationType.Native,
       isThirdParty: true,
       oidcClientMetadata: { redirectUris: redirects, postLogoutRedirectUris: [] },
     });

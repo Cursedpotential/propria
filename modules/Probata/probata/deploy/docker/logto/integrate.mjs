@@ -43,7 +43,14 @@ wireSource(adapter, [
   [
     "import { shouldTreatAsCimdClient } from './cimd/index.js';",
     "import { shouldTreatAsCimdClient } from './cimd/index.js';\n" +
-      "import { dcrEnabled, persistRegisteredClient } from './propria-dcr.js';",
+      "import { dcrEnabled, persistRegisteredClient, registeredClientMetadata } from './propria-dcr.js';",
+  ],
+  [
+    '          return transpileClient(application, clientScopes);',
+    '          return {\n' +
+      '            ...transpileClient(application, clientScopes),\n' +
+      '            ...(dcrEnabled(envSet) && registeredClientMetadata(application.description)),\n' +
+      '          };',
   ],
   [
     '      upsert: reject,\n      find: async (id) => {',

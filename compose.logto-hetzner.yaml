@@ -1,0 +1,30 @@
+name: propria-logto
+services:
+  logto:
+    image: local/propria-logto:1.46.0-dcr-r4
+    pull_policy: never
+    build:
+      context: ./modules/Probata/probata/deploy/docker/logto
+      args:
+        LOGTO_DCR_ISSUER: https://login.mitechconsult.com/oidc
+        LOGTO_DCR_MCP_ORIGIN: https://mcp.mitechconsult.com
+    container_name: propria-logto
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "npm run cli db alteration deploy latest && npm start"]
+    env_file:
+      - path: /data/probata/secrets/hetzner/logto.env
+        format: raw
+    networks:
+      probata:
+        aliases: [logto]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/status >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+networks:
+  probata:
+    external: true
+    name: probata
