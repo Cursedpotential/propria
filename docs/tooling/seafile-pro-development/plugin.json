@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seafile-pro-development",
-  "version": "0.1.0",
-  "description": "Build and prepare a private Seafile Pro Docker deployment with versioned runbooks and a code-mode MCP development contract.",
+  "version": "0.2.0",
+  "description": "Develop a Seafile Pro Docker deployment with versioned runbooks, Seafile AI and LiteLLM configuration, and hosted MCP documentation.",
   "extensions": {
     "com.openai": {
       "interface": {

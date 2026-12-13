@@ -1,8 +1,8 @@
 ---
 name: seafile-pro-mcp
-description: Use when designing the hosted MCP service, code-mode capabilities, tools, resources and an optional MCP App for Seafile Pro.
+description: Use when hosting Seafile documentation through ContextForge or designing code-mode Seafile analysis, content and management tools.
 ---
 
-# Develop the hosted MCP integration
+# Hosted Seafile MCP
 
-Use [MCP development contract](references/mcp.md) to implement the future server within the existing Propria MCP runtime. This release provides development skills. Client-visible runtime tools appear when the later service is implemented, deployed, authenticated and bound.
+Use the [MCP development guide](references/mcp.md) for the existing runtime. The docs tool lists and searches the bundled skills. Build out content analysis and mutations on the same integration when those tools are implemented.

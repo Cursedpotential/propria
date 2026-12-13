@@ -16,3 +16,5 @@ Use the [13.0 Pro Docker guide](https://manual.seafile.com/13.0/setup/setup_pro_
 With an external proxy, the core Docker upstream typically handles the UI, its internal file route and DAV. Validate paths as used by clients. Proxy add-on routes to the exact documented application listener, accounting for prefix stripping where the upstream expects a root URL. The vendor's example listener ports are not a mandate to publish them outside the private network. Use one consistent HTTPS external address and resolve it for the Office callback path.
 
 When staging the same template in another environment, derive a fresh configuration from the pinned release rather than carrying live credentials and IP addresses between environments.
+
+For AI, add `seafile-ai.yml` and use [the 13.0 AI settings](../../seafile-pro-ai/references/ai.md).
