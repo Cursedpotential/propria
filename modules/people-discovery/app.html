@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>People Discovery</title>
+<style>
+:root {color-scheme:dark; font-family:system-ui,sans-serif; color:#e8edf6; background:#141921}
+* {box-sizing:border-box}
+body {max-width:76rem; margin:0 auto; padding:1.25rem}
+h1 {font-size:1.5rem; margin:0 0 1rem}
+h2 {font-size:1.04rem; margin:0 0 .7rem}
+button,input,textarea,select {font:inherit; color:inherit; background:#212b39; border:1px solid #526584; border-radius:.35rem; padding:.42rem .55rem}
+button {cursor:pointer}
+button:disabled {opacity:.55; cursor:default}
+:focus-visible {outline:2px solid #85b5ff; outline-offset:2px}
+main {display:grid; grid-template-columns:minmax(13rem,1fr) minmax(0,2fr); gap:.9rem}
+section,details {border:1px solid #39485c; border-radius:.5rem; padding:.85rem; min-width:0; background:#19212c}
+details {margin-bottom:.75rem}
+summary {cursor:pointer}
+form {display:flex; gap:.55rem; align-items:end; flex-wrap:wrap; margin:.8rem 0}
+label {display:grid; gap:.25rem; font-size:.88rem}
+textarea {display:block; width:100%; min-height:5rem}
+pre,output {white-space:pre-wrap; overflow-wrap:anywhere}
+pre {max-height:50vh; overflow:auto; padding:1rem; background:#10161e; border-radius:.35rem}
+ul,ol {padding-left:1.25rem}
+li {margin:.35rem 0; overflow-wrap:anywhere}
+#sources button {display:block; width:100%; text-align:left; overflow-wrap:anywhere}
+#sources {list-style:none; padding:0; max-height:45vh; overflow:auto}
+.row {display:flex; gap:.55rem; flex-wrap:wrap; align-items:center}
+.muted {color:#b0bfd3; overflow-wrap:anywhere; font-size:.87rem}
+[hidden] {display:none!important}
+@media(max-width:40rem) {main {grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<h1>People Discovery</h1>
+<details open>
+<summary>Add documents</summary>
+<form id="upload"><label>Upload files<input id="files" type="file" multiple required></label><button>Upload</button></form>
+<form id="mount"><label>Mounted paths, one per line<textarea id="paths" rows="2" required></textarea></label><button>Import paths</button></form>
+<form id="remote">
+<label>Source<select id="provider"><option value="drive">Google Drive</option><option value="s3">S3</option></select></label>
+<label id="bucket-label" hidden>Bucket<input id="bucket"></label>
+<label><span id="item-label">File ID</span><input id="item" required></label>
+<label>Revision or version (optional)<input id="version"></label>
+<button>Import</button>
+</form>
+<button id="watch" type="button">Check watched folder</button>
+</details>
+<p id="status" role="status" aria-live="polite">Connecting to the workspace…</p>
+<output id="receipts"></output>
+<main>
+<section aria-label="Sources">
+<div class="row"><h2>Sources</h2><button id="refresh" type="button">Refresh</button></div>
+<ul id="sources"></ul>
+<div class="row">
+<button id="export" type="button">Export workspace</button>
+<label>Restore workspace<input id="restore" type="file" accept=".json"></label>
+</div>
+</section>
+<section aria-label="Source reader">
+<h2 id="title">Select a source</h2>
+<div id="reader" hidden>
+<div class="row">
+<button id="previous" type="button">Previous</button><output id="position"></output>
+<button id="next" type="button">Next</button><button id="original" type="button">Download original</button>
+</div>
+<p id="pin" class="muted"></p>
+<pre id="excerpt" tabindex="0"></pre>
+<form id="note">
+<label style="width:100%">Note<textarea id="body" required></textarea></label>
+<button>Save note</button>
+</form>
+<h2>Note revisions</h2>
+<ol id="notes"></ol>
+<form id="review">
+<label>Reviewer<input id="author" required></label>
+<label>Review scope<input id="scope" required></label>
+<button>Export selected revisions</button>
+</form>
+</div>
+</section>
+</main>
+<script>
+"use strict";
+const element = id => document.getElementById(id);
+const pending = new Map();
+let counter = 0;
+let origin = "*";
+let active;
+let ordinal = 1;
+
+function rpc(method, params) {
+  const id = ++counter;
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("The workspace did not respond."));
+    }, 120000);
+    pending.set(id, { resolve, reject, timeout });
+    window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, origin);
+  });
+}
+
+window.addEventListener("message", event => {
+  if (event.source !== window.parent || (origin !== "*" && event.origin !== origin)) return;
+  const message = event.data;
+  if (message?.jsonrpc !== "2.0" || !pending.has(message.id)) return;
+  if (origin === "*" && event.origin !== "null") origin = event.origin;
+  const request = pending.get(message.id);
+  pending.delete(message.id);
+  clearTimeout(request.timeout);
+  if (message.error) request.reject(new Error(message.error.message || "MCP request failed."));
+  else request.resolve(message.result);
+});
+
+async function call(name, args = {}) {
+  const result = await rpc("tools/call", { name: "discovery_" + name, arguments: args });
+  if (result?.isError) throw new Error(result.content?.find(item => item.type === "text")?.text || "Operation failed.");
+  if (result?._meta?.workspace === undefined) throw new Error("The host omitted the private workspace response.");
+  return result._meta.workspace;
+}
+
+function status(text) { element("status").textContent = text; }
+function action(fn) {
+  return async event => {
+    event?.preventDefault();
+    try {
+      await fn();
+    } catch (error) {
+      status(error.message);
+    }
+  };
+}
+
+function showResults(batch) {
+  element("receipts").textContent = (batch?.files || []).map(file => {
+    const location = file.path ? file.path + " — " : "";
+    return location + file.status + (file.error ? " (" + file.error + ")" : "");
+  }).join("\n");
+}
+
+async function refresh() {
+  const sources = await call("sources");
+  element("sources").replaceChildren();
+  sources.forEach(source => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.textContent = source.path;
+    button.title = source.sha256;
+    button.onclick = action(() => { active = source; ordinal = 1; return showPage(); });
+    row.append(button);
+    element("sources").append(row);
+  });
+  status(sources.length ? sources.length + " source versions." : "Add a document to begin.");
+}
+
+async function showPage() {
+  if (!active) return;
+  const page = { id: active.id, ordinal };
+  const [record, notes] = await Promise.all([call("read", page), call("notes", page)]);
+  if (active.id !== page.id || ordinal !== page.ordinal) return;
+  element("reader").hidden = false;
+  element("title").textContent = active.path;
+  element("pin").textContent = record.locator + " · SHA-256 " + active.sha256;
+  element("position").textContent = ordinal + " / " + active.page_count;
+  element("previous").disabled = ordinal <= 1;
+  element("next").disabled = ordinal >= active.page_count;
+  element("original").disabled = active.size > 8 * 1024 ** 2;
+  element("excerpt").textContent = record.text || "No extracted text for this source position.";
+  element("notes").replaceChildren();
+  notes.forEach(note => {
+    const row = document.createElement("li");
+    const label = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.value = String(note.revision);
+    label.className = "row";
+    label.append(check, "Revision " + note.revision + " · " + note.body);
+    row.append(label);
+    element("notes").append(row);
+  });
+  element("body").value = notes.at(-1)?.body || "";
+}
+
+function download(name, contents, type = "application/json") {
+  const href = URL.createObjectURL(new Blob([contents], {type}));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
+function encode(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not open " + file.name));
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+    reader.readAsDataURL(file);
+  });
+}
+
+element("provider").onchange = () => {
+  const s3 = element("provider").value === "s3";
+  element("bucket-label").hidden = !s3;
+  element("bucket").required = s3;
+  element("item-label").textContent = s3 ? "Object key" : "File ID";
+};
+element("remote").onsubmit = action(async () => {
+  const provider = element("provider").value;
+  const target = provider === "drive" ? { file_id: element("item").value.trim() } :
+    { bucket: element("bucket").value.trim(), key: element("item").value };
+  const version = element("version").value.trim();
+  showResults(await call("remote", {items: [{provider, ...target, ...(version && {version})}]}));
+  await refresh();
+});
+element("upload").onsubmit = action(async () => {
+  const result = {files: []};
+  for (const file of element("files").files) {
+    status("Importing " + file.name);
+    try {
+      if (file.size > 8 * 1024 ** 2) throw new Error("Use the mounted intake folder for files over 8 MiB.");
+      const batch = await call("upload", {name: file.name, data: await encode(file)});
+      result.files.push(...batch.files);
+    } catch (error) {
+      result.files.push({path: file.name, status:"failed", error: error.message});
+    }
+    showResults(result);
+  }
+  await refresh();
+});
+element("mount").onsubmit = action(async () => {
+  const paths = element("paths").value.split(/\r?\n/).filter(line => line.trim());
+  showResults(await call("batch", {paths}));
+  await refresh();
+});
+element("watch").onclick = action(async () => {
+  const result = await call("watch_status");
+  await refresh();
+  showResults(result);
+  status(result.error || (result.enabled ? "The watched folder is active." : "No watched folder is configured."));
+});
+element("refresh").onclick = action(refresh);
+element("previous").onclick = action(() => { --ordinal; return showPage(); });
+element("next").onclick = action(() => { ++ordinal; return showPage(); });
+element("note").onsubmit = action(async () => {
+  await call("note", {id: active.id, ordinal, body: element("body").value});
+  await showPage();
+  status("Note saved.");
+});
+element("original").onclick = action(async () => {
+  const item = await call("original", {id: active.id, ordinal});
+  download(item.name, Uint8Array.from(atob(item.data), letter => letter.charCodeAt(0)), item.media_type);
+});
+element("export").onclick = action(async () => {
+  download("people-discovery-workspace.json", JSON.stringify(await call("export"), null, 2));
+});
+element("restore").onchange = action(async () => {
+  const file = element("restore").files[0];
+  if (!file) return;
+  await call("restore", {bundle: JSON.parse(await file.text())});
+  await refresh();
+  status("Workspace restored and verified.");
+});
+element("review").onsubmit = action(async () => {
+  const selections = [...element("notes").querySelectorAll("input:checked")].map(check => ({
+    id: active.id, ordinal, revision: Number(check.value)
+  }));
+  if (!selections.length) throw new Error("Select at least one note revision.");
+  const bundle = await call("review_export", {author: element("author").value, scope: element("scope").value, selections});
+  download("people-discovery-review.json", JSON.stringify(bundle, null, 2));
+});
+action(async () => {
+  await rpc("ui/initialize", {appInfo:{name:"People Discovery", version:"0.1.0"},
+    appCapabilities:{}, protocolVersion:"2026-01-26"});
+  window.parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized"}, origin);
+  await refresh();
+})();
+</script>
+</body>
+</html>
