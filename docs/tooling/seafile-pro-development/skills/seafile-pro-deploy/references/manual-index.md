@@ -12,3 +12,4 @@ These runbooks include extracted configuration facts, commands and workflows, wi
 | Backup, recovery, upgrades and other Pro features | [Operations](../../seafile-pro-operations/references/operations.md), [feature register](../../seafile-pro-operations/references/feature-register.md) | [Recovery](https://manual.seafile.com/13.0/administration/backup_recovery/) |
 | Future MCP and UI integration | [MCP development contract](../../seafile-pro-mcp/references/mcp.md) | [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) |
 | Seafile AI and model routing | [Seafile AI](../../seafile-pro-ai/references/ai.md) | [13.0 extension](https://manual.seafile.com/13.0/extension/seafile-ai/) |
+| Cross-tailnet application access | [VPS host mounts](../../seafile-pro-clients/references/tailnet-mounts.md) | [rclone Seafile backend](https://rclone.org/seafile/) |

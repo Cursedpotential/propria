@@ -15,3 +15,5 @@ Edit persistent `seafdav.conf` per the Docker guide. For the usual /seafdav endp
 ## Docker FUSE settings extracted from the manual
 
 The vendor example binds host `/opt/seafile-fuse` to `/seafile-fuse` with `rshared` propagation, and runs the Seafile service with privileged mode plus `SYS_ADMIN`. Review that privilege change before applying this variant. From the installed Seafile server directory, use `./seaf-fuse.sh start /seafile-fuse` and verify both container and host views. Keep FUSE optional when using exclusively account-scoped clients.
+
+For a shared application filesystem path, configure [host mounts on the tailnet](tailnet-mounts.md).
