@@ -1,15 +1,12 @@
-"""Container Studio approvals in the Platform API: the private routes the approval workflow's Activities call.
+"""Container Studio approvals in the Platform API and the native proposal runner.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S4 of E1). Real kit on a throwaway embedded SurrealKV store under
 pytest's ``tmp_path`` (purged with it); no Temporal server: the workflow's part is tested in
-``modules/engine/studioproposal`` with Temporal's test environment. Here the "workflow" is a stand-in that calls the
-private execute route exactly as the Intake Activity does, so the route, the stored decision and the kit's runner are
-exercised for real.
+``modules/engine/studioproposal`` with Temporal's test environment. Here the workflow stand-in calls the same
+proposal runner and reference serializer as the worker's native child step.
 """
 
 from __future__ import annotations
-
-from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, Request
@@ -19,20 +16,21 @@ pytest.importorskip("propria_containerkit", reason="Container Studio kit is not 
 pytest.importorskip("surrealdb_embedded")
 
 from propria_containerkit.api import create_app
+from propria_containerkit.membership import MembershipError
 from propria_containerkit.sessions import SessionManager
 from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
 
-from server.studio.approvals import ProposalWorkflowService, register_internal_approvals
+from server.studio.approvals import ProposalWorkflowService, outcome_refs
 
 AGENT, MATT = {"X-Test-Subject": "agent-1"}, {"X-Test-Subject": "matt-uid"}
 BLOCKS = {"request_key": "s4-routes", "blocks": [{"block": "container", "mode": "create", "label": "SMS-K_KINZEL-x"}]}
 
 
 class ActivityStandIn:
-    """Does what the workflow and its Intake Activity do: POST the private execute route, return status and body."""
+    """Execute the stored decision with the kit runner and return its outcome references."""
 
-    def __init__(self):
-        self.client: TestClient | None = None
+    def __init__(self, runner):
+        self.runner = runner
         self.started: list[str] = []
 
     def start(self, proposal_id):
@@ -42,14 +40,13 @@ class ActivityStandIn:
     def decide(self, proposal_id, decision_id, action):
         if action == "reject":
             return {"status": 200, "body": {"state": "rejected"}}
-        response = self.client.post(f"/v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute")
-        assert response.status_code == 200, response.text
-        return response.json()
+        status, body = self.runner.execute(proposal_id, decision_id)
+        return outcome_refs(status, body, proposal_id, decision_id)
 
 
 @pytest.fixture
 def platform(tmp_path, monkeypatch):
-    """The kit mounted in a Platform-like app with the private approval routes."""
+    """The kit mounted in a Platform-like app."""
     monkeypatch.setenv("CS_OWNER_SUBJECTS", "matt-uid")
     SessionManager.reset()
     data = tmp_path / "db"
@@ -67,7 +64,6 @@ def platform(tmp_path, monkeypatch):
         return await call_next(request)
 
     app = FastAPI()
-    register_internal_approvals(app, SimpleNamespace(app=kit, error=None))
     app.mount("/api/studio", kit)
     with TestClient(app) as client:
         yield client, kit, ws
@@ -75,10 +71,9 @@ def platform(tmp_path, monkeypatch):
     SessionManager.reset()
 
 
-def test_the_typed_name_lands_through_the_private_execute_route(platform):
+def test_the_typed_name_lands_through_the_native_proposal_runner(platform):
     client, kit, ws = platform
-    standin = ActivityStandIn()
-    standin.client = client
+    standin = ActivityStandIn(kit.state.proposal_runner)
     kit.state.proposal_workflow = standin
     made = client.post("/api/studio/api/proposals/blocks", headers=AGENT, json=BLOCKS)
     assert made.status_code == 202 and standin.started == [made.json()["proposal_id"]]
@@ -90,9 +85,9 @@ def test_the_typed_name_lands_through_the_private_execute_route(platform):
     body = approved.json()
     assert body["state"] == "approved" and body["proposal"]["state"] == "approved"
     assert ws.get_container(body["container_id"])["label"] == "SMS-K_KINZEL"
-    # The route returns references only: no proposal payload goes back through Temporal history.
+    # The result keeps only references in Temporal history.
     decision = body["decision_id"]
-    again = client.post(f"/v1/studio/proposals/{pid}/decisions/{decision}/execute").json()
+    again = standin.decide(pid, decision, "approve")
     assert set(again["body"]) <= {"state", "container_id", "membership_revision", "membership_revision_id",
                                   "receipt_id", "error", "idempotent", "proposal_id", "decision_id",
                                   "placements", "placement"}  # the approved move's references (2026-11-23)
@@ -102,13 +97,15 @@ def test_the_typed_name_lands_through_the_private_execute_route(platform):
     assert again["body"]["idempotent"] is True
 
 
-def test_the_private_routes_refuse_what_matt_did_not_decide(platform):
-    client, _kit, _ws = platform
+def test_the_native_runner_refuses_what_matt_did_not_decide(platform):
+    client, kit, _ws = platform
     pid = client.post("/api/studio/api/proposals/blocks", headers=AGENT, json=BLOCKS).json()["proposal_id"]
-    unknown = client.post(f"/v1/studio/proposals/{pid}/decisions/dec_{'0' * 32}/execute")
-    assert unknown.status_code == 404
-    reminded = client.post(f"/v1/studio/proposals/{pid}/reminders")
-    assert reminded.status_code == 200 and reminded.json()["waiting"] is True and reminded.json()["reminders"] == 1
+    runner = kit.state.proposal_runner
+    with pytest.raises(MembershipError) as unknown:
+        runner.execute(pid, "dec_" + "0" * 32)
+    assert unknown.value.status == 404
+    reminded = runner.remind(pid)
+    assert reminded["waiting"] is True and reminded["reminders"] == 1
 
 
 def test_without_temporal_configured_approval_fails_closed_and_can_be_approved_again(platform):
@@ -123,8 +120,7 @@ def test_without_temporal_configured_approval_fails_closed_and_can_be_approved_a
     # The decision is kept, and the row is retryable rather than stuck in "approving".
     assert stored["state"] == "failed" and stored["decisions"][-1]["decided_by"] == "matt-uid"
     assert ws._query("RETURN count(SELECT VALUE id FROM container);") == 0  # nothing ran
-    standin = ActivityStandIn()
-    standin.client = client
+    standin = ActivityStandIn(kit.state.proposal_runner)
     kit.state.proposal_workflow = standin  # Temporal is back
     again = client.post(f"/api/studio/api/proposals/{pid}/approve", headers=MATT, json={})
     assert again.status_code == 200, again.text

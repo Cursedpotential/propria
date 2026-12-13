@@ -2,12 +2,9 @@
 
 Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps, S4 option B). Matt, 2026-11-16 10:27-10:32: no HTTP hop;
 "registered as an Activity and a workflow in Temporal and it all stays neat together". The Go Activities
-``execute_container_studio_proposal`` and ``remind_container_studio_proposal`` (modules/engine/studioproposal) keep
-their names, reference validation and error classes, and run these two functions through the step runner
-(``python -m server.pystep <step>``, a memory-capped child process) instead of POSTing to the Platform API's private
-``/v1/studio/proposals/...`` routes. Both paths call the same kit code: ``ProposalRunner.execute`` and ``.remind``
-built by ``membership_router`` (modules/Consignatio/ContainerStudio), and the same reference trimming
-(``server.studio.approvals.outcome_refs``).
+``execute_container_studio_proposal`` and ``remind_container_studio_proposal`` (modules/engine/studioproposal) run
+these functions through the memory-capped step runner (``python -m server.pystep <step>``). The steps call
+``ProposalRunner.execute`` and ``.remind`` directly and return only the references needed by the workflow.
 
 Settings (the Go step table passes exactly these; deploy/proffer-worker.yaml sets them from deploy/exec.yaml's
 values): CS_DB_MODE (hosted), CS_DB_URL, CS_DB_NAMESPACE, CS_DB_DATABASE, CS_DB_USERNAME, CS_DB_PASSWORD_FILE,
@@ -15,7 +12,7 @@ CS_DB_AUTH_LEVEL, CS_DB_ENGINE_SERIES, CS_DB_INSECURE_REMOTE_OK, CS_SCAN_ROOTS_J
 CS_SUPERINDEX_PREFIXES_JSON, CS_RETIRED_KEY_PREFIXES_JSON, CS_OWNER_SUBJECTS, OBJECT_STORES_JSON (the ``.CELL/``
 B2 writer) and PROPRIA_PLACEMENT_UNITY_URL (the containers volume check).
 
-Errors, as the Go Activities classified the routes' answers: ``ProposalActivityFailed`` final for the kit's
+Go Activity errors: ``ProposalActivityFailed`` final for the kit's
 400/403/404/409/422 refusals (unknown decision, not Matt's, not an approval, already decided) and retried otherwise
 (working database unavailable); ``ProposalConfiguration`` final for a missing or invalid setting.
 """
@@ -142,8 +139,8 @@ def container_studio_proposal_execute_step(request: dict[str, Any]) -> dict[str,
     """Carry out Matt's stored decision once and return its outcome as references (Go execute_container_studio_proposal).
 
     Inputs: ``{"proposal_id", "decision_id"}``. Output: ``{"status", "body"}``: the kit's status and only the outcome
-    references (``outcome_refs``), the same answer the private execute route gave; a failed command is an outcome
-    (its status in the body), not an error. Effects: the approved command (create, adopt, edit, move or blocks), its
+    references (``outcome_refs``). A failed command's status is carried in the result body. Effects: the approved
+    command (create, adopt, edit, move or blocks), its
     ``.CELL/`` home in B2, the SurrealFS view and the ``cs_proposal`` row, all done by the kit; a repeat of the
     same decision returns the recorded outcome. The actor is the stored decision's ``decided_by``, never the caller.
     Pick it only from ContainerStudioProposalWorkflow, after Matt's decision is stored.

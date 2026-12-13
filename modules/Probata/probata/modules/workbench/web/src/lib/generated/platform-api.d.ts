@@ -1614,46 +1614,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Execute
-     * @description Carry out Matt's stored decision once and return its outcome as references (Activity callback).
-     */
-    post: operations["execute_v1_studio_proposals__proposal_id__decisions__decision_id__execute_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/studio/proposals/{proposal_id}/reminders": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Reminders
-     * @description Count one 24-hour reminder on a waiting proposal (Activity callback).
-     */
-    post: operations["reminders_v1_studio_proposals__proposal_id__reminders_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/live": {
     parameters: {
       query?: never;
@@ -24577,69 +24537,6 @@ export interface operations {
         "application/json": components["schemas"]["PlacementActivityRequest"];
       };
     };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  execute_v1_studio_proposals__proposal_id__decisions__decision_id__execute_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        proposal_id: string;
-        decision_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  reminders_v1_studio_proposals__proposal_id__reminders_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        proposal_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
     responses: {
       /** @description Successful Response */
       200: {

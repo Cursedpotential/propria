@@ -14,8 +14,7 @@ package itself. (Activities moved from the retired Intake ``superindex`` worker 
 task steps; Claude Code · Opus 5.5 · 2026-11-16.)
 
 - ``ProposalWorkflowService`` is what the kit's routes see as ``app.state.proposal_workflow``: ``start`` and ``decide``.
-- ``register_internal_approvals`` keeps the two private routes the Activities called before task steps, so an Activity
-  retried by a worker still on the older build lands; ``outcome_refs`` is the one trimming both paths use.
+- ``outcome_refs`` limits the Go worker's child-step results to references suitable for Temporal history.
 """
 
 from __future__ import annotations
@@ -23,10 +22,8 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from typing import Any
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
 
 WORKFLOW = "ContainerStudioProposalWorkflow"
 UPDATE = "proposal_decision"
@@ -50,9 +47,8 @@ def outcome_refs(status: int, body: dict, proposal_id: str, decision_id: str) ->
     """Keep only references from a carried-out decision, for Temporal history. Pure.
 
     Inputs: ``ProposalRunner.execute``'s status and body, and the two IDs. Output: ``{"status", "body"}`` with the
-    OUTCOME_KEYS present in the body plus the proposal's state and the two IDs; never the command's payload. Used by
-    the private execute route and by the Go worker's execute step (server/studio/steps.py; task steps, Claude Code ·
-    Opus 5.5 · 2026-11-16), so both answer the same.
+    OUTCOME_KEYS present in the body plus the proposal's state and the two IDs. The Go worker's execute step returns
+    these references to Temporal history.
     """
     proposal = body.get("proposal") or {}
     refs = {k: body[k] for k in OUTCOME_KEYS if k in body}
@@ -259,56 +255,4 @@ def register_proposal_workflow(studio_app: FastAPI, env: dict[str, str] | None =
 _PROPOSAL_ID = re.compile(r"prop_[0-9a-f]{32}")
 
 
-def register_internal_approvals(app: FastAPI, studio: Any) -> None:
-    """Add the two private routes the approval workflow's Activities call, on the existing private ``/v1`` surface.
-
-    ``POST /v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute``: carry out Matt's stored decision once
-    (``ProposalRunner.execute``). It runs only a decision already stored on the row by Matt's own approve call; the
-    actor is the stored decision's, never the caller's, so a caller on this surface cannot approve anything itself.
-    Output: 200 ``{"status", "body"}`` with the command's outcome as references (a failed command is an outcome, not an
-    error), or the refusal's status (404 unknown decision, 403 not Matt's, 409 not an approval or already decided) and
-    503 while the kit or its database is unavailable.
-
-    ``POST /v1/studio/proposals/{proposal_id}/reminders``: count one 24-hour reminder; ``waiting`` False tells the
-    workflow the proposal was decided elsewhere and it can end.
-    """
-
-    def runner():
-        """The kit's ``ProposalRunner``, or None while the kit is not mounted."""
-        return getattr(getattr(studio, "app", None) and studio.app.state, "proposal_runner", None)
-
-    async def call(operation):
-        """Run one kit call in a thread and map its refusals to HTTP statuses."""
-        from fastapi import HTTPException
-
-        if runner() is None:
-            return JSONResponse({"error": {"code": "studio_unavailable", "message": studio.error or
-                                           "Container Studio is not mounted"}}, status_code=503)
-        try:
-            return await asyncio.to_thread(operation)
-        except HTTPException as exc:
-            return JSONResponse({"error": {"code": "studio_unavailable", "message": str(exc.detail)}},
-                                status_code=exc.status_code)
-        except Exception as exc:
-            if type(exc).__name__ == "MembershipError":
-                return JSONResponse({"error": exc.error}, status_code=exc.status)  # type: ignore[attr-defined]
-            raise
-
-    @app.post("/v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute")
-    async def execute(proposal_id: str, decision_id: str):
-        """Carry out Matt's stored decision once and return its outcome as references (Activity callback)."""
-
-        def run():
-            """Execute, then keep only references for Temporal history."""
-            status, body = runner().execute(proposal_id, decision_id)
-            return outcome_refs(status, body, proposal_id, decision_id)
-
-        return await call(run)
-
-    @app.post("/v1/studio/proposals/{proposal_id}/reminders")
-    async def reminders(proposal_id: str):
-        """Count one 24-hour reminder on a waiting proposal (Activity callback)."""
-        return await call(lambda: runner().remind(proposal_id))
-
-
-__all__ = ["ProposalWorkflowService", "register_internal_approvals", "register_proposal_workflow", "workflow_id"]
+__all__ = ["ProposalWorkflowService", "register_proposal_workflow", "workflow_id"]
