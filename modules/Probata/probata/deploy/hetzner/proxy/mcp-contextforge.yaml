@@ -1,0 +1,21 @@
+http:
+  routers:
+    public-mcp-contextforge:
+      rule: 'Host(`mcp.mitechconsult.com`) || HostRegexp(`^[a-z0-9-]+\.mcp\.mitechconsult\.com$`)'
+      entryPoints: [https]
+      service: linode-contextforge-ingress
+      tls:
+        certResolver: letsencrypt-dns
+        domains:
+          - main: mcp.mitechconsult.com
+            sans: ["*.mcp.mitechconsult.com"]
+  services:
+    linode-contextforge-ingress:
+      loadBalancer:
+        passHostHeader: true
+        serversTransport: linode-mcp-tls
+        servers:
+          - url: https://100.124.0.81:443
+  serversTransports:
+    linode-mcp-tls:
+      serverName: mcp.mitechconsult.com

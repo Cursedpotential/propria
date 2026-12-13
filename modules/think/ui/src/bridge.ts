@@ -21,12 +21,13 @@ export function unpack<T>(result: BridgeResult): T {
 }
 
 export function tool<T>(operation: string, args: ToolArguments = {}): Promise<T> {
-  return bridge.callServerTool({ name: resolveName(operation), arguments: args }).then(unpack<T>);
+  const name = (resolveName ?? launcherName() ?? rawName)(operation);
+  return bridge.callServerTool({ name, arguments: args }).then(unpack<T>);
 }
 
 type NameResolver = (name: string) => string;
 const rawName: NameResolver = (name) => name;
-let resolveName = rawName;
+let resolveName: NameResolver | undefined;
 
 function launcherName(): NameResolver | undefined {
   const launcher = bridge.getHostContext()?.toolInfo?.tool.name;
@@ -56,7 +57,7 @@ export async function listGraphs<T>(): Promise<T> {
       return result;
     } catch (error) {
       lastError = error;
-      if (!/(unknown|not found|unavailable|no such|not registered).*tool|tool.*(unknown|not found|unavailable|not registered)/i.test(String(error))) throw error;
+      if (!/(unknown|not found|unavailable|no such|not registered).*tool|tool.*(unknown|not found|unavailable|not registered|outside its trusted tool scope)/i.test(String(error))) throw error;
     }
   }
   throw lastError ?? new Error("Think could not locate its graph tools.");
