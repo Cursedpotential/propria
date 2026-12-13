@@ -24,7 +24,19 @@ http:
       service: propria-logto-admin
       middlewares: [tailnet-only@file]
       tls: {}
+    propria-logto-admin-legacy:
+      rule: "Host(`logto.mitechconsult.com`)"
+      entryPoints: [https]
+      service: noop@internal
+      middlewares: [propria-logto-admin-redirect]
+      tls:
+        certResolver: letsencrypt-dns
   middlewares:
+    propria-logto-admin-redirect:
+      redirectRegex:
+        regex: '^https://logto\.mitechconsult\.com/(.*)$'
+        replacement: 'https://logto.int.mitechconsult.com/${1}'
+        permanent: true
     propria-logto-oauth-metadata-path:
       replacePath:
         path: /oidc/.well-known/openid-configuration
