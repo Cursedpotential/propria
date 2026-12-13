@@ -18,6 +18,8 @@ The owner subsequently completed the requirement verbatim: "and able to work wit
 
 The owner also clarified that existing and future collections include exports with sidecars, including Google Takeout. The [photo library review](../reviews/2026-12-13-photo-library-candidates.md#existing-and-future-exports-with-sidecars) applies Container Studio's existing Takeout and Package boundaries to that input.
 
+The owner said "photo pism seems like the one that best handle our needs". PhotoPrism is the preferred candidate for feasibility. The [release review](../reviews/2026-12-13-photo-library-candidates.md#photoprism-release-feasibility) identifies the exact sidecar lookup, metadata precedence and search fields to check against the existing Drive and Package contracts.
+
 ## Objective and evidenced state
 
 Compare existing photo software before proposing custom implementation. [Preliminary review and primary sources](../reviews/2026-12-13-photo-library-candidates.md) distinguish complete-application, API and code-donor candidates. Public documentation is reviewed; live compatibility is unverified. Existing TASK-25 remains the library/migration task. Prior TASK-310 and downstream sequence are not changed.
@@ -32,4 +34,4 @@ The missing words are resolved. Application selection and integration architectu
 
 ## Resumption
 
-Compare the candidates' API and sidecar support against an exact release. The proposed acceptance journey uses real exported images and their sidecars, keeps the export boundaries intact, checks metadata fidelity and opens both original source members from Propria. Repeat with a later export to check earlier links. The [review](../reviews/2026-12-13-photo-library-candidates.md) records the differences between Immich's XMP support, the community Takeout upload tool and PhotoPrism's JSON indexing.
+Check the preferred PhotoPrism release against a real Takeout's naming and metadata, including any supplemental JSON suffix. The proposed acceptance journey uses real exported images and their sidecars, keeps the export boundaries intact, checks metadata fidelity and opens both original source members from Propria. Repeat with a later export to check earlier links. Runtime verification remains pending.
