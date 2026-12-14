@@ -11,11 +11,8 @@ http:
     propria-public-litellm:
       rule: >-
         Host(`litellm.mitechconsult.com`) && (
-          Path(`/`) || Path(`/ui`) || Path(`/login`) || Path(`/models`) || Path(`/v1/models`) ||
-          PathPrefix(`/ui/`) || PathPrefix(`/sso/`) || PathPrefix(`/get/`) ||
-          PathPrefix(`/key/`) || PathPrefix(`/model/`) || PathPrefix(`/model_group/`) ||
-          PathPrefix(`/team/`) || PathPrefix(`/user/`) || PathPrefix(`/spend/`) ||
-          PathPrefix(`/global/`) || PathPrefix(`/organization/`) || PathPrefix(`/budget/`)
+        Path(`/`) || Path(`/ui`) || Path(`/login`) || Path(`/models`) || Path(`/v1/models`) ||
+        PathRegexp(`^/(ui|sso|get|key|model|model_group|team|user|spend|global|organization|budget)/`)
         )
       entryPoints: [https]
       service: propria-public-litellm
