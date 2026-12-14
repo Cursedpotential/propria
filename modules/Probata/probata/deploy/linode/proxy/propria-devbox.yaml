@@ -1,7 +1,7 @@
 http:
   routers:
     devbox-worker:
-      rule: Host(`devbox.int.mitechconsult.com`) && (Path(`/mcp`) || Path(`/a2a`) || PathPrefix(`/a2a/`))
+      rule: Host(`devbox.int.mitechconsult.com`) && (Path(`/a2a`) || PathPrefix(`/a2a/`))
       entryPoints: [https]
       service: devbox-worker
       middlewares: [tailnet-only@file]
