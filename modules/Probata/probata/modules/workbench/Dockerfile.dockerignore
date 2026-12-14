@@ -5,6 +5,7 @@
 !modules/workbench/api/**
 !modules/workbench/web/
 !modules/workbench/web/**
+!modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 !server/
 !server/__init__.py
 !server/core/

@@ -6,13 +6,14 @@
 
 # ---- Stage 1: web build -----------------------------------------------------
 FROM node:22-alpine AS webbuild
-WORKDIR /web
+WORKDIR /src/modules/workbench/web
 # package.json + package-lock.json first for layer caching; npm ci installs
 # exactly what's locked (deterministic) instead of npm install's unconstrained
 # resolution against whatever's newest on the registry at build time.
 COPY modules/workbench/web/package.json modules/workbench/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY modules/workbench/web/ ./
+COPY modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts /src/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 # output: Vite production bundle in /web/dist
 RUN npm run build
 
@@ -28,7 +29,7 @@ COPY modules/workbench/api/ ./
 COPY server/__init__.py /app/server/__init__.py
 COPY server/core/__init__.py server/core/embedding_model.py /app/server/core/
 COPY registry/embedding.yaml /app/registry/embedding.yaml
-COPY --from=webbuild /web/dist /app/static
+COPY --from=webbuild /src/modules/workbench/web/dist /app/static
 EXPOSE 8020
 # 0.0.0.0 inside the container is fine — host exposure is restricted to
 # ${BIND_IP} (tailnet) at the compose port-mapping layer.

@@ -22,46 +22,28 @@ limitations under the License.
 <script>
 import Apexchart from 'vue3-apexcharts'
 import EventBus from "@/event-bus.js";
+import { histogramOptions, histogramRangeChip, histogramSeries } from './explore-histogram'
 
 
 export default {
   props: ['chartData'],
   components: { Apexchart },
   data: function () {
+    const options = histogramOptions()
     return {
       options: {
+        ...options,
         chart: {
-          type: 'bar',
-          zoom: {
-            enabled: false,
-            type: 'x',
-            autoScaleYaxis: true,
-          },
-          foreColor: '#fff',
+          ...options.chart,
           animations: {
-            enabled: true,
+            ...options.chart.animations,
             easing: 'easeinout',
-            speed: 50,
-            animateGradually: {
-              enabled: true,
-              delay: 50,
-            },
             dynamicAnimation: {
               enabled: true,
               speed: 50,
             },
           },
           colors: ['#4285f'],
-          toolbar: {
-            show: true,
-            tools: {
-              download: false,
-              selection: true,
-              zoom: true,
-              zoomin: true,
-              zoomout: true,
-            },
-          },
           events: {
             dataPointSelection: (event, chartContext, config) => {
               this.emitFilterRequest(config)
@@ -69,9 +51,7 @@ export default {
           },
         },
         tooltip: {
-          enabled: true,
-          followCursor: false,
-          theme: 'dark',
+          ...options.tooltip,
           x: {
             formatter: (timestamp) => {
               let timerange = this.getBucketDateTimeRange(timestamp)
@@ -79,31 +59,6 @@ export default {
               return `${timerange.start.format('YYYY-MM-DD HH:mm:ss')} + ${duration.humanize()}`
             },
           },
-        },
-        plotOptions: {
-          bar: {
-            columnWidth: '95%',
-            borderRadius: 4,
-          },
-        },
-        dataLabels: {
-          enabled: false,
-        },
-        grid: {
-          xaxis: {
-            lines: {
-              show: false,
-            },
-          },
-          yaxis: {
-            lines: {
-              show: false,
-            },
-          },
-        },
-        xaxis: {
-          type: 'datetime',
-          tickPlacement: 'on',
         },
       },
     }
@@ -115,7 +70,7 @@ export default {
         data: [],
       }
       if (this.chartData) {
-        series.data = Object.entries(this.chartData.data).map((e) => [parseInt(e[0]), e[1]])
+        series.data = histogramSeries(this.chartData.data)
         return [series]
       }
       return [series]
@@ -146,13 +101,7 @@ export default {
       let timestamp = series[dataPointIndex][0]
       let timerange = this.getBucketDateTimeRange(timestamp)
 
-      let chip = {
-        field: '',
-        type: 'datetime_range',
-        value: timerange.start.toISOString() + ',' + timerange.end.toISOString(),
-        operator: 'must',
-        active: true,
-      }
+      let chip = histogramRangeChip(timerange.start.toISOString(), timerange.end.toISOString())
       this.$emit('addChip', chip)
     },
     setTheme() {

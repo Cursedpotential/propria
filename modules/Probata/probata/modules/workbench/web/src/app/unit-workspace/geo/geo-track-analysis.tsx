@@ -11,7 +11,7 @@ const eastern = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const presentTime = (value: string | null | undefined) =>
+export const presentTime = (value: string | null | undefined) =>
   value && Number.isFinite(Date.parse(value)) ? eastern.format(new Date(value)) : "Time unavailable";
 
 type SmsTable = { id: string; label: string; kind: string };
@@ -56,7 +56,7 @@ export function GeoTrackViewLinks({ sha, scope, trackId }: { sha: string; scope:
   return (
     <div className="flex flex-wrap gap-2 px-2 py-1" aria-label="Compare this track">
       <AppLink className="pw-button" href={geoTrackHref(params, "timeline")}>
-        Compare in Timeline
+        Open in Timesketch
       </AppLink>
       <AppLink className="pw-button" href={geoTrackHref(params, "graph")}>
         Open in Graph
@@ -111,22 +111,25 @@ export function GeoTrackPoints({ params, track }: { params: URLSearchParams; tra
   );
 }
 
-export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof useGeoTrackAnalysis> }) {
-  const { params, enabled, track, query, from, end, startAt, endAt } = selection;
-  const navigate = useAppNavigate();
+export function useGeoTrackSources(selection: ReturnType<typeof useGeoTrackAnalysis>) {
+  const { params, enabled, startAt, endAt } = selection;
   const timeline = readTimelineState(params);
-  const claimQuery = timelineQuery("claims", {
+  const claimState = {
     ...timeline,
     from: startAt,
     to: endAt,
     undated: false,
     container: "",
     package: "",
-  });
-  const claims = useQuery({
+  };
+  const claimQuery = timelineQuery("claims", claimState);
+  const claims = useInfiniteQuery({
     queryKey: ["geo-track-claims", claimQuery.toString()],
-    queryFn: ({ signal }) => readTimelinePage(claimQuery, signal),
+    queryFn: ({ signal, pageParam }) =>
+      readTimelinePage(timelineQuery("claims", claimState, { cursor: pageParam }), signal),
     enabled,
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
     retry: false,
   });
   const tables = useQuery({
@@ -151,8 +154,16 @@ export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof
     getNextPageParam: (last) => last.next_offset,
     retry: false,
   });
+  return { timeline, tables, choices, table, messages, claims };
+}
+
+export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof useGeoTrackAnalysis> }) {
+  const { params, enabled, track, query, from, end } = selection;
+  const navigate = useAppNavigate();
+  const { timeline, tables, choices, table, messages, claims } = useGeoTrackSources(selection);
   if (!enabled) return null;
   const messageRows = messages.data?.pages.flatMap((page) => page.items) ?? [];
+  const claimRows = claims.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section className="pw-card grid gap-3 p-4" aria-label="GPS track comparison">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -165,7 +176,7 @@ export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof
             Back to GPS track
           </AppLink>
           <AppLink className="pw-button" href={geoTrackHref(params, "timeline")}>
-            Timeline
+            Timesketch
           </AppLink>
           <AppLink className="pw-button" href={geoTrackHref(params, "graph")}>
             Graph
@@ -253,7 +264,7 @@ export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof
           ) : (
             <>
               <ol className="max-h-72 overflow-auto">
-                {claims.data.items.map(
+                {claimRows.map(
                   (item) =>
                     item.kind === "claim" && (
                       <li key={item.id} className="mb-2">
@@ -269,7 +280,7 @@ export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof
                     )
                 )}
               </ol>
-              {!claims.data.items.length && <p>No claims in this window on the selected time basis.</p>}
+              {!claimRows.length && <p>No claims in this window on the selected time basis.</p>}
               <AppLink className="pw-button" href={geoTrackHref(params, "claims")}>
                 Open Claims in this window
               </AppLink>

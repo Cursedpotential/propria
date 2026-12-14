@@ -272,6 +272,7 @@ import TsSearchHistoryButtons from "@/components/Explore/SearchHistoryButtons.vu
 import TsSearchHistoryTree from "@/components/Explore/SearchHistoryTree.vue";
 import TsSearchDropdown from "@/components/Explore/SearchDropdown.vue";
 import TsEventList from "@/components/Explore/EventList.vue";
+import { replaceHistogramRange } from "@/components/Explore/explore-histogram";
 import TsTimelinePicker from "@/components/Explore/TimelinePicker.vue";
 import TsFilterMenu from "@/components/Explore/FilterMenu.vue";
 
@@ -608,15 +609,8 @@ export default {
       this.search();
     },
     addChipFromHistogram: function (chip) {
-      if (!this.currentQueryFilter.chips) {
-        this.currentQueryFilter.chips = [];
-      }
-      this.currentQueryFilter.chips.forEach((chip) => {
-        if (chip.type === "datetime_range") {
-          this.removeChip(chip, false);
-        }
-      });
-      this.addChip(chip);
+      this.currentQueryFilter.chips = replaceHistogramRange(this.currentQueryFilter.chips || [], chip);
+      this.search();
     },
     toggleLabelChip: function (labelName) {
       let chip = {

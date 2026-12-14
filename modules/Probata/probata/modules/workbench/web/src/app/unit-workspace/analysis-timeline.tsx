@@ -14,7 +14,8 @@ import { Clock3, Lightbulb, MapPin } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
-import { GeoTrackComparison, useGeoTrackAnalysis } from "./geo/geo-track-analysis";
+import { useGeoTrackAnalysis } from "./geo/geo-track-analysis";
+import { TimesketchExplore } from "./geo/timesketch-explore";
 import {
   formatTimeBound,
   ITEM_LABELS,
@@ -520,15 +521,20 @@ export function AnalysisTimelineModule({
     queryFn: ({ pageParam, signal }) => readTimelinePage(timelineQuery(view, state, { cursor: pageParam }), signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last: TimelinePage) => last.next_cursor,
-    enabled: !needsSubject,
+    enabled: !needsSubject && !(section === "timeline" && geoTrack.enabled),
     retry: false,
   });
   const onChange = (patch: Partial<TimelineUrlState>) => void navigate.replace(timelineStateHref(params, patch));
   const items: TimelineItem[] = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const Icon = section === "claims" ? Lightbulb : Clock3;
+  if (section === "timeline" && geoTrack.enabled)
+    return (
+      <div className="pw-module-content">
+        <TimesketchExplore selection={geoTrack} />
+      </div>
+    );
   return (
     <div className="pw-module-content">
-      {section === "timeline" && <GeoTrackComparison selection={geoTrack} />}
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
       <p className="pw-summary-description px-5 pt-3">
         <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · Dates without a time start at midnight ET
