@@ -1,0 +1,14 @@
+http:
+  routers:
+    contextforge-ui:
+      rule: Host(`contextforge-ui.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: noop@internal
+      middlewares: [tailnet-only@file, contextforge-admin-login]
+      tls: {}
+  middlewares:
+    contextforge-admin-login:
+      redirectRegex:
+        regex: '^https://contextforge-ui\.int\.mitechconsult\.com/.*$'
+        replacement: 'https://contextforge.int.mitechconsult.com/admin/login'
+        permanent: false

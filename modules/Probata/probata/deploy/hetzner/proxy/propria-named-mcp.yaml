@@ -1,0 +1,161 @@
+http:
+  routers:
+    named-think:
+      rule: Host(`think.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-think-rpc, named-think-resource]
+      tls: {}
+    named-agent-workers:
+      rule: Host(`agent-workers.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-agent-workers-rpc, named-agent-workers-resource]
+      tls: {}
+    named-storage-read:
+      rule: Host(`storage-read.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-storage-read-rpc, named-storage-read-resource]
+      tls: {}
+    named-storage-write:
+      rule: Host(`storage-write.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-storage-write-rpc, named-storage-write-resource]
+      tls: {}
+    named-surreal-cloud-db:
+      rule: Host(`surreal-cloud-db.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-surreal-cloud-db-rpc, named-surreal-cloud-db-resource]
+      tls: {}
+    named-surreal-agent-memory:
+      rule: Host(`surreal-agent-memory.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-surreal-agent-memory-rpc, named-surreal-agent-memory-resource]
+      tls: {}
+    named-holdings-personal:
+      rule: Host(`holdings-personal.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-holdings-personal-rpc, named-holdings-personal-resource]
+      tls: {}
+    named-custom-runtime:
+      rule: >-
+        Host(`contextforge.int.mitechconsult.com`) &&
+        PathRegexp(`^/custom-runtime/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [tailnet-only@file, named-custom-runtime-rpc]
+      tls: {}
+    named-holdings-read:
+      rule: >-
+        Host(`contextforge.int.mitechconsult.com`) &&
+        PathRegexp(`^/holdings-read/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [tailnet-only@file, named-holdings-read-rpc]
+      tls: {}
+    named-holdings-write:
+      rule: >-
+        Host(`contextforge.int.mitechconsult.com`) &&
+        PathRegexp(`^/holdings-write/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [tailnet-only@file, named-holdings-write-rpc]
+      tls: {}
+  middlewares:
+    named-think-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/0b1f3fa3a6604cc39189b852e6ef313f/mcp
+    named-think-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://think.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://think.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-agent-workers-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/f990cae48500447d8e7339782ced64a2/mcp
+    named-agent-workers-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://agent-workers.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://agent-workers.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-storage-read-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/c83487af917a423b96aa2e8c601a5605/mcp
+    named-storage-read-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://storage-read.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://storage-read.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-storage-write-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/e97971505cba4833ab5c1149f233c323/mcp
+    named-storage-write-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://storage-write.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://storage-write.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-surreal-cloud-db-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/a23fe9af556c4f19841c67b55f2a7cf5/mcp
+    named-surreal-cloud-db-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://surreal-cloud-db.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://surreal-cloud-db.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-surreal-agent-memory-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/73e159b542594f47828a373a9c53bf39/mcp
+    named-surreal-agent-memory-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://surreal-agent-memory.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://surreal-agent-memory.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-holdings-personal-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/a77117e4959e4c1c82da6b0cdb8c3641/mcp
+    named-holdings-personal-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://holdings-personal.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://holdings-personal.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-custom-runtime-rpc:
+      replacePathRegex:
+        regex: '^/custom-runtime/mcp/?$'
+        replacement: /servers/c67acc8362244ef8b3f9f8c8a381af87/mcp
+    named-holdings-read-rpc:
+      replacePathRegex:
+        regex: '^/holdings-read/mcp/?$'
+        replacement: /servers/fe850a62acf4458eb6d6b966ae888bbf/mcp
+    named-holdings-write-rpc:
+      replacePathRegex:
+        regex: '^/holdings-write/mcp/?$'
+        replacement: /servers/371eceefc50d40a6bcbab6b310bc37d0/mcp
