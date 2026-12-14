@@ -1,0 +1,36 @@
+{
+  "http": {
+    "routers": {
+      "file-toolkit-private": {
+        "rule": "Host(`contextforge.int.mitechconsult.com`) && (Path(`/file-toolkit/mcp`) || Path(`/file-toolkit/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge@file",
+        "tls": {
+          "certResolver": "letsencrypt-dns"
+        },
+        "middlewares": [
+          "tailnet-only@file",
+          "file-toolkit-private-rewrite",
+          "file-toolkit-private-identity"
+        ],
+        "priority": 600
+      }
+    },
+    "middlewares": {
+      "file-toolkit-private-rewrite": {
+        "replacePath": {
+          "path": "/servers/8844f525765a4a85834fd5ba6e37793a/mcp"
+        }
+      },
+      "file-toolkit-private-identity": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-Context-Forge-Gateway-Id": "8e0a5f9796b145ca8091e6dcb3d6c1e0"
+          }
+        }
+      }
+    }
+  }
+}
