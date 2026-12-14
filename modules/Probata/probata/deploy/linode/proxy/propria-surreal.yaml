@@ -1,0 +1,15 @@
+http:
+  routers:
+    propria-surreal:
+      rule: Host(`surreal.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-surreal
+      middlewares: [tailnet-only@file]
+      tls:
+        certResolver: letsencrypt-dns
+  services:
+    propria-surreal:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://surreal.tilapia-skilift.ts.net
