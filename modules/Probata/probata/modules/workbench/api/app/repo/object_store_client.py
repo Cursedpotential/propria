@@ -25,6 +25,7 @@ from typing import IO
 import boto3  # noqa: F401  (tests patch the SDK through this module; clients are built in object_store_factory)
 from botocore.exceptions import ClientError
 
+from propria_containerkit.locations import primary_root_id
 from app.config import settings
 from app.repo import object_store_factory
 from app.types.source_roots import (
@@ -48,9 +49,9 @@ def get_casebible_r2_config_path() -> str:
 
 
 SOURCE_ROOTS: dict[str, SourceRoot] = configured_source_roots()
-# The first configured root is the browser default. The fixed Case Bible Sorted
+# The configured primary root is the browser default. The fixed Case Bible Sorted
 # helpers below name their bucket explicitly and keep their own root id.
-DEFAULT_SOURCE_ROOT_ID = next(iter(SOURCE_ROOTS))
+DEFAULT_SOURCE_ROOT_ID = primary_root_id()
 CASEBIBLE_SORTED_ROOT_ID = "r2-sorted"
 
 
@@ -101,6 +102,15 @@ def validate_source_key(key: str, *, allow_empty: bool = False) -> str:
     return normalized
 
 
+def _source_reader(root: SourceRoot):
+    if root.scheme == "gdrive":
+        from casebible_index.gdrive_reader import DriveReader
+        from casebible_index.object_store import configured_credentials
+
+        return DriveReader(configured_credentials(root.scheme))
+    return get_store_client(root.scheme)
+
+
 def list_source_objects(
     *,
     root_id: str,
@@ -127,7 +137,7 @@ def list_source_objects(
     if start_after:
         request["StartAfter"] = root.key_prefix + validate_source_key(start_after)
     try:
-        page = get_store_client(root.scheme).list_objects_v2(**request)
+        page = _source_reader(root).list_objects_v2(**request)
     except ClientError as error:
         raise RuntimeError(f"{root.label} source listing failed") from error
     return _relative_page(root, page)
@@ -164,7 +174,7 @@ def head_source_object(root_id: str, key: str, *, version_id: str | None = None)
     if version_id:
         request["VersionId"] = version_id
     try:
-        return get_store_client(root.scheme).head_object(**request)
+        return _source_reader(root).head_object(**request)
     except ClientError as error:
         raise RuntimeError(f"{root.label} source inspection failed") from error
 
@@ -191,7 +201,7 @@ def open_source_object(
     if version_id:
         request["VersionId"] = version_id
     try:
-        return get_store_client(root.scheme).get_object(**request)
+        return _source_reader(root).get_object(**request)
     except ClientError as error:
         raise RuntimeError(f"{root.label} source read failed") from error
 
@@ -217,11 +227,7 @@ def check_connectivity() -> bool:
         ):
             raise ValueError("active source-root configuration is unavailable")
         for root in SOURCE_ROOTS.values():
-            response = get_store_client(root.scheme).list_objects_v2(
-                Bucket=root.bucket, Prefix=root.key_prefix, MaxKeys=1
-            )
-            if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 200:
-                raise RuntimeError("source-prefix readiness was not confirmed")
+            list_source_objects(root_id=root.root_id, max_keys=1)
         return True
     except Exception as error:  # noqa: BLE001 -- Health must fail closed without logging sensitive provider details.
         # Provider errors can contain credential paths or object names; never log them.

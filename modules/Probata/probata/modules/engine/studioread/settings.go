@@ -123,10 +123,14 @@ func NewListingFromEnvironment() (*Listing, error) {
 	if err != nil {
 		return invalid(err.Error())
 	}
+	homeRoot := strings.TrimSuffix(objectstores.PrimaryHomePrefix(), "/")
+	if homeRoot == "" {
+		return invalid("set PROPRIA_PRIMARY_STORAGE_HOME_PREFIX")
+	}
 	return &Listing{
 		endpoint: target.String(), namespace: namespace, database: database, auth: auth,
 		bucket:   bucket,
-		homeRoot: strings.Trim(objectstores.PrimaryHomePrefix(), "/"),
+		homeRoot: homeRoot,
 	}, nil
 }
 

@@ -24,7 +24,7 @@ CONFIG_OWNERS = {
     "modules/Probata/probata/modules/engine/objectstores/primary.go",
 }
 BUCKET = re.compile(
-    r"(?<![\w-])(?:salem-data|salem85-drive)(?![\w-])|"
+    r"(?<![\w-])(?:salem-data|salem85-drive|vault/propria-containers|casevault\.placement\.vault)(?![\w-])|"
     r"""\blinode://main(?:/|['"`])|\bbucket(?:_?name)?\s*[:=]\s*['"`]main['"`]""",
     re.IGNORECASE,
 )
@@ -291,6 +291,8 @@ def duplicate_functions(comparison: str, audit: bool):
 def violations(path: str, line: str):
     if line.lstrip().startswith(("#", "//", "/*", "* ", "--", '"""', "'''")):
         return
+    if re.search(r"""['"](?:google-drive|vault-v1)['"]""", line):
+        yield "resolve the mount through the configured source roots"
     if BUCKET.search(line):
         yield "deployment bucket literal"
     if PROVIDER_HOST.search(line):

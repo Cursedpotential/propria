@@ -32,6 +32,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
+from .locations import primary_root_id, primary_source_root
 from .engine import discover
 from .storage import LocalStorage
 from .manifest import package_manifest
@@ -123,6 +124,10 @@ def superindex_prefix(
     """
     from .preview import prefix_base
 
+    if root_id in roots:
+        primary = primary_source_root()
+        if root_id == primary.root_id:
+            return primary.key_prefix
     if root_id in prefixes and prefix_base(roots, root_id) is not None:
         return prefixes[root_id]
     if root_id not in roots:
@@ -218,14 +223,14 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
 class TakeoutSetRequest(BaseModel):
     """Propose one Google Takeout part set (``<stamp>-<job>``) as one container, from the whole vault."""
 
-    root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
+    root_id: str = Field(default_factory=primary_root_id, min_length=1, max_length=200)
     set: str = Field(pattern=r"^\d{8}T\d{6}Z(?:-\d+)?$")
 
 
 class SmsSetRequest(BaseModel):
     """Propose one folder of SMS Backup & Restore backups as one candidate container (sms_sets.py)."""
 
-    root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
+    root_id: str = Field(default_factory=primary_root_id, min_length=1, max_length=200)
     folder: str = Field(default="", max_length=2000)
 
 
@@ -748,20 +753,12 @@ def create_app(
             raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
 
     def vault_listing(root_id: str):
-        """The directory listing of a root's mount folder, the B2 key prefix it stands for, and the mount folder.
-
-        Inputs: an authorized root ID. Output: (VaultListing, prefix, base). 409 when no key prefix is configured for
-        the root (CS_SUPERINDEX_PREFIXES_JSON, a root-to-prefix map; it is not a catalog) or no scan root on the vault
-        mount matches. Nothing is read until a route asks the listing for rows.
-        """
+        """Resolve the authorized mount and its key prefix before starting any walk."""
         from .preview import prefix_base
 
         prefix = superindex_prefix(root_id, roots, superindex_prefixes())
         if prefix is None:
-            raise HTTPException(
-                409,
-                detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
-            )
+            raise HTTPException(409, detail=f"No storage prefix configured for root {root_id}")
         base = prefix_base(roots, root_id)
         if base is None:
             raise HTTPException(
@@ -774,7 +771,7 @@ def create_app(
 
     @app.get("/api/takeout/sets")
     def takeout_sets(
-        root_id: str = Query("vault-v1", min_length=1, max_length=200),
+        root_id: str = Query(default_factory=primary_root_id, min_length=1, max_length=200),
         refresh: bool = Query(False, description="Walk the folder again instead of using this process's last walk"),
     ):
         """List Google Takeout part sets under a root Matt names, from a directory walk (no bytes read, nothing written).
@@ -895,7 +892,7 @@ def create_app(
         return rows, pending, prefix, base
 
     @app.post("/api/sms/sets/census", status_code=202)
-    def sms_sets_census(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+    def sms_sets_census(root_id: str = Query(default_factory=primary_root_id, min_length=1, max_length=200)):
         """Start reading each SMS Backup & Restore file's header under a root Matt names (his scan for that pattern).
 
         In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
@@ -936,7 +933,7 @@ def create_app(
 
     @app.get("/api/sms/sets")
     def sms_sets(
-        response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)
+        response: Response, root_id: str = Query(default_factory=primary_root_id, min_length=1, max_length=200)
     ):
         """Every SMS Backup & Restore file under a root grouped by person, from what Matt's census has read.
 
@@ -1127,7 +1124,7 @@ def create_app(
         if base is None:
             raise HTTPException(
                 409,
-                detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
+                detail=f"No storage prefix configured for root {root_id}",
             )
         prefix = base + (sub + "/" if sub else "")
         catalog = VaultListing(folder, key_prefix=prefix, quality=quality)
@@ -1203,7 +1200,7 @@ def create_app(
             raise HTTPException(422, detail="Choose one export folder, not the entire scan root")
         base = superindex_prefix(root_id, roots, superindex_prefixes())
         if base is None:
-            raise HTTPException(409, detail="No B2 key prefix configured for root " + root_id)
+            raise HTTPException(409, detail="No storage prefix configured for root " + root_id)
         prefix = base + sub + "/"
         try:
             rows = VaultListing(folder, key_prefix=prefix, quality=quality).scan(limit=2_000_000)

@@ -9,6 +9,7 @@ GET /v1/health/deps handler, called in process (pg + Milvus, each with a 3s time
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -22,13 +23,14 @@ router = APIRouter()
 logger = logging.getLogger("workbench")
 
 
+async def _local_dependencies() -> tuple[bool, bool]:
+    """Both endpoints use the same synchronous clients off the event loop."""
+    return await asyncio.to_thread(check_lancedb_connectivity), await asyncio.to_thread(check_connectivity)
+
+
 @router.get("/health")
 async def health():
-    lancedb_ok = check_lancedb_connectivity()
-    try:
-        object_store_ok = check_connectivity()
-    except Exception:
-        object_store_ok = False
+    lancedb_ok, object_store_ok = await _local_dependencies()
     return {
         "status": "ok" if (lancedb_ok and object_store_ok) else "degraded",
         "lancedb": lancedb_ok,
@@ -60,11 +62,7 @@ async def health_deps() -> dict[str, Any]:
     """Console header's dependency chip strip (C2.6 requirement 4):
     ``{lancedb, object_store, pg, milvus}`` (each ``{"status": "ok"|"error",
     "error"?: str}``) + ``checked_at``."""
-    lancedb_ok = check_lancedb_connectivity()
-    try:
-        object_store_ok = check_connectivity()
-    except Exception:
-        object_store_ok = False
+    lancedb_ok, object_store_ok = await _local_dependencies()
     spine = await _spine_deps()
     return {
         "lancedb": {"status": "ok" if lancedb_ok else "error"},

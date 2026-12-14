@@ -80,7 +80,7 @@ class VaultListing:
 
     def __init__(self, folder: Path, *, key_prefix: str, bucket: str | None = None,
                  search: WorkbenchSearchClient | None = None, quality=None):
-        if not key_prefix.endswith("/"):
+        if key_prefix and not key_prefix.endswith("/"):
             raise ValueError("key_prefix must end with /")
         self.folder = Path(folder)
         self.key_prefix, self.bucket = key_prefix, bucket or primary_storage_bucket()

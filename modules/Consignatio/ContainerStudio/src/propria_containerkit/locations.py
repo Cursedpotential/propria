@@ -57,19 +57,35 @@ def primary_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
     return _primary_setting("PROPRIA_PRIMARY_STORAGE_BUCKET", environ)
 
 
+def primary_source_root():
+    """Resolve one unambiguous browser root for the configured storage account."""
+    from .storage_config import configured_source_roots
+
+    scheme, bucket = primary_storage_scheme(), primary_storage_bucket()
+    matches = [root for root in configured_source_roots().values()
+               if (root.scheme, root.bucket) == (scheme, bucket)]
+    if len(matches) != 1:
+        raise ValueError("Primary storage requires exactly one matching source root")
+    return matches[0]
+
+
+def primary_root_id() -> str:
+    return primary_source_root().root_id
+
+
 def drive_mount(roots: Mapping[str, Path]) -> Path:
-    """Use the same registered Studio root for source pins and recovery archives."""
-    try:
-        return roots["google-drive"]
-    except KeyError as exc:
-        raise ValueError("Google Drive is missing from the Studio scan roots") from exc
+    """Use the same registered full Drive root for source pins and recovery archives."""
+    root = primary_source_root()
+    if root.scheme != "gdrive" or root.key_prefix or root.root_id not in roots:
+        raise ValueError("Primary Google Drive account requires a full Studio mount")
+    return roots[root.root_id]
 
 
 def primary_storage_home_prefix(environ: Mapping[str, str] | None = None) -> str:
-    """Configured key prefix under the primary bucket for container and package homes (trailing '/')."""
-    env = os.environ if environ is None else environ
-    raw = (env.get("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX") or "vault/propria-containers/").strip().strip("/")
-    return f"{raw}/" if raw else ""
+    raw = _primary_setting("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX", environ).strip("/")
+    if not raw:
+        raise ValueError("A non-empty container home prefix is required")
+    return raw + "/"
 
 
 def primary_storage_home_root(environ: Mapping[str, str] | None = None) -> str:
@@ -79,10 +95,7 @@ def primary_storage_home_root(environ: Mapping[str, str] | None = None) -> str:
 
 def primary_storage_source_prefixes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Allowed source key prefixes inside the primary bucket (comma-separated; '*' admits any key)."""
-    env = os.environ if environ is None else environ
-    raw = env.get("PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES")
-    if raw is None or not raw.strip():
-        return ("archive/", "consignatio/")
+    raw = _primary_setting("PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES", environ)
     if raw.strip() == "*":
         return ("",)
     return tuple(part.strip().lstrip("/").rstrip("/") + "/" for part in raw.split(",") if part.strip())
@@ -90,17 +103,11 @@ def primary_storage_source_prefixes(environ: Mapping[str, str] | None = None) ->
 
 def primary_storage_volume_name(environ: Mapping[str, str] | None = None) -> str:
     """Configured Unity external volume name for containers."""
-    env = os.environ if environ is None else environ
-    return (env.get("PROPRIA_PRIMARY_STORAGE_VOLUME_NAME") or "casevault.placement.vault").strip()
+    return _primary_setting("PROPRIA_PRIMARY_STORAGE_VOLUME_NAME", environ)
 
 
 def primary_storage_volume_root(environ: Mapping[str, str] | None = None) -> str:
-    """Configured Unity external volume storage_location (without trailing slash)."""
-    env = os.environ if environ is None else environ
-    explicit = (env.get("PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT") or "").strip().rstrip("/")
-    if explicit:
-        return explicit
-    return f"s3://{primary_storage_bucket(env)}/vault"
+    return _primary_setting("PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT", environ).rstrip("/")
 
 
 def upload_storage_volume_name(environ: Mapping[str, str] | None = None) -> str:

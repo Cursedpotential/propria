@@ -22,8 +22,8 @@ func TestPrimaryStorageConfiguration(t *testing.T) {
 	if _, _, err := RequirePrimary(); err == nil {
 		t.Fatal("RequirePrimary() accepted missing configuration")
 	}
-	if got := PrimaryHomePrefix(); got != "vault/propria-containers/" {
-		t.Fatalf("PrimaryHomePrefix() = %q, want vault/propria-containers/", got)
+	if got := PrimaryHomePrefix(); got != "" {
+		t.Fatalf("PrimaryHomePrefix() = %q, want empty", got)
 	}
 	if got := UploadScheme(); got != "" {
 		t.Fatalf("UploadScheme() = %q, want empty", got)

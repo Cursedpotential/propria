@@ -6,11 +6,6 @@ import (
 	"strings"
 )
 
-const (
-	// DefaultPrimaryHomePrefix is the backwards-compatible container home prefix when PROPRIA_PRIMARY_STORAGE_HOME_PREFIX is unset.
-	DefaultPrimaryHomePrefix = "vault/propria-containers/"
-)
-
 // PrimaryScheme returns the configured primary storage scheme, lowercased.
 func PrimaryScheme() string {
 	return strings.ToLower(strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_SCHEME")))
@@ -30,17 +25,13 @@ func RequirePrimary() (scheme, bucket string, err error) {
 	return scheme, bucket, nil
 }
 
-// PrimaryHomePrefix returns PROPRIA_PRIMARY_STORAGE_HOME_PREFIX with a trailing slash,
-// defaulting to "vault/propria-containers/".
+// PrimaryHomePrefix returns the configured folder with one trailing slash.
 func PrimaryHomePrefix() string {
-	v := strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX"))
+	v := strings.Trim(strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX")), "/")
 	if v == "" {
-		return DefaultPrimaryHomePrefix
+		return ""
 	}
-	if !strings.HasSuffix(v, "/") {
-		v += "/"
-	}
-	return v
+	return v + "/"
 }
 
 // UploadScheme returns PROPRIA_UPLOAD_STORAGE_SCHEME (lowercased), falling back to PrimaryScheme().
