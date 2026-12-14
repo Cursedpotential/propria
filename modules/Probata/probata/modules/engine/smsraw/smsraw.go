@@ -97,6 +97,10 @@ func keyOf(id string) (string, error) {
 
 // query runs SurrealQL on the analysis database and returns the result of every statement.
 func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error) {
+	return s.queryWithClient(ctx, s.http, q)
+}
+
+func (s *Service) queryWithClient(ctx context.Context, client *http.Client, q string) ([]json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(s.cfg.Surreal.URL, "/")+"/sql", strings.NewReader(q))
 	if err != nil {
 		return nil, err
@@ -105,12 +109,15 @@ func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Surreal-NS", s.cfg.Surreal.Namespace)
 	req.Header.Set("Surreal-DB", s.cfg.Surreal.Database)
-	resp, err := s.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
 	var out []struct {
 		Status string          `json:"status"`
 		Result json.RawMessage `json:"result"`
