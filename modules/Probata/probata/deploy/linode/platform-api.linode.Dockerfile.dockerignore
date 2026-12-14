@@ -1,5 +1,6 @@
 *
 !modules/Probata/probata/requirements.txt
+!modules/Probata/probata/registry/formats.yaml
 !modules/Probata/probata/modules/workbench/web/**
 !modules/Probata/probata/modules/workbench/api/app/**
 !modules/Probata/probata/server/**
