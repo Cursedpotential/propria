@@ -24,6 +24,10 @@ import {
   GENESEE_CENTER,
 } from "./geo-colors";
 
+import { isGoogleBasemap, openGoogleBasemap } from "./geo-google-basemap";
+
+type NativeBasemap = Exclude<Basemap, import("./geo-google-basemap").GoogleBasemap>;
+
 type MapLib = typeof import("maplibre-gl");
 type MLMap = import("maplibre-gl").Map;
 
@@ -51,7 +55,7 @@ const one = (
   sources: { [id]: source },
   layers: [{ id, type: "raster", source: id }],
 });
-const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecification> = {
+const BASEMAPS: Record<NativeBasemap, string | import("maplibre-gl").StyleSpecification> = {
   "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   satellite: {
@@ -84,7 +88,7 @@ const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecificatio
   "stadia-bright": "https://tiles.stadiamaps.com/styles/osm_bright.json",
 };
 /** The style for a basemap choice; a Stadia style carries the key (Stadia then puts it on its own tile addresses). */
-const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
+const styleOf = (basemap: NativeBasemap, stadiaKey?: string | null) => {
   const style = BASEMAPS[basemap];
   if (!basemap.startsWith("stadia-") || typeof style !== "string") return style;
   if (stadiaKey) return `${style}?api_key=${encodeURIComponent(stadiaKey)}`;
@@ -472,7 +476,10 @@ export function GeoMap({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
   const [styleTick, setStyleTick] = useState(0);
-  const appliedBasemap = useRef(basemap);
+  const initialBasemap = isGoogleBasemap(basemap) ? "stadia-bright" : basemap;
+  const appliedBasemap = useRef<Basemap>(initialBasemap);
+  const [googleAttribution, setGoogleAttribution] = useState("");
+  const [basemapError, setBasemapError] = useState("");
   const appliedKey = useRef(stadiaKey);
   const onSelectRef = useRef(onSelect);
   const locationsRef = useRef(locations);
@@ -496,7 +503,7 @@ export function GeoMap({
         libRef.current = lib;
         const map = new lib.Map({
           container: element,
-          style: styleOf(basemap, stadiaKey),
+          style: styleOf(initialBasemap, stadiaKey),
           center: GENESEE_CENTER,
           zoom: 14.5,
           attributionControl: { compact: true },
@@ -592,15 +599,20 @@ export function GeoMap({
               }
             );
             map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
-            map.addControl(
-              new exportMod.MaplibreExportControl({
+            const exportControl = new exportMod.MaplibreExportControl({
                 PageSize: exportMod.Size.LETTER,
                 PageOrientation: exportMod.PageOrientation.Landscape,
                 Format: exportMod.Format.PNG,
                 DPI: exportMod.DPI[300],
-              }) as unknown as import("maplibre-gl").IControl,
-              "top-right"
-            );
+            }) as unknown as import("maplibre-gl").IControl;
+            map.addControl({
+              onAdd: (instance) => {
+                const element = exportControl.onAdd(instance);
+                element.classList.add("pw-geo-map-export");
+                return element;
+              },
+              onRemove: (instance) => exportControl.onRemove(instance),
+            }, "top-right");
             const spiderfy = new Spiderfy(map, {
               onLeafClick: (feature: GeoJSON.Feature) =>
                 onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }),
@@ -631,40 +643,114 @@ export function GeoMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch basemap: re-add the data layers once the new style loads.
+  // Keep the MapLibre instance and restore its observation layers after a style swap.
   useEffect(() => {
     const map = mapRef.current;
-    // A Stadia style is applied again when its key arrives after the map was made.
-    if (
-      !map ||
-      state !== "ready" ||
-      (appliedBasemap.current === basemap && (appliedKey.current === stadiaKey || !basemap.startsWith("stadia-")))
-    )
-      return;
-    appliedBasemap.current = basemap;
-    appliedKey.current = stadiaKey;
-    // The data layers go back once the replaced style is in. style.load is the signal; idle and a short timer are
-    // fallbacks, because a listener cleanup or a missed event left the map with a new basemap and no data (2026-11-10).
-    let restored = false;
-    const restore = () => {
-      if (restored || mapRef.current !== map) return;
-      try {
-        if (!map.getSource("geo-visits")) addData(map);
-      } catch (error) {
-        map.getContainer().dataset.geoLayers = `waiting: ${error instanceof Error ? error.message : String(error)}`;
-        return;
+    if (!map || state !== "ready") return;
+
+    const controller = new AbortController();
+    let attributionController: AbortController | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+    let onViewportChange: (() => void) | undefined;
+    let pendingRestore: (() => void) | undefined;
+
+    const applyStyle = (
+      id: Basemap,
+      style: string | import("maplibre-gl").StyleSpecification,
+    ) => {
+      if (pendingRestore) {
+        map.off("style.load", pendingRestore);
+        map.off("idle", pendingRestore);
       }
-      restored = true;
-      map.off("style.load", restore);
-      map.off("idle", restore);
-      map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
-      setStyleTick((t) => t + 1);
+      clearTimeout(restoreTimer);
+      const restore = () => {
+        if (!map.getSource("geo-visits")) {
+          try {
+            addData(map);
+          } catch {
+            return;
+          }
+        }
+        map.off("style.load", restore);
+        map.off("idle", restore);
+        clearTimeout(restoreTimer);
+        map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
+        setStyleTick((tick) => tick + 1);
+      };
+      pendingRestore = restore;
+      map.on("style.load", restore);
+      map.on("idle", restore);
+      restoreTimer = setTimeout(restore, 2000);
+      map.setStyle(style, { diff: false });
+      appliedBasemap.current = id;
+      appliedKey.current = stadiaKey;
     };
-    map.on("style.load", restore);
-    map.on("idle", restore);
-    for (const ms of [800, 2000, 5000]) window.setTimeout(restore, ms);
-    // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
-    map.setStyle(styleOf(basemap, stadiaKey), { diff: false });
+
+    const stopViewport = () => {
+      attributionController?.abort();
+      if (onViewportChange) {
+        map.off("moveend", onViewportChange);
+        map.off("resize", onViewportChange);
+      }
+    };
+    const showProviderError = (error: unknown) => {
+      if (controller.signal.aborted) return;
+      stopViewport();
+      clearTimeout(refreshTimer);
+      setBasemapError(error instanceof Error ? error.message : "Google basemap failed.");
+      if (isGoogleBasemap(appliedBasemap.current)) {
+        applyStyle("stadia-bright", styleOf("stadia-bright", stadiaKey));
+      }
+      setGoogleAttribution("");
+    };
+
+    if (isGoogleBasemap(basemap)) {
+      const loadGoogle = async () => {
+        try {
+          const provider = await openGoogleBasemap(basemap, controller.signal);
+          const attribution = await provider.attribution(map.getBounds(), map.getZoom(), controller.signal);
+          if (controller.signal.aborted) return;
+          stopViewport();
+          setBasemapError("");
+          setGoogleAttribution(attribution);
+          applyStyle(basemap, provider.style);
+          onViewportChange = () => {
+            attributionController?.abort();
+            const request = new AbortController();
+            attributionController = request;
+            void provider.attribution(map.getBounds(), map.getZoom(), request.signal).then((value) => {
+              if (!request.signal.aborted && !controller.signal.aborted) setGoogleAttribution(value);
+            }).catch((error: unknown) => {
+              if (!request.signal.aborted) showProviderError(error);
+            });
+          };
+          map.on("moveend", onViewportChange);
+          map.on("resize", onViewportChange);
+          refreshTimer = setTimeout(() => void loadGoogle(), provider.refreshAfterMs);
+        } catch (error) {
+          showProviderError(error);
+        }
+      };
+      void loadGoogle();
+    } else {
+      setBasemapError("");
+      setGoogleAttribution("");
+      if (appliedBasemap.current !== basemap || (basemap.startsWith("stadia-") && appliedKey.current !== stadiaKey)) {
+        applyStyle(basemap, styleOf(basemap, stadiaKey));
+      }
+    }
+
+    return () => {
+      controller.abort();
+      stopViewport();
+      clearTimeout(refreshTimer);
+      clearTimeout(restoreTimer);
+      if (pendingRestore) {
+        map.off("style.load", pendingRestore);
+        map.off("idle", pendingRestore);
+      }
+    };
   }, [basemap, state, stadiaKey]);
 
   // Push data into the sources.
@@ -847,7 +933,7 @@ export function GeoMap({
   }, [selected, focus, visits, points, paths, activities, homes, scopeKey, state]);
 
   return (
-    <div className="pw-geo-map">
+    <div className="pw-geo-map" data-google-basemap={Boolean(googleAttribution)}>
       <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}>
         <button
           type="button"
@@ -869,6 +955,13 @@ export function GeoMap({
         </button>
       </div>
       <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
+      {googleAttribution && (
+        <div className="pw-geo-google-attribution">
+          <strong translate="no">Google Maps</strong>
+          <span>{googleAttribution}</span>
+        </div>
+      )}
+      {basemapError && <p className="pw-geo-basemap-error" role="status">{basemapError}</p>}
       {state !== "ready" && (
         <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>
           {state === "loading" ? "Loading map…" : `Map failed: ${message}`}
