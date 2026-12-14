@@ -26,16 +26,22 @@ WITH source_document AS (
         WHEN 'ARRAY' THEN document
         WHEN 'OBJECT' THEN json_array(document)
         ELSE error('Claude export requires an array or conversation object') END) AS conversation
+), prepared AS MATERIALIZED (
+    SELECT conversation_index, source_root_kind,
+        json_extract_string(conversation, '$.uuid') AS conversation_id,
+        json_extract_string(conversation, '$.name') AS conversation_title,
+        json_merge_patch(conversation, json_object('chat_messages', NULL)) AS conversation_metadata,
+        CASE WHEN json_type(conversation) = 'OBJECT'
+            AND json_type(json_extract(conversation, '$.chat_messages')) = 'ARRAY'
+        THEN json_extract(conversation, '$.chat_messages')
+        ELSE error('Claude conversation requires a chat_messages array') END AS chat_messages
+    FROM conversations
 ), messages AS (
-    SELECT conversation_index, conversation, source_root_kind,
+    SELECT conversation_index, source_root_kind, conversation_id, conversation_title, conversation_metadata,
         try_cast(entry.key AS BIGINT) AS message_index,
         CASE WHEN json_type(entry.value) = 'OBJECT' THEN entry.value
             ELSE error('Claude chat_messages entries must be objects') END AS message
-    FROM conversations, json_each(CASE
-        WHEN json_type(conversation) = 'OBJECT'
-            AND json_type(json_extract(conversation, '$.chat_messages')) = 'ARRAY'
-        THEN json_extract(conversation, '$.chat_messages')
-        ELSE error('Claude conversation requires a chat_messages array') END) AS entry
+    FROM prepared, json_each(chat_messages) AS entry
 ), shaped AS (
     SELECT *, json_extract_string(message, '$.sender') AS sender,
         CASE WHEN json_type(json_extract(message, '$.text')) = 'VARCHAR'
@@ -54,25 +60,22 @@ WITH source_document AS (
     FROM messages
 ), captured AS (
 SELECT conversation_index, -1::BIGINT AS message_index,
-    json_merge_patch(conversation, json_object('chat_messages', NULL))::VARCHAR AS stored_bytes,
+    conversation_metadata::VARCHAR AS stored_bytes,
     json_object('record_kind', 'conversation_envelope')::VARCHAR AS native_fields,
     json_object('duckdb_template', 'claude_ai_export_json_v1',
         'stored_bytes_representation', 'duckdb_canonical_conversation_envelope_json',
         'source_byte_offsets_available', false, 'conversation_index', conversation_index,
         'source_root_kind', source_root_kind,
-        'source_row', json_merge_patch(conversation, json_object('chat_messages', NULL)))::VARCHAR AS native_metadata,
+        'source_row', conversation_metadata)::VARCHAR AS native_metadata,
     'envelope' AS record_status, 'native_conversation_envelope' AS status_reason
-FROM conversations
-WHERE CASE WHEN json_type(conversation) = 'OBJECT'
-    AND json_type(json_extract(conversation, '$.chat_messages')) = 'ARRAY' THEN true
-    ELSE error('Claude conversation requires a chat_messages array') END
+FROM prepared
 UNION ALL
 SELECT conversation_index, message_index, message::VARCHAR AS stored_bytes,
     json_merge_patch(message, json_object(
         'record_kind', 'message', 'body', body,
         'role', CASE sender WHEN 'human' THEN 'user' WHEN 'assistant' THEN 'assistant' ELSE sender END,
-        'conversation_id', json_extract_string(conversation, '$.uuid'),
-        'conversation_title', json_extract_string(conversation, '$.name'),
+        'conversation_id', conversation_id,
+        'conversation_title', conversation_title,
         'message_id', json_extract_string(message, '$.uuid'),
         'sender', sender, 'participants', json_array(), 'recipients', json_array(),
         'occurred_at', json_extract_string(message, '$.created_at')
@@ -83,9 +86,9 @@ SELECT conversation_index, message_index, message::VARCHAR AS stored_bytes,
         'source_byte_offsets_available', false,
         'conversation_index', conversation_index, 'message_index', message_index,
         'source_root_kind', source_root_kind,
-        'conversation_id', json_extract_string(conversation, '$.uuid'),
-        'conversation_title', json_extract_string(conversation, '$.name'),
-        'conversation_metadata', json_merge_patch(conversation, json_object('chat_messages', NULL)),
+        'conversation_id', conversation_id,
+        'conversation_title', conversation_title,
+        'conversation_metadata', conversation_metadata,
         'message_id', json_extract_string(message, '$.uuid'),
         'sender', sender, 'created_at', json_extract_string(message, '$.created_at'),
         'text_empty', body = '',
