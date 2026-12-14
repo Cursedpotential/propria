@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libimage-exifto
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=builder /out/proffer-worker /out/derive-sms /out/toolkit-currency-review /out/context-graph /usr/local/bin/
+COPY modules/Probata/probata/registry/formats.yaml /opt/propria/registry/formats.yaml
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/
 COPY modules/Probata/probata/server/ /app/server/

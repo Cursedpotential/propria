@@ -11,6 +11,7 @@ FROM platform-api:linode-base-b2f6799cb
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=webbuild /web/dist/ /app/static/
+COPY modules/Probata/probata/registry/formats.yaml /app/registry/formats.yaml
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/
 COPY modules/Probata/probata/server/ /app/server/
