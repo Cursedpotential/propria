@@ -9,22 +9,41 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
 import { typeLabel } from "@/lib/labels";
-import type { ConflictDetails, LinkedRef, TimelineClaim, TimelineEvent, TimelineItem } from "@/lib/analysis-timeline";
-import { useBrowserSearchParams } from "@/lib/router-compat";
+import {
+  readTimelineState,
+  type ConflictDetails,
+  type LinkedRef,
+  type TimelineClaim,
+  type TimelineEvent,
+  type TimelineItem,
+} from "@/lib/analysis-timeline";
+import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { GraphModule } from "./graph-module";
 import { AnchorLinks } from "./analysis-timeline";
+import { geoTrackHref, GeoTrackComparison, useGeoTrackAnalysis } from "./geo/geo-track-analysis";
+import type { GeoPath } from "@/lib/geo-client";
 import type { GraphLink, GraphNode } from "./relationship-graph";
 
 type View = "people" | "events" | "event";
 
-function readAll(view: "events" | "claims", containerId: string, packageId: string) {
+function readAll(
+  view: "events" | "claims",
+  containerId: string,
+  packageId: string,
+  window?: { from: string; to: string; axis: "said" | "occurred" }
+) {
   return async ({ signal }: { signal: AbortSignal }) => {
     const items: TimelineItem[] = [];
     let cursor: string | null = null;
     let cut = false;
     /* Page to the end; past 100 pages (20,000 rows) the view says plainly that it is cut off (review 2026-11-24). */
-    for (let page = 0; page < 100; page++) {
+    for (let page = 0; page < (window ? 1 : 100); page++) {
       const query = new URLSearchParams({ view, limit: "200" });
+      if (window) {
+        query.set("from", window.from);
+        query.set("to", window.to);
+        if (view === "claims") query.set("axis", window.axis);
+      }
       if (containerId) query.set("container", containerId);
       if (packageId) query.set("package", packageId);
       if (cursor) query.set("cursor", cursor);
@@ -48,16 +67,46 @@ const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
 
 export function AnalysisGraph({ containerId, packageId }: { containerId: string; packageId: string }) {
+  const geo = useGeoTrackAnalysis();
+  return (
+    <>
+      <GeoTrackComparison selection={geo} />
+      <AnalysisGraphBody
+        containerId={geo.enabled ? "" : containerId}
+        packageId={geo.enabled ? "" : packageId}
+        track={geo.track}
+        from={geo.enabled ? geo.startAt : ""}
+        to={geo.enabled ? geo.endAt : ""}
+      />
+    </>
+  );
+}
+
+function AnalysisGraphBody({
+  containerId,
+  packageId,
+  track,
+  from,
+  to,
+}: {
+  containerId: string;
+  packageId: string;
+  track?: GeoPath;
+  from: string;
+  to: string;
+}) {
   const params = useBrowserSearchParams();
+  const axis = readTimelineState(params).axis;
+  const window = from && to ? { from, to, axis } : undefined;
   const events = useQuery({
-    queryKey: ["analysis-graph", "events", containerId, packageId],
-    queryFn: readAll("events", containerId, packageId),
+    queryKey: ["analysis-graph", "events", containerId, packageId, from, to],
+    queryFn: readAll("events", containerId, packageId, window),
     retry: false,
     staleTime: 60_000,
   });
   const claims = useQuery({
-    queryKey: ["analysis-graph", "claims", containerId, packageId],
-    queryFn: readAll("claims", containerId, packageId),
+    queryKey: ["analysis-graph", "claims", containerId, packageId, from, to, axis],
+    queryFn: readAll("claims", containerId, packageId, window),
     retry: false,
     staleTime: 60_000,
   });
@@ -130,8 +179,17 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
         for (const other of claim.conflicts)
           if (other) links.push({ source: `claim:${claim.id}`, target: `claim:${other.ref}`, label: "conflicts with" });
     }
+    if (track) {
+      nodes.set("gps:track", { id: "gps:track", kind: "source", label: "Recorded GPS track" });
+      const endpoints = track.points.length > 1 ? [0, track.points.length - 1] : track.points.length ? [0] : [];
+      for (const index of endpoints) {
+        const id = `gps:${index}`;
+        nodes.set(id, { id, kind: "location", label: index === 0 ? "First GPS point" : "Last GPS point" });
+        links.push({ source: "gps:track", target: id, label: "recorded point" });
+      }
+    }
     return { nodes: [...nodes.values()], links };
-  }, [eventList, claimList]);
+  }, [eventList, claimList, track]);
 
   const ordered = useMemo(
     () => eventList.slice().sort((a, b) => (when(a) ?? "9999").localeCompare(when(b) ?? "9999")),
@@ -151,13 +209,13 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   const selectedClaim = claimList.find((claim) => `claim:${claim.id}` === selected);
   const selectedPerson = selected.startsWith("person:") ? selected.slice(7) : "";
 
-  if (events.isPending || claims.isPending)
+  if (!track && (events.isPending || claims.isPending))
     return (
       <p className="pw-summary-description" role="status">
         Reading Analysis…
       </p>
     );
-  if (events.isError || claims.isError)
+  if (!track && (events.isError || claims.isError))
     return (
       <div className="pw-module-state">
         <p className="pw-waiting-note" role="alert">
@@ -175,7 +233,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
         </button>
       </div>
     );
-  if (!eventList.length && !claimList.length)
+  if (!track && !eventList.length && !claimList.length)
     return (
       <p className="pw-summary-description">
         Nothing is in Analysis for this yet. It fills in as reviewed claims and events are published.
@@ -188,6 +246,11 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
 
   return (
     <div className="ag">
+      {track && (events.isError || claims.isError) && (
+        <p className="pw-waiting-note" role="alert">
+          Claims or events unavailable: {(events.error ?? claims.error)?.message}
+        </p>
+      )}
       {cut && (
         <p className="pw-waiting-note" role="alert">
           This view is cut off: it shows the first {eventList.length.toLocaleString()} events and{" "}
@@ -212,7 +275,11 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
           <GraphModule
             nodes={graph.nodes}
             links={graph.links}
-            caption="People, events and statements in Analysis"
+            caption={
+              track
+                ? "GPS track, people, events and statements in this window"
+                : "People, events and statements in Analysis"
+            }
             onSelect={open}
           />
           <aside className="ag-side" aria-label="Selected">
@@ -244,7 +311,15 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
                 </ul>
               </>
             )}
-            {!selectedClaim && !selectedPerson && (
+            {track && selected.startsWith("gps:") && (
+              <AppLink
+                className="pw-button"
+                href={geoTrackHref(params, "geo", selected === "gps:track" ? undefined : Number(selected.slice(4)))}
+              >
+                {selected === "gps:track" ? "Open recorded track in GPS" : "Open this GPS point"}
+              </AppLink>
+            )}
+            {!selectedClaim && !selectedPerson && !selected.startsWith("gps:") && (
               <p className="pw-summary-description">Pick a person, event or statement.</p>
             )}
           </aside>

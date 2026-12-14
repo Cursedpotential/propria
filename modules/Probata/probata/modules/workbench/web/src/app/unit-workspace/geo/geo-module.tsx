@@ -49,6 +49,7 @@ import {
 import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
 import { GeoRecords, type GeoListRow } from "./geo-records";
+import { GeoTrackViewLinks } from "./geo-track-analysis";
 import { GeoScopeBar } from "./geo-scope-bar";
 import {
   nearRowFilter,
@@ -520,6 +521,9 @@ function MapView({
         points={allPoints}
         loading={records.loading}
         selection={selection}
+        trackComparison={
+          selection?.kind === "path" ? <GeoTrackViewLinks sha={sha} scope={scope} trackId={selection.id} /> : null
+        }
         onSelect={onSelect}
         onFocus={setFocus}
         dual={view.dual}

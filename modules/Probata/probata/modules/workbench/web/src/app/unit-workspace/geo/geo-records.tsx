@@ -23,6 +23,7 @@ import {
 } from "@/lib/geo-client";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, GPS_POINT_COLOR, type GeoSelection } from "./geo-colors";
 import { homePoint } from "./geo-scope";
+import { useBrowserSearchParams } from "@/lib/router-compat";
 import { columnValue, GEO_TABLE_SPECS } from "./geo-view-specs";
 
 import { GeoVerifiedLocation, type GeoVerifiedRecord, type GeoVerifiedOriginOption } from "./geo-verified-location";
@@ -361,7 +362,17 @@ function PathPoints({
   onSelect: (selection: GeoSelection) => void;
 }) {
   const matched = useMemo(() => pathPointRecords(path, points), [path, points]);
-  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const fix = useBrowserSearchParams().get("g_fix");
+  const prefix = `path:${path.id}:`;
+  const rawIndex = fix?.startsWith(prefix) ? fix.slice(prefix.length) : undefined;
+  const index = rawIndex && /^\d+$/.test(rawIndex) ? Number(rawIndex) : null;
+  const linkedPoint = index === null ? undefined : path.points[index];
+  const linkedLng = linkedPoint?.[0],
+    linkedLat = linkedPoint?.[1];
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(linkedPoint ? index : null);
+  useEffect(() => {
+    if (linkedLng !== undefined && linkedLat !== undefined) onFocus([linkedLng, linkedLat]);
+  }, [linkedLng, linkedLat, onFocus]);
   const current = focusedIndex === null ? null : Math.min(focusedIndex, path.points.length - 1);
   const focusPoint = (index: number) => {
     const coordinate = path.points[index];
@@ -463,6 +474,7 @@ export function GeoRecords({
   points,
   loading,
   selection,
+  trackComparison,
   onSelect,
   onFocus,
   dual,
@@ -475,6 +487,7 @@ export function GeoRecords({
   points: GeoPoint[];
   loading: boolean;
   selection: GeoSelection;
+  trackComparison?: ReactNode;
   onSelect: (selection: GeoSelection) => void;
   onFocus: (lngLat: [number, number]) => void;
   dual: boolean;
@@ -734,7 +747,8 @@ export function GeoRecords({
       </div>
     );
     if (open) {
-      if (path)
+      if (path) {
+        if (trackComparison) items.push(<div key={`compare-${item.key}`}>{trackComparison}</div>);
         items.push(
           <PathPoints
             selecting={bulkSelectionMode}
@@ -747,6 +761,7 @@ export function GeoRecords({
             onSelect={selectFromList}
           />
         );
+      }
       if (selectedPath?.key === item.key && !directRow) items.push(selectedPointDetail);
       items.push(
         <dl key={`x-${item.key}`} className="pw-geo-detail">

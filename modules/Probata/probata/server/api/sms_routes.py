@@ -844,6 +844,35 @@ def register_sms_routes(app: FastAPI) -> None:
         return {"total": count[0] if count else 0,
                 "items": [_message_item(table, address, row, normalized=normalized) for row in rows]}
 
+    @app.get("/v1/sms/tables/{table}/window", tags=["sms"], summary="Read saved messages in a time window")
+    async def message_table_window(
+        table: str, start: datetime = Query(alias="from"), end: datetime = Query(alias="to"),
+        limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+    ) -> dict:
+        """Read one table in [from, to), keeping raw and normalized source identities separate."""
+        normalized = _message_table(table)
+        if start.utcoffset() is None or end.utcoffset() is None or start >= end:
+            raise HTTPException(422, "Use an increasing window with time zones on both bounds.")
+        if normalized:
+            lower = json.dumps(start.astimezone(UTC).isoformat())
+            upper = json.dumps(end.astimezone(UTC).isoformat())
+            predicate = f"date >= <datetime>{lower} AND date < <datetime>{upper}"
+            columns, order = f"{NORMALIZED_MESSAGE_COLUMNS}, thread AS window_thread", "date, id"
+        else:
+            lower_ms, upper_ms = (int(bound.timestamp() * 1000) for bound in (start, end))
+            predicate = f"<int>date >= {lower_ms} AND <int>date < {upper_ms}"
+            columns, order = f"{RAW_MESSAGE_COLUMNS}, thread_key AS window_thread", "date_sort, id"
+        rows = (await _sql(
+            f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"
+        ))[0]
+        return {
+            "items": [
+                _message_item(table, row.get("window_thread") or "", row, normalized=normalized)["message"]
+                for row in rows[:limit]
+            ],
+            "next_offset": offset + limit if len(rows) > limit else None,
+        }
+
     @app.get("/v1/sms/tables/{table}/attachments/{record_key}/{part_index}", tags=["sms"],
              summary="Open a stored attachment from one message")
     async def message_table_attachment(

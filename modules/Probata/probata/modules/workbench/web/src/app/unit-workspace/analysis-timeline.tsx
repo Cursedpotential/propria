@@ -14,6 +14,7 @@ import { Clock3, Lightbulb, MapPin } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
+import { GeoTrackComparison, useGeoTrackAnalysis } from "./geo/geo-track-analysis";
 import {
   formatTimeBound,
   ITEM_LABELS,
@@ -509,6 +510,7 @@ export function AnalysisTimelineModule({
   packageId: string;
 }) {
   const params = useBrowserSearchParams();
+  const geoTrack = useGeoTrackAnalysis();
   const navigate = useAppNavigate();
   const state = readTimelineState(params);
   const view = section === "claims" ? "claims" : state.kind === "place" ? "places" : "events";
@@ -526,6 +528,7 @@ export function AnalysisTimelineModule({
   const Icon = section === "claims" ? Lightbulb : Clock3;
   return (
     <div className="pw-module-content">
+      {section === "timeline" && <GeoTrackComparison selection={geoTrack} />}
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
       <p className="pw-summary-description px-5 pt-3">
         <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · Dates without a time start at midnight ET
