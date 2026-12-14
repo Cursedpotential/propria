@@ -115,7 +115,7 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
     Code · Opus 5.5 · 2026-11-16, task S5). Raises PermissionError when the URI is of another kind or resolves outside
     every root.
     """
-    from .locations import current_key, retired_key_prefixes
+    from .locations import current_key, retired_key_prefixes, upload_storage_bucket, upload_storage_scheme
 
     parsed = urlparse(uri)
     path: Path | None = None
@@ -131,6 +131,14 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
                 path = base.joinpath(*key[len(prefix):].split("/"))
                 bases.append(base)
                 break
+    elif (parsed.scheme == "linode" == upload_storage_scheme() and "linode" in roots
+          and parsed.netloc == upload_storage_bucket() and not parsed.query and not parsed.fragment):
+        parts = unquote(parsed.path.removeprefix("/")).split("/")
+        if any(part in ("", ".", "..") for part in parts):
+            raise PermissionError("The Linode key has an unsafe path")
+        base = roots["linode"]
+        path = base.joinpath(*parts)
+        bases = [base]
     if path is None:
         raise PermissionError("This file is not on an authorized vault mount: " + uri)
     resolved = path.resolve()

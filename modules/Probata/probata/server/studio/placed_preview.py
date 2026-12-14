@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
+from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -15,7 +17,7 @@ from propria_containerkit.preview import PinnedPreviewUnavailable
 
 
 def placed_preview_reader(workspace, bucket_name: str):
-    """Bind the host's existing placement workspace and configured B2 bucket."""
+    """Bind the host's existing placement workspace and configured source/upload buckets."""
 
     @contextmanager
     def open_placed_file(package: dict, member: dict):
@@ -23,12 +25,15 @@ def placed_preview_reader(workspace, bucket_name: str):
         location = urlsplit(uri)
         key = unquote(location.path.removeprefix("/"))
         version = member.get("version_id")
-        if (location.scheme not in accepted_storage_schemes() or location.netloc != bucket_name
+        from propria_containerkit.locations import upload_storage_bucket
+
+        expected_bucket = upload_storage_bucket() if location.scheme == "linode" else bucket_name
+        if (location.scheme not in accepted_storage_schemes() or location.netloc != expected_bucket
                 or location.query or location.fragment or not key
                 or any(part in ("", ".", "..") for part in key.split("/"))):
-            raise PinnedPreviewUnavailable("The placed file is outside the configured B2 bucket", 403)
+            raise PinnedPreviewUnavailable("The placed file is outside the configured source bucket", 403)
         if not isinstance(version, str) or not version.strip() or version == "null":
-            raise PinnedPreviewUnavailable("The placed file has no exact B2 version", 409)
+            raise PinnedPreviewUnavailable("The placed file has no exact provider version", 409)
 
         store = PlacementStore(workspace)
         plan_id = member["moved_from"]["plan_id"]
@@ -46,10 +51,9 @@ def placed_preview_reader(workspace, bucket_name: str):
         receipt = published[matches[0]["member_index"]]
         size = receipt.get("size")
         if ((receipt["bucket"], receipt["destination"], receipt["destination_version"])
-                != (bucket_name, key, version) or type(size) is not int or size < 0):
+                != (location.netloc, key, version) or type(size) is not int or size < 0):
             raise PinnedPreviewUnavailable("The placed file does not match its saved publication", 409)
 
-        query = {"versionId": version}
         try:
             with httpx.Client(timeout=httpx.Timeout(60, connect=20), follow_redirects=False) as client:
                 creds = configured_credentials() if location.scheme == "s3" else configured_credentials(location.scheme)
@@ -67,7 +71,26 @@ def placed_preview_reader(workspace, bucket_name: str):
                     return
 
                 # The ranged reader uses ObjectStore's signer with this same synchronous client.
-                signer = ObjectStore(creds, bucket_name, client)  # type: ignore[arg-type]
+                signer = ObjectStore(creds, expected_bucket, client)  # type: ignore[arg-type]
+                if location.scheme == "linode" and re.fullmatch(r"sms-[0-9]+\.xml", PurePosixPath(key).name):
+                    current = client.head(signer._url(key), headers=signer._headers("HEAD", key))
+                    if current.status_code != 200:
+                        raise PinnedPreviewUnavailable("The current SMS backup is unavailable", current.status_code)
+                    if current.headers.get("x-amz-version-id") != version:
+                        from server.tools.repair.sms_backup import verified_root_repair
+
+                        pack_key = str(PurePosixPath(key).parent / ".PACK" / "repair.json")
+                        metadata = client.get(signer._url(pack_key), headers=signer._headers("GET", pack_key))
+                        try:
+                            repaired = verified_root_repair(metadata.json(), bucket=expected_bucket, key=key,
+                                                            version=version, size=size) if metadata.status_code == 200 else None
+                        except ValueError:
+                            repaired = None
+                        if (not repaired or current.headers.get("x-amz-version-id") != repaired["version"]
+                                or current.headers.get("content-length") != str(repaired["size"])):
+                            raise PinnedPreviewUnavailable("The current SMS backup lacks a verified repair receipt", 409)
+                        version, size = repaired["version"], repaired["size"]
+                query = {"versionId": version}
                 head = client.head(signer._url(key, query),
                                    headers=signer._headers("HEAD", key, query=canonical_query(query)))
                 if head.status_code == 404:

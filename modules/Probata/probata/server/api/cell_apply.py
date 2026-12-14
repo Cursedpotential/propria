@@ -469,12 +469,35 @@ async def _verify_linode_placement(placed: list[dict]) -> None:
     try:
         async with service.object_store("linode", placed[0]["bucket"]) as store:
             for member in placed:
-                head = await store.head_optional(member["destination"])
+                head = await store.head_optional(member["destination"], member["destination_version"])
                 if (not head or head["size"] != member["size"]
                         or head["version"] != member["destination_version"]):
                     raise HTTPException(502, "The published member failed Linode version and size readback")
     except (ObjectStoreError, httpx.HTTPError) as exc:
         raise HTTPException(502, "Linode could not verify the published package member") from exc
+
+
+def _authorized_linode_repair(bucket, pack_path: str, member: dict, current: dict | None) -> bool:
+    """Accept a changed canonical SMS XML only when its native Package record proves the exact replacement."""
+    if not current or not member.get("destination", "").lower().endswith(".xml"):
+        return False
+    from server.analysis.surreal_client import load_analysis_db_config
+
+    cfg = load_analysis_db_config()
+    try:
+        with httpx.Client(timeout=httpx.Timeout(30, connect=10), auth=cfg.basic_auth,
+                          headers=cfg.auth_headers) as client:
+            response = client.get(bucket.bucket_url(pack_path + "repair.json"))
+        if response.status_code != 200:
+            return False
+        record = response.json()
+    except (httpx.HTTPError, ValueError):
+        return False
+    from server.tools.repair.sms_backup import verified_root_repair
+
+    repaired = verified_root_repair(record, bucket=member["bucket"], key=member["destination"],
+                                    version=member["destination_version"], size=member["size"])
+    return repaired is not None and current.get("size") == repaired["size"]
 
 
 def _verify_package_placement(plan: dict, relocation: dict, package_id: str, placed: list[dict],
@@ -510,7 +533,9 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
                              "sha256": member["destination_sha256"]}
             else:
                 head = bucket.head(key)
-                if not head or head.get("size") != member["size"]:
+                if (not head or (head.get("size") != member["size"]
+                                 and (scheme != "linode" or not _authorized_linode_repair(
+                                     bucket, pack_path, member, head)))):
                     raise HTTPException(502, "The published member failed Cell bucket readback")
                 published = {"bucket_file": bucket.file(key)}
                 if scheme == "linode":

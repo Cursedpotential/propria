@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from typing import BinaryIO
@@ -28,6 +29,26 @@ def _identity(bucket: str, key: str, version: str) -> bytes:
 
 def repaired_sibling(key: str) -> str:
     return key.removesuffix(".xml") + ".repaired.xml"
+
+
+def verified_root_repair(record: dict, *, bucket: str, key: str, version: str, size: int) -> dict | None:
+    """Return the current repaired pin only for a linted replacement of this exact Linode original."""
+    if (not isinstance(record, dict) or record.get("storage_scheme") != "linode" or record.get("bucket") != bucket
+            or record.get("original") != {"key": key, "version": version, "size": size}):
+        return None
+    repair = record.get("repaired")
+    lint = record.get("lint_after")
+    if not isinstance(repair, dict) or not isinstance(lint, dict):
+        return None
+    repaired_version = repair.get("version")
+    repaired_size = repair.get("size")
+    if (repair.get("key") != key or not isinstance(repaired_version, str) or repaired_version in ("", "null", version)
+            or type(repaired_size) is not int or repaired_size <= 0
+            or not re.fullmatch(r"[0-9a-f]{64}", repair.get("sha256") or "")
+            or lint.get("ok") is not True or lint.get("b2_version_id") != repaired_version
+            or lint.get("size") != repaired_size):
+        return None
+    return repair
 
 
 def lint_backup(source: BinaryIO) -> dict:
@@ -198,6 +219,77 @@ async def repair_beside(
     return {"original": {"key": key, "version": version, "size": size},
             "repaired": {"key": destination, "version": repaired_version, "size": head["ContentLength"]},
             "problems": problems}
+
+
+def publish_root_repair(store, bucket: str, original: dict, stage: dict) -> dict:
+    """Verify a staged repair, keep the exact original as .bak and publish the repaired bytes at the root key."""
+    from botocore.exceptions import ClientError
+
+    def head_optional(key: str) -> dict | None:
+        try:
+            return store.head_object(Bucket=bucket, Key=key)
+        except ClientError as exc:
+            if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
+                raise
+            return None
+
+    def pinned_body(pin: dict):
+        obj = store.get_object(Bucket=bucket, Key=pin["key"], VersionId=pin["version"])
+        if obj.get("VersionId") != pin["version"] or obj["ContentLength"] != pin["size"]:
+            obj["Body"].close()
+            raise RepairFailure("The file read differed from its exact object pin")
+        return closing(obj["Body"])
+
+    def checksum(pin: dict) -> str:
+        digest = hashlib.sha256()
+        read = 0
+        with pinned_body(pin) as source:
+            for chunk in source.iter_chunks(1024 * 1024):
+                read += len(chunk)
+                digest.update(chunk)
+        if read != pin["size"]:
+            raise RepairFailure("The object ended before its published size")
+        return digest.hexdigest()
+
+    def current_pin(key: str, head: dict | None) -> dict:
+        if not head or head.get("VersionId") in (None, "null"):
+            raise RepairFailure(f"{key} has no published version")
+        return {"key": key, "version": head["VersionId"], "size": head["ContentLength"]}
+
+    key, version = original["key"], original["version"]
+    backup_key = key + ".bak"
+    with pinned_body(stage) as source:
+        lint = lint_backup(source)
+    if not lint["ok"] or not sum(lint["records"].values()):
+        raise RepairFailure("The staged repair did not pass strict XML lint with SMS records")
+    repaired_checksum = checksum(stage)
+    original_checksum = checksum(original)
+    head = head_optional(backup_key)
+    if head is None:
+        source_meta = store.head_object(Bucket=bucket, Key=key, VersionId=version).get("Metadata", {})
+        store.copy_object(Bucket=bucket, Key=backup_key, CopySource={"Bucket": bucket, "Key": key, "VersionId": version},
+                          MetadataDirective="REPLACE", Metadata=source_meta | {"propria-original-version": version},
+                          ContentType="application/xml")
+        head = head_optional(backup_key)
+    backup = current_pin(backup_key, head)
+    if backup["size"] != original["size"] or checksum(backup) != original_checksum:
+        raise RepairCollision(f"{backup_key} does not match the original's exact bytes")
+
+    metadata = {"propria-original-version": version, "propria-repair-stage-version": stage["version"],
+                "propria-repair-sha256": repaired_checksum}
+    current = head_optional(key)
+    if current and current.get("VersionId") == version:
+        store.copy_object(Bucket=bucket, Key=key,
+                          CopySource={"Bucket": bucket, "Key": stage["key"], "VersionId": stage["version"]},
+                          MetadataDirective="REPLACE", Metadata=metadata, ContentType="application/xml")
+        current = head_optional(key)
+    if not current or any(current.get("Metadata", {}).get(name) != value for name, value in metadata.items()):
+        raise RepairCollision(f"{key} has a different version at the Package root")
+    repaired = current_pin(key, current)
+    if repaired["size"] != stage["size"] or checksum(repaired) != repaired_checksum:
+        raise RepairFailure("The repaired XML at the Package root differs from the verified stage")
+    return {"backup": backup | {"sha256": original_checksum}, "repaired": repaired | {"sha256": repaired_checksum},
+            "recovery_stage": stage | {"sha256": repaired_checksum}, "lint": lint}
 
 
 async def repair_in_place(

@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from typing import Any, Literal
@@ -299,12 +300,27 @@ class PlacementService:
             gate = asyncio.Semaphore(8)
 
             async def check(objects, row: dict) -> None:
-                """HEAD one placed file's destination: is the published version and size still there?"""
+                """Verify the placed file's published version or its verified canonical SMS repair."""
                 if not row["placed"]:
                     return
                 location = row["location"]
                 async with gate:
                     pin = await objects.head_optional(location["key"])
+                    if (pin and location.get("storage_scheme") == "linode" and pin["version"] != location["version"]
+                            and re.fullmatch(r"sms-[0-9]+\.xml", location["key"].rsplit("/", 1)[-1])):
+                        from server.tools.repair.sms_backup import verified_root_repair
+
+                        repair_key = location["key"].rsplit("/", 1)[0] + "/.PACK/repair.json"
+                        head = await objects.head_optional(repair_key)
+                        if head:
+                            data = b"".join([chunk async for chunk in objects.stream(repair_key, version_id=head["version"])])
+                            repaired = verified_root_repair(json.loads(data), bucket=location["bucket"], key=location["key"],
+                                                            version=location["version"], size=location["size"])
+                            if repaired and (pin["version"], pin["size"]) == (repaired["version"], repaired["size"]):
+                                row["original_location"] = location
+                                location = location | {"version": repaired["version"], "size": repaired["size"],
+                                                       "sha256": repaired["sha256"]}
+                                row["location"] = location
                 row["verified"] = {"exists": pin is not None,
                                    "version_matches": bool(pin) and pin["version"] == location["version"],
                                    "size_matches": bool(pin) and pin["size"] == location["size"]}

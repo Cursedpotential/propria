@@ -473,8 +473,9 @@ async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
             and record["original"] == {"key": key, "version": version, "size": size}):
         from server.tools.repair.sms_backup import repaired_sibling
 
-        read_key = repaired_sibling(key) if scheme == "linode" else key
-        if record["repaired"]["key"] != read_key:
+        read_key = record["repaired"]["key"]
+        valid_keys = (key, repaired_sibling(key)) if scheme == "linode" else (key,)
+        if read_key not in valid_keys:
             raise HTTPException(409, "The repair receipt names a different file")
         version, size = record["repaired"]["version"], record["repaired"]["size"]
     if scheme != "b2":
@@ -628,14 +629,14 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.post("/v1/sms/sources/{source_id}/repair", tags=["sms"], summary="Repair one backup that failed its lint")
     async def repair_source(source_id: str) -> Any:
-        """Streams a versioned repair beside the original and stores both pins and the lint result in .PACK/repair.json."""
+        """Keeps the verified original as .bak and publishes the strictly linted repair at the Package file's root path."""
         from contextlib import closing
         from datetime import datetime, timezone
 
         from botocore.exceptions import BotoCoreError, ClientError
 
         from server.tools.repair.sms_backup import (
-            RepairCollision, RepairFailure, repair_beside, repair_in_place, repaired_sibling,
+            RepairCollision, RepairFailure, publish_root_repair, repair_beside, repair_in_place,
         )
 
         selected = await _pinned(app, source_id)
@@ -646,31 +647,57 @@ def register_sms_routes(app: FastAPI) -> None:
             pin = await _pinned(app, source_id)
             record_key = _pack_key(pin.inside, "repair.json")
             record = await _pack_json(pin.cell_id, record_key)
-            if not record or record["repaired"]["version"] != pin.version:
-                lint = await _stored_lint(app, source_id)
-                if lint["ok"]:
-                    raise HTTPException(409, "This backup passed its lint; there is nothing to repair")
+            recorded = bool(record and record["repaired"]["version"] == pin.version)
+            if not recorded or pin.read_key != pin.key:
                 cfg = _analysis_config()
                 try:
                     with closing(_s3_source(pin.scheme)) as store:
-                        original = {"bucket": pin.bucket, "key": pin.key, "version": pin.version, "size": pin.size,
-                                    "auth": cfg.basic_auth, "auth_headers": cfg.auth_headers}
+                        if not recorded:
+                            lint = await _stored_lint(app, source_id)
+                            if lint["ok"]:
+                                raise HTTPException(409, "This backup passed its lint; there is nothing to repair")
+                            original = {"bucket": pin.bucket, "key": pin.key, "version": pin.version, "size": pin.size,
+                                        "auth": cfg.basic_auth, "auth_headers": cfg.auth_headers}
+                            if pin.scheme == "linode":
+                                relative_stage = _pack_key(pin.inside, "repairs/" + PurePosixPath(pin.inside).name)
+                                stage = pin.key.removesuffix(pin.inside) + relative_stage
+                                result = await repair_beside(store, **original, destination=stage,
+                                                            upload_url=cfg.bucket_url(pin.cell_id, relative_stage))
+                            else:
+                                result = await repair_in_place(store, **original,
+                                                               upload_url=cfg.bucket_url(pin.cell_id, pin.inside))
+                            problems = result["problems"]
+                            record = {"schema": "propria.repair/v1", "file": PurePosixPath(pin.inside).name,
+                                      "bucket": pin.bucket, "storage_scheme": pin.scheme,
+                                      "repaired_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                      "lint_before": {key: lint[key] for key in ("error", "records_before_error", "checked_at")
+                                                      if key in lint},
+                                      "problem_count": len(problems) if problems is not None else None} | result
                         if pin.scheme == "linode":
-                            result = await repair_beside(store, **original, destination=repaired_sibling(pin.key),
-                                                        upload_url=cfg.bucket_url(pin.cell_id, repaired_sibling(pin.inside)))
-                        else:
-                            result = await repair_in_place(store, **original, upload_url=cfg.bucket_url(pin.cell_id, pin.inside))
+                            published = await run_in_threadpool(publish_root_repair, store, pin.bucket,
+                                                                record["original"], record["repaired"])
+                            stage_lint = published.pop("lint")
+                            record.update(published)
+                            recovered = record["repaired"]
+                            record["lint_after"] = {"schema": "propria.lint/v1", "file": record["file"],
+                                                    "format": "smsbackuprestore-xml", "b2_address": pin.address,
+                                                    "size": recovered["size"], "b2_version_id": recovered["version"],
+                                                    "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                    "checker": "lxml strict parse (libxml2), exact repaired bytes"} | stage_lint
                 except RepairCollision as exc:
                     raise HTTPException(409, str(exc)) from exc
                 except (RepairFailure, BotoCoreError, ClientError, httpx.HTTPError) as exc:
                     raise HTTPException(502, f"The repair did not finish: {exc}") from exc
-                problems = result["problems"]
-                record = {"schema": "propria.repair/v1", "file": PurePosixPath(pin.inside).name, "bucket": pin.bucket,
-                          "storage_scheme": pin.scheme, "repaired_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                          "lint_before": {key: lint[key] for key in ("error", "records_before_error", "checked_at") if key in lint},
-                          "problem_count": len(problems) if problems is not None else None} | result
                 await _pack_json(pin.cell_id, record_key, record)
-            if "lint_after" not in record:
+            if pin.scheme == "linode":
+                if record["lint_after"]["ok"]:
+                    await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), record["lint_after"])
+                    index_key = _pack_key(pin.inside, "threads.json")
+                    index = await _pack_json(pin.cell_id, index_key)
+                    if index and index.get("source") == f"{pin.address}@{record['recovery_stage']['version']}":
+                        index["source"] = f"{pin.address}@{record['repaired']['version']}"
+                        await _pack_json(pin.cell_id, index_key, index)
+            elif "lint_after" not in record:
                 record["lint_after"] = await _lint(app, source_id)
                 await _pack_json(pin.cell_id, record_key, record)
             return record
@@ -686,7 +713,7 @@ def register_sms_routes(app: FastAPI) -> None:
             lines = (index or {}).get("own_lines") or []
         else:
             lines = body.own_lines
-        if await _known_failed_lint(pin):
+        if pin.read_key != pin.key or await _known_failed_lint(pin):
             receipt = await repair_source(source_id)
             if not receipt["lint_after"]["ok"]:
                 raise HTTPException(409, "The repaired backup did not pass its XML lint")
