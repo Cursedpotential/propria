@@ -1100,7 +1100,7 @@ paths:
       operationId: listSmsSources
       tags:
       - sms
-      summary: SMS backups in B2
+      summary: SMS backups with a saved Package placement
       x-status: live
       x-kind: read
       responses:
@@ -3975,7 +3975,9 @@ components:
       properties:
         source_id: *id001
         file_name: *id001
-        b2_address: *id001
+        b2_address:
+          type: string
+          description: Provider address of the original placed backup under the historic field name.
         size: *id006
       example:
         source_id: sms-20251102230302

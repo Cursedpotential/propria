@@ -2,50 +2,27 @@
 
 Byline: Claude Code · Sonnet 5.5 · 2026-12-02 (Stele TASK-21). Also published live in the platform API's OpenAPI (`/openapi.json`, tag `sms`).
 
-One API for the Workbench, agents and MCP (TASK-299 part C, 2026-12-02). Backend: platform API `server/api/sms_routes.py`.
-- Backups come from B2. Runs, rows and attachment files come from SurrealDB `analysis/main` (the one analysis database; its namespace and database are the shared variables `SURREAL_ANALYSIS_NS` and `SURREAL_ANALYSIS_DB`). Each attachment file is in the cell's bucket.
-- Thread listing resolves the selected original through the current Studio Package placement and reads its saved B2 version. The first read streams the full XML through lxml recovery and uploads it through the native Cell bucket at `<package>/repaired/<original filename>`. No source or repaired XML is staged on disk.
-- The retained XML carries its source-version identity. The API holds Studio's existing execution lock for the exact B2 destination while it checks for an existing repair and streams a new one. It reuses a verified repair of that version and returns 409 if the repair path contains an object with another identity. Repaired copies never appear as selectable originals.
-- DuckDB ELT reads the exact B2 version of the retained repair. Webbed `read_xml` reads its in-memory thread projection. The API groups the results with the same key used by the SBV copy.
-- `sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run id as its workflow id. SBV reads the exact original B2 version and stages the selected threads in a private temporary SQLite database. The database is committed and closed before publication starts. The worker then reopens it for copying, verifies destination counts and attachment sizes, and removes the stage after successful publication. `GET /v1/activity/{run_id}` shows the copy's live state.
+The Platform API serves Workbench, agents and MCP from `server/api/sms_routes.py`. Studio's committed Package placement supplies the provider, bucket, key, version and size. The API uses the historic `b2_address` and `source_b2_version_id` field names for provider addresses and versions.
 
-Nothing waits on a device, holder, P1 or review. A copy always runs. Errors are JSON `{"error", "detail"}` with the HTTP status.
+Process streams the pinned XML into SBV's temporary SQLite cache and writes the thread index into the Package's `.PACK/` directory. If the stored lint for that exact Linode version failed, Process streams recovery to staging in `.PACK/repairs/` and checks it with strict XML lint. It verifies an exact `<name>.xml.bak` copy of the original before publishing the repaired bytes as a new version of `<name>.xml` at the Package root. `.PACK/repair.json` records the original, backup, staged and canonical repaired pins. Ordinary Package preview and Process open the pinned repaired root version. Historical placement and run receipts retain the exact versions they recorded.
+
+`sms_raw_start_workflow` starts `sms_raw_copy_workflow` with the run ID as its workflow ID. The worker applies the thread selection to the committed SQLite cache before copying rows. It reads attachment bytes for the selected messages from the exact version and flushes SQLite after the raw write succeeds. `GET /v1/activity/{run_id}` shows the workflow state.
 
 ## What a run is
 
-A run copies the chosen threads of one backup into **new tables in SurrealDB `analysis/main`**, in SBV's own table shapes, with
-nothing added to the rows. Nothing requires a device or sender; raw goes in as SBV reads it. `metadata`, `participants` and `recipients` of `<run_id>_import_records` are objects and arrays, not JSON text. Table = run:
+The `run` record tracks one export. Matt's raw SMS and MMS rows live in `analysis/main/sms_raw`. Katrina's rows live in `katrina_sms_raw`. A raw row's `run` identifies its first import and `runs` lists each export in which it was found. A repaired import records the actual object's key in `source_read_key`. The receipt distinguishes newly inserted rows from previously present rows and records `cache_flushed_at` after cleanup.
 
-| Table | Holds | Row id |
-|---|---|---|
-| `<run_id>` | SBV `messages` rows (SMS, MMS) | the row index 1, 2, 3, ... |
-| `<run_id>_import_records` | SBV `import_records` rows; `seq` is the element order in the file | the same index as the message row |
-| `<run_id>_import_attachments` | SBV `import_attachments` rows; `record_seq` joins to `import_records.seq`; `bucket_file` is the file pointer `f"<ctr_id>:/<key>"` into the cell's bucket | attachment index |
-| `<run_id>_import_attachment_references` | SBV `import_attachment_references` rows | reference index |
-| `run` | one row per run | `run_id` |
+The worker publishes the selected attachments under `<package>/attachments/<thread>/<file>` in the Cell bucket. Each raw message carries its MMS parts and their relative file pointers. The attachment reader resolves those pointers against the first import's Package. The cache holds the parsed records and attachment coordinates while the copy runs. [Raw-copy and thread decisions](../../../../../docs/decisions/2026-12-02-sms-raw-copy-run-tables.md).
 
-Attachment files go into the **cell's Surreal bucket** (the bucket is named by the cell id `ctr_...`, backed by B2; ADR
-[cells are Surreal buckets](../../../../../docs/decisions/2026-12-02-cells-are-surreal-buckets-on-b2.md)). The copy puts each one with
-the native bucket HTTP endpoint at `/<package folder>/attachments/<run_id>/<index>_<name>`. The attachment row's `bucket_file`
-holds the corresponding `f"<ctr_id>:/<key>"` pointer. `<package folder>` is the folder name the original source file sits in.
-The platform API reads the attachment through that pointer. The temporary SQLite stage retains the attachment jobs and their files
-until publication succeeds. If publication fails, the run reports failure and the complete stage can be inspected on the worker.
-Tables are retained and never overwritten.
-
-Rulings (Matt 2026-12-02, 09:37-10:15 and 13:42-13:43):
-- Each run gets an id. The raw dump adds only an identifier: `run.index#` for each row. Everything else is added later. "The run index key is row id."
-- The user selects the threads; all of them are brought over into a single table per run. Katrina gets her own tables at the normalized stage.
-- Device owner and backup holder go in one new table, one row per run, joined by run id. Nothing gates anything; it is a simple join. The owner/holder mechanism is worked out later.
-- Graphs are built from normalized tables later, not from the raw copy.
-Thread keys use the selected backup's device lines. Process saves them in the backup's `.PACK/threads.json` with its exact B2 version. Run reuses those lines and that version. The SQLite cache identity includes the source version and the normalized line set. Unknown lines can be left empty.
+Thread keys use the backup's device lines. Process saves those lines with the source version in `.PACK/threads.json`, and Copy uses that same grouping. The cache identity includes the exact provider pin and the normalized line set. Unknown lines can be left empty.
 
 ## Operations
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
-| GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}`. Backups are listed straight from B2 (`SMSRAW_SOURCE_PREFIX`, files named `sms-<digits>.xml`). |
-| GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}`, largest first. Dates are Unix seconds. DuckDB reads the recovered thread metadata. |
-| POST | `/v1/sms/sources/{source_id}/process` | Optional `{own_lines: string[]}`. With no body, reuse the saved lines for the same version when present. | `{source_id, cell_id, package, threads, thread_index, source_b2_version_id}`. SBV saves the thread index for that version. |
+| GET | `/v1/sms/sources` | none | `{items:[{source_id, file_name, b2_address, size}]}` from committed Package placements for configured stores. Originals match `sms-<digits>.xml`. |
+| GET | `/v1/sms/sources/{source_id}/threads` | none | `{items:[{thread_key, participants[], names[], sms, mms, first_date, last_date}]}` from the saved SBV thread index, largest first. Dates are Unix seconds. |
+| POST | `/v1/sms/sources/{source_id}/process` | Optional `{own_lines: string[]}`. An omitted body reuses the available saved grouping. | `{source_id, cell_id, package, threads, thread_index, source_b2_version_id}` for the version read into SQLite. |
 | POST | `/v1/sms/runs` | `{source_id, cell_id, thread_keys[]}` or `{source_id, cell_id, use_kept_threads:true}` for Matt's SMS Cell. | 202 `{run_id, status:"running", counts:{messages:0, attachments:0}, tables[]}`. The copy runs in the background. |
 | GET | `/v1/sms/runs` | `?source_id=` | `{items:[run row]}` newest first. |
 | GET | `/v1/sms/runs/{run_id}` | none | The run row: `run_id, status (running, completed, failed), error, source_file_name, source_b2_address, source_b2_version_id, source_file_size, cell_id, selected_threads, threads{key:{messages,sms,mms,attachments,participants}}, row_counts{table:n}, claimed_count, encountered_count, selected_count, tables[], source_head, parse_started_at, parse_finished_at, created_at`. A failed staged run reports `staged_row_counts` separately from destination rows. |
@@ -58,7 +35,7 @@ Thread keys use the selected backup's device lines. Process saves them in the ba
 
 The copy workflow checks Matt's saved exact thread decisions before any cached records or attachments are published. Explicit selection rejects a request containing any Always Remove key. Saved Keep selection intersects the Keep keys with the exact source's SQLite cache. A successful raw copy flushes that cache after the raw rows, attachments and run receipt are persisted.
 
-404 unknown source, run or attachment. 422 invalid body. 502 the engine, B2 or SurrealDB failed (detail says which). 503 Temporal
+404 unknown source, run or attachment. 422 invalid body. 502 the engine, configured source store or SurrealDB failed. 503 Temporal
 is not configured or unreachable, or the worker did not answer in time. A run that fails after starting is not an HTTP error: its run row has `status: "failed"` and `error`.
 
 ## Differences from the planned table in the Codex handoff

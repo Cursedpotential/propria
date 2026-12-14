@@ -123,7 +123,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
-| GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` |
+| GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` from committed Studio Package placements on configured stores. |
 | POST | `/v1/sms/sources/{source_id}/process` | A | L | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |
 | PUT | `/v1/sms/thread-decisions` | A | L | Load the owner's reviewed `{keep:[{thread_key}], always_remove:[{thread_key}]}` from the saved list. Returns the counts persisted. Repeating the same list is safe. |
@@ -136,7 +136,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 | PUT | `/v1/sms/runs/{run_id}/holder` | D | P | `{backup_holder, device_owner?}` → `SmsRun` with `backup_holder` set |
 
 - The full contract is `modules/Probata/probata/docs/contracts/sms-raw-copy.md`.
-- Process saves the device-line list and source version alongside the package thread index. Run uses that index and its Cell for the selected threads. Unknown device lines can be left empty.
+- Process saves the device-line list and exact input version alongside the Package thread index. A known failed Linode lint triggers streamed recovery, preserves the original as `.xml.bak`, and publishes the strictly linted repair at the original Package path. Process uses that repaired version. Run uses that index and its Cell for the selected threads. Unknown device lines can be left empty.
 - SMS imports share the `analysis/main` raw table and keep separate run records. The holder is a separate planned write joined by run ID.
 
 ### 6. Normalization: people, identifiers, threads, messages
