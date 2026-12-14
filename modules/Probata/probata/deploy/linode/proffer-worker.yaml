@@ -13,9 +13,10 @@ services:
     environment:
       PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
     volumes:
+      # Coolify's Compose validator requires literal bind paths.
       - type: bind
-        source: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
-        target: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        source: /data/probata/run/studio
+        target: /data/probata/run/studio
         bind:
           create_host_path: false
       - type: bind

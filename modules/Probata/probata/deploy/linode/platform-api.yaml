@@ -12,9 +12,10 @@ services:
       - path: /data/probata/secrets/platform-api/runtime.env
         format: raw
     volumes:
+      # Coolify's Compose validator requires literal bind paths.
       - type: bind
-        source: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
-        target: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        source: /data/probata/run/studio
+        target: /data/probata/run/studio
         read_only: true
         bind:
           create_host_path: false
