@@ -1,0 +1,24 @@
+http:
+  routers:
+    seafile-mcp-discovery:
+      rule: >-
+        Host(`mcp.mitechconsult.com`) &&
+        Path(`/.well-known/oauth-protected-resource/servers/01b4805f34054426b9fd88fb76255257/mcp`)
+      priority: 400
+      entryPoints: [https]
+      service: seafile-mcp-discovery
+      middlewares: [seafile-mcp-discovery-file, seafile-mcp-discovery-type]
+      tls: {}
+  services:
+    seafile-mcp-discovery:
+      loadBalancer:
+        servers:
+          - url: http://coolify-proxy-error-pages:80
+  middlewares:
+    seafile-mcp-discovery-file:
+      replacePath:
+        path: /seafile-mcp-resource.json
+    seafile-mcp-discovery-type:
+      headers:
+        customResponseHeaders:
+          Content-Type: application/json

@@ -1,0 +1,6 @@
+{
+  "resource": "https://mcp.mitechconsult.com/servers/01b4805f34054426b9fd88fb76255257/mcp",
+  "authorization_servers": ["https://login.mitechconsult.com/oidc"],
+  "bearer_methods_supported": ["header"],
+  "scopes_supported": ["openid", "profile", "email", "offline_access", "mcp:access"]
+}
