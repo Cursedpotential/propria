@@ -369,15 +369,17 @@ function PathPoints({
   const linkedPoint = index === null ? undefined : path.points[index];
   const linkedLng = linkedPoint?.[0],
     linkedLat = linkedPoint?.[1];
-  const [focusedIndex, setFocusedIndex] = useState<number | null>(linkedPoint ? index : null);
+  const [pointOverride, setPointOverride] = useState<{ link: string | null; index: number } | null>(null);
   useEffect(() => {
     if (linkedLng !== undefined && linkedLat !== undefined) onFocus([linkedLng, linkedLat]);
   }, [linkedLng, linkedLat, onFocus]);
+  // The path's records can arrive after the inspector mounts. Resolve its linked point as the path loads.
+  const focusedIndex = pointOverride && pointOverride.link === fix ? pointOverride.index : linkedPoint ? index : null;
   const current = focusedIndex === null ? null : Math.min(focusedIndex, path.points.length - 1);
   const focusPoint = (index: number) => {
     const coordinate = path.points[index];
     if (!coordinate) return;
-    setFocusedIndex(index);
+    setPointOverride({ link: fix, index });
     onFocus([coordinate[0], coordinate[1]]);
   };
   return (
