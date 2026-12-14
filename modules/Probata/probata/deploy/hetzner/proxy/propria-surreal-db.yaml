@@ -1,0 +1,28 @@
+{
+  "http": {
+    "routers": {
+      "propria-surreal-db-private": {
+        "rule": "Host(`contextforge.int.mitechconsult.com`) && (Path(`/propria-surreal-db/mcp`) || Path(`/propria-surreal-db/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge@file",
+        "tls": {
+          "certResolver": "letsencrypt-dns"
+        },
+        "middlewares": [
+          "tailnet-only@file",
+          "propria-surreal-db-private-rewrite"
+        ],
+        "priority": 600
+      }
+    },
+    "middlewares": {
+      "propria-surreal-db-private-rewrite": {
+        "replacePath": {
+          "path": "/servers/6eb5e5296bbf43ac954dc4c721e7f2ee/mcp"
+        }
+      }
+    }
+  }
+}

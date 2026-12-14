@@ -1,0 +1,43 @@
+{
+  "http": {
+    "routers": {
+      "mcp-agent-workers-canonical": {
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/agent-workers/mcp`) || Path(`/agent-workers/mcp/`) || Path(`/.well-known/oauth-protected-resource/agent-workers/mcp`) || Path(`/.well-known/oauth-protected-resource/agent-workers/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "service": "hetzner-contextforge@file",
+        "tls": {
+          "certResolver": "letsencrypt-dns"
+        },
+        "middlewares": [
+          "mcp-agent-workers-canonical-mcp",
+          "mcp-agent-workers-canonical-discovery",
+          "mcp-agent-workers-canonical-resource"
+        ],
+        "priority": 600
+      }
+    },
+    "middlewares": {
+      "mcp-agent-workers-canonical-mcp": {
+        "replacePathRegex": {
+          "regex": "^/agent-workers/mcp/?$",
+          "replacement": "/servers/f990cae48500447d8e7339782ced64a2/mcp"
+        }
+      },
+      "mcp-agent-workers-canonical-discovery": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/agent-workers/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/f990cae48500447d8e7339782ced64a2/mcp"
+        }
+      },
+      "mcp-agent-workers-canonical-resource": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/agent-workers/mcp"
+          }
+        }
+      }
+    }
+  }
+}
