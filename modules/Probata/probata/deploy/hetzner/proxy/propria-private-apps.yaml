@@ -1,0 +1,23 @@
+http:
+  routers:
+    propria-private-coolify:
+      rule: Host(`coolify.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: coolify@file
+      middlewares: [tailnet-only@file]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-coolify-reverb:
+      rule: Host(`coolify.int.mitechconsult.com`) && PathPrefix(`/app/`)
+      entryPoints: [https]
+      service: coolify-reverb@file
+      middlewares: [tailnet-only@file]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-coolify-terminal:
+      rule: Host(`coolify.int.mitechconsult.com`) && PathPrefix(`/terminal/ws`)
+      entryPoints: [https]
+      service: coolify-terminal@file
+      middlewares: [tailnet-only@file]
+      tls:
+        certResolver: letsencrypt-dns

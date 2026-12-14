@@ -1,0 +1,143 @@
+http:
+  routers:
+    propria-private-dawarich-sign-in:
+      rule: >-
+        Host(`dawarich.int.mitechconsult.com`) && Method(`GET`) && Path(`/`) &&
+        !HeaderRegexp(`Cookie`, `(^|;[ ]*)_dawarich_session=`)
+      entryPoints: [https]
+      service: propria-private-dawarich
+      middlewares: [tailnet-only@file, propria-private-dawarich-sign-in]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-dawarich:
+      rule: Host(`dawarich.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-dawarich
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-docstore-api:
+      rule: Host(`docstore-api.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-docstore-api
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-holdings:
+      rule: Host(`holdings.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-holdings
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-legal-api:
+      rule: Host(`legal-api.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-legal-api
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-litellm:
+      rule: Host(`litellm.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-litellm
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-opencode:
+      rule: Host(`opencode.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-opencode
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-spacedrive:
+      rule: Host(`spacedrive.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-spacedrive
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-surreal-docs:
+      rule: Host(`surreal-docs.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-surreal-docs
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-surreal-intake:
+      rule: Host(`surreal-intake.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-surreal-intake
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-private-unity-catalog:
+      rule: Host(`unity-catalog.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-private-unity-catalog
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+  middlewares:
+    propria-private-dawarich-sign-in:
+      redirectRegex:
+        regex: '^https://dawarich\.int\.mitechconsult\.com/([?].*)?$'
+        replacement: https://dawarich.int.mitechconsult.com/users/sign_in
+    propria-private-strip-identity:
+      headers:
+        customRequestHeaders:
+          Tailscale-User-Login: ""
+          Tailscale-User-Name: ""
+          Tailscale-User-Profile-Pic: ""
+          Tailscale-App-Capabilities: ""
+          X-Authentik-Uid: ""
+          X-Authentik-Username: ""
+  services:
+    propria-private-dawarich:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://dawarich.tilapia-skilift.ts.net
+    propria-private-docstore-api:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://docstore-api.tilapia-skilift.ts.net
+    propria-private-holdings:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://holdings.tilapia-skilift.ts.net
+    propria-private-legal-api:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://legal-api.tilapia-skilift.ts.net
+    propria-private-litellm:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://litellm.tilapia-skilift.ts.net
+    propria-private-opencode:
+      loadBalancer:
+        servers:
+          - url: http://100.124.0.81:4096
+    propria-private-spacedrive:
+      loadBalancer:
+        servers:
+          - url: https://ovh-files.tilapia-skilift.ts.net:8446
+    propria-private-surreal-docs:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://surreal-docs.tilapia-skilift.ts.net
+    propria-private-surreal-intake:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://surreal-intake.tilapia-skilift.ts.net
+    propria-private-unity-catalog:
+      loadBalancer:
+        servers:
+          - url: http://unitycatalog:8080

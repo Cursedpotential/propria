@@ -3,7 +3,7 @@
   "mcpServers": {
     "think": {
       "type": "streamable-http",
-      "url": "https://mcp.mitechconsult.com/think/mcp"
+      "url": "https://think.mcp.mitechconsult.com/mcp"
     }
   }
 }
