@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import re
 from urllib.parse import quote, unquote, urlsplit
 
 from .membership import MembershipError, MembershipStore, fingerprint, relative_path, serialized
@@ -26,6 +28,8 @@ from .locations import (
     primary_storage_source_prefixes,
     primary_storage_volume_name,
     primary_storage_volume_root,
+    upload_storage_bucket,
+    upload_storage_scheme,
 )
 
 CONTRACT = "container-studio.placement/v1"
@@ -34,6 +38,21 @@ VOLUME_ROOT = primary_storage_volume_root()
 HOME_PREFIX = primary_storage_home_prefix()
 # Recorded refs keep their old consignatio/ key and version id, so readers accept configured prefixes; new writes use configured primary.
 SOURCE_PREFIXES = primary_storage_source_prefixes()
+
+
+def placement_storage(sources, env=None) -> dict | None:
+    """Select the approved same-bucket Linode upload placement for exact resolved pins."""
+    env = os.environ if env is None else env
+    scheme = upload_storage_scheme(env)
+    sources = list(sources)
+    if not any(row.get("storage_scheme") == "linode" for row in sources):
+        return None
+    bucket = upload_storage_bucket(env)
+    name = (env.get("PROPRIA_UPLOAD_STORAGE_VOLUME_NAME") or "").strip()
+    if (scheme != "linode" or not name or
+            any(row.get("storage_scheme") != scheme or row["bucket"] != bucket for row in sources)):
+        raise MembershipError("destination_changed", "Select only exact files in the registered Linode upload volume", 409)
+    return {"storage_scheme": scheme, "bucket": bucket, "volume_name": name, "volume_root": f"s3://{bucket}/vault"}
 
 
 def package_folder_of(definition: dict) -> str:
@@ -61,11 +80,11 @@ def in_package_folder(path: str, folder: str) -> str:
 
 
 def placement_members(home: str, associations: list[dict], definitions: dict,
-                      resolved_sources: dict | None = None) -> list[dict]:
+                      resolved_sources: dict | None = None, *, storage: dict | None = None) -> list[dict]:
     """Resolve exact physical file destinations for both review and execution."""
-    bucket = primary_storage_bucket()
-    scheme = primary_storage_scheme()
-    schemes = accepted_storage_schemes()
+    bucket = storage["bucket"] if storage else primary_storage_bucket()
+    scheme = storage["storage_scheme"] if storage else primary_storage_scheme()
+    schemes = (scheme,) if storage else accepted_storage_schemes()
     source_prefixes = primary_storage_source_prefixes()
     objects, destinations = {}, {}
     for association in associations:
@@ -126,7 +145,8 @@ def placement_members(home: str, associations: list[dict], definitions: dict,
 
 
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
-               resolved_sources: dict | None = None, package_ids: list[str] | None = None) -> dict:
+               resolved_sources: dict | None = None, package_ids: list[str] | None = None,
+               *, storage: dict | None = None) -> dict:
     """Resolve accepted associations into explicit pinned objects and safe destinations.
 
     Inputs: server-read bundle/volume/exclusions and reviewed relative directory, and optionally ``package_ids``: only
@@ -137,8 +157,8 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
     directory, original name>``; the package's ``.PACK/`` sits in that folder (``home.build_home``). Each member
     records ``package_id`` and ``package_folder``. A loose supporting file keeps its container path.
     """
-    volume_name = primary_storage_volume_name()
-    volume_root = primary_storage_volume_root()
+    volume_name = storage["volume_name"] if storage else primary_storage_volume_name()
+    volume_root = storage["volume_root"] if storage else primary_storage_volume_root()
     if (volume.get("full_name") != volume_name or volume.get("volume_type") != "EXTERNAL"
             or volume.get("storage_location", "").rstrip("/") != volume_root or not volume.get("volume_id")):
         raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
@@ -151,6 +171,8 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
     if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
         raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
     home = primary_storage_home_prefix() + directory + "/"
+    if storage and not home.startswith(urlsplit(volume_root).path.lstrip("/") + "/"):
+        raise MembershipError("destination_changed", "The Cell home is outside the registered Linode volume", 409)
     definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
     scope = set(package_ids) if package_ids is not None else None
     if scope is not None and not scope <= set(definitions):
@@ -158,7 +180,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
                               packages=sorted(scope - set(definitions)))
     associations = [item for item in bundle["included_associations"]
                     if scope is None or item.get("package_id") in scope]
-    members = placement_members(home, associations, definitions, resolved_sources)
+    members = placement_members(home, associations, definitions, resolved_sources, storage=storage)
     result = {"contract": CONTRACT, "container_id": bundle["container_id"],
         "membership_revision": bundle["membership_revision"], "membership_revision_id": bundle["membership_revision_id"],
         "membership_digest": bundle["membership_digest"], "manifest_digest": source_digest,
@@ -170,6 +192,8 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
                    "associations": len(associations), "excluded": len(exclusions)},
         "source_removal": "removed_after_copy",
         "source_files_modified": False}
+    if storage:
+        result.update(storage_scheme=storage["storage_scheme"], source_removal="retained")
     return result | {"plan_digest": fingerprint(result)}
 
 
@@ -199,7 +223,7 @@ class PlacementStore:
 
     @serialized
     def plan(self, container_id: str, request: dict, volume: dict, *, actor: str,
-             resolved_sources: dict | None = None) -> dict:
+             resolved_sources: dict | None = None, storage: dict | None = None) -> dict:
         """Save a reviewed exact-revision plan; does not reserve destinations or copy bytes.
 
         Inputs: request key/revision/directory and trusted actor. Output: durable plan.
@@ -215,7 +239,7 @@ class PlacementStore:
         _, entries, _ = self.membership.snapshot(container_id, revision)
         plan = build_plan(bundle, request["container_directory"], volume,
                           [row for row in entries if row["decision"] == "exclude"], resolved_sources,
-                          request.get("package_ids"))
+                          request.get("package_ids"), storage=storage)
         # Only recorded moves may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
         previous, moved = {}, {}
@@ -304,7 +328,8 @@ class PlacementStore:
                 "plan_id": plan_id, "plan_digest": row["plan_digest"], "created_at": row.get("created_at"),
                 "actor": row.get("actor"), "status": self.ws._strip(state), "counts": plan.get("counts"),
                 "home": plan["home"], "container_directory": plan.get("container_directory"),
-                "members": [{"key": m["key"], "source_uri": f"b2://{m['bucket']}/{m['key']}",
+                "members": [{"key": m["key"],
+                             "source_uri": f"{plan.get('storage_scheme', 'b2')}://{m['bucket']}/{m['key']}",
                              "destination": m["destination"], "size": m["size"],
                              "verified": m["destination"] in proven, "source_removed": index in removed}
                             for index, m in enumerate(plan["members"])]})
@@ -397,7 +422,7 @@ class PlacementStore:
         that matches no member of its package is refused (409) naming the file, so its source is never hidden.
         Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt: "ITS A MOVE").
         """
-        from .pins import b2_uri
+        from .pins import primary_uri
 
         plan = self.get(plan_id, digest)
         receipt = plan.get("publication")
@@ -408,7 +433,8 @@ class PlacementStore:
         wanted: dict[str, list] = {}  # package ID -> [(member index, old locations, new location)]
         moved = []
         for index, row in enumerate(receipt["members"]):
-            old, package_ids = {b2_uri(row["bucket"], row["key"])}, set()
+            scheme = row.get("storage_scheme")
+            old, package_ids = {primary_uri(row["bucket"], row["key"], scheme=scheme)}, set()
             for association_id in row["association_ids"]:
                 association = associations.get(association_id)
                 if association is None:
@@ -420,14 +446,17 @@ class PlacementStore:
                                         source.get("source_locator"), source.get("observed_locator")) if uri}
                 if association.get("package_id"):
                     package_ids.add(association["package_id"])
-            new = {"uri": b2_uri(row["bucket"], row["destination"]), "version_id": row["destination_version"],
+            new = {"uri": primary_uri(row["bucket"], row["destination"], scheme=scheme),
+                   "version_id": row["destination_version"],
                    "moved_from": {"key": row["key"], "version": row["b2_version"], "plan_id": plan_id}}
             for package_id in package_ids:
                 wanted.setdefault(package_id, []).append((index, old, new))
             moved.append({"member_index": index, "path": row["path"], "key": row["key"],
                           "source_version": row["b2_version"], "destination": row["destination"],
                           "destination_version": row["destination_version"], "uri": new["uri"],
-                          "package_ids": sorted(package_ids)})
+                          "package_ids": sorted(package_ids),
+                          **({"storage_scheme": scheme, "bucket": row["bucket"], "size": row["size"],
+                              "sha256": row["destination_sha256"]} if scheme == "linode" else {})})
         updates = []
         for package_id, items in sorted(wanted.items()):
             package = self.ws.get_package(package_id)
@@ -632,3 +661,7 @@ def validate_publication(plan: dict, receipt: dict) -> None:
     for member, row in zip(plan["members"], rows, strict=True):
         if any(row.get(key) != value for key, value in member.items()) or not row.get("destination_version"):
             raise MembershipError("receipt_mismatch", f"{member['path']}: the record differs from the plan")
+        if plan.get("storage_scheme") == "linode" and (
+                row.get("storage_scheme") != "linode" or row["destination_version"] == "null" or
+                not re.fullmatch(r"[0-9a-f]{64}", row.get("destination_sha256") or "")):
+            raise MembershipError("receipt_mismatch", f"{member['path']}: Linode version and SHA-256 are required")

@@ -50,29 +50,51 @@ var Names = func() NameSet {
 	return n
 }()
 
-// StartRequest is POST /v1/sms/runs.
+// SourceStore identifies the store from an exact Studio placement receipt.
+type SourceStore struct {
+	Scheme string `json:"scheme"`
+	Bucket string `json:"bucket"`
+}
+
+// StartRequest is the validated workflow input for POST /v1/sms/runs.
 type StartRequest struct {
-	SourceID       string   `json:"source_id"`
-	ThreadKeys     []string `json:"thread_keys"`
-	UseKeptThreads bool     `json:"use_kept_threads,omitempty"`
-	CellID         string   `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
-	VersionID      string   `json:"source_b2_version_id"`
-	SourceSize     int64    `json:"source_size"`
-	OwnLines       []string `json:"own_lines"`
-	BackupHolder   string   `json:"backup_holder,omitempty"`
+	SourceID       string       `json:"source_id"`
+	ThreadKeys     []string     `json:"thread_keys"`
+	UseKeptThreads bool         `json:"use_kept_threads,omitempty"`
+	CellID         string       `json:"cell_id"` // the cell (ctr_...) whose Surreal bucket receives the attachments
+	VersionID      string       `json:"source_b2_version_id"`
+	SourceSize     int64        `json:"source_size"`
+	OwnLines       []string     `json:"own_lines"`
+	BackupHolder   string       `json:"backup_holder,omitempty"`
+	SourceStore    *SourceStore `json:"source_store,omitempty"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
 type ProcessRequest struct {
-	SourceID   string   `json:"source_id"`
-	CellID     string   `json:"cell_id"`
-	VersionID  string   `json:"source_b2_version_id"`
-	SourceSize int64    `json:"source_size"`
-	OwnLines   []string `json:"own_lines"`
+	SourceID    string       `json:"source_id"`
+	CellID      string       `json:"cell_id"`
+	VersionID   string       `json:"source_b2_version_id"`
+	SourceSize  int64        `json:"source_size"`
+	OwnLines    []string     `json:"own_lines"`
+	SourceStore *SourceStore `json:"source_store,omitempty"`
 }
 
-// Activities are the Temporal Activities over one Service.
-type Activities struct{ Svc *Service }
+// Activities use the source store recorded by Studio. Requests already in history
+// without a source store use the worker's primary source service.
+type Activities struct {
+	Svc          *Service
+	ResolveStore func(SourceStore) (*Service, error)
+}
+
+func (a Activities) service(source *SourceStore) (*Service, error) {
+	if source == nil {
+		return a.Svc, nil
+	}
+	if a.ResolveStore == nil {
+		return nil, errors.New("SMS source store is unavailable")
+	}
+	return a.ResolveStore(*source)
+}
 
 func wrap(err error) error {
 	if errors.Is(err, ErrNotFound) {
@@ -83,12 +105,20 @@ func wrap(err error) error {
 
 // Prepare mints the run and its copy options.
 func (a Activities) Prepare(_ context.Context, r StartRequest) (*Prepared, error) {
-	p, err := a.Svc.Prepare(r)
+	svc, err := a.service(r.SourceStore)
+	if err != nil {
+		return nil, err
+	}
+	p, err := svc.Prepare(r)
 	return p, wrap(err)
 }
 
 // Copy runs SBV over the source, heartbeating while it runs so a dead worker is noticed.
 func (a Activities) Copy(ctx context.Context, p Prepared) error {
+	svc, err := a.service(p.SourceStore)
+	if err != nil {
+		return err
+	}
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
@@ -103,11 +133,15 @@ func (a Activities) Copy(ctx context.Context, p Prepared) error {
 			}
 		}
 	}()
-	return a.Svc.Copy(ctx, p)
+	return svc.Copy(ctx, p)
 }
 
 // Process builds the backup's SMS cache and writes its thread list, heartbeating while SBV reads the file.
 func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	svc, err := a.service(r.SourceStore)
+	if err != nil {
+		return nil, err
+	}
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
@@ -122,7 +156,7 @@ func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, 
 			}
 		}
 	}()
-	p, err := a.Svc.Process(ctx, r)
+	p, err := svc.Process(ctx, r)
 	return p, wrap(err)
 }
 

@@ -75,7 +75,7 @@ class PlacementService:
             raise HTTPException(503, "Container Studio workspace is unavailable; restore its existing connection")
         return PlacementStore(self.workspace)
 
-    async def volume(self) -> dict:
+    async def volume(self, storage: dict | None = None) -> dict:
         """Read the approved external volume and validate identity/type/root; never register it.
 
         Input: existing Unity URL configuration. Output: current destination metadata.
@@ -83,8 +83,8 @@ class PlacementService:
         """
         from propria_containerkit.locations import primary_storage_volume_name, primary_storage_volume_root
 
-        volume_name = primary_storage_volume_name(self.env)
-        volume_root = primary_storage_volume_root(self.env)
+        volume_name = storage["volume_name"] if storage else primary_storage_volume_name(self.env)
+        volume_root = storage["volume_root"] if storage else primary_storage_volume_root(self.env)
         base = self.env.get("PROPRIA_PLACEMENT_UNITY_URL") or self.env.get("PROPRIA_NATIVE_CHATGPT_UNITY_URL")
         if not base:
             raise HTTPException(503, "Set PROPRIA_PLACEMENT_UNITY_URL to the existing Unity service")
@@ -103,14 +103,25 @@ class PlacementService:
         return {key: volume[key] for key in ("full_name", "volume_id", "volume_type", "storage_location")}
 
     @asynccontextmanager
-    async def object_store(self):
+    async def object_store(self, scheme: str | None = None, bucket: str | None = None):
         """Open the configured primary object store (S3 or Google Drive) for exact-version reads and copy receipts."""
         from casebible_index.object_store import configured_credentials, open_object_store
         from propria_containerkit.locations import primary_storage_bucket
 
-        credentials = configured_credentials()
+        credentials = configured_credentials(scheme) if scheme else configured_credentials()
         async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=20)) as client:
-            yield open_object_store(credentials, primary_storage_bucket(self.env), client, vault=True)
+            yield open_object_store(credentials, bucket or primary_storage_bucket(self.env), client, vault=True)
+
+    def plan_storage(self, plan: dict) -> dict | None:
+        from propria_containerkit.placement import placement_storage
+
+        if not (scheme := plan.get("storage_scheme")):
+            return None
+        storage = placement_storage(
+            (member | {"storage_scheme": scheme} for member in plan["members"]), self.env)
+        if storage is None:
+            raise HTTPException(409, "The saved placement storage provider is no longer configured")
+        return storage
 
     async def client(self):
         """Connect to the existing Go workflow service without adding service credentials."""
@@ -252,8 +263,8 @@ class PlacementService:
             if member is not None:
                 location = {"bucket": member["bucket"], "key": member["destination"],
                             "version": member["destination_version"], "size": member["size"]}
-                if member.get("storage_scheme") == "gdrive":
-                    location |= {"storage_scheme": "gdrive", "sha256": member["destination_sha256"]}
+                if member.get("storage_scheme") in ("gdrive", "linode"):
+                    location |= {"storage_scheme": member["storage_scheme"], "sha256": member["destination_sha256"]}
             return {"association_id": entry["association_id"], "package_id": entry["package_id"],
                     "path": relative, "expected_destination": expected, "placed": member is not None,
                     "location": location,
@@ -298,8 +309,14 @@ class PlacementService:
                                    "version_matches": bool(pin) and pin["version"] == location["version"],
                                    "size_matches": bool(pin) and pin["size"] == location["size"]}
 
-            async with self.object_store() as objects:
-                await asyncio.gather(*(check(objects, row) for row in files))
+            primary = [row for row in files if row["location"].get("storage_scheme") != "linode"]
+            if primary:
+                async with self.object_store() as objects:
+                    await asyncio.gather(*(check(objects, row) for row in primary))
+            linode = [row for row in files if row["location"].get("storage_scheme") == "linode"]
+            if linode:
+                async with self.object_store("linode", linode[0]["location"]["bucket"]) as objects:
+                    await asyncio.gather(*(check(objects, row) for row in linode))
         return {"contract": PLACEMENT_STATUS_CONTRACT, "container_id": container_id,
                 "home": {k: home[k] for k in ("bucket", "prefix", "folder")},
                 "membership_revision": header["revision"], "package_id": package_id,
@@ -316,6 +333,7 @@ class PlacementService:
         destination and the copy step's ``already_present`` path keeps it where it is (2026-11-23).
         """
         from propria_containerkit.pins import PLACEMENT_MOVE, placed_pins
+        from propria_containerkit.placement import placement_storage
 
         store = self.store()
         # The same request again (the start route and the run's resolve step both ask for one approved move) gets the
@@ -338,15 +356,18 @@ class PlacementService:
                 resolved[item["source"]["observation_id"]] = {
                     "bucket": row["bucket"], "key": row["key"], "object_version_id": row["object_version_id"],
                     "size": row["size"], "resolution_basis": PLACEMENT_MOVE, "moved_from": row.get("moved_from")}
-        async with self.object_store() as objects:
+        storage = placement_storage(resolved.values(), self.env)
+        args = (storage["storage_scheme"], storage["bucket"]) if storage else ()
+        async with self.object_store(*args) as objects:
             for row in resolved.values():
                 pin = await objects.head_optional(row["key"], row["object_version_id"])
-                current = await objects.head_optional(row["key"])
-                if not pin or not current or pin["size"] != row["size"] or current["version"] != row["object_version_id"]:
-                    raise HTTPException(409, "A selected file changed in B2 after it was checked; review the selection")
-        volume = await self.volume()
+                current = await objects.head_optional(row["key"]) if not storage else None
+                if (not pin or pin["size"] != row["size"] or row["object_version_id"] == "null"
+                        or (not storage and (not current or current["version"] != row["object_version_id"]))):
+                    raise HTTPException(409, "A selected file changed after it was checked; review the selection")
+        volume = await self.volume(storage) if storage else await self.volume()
         return await asyncio.to_thread(store.plan, container_id, request, volume, actor=actor,
-                                       resolved_sources=resolved)
+                                       resolved_sources=resolved, storage=storage)
 
     async def resolve_sources(self, bundle: dict, *, each: bool = False) -> dict:
         """The B2 object each selected source names, without changing their saved identities (``source_location``).
@@ -373,7 +394,9 @@ class PlacementService:
         approval carried out on the Go worker calls it alone, and the Go approval workflow starts the move.
         """
         plan = await asyncio.to_thread(self.store().get, plan_id, digest)
-        if await self.volume() != plan["volume"]:
+        storage = self.plan_storage(plan)
+        volume = await self.volume(storage) if storage else await self.volume()
+        if volume != plan["volume"]:
             raise HTTPException(409, "Destination registration changed; create a new placement plan")
         return await asyncio.to_thread(self.store().reserve, plan_id, digest, actor=actor)
 
@@ -534,8 +557,14 @@ class PlacementService:
             index = body.member_index
             if index is None or not 0 <= index < len(plan["members"]):
                 raise HTTPException(422, "Move takes the index of a file in the saved plan")
-            async with self.object_store() as store:
-                moved = await move_file(store, plan["members"][index])
+            storage = self.plan_storage(plan)
+            member = plan["members"][index]
+            if storage:
+                async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
+                    moved = await self._linode_copy(store, member)
+            else:
+                async with self.object_store() as store:
+                    moved = await move_file(store, member)
             if moved["hidden"]:
                 await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
                                         moved["hidden"] | {"destination_version": moved["destination_version"]})
@@ -553,17 +582,49 @@ class PlacementService:
                 await self._progress(plan_id, body.plan_digest, "failed" if status == 409 else "retrying", error=detail)
             raise HTTPException(status, detail) from None
 
+    @staticmethod
+    async def _linode_copy(store, member: dict) -> dict:
+        """Copy the exact source version and retain its key for later verified publication."""
+        from casebible_index.investigation.container_move import MoveFailed
+
+        source = await store.head_optional(member["key"], member["b2_version"])
+        if not source or source["size"] != member["size"]:
+            raise MoveFailed(f"{member['path']}: Linode did not confirm the pinned source and size")
+        destination = await store.head_optional(member["destination"])
+        if destination is None:
+            await store.copy_object(member["key"], member["b2_version"], member["size"],
+                                    member["destination"], source["copy_metadata"])
+            destination = await store.head_optional(member["destination"])
+        if not destination or destination["size"] != member["size"] or destination["version"] == "null":
+            raise MoveFailed(f"{member['path']}: Linode did not confirm a destination version and size")
+        return {"destination_version": destination["version"], "hidden": None}
+
+    @staticmethod
+    async def _linode_sha256(store, key: str, version: str, size: int) -> str:
+        from casebible_index.investigation.container_move import MoveFailed
+
+        digest = hashlib.sha256()
+        read = 0
+        async for data in store.stream(key, version_id=version):
+            digest.update(data)
+            read += len(data)
+        if read != size:
+            raise MoveFailed(f"{key}: exact Linode version returned {read} of {size} bytes")
+        return digest.hexdigest()
+
     async def _record(self, plan: dict) -> dict:
         """Record where every moved file now lives: the placement record, then the package members (``_relocate``).
 
-        One HEAD per file reads the version now at its destination (no bytes are read). Running it again writes
-        nothing new. Output: ``{plan_id, plan_digest, state: "recorded", member_count, relocation_receipt_id, ...}``.
+        Primary storage reads the destination version. Linode also streams the exact pinned source and destination
+        versions for SHA-256 verification. Repeating the step writes no additional records.
         """
         from casebible_index.gdrive_store import GoogleDriveStore
         from casebible_index.investigation.container_move import MoveFailed
 
         rows = []
-        async with self.object_store() as store:
+        storage = self.plan_storage(plan)
+        args = (storage["storage_scheme"], storage["bucket"]) if storage else ()
+        async with self.object_store(*args) as store:
             for member in plan["members"]:
                 if isinstance(store, GoogleDriveStore):
                     current = await store.verified_placement(member["key"], member["b2_version"],
@@ -573,7 +634,17 @@ class PlacementService:
                     continue
                 current = await store.head_optional(member["destination"])
                 if current is None or current["size"] != member["size"]:
-                    raise MoveFailed(f"{member['path']}: {member['destination']} is not in B2 at {member['size']} bytes")
+                    raise MoveFailed(f"{member['path']}: destination does not have the expected {member['size']} bytes")
+                if storage:
+                    if current["version"] == "null":
+                        raise MoveFailed(f"{member['path']}: Linode did not return an exact destination version")
+                    expected = await self._linode_sha256(store, member["key"], member["b2_version"], member["size"])
+                    actual = await self._linode_sha256(store, member["destination"], current["version"], member["size"])
+                    if expected != actual:
+                        raise MoveFailed(f"{member['path']}: Linode destination SHA-256 differs from the pinned source")
+                    rows.append(member | {"destination_version": current["version"], "destination_sha256": actual,
+                                          "storage_scheme": storage["storage_scheme"]})
+                    continue
                 rows.append(member | {"destination_version": current["version"]})
         record = {key: plan[key] for key in ("plan_id", "plan_digest", "container_id", "membership_revision_id",
                                               "membership_revision", "manifest_digest", "volume", "home",

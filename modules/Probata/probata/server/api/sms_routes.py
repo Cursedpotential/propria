@@ -25,7 +25,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 import httpx
@@ -306,6 +306,18 @@ def _b2() -> Any:
                         aws_access_key_id=_setting("B2_KEY_ID"), aws_secret_access_key=_setting("B2_APPLICATION_KEY"))
 
 
+def _s3_source(scheme: str) -> Any:
+    if scheme == "b2":
+        return _b2()
+    import boto3
+    from casebible_index.object_store import configured_credentials
+
+    credentials = configured_credentials(scheme)
+    return boto3.client("s3", endpoint_url=credentials.endpoint_url, region_name=credentials.region,
+                        aws_access_key_id=credentials.access_key_id,
+                        aws_secret_access_key=credentials.secret_access_key)
+
+
 def _source_store() -> tuple[str, str]:
     from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
 
@@ -313,54 +325,62 @@ def _source_store() -> tuple[str, str]:
     return scheme, _setting("SOURCE_BUCKET") if scheme == "b2" else primary_storage_bucket()
 
 
-def _source_address(key: str) -> str:
-    scheme, bucket = _source_store()
+def _source_address(key: str, scheme: str, bucket: str) -> str:
     return f"{scheme}:{bucket}/{key}"
 
 
-def _source_item(key: str, size: int) -> dict[str, Any]:
+def _source_item(location: dict) -> dict[str, Any]:
+    key = location["key"]
+    scheme, bucket = _placed_store(location)
     return {"source_id": base64.urlsafe_b64encode(key.encode()).decode().rstrip("="),
-            "file_name": key.rsplit("/", 1)[-1], "b2_address": _source_address(key), "size": size}
+            "file_name": key.rsplit("/", 1)[-1], "b2_address": _source_address(key, scheme, bucket),
+            "size": location["size"]}
 
 
-def _b2_sources(bucket: str, prefix: str) -> list[dict[str, Any]]:
-    items = []
-    for page in _b2().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-        for obj in page.get("Contents", []):
-            key = obj["Key"]
-            if _is_original_backup(key):
-                items.append(_source_item(key, obj["Size"]))
-    return items
+def _placed_store(location: dict) -> tuple[str, str]:
+    return location.get("storage_scheme") or "b2", location["bucket"]
 
 
-async def _sources() -> list[dict[str, Any]]:
-    from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
+def _configured_source_stores() -> set[tuple[str, str]]:
+    from propria_containerkit.locations import upload_storage_bucket, upload_storage_scheme
 
-    scheme, bucket = _source_store()
+    return {_source_store(), (upload_storage_scheme(), upload_storage_bucket())}
+
+
+def _placement_service(app: FastAPI):
+    studio = getattr(app.state, "container_studio", None)
+    placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
+    if placement is None:
+        raise HTTPException(503, "Studio placement is unavailable")
+    return placement
+
+
+async def _placed_files(placement, cell_id: str):
+    after = ""
+    while True:
+        status = await placement.placement_status(container_id=cell_id, after=after)
+        for member in status["files"]:
+            location = member["location"]
+            if member["placed"] and member["package_id"] and location.get("version"):
+                yield status["home"]["prefix"], location
+        after = status.get("next_cursor")
+        if not after:
+            return
+
+
+async def _sources(app: FastAPI) -> list[dict[str, Any]]:
+    """List the same committed Package placements that Process can resolve."""
+    placement = _placement_service(app)
+    placement.store()
     prefix = _setting("SMSRAW_SOURCE_PREFIX")
-    if scheme == "b2":
-        items = await run_in_threadpool(_b2_sources, bucket, prefix)
-    else:
-        items = []
-        folders = [prefix]
-        try:
-            async with httpx.AsyncClient(timeout=60) as client:
-                store = open_object_store(configured_credentials(scheme), bucket, client)
-                while folders:
-                    folder = folders.pop()
-                    marker = None
-                    version_marker = None
-                    while True:
-                        page = await store.list_versions(folder, key_marker=marker, version_id_marker=version_marker)
-                        folders.extend(page.prefixes)
-                        items.extend(_source_item(obj.key, obj.size) for obj in page.versions
-                                     if obj.is_latest and _is_original_backup(obj.key))
-                        marker = page.next_key_marker
-                        version_marker = page.next_version_marker
-                        if not marker:
-                            break
-        except (ObjectStoreError, httpx.HTTPError) as exc:
-            raise HTTPException(502, "The configured source store could not list SMS backups") from exc
+    stores = _configured_source_stores()
+    cells = await run_in_threadpool(placement.workspace.list_created_containers)
+    items = []
+    for cell in cells:
+        async for _, location in _placed_files(placement, cell["unit_id"]):
+            key = location["key"]
+            if key.startswith(prefix) and _is_original_backup(key) and _placed_store(location) in stores:
+                items.append(_source_item(location))
     return sorted(items, key=lambda item: item["b2_address"])
 
 
@@ -380,7 +400,7 @@ def _source_key(source_id: str) -> str:
     return key
 
 
-async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, str, dict[str, Any]]:
+async def _placed_source(placement: Any, key: str) -> tuple[str, str, dict[str, Any]]:
     """Resolve the exact key through the current committed Studio placement."""
     from propria_containerkit.listing import HOME_ROOT
 
@@ -400,38 +420,48 @@ async def _placed_source(placement: Any, bucket: str, key: str) -> tuple[str, st
     if len(roots) != 1:
         raise HTTPException(409, "The SMS source does not resolve to a unique stored Cell home")
     cell_id = roots[0]
-    after = ""
-    while True:
-        status = await placement.placement_status(container_id=cell_id, after=after)
-        if status["home"]["prefix"] != f"{base}{home}/":
+    async for prefix, location in _placed_files(placement, cell_id):
+        if prefix != f"{base}{home}/":
             raise HTTPException(409, "The SMS source is outside the current Cell home")
-        for member in status["files"]:
-            location = member["location"]
-            if (member["placed"] and member["package_id"] and location["bucket"] == bucket
-                    and location["key"] == key and location["version"]):
-                return cell_id, status["home"]["prefix"], location
-        after = status.get("next_cursor")
-        if not after:
-            raise HTTPException(409, "The SMS source has no current pinned Package placement")
+        if location["key"] == key:
+            return cell_id, prefix, location
+    raise HTTPException(409, "The SMS source has no current pinned Package placement")
 
 
-async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
+class PinnedBackup(NamedTuple):
+    cell_id: str
+    inside: str
+    version: str
+    size: int
+    key: str
+    scheme: str
+    bucket: str
+
+    @property
+    def address(self) -> str:
+        return _source_address(self.key, self.scheme, self.bucket)
+
+    @property
+    def store(self) -> dict[str, str]:
+        return {"scheme": self.scheme, "bucket": self.bucket}
+
+
+async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
     """Resolve the exact Studio placement and the Cell that holds the SMS artifacts."""
     from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
 
-    key, (scheme, bucket) = _source_key(source_id), _source_store()
-    studio = getattr(app.state, "container_studio", None)
-    placement = getattr(studio.app.state, "placement_service", None) if studio is not None else None
-    if placement is None:
-        raise HTTPException(503, "Studio placement is unavailable")
-    cell_id, home_prefix, location = await _placed_source(placement, bucket, key)
+    key = _source_key(source_id)
+    cell_id, home_prefix, location = await _placed_source(_placement_service(app), key)
+    scheme, bucket = _placed_store(location)
+    if (scheme, bucket) not in _configured_source_stores():
+        raise HTTPException(409, "The placed SMS backup belongs to an inactive source store")
     version, size = location["version"], location["size"]
     if scheme != "b2":
         if scheme == "gdrive" and (location.get("storage_scheme") != "gdrive" or not location.get("sha256")):
             raise HTTPException(409, "The backup needs a verified Google Drive placement")
         try:
             async with httpx.AsyncClient(timeout=60) as client:
-                store = open_object_store(configured_credentials(scheme), bucket, client)
+                store = open_object_store(configured_credentials(scheme), bucket, client, vault=True)
                 head = await store.head_optional(key)
         except (ObjectStoreError, httpx.HTTPError) as exc:
             raise HTTPException(502, "The configured source store could not verify the placed SMS backup") from exc
@@ -452,8 +482,8 @@ async def _pinned(app: FastAPI, source_id: str) -> tuple[str, str, str, int]:
     # repaired copy"). Studio's own record still names the original version, which stays in B2.
     record = await _pack_json(cell_id, _pack_key(inside, "repair.json"))
     if record and record["original"]["version"] == version:
-        return cell_id, inside, record["repaired"]["version"], record["repaired"]["size"]
-    return cell_id, inside, version, size
+        version, size = record["repaired"]["version"], record["repaired"]["size"]
+    return PinnedBackup(cell_id, inside, version, size, key, scheme, bucket)
 
 
 def _pack_key(inside: str, name: str) -> str:
@@ -492,19 +522,18 @@ async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
 
     from server.tools.repair.sms_backup import lint_backup
 
-    cell_id, inside, version, size = await _pinned(app, source_id)
-    key, (scheme, bucket) = _source_key(source_id), _source_store()
+    pin = await _pinned(app, source_id)
 
     def check() -> dict[str, Any]:
-        if scheme == "gdrive":
+        if pin.scheme == "gdrive":
             with httpx.Client(timeout=60) as client:
-                with open_gdrive_pinned_file(configured_credentials(scheme), version, size, client) as source:
+                with open_gdrive_pinned_file(configured_credentials(pin.scheme), pin.version, pin.size, client) as source:
                     return lint_backup(source)
-        with closing(_b2()) as b2:
-            original = b2.get_object(Bucket=bucket, Key=key, VersionId=version)
+        with closing(_s3_source(pin.scheme)) as store:
+            original = store.get_object(Bucket=pin.bucket, Key=pin.key, VersionId=pin.version)
             with closing(original["Body"]) as source:
-                if original.get("VersionId") != version or original["ContentLength"] != size:
-                    raise HTTPException(409, "The B2 read differs from the placed version of this backup")
+                if original.get("VersionId") != pin.version or original["ContentLength"] != pin.size:
+                    raise HTTPException(409, "The source read differs from the placed version of this backup")
                 return lint_backup(source)
 
     started = time.monotonic()
@@ -512,28 +541,28 @@ async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
         result = await run_in_threadpool(check)
     except (BotoCoreError, ClientError, ObjectStoreError, httpx.HTTPError, FileNotFoundError) as exc:
         raise HTTPException(502, "The configured source store could not read the backup") from exc
-    document = {"schema": "propria.lint/v1", "file": PurePosixPath(inside).name, "format": "smsbackuprestore-xml",
-                "b2_address": _source_address(key), "b2_version_id": version, "size": size,
+    document = {"schema": "propria.lint/v1", "file": PurePosixPath(pin.inside).name, "format": "smsbackuprestore-xml",
+                "b2_address": pin.address, "b2_version_id": pin.version, "size": pin.size,
                 "checker": "lxml strict parse (libxml2), huge values allowed", "seconds": round(time.monotonic() - started, 1),
                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | result
-    return await _pack_json(cell_id, _pack_key(inside, "lint.json"), document)
+    return await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), document)
 
 
 async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
     """The stored lint result of a backup; 409 when it has not been linted, or was linted at another file version."""
-    cell_id, inside, version, _size = await _pinned(app, source_id)
-    document = await _pack_json(cell_id, _pack_key(inside, "lint.json"))
+    pin = await _pinned(app, source_id)
+    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"))
     if document is None:
         raise HTTPException(409, "This backup has not been linted yet: POST /v1/sms/sources/{source_id}/lint")
-    if document.get("b2_version_id") != version:
+    if document.get("b2_version_id") != pin.version:
         raise HTTPException(409, "The stored lint result is for another version of this backup: lint it again")
     return document
 
 
-async def _thread_index(source_id: str, cell_id: str, inside: str, version: str) -> dict[str, Any] | None:
+async def _thread_index(pin: PinnedBackup) -> dict[str, Any] | None:
     """Read the grouping metadata only when it belongs to the current exact backup."""
-    document = await _pack_json(cell_id, _pack_key(inside, "threads.json"))
-    source = f"{_source_address(_source_key(source_id))}@{version}"
+    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "threads.json"))
+    source = f"{pin.address}@{pin.version}"
     if document is not None and document.get("source") == source:
         return document
     return None
@@ -558,16 +587,16 @@ def register_sms_routes(app: FastAPI) -> None:
 
     register_sms_thread_decisions(app, _sql)
 
-    @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups in the configured source store")
+    @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups with a saved Package placement")
     async def list_sources() -> Any:
         """Backups: source_id, file_name, b2_address, size."""
-        return {"items": await _sources()}
+        return {"items": await _sources(app)}
 
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
         """Threads of a processed backup, largest first: thread_key, names, participants, messages, sms, mms, attachments, dates."""
-        cell_id, inside, version, _size = await _pinned(app, source_id)
-        index = await _thread_index(source_id, cell_id, inside, version)
+        pin = await _pinned(app, source_id)
+        index = await _thread_index(pin)
         if index is None:
             raise HTTPException(409, "Process this exact backup version before reading its threads")
         return {"items": index["threads"]}
@@ -592,8 +621,11 @@ def register_sms_routes(app: FastAPI) -> None:
 
         from server.tools.repair.sms_backup import RepairCollision, RepairFailure, repair_in_place
 
-        cell_id, inside, version, size = await _pinned(app, source_id)
-        key, bucket = _source_key(source_id), _setting("SOURCE_BUCKET")
+        pin = await _pinned(app, source_id)
+        if pin.scheme != "b2":
+            raise HTTPException(409, "In-place SMS repair currently requires a Backblaze source")
+        cell_id, inside, version, size = pin.cell_id, pin.inside, pin.version, pin.size
+        key, bucket = pin.key, pin.bucket
         record_key = _pack_key(inside, "repair.json")
         record = await _pack_json(cell_id, record_key)
         if record and record["repaired"]["version"] == version:
@@ -622,14 +654,14 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.post("/v1/sms/sources/{source_id}/process", tags=["sms"], summary="Process one backup: cache it and list its threads")
     async def process_source(source_id: str, body: ProcessRequest | None = None) -> Any:
         """SBV reads the backup once into its cache and writes <package>/.PACK/threads.json. Returns {package, threads, thread_index}."""
-        cell_id, inside, version, size = await _pinned(app, source_id)
+        pin = await _pinned(app, source_id)
         if body is None:
-            index = await _thread_index(source_id, cell_id, inside, version)
+            index = await _thread_index(pin)
             lines = (index or {}).get("own_lines") or []
         else:
             lines = body.own_lines
-        request = {"source_id": source_id, "cell_id": cell_id, "source_b2_version_id": version,
-                   "source_size": size, "own_lines": lines}
+        request = {"source_id": source_id, "cell_id": pin.cell_id, "source_b2_version_id": pin.version,
+                   "source_size": pin.size, "own_lines": lines, "source_store": pin.store}
         return await _workflow(NAMES["process_workflow"], request,
                                timeout=float(NAMES["process_seconds"]))
 
@@ -638,21 +670,22 @@ def register_sms_routes(app: FastAPI) -> None:
         """Returns {run_id, status, counts, tables}. The copy runs on as workflow <run_id>; GET the run for status and final counts."""
         if body.use_kept_threads == bool(body.thread_keys):
             raise HTTPException(422, "Provide thread_keys or use_kept_threads, exactly one")
-        cell_id, inside, version, size = await _pinned(app, body.source_id)
-        if body.cell_id != cell_id:
+        pin = await _pinned(app, body.source_id)
+        if body.cell_id != pin.cell_id:
             raise HTTPException(409, "The backup belongs to a different Cell")
-        index = await _thread_index(body.source_id, cell_id, inside, version)
+        index = await _thread_index(pin)
         if index is None:
             raise HTTPException(409, "Process this exact backup version before selecting threads to import")
         workspace = app.state.container_studio.workspace
-        head = await run_in_threadpool(workspace.get_created_container, cell_id)
+        head = await run_in_threadpool(workspace.get_created_container, pin.cell_id)
         if not head:
             raise HTTPException(409, "The backup's Cell no longer exists")
         holder = HOLDER_BY_CELL.get(head["label"])
         if body.use_kept_threads and holder != "matt":
             raise HTTPException(409, "Saved Keep decisions apply only to Matt's SMS Cell")
-        request = body.model_dump(exclude_unset=True) | {"source_b2_version_id": version, "source_size": size,
-                                                         "own_lines": index.get("own_lines") or []}
+        request = body.model_dump(exclude_unset=True) | {"source_b2_version_id": pin.version, "source_size": pin.size,
+                                                         "own_lines": index.get("own_lines") or [],
+                                                         "source_store": pin.store}
         if holder:
             request["backup_holder"] = holder
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
@@ -749,7 +782,10 @@ def register_sms_routes(app: FastAPI) -> None:
         """Runs, newest first: run_id, status, source, selected_threads, row_counts, created_at."""
         where = ""
         if source_id:
-            where = f" WHERE source_b2_address = {json.dumps(_source_address(_source_key(source_id)))}"
+            key = _source_key(source_id)
+            stores = _configured_source_stores() | {("b2", _setting("SOURCE_BUCKET"))}
+            addresses = [_source_address(key, scheme, bucket) for scheme, bucket in sorted(stores)]
+            where = f" WHERE source_b2_address IN {json.dumps(addresses)}"
         return {"items": (await _sql(f"SELECT * OMIT id FROM run{where} ORDER BY created_at DESC;"))[0]}
 
     @app.get("/v1/sms/runs/{run_id}", tags=["sms"], summary="One run")

@@ -183,6 +183,7 @@ type Prepared struct {
 	VersionID      string          `json:"version_id"`
 	Options        rawcopy.Options `json:"options"`
 	UseKeptThreads bool            `json:"use_kept_threads,omitempty"`
+	SourceStore    *SourceStore    `json:"source_store,omitempty"`
 }
 
 // Prepare validates the request, mints the run id and builds the copy options without writing any records.
@@ -218,7 +219,7 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
 		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
 		Extra: extra}
-	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, SourceStore: r.SourceStore, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{rawTable}}}, nil
 }
 

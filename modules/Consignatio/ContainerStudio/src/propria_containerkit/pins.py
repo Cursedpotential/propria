@@ -174,7 +174,7 @@ def pinned_source(source: dict, row: dict) -> dict:
     if source.get("size") is not None and row.get("size") is not None and source["size"] != row["size"]:
         raise ValueError(f"indexed size {row['size']} differs from the adopted size {source['size']}")
     old = source.get("source_locator")
-    new = primary_uri(row.get("bucket") or primary_storage_bucket(), row["key"])
+    new = primary_uri(row.get("bucket") or primary_storage_bucket(), row["key"], scheme=row.get("storage_scheme"))
     out = {k: v for k, v in source.items() if k != "unpinned_reason"}
     out.update({"source_locator": new, "provider_version": row["object_version_id"],
                 "source_version_id": row["object_version_id"], "version_state": PINNED,

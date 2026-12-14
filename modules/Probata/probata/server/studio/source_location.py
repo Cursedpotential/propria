@@ -12,20 +12,23 @@ under a scan root that has a key prefix). Reads only. Byline: Claude Code · Opu
 from __future__ import annotations
 
 import asyncio
-from urllib.parse import urlparse
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 
 import httpx
 
 SELECTED_SOURCE = "selected_source"
 
 
-async def _heads(keys: dict[str, str], env: dict[str, str] | None = None) -> dict[str, dict | None]:
+async def _heads(keys: dict[str, str], env: dict[str, str] | None = None, *,
+                 scheme: str | None = None, bucket: str | None = None) -> dict[str, dict | None]:
     """One HEAD per distinct key with the configured primary storage client: ``{key: {version, size} | None}``."""
     from casebible_index.object_store import configured_credentials, open_object_store
     from propria_containerkit.locations import primary_storage_bucket
 
-    credentials = configured_credentials()
-    bucket = primary_storage_bucket(env)
+    credentials = configured_credentials(scheme) if scheme else configured_credentials()
+    bucket = bucket or primary_storage_bucket(env)
     async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
         store = open_object_store(credentials, bucket, client, vault=True)
         return {key: await store.head_optional(key) for key in sorted(set(keys.values()))}
@@ -33,17 +36,40 @@ async def _heads(keys: dict[str, str], env: dict[str, str] | None = None) -> dic
 
 def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict]:
     """Each source's B2 object as selected: ``{observation_id: row | {"error"}}``. Never searches; never raises per source."""
-    from propria_containerkit.locations import SourceLocations, accepted_storage_schemes, primary_storage_bucket
+    from propria_containerkit.locations import (
+        SourceLocations,
+        accepted_storage_schemes,
+        primary_storage_bucket,
+        upload_storage_bucket,
+        upload_storage_scheme,
+    )
 
     bucket = primary_storage_bucket(env)
     schemes = accepted_storage_schemes(env)
     locations = SourceLocations.from_environment(env)
+    upload_scheme = upload_storage_scheme(env)
+    upload_bucket = upload_storage_bucket(env)
+    upload_root = locations.roots.get("linode") if upload_scheme == "linode" else None
     keys: dict[str, str] = {}
+    uploads: dict[str, str] = {}
     result: dict[str, dict] = {}
     for source in sources:
         oid = source["observation_id"]
         uri = source.get("source_locator") or ""
         parsed = urlparse(uri)
+        if upload_scheme == "linode" and parsed.scheme == upload_scheme:
+            key = unquote(parsed.path).lstrip("/")
+            if parsed.netloc == upload_bucket and key and not parsed.query and not parsed.fragment:
+                uploads[oid] = key
+            else:
+                result[oid] = {"error": f"Selected file is outside the configured Linode upload bucket: {uri}"}
+            continue
+        if upload_root is not None and parsed.scheme == "file":
+            local = Path(url2pathname(parsed.path)).resolve()
+            root = upload_root.resolve()
+            if local != root and local.is_relative_to(root):
+                uploads[oid] = local.relative_to(root).as_posix()
+                continue
         if parsed.scheme in schemes and parsed.netloc != bucket:
             result[oid] = {"error": f"Selected file is outside bucket {bucket}: {uri}"}
             continue
@@ -58,6 +84,16 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         result[oid] = ({"error": f"Selected file is not in B2 at {key}"} if head is None else
                        {"bucket": bucket, "key": key, "object_version_id": head["version"], "size": head["size"],
                         "resolution_basis": SELECTED_SOURCE})
+    if uploads:
+        heads = asyncio.run(_heads(uploads, env, scheme=upload_scheme, bucket=upload_bucket))
+        for oid, key in uploads.items():
+            head = heads.get(key)
+            result[oid] = (
+                {"error": f"Selected file has no exact version in Linode at {key}"}
+                if not head or head["version"] == "null" else
+                {"bucket": upload_bucket, "key": key, "object_version_id": head["version"], "size": head["size"],
+                 "storage_scheme": upload_scheme, "resolution_basis": SELECTED_SOURCE}
+            )
     return result
 
 

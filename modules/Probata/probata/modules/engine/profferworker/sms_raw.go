@@ -50,11 +50,9 @@ func (g *gdriveSMSClient) GetObject(ctx context.Context, in *s3.GetObjectInput, 
 	return out, nil
 }
 
-// smsRawService builds the SMS scan and copy from the environment, or returns nil when SMSRAW_SURREAL_URL is not set.
-// Inputs: SMSRAW_SURREAL_URL, SMSRAW_SURREAL_NS, SMSRAW_SURREAL_DB, SMSRAW_SURREAL_USER, SMSRAW_SURREAL_PASSWORD, SMSRAW_BUCKET,
-// SMSRAW_CACHE_ROOT (the SMS cache folder) and the configured primary scheme (or b2) entry of OBJECT_STORES_JSON
-// (the worker's primary store client, which only reads the backup; attachments are put into the cell's Surreal bucket).
-func smsRawService() (*smsraw.Service, error) {
+// smsRawService reads versioned backups from a configured store and writes attachments
+// through the existing Surreal Cell bucket.
+func smsRawService(source smsraw.SourceStore) (*smsraw.Service, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
 	if url == "" {
 		return nil, nil
@@ -71,13 +69,12 @@ func smsRawService() (*smsraw.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	scheme := objectstores.PrimaryScheme()
-	credPath, ok := stores[scheme]
+	credPath, ok := stores[source.Scheme]
 	if !ok {
-		return nil, fmt.Errorf("sms raw needs a %s object store in OBJECT_STORES_JSON", scheme)
+		return nil, fmt.Errorf("sms raw needs a %s object store in OBJECT_STORES_JSON", source.Scheme)
 	}
 	var client smsraw.S3
-	if strings.EqualFold(scheme, "gdrive") || acquisition.IsGDriveCredentialFile(credPath) {
+	if source.Scheme == "gdrive" || acquisition.IsGDriveCredentialFile(credPath) {
 		gcfg, err := acquisition.LoadGDriveConfigFile(credPath)
 		if err != nil {
 			return nil, err
@@ -98,17 +95,17 @@ func smsRawService() (*smsraw.Service, error) {
 		}
 		client = s3c
 	}
-	bucket := os.Getenv("SMSRAW_BUCKET")
-	if scheme != "b2" {
-		bucket = objectstores.PrimaryBucket()
-	}
-	return smsraw.New(smsraw.Config{Scheme: scheme, Bucket: bucket, CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
+	return smsraw.New(smsraw.Config{Scheme: source.Scheme, Bucket: source.Bucket, CacheRoot: strings.TrimSpace(os.Getenv("SMSRAW_CACHE_ROOT")),
 		Surreal: rawcopy.Target{URL: url, Namespace: ns, Database: db, User: user, Pass: pass}}, client)
 }
 
 // registerSMSRaw installs the SMS workflows when the service is configured; otherwise the lane is skipped loudly.
 func registerSMSRaw(registrar smsraw.Registrar) {
-	svc, err := smsRawService()
+	primary := smsraw.SourceStore{Scheme: objectstores.PrimaryScheme(), Bucket: objectstores.PrimaryBucket()}
+	if primary.Scheme == "b2" {
+		primary.Bucket = os.Getenv("SMSRAW_BUCKET")
+	}
+	svc, err := smsRawService(primary)
 	if err != nil {
 		skipLane("sms raw copy (SMSRAW_*)", err)
 		return
@@ -117,5 +114,20 @@ func registerSMSRaw(registrar smsraw.Registrar) {
 		skipLane("sms raw copy (SMSRAW_*)", errors.New("SMSRAW_SURREAL_URL is not set"))
 		return
 	}
-	smsraw.Register(registrar, smsraw.Activities{Svc: svc})
+	services := map[smsraw.SourceStore]*smsraw.Service{primary: svc}
+	upload := smsraw.SourceStore{Scheme: objectstores.UploadScheme(), Bucket: objectstores.UploadBucket()}
+	if upload != primary {
+		uploadSvc, uploadErr := smsRawService(upload)
+		if uploadErr != nil {
+			skipLane("sms raw copy from upload storage", uploadErr)
+		} else if uploadSvc != nil {
+			services[upload] = uploadSvc
+		}
+	}
+	smsraw.Register(registrar, smsraw.Activities{Svc: svc, ResolveStore: func(source smsraw.SourceStore) (*smsraw.Service, error) {
+		if selected := services[source]; selected != nil {
+			return selected, nil
+		}
+		return nil, fmt.Errorf("SMS source store %s:%s is unavailable", source.Scheme, source.Bucket)
+	}})
 }

@@ -95,9 +95,23 @@ def primary_storage_volume_root(environ: Mapping[str, str] | None = None) -> str
     return f"s3://{primary_storage_bucket(env)}/vault"
 
 
+def upload_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
+    """The upload signing scheme, falling back to the primary storage scheme."""
+    env = os.environ if environ is None else environ
+    return (env.get("PROPRIA_UPLOAD_STORAGE_SCHEME") or "").strip().lower() or primary_storage_scheme(env)
+
+
+def upload_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
+    """The signing bucket, matching the browser signer and Go upload worker defaults."""
+    env = os.environ if environ is None else environ
+    return ((env.get("PROPRIA_UPLOAD_STORAGE_BUCKET") or "").strip()
+            or (env.get("PROPRIA_PRIMARY_STORAGE_BUCKET") or "").strip()
+            or "salem-data")
+
+
 def accepted_storage_schemes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
-    """Object-store locator schemes accepted for pinned sources (configured primary plus legacy b2/s3)."""
-    return tuple(dict.fromkeys((primary_storage_scheme(environ), "b2", "s3")))
+    """Object-store locator schemes accepted for pinned sources."""
+    return tuple(dict.fromkeys((primary_storage_scheme(environ), upload_storage_scheme(environ), "b2", "s3")))
 
 
 DEFAULT_BUCKET = primary_storage_bucket()

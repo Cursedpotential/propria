@@ -143,6 +143,7 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
             "version_id": source["source_version_id"],
             "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
             "size": source["size"],
+            **({"storage_scheme": location.scheme} if location.scheme == "linode" else {}),
             **({"source_id": source_id} if source_id else {}),
         })
     ids = [member["observation_id"] for member in saved]
@@ -167,6 +168,7 @@ class ApplyPlacement(PlacementService):
             resolved[source["observation_id"]] = {
                 "bucket": parsed.netloc, "key": key, "object_version_id": source["provider_version"],
                 "size": source["size"], "resolution_basis": "saved_occurrence",
+                **({"storage_scheme": parsed.scheme} if parsed.scheme == "linode" else {}),
             }
         return resolved
 
@@ -186,7 +188,8 @@ class ApplyMembership(MembershipStore):
         from propria_containerkit.pins import b2_key
 
         pin = self.selected.get(source["observation_id"])
-        if pin is None or (
+        if pin is None or (pin.get("storage_scheme") and
+                           urlsplit(source["source_locator"] or "").scheme != pin["storage_scheme"]) or (
             source["source_occurrence_id"],
             source["source_version_id"],
             urlsplit(source["source_locator"] or "").netloc,
@@ -213,7 +216,7 @@ class ApplyMembership(MembershipStore):
 
     def destination(self, package_id: str, entries, packages: dict) -> dict:
         from propria_containerkit.metadata_paths import package_metadata_prefix
-        from propria_containerkit.placement import package_folder_of, placement_members
+        from propria_containerkit.placement import package_folder_of, placement_members, placement_storage
 
         definition = packages[package_id]["definition"]
         folder = package_folder_of(definition)
@@ -221,7 +224,8 @@ class ApplyMembership(MembershipStore):
         associations = [entry for entry in entries if entry["package_id"] == package_id]
         resolved = {oid: member | {"object_version_id": member["provider_version"]}
                     for oid, member in self.selected.items()}
-        planned = placement_members(self.home, associations, {package_id: definition}, resolved)
+        planned = placement_members(self.home, associations, {package_id: definition}, resolved,
+                                   storage=placement_storage(resolved.values()))
         paths = {"package_path": prefix, "metadata_path": self.home + package_metadata_prefix(package_id, folder),
                  "members": [{"relative_path": row["destination"][len(prefix):], "path": row["destination"]}
                              for row in planned]}
@@ -392,6 +396,8 @@ def register_cell_apply(app: FastAPI) -> None:
             }
             if expected != planned:
                 raise HTTPException(409, "Placement plan differs from the selected saved source versions")
+            if any(m.get("storage_scheme") != plan.get("storage_scheme") for m in context["members"]):
+                raise HTTPException(409, "Placement plan differs from the selected storage provider")
             operation_id = plan["plan_id"]
             await asyncio.to_thread(
                 _save_once, ws, digest_id("cell-apply-operation", operation_id),
@@ -455,6 +461,22 @@ async def _verify_drive_placement(placed: list[dict]) -> None:
         raise HTTPException(502, "Google Drive could not verify the published package member") from exc
 
 
+async def _verify_linode_placement(placed: list[dict]) -> None:
+    import httpx
+    from casebible_index.object_store import ObjectStoreError
+
+    service = PlacementService(None, dict(os.environ))
+    try:
+        async with service.object_store("linode", placed[0]["bucket"]) as store:
+            for member in placed:
+                head = await store.head_optional(member["destination"])
+                if (not head or head["size"] != member["size"]
+                        or head["version"] != member["destination_version"]):
+                    raise HTTPException(502, "The published member failed Linode version and size readback")
+    except (ObjectStoreError, httpx.HTTPError) as exc:
+        raise HTTPException(502, "Linode could not verify the published package member") from exc
+
+
 def _verify_package_placement(plan: dict, relocation: dict, package_id: str, placed: list[dict],
                               source_ids: dict[tuple[str, str], str | None]) -> dict:
     """Read operational metadata from the Cell bucket and verify each member at its recorded provider."""
@@ -476,10 +498,14 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
         drive_members = [member for member in placed if member.get("storage_scheme") == "gdrive"]
         if drive_members:
             asyncio.run(_verify_drive_placement(drive_members))
+        linode_members = [member for member in placed if member.get("storage_scheme") == "linode"]
+        if linode_members:
+            asyncio.run(_verify_linode_placement(linode_members))
         for member in placed:
             key = member["destination"]
-            if member.get("storage_scheme") == "gdrive":
-                published = {"storage_uri": f"gdrive://{member['bucket']}/{quote(key, safe='/')}",
+            scheme = member.get("storage_scheme")
+            if scheme == "gdrive":
+                published = {"storage_uri": f"{scheme}://{member['bucket']}/{quote(key, safe='/')}",
                              "destination_version": member["destination_version"],
                              "sha256": member["destination_sha256"]}
             else:
@@ -487,6 +513,10 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
                 if not head or head.get("size") != member["size"]:
                     raise HTTPException(502, "The published member failed Cell bucket readback")
                 published = {"bucket_file": bucket.file(key)}
+                if scheme == "linode":
+                    published |= {"storage_scheme": scheme, "bucket": member["bucket"], "key": key,
+                                  "version": member["destination_version"], "size": member["size"],
+                                  "sha256": member["destination_sha256"]}
             for source in member["source_refs"]:
                 pin = (source["source_occurrence_id"], source["source_version_id"])
                 members.append({"source_id": source_ids[pin], "version_id": pin[1], "b2_key": key} | published)
