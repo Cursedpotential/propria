@@ -30,6 +30,13 @@ Thread keys use the backup's device lines. Process saves those lines with the so
 | GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the row's `bucket_file` pointer. To open a file, use the content route below. |
 | GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, read from the cell bucket through the row's `bucket_file` pointer, with its MIME type. |
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
+| PUT | `/v1/sms/runs/{run_id}/phone-confirmations` | `{phone, person}` with an international number and existing person record ID | Owner confirmation for a device line or selected thread in a completed run. Returns `{status:"confirmed"}`. Conflicting identities require review. |
+
+## Follow a normalized SMS conversation
+
+On successful publication to Matt's raw table, the Copy activity flushes the cache and checks that run's selected keys against the saved Keep decisions. It follows existing one-to-one SMS conversations and unambiguous phone aliases of their participants through `fn::normalize_run`. Normalization keeps a separate source link for each raw message and preserves the phone thread. This step runs within the Copy activity's deadline. Read the raw receipt for raw counts and `GET /v1/activity/{run_id}` for completion of the whole activity.
+
+This does not attribute messages from the other holder's backups. Direct changes outside Copy do not trigger processing.
 
 ## Raw conversation names
 
