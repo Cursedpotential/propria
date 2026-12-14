@@ -48,3 +48,26 @@ func (s *Service) selectThreads(ctx context.Context, cache string, p Prepared) (
 	}
 	return rawcopy.MatchThreadKeys(cache, keep)
 }
+
+// The completed run is the change boundary. Follow only reviewed conversations
+// already in the normalized SMS timeline, including confirmed alternate lines.
+func (s *Service) normalizeKeptThreads(ctx context.Context, runID string) error {
+	_, err := s.query(ctx, fmt.Sprintf(`
+		LET $run = type::record('run', %s);
+		LET $kept = SELECT VALUE thread_key FROM sms_thread_decision WHERE decision = 'keep';
+		LET $tracked = SELECT conversation_key, counterparts FROM thread WHERE platform = 'sms' AND is_group = false;
+		LET $people = array::distinct(array::flatten($tracked.counterparts));
+		LET $keys = array::intersect($run.selected_threads, $kept).filter(|$key| {
+			LET $match = fn::resolve_identifier(fn::sbr_identifier($key), NONE);
+			$key IN $tracked.conversation_key OR (
+				!string::contains($key, ',') AND !string::contains($key, '~') AND
+				$match.status = 'resolved' AND $match.persons[0] IN $people
+			)
+		});
+		IF array::len($keys) > 0 { fn::normalize_run($run, $keys).messages_added };
+	`, lit(runID)))
+	if err != nil {
+		return fmt.Errorf("raw copy completed and cache flushed, SMS normalization failed: %w", err)
+	}
+	return nil
+}

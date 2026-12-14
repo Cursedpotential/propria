@@ -392,7 +392,10 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 		return fmt.Errorf("raw copy completed, but the SQLite cache could not be flushed: %w", err)
 	}
 	_, err = s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
-	return err
+	if err != nil || p.Options.RawTable != Names.RawTable {
+		return err
+	}
+	return s.normalizeKeptThreads(ctx, p.Started.RunID)
 }
 
 func (s *Service) artifactWriter(ctx context.Context, sourceKey string) rawcopy.ArtifactWriter {
