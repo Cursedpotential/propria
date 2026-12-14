@@ -130,20 +130,20 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         if source["internal_locator"] or row.get("kind") not in (None, "file"):
             raise HTTPException(409, "Choose the saved occurrence of the whole source file")
         if not is_pinned(source) or type(source["size"]) is not int or source["size"] < 0:
-            raise HTTPException(409, "Selected source occurrence has no saved exact B2 version and size")
+            raise HTTPException(409, "Selected source occurrence has no saved exact provider version and size")
         if source["source_version_id"] != member.shown_version_id:
             raise HTTPException(409, "Selected source version changed. Review the current source before applying")
         location = urlsplit(source["source_locator"])
         key = b2_key(source)
         if not key or location.fragment or location.query:
-            raise HTTPException(409, "Selected source occurrence has no exact saved B2 key")
+            raise HTTPException(409, "Selected source occurrence has no exact saved provider key")
         source_id = _stored_source_id(row)
         saved.append({
             "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
             "version_id": source["source_version_id"],
             "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
             "size": source["size"],
-            **({"storage_scheme": location.scheme} if location.scheme == "linode" else {}),
+            **({"storage_scheme": location.scheme} if location.scheme in ("gdrive", "linode") else {}),
             **({"source_id": source_id} if source_id else {}),
         })
     ids = [member["observation_id"] for member in saved]
@@ -164,11 +164,11 @@ class ApplyPlacement(PlacementService):
             parsed = urlsplit(source["source_locator"] or "")
             key = b2_key(source)
             if not is_pinned(source) or not key or parsed.query or parsed.fragment:
-                raise HTTPException(409, "Saved membership no longer has an exact B2 source pin")
+                raise HTTPException(409, "Saved membership no longer has an exact source pin")
             resolved[source["observation_id"]] = {
                 "bucket": parsed.netloc, "key": key, "object_version_id": source["provider_version"],
                 "size": source["size"], "resolution_basis": "saved_occurrence",
-                **({"storage_scheme": parsed.scheme} if parsed.scheme == "linode" else {}),
+                **({"storage_scheme": parsed.scheme} if parsed.scheme in ("gdrive", "linode") else {}),
             }
         return resolved
 
@@ -372,7 +372,7 @@ def register_cell_apply(app: FastAPI) -> None:
         from propria_containerkit.workspace import digest_id
 
         from server.api.cell_routes import _head, _location, owner, workspace
-        from server.studio.cell_bucket import CellBucket, CellBucketError
+        from server.studio.cell_bucket import CellBucket, CellBucketError, DriveHomeWriter
 
         actor = owner(request)
         ws = workspace(request)
@@ -380,7 +380,6 @@ def register_cell_apply(app: FastAPI) -> None:
         _, location = _location(head)
         service = ApplyPlacement(ws, dict(os.environ))
         try:
-            bucket = CellBucket(cell_id, location["prefix"])
             context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject, home=location["prefix"])
             pid = context["package_id"]
             plan_request = _placement_request(ws, context)
@@ -405,10 +404,14 @@ def register_cell_apply(app: FastAPI) -> None:
                  "container_id": cell_id, "context": context, "plan_digest": plan["plan_digest"]},
             )
             if not plan["status"].get("relocated"):
-                await asyncio.to_thread(bucket.define)
                 from propria_containerkit.home import write_home
 
-                outcome = await asyncio.to_thread(write_home, ws, cell_id, bucket)
+                if plan.get("storage_scheme") == "gdrive":
+                    writer = DriveHomeWriter()
+                else:
+                    writer = CellBucket(cell_id, location["prefix"])
+                    await asyncio.to_thread(writer.define)
+                outcome = await asyncio.to_thread(write_home, ws, cell_id, writer)
                 if outcome["state"] != "written":
                     raise HTTPException(502, outcome["error"])
             await service.start(operation_id, plan["plan_digest"], context["actor"])

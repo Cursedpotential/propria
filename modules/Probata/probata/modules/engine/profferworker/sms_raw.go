@@ -23,6 +23,10 @@ type gdriveSMSClient struct {
 	client *acquisition.GDriveClient
 }
 
+func (g *gdriveSMSClient) PutArtifact(ctx context.Context, key, mime string, body io.Reader, size int64) (string, error) {
+	return g.client.PutObject(ctx, key, mime, body, size)
+}
+
 func (g *gdriveSMSClient) GetObject(ctx context.Context, in *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
 	key := aws.ToString(in.Key)
 	versionID := aws.ToString(in.VersionId)

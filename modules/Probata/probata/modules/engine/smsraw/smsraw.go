@@ -265,7 +265,7 @@ func (s *Service) Process(ctx context.Context, r ProcessRequest) (*Processed, er
 	}
 	defer release()
 	pkg := path.Base(path.Dir(key))
-	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, r.CellID, pkg)
+	n, err := rawcopy.WriteThreadIndex(cache, s.cfg.Surreal, r.CellID, pkg, s.artifactWriter(ctx, key))
 	if err != nil {
 		return nil, err
 	}
@@ -383,6 +383,10 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 		return err
 	}
 	p.Options.Threads = selected
+	p.Options.ArtifactWriter = s.artifactWriter(ctx, p.Key)
+	if p.Options.ArtifactWriter != nil {
+		p.Options.DrivePrefix = path.Dir(p.Key)
+	}
 	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, readKey, p.VersionID)); err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
@@ -392,6 +396,24 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	}
 	_, err = s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
 	return err
+}
+
+func (s *Service) artifactWriter(ctx context.Context, sourceKey string) rawcopy.ArtifactWriter {
+	store, ok := s.s3.(interface {
+		PutArtifact(context.Context, string, string, io.Reader, int64) (string, error)
+	})
+	if !ok {
+		return nil
+	}
+	prefix := path.Dir(sourceKey)
+	pkg := path.Base(prefix) + "/"
+	return func(key, mime string, body io.Reader, size int64) (string, error) {
+		relative, ok := strings.CutPrefix(key, pkg)
+		if !ok || relative == "" {
+			return "", errors.New("SMS artifact path is outside the Package")
+		}
+		return store.PutArtifact(ctx, prefix+"/"+relative, mime, body, size)
+	}
 }
 
 // fail records a run that could not even start; a run that started records its own failure.

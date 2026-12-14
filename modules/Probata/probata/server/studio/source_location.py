@@ -44,7 +44,10 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         upload_storage_scheme,
     )
 
+    from propria_containerkit.locations import primary_storage_scheme
+
     bucket = primary_storage_bucket(env)
+    primary_scheme = primary_storage_scheme(env)
     schemes = accepted_storage_schemes(env)
     locations = SourceLocations.from_environment(env)
     upload_scheme = upload_storage_scheme(env)
@@ -73,17 +76,29 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         if parsed.scheme in schemes and parsed.netloc != bucket:
             result[oid] = {"error": f"Selected file is outside bucket {bucket}: {uri}"}
             continue
-        key = locations.key_for_uri(uri)
-        if key:
+        if primary_scheme == "gdrive" and parsed.scheme == "file":
+            drive_root = locations.roots.get("google-drive")
+            local = Path(url2pathname(parsed.path)).resolve()
+            if drive_root is None or not local.is_relative_to(drive_root.resolve()):
+                result[oid] = {"error": "Selected file does not belong to the configured Google Drive root"}
+                continue
+            key = local.relative_to(drive_root.resolve()).as_posix()
+        elif primary_scheme == "gdrive" and parsed.scheme != "gdrive":
+            result[oid] = {"error": "Selected file has no exact Google Drive locator"}
+            continue
+        else:
+            key = locations.key_for_uri(uri)
+        if key and key != ".":
             keys[oid] = key
         else:
             result[oid] = {"error": f"Selected file's saved path names no B2 key: {uri}"}
     heads = asyncio.run(_heads(keys, env)) if keys else {}
     for oid, key in keys.items():
         head = heads.get(key)
-        result[oid] = ({"error": f"Selected file is not in B2 at {key}"} if head is None else
+        result[oid] = ({"error": f"Selected file is unavailable at {key}"} if head is None else
                        {"bucket": bucket, "key": key, "object_version_id": head["version"], "size": head["size"],
-                        "resolution_basis": SELECTED_SOURCE})
+                        "resolution_basis": SELECTED_SOURCE,
+                        **({"storage_scheme": "gdrive", "sha256": head["sha256"]} if primary_scheme == "gdrive" else {})})
     if uploads:
         heads = asyncio.run(_heads(uploads, env, scheme=upload_scheme, bucket=upload_bucket))
         for oid, key in uploads.items():

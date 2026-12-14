@@ -84,6 +84,20 @@ class PlacementService:
         """
         from propria_containerkit.locations import primary_storage_volume_name, primary_storage_volume_root
 
+        if storage and storage["storage_scheme"] == "gdrive":
+            from casebible_index.gdrive_store import GDriveCredentials
+            from casebible_index.object_store import configured_credentials
+
+            credentials = configured_credentials("gdrive")
+            if not isinstance(credentials, GDriveCredentials) or credentials.root_folder_id == "root":
+                raise HTTPException(503, "Configure the exact Google Drive folder for Studio placement")
+            return {
+                "full_name": storage["volume_name"],
+                "volume_id": credentials.root_folder_id,
+                "volume_type": "EXTERNAL",
+                "storage_location": storage["volume_root"],
+            }
+
         volume_name = storage["volume_name"] if storage else primary_storage_volume_name(self.env)
         volume_root = storage["volume_root"] if storage else primary_storage_volume_root(self.env)
         base = self.env.get("PROPRIA_PLACEMENT_UNITY_URL") or self.env.get("PROPRIA_NATIVE_CHATGPT_UNITY_URL")
@@ -325,14 +339,15 @@ class PlacementService:
                                    "version_matches": bool(pin) and pin["version"] == location["version"],
                                    "size_matches": bool(pin) and pin["size"] == location["size"]}
 
-            primary = [row for row in files if row["location"].get("storage_scheme") != "linode"]
-            if primary:
-                async with self.object_store() as objects:
-                    await asyncio.gather(*(check(objects, row) for row in primary))
-            linode = [row for row in files if row["location"].get("storage_scheme") == "linode"]
-            if linode:
-                async with self.object_store("linode", linode[0]["location"]["bucket"]) as objects:
-                    await asyncio.gather(*(check(objects, row) for row in linode))
+            providers: dict[tuple[str, str], list[dict]] = {}
+            for row in files:
+                if row["placed"]:
+                    location = row["location"]
+                    provider = (location.get("storage_scheme") or "b2", location["bucket"])
+                    providers.setdefault(provider, []).append(row)
+            for provider, rows in providers.items():
+                async with self.object_store(*provider) as objects:
+                    await asyncio.gather(*(check(objects, row) for row in rows))
         return {"contract": PLACEMENT_STATUS_CONTRACT, "container_id": container_id,
                 "home": {k: home[k] for k in ("bucket", "prefix", "folder")},
                 "membership_revision": header["revision"], "package_id": package_id,
@@ -577,9 +592,18 @@ class PlacementService:
             member = plan["members"][index]
             if storage:
                 async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
-                    moved = await self._linode_copy(store, member)
+                    if storage["storage_scheme"] == "gdrive":
+                        if await store.head_optional(member["destination"]) is None:
+                            await store.copy_object(member["key"], member["b2_version"], member["size"],
+                                                    member["destination"], {})
+                        current = await store.verified_placement(
+                            member["key"], member["b2_version"], member["size"], member["destination"],
+                        )
+                        moved = {"destination_version": current["version"], "hidden": None}
+                    else:
+                        moved = await self._linode_copy(store, member)
             else:
-                async with self.object_store() as store:
+                async with self.object_store("b2", member["bucket"]) as store:
                     moved = await move_file(store, member)
             if moved["hidden"]:
                 await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
@@ -639,7 +663,9 @@ class PlacementService:
 
         rows = []
         storage = self.plan_storage(plan)
-        args = (storage["storage_scheme"], storage["bucket"]) if storage else ()
+        first = next(iter(plan["members"]), None)
+        args = ((storage["storage_scheme"], storage["bucket"]) if storage else
+                ("b2", first["bucket"]) if first else ())
         async with self.object_store(*args) as store:
             for member in plan["members"]:
                 if isinstance(store, GoogleDriveStore):

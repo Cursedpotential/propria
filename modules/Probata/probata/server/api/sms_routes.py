@@ -459,15 +459,16 @@ async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
     version, size = location["version"], location["size"]
     if not re.fullmatch(r"ctr_[0-9a-f]+", cell_id):
         raise HTTPException(409, "The SMS source has an invalid Cell bucket")
-    database = (await _sql("INFO FOR DB;"))[0]
-    definition = database.get("buckets", {}).get(cell_id, "")
-    backend = f"global://{home_prefix.rstrip('/')}"
-    if not re.search(rf"""\bBACKEND\s+(['"]){re.escape(backend)}\1(?:\s|$)""", definition):
-        raise HTTPException(409, "The native Cell bucket does not match the stored Studio home")
+    if scheme != "gdrive":
+        database = (await _sql("INFO FOR DB;"))[0]
+        definition = database.get("buckets", {}).get(cell_id, "")
+        backend = f"global://{home_prefix.rstrip('/')}"
+        if not re.search(rf"""\bBACKEND\s+(['"]){re.escape(backend)}\1(?:\s|$)""", definition):
+            raise HTTPException(409, "The native Cell bucket does not match the stored Studio home")
     inside = key.removeprefix(home_prefix)
     # Studio continues to name the original. Processing follows the repair receipt for that exact original version.
     read_key = key
-    record = await _pack_json(cell_id, _pack_key(inside, "repair.json"))
+    record = await _pack_json(cell_id, _pack_key(inside, "repair.json")) if scheme in ("b2", "linode") else None
     if (scheme in ("b2", "linode") and record and record.get("bucket") == bucket
             and record.get("storage_scheme", "b2") == scheme
             and record["original"] == {"key": key, "version": version, "size": size}):
@@ -498,8 +499,27 @@ def _pack_key(inside: str, name: str) -> str:
     return str(PurePosixPath(inside).parent / ".PACK" / name)
 
 
-async def _pack_json(cell_id: str, key: str, document: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """Read one of a package's .PACK JSON files (None when it is not there), or write it when a document is given."""
+async def _pack_json(cell_id: str, key: str, document: dict[str, Any] | None = None, *,
+                     pin: PinnedBackup | None = None) -> dict[str, Any] | None:
+    """Read or write metadata through the provider that holds the Package original."""
+    if pin is not None and pin.scheme == "gdrive":
+        from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
+
+        drive_key = pin.key.removesuffix(pin.inside) + key
+        try:
+            async with httpx.AsyncClient(timeout=60) as client:
+                store = open_object_store(configured_credentials(pin.scheme), pin.bucket, client)
+                if document is not None:
+                    await store.put_bytes(drive_key, json.dumps(document, indent=1).encode(), "application/json")
+                    return document
+                head = await store.head_optional(drive_key)
+                if head is None:
+                    return None
+                content = b"".join([chunk async for chunk in store.stream(drive_key, version_id=head["version"])])
+                return json.loads(content)
+        except (ObjectStoreError, httpx.HTTPError, ValueError) as exc:
+            raise HTTPException(502, f"Google Drive could not read or write {key}") from exc
+
     cfg = _analysis_config()
     url = cfg.bucket_url(cell_id, key)
     try:
@@ -554,13 +574,13 @@ async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
                 "b2_version_id": pin.version, "size": pin.size,
                 "checker": "lxml strict parse (libxml2), huge values allowed", "seconds": round(time.monotonic() - started, 1),
                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | result
-    return await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), document)
+    return await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), document, pin=pin)
 
 
 async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
     """The stored lint result of a backup; 409 when it has not been linted, or was linted at another file version."""
     pin = await _pinned(app, source_id)
-    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"))
+    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), pin=pin)
     if document is None:
         raise HTTPException(409, "This backup has not been linted yet: POST /v1/sms/sources/{source_id}/lint")
     if document.get("b2_version_id") != pin.version:
@@ -571,13 +591,13 @@ async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
 async def _known_failed_lint(pin: PinnedBackup) -> bool:
     if pin.scheme != "linode":
         return False
-    lint = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"))
+    lint = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), pin=pin)
     return bool(lint and lint.get("b2_version_id") == pin.version and lint.get("ok") is False)
 
 
 async def _thread_index(pin: PinnedBackup) -> dict[str, Any] | None:
     """Read the grouping metadata only when it belongs to the current exact backup."""
-    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "threads.json"))
+    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "threads.json"), pin=pin)
     source = f"{pin.address}@{pin.version}"
     if document is not None and document.get("source") == source:
         return document
@@ -838,8 +858,14 @@ def register_sms_routes(app: FastAPI) -> None:
         mime, name = _attachment_part(part, normalized=normalized)
         content_type = mime.split(";", 1)[0].strip().lower()
         inline = content_type.startswith(("image/", "audio/", "video/")) and content_type != "image/svg+xml"
+        disposition = "inline" if inline else "attachment"
+        byte_range = request.headers.get("range")
+        if part.get("drive_version_id"):
+            from server.api.sms_drive_attachments import native_drive_attachment_response
+
+            return await native_drive_attachment_response(part, mime, name, disposition, byte_range)
         return await _stream_attachment(*locator, mime, name, "Attachment not found",
-                                        disposition="inline" if inline else "attachment", range_header=request.headers.get("range"))
+                                        disposition=disposition, range_header=byte_range)
 
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
     async def list_runs(source_id: str | None = Query(default=None)) -> Any:
@@ -877,7 +903,7 @@ def register_sms_routes(app: FastAPI) -> None:
                            f"ORDER BY idx LIMIT {limit};"))[0]
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
 
-    async def _attachments(run_id: str) -> list[dict[str, Any]]:
+    async def _attachments(run_id: str, *, include_drive_pin: bool = False) -> list[dict[str, Any]]:
         """Every attachment of the run: the parts of its messages that carry a path; index counts them in message order from 1."""
         run = _run_id(run_id)
         table = await run_raw_table(run)
@@ -892,7 +918,9 @@ def register_sms_routes(app: FastAPI) -> None:
                 items.append({"index": len(items) + 1, "message": row["message"],
                               "file_name": part.get("cl"), "mime_type": part.get("ct"), "byte_count": part.get("bytes"),
                               "path": part["path"],
-                              "link": f"{row.get('cell_id')}:/{row.get('package_dir') or ''}{part['path']}"})
+                              "link": f"{row.get('cell_id')}:/{row.get('package_dir') or ''}{part['path']}",
+                              **({k: part[k] for k in ("drive_key", "drive_version_id") if k in part}
+                                 if include_drive_pin else {})})
         return items
 
     @app.get("/v1/sms/runs/{run_id}/attachments", tags=["sms"], summary="The run's attachments")
@@ -903,10 +931,16 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file")
     async def attachment_content(run_id: str, index: int, request: Request) -> StreamingResponse:
         """Stream the file from the storage backing its saved Cell and Package."""
-        rows = [item for item in await _attachments(run_id) if item["index"] == index and item["link"]]
+        rows = [item for item in await _attachments(run_id, include_drive_pin=True) if item["index"] == index and item["link"]]
         if not rows:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
         row = rows[0]
+        if row.get("drive_version_id"):
+            from server.api.sms_drive_attachments import native_drive_attachment_response
+
+            return await native_drive_attachment_response(row, row.get("mime_type"),
+                                                          str(row.get("file_name") or index), "inline",
+                                                          request.headers.get("range"))
         bucket, _, key = row["link"].partition(":")
         return await _stream_attachment(bucket, key.lstrip("/"), row.get("mime_type"),
                                         str(row.get("file_name") or index), f"no attachment {index} in {run_id}",

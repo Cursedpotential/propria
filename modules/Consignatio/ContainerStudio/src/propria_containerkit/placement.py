@@ -41,10 +41,23 @@ SOURCE_PREFIXES = primary_storage_source_prefixes()
 
 
 def placement_storage(sources, env=None) -> dict | None:
-    """Select the approved same-bucket Linode upload placement for exact resolved pins."""
+    """Select the configured provider for this exact same-store placement."""
     env = os.environ if env is None else env
-    scheme = upload_storage_scheme(env)
     sources = list(sources)
+    if any(row.get("storage_scheme") == "gdrive" for row in sources):
+        scheme = primary_storage_scheme(env)
+        bucket = primary_storage_bucket(env)
+        if scheme != "gdrive" or any(
+            row.get("storage_scheme") != scheme or row["bucket"] != bucket for row in sources
+        ):
+            raise MembershipError("destination_changed", "Select exact files in the configured Google Drive", 409)
+        return {
+            "storage_scheme": scheme,
+            "bucket": bucket,
+            "volume_name": primary_storage_volume_name(env),
+            "volume_root": f"gdrive://{bucket}/vault",
+        }
+    scheme = upload_storage_scheme(env)
     if not any(row.get("storage_scheme") == "linode" for row in sources):
         return None
     bucket = upload_storage_bucket(env)
@@ -172,7 +185,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
     home = primary_storage_home_prefix() + directory + "/"
     if storage and not home.startswith(urlsplit(volume_root).path.lstrip("/") + "/"):
-        raise MembershipError("destination_changed", "The Cell home is outside the registered Linode volume", 409)
+        raise MembershipError("destination_changed", "The Cell home is outside the configured storage root", 409)
     definitions = {item["package_id"]: item.get("definition") or {} for item in bundle.get("packages") or []}
     scope = set(package_ids) if package_ids is not None else None
     if scope is not None and not scope <= set(definitions):
@@ -456,7 +469,7 @@ class PlacementStore:
                           "destination_version": row["destination_version"], "uri": new["uri"],
                           "package_ids": sorted(package_ids),
                           **({"storage_scheme": scheme, "bucket": row["bucket"], "size": row["size"],
-                              "sha256": row["destination_sha256"]} if scheme == "linode" else {})})
+                              "sha256": row["destination_sha256"]} if scheme in ("gdrive", "linode") else {})})
         updates = []
         for package_id, items in sorted(wanted.items()):
             package = self.ws.get_package(package_id)
@@ -661,7 +674,8 @@ def validate_publication(plan: dict, receipt: dict) -> None:
     for member, row in zip(plan["members"], rows, strict=True):
         if any(row.get(key) != value for key, value in member.items()) or not row.get("destination_version"):
             raise MembershipError("receipt_mismatch", f"{member['path']}: the record differs from the plan")
-        if plan.get("storage_scheme") == "linode" and (
-                row.get("storage_scheme") != "linode" or row["destination_version"] == "null" or
+        scheme = plan.get("storage_scheme")
+        if scheme in ("gdrive", "linode") and (
+                row.get("storage_scheme") != scheme or row["destination_version"] == "null" or
                 not re.fullmatch(r"[0-9a-f]{64}", row.get("destination_sha256") or "")):
-            raise MembershipError("receipt_mismatch", f"{member['path']}: Linode version and SHA-256 are required")
+            raise MembershipError("receipt_mismatch", f"{member['path']}: provider version and SHA-256 are required")

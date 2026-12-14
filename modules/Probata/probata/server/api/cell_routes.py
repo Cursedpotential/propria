@@ -193,6 +193,8 @@ def register_cell_routes(app: FastAPI) -> None:
     def create_cell(body: CreateCell, request: Request):
         from propria_containerkit.documents import APPROVER
         from propria_containerkit.home import write_home
+        from propria_containerkit.locations import primary_storage_scheme
+        from server.studio.cell_bucket import DriveHomeWriter
         from propria_containerkit.membership import MembershipError, MembershipStore
 
         actor = owner(request)
@@ -206,13 +208,16 @@ def register_cell_routes(app: FastAPI) -> None:
         head = _head(ws, created["container_id"])
         _, location = _location(head)
         try:
-            bucket = CellBucket(head["unit_id"], location["prefix"])
-            bucket.define()
+            if primary_storage_scheme() == "gdrive":
+                writer = DriveHomeWriter()
+            else:
+                writer = CellBucket(head["unit_id"], location["prefix"])
+                writer.define()
         except CellBucketError as exc:
             if not created["idempotent"]:
                 store.discard_new(created)
             raise HTTPException(502, str(exc)) from exc
-        outcome = write_home(ws, head["unit_id"], bucket)
+        outcome = write_home(ws, head["unit_id"], writer)
         if outcome["state"] != "written":
             raise HTTPException(502, outcome["error"])
         return _created(ws, head)

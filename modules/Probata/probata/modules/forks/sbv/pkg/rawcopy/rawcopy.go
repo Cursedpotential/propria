@@ -15,6 +15,8 @@ type (
 	Target = internal.SurrealTarget
 	// Options describes one copy run.
 	Options = internal.SurrealRunOptions
+	// ArtifactWriter stores a derived file in the configured Package provider.
+	ArtifactWriter = internal.ArtifactWriter
 	// Summary is what a finished run reports.
 	Summary = internal.SurrealRunSummary
 	// CacheOptions describes one cache build.
@@ -48,8 +50,12 @@ func MatchThreadKeys(path string, keys []string) ([]string, error) {
 }
 
 // WriteThreadIndex writes a cache's thread list as <package>/.PACK/threads.json in the cell's bucket.
-func WriteThreadIndex(path string, t Target, bucket, packageDir string) (int, error) {
-	return internal.WriteSMSThreadIndex(path, t, bucket, packageDir)
+func WriteThreadIndex(path string, t Target, bucket, packageDir string, writers ...ArtifactWriter) (int, error) {
+	var writer ArtifactWriter
+	if len(writers) != 0 {
+		writer = writers[0]
+	}
+	return internal.WriteSMSThreadIndex(path, t, bucket, packageDir, writer)
 }
 
 // Publish copies the chosen threads of a cache into one run and puts their pictures in the cell's bucket, last.

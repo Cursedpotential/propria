@@ -17,6 +17,7 @@ package internal
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
@@ -710,7 +711,7 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			continue
 		}
 		for _, p := range m.pictures {
-			size, sum, err := putCachedPicture(w, opts.AttachmentBucket, p, open)
+			size, sum, version, err := putCachedPicture(w, opts, p, open)
 			if err != nil {
 				return fmt.Errorf("attachment %q: %w", p.key, err)
 			}
@@ -721,8 +722,13 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 			entry, _ := parts[p.part].(map[string]interface{})
 			rel := strings.TrimPrefix(p.key, packageDir)
 			entry["path"], entry["bytes"], entry["sha256"] = rel, size, sum
-			index = append(index, map[string]interface{}{"thread_key": m.thread, "message": m.row["id"],
-				"record_seq": p.seq, "part": p.part, "path": rel, "cl": p.name, "ct": p.mime, "bytes": size, "sha256": sum})
+			indexed := map[string]interface{}{"thread_key": m.thread, "message": m.row["id"],
+				"record_seq": p.seq, "part": p.part, "path": rel, "cl": p.name, "ct": p.mime, "bytes": size, "sha256": sum}
+			if version != "" {
+				entry["drive_key"], entry["drive_version_id"] = opts.DrivePrefix+"/"+rel, version
+				indexed["drive_key"], indexed["drive_version_id"] = entry["drive_key"], version
+			}
+			index = append(index, indexed)
 		}
 		if err := addRow(m); err != nil {
 			return err
@@ -755,48 +761,68 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	for k, v := range opts.Extra {
 		selected[k] = v
 	}
-	if err := PutBucketFile(w.t, opts.AttachmentBucket, pack+"selected.json", mustJSON(selected)); err != nil {
+	if err := writePackageJSON(w.t, opts.AttachmentBucket, pack+"selected.json", mustJSON(selected), opts.ArtifactWriter); err != nil {
 		return fmt.Errorf("write %sselected.json: %w", pack, err)
 	}
 	attachments := map[string]interface{}{"schema": "propria.sms-attachments/v1", "run_id": opts.RunID,
 		"attachment_count": len(index), "attachments": index}
-	if err := PutBucketFile(w.t, opts.AttachmentBucket, pack+"attachments.json", mustJSON(attachments)); err != nil {
+	if err := writePackageJSON(w.t, opts.AttachmentBucket, pack+"attachments.json", mustJSON(attachments), opts.ArtifactWriter); err != nil {
 		return fmt.Errorf("write %sattachments.json: %w", pack, err)
 	}
 	return nil
 }
 
 // putCachedPicture decodes one payload from its source range into a temporary file and puts it in the bucket.
-func putCachedPicture(w *surrealWriter, bucket string, p cachedPicture, open RangeOpener) (int64, string, error) {
+func putCachedPicture(w *surrealWriter, opts SurrealRunOptions, p cachedPicture, open RangeOpener) (int64, string, string, error) {
 	src, err := open(p.offset, p.length)
 	if err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	defer src.Close()
 	tmp, err := os.CreateTemp("", "sbv-picture-*.bin")
 	if err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
 	h := sha256.New()
 	size, err := io.Copy(io.MultiWriter(tmp, h), base64.NewDecoder(base64.StdEncoding, bufio.NewReader(src)))
 	if err != nil {
-		return 0, "", fmt.Errorf("decode: %w", err)
+		return 0, "", "", fmt.Errorf("decode: %w", err)
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	if opts.ArtifactWriter != nil {
+		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+			return 0, "", "", err
+		}
+		mime, _ := p.mime.(string)
+		if mime == "" {
+			mime = "application/octet-stream"
+		}
+		version, err := opts.ArtifactWriter(p.key, mime, tmp, size)
+		return size, digest, version, err
 	}
 	if err := tmp.Close(); err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
-	if err := w.publishAttachment(bucket, p.key, tmp.Name()); err != nil {
-		return 0, "", err
+	if err := w.publishAttachment(opts.AttachmentBucket, p.key, tmp.Name()); err != nil {
+		return 0, "", "", err
 	}
-	return size, hex.EncodeToString(h.Sum(nil)), nil
+	return size, digest, "", nil
+}
+
+func writePackageJSON(t SurrealTarget, bucket, key string, data []byte, writer ArtifactWriter) error {
+	if writer == nil {
+		return PutBucketFile(t, bucket, key, data)
+	}
+	_, err := writer(key, "application/json", bytes.NewReader(data), int64(len(data)))
+	return err
 }
 
 // WriteSMSThreadIndex writes a cache's thread list, largest thread first, as <package>/.PACK/threads.json in the
 // cell's bucket: what a later reader lists threads from. Inputs: the cache path, the SurrealDB target, the bucket (cell
 // id) and the package folder inside it. Output: the thread count. Effects: one native PUT.
-func WriteSMSThreadIndex(cachePath string, t SurrealTarget, bucket, packageDir string) (int, error) {
+func WriteSMSThreadIndex(cachePath string, t SurrealTarget, bucket, packageDir string, writer ArtifactWriter) (int, error) {
 	threads, err := ReadSMSThreads(cachePath)
 	if err != nil {
 		return 0, err
@@ -812,7 +838,7 @@ func WriteSMSThreadIndex(cachePath string, t SurrealTarget, bucket, packageDir s
 		"record_count": meta["record_count"], "own_lines": json.RawMessage(meta["own_lines"]), "built_at": meta["built_at"],
 		"thread_count": len(threads), "threads": threads}
 	key := strings.TrimSuffix(packageDir, "/") + "/.PACK/threads.json"
-	if err := PutBucketFile(t, bucket, key, mustJSON(doc)); err != nil {
+	if err := writePackageJSON(t, bucket, key, mustJSON(doc), writer); err != nil {
 		return 0, fmt.Errorf("write %s: %w", key, err)
 	}
 	return len(threads), nil

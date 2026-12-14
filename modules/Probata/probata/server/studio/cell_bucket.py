@@ -70,3 +70,31 @@ class CellBucket:
 
     def delete(self, bucket: str, key: str):
         self.query(f"RETURN file::delete({self.file(key)});")
+
+
+class DriveHomeWriter:
+    """Write the existing Cell and Package sidecars to the configured primary Drive."""
+
+    def put(self, bucket: str, key: str, body: bytes, content_type: str) -> str:
+        return self._apply(bucket, key, body, content_type)
+
+    def delete(self, bucket: str, key: str) -> None:
+        self._apply(bucket, key)
+
+    @staticmethod
+    def _apply(bucket: str, key: str, body: bytes | None = None,
+               content_type: str = "application/octet-stream") -> str | None:
+        import asyncio
+
+        import httpx
+        from casebible_index.object_store import configured_credentials, open_object_store
+
+        async def operation() -> str | None:
+            async with httpx.AsyncClient(timeout=60) as client:
+                store = open_object_store(configured_credentials("gdrive"), bucket, client)
+                if body is None:
+                    await store.delete_key(key)
+                    return None
+                return await store.put_bytes(key, body, content_type)
+
+        return asyncio.run(operation())

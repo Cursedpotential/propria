@@ -45,6 +45,8 @@ type SurrealTarget struct {
 }
 
 // SurrealRunOptions describes one copy run.
+type ArtifactWriter func(key, contentType string, body io.Reader, size int64) (string, error)
+
 type SurrealRunOptions struct {
 	RawTable   string // the one raw table a thread copy adds its rows to (PublishSMSThreads)
 	RunID      string
@@ -60,6 +62,8 @@ type SurrealRunOptions struct {
 	// <AttachmentDir><index>_<name>; the attachment row's bucket_file is the pointer f"<bucket>:/<key>". Empty = no file is put.
 	AttachmentBucket string
 	AttachmentDir    string
+	ArtifactWriter   ArtifactWriter `json:"-"`
+	DrivePrefix      string         `json:"-"`
 }
 
 // SurrealRunSummary is what the run row holds, returned to the caller.
