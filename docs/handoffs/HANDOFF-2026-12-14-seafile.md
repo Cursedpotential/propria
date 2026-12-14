@@ -22,7 +22,7 @@
 
 ## BLOCKED ON OWNER
 
-- A fresh native ChatGPT connection must use the named URL. The native connector the owner originally installed still uses the internal virtual-server path. The initial OAuth exchange issued tokens for that path and ContextForge rejected the audience. ContextForge now enforces the exact named Seafile URL.
+- A fresh native ChatGPT connection must use the named URL. The connector the owner originally installed still uses the internal virtual-server path. The initial OAuth exchange issued tokens for that path and ContextForge rejected the audience. ContextForge now enforces the exact named Seafile URL.
 
 ## Evidence and paths
 
@@ -34,6 +34,7 @@
 | ContextForge | Private virtual server `01b4805f34054426b9fd88fb76255257` and gateway `7aac5dd51ede4931a49b3d38af1683b4`. Its anonymous endpoint returned 401. The owner retrieved the docs and performed an authenticated Seafile status, library and folder listing, and exact write/read of `Seafile deployment receipt 2026-12-14.md`. |
 | OAuth | Logto management API verified the named resource audience, the `mcp:access` scope on the existing owner-only role, and the tenant consent scope. Public RFC 9728 metadata returns 200. The MCP endpoint returns 401 with a challenge pointing to that document. Named proxy source `41a95581a`. |
 | Named route | The authenticated `status` tool succeeded through the public hostname, the private Hetzner gateway, and the Linode MCP runtime. An independent server routed to the public edge over Ethernet and read the matching OAuth metadata. |
+| Owner sign-in | Logto dynamically registered a fresh localhost test client and exchanged the owner's authorization code with PKCE for the named resource. ContextForge initially returned an empty tool list. Transferring the private gateway and its two child tools to the already registered Logto owner resolved it. Retrying the same authenticated session listed both tools and returned Seafile `status` successfully. The private virtual server and its tool associations were retained. |
 | ChatGPT plugin | [Seafile Pro Development v0.3.2](https://chatgpt.com/plugins/plugins_6b1fffe0ce208191a0e6dbd1cbe8d807), private personal release `splugrel_6b201853ddf081919f0d0deea95d0030`. Eight bundled skills and the named remote MCP connection. |
 
 The deployment uses local persistent volumes. WebDAV is configured. SeaSearch, Office, Seafile AI and additional storage backends are documented and separate from the live acceptance above.
