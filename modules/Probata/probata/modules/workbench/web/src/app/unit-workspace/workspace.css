@@ -470,6 +470,10 @@ a.pw-brand {
   border-radius: var(--pw-radius-card);
   background: color-mix(in srgb, var(--pw-color-attention) 6%, var(--pw-color-surface));
 }
+/* Let the review strip scroll out of the way of the GPS controls. */
+.pw-shell[data-workspace-view="geo"] .pw-main > .pw-waiting {
+  position: static;
+}
 .pw-waiting-heading {
   display: flex;
   align-items: center;
