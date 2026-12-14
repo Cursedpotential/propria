@@ -170,6 +170,7 @@ export interface GeoPath extends GeoLocationProjection {
   code?: string | null;
 }
 export interface GeoPoint extends GeoLocationProjection {
+  time_utc?: string;
   id: string;
   time_et: string;
   lng: number;
@@ -332,9 +333,13 @@ export function useGeoWindow<T>(
   from: string,
   to: string,
   limit: number,
-  enabled = true
+  enabled = true,
+  recordedOnly = false
 ) {
-  const basis = useGeoBasis();
+  const applied = useGeoBasis();
+  const basis: GeoBasisState = recordedOnly && applied.location_basis !== "recorded"
+    ? { ...applied, location_basis: "recorded", verification_revision: undefined }
+    : applied;
   return useQuery({
     queryKey: [...geoKeys.window(sha, kind, from, to), limit, basisOptions(basis)],
     enabled: !!sha && enabled,
