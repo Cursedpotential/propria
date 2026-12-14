@@ -20,7 +20,6 @@ from .membership import MembershipError, MembershipStore, fingerprint, relative_
 from .workspace import digest_id, utcnow
 
 from .locations import (
-    DEFAULT_BUCKET as BUCKET,
     accepted_storage_schemes,
     primary_storage_bucket,
     primary_storage_home_prefix,
@@ -30,11 +29,10 @@ from .locations import (
     primary_storage_volume_root,
     upload_storage_bucket,
     upload_storage_scheme,
+    upload_storage_volume_name,
 )
 
 CONTRACT = "container-studio.placement/v1"
-VOLUME_NAME = primary_storage_volume_name()
-VOLUME_ROOT = primary_storage_volume_root()
 HOME_PREFIX = primary_storage_home_prefix()
 # Recorded refs keep their old consignatio/ key and version id, so readers accept configured prefixes; new writes use configured primary.
 SOURCE_PREFIXES = primary_storage_source_prefixes()
@@ -61,7 +59,7 @@ def placement_storage(sources, env=None) -> dict | None:
     if not any(row.get("storage_scheme") == "linode" for row in sources):
         return None
     bucket = upload_storage_bucket(env)
-    name = (env.get("PROPRIA_UPLOAD_STORAGE_VOLUME_NAME") or "").strip()
+    name = upload_storage_volume_name(env)
     if (scheme != "linode" or not name or
             any(row.get("storage_scheme") != scheme or row["bucket"] != bucket for row in sources)):
         raise MembershipError("destination_changed", "Select only exact files in the registered Linode upload volume", 409)

@@ -58,9 +58,10 @@ class _Runtime:
         self.catalog, self.schema, _ = self.volume.split(".")
         self.root = os.environ["PROPRIA_NATIVE_CHATGPT_DELTA_ROOT"].rstrip("/")
         self.bucket, self.root_key = _location(self.root, "s3")
-        config_path = os.environ.get(
-            "PROPRIA_NATIVE_CHATGPT_B2_CONFIG", "/run/secrets/casebible-b2.json"
-        )
+        from ..object_store import credential_path
+        config_path = credential_path("b2")
+
+
         self.config = json.loads(Path(config_path).read_text())
         self.client = boto3.client(
             "s3",

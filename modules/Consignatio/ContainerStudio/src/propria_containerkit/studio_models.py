@@ -226,7 +226,7 @@ class CandidatePackageDocument(CandidatePackageSummary):
 class TurnSource(BaseModel):
     """The original file a conversation was read from, pinned by hash."""
 
-    uri: str = Field(description="The export file, e.g. b2://salem-data/archive/vault/v1/.../conversations.json.")
+    uri: str = Field(description="The exact export URI in the configured source store.")
     zip_member: str | None = Field(None, description="The JSON file inside a ZIP export, when the export is zipped.")
     record_pointer: str | None = Field(None, description="The package's record range, e.g. json:/[22].")
     export_json_pointer: str = Field(description="RFC 6901 pointer to the conversation in the export, e.g. /22.")

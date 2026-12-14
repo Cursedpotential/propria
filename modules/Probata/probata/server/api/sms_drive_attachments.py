@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-from functools import cache
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
@@ -14,15 +13,17 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-DRIVE_MOUNT = Path("/srv/openlist/gdrive")
-RECOVERY_INDEX = Path("/run/secrets/gdrive/sms-attachment-archives.json")
+
+
 CHUNK_SIZE = 256 * 1024
 
 
-@cache
 def _recovery_index() -> dict:
+    from casebible_index.object_store import credential_path
+
+    index = Path(credential_path("gdrive")).with_name("sms-attachment-archives.json")
     try:
-        return json.loads(RECOVERY_INDEX.read_bytes())
+        return json.loads(index.read_bytes())
     except FileNotFoundError:
         return {}
 
@@ -59,7 +60,10 @@ def _open_archive_member(cell: str, key: str, range_header: str | None):
         if filename.is_absolute() or ".." in filename.parts or offset < 0 or size < 0 or offset + size > archive["size"]:
             raise ValueError("Invalid archived byte location")
         start, stop, partial = _byte_range(range_header, size)
-        stream = (DRIVE_MOUNT / filename).open("rb")
+        from propria_containerkit.api import configured_roots
+        from propria_containerkit.locations import drive_mount
+
+        stream = (drive_mount(configured_roots()) / filename).open("rb")
         try:
             if os.fstat(stream.fileno()).st_size != archive["size"]:
                 raise OSError("Google Drive archive size differs from its verified index")

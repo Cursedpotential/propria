@@ -64,6 +64,7 @@ func queryFixture() (Request, approvedgraph.Claim) {
 // Outputs: a versioned cited result, while absent locator or malformed retained ID fails before writing.
 // Effects: fixture artifact writes only; pick for context sources with no retained-object row.
 func TestActivityAcceptsNativeLocatorWithoutFabricatingRetainedObject(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
 	in, claim := queryFixture()
 	claim.SourceObjectID = ""
 	start, end := 0, 4
@@ -92,6 +93,7 @@ func TestActivityAcceptsNativeLocatorWithoutFabricatingRetainedObject(t *testing
 }
 
 func TestActivityStoresExactHindsightPageWithoutInventingAvailability(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
 	in, claim := queryFixture()
 	store := &versionStoreFixture{}
 	activity := Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{
@@ -117,6 +119,7 @@ func TestActivityStoresExactHindsightPageWithoutInventingAvailability(t *testing
 }
 
 func TestActivityRejectsFailedExactVersionReadback(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
 	in, claim := queryFixture()
 	store := &versionStoreFixture{corruptReadback: true}
 	activity := Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{
@@ -128,6 +131,7 @@ func TestActivityRejectsFailedExactVersionReadback(t *testing.T) {
 }
 
 func TestActivityRejectsOversizePageBeforeVersionedWrite(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
 	in, claim := queryFixture()
 	claim.Text = strings.Repeat("x", MaxResultBytes)
 	store := &versionStoreFixture{}

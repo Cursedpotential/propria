@@ -20,9 +20,9 @@ from .synapse import MAX_PAYLOAD_BYTES
 from .unit_catalog import SCOPE
 
 ROOTS_ENV = "SOURCE_ROOTS_JSON"
-# The same owner-declared default root the Workbench BFF uses (workbench app/types/source_roots.py),
-# so an unset SOURCE_ROOTS_JSON means the same root on both sides.
-DEFAULT_ROOTS = ({"id": "b2-vault", "label": "B2 / salem-data", "url": "b2://salem-data/"},)
+
+
+
 # Archive formats the inventory step can read; others are still marked, with the gap recorded.
 INVENTORY_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")
 ARCHIVE_SUFFIXES = (*INVENTORY_SUFFIXES, ".7z", ".rar", ".gz", ".bz2", ".xz")
@@ -55,14 +55,14 @@ class ContainerRoot:
 
 
 def configured_roots(raw: str | None = None) -> dict[str, ContainerRoot]:
-    """Read the selectable roots (B2 only) from SOURCE_ROOTS_JSON or the owner default.
+    """Read the selectable roots (B2 only) from SOURCE_ROOTS_JSON.
 
     Inputs: optional raw JSON, else the environment. Output: roots by id. Effects: environment
     read only; a malformed entry raises ValueError. Only ``b2`` roots are selectable because
     containers are written to and versioned in B2; the retired R2 roots are never offered.
     """
     text = os.environ.get(ROOTS_ENV, "") if raw is None else raw
-    entries = json.loads(text) if text.strip() else list(DEFAULT_ROOTS)
+    entries = json.loads(text) if text.strip() else []
     if not isinstance(entries, list) or not entries:
         raise ValueError(f"{ROOTS_ENV} must be a non-empty JSON array")
     roots: dict[str, ContainerRoot] = {}

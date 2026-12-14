@@ -56,7 +56,7 @@ func (g *gdriveSMSClient) GetObject(ctx context.Context, in *s3.GetObjectInput, 
 
 // smsRawService reads versioned backups from a configured store and writes attachments
 // through the existing Surreal Cell bucket.
-func smsRawService(source smsraw.SourceStore) (*smsraw.Service, error) {
+func smsRawService(source smsraw.SourceStore, stores objectstores.Stores) (*smsraw.Service, error) {
 	url := strings.TrimSpace(os.Getenv("SMSRAW_SURREAL_URL"))
 	if url == "" {
 		return nil, nil
@@ -68,10 +68,6 @@ func smsRawService(source smsraw.SourceStore) (*smsraw.Service, error) {
 	ns, db := os.Getenv("SMSRAW_SURREAL_NS"), os.Getenv("SMSRAW_SURREAL_DB")
 	if ns == "" || db == "" {
 		return nil, errors.New("sms raw needs SMSRAW_SURREAL_NS and SMSRAW_SURREAL_DB")
-	}
-	stores, err := objectstores.StoresFromEnv()
-	if err != nil {
-		return nil, err
 	}
 	credPath, ok := stores[source.Scheme]
 	if !ok {
@@ -105,11 +101,18 @@ func smsRawService(source smsraw.SourceStore) (*smsraw.Service, error) {
 
 // registerSMSRaw installs the SMS workflows when the service is configured; otherwise the lane is skipped loudly.
 func registerSMSRaw(registrar smsraw.Registrar) {
-	primary := smsraw.SourceStore{Scheme: objectstores.PrimaryScheme(), Bucket: objectstores.PrimaryBucket()}
-	if primary.Scheme == "b2" {
-		primary.Bucket = os.Getenv("SMSRAW_BUCKET")
+	scheme, bucket, err := objectstores.RequirePrimary()
+	if err != nil {
+		skipLane("sms raw copy", err)
+		return
 	}
-	svc, err := smsRawService(primary)
+	stores, err := objectstores.StoresFromEnv()
+	if err != nil {
+		skipLane("sms raw copy", err)
+		return
+	}
+	primary := smsraw.SourceStore{Scheme: scheme, Bucket: bucket}
+	svc, err := smsRawService(primary, stores)
 	if err != nil {
 		skipLane("sms raw copy (SMSRAW_*)", err)
 		return
@@ -121,14 +124,14 @@ func registerSMSRaw(registrar smsraw.Registrar) {
 	services := map[smsraw.SourceStore]*smsraw.Service{primary: svc}
 	upload := smsraw.SourceStore{Scheme: objectstores.UploadScheme(), Bucket: objectstores.UploadBucket()}
 	if upload != primary {
-		uploadSvc, uploadErr := smsRawService(upload)
+		uploadSvc, uploadErr := smsRawService(upload, stores)
 		if uploadErr != nil {
 			skipLane("sms raw copy from upload storage", uploadErr)
 		} else if uploadSvc != nil {
 			services[upload] = uploadSvc
 		}
 	}
-	smsraw.Register(registrar, smsraw.Activities{Svc: svc, ResolveStore: func(source smsraw.SourceStore) (*smsraw.Service, error) {
+	smsraw.Register(registrar, smsraw.Activities{ResolveStore: func(source smsraw.SourceStore) (*smsraw.Service, error) {
 		if selected := services[source]; selected != nil {
 			return selected, nil
 		}

@@ -73,11 +73,8 @@ type Service struct {
 
 // New builds the service.
 func New(cfg Config, store S3) (*Service, error) {
-	if store == nil || cfg.Bucket == "" || cfg.Surreal.URL == "" || cfg.Surreal.Namespace == "" || cfg.Surreal.Database == "" {
-		return nil, errors.New("smsraw: bucket, surreal target (url, namespace, database) and object store are required")
-	}
-	if cfg.Scheme == "" {
-		cfg.Scheme = "b2"
+	if store == nil || cfg.Scheme == "" || cfg.Bucket == "" || cfg.Surreal.URL == "" || cfg.Surreal.Namespace == "" || cfg.Surreal.Database == "" {
+		return nil, errors.New("smsraw: scheme, bucket, surreal target (url, namespace, database) and object store are required")
 	}
 	// The shared SURREAL_ANALYSIS_URL is the websocket form (ws://host:port/rpc); the copy talks HTTP to the same
 	// host and port, whose SQL endpoint is at the root (/sql), so only the scheme and host are kept.

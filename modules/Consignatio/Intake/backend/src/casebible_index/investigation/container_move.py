@@ -24,7 +24,6 @@ from xml.etree import ElementTree
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 from propria_containerkit.locations import (
-    DEFAULT_BUCKET as BUCKET,  # the one bucket declaration (TASK-263)
     primary_storage_home_prefix,
 )
 

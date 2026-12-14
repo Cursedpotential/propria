@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$local_sha" != "$zero" ] || continue
+    [ "$remote_ref" = refs/heads/main ] || continue
+    if [ "$remote_sha" = "$zero" ]; then
+        remote_sha=$(git hash-object -w -t tree /dev/null)
+    fi
+    python scripts/check_storage_config.py --range "$remote_sha..$local_sha" </dev/null
+done

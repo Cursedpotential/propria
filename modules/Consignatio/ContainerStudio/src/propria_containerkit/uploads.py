@@ -34,7 +34,7 @@ from .workspace import digest_id, utcnow
 
 BATCH_KIND = "upload_batch"
 FILE_KIND = "upload_file"
-from .locations import DEFAULT_BUCKET as LANDING_BUCKET  # the one bucket declaration (TASK-263)
+from .locations import upload_storage_bucket  # the one bucket declaration (TASK-263)
 LANDING_ROOT = "uploads/"
 MAX_KEY_LENGTH = 1024
 #: B2's largest object (10 TB); a bigger file is refused before a multipart upload is started.
@@ -152,7 +152,7 @@ class UploadStore:
         now = utcnow()
         row = {"unit_id": bid, "batch_id": bid, "kind": BATCH_KIND, "fingerprint": digest, "state": "open",
                "created_at": now, "created_by": actor, "created_principal": principal or "",
-               "bucket": LANDING_BUCKET, "landing_prefix": landing_prefix(bid, now),
+               "bucket": upload_storage_bucket(), "landing_prefix": landing_prefix(bid, now),
                "container_id": container_id or None, "container_label": label or None,
                "package_type": chosen, "package_label": name, "attempt": 0,
                "workflow_id": None, "outcome": None, "error": None}
@@ -396,7 +396,6 @@ class UploadStore:
 __all__ = [
     "BATCH_KIND",
     "FILE_KIND",
-    "LANDING_BUCKET",
     "LANDING_ROOT",
     "MAX_FILE_BYTES",
     "UploadStore",

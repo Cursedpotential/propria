@@ -30,7 +30,6 @@ import json
 from urllib.parse import quote, unquote, urlsplit
 
 from .locations import (
-    DEFAULT_BUCKET,
     accepted_storage_schemes,
     primary_storage_bucket,
     primary_storage_scheme,
@@ -49,7 +48,7 @@ def primary_uri(bucket: str, key: str, *, scheme: str | None = None) -> str:
 
 
 def b2_uri(bucket: str, key: str) -> str:
-    """Primary object-store URI (uses configured PROPRIA_PRIMARY_STORAGE_SCHEME; defaults to ``b2://``)."""
+    """Primary object-store URI (uses configured PROPRIA_PRIMARY_STORAGE_SCHEME)."""
     return primary_uri(bucket, key)
 
 

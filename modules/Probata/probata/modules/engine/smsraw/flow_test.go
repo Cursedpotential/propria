@@ -32,7 +32,7 @@ func TestStartFlowAnswersThePreparedRun(t *testing.T) {
 
 // TestNewKeepsOnlyTheSurrealHost: the shared websocket URL (ws://host:port/rpc) becomes the HTTP root.
 func TestNewKeepsOnlyTheSurrealHost(t *testing.T) {
-	svc, err := New(Config{Bucket: "b", Surreal: rawcopy.Target{URL: "ws://100.0.0.1:8479/rpc", Namespace: "n", Database: "d", User: "u", Pass: "p"}}, &fakeS3{})
+	svc, err := New(Config{Scheme: "b2", Bucket: "b", Surreal: rawcopy.Target{URL: "ws://100.0.0.1:8479/rpc", Namespace: "n", Database: "d", User: "u", Pass: "p"}}, &fakeS3{})
 	if err != nil || svc.cfg.Surreal.URL != "http://100.0.0.1:8479" {
 		t.Fatalf("url = %q, %v", svc.cfg.Surreal.URL, err)
 	}

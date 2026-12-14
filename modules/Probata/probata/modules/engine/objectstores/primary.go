@@ -1,33 +1,33 @@
 package objectstores
 
 import (
+	"errors"
 	"os"
 	"strings"
 )
 
 const (
-	// DefaultPrimaryScheme is the backwards-compatible primary storage scheme when PROPRIA_PRIMARY_STORAGE_SCHEME is unset.
-	DefaultPrimaryScheme = "b2"
-	// DefaultPrimaryBucket is the backwards-compatible primary bucket when PROPRIA_PRIMARY_STORAGE_BUCKET is unset.
-	DefaultPrimaryBucket = "salem-data"
 	// DefaultPrimaryHomePrefix is the backwards-compatible container home prefix when PROPRIA_PRIMARY_STORAGE_HOME_PREFIX is unset.
 	DefaultPrimaryHomePrefix = "vault/propria-containers/"
 )
 
-// PrimaryScheme returns PROPRIA_PRIMARY_STORAGE_SCHEME (lowercased), defaulting to "b2".
+// PrimaryScheme returns the configured primary storage scheme, lowercased.
 func PrimaryScheme() string {
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_SCHEME"))); v != "" {
-		return v
-	}
-	return DefaultPrimaryScheme
+	return strings.ToLower(strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_SCHEME")))
 }
 
-// PrimaryBucket returns PROPRIA_PRIMARY_STORAGE_BUCKET, defaulting to "salem-data".
+// PrimaryBucket returns the configured primary bucket.
 func PrimaryBucket() string {
-	if v := strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_BUCKET")); v != "" {
-		return v
+	return strings.TrimSpace(os.Getenv("PROPRIA_PRIMARY_STORAGE_BUCKET"))
+}
+
+// RequirePrimary returns the explicitly configured primary storage coordinates.
+func RequirePrimary() (scheme, bucket string, err error) {
+	scheme, bucket = PrimaryScheme(), PrimaryBucket()
+	if scheme == "" || bucket == "" {
+		return "", "", errors.New("set PROPRIA_PRIMARY_STORAGE_SCHEME and PROPRIA_PRIMARY_STORAGE_BUCKET")
 	}
-	return DefaultPrimaryBucket
+	return scheme, bucket, nil
 }
 
 // PrimaryHomePrefix returns PROPRIA_PRIMARY_STORAGE_HOME_PREFIX with a trailing slash,
@@ -63,5 +63,5 @@ func UploadBucket() string {
 // scheme ("b2", "linode", "gdrive", or the configured PrimaryScheme()).
 func IsSupportedPrimaryScheme(scheme string) bool {
 	s := strings.ToLower(strings.TrimSpace(scheme))
-	return s == "b2" || s == "linode" || s == "gdrive" || s == PrimaryScheme()
+	return s == "b2" || s == "linode" || s == "gdrive" || (s != "" && s == PrimaryScheme())
 }

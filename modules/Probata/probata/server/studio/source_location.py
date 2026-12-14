@@ -39,6 +39,7 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
     from propria_containerkit.locations import (
         SourceLocations,
         accepted_storage_schemes,
+        drive_mount,
         primary_storage_bucket,
         upload_storage_bucket,
         upload_storage_scheme,
@@ -77,9 +78,9 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
             result[oid] = {"error": f"Selected file is outside bucket {bucket}: {uri}"}
             continue
         if primary_scheme == "gdrive" and parsed.scheme == "file":
-            drive_root = locations.roots.get("google-drive")
+            drive_root = drive_mount(locations.roots)
             local = Path(url2pathname(parsed.path)).resolve()
-            if drive_root is None or not local.is_relative_to(drive_root.resolve()):
+            if not local.is_relative_to(drive_root.resolve()):
                 result[oid] = {"error": "Selected file does not belong to the configured Google Drive root"}
                 continue
             key = local.relative_to(drive_root.resolve()).as_posix()
@@ -91,7 +92,7 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         if key and key != ".":
             keys[oid] = key
         else:
-            result[oid] = {"error": f"Selected file's saved path names no B2 key: {uri}"}
+            result[oid] = {"error": f"Selected file's saved path names no storage key: {uri}"}
     heads = asyncio.run(_heads(keys, env)) if keys else {}
     for oid, key in keys.items():
         head = heads.get(key)

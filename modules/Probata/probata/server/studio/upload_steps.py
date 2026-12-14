@@ -21,7 +21,6 @@ otherwise (database unavailable).
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import sys
@@ -140,19 +139,20 @@ DEFAULT_TOOLS_DIR = "/opt/casebible-tools"
 _LANDING = re.compile(r"uploads/\d{4}-\d{2}-\d{2}/upl_[0-9a-f]{32}/")
 
 
-def _b2_document() -> dict[str, str]:
-    """The upload storage credential document named by ``OBJECT_STORES_JSON`` (fields as the Platform API reads them)."""
-    from propria_containerkit.locations import primary_storage_scheme
+def _upload_document() -> dict[str, str]:
+    """Use the same upload provider and registry as Studio."""
+    from dataclasses import asdict
+    from casebible_index.object_store import ObjectStoreError, StoreCredentials, configured_credentials
+    from propria_containerkit.locations import upload_storage_scheme
 
-    scheme = (os.environ.get("PROPRIA_UPLOAD_STORAGE_SCHEME") or "").strip().lower() or primary_storage_scheme()
+    scheme = upload_storage_scheme()
     try:
-        path = json.loads(os.environ.get("OBJECT_STORES_JSON") or "{}")[scheme]
-        with open(path, encoding="utf-8") as handle:
-            document = json.load(handle)
-        return {k: str(document[k]).strip() for k in ("endpoint_url", "region", "access_key_id", "secret_access_key")}
-    except (KeyError, OSError, ValueError, TypeError):
-        raise _error(f"set OBJECT_STORES_JSON with a readable {scheme} credential document on the proffer worker",
-                     ERROR_CONFIGURATION, True) from None
+        credentials = configured_credentials(scheme)
+        if not isinstance(credentials, StoreCredentials):
+            raise ObjectStoreError("The upload signer requires S3-compatible storage")
+        return asdict(credentials)
+    except ObjectStoreError as exc:
+        raise _error(str(exc), ERROR_CONFIGURATION, True) from exc
 
 
 def s3_listing(client, bucket: str, prefix: str):
@@ -220,7 +220,7 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
     pa.set_cpu_count(1)
     pa.set_io_thread_count(1)
     refresher = _refresher()
-    creds = _b2_document()
+    creds = _upload_document()
     client = boto3.client("s3", endpoint_url=creds["endpoint_url"], region_name=creds["region"],
                           aws_access_key_id=creds["access_key_id"], aws_secret_access_key=creds["secret_access_key"],
                           config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))

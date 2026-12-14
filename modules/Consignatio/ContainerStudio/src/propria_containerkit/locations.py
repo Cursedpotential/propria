@@ -41,20 +41,28 @@ from urllib.request import url2pathname
 
 from .quality import QUALITY_FIELDS, copy_quality_policy
 
-def primary_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
-    """Configured locator scheme for the primary object store (e.g. 'gdrive', 'linode', 'b2')."""
+def _primary_setting(name: str, environ: Mapping[str, str] | None) -> str:
     env = os.environ if environ is None else environ
-    return (env.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    value = env.get(name, "").strip()
+    if not value:
+        raise ValueError(f"{name} is required")
+    return value
+
+
+def primary_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
+    return _primary_setting("PROPRIA_PRIMARY_STORAGE_SCHEME", environ).lower()
 
 
 def primary_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
-    """Configured primary bucket name (PROPRIA_PRIMARY_STORAGE_BUCKET -> CS_SOURCE_BUCKET -> 'salem-data')."""
-    env = os.environ if environ is None else environ
-    return (
-        env.get("PROPRIA_PRIMARY_STORAGE_BUCKET")
-        or env.get("CS_SOURCE_BUCKET")
-        or "salem-data"
-    ).strip()
+    return _primary_setting("PROPRIA_PRIMARY_STORAGE_BUCKET", environ)
+
+
+def drive_mount(roots: Mapping[str, Path]) -> Path:
+    """Use the same registered Studio root for source pins and recovery archives."""
+    try:
+        return roots["google-drive"]
+    except KeyError as exc:
+        raise ValueError("Google Drive is missing from the Studio scan roots") from exc
 
 
 def primary_storage_home_prefix(environ: Mapping[str, str] | None = None) -> str:
@@ -95,6 +103,11 @@ def primary_storage_volume_root(environ: Mapping[str, str] | None = None) -> str
     return f"s3://{primary_storage_bucket(env)}/vault"
 
 
+def upload_storage_volume_name(environ: Mapping[str, str] | None = None) -> str:
+    env = os.environ if environ is None else environ
+    return env.get("PROPRIA_UPLOAD_STORAGE_VOLUME_NAME", "").strip()
+
+
 def upload_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
     """The upload signing scheme, falling back to the primary storage scheme."""
     env = os.environ if environ is None else environ
@@ -104,17 +117,13 @@ def upload_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
 def upload_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
     """The signing bucket, matching the browser signer and Go upload worker defaults."""
     env = os.environ if environ is None else environ
-    return ((env.get("PROPRIA_UPLOAD_STORAGE_BUCKET") or "").strip()
-            or (env.get("PROPRIA_PRIMARY_STORAGE_BUCKET") or "").strip()
-            or "salem-data")
+    return env.get("PROPRIA_UPLOAD_STORAGE_BUCKET", "").strip() or primary_storage_bucket(env)
 
 
 def accepted_storage_schemes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Object-store locator schemes accepted for pinned sources."""
     return tuple(dict.fromkeys((primary_storage_scheme(environ), upload_storage_scheme(environ), "b2", "s3")))
 
-
-DEFAULT_BUCKET = primary_storage_bucket()
 
 #: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already
 #: whole-file; its selected-export route narrows members) and ``generic`` candidates are left as they are and listed.

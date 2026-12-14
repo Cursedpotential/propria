@@ -16,7 +16,6 @@ import urllib.request
 from typing import Mapping
 
 from .locations import primary_storage_volume_name, primary_storage_volume_root
-from .placement import VOLUME_NAME, VOLUME_ROOT
 
 API_PATH = "/api/2.1/unity-catalog"
 
@@ -44,7 +43,7 @@ class ContainersVolume:
         """Return ``{full_name, volume_id, volume_type, storage_location}`` for the one volume, validated.
 
         Raises UnityError when Unity is unreachable, the volume is missing, or its name, type (must be EXTERNAL)
-        or location differs from ``placement.VOLUME_NAME`` / ``VOLUME_ROOT``. Read-only; one GET.
+        or location differs from the configured volume. Read-only; one GET.
         """
         volume_name = primary_storage_volume_name()
         volume_root = primary_storage_volume_root()

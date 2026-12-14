@@ -80,8 +80,9 @@ class StoreCredentials:
 
 
 def primary_storage_scheme() -> str:
-    """Configured locator scheme for the primary object store (defaults to 'b2')."""
-    return (os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
+    from propria_containerkit.locations import primary_storage_scheme as configured_scheme
+
+    return configured_scheme()
 
 
 def _load_credentials(path: str, scheme: str | None = None):
@@ -100,28 +101,28 @@ def _load_credentials(path: str, scheme: str | None = None):
     return StoreCredentials.from_document(document)
 
 
-def configured_credentials(scheme: str | None = None):
-    """Resolve credentials for one locator scheme, Probata's convention first."""
-    if scheme is None:
-        scheme = primary_storage_scheme()
-    direct = os.getenv("INTAKE_OBJECT_STORE_CREDENTIALS", "").strip()
-    if direct:
-        return _load_credentials(direct, scheme)
-    raw = os.getenv("OBJECT_STORES_JSON", "").strip()
-    if not raw:
-        raise ObjectStoreError(
-            "No object store configured; set OBJECT_STORES_JSON or INTAKE_OBJECT_STORE_CREDENTIALS"
-        )
+def credential_path(scheme: str) -> str:
+    """Resolve an explicit provider only from the shared registry."""
     try:
-        stores = json.loads(raw)
-    except ValueError as exc:
-        raise ObjectStoreError("OBJECT_STORES_JSON is not valid JSON") from exc
+        stores = json.loads(os.environ["OBJECT_STORES_JSON"])
+    except (KeyError, ValueError) as exc:
+        raise ObjectStoreError("OBJECT_STORES_JSON must be configured as JSON") from exc
     if not isinstance(stores, dict) or scheme in _UNSIGNED_SCHEMES:
         raise ObjectStoreError("OBJECT_STORES_JSON must map a non-reserved scheme to a path")
     path = stores.get(scheme)
     if not isinstance(path, str) or not path.startswith("/"):
         raise ObjectStoreError(f"OBJECT_STORES_JSON has no absolute path for scheme {scheme!r}")
-    return _load_credentials(path, scheme)
+    return path
+
+
+def configured_credentials(scheme: str | None = None):
+    """Resolve the selected store without allowing a global credential to override a pin."""
+    if scheme is None and not os.getenv("OBJECT_STORES_JSON"):
+        direct = os.getenv("INTAKE_OBJECT_STORE_CREDENTIALS", "").strip()
+        if direct:
+            return _load_credentials(direct)
+    selected = scheme if scheme is not None else primary_storage_scheme()
+    return _load_credentials(credential_path(selected), selected)
 
 
 def open_object_store(

@@ -91,7 +91,7 @@ def _package_views(ws, head: dict) -> tuple[dict, dict]:
 
 
 def _read_cell(ws, head: dict) -> dict:
-    from propria_containerkit.documents import HOME_BUCKET
+    from propria_containerkit.locations import primary_storage_bucket
 
     packages, members = _package_views(ws, head)
     items = []
@@ -99,7 +99,7 @@ def _read_cell(ws, head: dict) -> dict:
         row = ws.get_package(pid) or {}
         items.append({"package_id": pid, "name": package["definition"]["group_key"],
                       "description": row.get("description"), "members": [m["occurrence_id"] for m in members[pid]]})
-    return _created(ws, head) | {"vault": HOME_BUCKET, "index_revision": str(head["membership_revision"]), "packages": items}
+    return _created(ws, head) | {"vault": primary_storage_bucket(), "index_revision": str(head["membership_revision"]), "packages": items}
 
 
 def _patch_description(ws, kind: str, row: dict, description: str | None, actor: str) -> None:

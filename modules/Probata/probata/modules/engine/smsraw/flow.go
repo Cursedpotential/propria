@@ -81,16 +81,15 @@ type ProcessRequest struct {
 	ReadKey     string       `json:"read_key,omitempty"`
 }
 
-// Activities use the source store recorded by Studio. Requests already in history
-// without a source store use the worker's primary source service.
+// Activities use the source store recorded by Studio.
 type Activities struct {
-	Svc          *Service
 	ResolveStore func(SourceStore) (*Service, error)
 }
 
 func (a Activities) service(source *SourceStore) (*Service, error) {
-	if source == nil {
-		return a.Svc, nil
+	if source == nil || source.Scheme == "" || source.Bucket == "" {
+		return nil, temporal.NewNonRetryableApplicationError(
+			"SMS source store is missing from the source pin", "SMSSourceStoreMissing", nil)
 	}
 	if a.ResolveStore == nil {
 		return nil, errors.New("SMS source store is unavailable")

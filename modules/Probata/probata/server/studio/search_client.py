@@ -10,13 +10,12 @@ functions (``app.service.search_copies``), never over HTTP. Search capabilities 
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from anyio import from_thread
 
 from propria_containerkit.catalog import QUALITY_BATCH, WorkbenchSearchClient
-from propria_containerkit.locations import DEFAULT_BUCKET
+from propria_containerkit.locations import primary_storage_bucket
 from propria_containerkit.quality import QUALITY_FIELDS
 
 
@@ -51,7 +50,7 @@ class InProcessSearchClient(WorkbenchSearchClient):
 
     def quality(self, keys: list[str], bucket: str | None = None) -> dict[str, dict]:
         """Copy quality of these B2 keys, keyed by key (absent: not in Unity's index). Raises RuntimeError."""
-        bucket = bucket or os.environ.get("CS_SOURCE_BUCKET") or DEFAULT_BUCKET
+        bucket = bucket or primary_storage_bucket()
         keys = sorted(set(keys))
         out: dict[str, dict] = {}
         _copies, quality = self._search_module()

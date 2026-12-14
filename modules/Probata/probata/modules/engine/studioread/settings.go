@@ -119,10 +119,14 @@ func NewListingFromEnvironment() (*Listing, error) {
 	default:
 		return invalid("CS_DB_AUTH_LEVEL must be database, namespace or root")
 	}
+	_, bucket, err := objectstores.RequirePrimary()
+	if err != nil {
+		return invalid(err.Error())
+	}
 	return &Listing{
 		endpoint: target.String(), namespace: namespace, database: database, auth: auth,
-		bucket:   strings.TrimSpace(firstSetting(os.Getenv("PROPRIA_PRIMARY_STORAGE_BUCKET"), os.Getenv("CS_SOURCE_BUCKET"), objectstores.DefaultPrimaryBucket)),
-		homeRoot: strings.Trim(strings.TrimSpace(firstSetting(os.Getenv("PROPRIA_PRIMARY_STORAGE_HOME_PREFIX"), objectstores.DefaultPrimaryHomePrefix)), "/"),
+		bucket:   bucket,
+		homeRoot: strings.Trim(objectstores.PrimaryHomePrefix(), "/"),
 	}, nil
 }
 

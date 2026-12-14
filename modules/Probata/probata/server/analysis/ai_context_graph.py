@@ -458,7 +458,7 @@ def main() -> None:
         # docker exec starts a new process; worker CMD's exported secret-derived
         # URL is not inherited. Reuse that same existing mounted credential.
         if not os.environ.get("PLATFORM_DB_URL"):
-            url = Path("/run/secrets/platform-database-url").read_text().strip()
+            url = Path(os.environ["PLATFORM_DATABASE_URL_FILE"]).read_text().strip()
             for scheme in ("postgresql://", "postgres://"):
                 if url.startswith(scheme):
                     url = "postgresql+psycopg://" + url[len(scheme) :]

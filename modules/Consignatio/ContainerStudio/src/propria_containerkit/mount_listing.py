@@ -36,7 +36,7 @@ from .inventory import inventory_from_records
 from .quality import QUALITY_FIELDS, copy_quality_policy, exclusion_summary
 from .models import InventoryRow
 
-from .locations import DEFAULT_BUCKET as BUCKET, primary_storage_scheme  # the one bucket declaration (TASK-263)
+from .locations import primary_storage_bucket, primary_storage_scheme  # the one bucket declaration (TASK-263)
 SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit <= 100)
 
 # Names Matt's SMS Backup & Restore flow produces: the backups (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) and the
@@ -78,12 +78,12 @@ class VaultListing:
     written. Pick it over a catalog reader for every detector input: it is the directory scan Matt described.
     """
 
-    def __init__(self, folder: Path, *, key_prefix: str, bucket: str = BUCKET,
+    def __init__(self, folder: Path, *, key_prefix: str, bucket: str | None = None,
                  search: WorkbenchSearchClient | None = None, quality=None):
         if not key_prefix.endswith("/"):
             raise ValueError("key_prefix must end with /")
         self.folder = Path(folder)
-        self.key_prefix, self.bucket = key_prefix, bucket
+        self.key_prefix, self.bucket = key_prefix, bucket or primary_storage_bucket()
         self._search = search
         # The host's copy-quality lookup (keys -> rows; the API passes its memoized one, 2026-11-25); None: the search
         # client's ``quality``.

@@ -89,7 +89,7 @@ class StudioMount:
             # propria_containerkit.api builds a module-level app from the environment on import.
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         try:
-            from propria_containerkit.locations import DEFAULT_BUCKET
+            from propria_containerkit.locations import primary_storage_bucket
             from propria_containerkit.unity import volume_from_environment
             from server.studio.home import home_writer
 
@@ -113,7 +113,7 @@ class StudioMount:
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
                              home_writer=home_writer(), volumes=volume_from_environment(env),
                              package_decoder=decode_conversation, source_resolver=selected_source_resolver(env),
-                             placed_preview_reader=placed_preview_reader(workspace, env.get("CS_SOURCE_BUCKET") or DEFAULT_BUCKET),
+                             placed_preview_reader=placed_preview_reader(workspace, primary_storage_bucket(env)),
                              format_registry=env.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
             from server.studio.placement import register_placement
 

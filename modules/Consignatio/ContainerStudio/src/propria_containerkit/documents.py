@@ -28,7 +28,6 @@ import re
 from typing import Any
 
 from .locations import (
-    DEFAULT_BUCKET as HOME_BUCKET,  # the one bucket declaration (TASK-263); HOME_ROOT as listing
     primary_storage_bucket,
     primary_storage_home_root,
     primary_storage_volume_name,

@@ -19,7 +19,7 @@ from typing import Any, Iterable, Iterator, Mapping, Protocol
 
 from .inventory import inventory_from_records
 from .models import InventoryRow
-from .locations import DEFAULT_BUCKET  # the one bucket declaration (TASK-263)
+from .locations import primary_storage_bucket  # the one bucket declaration (TASK-263)
 
 
 PLATFORM_API_ENV = "PLATFORM_API_URL"
@@ -129,7 +129,7 @@ class WorkbenchSearchClient:
         with httpx.Client(timeout=self.timeout) as client:
             for start in range(0, len(keys), QUALITY_BATCH):
                 resp = client.post(f"{self.base_url}/v1/search/quality",
-                                   json={"bucket": bucket or DEFAULT_BUCKET, "keys": keys[start:start + QUALITY_BATCH]})
+                                   json={"bucket": bucket or primary_storage_bucket(), "keys": keys[start:start + QUALITY_BATCH]})
                 resp.raise_for_status()
                 for row in resp.json().get("items") or []:
                     out[row["key"]] = {k: row.get(k) for k in ("copy_quality", "quality_basis", "good_copy_sha1")}

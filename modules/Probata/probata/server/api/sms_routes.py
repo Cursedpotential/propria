@@ -321,8 +321,7 @@ def _s3_source(scheme: str) -> Any:
 def _source_store() -> tuple[str, str]:
     from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
 
-    scheme = primary_storage_scheme()
-    return scheme, _setting("SOURCE_BUCKET") if scheme == "b2" else primary_storage_bucket()
+    return primary_storage_scheme(), primary_storage_bucket()
 
 
 def _source_address(key: str, scheme: str, bucket: str) -> str:

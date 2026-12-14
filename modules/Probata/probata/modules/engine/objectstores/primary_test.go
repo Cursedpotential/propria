@@ -2,7 +2,7 @@ package objectstores
 
 import "testing"
 
-func TestPrimaryStorageDefaultsAndOverrides(t *testing.T) {
+func TestPrimaryStorageConfiguration(t *testing.T) {
 	for _, key := range []string{
 		"PROPRIA_PRIMARY_STORAGE_SCHEME",
 		"PROPRIA_PRIMARY_STORAGE_BUCKET",
@@ -13,20 +13,23 @@ func TestPrimaryStorageDefaultsAndOverrides(t *testing.T) {
 		t.Setenv(key, "")
 	}
 
-	if got := PrimaryScheme(); got != "b2" {
-		t.Fatalf("PrimaryScheme() = %q, want b2", got)
+	if got := PrimaryScheme(); got != "" {
+		t.Fatalf("PrimaryScheme() = %q, want empty", got)
 	}
-	if got := PrimaryBucket(); got != "salem-data" {
-		t.Fatalf("PrimaryBucket() = %q, want salem-data", got)
+	if got := PrimaryBucket(); got != "" {
+		t.Fatalf("PrimaryBucket() = %q, want empty", got)
+	}
+	if _, _, err := RequirePrimary(); err == nil {
+		t.Fatal("RequirePrimary() accepted missing configuration")
 	}
 	if got := PrimaryHomePrefix(); got != "vault/propria-containers/" {
 		t.Fatalf("PrimaryHomePrefix() = %q, want vault/propria-containers/", got)
 	}
-	if got := UploadScheme(); got != "b2" {
-		t.Fatalf("UploadScheme() = %q, want b2", got)
+	if got := UploadScheme(); got != "" {
+		t.Fatalf("UploadScheme() = %q, want empty", got)
 	}
-	if got := UploadBucket(); got != "salem-data" {
-		t.Fatalf("UploadBucket() = %q, want salem-data", got)
+	if got := UploadBucket(); got != "" {
+		t.Fatalf("UploadBucket() = %q, want empty", got)
 	}
 
 	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", " Linode ")
