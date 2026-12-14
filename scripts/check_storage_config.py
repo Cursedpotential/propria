@@ -124,17 +124,21 @@ def tracked_lines():
                     yield path, line_number, line
 
 
-def python_files(revision: str | None):
+FUNCTION_SUFFIXES = (".py", ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+FUNCTION_PATHS = tuple("*" + suffix for suffix in FUNCTION_SUFFIXES)
+
+
+def function_files(revision: str | None):
     """Read path-to-blob mappings from the index or the requested tree."""
     if revision is None:
-        records = git("ls-files", "--stage", "-z", "--", "*.py")
+        records = git("ls-files", "--stage", "-z", "--", *FUNCTION_PATHS)
     else:
         records = git("ls-tree", "-r", "-z", revision)
     for record in records.split("\0"):
         if not record:
             continue
         metadata, path = record.split("\t", 1)
-        if not path.endswith(".py") or not runtime_source(path):
+        if not path.endswith(FUNCTION_SUFFIXES) or not runtime_source(path):
             continue
         mode, kind_or_oid, oid_or_stage = metadata.split()
         if mode not in {"100644", "100755"}:
@@ -145,7 +149,7 @@ def python_files(revision: str | None):
             yield path, kind_or_oid
 
 
-def python_blobs(files: dict[str, str]):
+def function_blobs(files: dict[str, str]):
     """Read bounded batches without launching Git separately for every file."""
     entries = list(files.items())
     for offset in range(0, len(entries), 128):
@@ -161,7 +165,7 @@ def python_blobs(files: dict[str, str]):
             for path, oid in batch:
                 header = stream.readline().split()
                 if len(header) != 3 or header[:2] != [oid.encode("ascii"), b"blob"]:
-                    raise RuntimeError(f"Cannot read Python blob for {path}")
+                    raise RuntimeError(f"Cannot read Git blob for {path}")
                 yield path, stream.read(int(header[2]))
                 stream.read(1)
 
@@ -202,12 +206,49 @@ def python_implementations(source: bytes, path: str, identifiers=None):
         yield fingerprint, node.name, node.lineno
 
 
+# Only complete, top-level block functions. Keep the entire signature and
+# exact body so different receiver types, string literals and types stay distinct.
+_DECLARATION = re.compile(
+    rb"^(?:func (?:\([^()\n]*\) )?|(?:export )?(?:default )?(?:async )?function |"
+    rb"(?:export )?const )(?P<name>[A-Za-z_$][\w$]*)(?P<rest>[^\n]*\{)[ \t]*$",
+    re.MULTILINE,
+)
+_END_BLOCK = re.compile(rb"^};?[ \t]*$", re.MULTILINE)
+
+
+def language(path):
+    return b"py" if path.endswith(".py") else b"go" if path.endswith(".go") else b"js"
+
+
+def function_bodies(source: bytes, path: str, identifiers=None):
+    if path.endswith(".py"):
+        yield from python_implementations(source, path, identifiers)
+        return
+    source = source.replace(b"\r\n", b"\n")
+    family = language(path)
+    for start in _DECLARATION.finditer(source):
+        if b"const " in start[0] and b"=>" not in start["rest"]:
+            continue
+        end = _END_BLOCK.search(source, start.end())
+        if end is None:
+            continue
+        body = source[start.end():end.start()]
+        lines = [line for line in body.splitlines() if line.strip() and not line.lstrip().startswith(b"//")]
+        if len(lines) < 5 or not all(line.startswith((b" ", b"\t")) for line in lines):
+            continue
+        signature = source[start.start():start.start("name")] + start["rest"]
+        fingerprint = hashlib.sha256(family + signature + body).digest()
+        if identifiers is not None:
+            identifiers[fingerprint] = [max(lines, key=len)]
+        yield fingerprint, start["name"].decode("ascii"), 1 + source.count(b"\n", 0, start.start())
+
+
 def duplicate_functions(comparison: str, audit: bool):
     occurrences = defaultdict(list)
     candidates = defaultdict(list)
     identifiers = {}
     if audit:
-        files = dict(python_files(None))
+        files = dict(function_files(None))
         sources = (
             (path, (ROOT / path).read_bytes())
             for path in files
@@ -216,7 +257,7 @@ def duplicate_functions(comparison: str, audit: bool):
     else:
         statuses = iter(git(
             "diff", "--name-status", "-z", "--find-renames", "--diff-filter=AMR",
-            comparison, "--", "*.py",
+            comparison, "--", *FUNCTION_PATHS,
         ).rstrip("\0").split("\0"))
         original_paths = {}
         for status in statuses:
@@ -236,16 +277,17 @@ def duplicate_functions(comparison: str, audit: bool):
             base = base or "HEAD"
             if dots == "...":
                 base = git("merge-base", base, target).strip()
-        files = dict(python_files(target))
+        families = {language(path) for path in original_paths}
+        files = {path: oid for path, oid in function_files(target) if language(path) in families}
         originals = set(original_paths.values())
-        previous_files = {path: oid for path, oid in python_files(base) if path in originals}
+        previous_files = {path: oid for path, oid in function_files(base) if path in originals}
         previous = {
-            path: Counter((fingerprint, name) for fingerprint, name, _ in python_implementations(source, path))
-            for path, source in python_blobs(previous_files)
+            path: Counter((fingerprint, name) for fingerprint, name, _ in function_bodies(source, path))
+            for path, source in function_blobs(previous_files)
         }
         changed_files = {path: oid for path, oid in files.items() if path in original_paths}
-        for path, source in python_blobs(changed_files):
-            implementations = list(python_implementations(source, path, identifiers))
+        for path, source in function_blobs(changed_files):
+            implementations = list(function_bodies(source, path, identifiers))
             prior_names = previous.get(original_paths[path], Counter())
             prior_counts = Counter()
             for (fingerprint, _), count in prior_names.items():
@@ -260,14 +302,14 @@ def duplicate_functions(comparison: str, audit: bool):
                     candidates[fingerprint].append(location)
         if not candidates:
             return
-        sources = python_blobs({path: oid for path, oid in files.items() if path not in changed_files})
+        sources = function_blobs({path: oid for path, oid in files.items() if path not in changed_files})
 
     for path, source in sources:
-        if not audit and source.isascii() and not any(
+        if not audit and (not path.endswith(".py") or source.isascii()) and not any(
             all(name in source for name in identifiers[key]) for key in candidates
         ):
             continue
-        for fingerprint, name, definition in python_implementations(source, path):
+        for fingerprint, name, definition in function_bodies(source, path):
             location = (path, definition, name)
             if audit or fingerprint in candidates:
                 occurrences[fingerprint].append(location)
@@ -283,7 +325,7 @@ def duplicate_functions(comparison: str, audit: bool):
                 match for match in matches if match != (path, line, name)
             )
             yield path, line, (
-                f"Python function {name} duplicates {sibling_name} at "
+                f"Function {name} duplicates {sibling_name} at "
                 f"{sibling_path}:{sibling_line}; reuse one implementation"
             )
 

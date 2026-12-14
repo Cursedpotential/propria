@@ -68,7 +68,7 @@ class ChatReads:
     async def manifest(
         self, client: httpx.AsyncClient, package_id: str,
     ) -> tuple[ChatSource, CellBucket, PurePosixPath, list[dict]]:
-        from propria_containerkit.listing import HOME_ROOT
+        from propria_containerkit.locations import primary_storage_home_prefix
 
         placement = await self.placements.read(package_id)
         members = placement["members"]
@@ -81,7 +81,7 @@ class ChatReads:
             raise HTTPException(404, "This Package has no split chat export")
         cell_id = placement["container_id"]
         try:
-            bucket, folder = chat_export_folder(cell_id, f"{HOME_ROOT}/{placement['home_folder']}", key)
+            bucket, folder = chat_export_folder(cell_id, f"{primary_storage_home_prefix()}{placement['home_folder']}", key)
             response = await client.get(_bucket_url(bucket, folder / ".PACK" / "conversations.json"))
             if response.status_code == 404:
                 raise HTTPException(404, "This Package has no conversation manifest")

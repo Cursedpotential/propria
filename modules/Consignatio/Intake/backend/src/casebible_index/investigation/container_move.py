@@ -23,14 +23,9 @@ from xml.etree import ElementTree
 
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
-from propria_containerkit.locations import (
-    primary_storage_home_prefix,
-)
-
 if TYPE_CHECKING:
     from ..gdrive_store import GoogleDriveStore
 
-HOME_PREFIX = primary_storage_home_prefix()
 SINGLE_COPY_LIMIT = 5_000_000_000  # B2's largest CopyObject
 PART = 128 * 1024 * 1024
 MAX_PARTS = 10_000

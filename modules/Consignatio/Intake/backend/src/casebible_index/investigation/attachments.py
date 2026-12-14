@@ -195,8 +195,7 @@ async def verify_chunks(fs, directory: str, expected: Complete) -> list[dict]:
 
 SURREALFS_STORAGE_CLASS = "surrealfs_chunked"
 BESIDE_SOURCE_STORAGE_CLASS = "b2_beside_source"  # Go: adapters/sbv/beside_source_sink.go BesideSourceStorageClass
-from propria_containerkit.locations import primary_storage_bucket  # the one bucket declaration (TASK-263)
-CONTAINER_HOME_PREFIX = "vault/propria-containers/"  # Go: sbv.ContainerHomePrefix
+from propria_containerkit.locations import primary_storage_bucket, primary_storage_home_prefix
 READ_CHUNK_BYTES = 1024 * 1024
 
 
@@ -261,10 +260,11 @@ def beside_source_parts(uri: str) -> tuple[str, str, str]:
     bucket, _, key = uri[len("b2://"):].partition("/")
     if bucket != primary_storage_bucket():
         raise HTTPException(409, f"Beside-source attachment must be in bucket {primary_storage_bucket()}")
-    if not key.startswith(CONTAINER_HOME_PREFIX):
-        raise HTTPException(409, f"Refused: beside-source attachments live only under {CONTAINER_HOME_PREFIX}<ctr_id>/ (archive and every other prefix are refused)")
+    home_prefix = primary_storage_home_prefix()
+    if not key.startswith(home_prefix):
+        raise HTTPException(409, f"Refused: beside-source attachments live only under {home_prefix}<ctr_id>/ (archive and every other prefix are refused)")
     pieces = key.split("/")
-    if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in pieces) or len(pieces) < 5:
+    if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in pieces) or len(pieces) < home_prefix.count("/") + 3:
         raise HTTPException(409, "Beside-source attachment key is malformed")
     if pieces[-2] != "attachments":
         raise HTTPException(409, "Beside-source attachment is not under <package folder>/attachments/<part>")

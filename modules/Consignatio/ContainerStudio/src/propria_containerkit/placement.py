@@ -33,9 +33,6 @@ from .locations import (
 )
 
 CONTRACT = "container-studio.placement/v1"
-HOME_PREFIX = primary_storage_home_prefix()
-# Recorded refs keep their old consignatio/ key and version id, so readers accept configured prefixes; new writes use configured primary.
-SOURCE_PREFIXES = primary_storage_source_prefixes()
 
 
 def placement_storage(sources, env=None) -> dict | None:

@@ -93,7 +93,7 @@ def register_cell_home(app: FastAPI) -> None:
         from casebible_index.investigation.container_move import MoveFailed
         from casebible_index.object_store import ObjectStoreError
         from propria_containerkit.home import write_home
-        from propria_containerkit.listing import HOME_ROOT
+        from propria_containerkit.locations import primary_storage_home_prefix
         from propria_containerkit.membership import MembershipError, MembershipStore
         from propria_containerkit.metadata_paths import CELL_METADATA, LEGACY_METADATA
         from propria_containerkit.naming import home_folder_name
@@ -114,7 +114,7 @@ def register_cell_home(app: FastAPI) -> None:
         stored = payload.get("home_folder")
         if stored and stored != folder:
             raise HTTPException(409, f"The Cell already has the home folder {stored}")
-        old_prefix, new_prefix = f"{HOME_ROOT}/{cell_id}/", f"{HOME_ROOT}/{folder}/"
+        old_prefix, new_prefix = f"{primary_storage_home_prefix()}{cell_id}/", f"{primary_storage_home_prefix()}{folder}/"
         try:
             writer = B2HomeWriter()
             listed = await asyncio.to_thread(writer.list, writer.bucket, old_prefix)

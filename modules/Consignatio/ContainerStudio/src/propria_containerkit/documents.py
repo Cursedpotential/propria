@@ -32,8 +32,6 @@ from .locations import (
     primary_storage_home_root,
     primary_storage_volume_name,
 )
-HOME_ROOT = primary_storage_home_root()
-CONTAINERS_VOLUME = primary_storage_volume_name()
 
 # The only stage these tables hold (owner, 2026-11-11 22:52-22:55): there is no candidate stage in them.
 CREATED_STAGE = "created"

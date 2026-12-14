@@ -401,10 +401,10 @@ def _source_key(source_id: str) -> str:
 
 async def _placed_source(placement: Any, key: str) -> tuple[str, str, dict[str, Any]]:
     """Resolve the exact key through the current committed Studio placement."""
-    from propria_containerkit.listing import HOME_ROOT
+    from propria_containerkit.locations import primary_storage_home_prefix
 
     placement.store()
-    base = f"{HOME_ROOT}/"
+    base = primary_storage_home_prefix()
     if not key.startswith(base):
         raise HTTPException(409, "The SMS source has no Cell placement")
     home, _, relative = key.removeprefix(base).partition("/")

@@ -20,11 +20,9 @@ import (
 	"sync"
 
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
-
-// ContainerHomePrefix is the B2 prefix of every container's home (docs/OWNER-RULES.md: vault/propria-containers/<ctr_id>/).
-const ContainerHomePrefix = "vault/propria-containers/"
 
 // BesideSourceStorageClass names locators this sink returns.
 const BesideSourceStorageClass = "b2_beside_source"
@@ -130,10 +128,11 @@ func NewBesideSourceSink(sourceRef, scratchRoot string, store CreateOnlyStore, r
 		return nil, errors.New("beside-source sink needs the source's object URI")
 	}
 	key := strings.TrimPrefix(uri.Path, "/")
-	rest := strings.TrimPrefix(key, ContainerHomePrefix)
+	homePrefix := objectstores.PrimaryHomePrefix()
+	rest := strings.TrimPrefix(key, homePrefix)
 	parts := strings.Split(rest, "/")
-	if !strings.HasPrefix(key, ContainerHomePrefix) || len(parts) < 2 || parts[0] == "" || parts[len(parts)-1] == "" {
-		return nil, fmt.Errorf("source %s is not in a container home (%s<ctr_id>/): MMS parts are written only beside a package that has moved into its container", sourceRef, ContainerHomePrefix)
+	if homePrefix == "" || !strings.HasPrefix(key, homePrefix) || len(parts) < 2 || parts[0] == "" || parts[len(parts)-1] == "" {
+		return nil, fmt.Errorf("source %s is not in a container home (%s<ctr_id>/): MMS parts are written only beside a package that has moved into its container", sourceRef, homePrefix)
 	}
 	info, err := os.Stat(scratchRoot)
 	if err != nil || !info.IsDir() {

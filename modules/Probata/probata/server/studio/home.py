@@ -15,15 +15,9 @@ import asyncio
 
 import httpx
 
-try:
-    from propria_containerkit.locations import primary_storage_home_prefix
-    HOME_PREFIX = primary_storage_home_prefix()
-except ImportError:
-    HOME_PREFIX = "vault/propria-containers/"
-
 
 class B2HomeWriter:
-    """Put/delete objects under ``vault/propria-containers/`` in ``salem-data`` and confirm each put."""
+    """Write and verify metadata under the configured home prefix."""
 
     def __init__(self) -> None:
         from casebible_index.object_store import configured_credentials

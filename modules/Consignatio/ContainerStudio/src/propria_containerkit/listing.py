@@ -19,7 +19,6 @@ from .workspace import digest_id
 
 CONTRACT = "container-studio.listing/v1"
 from .locations import accepted_storage_schemes, primary_storage_bucket, primary_storage_home_root
-HOME_ROOT = primary_storage_home_root()
 SUMMARY_KIND = "listing_summary/v2"  # v2 (2026-11-23): each package carries its ``folder``
 
 
