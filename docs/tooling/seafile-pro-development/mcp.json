@@ -5,8 +5,10 @@
       "type": "streamable-http",
       "url": "https://mcp.mitechconsult.com/servers/01b4805f34054426b9fd88fb76255257/mcp",
       "auth": {
-        "type": "api_key",
-        "headerScheme": "bearer"
+        "type": "oauth",
+        "client": {"mode": "dcr"},
+        "baseScopes": ["openid", "profile", "email", "offline_access", "mcp:access"],
+        "oidcEnabled": true
       }
     }
   }
