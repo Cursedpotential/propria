@@ -101,8 +101,10 @@ const fieldNames: Record<MetadataField, string> = {
  * Input: wire name. Output: readable name; effects: none. Pick for proposal/readback rows.
  */
 /** Where a proposed value came from, in plain words; internal step names stay in the tooltip (Matt 2026-11-23 16:17: "its comfusing"). */
-function sourceNote(source: string): string {
-  if (/^not proposed yet/i.test(source)) return "Not filled in yet. Set it here if you know it.";
+function sourceNote(source: string, editable: boolean): string {
+  if (/^not proposed yet/i.test(source)) {
+    return editable ? "Not filled in yet. Set it here if you know it." : "No value proposed. This field stays blank when you continue.";
+  }
   if (/last-modified/i.test(source)) return "From when the file was saved in storage.";
   if (/file creation date/i.test(source)) return "Taken from when the file was created.";
   if (/format registry/i.test(source)) return "From the file's format.";
@@ -1096,7 +1098,7 @@ export function MetadataDecision({
                                         ? "Discovery date not established."
                                         : displayMetadataValue(field.value)}
                                     </p>
-                                    <p className="text-pw-text-muted">{sourceNote(field.source)}</p>
+                                    <p className="text-pw-text-muted">{sourceNote(field.source, !internalCheck && supported)}</p>
                                     {!internalCheck && canApprove(field) && (
                                       <ReviewSelection
                                         label={`Keep ${fieldLabel(name)}`}
