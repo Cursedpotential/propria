@@ -215,29 +215,6 @@ func applyGDriveClientDoc(cfg *GDriveConfig, doc gdriveCredentialDocument) {
 	}
 }
 
-func applyGDriveEnvOverrides(cfg *GDriveConfig) {
-	if strings.TrimSpace(cfg.RootFolderID) == "" {
-		if v := strings.TrimSpace(os.Getenv("GDRIVE_ROOT_FOLDER_ID")); v != "" {
-			cfg.RootFolderID = v
-		}
-	}
-	if strings.TrimSpace(cfg.APIBase) == "" {
-		if v := strings.TrimSpace(os.Getenv("GDRIVE_API_BASE")); v != "" {
-			cfg.APIBase = v
-		}
-	}
-	if strings.TrimSpace(cfg.TokenURL) == "" {
-		if v := strings.TrimSpace(os.Getenv("GDRIVE_OAUTH_TOKEN_URL")); v != "" {
-			cfg.TokenURL = v
-		}
-	}
-}
-
-func hasGDriveEnvConfig() bool {
-	return strings.TrimSpace(os.Getenv("GDRIVE_OAUTH_CLIENT_FILE")) != "" &&
-		strings.TrimSpace(os.Getenv("GDRIVE_OAUTH_TOKEN_FILE")) != ""
-}
-
 // LoadGDriveConfigFile reads a single JSON credential file (flat, nested
 // installed/web, or referencing separate client/token files) into GDriveConfig.
 // Errors never quote file contents.
@@ -284,35 +261,11 @@ func LoadGDriveConfigFile(path string) (GDriveConfig, error) {
 		}
 	}
 
-	applyGDriveEnvOverrides(&cfg)
 	cfg = cfg.withDefaults()
 	if err := cfg.validate(); err != nil {
 		return GDriveConfig{}, err
 	}
 	return cfg, nil
-}
-
-// LoadGDriveConfigFromFiles reads separate OAuth client JSON and token JSON files.
-func LoadGDriveConfigFromFiles(clientFile, tokenFile string) (GDriveConfig, error) {
-	var cfg GDriveConfig
-	if err := loadGDriveClientInto(&cfg, clientFile); err != nil {
-		return GDriveConfig{}, err
-	}
-	if err := loadGDriveTokenInto(&cfg, tokenFile); err != nil {
-		return GDriveConfig{}, err
-	}
-	applyGDriveEnvOverrides(&cfg)
-	cfg = cfg.withDefaults()
-	if err := cfg.validate(); err != nil {
-		return GDriveConfig{}, err
-	}
-	return cfg, nil
-}
-
-// LoadGDriveConfigFromEnv loads Drive OAuth credentials from
-// GDRIVE_OAUTH_CLIENT_FILE and GDRIVE_OAUTH_TOKEN_FILE.
-func LoadGDriveConfigFromEnv() (GDriveConfig, error) {
-	return LoadGDriveConfigFromFiles(os.Getenv("GDRIVE_OAUTH_CLIENT_FILE"), os.Getenv("GDRIVE_OAUTH_TOKEN_FILE"))
 }
 
 func loadGDriveClientInto(cfg *GDriveConfig, path string) error {
@@ -509,21 +462,11 @@ func newLazyGDriveAcquisitionResolver(root, scheme, credPath string) (platformpo
 		if client != nil {
 			return client, nil
 		}
-		var (
-			cfg GDriveConfig
-			err error
-		)
-		if strings.TrimSpace(credPath) != "" {
-			cfg, err = LoadGDriveConfigFile(credPath)
-			if err != nil {
-				return nil, fmt.Errorf("object store %q: fix the credential file %s: %w", scheme, credPath, err)
-			}
-		} else {
-			cfg, err = LoadGDriveConfigFromEnv()
-			if err != nil {
-				return nil, fmt.Errorf("object store %q: fix GDRIVE_OAUTH_CLIENT_FILE/GDRIVE_OAUTH_TOKEN_FILE: %w", scheme, err)
-			}
+		cfg, err := LoadGDriveConfigFile(credPath)
+		if err != nil {
+			return nil, fmt.Errorf("object store %q: fix the credential file %s: %w", scheme, credPath, err)
 		}
+
 		c, err := NewGDriveClient(cfg)
 		if err != nil {
 			return nil, fmt.Errorf("object store %q: invalid gdrive config: %w", scheme, err)

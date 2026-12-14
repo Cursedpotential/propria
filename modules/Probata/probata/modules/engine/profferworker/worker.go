@@ -769,16 +769,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	// (acquisition/seal.go returns file:// URIs); it is not reachable from the
 	// HTTP boundary.
 	//
-	// ~~r2:// is deliberately NOT registered yet: the Go worker has no R2
-	// credential plumbing~~ CORRECTED 2026-09-05 (live rehearsal
-	// req-rehearsal-20260905-r2-1788608263 died in retain_original_activity with
-	// `no acquisition resolver registered for scheme "r2"`): the worker compose
-	// has mounted /run/secrets/casebible-r2.json and set CASEBIBLE_R2_CONFIG_PATH
-	// since 2026-08-29, and the API boundary admits r2:// refs, so r2:// is now
-	// registered exactly as the tool gateway does it (toolgateway/sources.FromEnv,
-	// formerly cmd/tool-gateway buildResolver), sealing into the same SOURCE_OBJECT_DIR. Cross-host source
-	// bytes travel via object storage (D-132). Absent the config path, r2://
-	// stays unregistered and fails closed as before.
+
 	filesystemResolver, err := runtimeapi.NewFilesystemImmutableAcquisitionResolver(cfg.SourceObjectDir)
 	if err != nil {
 		return Registrations{}, err
@@ -793,7 +784,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	// Object stores are configuration (OBJECT_STORES_JSON), not code: every
 	// S3-compatible store is registered under the scheme it is configured with.
-	// CASEBIBLE_R2_CONFIG_PATH is honoured only while OBJECT_STORES_JSON is unset.
 	stores, err := objectstores.StoresFromEnv()
 	if err != nil {
 		return Registrations{}, err
@@ -807,10 +797,8 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		skipLane("raw source preview (SOURCE_PREVIEW_CALLBACK_URL)", err)
 		sourcePreview = nil
 	}
-	storeResolvers, err := acquisition.ObjectStoreResolvers(cfg.SourceObjectDir, stores, map[string]string{
-		"r2": os.Getenv("CASEBIBLE_R2_CONFIG_PATH"),
-		"b2": os.Getenv("B2_CONFIG_PATH"),
-	})
+	storeResolvers, err := acquisition.ObjectStoreResolvers(cfg.SourceObjectDir, stores)
+
 	if err != nil {
 		return Registrations{}, fmt.Errorf("object store acquisition config: %w", err)
 	}

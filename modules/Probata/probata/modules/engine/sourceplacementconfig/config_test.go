@@ -52,9 +52,10 @@ func TestLoadObjectStoresFromJSONValidatesGDriveAndLinodeS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stores, err := loadObjectStoresFromJSON(string(raw))
+	t.Setenv("OBJECT_STORES_JSON", string(raw))
+	stores, err := loadObjectStores()
 	if err != nil {
-		t.Fatalf("loadObjectStoresFromJSON(gdrive+linode) failed: %v", err)
+		t.Fatalf("loadObjectStores(gdrive+linode) failed: %v", err)
 	}
 	if stores["linode"] == nil {
 		t.Fatal("expected linode S3 client in stores map")
@@ -71,7 +72,8 @@ func TestLoadObjectStoresFromJSONValidatesGDriveAndLinodeS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadObjectStoresFromJSON(string(badRaw)); err == nil {
+	t.Setenv("OBJECT_STORES_JSON", string(badRaw))
+	if _, err := loadObjectStores(); err == nil {
 		t.Fatal("expected malformed gdrive credential file to fail validation")
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/placementio"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
@@ -79,7 +79,7 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 		closePool()
 		return fail("SOURCE_PLACEMENT_MAX_BYTES must be an integer from 1 to 5000000000")
 	}
-	stores, err := loadObjectStoresFromJSON(os.Getenv("OBJECT_STORES_JSON"))
+	stores, err := loadObjectStores()
 	if err != nil {
 		closePool()
 		return fail(err.Error())
@@ -107,16 +107,13 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 	return service, closePool, nil
 }
 
-// loadObjectStoresFromJSON validates OBJECT_STORES_JSON entries, routing Google Drive
-// OAuth credentials through LoadGDriveConfigFile and S3-compatible stores through NewS3Client.
-func loadObjectStoresFromJSON(rawStores string) (map[string]placementio.ObjectAPI, error) {
-	if len(rawStores) > 64<<10 {
-		return nil, errors.New("OBJECT_STORES_JSON is larger than 64 KiB")
+// loadObjectStores binds the shared registry to the placement clients.
+func loadObjectStores() (map[string]placementio.ObjectAPI, error) {
+	files, err := objectstores.StoresFromEnv()
+	if err != nil {
+		return nil, err
 	}
-	var files map[string]string
-	if json.Unmarshal([]byte(rawStores), &files) != nil {
-		return nil, errors.New("OBJECT_STORES_JSON is not a JSON object of scheme to credential file")
-	}
+
 	stores := map[string]placementio.ObjectAPI{}
 	for scheme, path := range files {
 		if strings.EqualFold(scheme, "gdrive") || acquisition.IsGDriveCredentialFile(path) {

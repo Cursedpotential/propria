@@ -35,7 +35,7 @@ func batchUnitProvider(stores objectstores.Stores) (activities.BatchUnitHead, ac
 			if !ok {
 				return nil, nil, errors.New("package source store is not configured")
 			}
-			p, err = sourcepreview.NewProvider(objectstores.Stores{u.Scheme: file}, nil)
+			p, err = sourcepreview.NewProvider(objectstores.Stores{u.Scheme: file})
 			if err != nil {
 				return nil, nil, err
 			}

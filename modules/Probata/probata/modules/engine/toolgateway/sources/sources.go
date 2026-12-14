@@ -73,10 +73,8 @@ func FromEnv(getenv func(string) string) (platformpostgres.ImmutableAcquisitionR
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	storeResolvers, storeOpen, err := acquisition.StreamingObjectStoreResolvers(stores, map[string]string{
-		"r2": env("CASEBIBLE_R2_CONFIG_PATH"),
-		"b2": env("B2_CONFIG_PATH"),
-	})
+	storeResolvers, storeOpen, err := acquisition.StreamingObjectStoreResolvers(stores)
+
 	if err != nil {
 		return nil, nil, nil, err
 	}

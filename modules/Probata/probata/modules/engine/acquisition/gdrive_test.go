@@ -375,26 +375,29 @@ func TestObjectStoreResolversWiresGDriveFromCredentialFileAndEnv(t *testing.T) {
 		"token_url": %q
 	}`, srv.URL, srv.URL+"/oauth/token")), 0o600))
 
-	// 2. Separate Google Cloud nested client file + rclone token file via env vars
+	// 2. Separate Google Cloud nested client file + rclone token file via the registered document
 	clientFile := filepath.Join(dir, "oauth-client.json")
 	require.NoError(t, os.WriteFile(clientFile, []byte(`{"installed":{"client_id":"nested-cid","client_secret":"nested-csec"}}`), 0o600))
 	tokenFile := filepath.Join(dir, "oauth-token.json")
 	require.NoError(t, os.WriteFile(tokenFile, []byte(`{"refresh_token":"rclone-rtok","expiry":"2020-01-01T00:00:00Z"}`), 0o600))
 
-	t.Setenv("GDRIVE_OAUTH_CLIENT_FILE", clientFile)
-	t.Setenv("GDRIVE_OAUTH_TOKEN_FILE", tokenFile)
-	t.Setenv("GDRIVE_ROOT_FOLDER_ID", "root-folder")
-	t.Setenv("GDRIVE_API_BASE", srv.URL)
-	t.Setenv("GDRIVE_OAUTH_TOKEN_URL", srv.URL+"/oauth/token")
+	driveFile := filepath.Join(dir, "drive.json")
+	doc, err := json.Marshal(map[string]string{
+		"client_file": clientFile, "token_file": tokenFile, "root_folder_id": "root-folder",
+		"api_base": srv.URL, "token_url": srv.URL + "/oauth/token",
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(driveFile, doc, 0o600))
 
 	// Missing b2 secret file must still construct lazily without failing startup.
 	missingB2 := filepath.Join(dir, "missing-b2.json")
 	stores := objectstores.Stores{
 		"archive": singleFile,
+		"gdrive":  driveFile,
 		"b2":      missingB2,
 	}
 
-	resolvers, err := ObjectStoreResolvers(t.TempDir(), stores, nil)
+	resolvers, err := ObjectStoreResolvers(t.TempDir(), stores)
 	require.NoError(t, err)
 	require.Contains(t, resolvers, "archive")
 	require.Contains(t, resolvers, "gdrive")
@@ -417,7 +420,7 @@ func TestObjectStoreResolversWiresGDriveFromCredentialFileAndEnv(t *testing.T) {
 
 	// Missing gdrive credential path also fails lazily on first use, not at construction.
 	missingGDrive := filepath.Join(dir, "missing-gdrive.json")
-	lazyResolvers, err := ObjectStoreResolvers(t.TempDir(), objectstores.Stores{"gdrive": missingGDrive}, nil)
+	lazyResolvers, err := ObjectStoreResolvers(t.TempDir(), objectstores.Stores{"gdrive": missingGDrive})
 	require.NoError(t, err)
 	_, err = lazyResolvers["gdrive"](context.Background(), proffer.Ref("gdrive://salem85-drive/intake/export.pdf"))
 	require.Error(t, err)

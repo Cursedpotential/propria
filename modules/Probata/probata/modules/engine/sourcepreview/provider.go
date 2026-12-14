@@ -25,17 +25,10 @@ type Provider struct {
 }
 
 // NewProvider builds read-only clients using the existing object-store credential files and source roots.
-// Inputs: existing store configuration and legacy credential paths. Outputs: range provider.
+// Inputs: existing store configuration. Outputs: range provider.
 // Effects: reads configuration files only; choose for raw views instead of full immutable acquisition/sealing.
-func NewProvider(stores objectstores.Stores, legacy map[string]string) (*Provider, error) {
-	if len(stores) == 0 {
-		stores = objectstores.Stores{}
-		for k, v := range legacy {
-			if v != "" {
-				stores[k] = v
-			}
-		}
-	}
+func NewProvider(stores objectstores.Stores) (*Provider, error) {
+
 	roots, err := objectstores.RootsFromEnv()
 	if err != nil {
 		return nil, ErrInvalid

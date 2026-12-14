@@ -2,8 +2,11 @@
 
 import argparse
 import ast
+import hashlib
+import io
 import re
 import subprocess
+from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 
 
@@ -120,6 +123,156 @@ def tracked_lines():
                     yield path, line_number, line
 
 
+def python_files(revision: str | None):
+    """Read path-to-blob mappings from the index or the requested tree."""
+    if revision is None:
+        records = git("ls-files", "--stage", "-z", "--", "*.py")
+    else:
+        records = git("ls-tree", "-r", "-z", revision)
+    for record in records.split("\0"):
+        if not record:
+            continue
+        metadata, path = record.split("\t", 1)
+        if not path.endswith(".py") or not runtime_source(path):
+            continue
+        mode, kind_or_oid, oid_or_stage = metadata.split()
+        if mode not in {"100644", "100755"}:
+            continue
+        if revision is not None:
+            yield path, oid_or_stage
+        elif oid_or_stage == "0":
+            yield path, kind_or_oid
+
+
+def python_blobs(files: dict[str, str]):
+    """Read bounded batches without launching Git separately for every file."""
+    entries = list(files.items())
+    for offset in range(0, len(entries), 128):
+        batch = entries[offset:offset + 128]
+        output = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=ROOT,
+            input="".join(f"{oid}\n" for _, oid in batch).encode("ascii"),
+            stdout=subprocess.PIPE,
+            check=True,
+        ).stdout
+        with io.BytesIO(output) as stream:
+            for path, oid in batch:
+                header = stream.readline().split()
+                if len(header) != 3 or header[:2] != [oid.encode("ascii"), b"blob"]:
+                    raise RuntimeError(f"Cannot read Python blob for {path}")
+                yield path, stream.read(int(header[2]))
+                stream.read(1)
+
+
+def python_implementations(source: bytes, path: str):
+    try:
+        tree = ast.parse(source, filename=path)
+    except (SyntaxError, ValueError):
+        # Language-version and syntax checks are owned by the Python build.
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        body = node.body[1:] if ast.get_docstring(node) is not None else node.body
+        statement_count = sum(
+            isinstance(child, ast.stmt) and not isinstance(child, ast.Pass)
+            for statement in body
+            for child in ast.walk(statement)
+        )
+        if statement_count < 5:
+            continue
+        implementation = (
+            type(node).__name__,
+            ast.dump(node.args),
+            tuple(ast.dump(decorator) for decorator in node.decorator_list),
+            tuple(ast.dump(statement) for statement in body),
+        )
+        fingerprint = hashlib.sha256(repr(implementation).encode("utf-8")).digest()
+        yield fingerprint, node.name, node.lineno
+
+
+def duplicate_functions(comparison: str, audit: bool):
+    occurrences = defaultdict(list)
+    candidates = defaultdict(list)
+    if audit:
+        files = dict(python_files(None))
+        sources = (
+            (path, (ROOT / path).read_bytes())
+            for path in files
+            if (ROOT / path).is_file() and not (ROOT / path).is_symlink()
+        )
+    else:
+        statuses = iter(git(
+            "diff", "--name-status", "-z", "--find-renames", "--diff-filter=AMR",
+            comparison, "--", "*.py",
+        ).rstrip("\0").split("\0"))
+        original_paths = {}
+        for status in statuses:
+            if not status:
+                break
+            original = next(statuses)
+            path = next(statuses) if status.startswith("R") else original
+            if runtime_source(path):
+                original_paths[path] = original
+        if not original_paths:
+            return
+        if comparison == "--cached":
+            base, target = "HEAD", None
+        else:
+            base, dots, target = re.split(r"(\.{2,3})", comparison, maxsplit=1)
+            target = target or "HEAD"
+            base = base or "HEAD"
+            if dots == "...":
+                base = git("merge-base", base, target).strip()
+        files = dict(python_files(target))
+        originals = set(original_paths.values())
+        previous_files = {path: oid for path, oid in python_files(base) if path in originals}
+        previous = {
+            path: Counter((fingerprint, name) for fingerprint, name, _ in python_implementations(source, path))
+            for path, source in python_blobs(previous_files)
+        }
+        changed_files = {path: oid for path, oid in files.items() if path in original_paths}
+        for path, source in python_blobs(changed_files):
+            implementations = list(python_implementations(source, path))
+            prior_names = previous.get(original_paths[path], Counter())
+            prior_counts = Counter()
+            for (fingerprint, _), count in prior_names.items():
+                prior_counts[fingerprint] += count
+            new_counts = Counter(fingerprint for fingerprint, _, _ in implementations)
+            for fingerprint, name, definition in implementations:
+                location = (path, definition, name)
+                occurrences[fingerprint].append(location)
+                if prior_names[fingerprint, name]:
+                    prior_names[fingerprint, name] -= 1
+                elif new_counts[fingerprint] > prior_counts[fingerprint]:
+                    candidates[fingerprint].append(location)
+        if not candidates:
+            return
+        sources = python_blobs({path: oid for path, oid in files.items() if path not in changed_files})
+
+    for path, source in sources:
+        for fingerprint, name, definition in python_implementations(source, path):
+            location = (path, definition, name)
+            if audit or fingerprint in candidates:
+                occurrences[fingerprint].append(location)
+            if audit:
+                candidates[fingerprint].append(location)
+
+    for fingerprint, changes in candidates.items():
+        matches = occurrences[fingerprint]
+        if len(matches) < 2:
+            continue
+        for path, line, name in changes:
+            sibling_path, sibling_line, sibling_name = next(
+                match for match in matches if match != (path, line, name)
+            )
+            yield path, line, (
+                f"Python function {name} duplicates {sibling_name} at "
+                f"{sibling_path}:{sibling_line}; reuse one implementation"
+            )
+
+
 def violations(path: str, line: str):
     if line.lstrip().startswith(("#", "//", "/*", "* ", "--", '"""', "'''")):
         return
@@ -146,11 +299,15 @@ def main() -> int:
         parser.error("--range requires a BASE..HEAD or BASE...HEAD range")
 
     failed = False
-    lines = tracked_lines() if args.audit else added_lines(args.range or "--cached")
+    comparison = args.range or "--cached"
+    lines = tracked_lines() if args.audit else added_lines(comparison)
     for path, line_number, line in lines:
         for message in violations(path, line):
             print(f"{path}:{line_number}: {message}")
             failed = True
+    for path, line_number, message in duplicate_functions(comparison, args.audit):
+        print(f"{path}:{line_number}: {message}")
+        failed = True
     return int(failed)
 
 

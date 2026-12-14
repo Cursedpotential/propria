@@ -27,7 +27,7 @@ func newSourcePreviewActivity(stores objectstores.Stores) (*sourcepreview.Activi
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && u.Scheme != "http" || u.Path != "" && u.Path != "/" {
 		return nil, sourcepreview.ErrInvalid
 	}
-	provider, err := sourcepreview.NewProvider(stores, map[string]string{"r2": os.Getenv("CASEBIBLE_R2_CONFIG_PATH"), "b2": os.Getenv("B2_CONFIG_PATH")})
+	provider, err := sourcepreview.NewProvider(stores)
 	if err != nil {
 		return nil, err
 	}

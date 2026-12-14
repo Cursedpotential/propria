@@ -172,19 +172,11 @@ func newStreamingObjectStorageResolver(scheme string, client objectStorageGetter
 }
 
 // StreamingObjectStoreResolvers builds a copy-free resolver per configured store plus one Opener for all of them.
-// Inputs: configured stores (OBJECT_STORES_JSON) and the legacy per-provider credential paths (used only when
-// stores is empty). Outputs: resolvers by scheme and an Opener for the URIs they return. Effects: none until used;
+// Inputs: configured stores (OBJECT_STORES_JSON). Outputs: resolvers by scheme and an Opener for the URIs they return. Effects: none until used;
 // credentials are read lazily so a bad file never stops the service starting.
 // Pick this over ObjectStoreResolvers wherever the bytes are only needed transiently (the tool gateway).
-func StreamingObjectStoreResolvers(stores objectstores.Stores, legacy map[string]string) (map[string]platformpostgres.ImmutableAcquisitionResolver, Opener, error) {
-	if len(stores) == 0 {
-		stores = objectstores.Stores{}
-		for scheme, path := range legacy {
-			if strings.TrimSpace(path) != "" {
-				stores[scheme] = path
-			}
-		}
-	}
+func StreamingObjectStoreResolvers(stores objectstores.Stores) (map[string]platformpostgres.ImmutableAcquisitionResolver, Opener, error) {
+
 	clients := map[string]objectStorageGetter{}
 	resolvers := make(map[string]platformpostgres.ImmutableAcquisitionResolver, len(stores))
 	for _, scheme := range stores.Schemes() {

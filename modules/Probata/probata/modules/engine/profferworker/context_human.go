@@ -1,7 +1,6 @@
 package profferworker
 
 import (
-	"os"
 	"path/filepath"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
@@ -31,22 +30,14 @@ func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Store
 }
 
 // humanObjectClients returns one lazy S3 client per configured native object-store scheme.
-// Inputs: the configured stores; when empty, CASEBIBLE_R2_CONFIG_PATH and B2_CONFIG_PATH. Outputs: scheme-to-client map.
+// Inputs: the configured stores. Outputs: scheme-to-client map.
 // Effects: none at boot; each credential file is read on the first read of that store. Choose it for every worker
 // Activity that reads native originals directly (human context and package processing).
 func humanObjectClients(stores objectstores.Stores) (map[string]acquisition.ObjectGetter, error) {
-	configured := stores
-	if len(configured) == 0 {
-		configured = objectstores.Stores{}
-		for scheme, file := range map[string]string{"r2": os.Getenv("CASEBIBLE_R2_CONFIG_PATH"), "b2": os.Getenv("B2_CONFIG_PATH")} {
-			if file != "" {
-				configured[scheme] = file
-			}
-		}
-	}
-	clients := make(map[string]acquisition.ObjectGetter, len(configured))
-	for _, scheme := range configured.Schemes() {
-		clients[scheme] = acquisition.NewLazyObjectClient(scheme, configured[scheme])
+
+	clients := make(map[string]acquisition.ObjectGetter, len(stores))
+	for _, scheme := range stores.Schemes() {
+		clients[scheme] = acquisition.NewLazyObjectClient(scheme, stores[scheme])
 	}
 	return clients, nil
 }

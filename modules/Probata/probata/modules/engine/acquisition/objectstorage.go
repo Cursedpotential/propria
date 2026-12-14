@@ -108,18 +108,10 @@ func NewObjectStoreResolver(root, scheme string, cfg ObjectStorageConfig) (platf
 }
 
 // ObjectStoreResolvers builds one resolver per configured store, sealing into
-// root. legacy carries the pre-2026-09-20 per-provider variables
-// (scheme -> credential path) and is used only when stores is empty, so a
-// service whose compose file has not been updated keeps working.
-func ObjectStoreResolvers(root string, stores objectstores.Stores, legacy map[string]string) (map[string]platformpostgres.ImmutableAcquisitionResolver, error) {
-	if len(stores) == 0 {
-		stores = objectstores.Stores{}
-		for scheme, path := range legacy {
-			if strings.TrimSpace(path) != "" {
-				stores[scheme] = path
-			}
-		}
-	}
+// root.
+
+func ObjectStoreResolvers(root string, stores objectstores.Stores) (map[string]platformpostgres.ImmutableAcquisitionResolver, error) {
+
 	resolvers := make(map[string]platformpostgres.ImmutableAcquisitionResolver, len(stores))
 	for _, scheme := range stores.Schemes() {
 		// Credentials are read on first use so a bad file never stops the worker starting.
@@ -138,13 +130,7 @@ func ObjectStoreResolvers(root string, stores objectstores.Stores, legacy map[st
 		}
 		resolvers[scheme] = resolver
 	}
-	if _, ok := resolvers["gdrive"]; !ok && hasGDriveEnvConfig() {
-		resolver, err := newLazyGDriveAcquisitionResolver(root, "gdrive", "")
-		if err != nil {
-			return nil, err
-		}
-		resolvers["gdrive"] = resolver
-	}
+
 	return resolvers, nil
 }
 
