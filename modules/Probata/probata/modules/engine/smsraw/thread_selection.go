@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 )
@@ -33,21 +32,37 @@ func (s *Service) selectThreads(ctx context.Context, cache string, p Prepared) (
 	if err := json.Unmarshal(result[0], &decisions); err != nil {
 		return nil, fmt.Errorf("read saved SMS thread decisions: %w", err)
 	}
+	keys, err := rawcopy.ThreadKeys(cache)
+	if err != nil {
+		return nil, err
+	}
+	byKey := make(map[string]string, len(decisions))
+	for _, d := range decisions {
+		byKey[d.Key] = d.Decision
+	}
+	var keep []string
+	pending := 0
+	for _, key := range keys {
+		switch byKey[key] {
+		case "keep":
+			keep = append(keep, key)
+		case "always_remove":
+		default:
+			pending++
+		}
+	}
+	if pending > 0 {
+		return nil, fmt.Errorf("review %d undecided SMS threads before copying; SQLite retained", pending)
+	}
 	if !p.UseKeptThreads {
-		for _, d := range decisions {
-			if d.Decision == "always_remove" && slices.Contains(p.Options.Threads, d.Key) {
-				return nil, errors.New("the selection contains an Always Remove SMS thread")
+		for _, key := range p.Options.Threads {
+			if byKey[key] != "keep" {
+				return nil, errors.New("the selection contains a thread without a Keep decision")
 			}
 		}
 		return p.Options.Threads, nil
 	}
-	keep := make([]string, 0, len(decisions))
-	for _, d := range decisions {
-		if d.Decision == "keep" {
-			keep = append(keep, d.Key)
-		}
-	}
-	return rawcopy.MatchThreadKeys(cache, keep)
+	return keep, nil
 }
 
 // The completed run is the change boundary. Follow only reviewed conversations

@@ -15,6 +15,7 @@ function operation<Status extends "published" | "planned" | "missing">(
 export const platformWorkbenchApi = {
   smsSources: operation("published", "GET", "/v1/sms/sources"),
   smsThreads: operation("published", "GET", "/v1/sms/sources/{source_id}/threads"),
+  smsDecisions: operation("published", "PUT", "/v1/sms/thread-decisions"),
   smsStart: operation("published", "POST", "/v1/sms/runs"),
   smsRuns: operation("published", "GET", "/v1/sms/runs"),
   smsRun: operation("published", "GET", "/v1/sms/runs/{run_id}"),
@@ -252,7 +253,9 @@ export type SmsSource = {
   message_count?: number | null;
   backup_date?: string | null;
 };
+export type SmsChoice = "keep" | "always_remove";
 export type SmsThread = {
+  decision?: SmsChoice | "review";
   thread_key: string;
   participants: string[];
   names: string[];
@@ -295,10 +298,30 @@ export type SmsRunView = {
 
 const smsRunPath = (path: string, runId: string) => path.replace("{run_id}", segment(runId));
 
+export async function submitSmsReview(
+  sourceId: string, cellId: string, version: string, choices: Map<string, SmsChoice>, copy: boolean
+) {
+  const headers = { "Content-Type": "application/json" };
+  if (choices.size) {
+    const keys = (kind: SmsChoice) => Array.from(choices, ([thread_key, choice]) =>
+      choice === kind ? { thread_key } : null
+    ).filter(Boolean);
+    await apiFetch(platformWorkbenchApi.smsDecisions.path + "?append=true", {
+      method: "PUT", headers, body: JSON.stringify({ keep: keys("keep"), always_remove: keys("always_remove") }),
+    });
+  }
+  if (copy) {
+    return apiFetch<SmsRunStarted>(platformWorkbenchApi.smsStart.path, {
+      method: "POST", headers,
+      body: JSON.stringify({ source_id: sourceId, cell_id: cellId, reviewed_version: version, use_kept_threads: true }),
+    });
+  }
+}
+
 export const smsReads = {
   sources: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsSources.path, { signal }),
   threads: (sourceId: string, signal: AbortSignal) =>
-    apiFetch<CursorPage<SmsThread>>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
+    apiFetch<CursorPage<SmsThread> & { cell_id: string; version: string }>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
       signal,
     }),
   runs: (sourceId: string, signal: AbortSignal) =>

@@ -75,6 +75,7 @@ class RunRequest(BaseModel):
     source_id: str = Field(min_length=1)
     thread_keys: list[str] = Field(default_factory=list, min_length=1)
     use_kept_threads: bool = False
+    reviewed_version: str | None = None
     cell_id: str = Field(pattern=r"^ctr_[0-9a-f]+$")
 
 
@@ -640,14 +641,29 @@ def register_sms_routes(app: FastAPI) -> None:
         """Backups: source_id, file_name, b2_address, size."""
         return {"items": await _sources(app)}
 
+    async def reviewed_index(pin: PinnedBackup) -> dict:
+        index = await _thread_index(pin)
+        if index is None:
+            raise HTTPException(409, "Process this exact backup version before reading its threads")
+        workspace = app.state.container_studio.workspace
+        head = await run_in_threadpool(workspace.get_created_container, pin.cell_id)
+        if not head:
+            raise HTTPException(409, "The backup's Cell no longer exists")
+        holder = HOLDER_BY_CELL.get(head["label"])
+        index["holder"] = holder
+        if holder == "matt":
+            rows, = await _sql("SELECT thread_key, decision FROM sms_thread_decision")
+            decisions = {row["thread_key"]: row["decision"] for row in rows}
+            for thread in index["threads"]:
+                thread["decision"] = decisions.get(thread["thread_key"], "review")
+        return index
+
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
     async def list_threads(source_id: str) -> Any:
         """Threads of a processed backup, largest first: thread_key, names, participants, messages, sms, mms, attachments, dates."""
         pin = await _pinned(app, source_id)
-        index = await _thread_index(pin)
-        if index is None:
-            raise HTTPException(409, "Process this exact backup version before reading its threads")
-        return {"items": index["threads"]}
+        index = await reviewed_index(pin)
+        return {"items": index["threads"], "cell_id": pin.cell_id, "version": pin.version}
 
     @app.post("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="Lint one backup: is it well-formed XML")
     async def lint_source(source_id: str) -> Any:
@@ -763,21 +779,21 @@ def register_sms_routes(app: FastAPI) -> None:
         if body.use_kept_threads == bool(body.thread_keys):
             raise HTTPException(422, "Provide thread_keys or use_kept_threads, exactly one")
         pin = await _pinned(app, body.source_id)
+        if body.reviewed_version is not None and body.reviewed_version != pin.version:
+            raise HTTPException(409, "Backup changed. Reload and review the current version.")
         if body.cell_id != pin.cell_id:
             raise HTTPException(409, "The backup belongs to a different Cell")
         if await _known_failed_lint(pin):
             raise HTTPException(409, "Process this backup's repair before copying threads")
-        index = await _thread_index(pin)
-        if index is None:
-            raise HTTPException(409, "Process this exact backup version before selecting threads to import")
-        workspace = app.state.container_studio.workspace
-        head = await run_in_threadpool(workspace.get_created_container, pin.cell_id)
-        if not head:
-            raise HTTPException(409, "The backup's Cell no longer exists")
-        holder = HOLDER_BY_CELL.get(head["label"])
+        index = await reviewed_index(pin)
+        holder = index["holder"]
+        if holder == "matt":
+            pending = sum(t["decision"] == "review" for t in index["threads"])
+            if pending:
+                raise HTTPException(409, f"Review {pending} undecided threads in SMS before copy. SQLite retained.")
         if body.use_kept_threads and holder != "matt":
             raise HTTPException(409, "Saved Keep decisions apply only to Matt's SMS Cell")
-        request = body.model_dump(exclude_unset=True) | {"source_b2_version_id": pin.version, "source_size": pin.size,
+        request = body.model_dump(exclude_unset=True, exclude={"reviewed_version"}) | {"source_b2_version_id": pin.version, "source_size": pin.size,
                                                          "own_lines": index.get("own_lines") or [],
                                                          "source_store": pin.store}
         if pin.read_key != pin.key:

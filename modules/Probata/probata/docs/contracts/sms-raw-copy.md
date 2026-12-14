@@ -42,6 +42,12 @@ This does not attribute messages from the other holder's backups. Direct changes
 
 Use the backup XML's usable `contact_name` first. For a group, resolve each participant from individual conversations in that holder's raw table. A group MMS sender cannot name the whole group. When the exact thread has no name, use an unambiguous XML name for the same phone number before looking up the shared contact registry. Keep the original labels, participant addresses and thread keys intact.
 
+## Review before SQLite cleanup
+
+For Matt's SMS Cell, GET /v1/sms/sources/{source_id}/threads returns the exact version, cell_id and each thread's saved decision (keep, always_remove or review). Workbench /sms puts undecided threads first. The owner can save partial decisions through PUT /v1/sms/thread-decisions?append=true with keep and always_remove arrays containing thread_key objects. A conflicting decision requires review. Drop applies to the exact key across Matt's backups. Other holders remain separate.
+
+POST /v1/sms/runs returns 409 before starting a copy if the supplied reviewed_version has changed or any thread still needs review. Copy independently checks the SQLite message keys, including when zero threads are kept. No pending thread is implicitly dropped. After review, submit the kept selection as usual. A completed copy including a confirmed empty selection can flush SQLite. Previously flushed backups retain their thread indexes and need a new cache for a subsequent copy.
+
 ## Errors
 
 The copy workflow checks Matt's saved exact thread decisions before any cached records or attachments are published. Explicit selection rejects a request containing any Always Remove key. Saved Keep selection intersects the Keep keys with the exact source's SQLite cache. A successful raw copy flushes that cache after the raw rows, attachments and run receipt are persisted.

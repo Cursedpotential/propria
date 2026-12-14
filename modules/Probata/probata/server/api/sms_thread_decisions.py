@@ -15,7 +15,7 @@ class ReviewedThread(BaseModel):
 
 
 class ReviewedThreads(BaseModel):
-    keep: list[ReviewedThread] = Field(min_length=1)
+    keep: list[ReviewedThread]
     always_remove: list[ReviewedThread]
 
 
@@ -55,22 +55,28 @@ def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[l
         return {"status": "confirmed"}
 
     @app.put("/v1/sms/thread-decisions", tags=["sms"], summary="Load Matt's reviewed SMS decisions")
-    async def load_thread_decisions(body: ReviewedThreads, request: Request) -> dict[str, int]:
+    async def load_thread_decisions(body: ReviewedThreads, request: Request, append: bool = False) -> dict[str, int]:
         owner(request)
         decisions = [{"thread_key": row.thread_key, "decision": disposition}
                      for disposition, rows in (("keep", body.keep), ("always_remove", body.always_remove))
                      for row in rows]
+        if not decisions or (not append and not body.keep):
+            raise HTTPException(422, "Provide reviewed decisions and a Keep list for a full import")
         if len({row["thread_key"] for row in decisions}) != len(decisions):
             raise HTTPException(422, "Each exact SMS thread key must have one reviewed decision")
-        result = await sql(
-            "BEGIN TRANSACTION; "
+        # One atomic block through the same JSON-encoding SDK as the other SMS routes.
+        result, = await sql(
+            "{ "
             f"LET $decisions = {json.dumps(decisions, ensure_ascii=False)}; "
-            "LET $existing = (SELECT thread_key, decision FROM sms_thread_decision); "
-            "LET $conflicts = $existing.filter(|$row| $row NOTINSIDE $decisions); "
-            "IF array::len($conflicts) > 0 { THROW 'Existing SMS decisions differ from the reviewed list'; }; "
+            f"LET $append = {json.dumps(append)}; "
+            "LET $existing = SELECT thread_key, decision FROM sms_thread_decision; "
+            "LET $conflicts = $existing.filter(|$row| $row NOTINSIDE $decisions AND "
+            "(!$append OR $row.thread_key IN $decisions.thread_key)); "
+            "IF array::len($conflicts) > 0 { {conflict:true} } ELSE { "
             "FOR $row IN $decisions { UPSERT type::record('sms_thread_decision', $row.thread_key) CONTENT $row; }; "
-            "COMMIT TRANSACTION; "
-            "RETURN { keep: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'keep')), "
-            "always_remove: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'always_remove')) }; "
+            "{ keep: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'keep')), "
+            "always_remove: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'always_remove')) } } }"
         )
-        return next(item for item in result if isinstance(item, dict) and "keep" in item)
+        if result.get("conflict"):
+            raise HTTPException(409, "A thread already has a different decision. Reload before reviewing.")
+        return result

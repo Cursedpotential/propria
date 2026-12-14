@@ -225,6 +225,16 @@ func MatchSMSCacheThreadKeys(path string, keys []string) ([]string, error) {
 	if len(keys) == 0 {
 		return matched, nil
 	}
+	return readSMSCacheKeys(path, keys)
+}
+
+// SMSCacheThreadKeys enumerates keys without reading message or attachment bodies.
+func SMSCacheThreadKeys(path string) ([]string, error) {
+	return readSMSCacheKeys(path, nil)
+}
+
+func readSMSCacheKeys(path string, keys []string) ([]string, error) {
+	matched := make([]string, 0, len(keys))
 	db, _, err := openSMSCache(path)
 	if err != nil {
 		return nil, err
@@ -234,9 +244,11 @@ func MatchSMSCacheThreadKeys(path string, keys []string) ([]string, error) {
 	for i, key := range keys {
 		args[i] = key
 	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
-	rows, err := db.Query(`SELECT DISTINCT thread_key FROM cache_row
-		WHERE kind = 'messages' AND thread_key IN (`+placeholders+`) ORDER BY thread_key`, args...)
+	query := "SELECT DISTINCT thread_key FROM cache_row WHERE kind = 'messages'"
+	if len(keys) > 0 {
+		query += " AND thread_key IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + ")"
+	}
+	rows, err := db.Query(query+" ORDER BY thread_key", args...)
 	if err != nil {
 		return nil, err
 	}

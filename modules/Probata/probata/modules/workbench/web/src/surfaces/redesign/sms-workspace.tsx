@@ -15,6 +15,7 @@ import {
   type SmsRun,
   type SmsRunView,
   type SmsSource,
+  type SmsChoice,
   type SmsThread,
 } from "@/lib/platform-workbench-api";
 import { countLabel, displayDate } from "./preview-format";
@@ -28,6 +29,8 @@ export type SmsWorkspaceData = {
 };
 
 type SmsLiveRead = {
+  version?: string;
+  submit: (choices: Map<string, SmsChoice>, copy: boolean) => Promise<void>;
   runs: SmsRun[];
   view?: SmsRunView;
   status?: string;
@@ -47,12 +50,39 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   const source = data?.sources.items.find((item) => item.source_id === sourceId);
   const threadPage = data?.threads[sourceId];
   const threads = threadPage?.items ?? [];
+  const [choices, setChoices] = useState(new Map<string, SmsChoice>());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const review = Boolean(live && threads.some(t => t.decision));
+  const pending = threads.filter(t => t.decision === "review");
+  const left = pending.filter(t => !choices.has(t.thread_key)).length;
+  const kept = threads.filter(t => (t.decision === "review" ? choices.get(t.thread_key) : t.decision) === "keep").length;
+
+  async function submit() {
+    if (!live || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await live.submit(new Map(pending.flatMap(t => {
+        const choice = choices.get(t.thread_key);
+        return choice ? [[t.thread_key, choice] as const] : [];
+      })), left === 0);
+      setChoices(new Map());
+      setNotice(left ? "Decisions saved. Review the remaining threads before copying." : "Copy started. Check the run below.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not submit the review.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const previewRuns = data?.runs[sourceId] ?? [];
   const runs = live?.runs ?? previewRuns.map(({ run }) => run);
   const selectedRun = live?.view ?? previewRuns.find(({ run }) => run.run_id === runId);
   const readingPreview = Boolean(selectedRun && !live);
 
   function chooseSource(value: string) {
+    setChoices(new Map());
+    setNotice("");
     setSourceId(value);
     setPicked(new Set());
     setRunId("");
@@ -113,7 +143,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
             id={sourceSelect}
             value={sourceId}
             onChange={(event) => chooseSource(event.target.value)}
-            disabled={!data?.sources.items.length}
+            disabled={busy || !data?.sources.items.length}
             className={`mt-1 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-raised p-2 text-sm ${focus}`}
           >
             <option value="">{data ? "Choose a backup" : "Backups unavailable"}</option>
@@ -173,15 +203,22 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                 Threads
               </h2>
               <p role="status" className={secondary}>
-                {picked.size} selected
+                {review ? `${left} undecided · ${kept} Keep · ${threads.length - kept - left} Drop` : `${picked.size} selected`}
               </p>
             </div>
-            <Button type="button" disabled aria-describedby={sourceSelect + "-action"}>
-              Send to Surreal
-            </Button>
-            <p id={sourceSelect + "-action"} className={`w-full ${secondary}`}>
-              {live ? "SMS import writes are unavailable in this view." : "Sending is unavailable in this preview."}
-            </p>
+            {review && (
+              <>
+                <Button type="button" disabled={busy || live?.view?.run.status === "running" || (left > 0 && !choices.size)}
+                  onClick={submit}>
+                  {busy ? "Saving…" : left ? "Save decisions" : kept ? "Copy kept threads & flush" : "Confirm no keeps & flush"}
+                </Button>
+                <p className={`w-full ${secondary}`} role="status">
+                  {notice || (left
+                    ? "Choose Keep or Drop for each new thread. SQLite stays until review is complete."
+                    : "Decisions apply across your backups. Only kept threads and their attachments are copied before SQLite is cleared.")}
+                </p>
+              </>
+            )}
           </header>
           {!source && (
             <p className={`p-4 ${secondary}`}>
@@ -194,7 +231,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
             </p>
           )}
           <ul className="divide-y">
-            {threads.map((thread) => {
+            {(review ? [...pending, ...threads.filter(t => t.decision !== "review")] : threads).map((thread) => {
               const people = smsParticipants(thread);
               const label = people.map(({ name }) => name).join(", ") || "Unknown participants";
               return (
@@ -202,14 +239,30 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                   key={thread.thread_key}
                   className={`${row} ${picked.has(thread.thread_key) ? "bg-pw-surface-selected" : ""}`}
                 >
-                  <Checkbox
+                  {review ? thread.decision === "review" ? (
+                    <select aria-label={`Decision for ${label}`} disabled={busy}
+                      className={`rounded border bg-pw-surface-raised p-1 ${focus}`}
+                      value={choices.get(thread.thread_key) ?? ""}
+                      onChange={event => {
+                        const next = new Map(choices);
+                        if (event.target.value) next.set(thread.thread_key, event.target.value as SmsChoice);
+                        else next.delete(thread.thread_key);
+                        setChoices(next);
+                        setNotice("");
+                      }}>
+                      <option value="">Review</option>
+                      <option value="keep">Keep</option>
+                      <option value="always_remove">Drop</option>
+                    </select>
+                  ) : <span className={secondary}>{thread.decision === "keep" ? "Keep" : "Drop"}</span> : <Checkbox
                     className="mt-1"
                     aria-label={`Select thread: ${label}`}
                     checked={picked.has(thread.thread_key)}
                     onCheckedChange={(checked) => chooseThread(thread.thread_key, checked === true)}
-                  />
+                  />}
                   <div className="min-w-0 grow">
                     <p className="break-words font-medium">{label}</p>
+                    {review && <p className={`break-all ${secondary}`}>{thread.thread_key}</p>}
                     <div className={`mt-1 flex flex-wrap gap-x-5 gap-y-1 ${secondary}`}>
                       <span>
                         {thread.sms.toLocaleString()} SMS / {thread.mms.toLocaleString()} MMS

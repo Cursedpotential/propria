@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-client";
-import { smsReads, type PlatformError } from "@/lib/platform-workbench-api";
+import { submitSmsReview, smsReads, type PlatformError } from "@/lib/platform-workbench-api";
 import { SmsWorkspace } from "@/surfaces/redesign/sms-workspace";
 
 function readError(error: Error | null): PlatformError | undefined {
@@ -84,6 +84,16 @@ export default function SmsPage() {
           error,
         }}
         live={{
+          version: threads.data?.version,
+          submit: async (choices, copy) => {
+            if (!threads.data) throw new Error("Reload the thread list.");
+            const started = await submitSmsReview(sourceId, threads.data.cell_id, threads.data.version, choices, copy);
+            if (started) {
+              setRunId(started.run_id);
+              void runs.refetch();
+            }
+            await threads.refetch();
+          },
           runs: runs.data?.items ?? [],
           view: run.data
             ? {

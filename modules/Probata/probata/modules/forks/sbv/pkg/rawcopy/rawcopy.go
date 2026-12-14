@@ -44,6 +44,11 @@ func Threads(path string) ([]Thread, error) {
 	return internal.ReadSMSThreads(path)
 }
 
+// ThreadKeys returns every exact message key from a processed backup.
+func ThreadKeys(path string) ([]string, error) {
+	return internal.SMSCacheThreadKeys(path)
+}
+
 // MatchThreadKeys returns the requested exact keys present in the SQLite cache.
 func MatchThreadKeys(path string, keys []string) ([]string, error) {
 	return internal.MatchSMSCacheThreadKeys(path, keys)
