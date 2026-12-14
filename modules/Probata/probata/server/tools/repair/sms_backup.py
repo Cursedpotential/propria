@@ -1,6 +1,4 @@
-"""Lint an SMS backup, and on demand repair it in place: the original is kept beside it as <name>.bak, the repaired
-XML takes the original's name, and what was repaired is returned for the package's repair record (Matt 2026-12-03
-02:06-02:34 and 15:12). Nothing is staged on disk; the file streams from B2 and back."""
+"""Lint a pinned SMS backup and stream a recovered XML copy back to its Cell without staging XML on disk."""
 
 from __future__ import annotations
 
@@ -26,6 +24,10 @@ class RepairFailure(RuntimeError):
 def _identity(bucket: str, key: str, version: str) -> bytes:
     fingerprint = hashlib.sha256(json.dumps([bucket, key, version]).encode()).hexdigest()
     return f"v1-{fingerprint}".encode("ascii")
+
+
+def repaired_sibling(key: str) -> str:
+    return key.removesuffix(".xml") + ".repaired.xml"
 
 
 def lint_backup(source: BinaryIO) -> dict:
@@ -118,7 +120,7 @@ def write_recovered_backup(source: BinaryIO, output: BinaryIO, identity: bytes) 
 
 
 async def _publish(
-    b2, bucket: str, original_key: str, original_version: str, original_size: int,
+    store, bucket: str, original_key: str, original_version: str, original_size: int,
     upload_url: str, auth: tuple[str, str], identity: bytes, auth_headers: dict[str, str] | None,
 ) -> tuple[int, int, list[dict]]:
     import httpx
@@ -126,10 +128,10 @@ async def _publish(
 
     def produce(output: BinaryIO) -> list[dict]:
         with output:
-            original = b2.get_object(Bucket=bucket, Key=original_key, VersionId=original_version)
+            original = store.get_object(Bucket=bucket, Key=original_key, VersionId=original_version)
             with closing(original["Body"]) as source:
                 if original.get("VersionId") != original_version or original["ContentLength"] != original_size:
-                    raise RepairFailure("The B2 read differs from the saved Studio source pin")
+                    raise RepairFailure("The object read differs from the saved Studio source pin")
                 try:
                     return write_recovered_backup(source, output, identity)
                 except etree.LxmlError as exc:
@@ -155,6 +157,47 @@ async def _publish(
         # Closing the pipe releases a producer blocked on output if the upload was cancelled.
         executor.shutdown(wait=False)
     return response.status_code, written, producer.result()
+
+
+async def repair_beside(
+    store, *, bucket: str, key: str, version: str, size: int, destination: str,
+    upload_url: str, auth: tuple[str, str], auth_headers: dict[str, str] | None = None,
+) -> dict:
+    """Stream a versioned repair into a sibling file, preserving the placed original."""
+    from botocore.exceptions import ClientError
+
+    identity = _identity(bucket, key, version)
+
+    def existing() -> dict | None:
+        try:
+            return store.head_object(Bucket=bucket, Key=destination)
+        except ClientError as exc:
+            if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 404:
+                raise
+            return None
+
+    def matches(repaired_version: str) -> bool:
+        content = store.get_object(Bucket=bucket, Key=destination, VersionId=repaired_version, Range="bytes=0-511")
+        with closing(content["Body"]) as source:
+            return (content.get("VersionId") == repaired_version
+                    and b"<?propria-sms-repair " + identity + b"?>" in source.read())
+
+    head = await run_in_threadpool(existing)
+    problems = None
+    if head is None:
+        status, written, problems = await _publish(store, bucket, key, version, size, upload_url, auth,
+                                                   identity, auth_headers)
+        if status not in (200, 201):
+            raise RepairFailure(f"The Cell bucket rejected the repaired XML upload with HTTP {status}")
+        head = await run_in_threadpool(existing)
+        if head is None or head["ContentLength"] != written:
+            raise RepairFailure("The object store did not confirm the repaired XML size")
+    repaired_version = head.get("VersionId")
+    if not repaired_version or repaired_version == "null" or not await run_in_threadpool(matches, repaired_version):
+        raise RepairCollision(f"{destination} does not name a versioned repair of this original")
+    return {"original": {"key": key, "version": version, "size": size},
+            "repaired": {"key": destination, "version": repaired_version, "size": head["ContentLength"]},
+            "problems": problems}
 
 
 async def repair_in_place(

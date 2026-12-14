@@ -180,6 +180,7 @@ type Started struct {
 type Prepared struct {
 	Started        Started         `json:"started"`
 	Key            string          `json:"key"`
+	ReadKey        string          `json:"read_key,omitempty"`
 	VersionID      string          `json:"version_id"`
 	Options        rawcopy.Options `json:"options"`
 	UseKeptThreads bool            `json:"use_kept_threads,omitempty"`
@@ -189,6 +190,10 @@ type Prepared struct {
 // Prepare validates the request, mints the run id and builds the copy options without writing any records.
 func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	key, err := keyOf(r.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	readKey, err := resolveReadKey(key, r.ReadKey)
 	if err != nil {
 		return nil, err
 	}
@@ -212,6 +217,9 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		return nil, errors.New("saved Keep threads are only available for Matt's SMS table")
 	}
 	extra := map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}
+	if readKey != key {
+		extra["source_read_key"] = readKey
+	}
 	if r.BackupHolder != "" {
 		extra["backup_holder"] = r.BackupHolder
 	}
@@ -219,7 +227,11 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		Threads: r.ThreadKeys, Own: ownLines(r.OwnLines), FileSize: r.SourceSize,
 		AttachmentBucket: r.CellID, AttachmentDir: path.Base(path.Dir(key)) + "/attachments/",
 		Extra: extra}
-	return &Prepared{Key: key, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, SourceStore: r.SourceStore, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	preparedReadKey := ""
+	if readKey != key {
+		preparedReadKey = readKey
+	}
+	return &Prepared{Key: key, ReadKey: preparedReadKey, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, SourceStore: r.SourceStore, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{rawTable}}}, nil
 }
 
@@ -240,10 +252,14 @@ func (s *Service) Process(ctx context.Context, r ProcessRequest) (*Processed, er
 	if err != nil {
 		return nil, err
 	}
+	readKey, err := resolveReadKey(key, r.ReadKey)
+	if err != nil {
+		return nil, err
+	}
 	if !cellName.MatchString(r.CellID) {
 		return nil, fmt.Errorf("cell_id %q is not a cell id (ctr_...)", r.CellID)
 	}
-	cache, release, err := s.acquireCache(ctx, key, r.VersionID, r.SourceSize, ownLines(r.OwnLines))
+	cache, release, err := s.acquireCache(ctx, key, readKey, r.VersionID, r.SourceSize, ownLines(r.OwnLines))
 	if err != nil {
 		return nil, err
 	}
@@ -267,13 +283,29 @@ func ownLines(values []string) []string {
 	return slices.Compact(lines)
 }
 
+// resolveReadKey permits the logical source key or its one approved repaired sibling.
+func resolveReadKey(key, requested string) (string, error) {
+	if requested == "" || requested == key {
+		return key, nil
+	}
+	repaired := strings.TrimSuffix(key, ".xml") + ".repaired.xml"
+	if requested != repaired {
+		return "", errors.New("read_key must be the logical source key or its repaired sibling")
+	}
+	return requested, nil
+}
+
 // acquireCache keeps an exact source version and grouping available until its consumer finishes.
-func (s *Service) acquireCache(ctx context.Context, key, version string, size int64, lines []string) (string, func(), error) {
+func (s *Service) acquireCache(ctx context.Context, key, readKey, version string, size int64, lines []string) (string, func(), error) {
 	if s.cfg.CacheRoot == "" {
 		return "", nil, errors.New("SMS cache needs SMSRAW_CACHE_ROOT")
 	}
 	want := s.sourceAddress(key) + "@" + version
-	cacheID := sha256.Sum256([]byte(lit(want) + lit(lines)))
+	cacheIdentity := lit(want) + lit(lines)
+	if readKey != key {
+		cacheIdentity += lit(readKey)
+	}
+	cacheID := sha256.Sum256([]byte(cacheIdentity))
 	cache := filepath.Join(s.cfg.CacheRoot, path.Base(key)+"-"+hex.EncodeToString(cacheID[:])+".sqlite")
 	value, _ := s.cacheLocks.LoadOrStore(cache, semaphore.NewWeighted(1))
 	lock := value.(*semaphore.Weighted)
@@ -284,7 +316,7 @@ func (s *Service) acquireCache(ctx context.Context, key, version string, size in
 	if source, err := rawcopy.CacheSource(cache); err == nil && source == want {
 		return cache, release, nil
 	}
-	body, err := s.open(ctx, key, version, size)
+	body, err := s.open(ctx, readKey, version, size)
 	if err != nil {
 		release()
 		return "", nil, err
@@ -292,7 +324,7 @@ func (s *Service) acquireCache(ctx context.Context, key, version string, size in
 	defer body.Close()
 	if _, err := rawcopy.Cache(body, cache, rawcopy.CacheOptions{Filename: path.Base(key), Own: lines, Source: want}); err != nil {
 		release()
-		return "", nil, fmt.Errorf("cache %s: %w", key, err)
+		return "", nil, fmt.Errorf("cache %s: %w", readKey, err)
 	}
 	return cache, release, nil
 }
@@ -320,12 +352,16 @@ func (s *Service) openRange(ctx context.Context, key, version string) rawcopy.Ra
 // puts each of their pictures into the cell's bucket at <package folder>/attachments/<thread>/; each attachment row's
 // bucket_file is that file's pointer. A failure is also written to the run row.
 func (s *Service) Copy(ctx context.Context, p Prepared) error {
+	readKey := p.ReadKey
+	if readKey == "" { // Temporal histories created before read_key use the logical key.
+		readKey = p.Key
+	}
 	// The run row exists before anything else, so a reader sees the run while the cache is still being built.
 	_, _ = s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE object::extend(%s, {run_id: %s, status: 'running', "+
 		"source_b2_address: %s, source_file_name: %s, selected_threads: %s, tables: %s, created_at: time::now()});",
 		lit(p.Started.RunID), lit(p.Options.Extra), lit(p.Started.RunID), lit(p.Options.B2Address),
 		lit(p.Options.Filename), lit(p.Options.Threads), lit(p.Started.Tables)))
-	cache, release, err := s.acquireCache(ctx, p.Key, p.VersionID, p.Options.FileSize, p.Options.Own)
+	cache, release, err := s.acquireCache(ctx, p.Key, readKey, p.VersionID, p.Options.FileSize, p.Options.Own)
 	if err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
@@ -337,11 +373,17 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 		return err
 	}
 	if len(selected) == 0 {
-		_, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) MERGE {status: 'completed', selected_threads: [], selected_count: 0, rows_added: 0, rows_already_present: 0, attachment_count: 0};", lit(p.Started.RunID)))
+		if _, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) MERGE {status: 'completed', selected_threads: [], selected_count: 0, rows_added: 0, rows_already_present: 0, attachment_count: 0};", lit(p.Started.RunID))); err != nil {
+			return err
+		}
+		if err := os.Remove(cache); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("raw copy completed, but the SQLite cache could not be flushed: %w", err)
+		}
+		_, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
 		return err
 	}
 	p.Options.Threads = selected
-	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, p.Key, p.VersionID)); err != nil {
+	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, readKey, p.VersionID)); err != nil {
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}

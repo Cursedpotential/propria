@@ -67,6 +67,7 @@ type StartRequest struct {
 	OwnLines       []string     `json:"own_lines"`
 	BackupHolder   string       `json:"backup_holder,omitempty"`
 	SourceStore    *SourceStore `json:"source_store,omitempty"`
+	ReadKey        string       `json:"read_key,omitempty"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
@@ -77,6 +78,7 @@ type ProcessRequest struct {
 	SourceSize  int64        `json:"source_size"`
 	OwnLines    []string     `json:"own_lines"`
 	SourceStore *SourceStore `json:"source_store,omitempty"`
+	ReadKey     string       `json:"read_key,omitempty"`
 }
 
 // Activities use the source store recorded by Studio. Requests already in history
