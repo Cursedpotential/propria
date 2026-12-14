@@ -1,0 +1,14 @@
+http:
+  routers:
+    propria-seafile:
+      rule: Host(`seafile.int.mitechconsult.com`)
+      entryPoints: [https]
+      service: propria-seafile
+      middlewares: [tailnet-only@file]
+      tls:
+        certResolver: letsencrypt-dns
+  services:
+    propria-seafile:
+      loadBalancer:
+        servers:
+          - url: http://propria-seafile:80
