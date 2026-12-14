@@ -144,6 +144,7 @@ def _saved_contact_name(value: Any) -> str:
 
 def _group_conversation_names(
     groups: dict[str, list[str]], registry: dict[str, set[tuple[str, str]]], own_numbers: set[str],
+    xml_names: dict[str, str],
 ) -> dict[str, str]:
     owner_ids = {person for number in own_numbers for person, _ in registry.get(number, ())}
     if len(owner_ids) == 1:
@@ -165,7 +166,9 @@ def _group_conversation_names(
             if not participant or participant.casefold() == "self" or number in own_numbers:
                 continue
             matches = registry.get(number, ())
-            if len(matches) == 1:
+            if number in xml_names:
+                members.append(xml_names[number])
+            elif len(matches) == 1:
                 members.append(next(iter(matches))[1])
             else:
                 members.append(f"…{number[-4:]}" if number else participant)
@@ -196,6 +199,16 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
         key: min(values, key=lambda item: (-item[0], -item[1], item[2].casefold(), item[2]))[2]
         for key, values in candidates.items()
     }
+    # A group MMS label can describe the sender alone. Match participants
+    # against individual XML conversations in this holder's raw table.
+    by_phone: dict[str, set[str]] = defaultdict(set)
+    for key, name in names.items():
+        if phone := _phone_registry_key(key):
+            by_phone[phone].add(name)
+    xml_names = {phone: next(iter(labels)) for phone, labels in by_phone.items() if len(labels) == 1}
+    for address in addresses:
+        if address not in groups and (phone := _phone_registry_key(address)) in xml_names:
+            names.setdefault(address, xml_names[phone])
     missing = {
         address: [_phone_registry_key(part) for part in re.split(r"[,~]", address)]
         for address in addresses if address not in names and address not in groups
@@ -225,7 +238,7 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
             phone for run in runs for line in (run.get("own_lines_used_for_key") or [])
             if isinstance(line, str) and (phone := _phone_registry_key(line))
         }
-        names.update(_group_conversation_names(groups, registry, own_numbers))
+        names.update(_group_conversation_names(groups, registry, own_numbers, xml_names))
     return names
 
 

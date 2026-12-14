@@ -31,6 +31,10 @@ Thread keys use the backup's device lines. Process saves those lines with the so
 | GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, read from the cell bucket through the row's `bucket_file` pointer, with its MIME type. |
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
 
+## Raw conversation names
+
+Use the backup XML's usable `contact_name` first. For a group, resolve each participant from individual conversations in that holder's raw table. A group MMS sender cannot name the whole group. When the exact thread has no name, use an unambiguous XML name for the same phone number before looking up the shared contact registry. Keep the original labels, participant addresses and thread keys intact.
+
 ## Errors
 
 The copy workflow checks Matt's saved exact thread decisions before any cached records or attachments are published. Explicit selection rejects a request containing any Always Remove key. Saved Keep selection intersects the Keep keys with the exact source's SQLite cache. A successful raw copy flushes that cache after the raw rows, attachments and run receipt are persisted.
