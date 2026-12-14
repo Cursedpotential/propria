@@ -394,6 +394,42 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 			return fail(err)
 		}
 		report(StepVerified)
+	case RoutePhotoMetadata:
+		if in.Member.MembershipRevision < 1 || in.Member.MemberID == "" || detection.ArchiveMember != "" {
+			update.Error = "Photo metadata needs a whole member in a committed Studio Package"
+			report(StepDeferred)
+			return update, nil
+		}
+		parser := fmt.Sprintf("intake.photo_metadata:1:%d", in.Member.MembershipRevision)
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, parser)
+		update.GenerationID = selection.GenerationID
+		request := photoContextRequest{
+			SynapseRequest: selection, Member: in.Member,
+			MembershipRevision: in.Member.MembershipRevision,
+		}
+		step := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			StartToCloseTimeout: pythonStepBudget, HeartbeatTimeout: pythonStepHeartbeat,
+			RetryPolicy: retry(3, 5*time.Second, time.Minute),
+		})
+		report(StepExtracting)
+		if err := workflow.ExecuteActivity(step, PhotoMetadataActivityName, request).Get(ctx, nil); err != nil {
+			return fail(err)
+		}
+		report(StepVerifying)
+		var verified photoContextReceipt
+		if err := workflow.ExecuteActivity(step, PhotoMetadataVerifyActivityName, request).Get(ctx, &verified); err != nil {
+			return fail(err)
+		}
+		update.RecordCount = &verified.RecordCount
+		update.VerifyResult = VerifyVerified
+		if verified.Status == "partial" {
+			update.VerifyResult, update.VerifyMessage, update.Error = VerifyPartial, verified.Message, verified.Message
+		}
+		if err := publish(); err != nil {
+			update.RecordCount = nil
+			return fail(err)
+		}
+		report(StepVerified)
 	case RouteDeferred:
 		update.Error = detection.Reason
 		report(StepDeferred)
@@ -413,6 +449,18 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		}
 	}
 	return update, nil
+}
+
+type photoContextRequest struct {
+	superindex.SynapseRequest
+	Member             Member `json:"member"`
+	MembershipRevision int64  `json:"membership_revision"`
+}
+
+type photoContextReceipt struct {
+	RecordCount int    `json:"record_count"`
+	Status      string `json:"status"`
+	Message     string `json:"message"`
 }
 
 // groupDigits formats a count with thousands separators for a readable verify message.

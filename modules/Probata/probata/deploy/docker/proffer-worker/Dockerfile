@@ -59,7 +59,7 @@ FROM python:3.12-slim-bookworm
 
 # Debian's python3 (3.11) keeps the library-validation venv exactly as before; the worker uses /usr/local/bin/python.
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates tzdata python3 python3-venv libmagic1 \
+    && apt-get install --no-install-recommends -y ca-certificates tzdata python3 python3-venv libmagic1 libimage-exiftool-perl \
     && rm -rf /var/lib/apt/lists/* \
     && /usr/bin/python3 -m venv --copies /opt/library-validation/venv \
     && groupadd --system --gid 10001 platform \

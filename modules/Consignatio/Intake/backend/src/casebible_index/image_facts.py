@@ -15,7 +15,6 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .image_decode import HEIF_EXTENSIONS, jpeg_derivative
 from .original_time import OriginalTime, resolve_original_time
 
 _SCREENSHOT_HINTS = (
@@ -138,6 +137,8 @@ def read_image_facts(
     lowered = original_name.casefold()
     facts.is_screenshot = facts.is_screenshot or any(hint in lowered for hint in _SCREENSHOT_HINTS)
     if ocr:
+        from .image_decode import HEIF_EXTENSIONS, jpeg_derivative
+
         source = (
             jpeg_derivative(path, edge=2048) if path.suffix.casefold() in HEIF_EXTENSIONS else path
         )

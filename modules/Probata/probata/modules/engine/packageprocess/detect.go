@@ -114,7 +114,7 @@ func DetectMember(head []byte, name string) Detection {
 func finish(d Detection) Detection {
 	entry := routeForDetection(d.DetectedFormat, d.Signature)
 	d.Route, d.Template = entry.Route, entry.Template
-	if entry.Route != RouteDuckDB && entry.Route != RouteSBV {
+	if entry.Route == RouteDeferred || entry.Route == RouteNeedsParser {
 		d.Reason = entry.Note
 	}
 	return d
@@ -137,6 +137,9 @@ func ApplySourceKind(d Detection, sourceKind string) Detection {
 	case d.Route == RouteDuckDB && sourceKind == "ai_conversation" && !aiChatTemplates[d.Template]:
 		d.Route, d.Template = RouteNeedsParser, ""
 		d.Reason = "an AI-conversation package member that is not a conversation export; the created-works Activity is not built yet"
+	case d.Route == RoutePhotoMetadata && sourceKind != "image":
+		d.Route = RouteNeedsParser
+		d.Reason = "Photo metadata requires an image source"
 	}
 	return d
 }

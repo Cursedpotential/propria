@@ -117,6 +117,19 @@ type Member struct {
 	SourceKind   string `json:"source_kind"`
 	// ByteLength is the pinned size in bytes; only container members carry it.
 	ByteLength int64 `json:"byte_length,omitempty"`
+	// MembershipRevision pins the Studio snapshot used for companion lookup.
+	MembershipRevision int64 `json:"membership_revision,omitempty"`
+	// PhotoSidecars are potential companions from the same resolved Studio membership.
+	PhotoSidecars []PhotoSidecar `json:"photo_sidecars,omitempty"`
+}
+
+type PhotoSidecar struct {
+	Path          string          `json:"path"`
+	MemberID      string          `json:"member_id"`
+	SourceRef     string          `json:"source_ref"`
+	B2Version     string          `json:"b2_version"`
+	ByteLength    int64           `json:"byte_length"`
+	RecordPointer json.RawMessage `json:"record_pointer,omitempty"`
 }
 
 // RegisterSourceRequest asks the Python Activity to register one container member as a context source.

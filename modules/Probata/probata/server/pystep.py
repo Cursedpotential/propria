@@ -57,6 +57,8 @@ STEPS: dict[str, tuple[str, str]] = {
     ),
     "duckdb_extract_context_activity": ("casebible_index.investigation.duckdb_context", "extract_context"),
     "duckdb_verify_context_activity": ("casebible_index.investigation.duckdb_context", "verify_context"),
+    "package_photo_metadata_activity": ("casebible_index.investigation.photo_context", "extract_photo_context"),
+    "package_verify_photo_metadata_activity": ("casebible_index.investigation.photo_context", "verify_photo_context"),
     "package_chunk_plan_activity": (
         "server.temporal.package_chunk_plan_activities",
         "package_chunk_plan_activity",

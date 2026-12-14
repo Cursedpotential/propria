@@ -19,6 +19,8 @@ const (
 	RouteSBV = "sbv"
 	// RouteDuckDB extracts text with a retained DuckDB template on the dedicated duckdb-elt service.
 	RouteDuckDB = "duckdb"
+	// RoutePhotoMetadata reads the pinned image and a companion from the same Package.
+	RoutePhotoMetadata = "photo_metadata"
 	// RouteDeferred marks media and embedded material that the separate, not yet built, embedded-material Activity owns.
 	RouteDeferred = "deferred_embedded_material"
 	// RouteNeedsParser marks a detected or undetected format for which no parser route exists yet. It is a visible

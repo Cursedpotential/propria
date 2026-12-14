@@ -10,6 +10,7 @@ RUN --mount=type=cache,id=propria-linode-worker-gomod,target=/go/pkg/mod --mount
 
 FROM platform-proffer-worker:linode-20261209-litellm
 USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libimage-exiftool-perl && rm -rf /var/lib/apt/lists/*
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=builder /out/proffer-worker /out/derive-sms /out/toolkit-currency-review /out/context-graph /usr/local/bin/

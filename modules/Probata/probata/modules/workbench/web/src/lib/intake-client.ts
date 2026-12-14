@@ -74,7 +74,7 @@ export interface ProcessReceipt {
 }
 
 /** The orchestrator's routing decision for one member; `needs_parser` means no parser is registered for it yet. */
-export type ProcessRoute = "sbv" | "duckdb" | "deferred_embedded_material" | "needs_parser";
+export type ProcessRoute = "sbv" | "duckdb" | "photo_metadata" | "deferred_embedded_material" | "needs_parser";
 export interface PackageProcessMember {
   path: string;
   b2_version: string;
@@ -274,6 +274,8 @@ export function routeLabel(route: ProcessRoute): string {
       return "SBV parser";
     case "duckdb":
       return "DuckDB template";
+    case "photo_metadata":
+      return "Photo metadata";
     case "deferred_embedded_material":
       return "Embedded material (deferred)";
     case "needs_parser":

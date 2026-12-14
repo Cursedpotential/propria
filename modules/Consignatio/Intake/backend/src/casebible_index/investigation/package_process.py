@@ -230,9 +230,22 @@ async def resolve_members(request: dict) -> dict:
     # Container Studio, never from rows the retired accept step copied into Intake.
     listing = await studio_listing(request["package_id"])
     if listing is not None:
+        from ..photo_metadata import takeout_json_candidates
+
         roots = configured_roots()
+        by_path: dict[str, list[dict]] = {}
         for member in listing["members"]:
             member_source_ref({"source_ref": member["source_ref"]}, roots)
+            by_path.setdefault(member["path"], []).append(member)
+        for member in listing["members"]:
+            matches = takeout_json_candidates(member["path"], by_path)
+            if matches:
+                member["photo_sidecars"] = [
+                    {key: item.get(key) for key in (
+                        "path", "member_id", "source_ref", "b2_version", "byte_length", "record_pointer",
+                    )}
+                    for path in matches for item in by_path[path]
+                ]
         return {"package_id": request["package_id"], "members": listing["members"]}
     try:
         unit = await read_unit_payload(

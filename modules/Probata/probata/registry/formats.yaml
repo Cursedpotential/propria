@@ -145,10 +145,9 @@ formats:
       - alias: text
         found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: media_image
-    route: deferred
-    route_note: "image bytes; the embedded-material Activity is not built yet"
+    route: photo_metadata
     source_type: media
-    note: "Engine route constant is deferred_embedded_material; embedded-material Activity not built. Engine source kind: image."
+    note: "Read embedded metadata and match a companion within the adopted Package. Engine source kind: image."
     found_in:
       - modules/Probata/probata/modules/engine/packageprocess/routes_generated.go
     aliases: []

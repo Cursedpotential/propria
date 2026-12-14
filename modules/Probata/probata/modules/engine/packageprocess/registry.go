@@ -23,6 +23,7 @@ const FormatRegistryEnv = "FORMAT_REGISTRY_FILE"
 const (
 	registryRouteSBV         = "sbv"
 	registryRouteDuckDB      = "duckdb"
+	registryRoutePhoto       = "photo_metadata"
 	registryRouteDeferred    = "deferred"
 	registryRouteNeedsParser = "needs_parser"
 )
@@ -50,6 +51,8 @@ func (f RegistryFormat) EngineRoute() string {
 		return RouteSBV
 	case registryRouteDuckDB:
 		return RouteDuckDB
+	case registryRoutePhoto:
+		return RoutePhotoMetadata
 	case registryRouteDeferred:
 		return RouteDeferred
 	}
@@ -108,7 +111,7 @@ func ParseFormatRegistry(raw []byte) (*FormatRegistry, error) {
 			return nil, errors.New("format registry has an entry without an id")
 		}
 		switch entry.Route {
-		case registryRouteSBV, registryRouteDuckDB, registryRouteDeferred, registryRouteNeedsParser:
+		case registryRouteSBV, registryRouteDuckDB, registryRoutePhoto, registryRouteDeferred, registryRouteNeedsParser:
 		default:
 			return nil, fmt.Errorf("format registry entry %q has unknown route %q (allowed: sbv, duckdb, deferred, needs_parser)", id, entry.Route)
 		}

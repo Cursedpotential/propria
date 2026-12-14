@@ -183,6 +183,8 @@ export function RouteChip({
       return <span className="route-chip route-chip--slate">SBV stream</span>;
     case "duckdb":
       return <span className="route-chip route-chip--slate">{template ? `DuckDB · ${template}` : "DuckDB"}</span>;
+    case "photo_metadata":
+      return <span className="route-chip route-chip--slate">Photo metadata</span>;
     case "deferred_embedded_material":
       return <span className="route-chip route-chip--muted">Embedded material: separate Activity</span>;
     case "needs_parser":

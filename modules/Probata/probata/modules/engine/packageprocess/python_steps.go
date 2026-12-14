@@ -122,6 +122,8 @@ var PythonSteps = []steprunner.Step{
 	// The DuckDB server has two extraction slots; a third call would only wait there.
 	{Name: DuckDBExtractActivity, MemoryMB: 1536, MaxParallel: 2, Env: duckdbEnv, Setup: SchemaSetupStepName},
 	{Name: DuckDBVerifyActivity, MemoryMB: 1024, MaxParallel: 2, Env: duckdbEnv, Setup: SchemaSetupStepName},
+	{Name: PhotoMetadataActivityName, MemoryMB: 1024, MaxParallel: 1, Env: intakeEnv, Setup: SchemaSetupStepName},
+	{Name: PhotoMetadataVerifyActivityName, MemoryMB: 1024, MaxParallel: 2, Env: intakeEnv, Setup: SchemaSetupStepName},
 	// The chunk plan loads the neural chunker in each child; two threads per child keep parallel children from
 	// oversubscribing the CPUs.
 	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2, Setup: SchemaSetupStepName,
@@ -152,3 +154,8 @@ func PythonStepNames() []string {
 	}
 	return names
 }
+
+const (
+	PhotoMetadataActivityName       = "package_photo_metadata_activity"
+	PhotoMetadataVerifyActivityName = "package_verify_photo_metadata_activity"
+)

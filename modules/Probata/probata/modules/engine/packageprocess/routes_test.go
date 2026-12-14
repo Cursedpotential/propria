@@ -70,11 +70,11 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 			if err != nil || string(legacy) != row.Template {
 				t.Errorf("legacy mapping of %q = %q (%v), table says %q", row.Format, legacy, err, row.Template)
 			}
-		case RouteSBV, RouteDeferred, RouteNeedsParser:
+		case RouteSBV, RoutePhotoMetadata, RouteDeferred, RouteNeedsParser:
 			if row.Template != "" {
 				t.Errorf("%s row %q must not name a DuckDB template", row.Route, row.Format)
 			}
-			if row.Note == "" && row.Route != RouteSBV {
+			if row.Note == "" && (row.Route == RouteDeferred || row.Route == RouteNeedsParser) {
 				t.Errorf("%s row %q needs a reason", row.Route, row.Format)
 			}
 		default:
@@ -105,7 +105,7 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 			t.Errorf("table names %q, which is not a retained DuckDB template", name)
 		}
 	}
-	for _, route := range []string{RouteSBV, RouteDuckDB, RouteDeferred, RouteNeedsParser} {
+	for _, route := range []string{RouteSBV, RouteDuckDB, RoutePhotoMetadata, RouteDeferred, RouteNeedsParser} {
 		if !routes[route] {
 			t.Errorf("route %q is not used by any table row", route)
 		}

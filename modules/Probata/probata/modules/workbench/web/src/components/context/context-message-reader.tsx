@@ -552,6 +552,7 @@ function MessageRecordInspector({ record, selection }: { record: ContextRecord; 
 }
 
 function RecordInspector({ record, selection }: { record: ContextRecord; selection: ContextSelection }) {
+  const photo = record.kind === "image_metadata";
   const [details, setDetails] = useState<"record" | "json" | "provenance">("record");
   const sbv = object(record.native.sbv_record);
   const retained = text(sbv.Raw);
@@ -569,13 +570,13 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
     <section className="min-w-0 rounded-pw-control border" aria-label="Selected ingested record">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
         <div>
-          <h4 className="font-semibold">{recordSender(record)}</h4>
+          <h4 className="font-semibold">{photo ? "Photo metadata" : recordSender(record)}</h4>
           <p className="text-xs text-pw-text-muted">{recordTime(record)}</p>
         </div>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Record details">
           {(
             [
-              ["record", "Message"],
+              ["record", photo ? "Metadata" : "Message"],
               ["json", "JSON"],
               ["provenance", "Provenance"],
             ] as const
@@ -598,7 +599,9 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
             {warning}
           </p>
         )}
-        {details === "record" ? (
+        {details === "record" && photo ? (
+          <PhotoMetadataDetails native={native} />
+        ) : details === "record" ? (
           <>
             <p className="whitespace-pre-wrap break-words text-sm">{body(record) || "No text body"}</p>
             {exactSource ? (
@@ -649,10 +652,50 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
             <JsonPreview value={native} />
           </>
         ) : (
-          <JsonPreview value={locator} />
+          <JsonPreview value={photo ? { locator, image: native.image, sidecars: native.sidecars } : locator} />
         )}
       </div>
     </section>
+  );
+}
+
+function PhotoMetadataDetails({ native }: { native: NativeFields }) {
+  const metadata = object(native.metadata);
+  const image = object(native.image);
+  const sidecars = Array.isArray(native.sidecars) ? native.sidecars.map(object) : [];
+  const notes = Array.isArray(metadata.notes) ? metadata.notes : [];
+  const groups = [
+    { label: "Capture time", value: object(metadata.capture_time) },
+    { label: "Location", value: object(metadata.location) },
+  ];
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="break-all">{text(image.path)}</p>
+      {groups.map(({ label, value }) => {
+        const candidates = Array.isArray(value.candidates) ? value.candidates.map(object) : [];
+        const preferred = object(value.preferred);
+        return (
+          <section key={label} className="space-y-1" aria-label={label}>
+            <h5 className="font-semibold">{label}</h5>
+            {value.status === "unresolved" && <p>{label === "Capture time" ? "Sources disagree or use different clocks." : "Source locations differ."}</p>}
+            {candidates.length === 0 && <p>Unknown</p>}
+            {candidates.map((candidate, index) => (
+              <p key={index}>
+                {text(candidate.value) ||
+                  (Array.isArray(candidate.coordinates) ? candidate.coordinates.join(", ") : "")}
+                {" · "}{text(candidate.field)}
+                {candidate.field === preferred.field && preferred.field ? " · Preferred" : ""}
+              </p>
+            ))}
+          </section>
+        );
+      })}
+      {sidecars.map((sidecar, index) => (
+        <p key={index} className="break-all">Sidecar · {text(sidecar.path)}</p>
+      ))}
+      {sidecars.length === 0 && <p>No matching Takeout sidecar in this Package.</p>}
+      {notes.map((note, index) => <p key={index} role="status">{text(note)}</p>)}
+    </div>
   );
 }
 

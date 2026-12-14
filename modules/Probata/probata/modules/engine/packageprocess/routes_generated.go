@@ -13,7 +13,7 @@ var routeTable = []RouteEntry{
 	{Format: "facebook_messenger_html", Route: RouteSBV, Note: "Messenger HTML retains exact native record bytes through SBV"},
 	{Format: "generic_html_document", Route: RouteDuckDB, Template: "generic_html_document"},
 	{Format: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"},
-	{Format: "media_image", Route: RouteDeferred, Note: "image bytes; the embedded-material Activity is not built yet"},
+	{Format: "media_image", Route: RoutePhotoMetadata},
 	{Format: "media_video", Route: RouteDeferred, Note: "video bytes; the embedded-material Activity is not built yet"},
 	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
 	{Format: "smsbackuprestore_calls_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},

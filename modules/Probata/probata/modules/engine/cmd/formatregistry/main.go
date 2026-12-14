@@ -66,10 +66,11 @@ func generate(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("format registry has no canonical formats")
 	}
 	routes := map[string]string{
-		"sbv":          "RouteSBV",
-		"duckdb":       "RouteDuckDB",
-		"deferred":     "RouteDeferred",
-		"needs_parser": "RouteNeedsParser",
+		"sbv":            "RouteSBV",
+		"duckdb":         "RouteDuckDB",
+		"photo_metadata": "RoutePhotoMetadata",
+		"deferred":       "RouteDeferred",
+		"needs_parser":   "RouteNeedsParser",
 	}
 	seen := make(map[string]bool, len(catalog.Formats))
 	var source bytes.Buffer
