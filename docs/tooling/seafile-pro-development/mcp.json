@@ -3,7 +3,7 @@
   "mcpServers": {
     "seafile-pro": {
       "type": "streamable-http",
-      "url": "https://mcp.mitechconsult.com/servers/01b4805f34054426b9fd88fb76255257/mcp",
+      "url": "https://seafile.mcp.mitechconsult.com/mcp",
       "auth": {
         "type": "oauth",
         "client": {"mode": "dcr"},

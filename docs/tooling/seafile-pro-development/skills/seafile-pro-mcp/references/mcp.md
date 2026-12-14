@@ -1,6 +1,6 @@
 # Hosted MCP development
 
-Use the existing Linode MCP runtime through the Hetzner ContextForge route declared in `mcp.json`. Connect the ChatGPT plugin using the owner's Logto account. Call `seafile_docs` with no arguments to list skills, with `query` to find relevant pages, or with `page` to return the complete Markdown.
+Use the existing Linode MCP runtime through the [named Seafile MCP endpoint](https://seafile.mcp.mitechconsult.com/mcp) declared in `mcp.json`. Connect the ChatGPT plugin using the owner's Logto account. Call `seafile_docs` with no arguments to list skills, with `query` to find relevant pages, or with `page` to return the complete Markdown.
 
 Use `seafile_instance` for `status`, `libraries`, `create_library`, `directory`, `read_text` and `write_text`. Start with `status` to verify the connection. Use `libraries` to select the library ID and pass an absolute library path for folder and file operations. Use `replace=true` to replace an existing text file. The Seafile account token is stored in the runtime's server-side connection file.
 
