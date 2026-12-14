@@ -55,22 +55,18 @@ const (
 // stepEnv is exactly what the two steps may see: Container Studio's hosted working database login (as the Platform
 // API's mount reads it), its scan roots and location settings, Matt's subjects, the B2 store for the .propria/ home
 // and Unity for the containers volume check. Values come from deploy/proffer-worker.yaml (copied from deploy/exec.yaml).
-var stepEnv = []steprunner.EnvBinding{
+var stepEnv = steprunner.WithStorage([]steprunner.EnvBinding{
 	{Child: "CS_DB_MODE"}, {Child: "CS_DB_URL"}, {Child: "CS_DB_NAMESPACE"}, {Child: "CS_DB_DATABASE"},
 	{Child: "CS_DB_USERNAME"}, {Child: "CS_DB_PASSWORD_FILE"}, {Child: "CS_DB_AUTH_LEVEL"},
 	{Child: "CS_DB_ENGINE_SERIES"}, {Child: "CS_DB_INSECURE_REMOTE_OK"},
 	{Child: "CS_SCAN_ROOTS_JSON"}, {Child: "CS_MOUNT_ALIASES_JSON"}, {Child: "CS_SUPERINDEX_PREFIXES_JSON"},
 	{Child: "CS_RETIRED_KEY_PREFIXES_JSON"}, {Child: "CS_OWNER_SUBJECTS"},
-	{Child: "OBJECT_STORES_JSON"}, {Child: "PROPRIA_PLACEMENT_UNITY_URL"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_SCHEME"}, {Child: "PROPRIA_PRIMARY_STORAGE_BUCKET"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_HOME_PREFIX"}, {Child: "PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_NAME"}, {Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT"},
-	{Child: "PROPRIA_UPLOAD_STORAGE_SCHEME"}, {Child: "PROPRIA_UPLOAD_STORAGE_BUCKET"},
-	{Child: "CS_SOURCE_BUCKET"},
+	{Child: "PROPRIA_PLACEMENT_UNITY_URL"},
+
 	// The kit's search client reads the Platform API's internal address from PLATFORM_API_URL only (2026-11-25; the
 	// SMS proposal's copy-quality lookup and the rescan's Unity re-find both call it).
 	{Child: "PLATFORM_API_URL"},
-}
+})
 
 // Steps is the two approval steps with their default caps (MiB of RLIMIT_DATA, steprunner): one database connection
 // and the kit's create/adopt code; override with STEP_CONTAINER_STUDIO_PROPOSAL_EXECUTE_STEP_MEMORY_MB and friends.

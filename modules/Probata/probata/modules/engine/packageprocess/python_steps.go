@@ -43,14 +43,12 @@ var platformStoreEnv = []steprunner.EnvBinding{
 	{Child: "PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL"},
 }
 
-// intakeEnv is what the Intake steps read besides the store: B2 credentials (OBJECT_STORES_JSON), the readable roots
+// intakeEnv is what the Intake steps read besides the store: provider credentials (OBJECT_STORES_JSON), the readable roots
 // (SOURCE_ROOTS_JSON) and the Platform origin for Container Studio membership and context products, which Intake
 // calls PROPRIA_PLACEMENT_PLATFORM_URL and the Go worker already holds as PLATFORM_API_URL.
-var intakeEnv = append([]steprunner.EnvBinding{
-	{Child: "OBJECT_STORES_JSON"},
-	{Child: "SOURCE_ROOTS_JSON"},
+var intakeEnv = steprunner.WithStorage(append([]steprunner.EnvBinding{
 	{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: ReviewAPIURLEnv},
-}, platformStoreEnv...)
+}, platformStoreEnv...))
 
 // duckdbEnv adds the dedicated DuckDB extraction server for the two DuckDB steps.
 var duckdbEnv = append([]steprunner.EnvBinding{

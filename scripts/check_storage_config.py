@@ -17,6 +17,7 @@ NON_RUNTIME_DIRS = {
     "snapshots", "testdata", "tests", "vendor", "vendored", "__tests__",
 }
 CONFIG_OWNERS = {
+    "modules/Consignatio/ContainerStudio/src/propria_containerkit/storage_config.py",
     "modules/Consignatio/ContainerStudio/src/propria_containerkit/locations.py",
     "modules/Consignatio/Intake/backend/src/casebible_index/object_store.py",
     "modules/Probata/probata/modules/engine/objectstores/objectstores.go",
@@ -165,7 +166,7 @@ def python_blobs(files: dict[str, str]):
                 stream.read(1)
 
 
-def python_implementations(source: bytes, path: str):
+def python_implementations(source: bytes, path: str, identifiers=None):
     try:
         tree = ast.parse(source, filename=path)
     except (SyntaxError, ValueError):
@@ -189,12 +190,22 @@ def python_implementations(source: bytes, path: str):
             tuple(ast.dump(statement) for statement in body),
         )
         fingerprint = hashlib.sha256(repr(implementation).encode("utf-8")).digest()
+        if identifiers is not None:
+            # Equal bodies must mention the same identifiers. Skip unrelated
+            # blobs before parsing them, keeping the full comparison in CI.
+            names = {
+                child.id.encode("ascii")
+                for statement in body for child in ast.walk(statement)
+                if isinstance(child, ast.Name) and child.id.isascii()
+            }
+            identifiers[fingerprint] = sorted(names, key=len, reverse=True)[:3]
         yield fingerprint, node.name, node.lineno
 
 
 def duplicate_functions(comparison: str, audit: bool):
     occurrences = defaultdict(list)
     candidates = defaultdict(list)
+    identifiers = {}
     if audit:
         files = dict(python_files(None))
         sources = (
@@ -234,7 +245,7 @@ def duplicate_functions(comparison: str, audit: bool):
         }
         changed_files = {path: oid for path, oid in files.items() if path in original_paths}
         for path, source in python_blobs(changed_files):
-            implementations = list(python_implementations(source, path))
+            implementations = list(python_implementations(source, path, identifiers))
             prior_names = previous.get(original_paths[path], Counter())
             prior_counts = Counter()
             for (fingerprint, _), count in prior_names.items():
@@ -252,6 +263,10 @@ def duplicate_functions(comparison: str, audit: bool):
         sources = python_blobs({path: oid for path, oid in files.items() if path not in changed_files})
 
     for path, source in sources:
+        if not audit and source.isascii() and not any(
+            all(name in source for name in identifiers[key]) for key in candidates
+        ):
+            continue
         for fingerprint, name, definition in python_implementations(source, path):
             location = (path, definition, name)
             if audit or fingerprint in candidates:

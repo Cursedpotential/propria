@@ -41,12 +41,11 @@ var (
 		{Child: "AI_CONTENT_ROOT"}, {Child: "AI_CONTENT_SOURCE_ROOT"}, {Child: "AI_CONTENT_MODEL"},
 		{Child: "AI_CONTENT_CLOUD_BASE_URL"}, {Child: "AI_CONTENT_CLOUD_MODEL"}, {Child: "AI_CONTENT_CLOUD_API_KEY_FILE"},
 	}
-	aiContextEnv = []steprunner.EnvBinding{
+	aiContextEnv = steprunner.WithStorage([]steprunner.EnvBinding{
 		{Child: "AI_CONTEXT_ROOT"}, {Child: "AI_CONTEXT_SOURCE_ROOT"}, {Child: "AI_CONTEXT_MASTER_ROOT"},
-		{Child: "AI_CONTEXT_B2_CREDENTIALS_FILE"}, {Child: "AI_CONTEXT_B2_ENDPOINT_URL"}, {Child: "AI_CONTEXT_S3_ENDPOINT_URL"},
 		{Child: "AI_CONTEXT_MODEL_BASE_URL"}, {Child: "AI_CONTEXT_MODEL_ID"}, {Child: "AI_CONTEXT_MODEL_API_KEY_FILE"},
 		{Child: "AI_CONTEXT_SEGMENT_BASE_URL"}, {Child: "AI_CONTEXT_SEGMENT_MODEL_ID"}, {Child: "AI_CONTEXT_SEGMENT_API_KEY_FILE"},
-	}
+	})
 	documentContextEnv = []steprunner.EnvBinding{{Child: "DOCUMENT_CONTEXT_ROOT"}, {Child: "UPLOAD_ORIGIN_URL"}}
 	retainedEnv        = []steprunner.EnvBinding{
 		{Child: "AI_CONTENT_ROOT"}, {Child: "AI_MASTER_ROOT"}, {Child: "NATIVE_REVIEW_MASTER_ROOT"}, {Child: "NATIVE_REVIEW_ORIGINAL_ROOT"},

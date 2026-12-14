@@ -20,24 +20,15 @@ const (
 	recoverChatWorksStep     = "recover_chat_works_step"
 )
 
-var chatExportEnv = []steprunner.EnvBinding{
+var chatExportEnv = steprunner.WithStorage([]steprunner.EnvBinding{
 	{Child: "INTAKE_CONTEXT_BACKEND_URL"},
-	{Child: "OBJECT_STORES_JSON"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_SCHEME"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_BUCKET"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_HOME_PREFIX"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_NAME"},
-	{Child: "PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT"},
-	{Child: "PROPRIA_UPLOAD_STORAGE_SCHEME"},
-	{Child: "PROPRIA_UPLOAD_STORAGE_BUCKET"},
-	{Child: "CS_SOURCE_BUCKET"},
+
 	{Child: "SURREAL_ANALYSIS_URL", Parent: "SMSRAW_SURREAL_URL"},
 	{Child: "SURREAL_ANALYSIS_NS", Parent: "SMSRAW_SURREAL_NS"},
 	{Child: "SURREAL_ANALYSIS_DB", Parent: "SMSRAW_SURREAL_DB"},
 	{Child: "SURREAL_ANALYSIS_USER", Parent: "SMSRAW_SURREAL_USER"},
 	{Child: "SURREAL_ANALYSIS_PASSWORD", Parent: "SMSRAW_SURREAL_PASSWORD"},
-}
+})
 
 var (
 	chatPackageID       = regexp.MustCompile(`^pkg_([0-9a-f]{24}|[0-9a-f]{32})$`)
