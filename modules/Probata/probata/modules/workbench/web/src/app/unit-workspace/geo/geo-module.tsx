@@ -130,7 +130,7 @@ function MapView({
   };
   const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
-  const [layersOpen, setLayersOpen] = useState(() => !DRAWN.some((key) => layers[key]) && !view.dual);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [layersRight, setLayersRight] = useState(false);
   const [layersWide, setLayersWide] = useState(false);
   // A link, Back or "follow a row" changes what is drawn without Draw map: the ticks follow it (set while rendering, the
@@ -297,7 +297,10 @@ function MapView({
       }
     return out.filter((item) => !grouped.has(item.key)).sort((x, y) => x.start_et.localeCompare(y.start_et));
   }, [records.rows, short, layers.points, allPaths, shownPoints]);
-  const onSelect = (next: GeoSelection) => set({ selection: next });
+  const onSelect = (next: GeoSelection) => {
+    setFocus(null);
+    set({ selection: next });
+  };
   const readError = paths.error || points.error || homes.error || activities.error || records.error;
   const count = (label: string, w: GeoWindow<unknown> | undefined, shown: number) =>
     w ? (

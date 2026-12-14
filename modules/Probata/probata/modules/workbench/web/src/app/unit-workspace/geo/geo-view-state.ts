@@ -30,8 +30,8 @@ export const EVENT_KINDS = [
 /** The kinds ticked when a link names none: everything but the GPS points, which are a large read. */
 const DEFAULT_KINDS: string[] = ["visit", "activity", "path", "gap"];
 export type EventKind = (typeof EVENT_KINDS)[number][0];
-/** The basemap the page opens on (owner 2026-11-12 13:00: "Stadia dark"). Without a Stadia key the map draws CARTO Dark. */
-const DEFAULT_BASEMAP: Basemap = "stadia-dark";
+/** Open on the street and building style. An explicit bookmarked basemap still takes precedence. */
+const DEFAULT_BASEMAP: Basemap = "stadia-bright";
 const BASEMAPS: Basemap[] = [
   "carto-dark",
   "carto-light",

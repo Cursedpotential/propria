@@ -361,15 +361,58 @@ function PathPoints({
   onSelect: (selection: GeoSelection) => void;
 }) {
   const matched = useMemo(() => pathPointRecords(path, points), [path, points]);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const current = focusedIndex === null ? null : Math.min(focusedIndex, path.points.length - 1);
+  const focusPoint = (index: number) => {
+    const coordinate = path.points[index];
+    if (!coordinate) return;
+    setFocusedIndex(index);
+    onFocus([coordinate[0], coordinate[1]]);
+  };
   return (
     <div className="pw-geo-pathpoints" role="group" aria-label="Points in this path">
       <h4 className="pw-geo-points-title">GPS points · {path.points.length.toLocaleString()}</h4>
+      {path.points.length > 0 && (
+        <div className="pw-geo-track-stepper" role="group" aria-label="Follow recorded track">
+          <button
+            type="button"
+            className="pw-geo-btn"
+            disabled={current === null || current < 1}
+            onClick={() => focusPoint((current ?? 0) - 1)}
+          >
+            Previous point
+          </button>
+          <button
+            type="button"
+            className="pw-geo-btn"
+            disabled={current === path.points.length - 1}
+            onClick={() => focusPoint((current ?? -1) + 1)}
+          >
+            {current === null ? "Start track" : "Next point"}
+          </button>
+          {path.points.length > 1 && (
+            <input
+              type="range"
+              aria-label="Track point"
+              min={1}
+              max={path.points.length}
+              value={(current ?? 0) + 1}
+              onChange={(event) => focusPoint(Number(event.target.value) - 1)}
+            />
+          )}
+          {current !== null && (
+            <span role="status">
+              Point {current + 1} of {path.points.length} {path.point_times_et[current]?.slice(11, 19) || ""}
+            </span>
+          )}
+        </div>
+      )}
       {path.points.map((c, i) => {
         const t = path.point_times_et[i] ?? "",
           known = matched[i];
         const select = () => {
           if (known) onSelect({ kind: "point", id: known.id });
-          onFocus([c[0], c[1]]);
+          focusPoint(i);
         };
         return (
           <div
@@ -377,6 +420,7 @@ function PathPoints({
             className="pw-geo-pathpoint"
             role="button"
             tabIndex={0}
+            aria-current={current === i ? "step" : undefined}
             aria-label={`Point ${i + 1}, ${t}${known ? ", open point details" : ", focus coordinate; metadata unavailable"}`}
             onClick={select}
             onKeyDown={(e) => {

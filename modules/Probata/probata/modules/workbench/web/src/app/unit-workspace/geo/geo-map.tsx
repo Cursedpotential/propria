@@ -22,7 +22,6 @@ import {
   GPS_POINT_COLOR,
   DUAL_COLOR,
   GENESEE_CENTER,
-  GENESEE_ZOOM,
 } from "./geo-colors";
 
 type MapLib = typeof import("maplibre-gl");
@@ -88,8 +87,8 @@ const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecificatio
 const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
   const style = BASEMAPS[basemap];
   if (!basemap.startsWith("stadia-") || typeof style !== "string") return style;
-  // A Stadia style needs the key; until it arrives (or when the service has none) the map draws CARTO Dark.
-  return stadiaKey ? `${style}?api_key=${encodeURIComponent(stadiaKey)}` : BASEMAPS["carto-dark"];
+  if (stadiaKey) return `${style}?api_key=${encodeURIComponent(stadiaKey)}`;
+  return BASEMAPS[basemap === "stadia-bright" ? "carto-light" : "carto-dark"];
 };
 /** The font our own labels use: the basemap style's own label font when it names one (each provider serves only its own
  * fonts), otherwise MapLibre's default, which the Carto font server has. */
@@ -258,6 +257,7 @@ function addData(map: MLMap) {
   map.addSource("geo-visits", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 28, clusterMaxZoom: 18 });
   map.addSource("geo-visits-flat", { type: "geojson", data: fc([]) });
   map.addSource("geo-homes", { type: "geojson", data: fc([]) });
+  map.addSource("geo-track-cursor", { type: "geojson", data: fc([]) });
   map.addLayer({
     id: "geo-heat",
     type: "heatmap",
@@ -272,10 +272,54 @@ function addData(map: MLMap) {
     filter: ["==", ["geometry-type"], "LineString"],
     paint: {
       "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"),
-      "line-width": 2.5,
+      "line-width": 3,
       "line-opacity": 0.85,
     },
   });
+  const selectedLine: import("maplibre-gl").FilterSpecification = [
+    "all",
+    ["==", ["geometry-type"], "LineString"],
+    ["==", ["get", "id"], ""],
+  ];
+  map.addLayer({
+    id: "geo-track-selected",
+    type: "line",
+    source: "geo-paths",
+    filter: selectedLine,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#1d65c7", "line-width": 6 },
+  });
+  const arrow = document.createElement("canvas");
+  arrow.width = 20;
+  arrow.height = 20;
+  const arrowContext = arrow.getContext("2d");
+  if (arrowContext) {
+    arrowContext.beginPath();
+    arrowContext.moveTo(6, 5);
+    arrowContext.lineTo(14, 10);
+    arrowContext.lineTo(6, 15);
+    arrowContext.strokeStyle = "#ffffff";
+    arrowContext.lineWidth = 2.5;
+    arrowContext.lineCap = "round";
+    arrowContext.lineJoin = "round";
+    arrowContext.stroke();
+    map.addImage("geo-track-arrow", arrowContext.getImageData(0, 0, 20, 20));
+    map.addLayer({
+      id: "geo-track-direction",
+      type: "symbol",
+      source: "geo-paths",
+      filter: selectedLine,
+      layout: {
+        "symbol-placement": "line",
+        "symbol-spacing": 54,
+        "icon-image": "geo-track-arrow",
+        "icon-rotation-alignment": "map",
+        "icon-keep-upright": false,
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    });
+  }
   // An activity is drawn as a straight dashed line from its start to its end: Google gives only the two ends, not a route.
   map.addLayer({
     id: "geo-activity-lines",
@@ -370,6 +414,17 @@ function addData(map: MLMap) {
       "circle-stroke-width": ["case", ["get", "overnight"], 2, 1],
     },
   });
+  map.addLayer({
+    id: "geo-track-cursor",
+    type: "circle",
+    source: "geo-track-cursor",
+    paint: {
+      "circle-radius": 7,
+      "circle-color": "#ffffff",
+      "circle-stroke-color": "#1d65c7",
+      "circle-stroke-width": 3,
+    },
+  });
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
@@ -443,7 +498,7 @@ export function GeoMap({
           container: element,
           style: styleOf(basemap, stadiaKey),
           center: GENESEE_CENTER,
-          zoom: GENESEE_ZOOM,
+          zoom: 14.5,
           attributionControl: { compact: true },
         });
         mapRef.current = map;
@@ -626,6 +681,24 @@ export function GeoMap({
     set("geo-homes", homeFeatures(homes));
   }, [visits, activities, paths, points, homes, state, styleTick]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready" || !map.getLayer("geo-track-selected")) return;
+    const pathId = selected?.kind === "path" && layers.paths && !playback ? selected.id : "";
+    const filter: import("maplibre-gl").FilterSpecification = [
+      "all",
+      ["==", ["geometry-type"], "LineString"],
+      ["==", ["get", "id"], pathId],
+    ];
+    map.setFilter("geo-track-selected", filter);
+    if (map.getLayer("geo-track-direction")) map.setFilter("geo-track-direction", filter);
+    map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? 0.3 : 0.85);
+    const cursor = map.getSource("geo-track-cursor") as import("maplibre-gl").GeoJSONSource | undefined;
+    cursor?.setData(
+      fc(pathId && focus ? [{ type: "Feature", geometry: { type: "Point", coordinates: focus }, properties: {} }] : [])
+    );
+  }, [selected, focus, layers.paths, playback, state, styleTick]);
+
   /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
   const fitResults = () => {
     const map = mapRef.current,
@@ -736,7 +809,7 @@ export function GeoMap({
     if (focus && focusedRequest.current !== focus) {
       focusedRequest.current = focus;
       focusedSelection.current = selected ? `${scopeKey}:${selected.kind}:${selected.id}` : null;
-      map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 16), duration: 700 });
+      map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 17), duration: 700 });
       return;
     }
     if (!selected) {
@@ -752,7 +825,7 @@ export function GeoMap({
           ? points.find((p) => p.id === selected.id)
           : null;
     if (coord) {
-      map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
+      map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 17), duration: 700 });
       focusedSelection.current = key;
       return;
     }

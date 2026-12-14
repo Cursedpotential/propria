@@ -555,10 +555,10 @@
   background: var(--pw-color-surface-hover);
 }
 
-/* map view: map left, record list right */
+/* Share the actual workspace width with the map, including when the chat dock is open. */
 .pw-geo-split {
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(33%, 360px)) minmax(0, 1fr);
   gap: 10px;
 }
 /* The list sits left of the map (Reitti's main view: timeline on the left, map on the right). */
@@ -871,6 +871,21 @@
 }
 .pw-geo-pathpoint:hover {
   background: var(--pw-color-surface-hover);
+}
+.pw-geo-track-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+}
+.pw-geo-track-stepper input[type="range"] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.pw-geo-pathpoint[aria-current="step"] {
+  background: var(--pw-color-surface-selected, var(--pw-color-surface-hover));
+  box-shadow: inset 2px 0 #4da5ff;
 }
 .pw-geo-pathpoint .pw-geo-rec-sub {
   margin-left: 0;
