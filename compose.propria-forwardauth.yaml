@@ -13,6 +13,7 @@ services:
       - --insecure-oidc-skip-nonce=false
       - --skip-provider-button=true
       - --reverse-proxy=true
+      - --whitelist-domain=litellm.mitechconsult.com
       - --upstream=static://202
       - --cookie-name=__Host-propria_owner
       - --cookie-path=/
