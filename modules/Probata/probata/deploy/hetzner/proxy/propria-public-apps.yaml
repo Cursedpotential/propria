@@ -1,0 +1,56 @@
+http:
+  routers:
+    propria-public-owner-oauth:
+      rule: Host(`litellm.mitechconsult.com`) && (Path(`/oauth2/start`) || Path(`/oauth2/callback`) || Path(`/oauth2/sign_in`) || Path(`/oauth2/sign_out`))
+      entryPoints: [https]
+      priority: 100
+      service: propria-public-owner-oauth
+      middlewares: [propria-public-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-public-litellm:
+      rule: >-
+        Host(`litellm.mitechconsult.com`) && (
+          Path(`/`, `/ui`, `/login`, `/models`, `/v1/models`) ||
+          PathPrefix(`/ui/`, `/sso/`, `/get/`, `/key/`, `/model/`, `/model_group/`,
+            `/team/`, `/user/`, `/spend/`, `/global/`, `/organization/`, `/budget/`)
+        )
+      entryPoints: [https]
+      service: propria-public-litellm
+      middlewares: [propria-public-strip-identity, propria-public-owner-auth]
+      tls:
+        certResolver: letsencrypt-dns
+  middlewares:
+    propria-public-strip-identity:
+      headers:
+        customRequestHeaders:
+          X-Auth-Request-User: ""
+          X-Auth-Request-Email: ""
+          X-Auth-Request-Preferred-Username: ""
+          X-Auth-Request-Groups: ""
+          X-Auth-Request-Access-Token: ""
+          X-Auth-Request-Redirect: ""
+          X-Forwarded-User: ""
+          X-Forwarded-Email: ""
+          X-Forwarded-Preferred-Username: ""
+          X-Forwarded-Groups: ""
+          X-Forwarded-Access-Token: ""
+          X-Authentik-UID: ""
+          X-Authentik-Username: ""
+          Tailscale-User-Login: ""
+          Tailscale-App-Capabilities: ""
+    propria-public-owner-auth:
+      forwardAuth:
+        address: http://propria-forwardauth:4180/
+        trustForwardHeader: false
+        authRequestHeaders: [Cookie]
+  services:
+    propria-public-owner-oauth:
+      loadBalancer:
+        servers:
+          - url: http://propria-forwardauth:4180
+    propria-public-litellm:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: https://litellm.int.mitechconsult.com
