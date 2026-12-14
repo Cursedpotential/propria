@@ -10,7 +10,14 @@ services:
     env_file:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
+    environment:
+      PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
     volumes:
+      - type: bind
+        source: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        target: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        bind:
+          create_host_path: false
       - type: bind
         source: /srv/openlist
         target: /srv/openlist

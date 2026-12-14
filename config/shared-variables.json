@@ -255,6 +255,12 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "PROPRIA_STUDIO_SOCKET_DIR",
+      "scope": "project",
+      "value": "/data/probata/run/studio",
+      "description": "Linode runtime directory shared by the Platform API and Proffer worker for private Studio calls."
+    },
+    {
       "name": "R2_ACCOUNT_ID",
       "scope": "project",
       "value": "1a7406c497493a52128bb282f499e7b8",

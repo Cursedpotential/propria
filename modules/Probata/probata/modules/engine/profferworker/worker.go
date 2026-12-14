@@ -48,6 +48,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
+	"github.com/Cursedpotential/probata/engine/studioread"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 	"github.com/Cursedpotential/probata/engine/toolgateway"
@@ -625,9 +626,28 @@ func Run(ctx context.Context, cfg Config) error {
 	if err := registerHoldingsPublication(ctx, temporalWorker, pool); err != nil {
 		return err
 	}
+	var studioDone <-chan error
+	if path := os.Getenv(studioread.SocketPathEnv); path != "" {
+		listing, err := studioread.NewListingFromEnvironment()
+		if err != nil {
+			return fmt.Errorf("proffer worker: configure Studio container listing: %w", err)
+		}
+		studioCtx, cancelStudio := context.WithCancel(ctx)
+		studioDone, err = studioread.StartSocket(studioCtx, path, listing)
+		if err != nil {
+			cancelStudio()
+			return fmt.Errorf("proffer worker: start %s: %w", studioread.SocketPathEnv, err)
+		}
+		defer func() {
+			cancelStudio()
+			<-studioDone
+		}()
+		slog.Info("Studio container listing socket started", "path", path)
+	}
 	if err := temporalWorker.Start(); err != nil {
 		return fmt.Errorf("proffer worker: start Temporal worker: %w", err)
 	}
+	defer temporalWorker.Stop()
 	// The platform store's schema setup runs once here, in the background, so no child step runs schema DDL
 	// (Matt 2026-11-16 11:15; task steps, Claude Code · Opus 5.5 · 2026-11-16).
 	runner, _ := stepRunner()
@@ -641,9 +661,15 @@ func Run(ctx context.Context, cfg Config) error {
 		"n8n_flow_activity", platformtemporal.RunFlowActivityName,
 		"n8n_flow_binding_count", flowRegistry.Count(),
 	)
-	<-ctx.Done()
-	temporalWorker.Stop()
-	return nil
+	select {
+	case <-ctx.Done():
+		return nil
+	case err := <-studioDone:
+		if err != nil {
+			return fmt.Errorf("proffer worker: serve Studio container listing: %w", err)
+		}
+		return nil
+	}
 }
 
 // DERIVE_SCRATCH_DIR is read by LoadConfig (config.go) into

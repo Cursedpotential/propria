@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_serializer, model_validator
 
@@ -1298,10 +1299,13 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         return project(container_id)
 
     @router.get("/listing/containers")
-    def listing_containers(after: str = "", limit: int = Query(100, ge=1, le=500)):
+    async def listing_containers(request: Request, after: str = "", limit: int = Query(100, ge=1, le=500)):
         """List working containers with a committed revision (contract container-studio.listing/v1)."""
+        native = getattr(request.app.state, "list_committed_containers", None)
+        if native is not None:
+            return await native(after, limit)
         from .listing import ContainerListing
-        return invoke(ContainerListing(available()).containers, after, limit)
+        return await run_in_threadpool(lambda: invoke(ContainerListing(available()).containers, after, limit))
 
     @router.get("/listing/containers/{container_id}")
     def listing_container(container_id: str, revision: int | None = Query(None, ge=1), after: str = "",

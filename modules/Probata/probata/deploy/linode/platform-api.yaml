@@ -13,6 +13,12 @@ services:
         format: raw
     volumes:
       - type: bind
+        source: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        target: ${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: /data/probata/volumes/workbench/r2-nexus
         target: /r2
         read_only: false
@@ -113,6 +119,7 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
     environment:
+      PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
       TRUSTED_AUTH_PROXY_CIDRS: "172.19.255.254/32"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]

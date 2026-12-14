@@ -5,6 +5,8 @@ from __future__ import annotations
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from server.decider import Decider, authorize, owner_check
@@ -156,13 +158,23 @@ def register_cell_routes(app: FastAPI) -> None:
         return {"principal": principal, "is_owner": is_owner, "may_decide": is_owner}
 
     @app.get("/v1/cells", tags=["cells"], operation_id="listCells")
-    def list_cells(request: Request, cursor: str = "", limit: int = Query(100, ge=1, le=500)):
-        from propria_containerkit.listing import ContainerListing
+    async def list_cells(request: Request, cursor: str = "", limit: int = Query(100, ge=1, le=500)):
+        def project_cells(page=None):
+            ws = workspace(request)
+            if page is None:
+                from propria_containerkit.listing import ContainerListing
 
-        ws = workspace(request)
-        page = ContainerListing(ws).containers(cursor, limit)
-        return {"items": [_read_cell(ws, _head(ws, row["container_id"])) for row in page["containers"]],
-                "next_cursor": page["next_cursor"]}
+                page = ContainerListing(ws).containers(cursor, limit)
+            return {"items": [_read_cell(ws, _head(ws, row["container_id"])) for row in page["containers"]],
+                    "next_cursor": page["next_cursor"]}
+
+        native = getattr(app.state, "list_committed_containers", None)
+        if native is None:
+            return await run_in_threadpool(project_cells)
+        page = await native(cursor, limit)
+        if isinstance(page, JSONResponse):
+            return page
+        return await run_in_threadpool(project_cells, page)
 
     @app.get("/v1/cells/{cell_id}", tags=["cells"], operation_id="getCell")
     def get_cell(cell_id: str, request: Request):
