@@ -1,0 +1,38 @@
+http:
+  routers:
+    seafile-mcp:
+      rule: Host(`seafile.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      entryPoints: [https]
+      priority: 510
+      service: hetzner-contextforge@file
+      middlewares: [seafile-mcp-rewrite]
+      tls: {}
+    seafile-mcp-challenge:
+      rule: >-
+        Host(`seafile.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`) &&
+        !HeaderRegexp(`Authorization`, `.+`)
+      entryPoints: [https]
+      priority: 520
+      service: hetzner-contextforge@file
+      middlewares: [seafile-mcp-anonymous-challenge, seafile-mcp-rewrite]
+      tls: {}
+    seafile-mcp-named-discovery:
+      rule: >-
+        Host(`seafile.mcp.mitechconsult.com`) &&
+        PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      entryPoints: [https]
+      priority: 520
+      service: seafile-mcp-discovery@file
+      middlewares: [seafile-mcp-named-discovery-file, seafile-mcp-discovery-type@file]
+      tls: {}
+  middlewares:
+    seafile-mcp-rewrite:
+      replacePath:
+        path: /servers/01b4805f34054426b9fd88fb76255257/mcp
+    seafile-mcp-anonymous-challenge:
+      headers:
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://seafile.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    seafile-mcp-named-discovery-file:
+      replacePath:
+        path: /seafile-mcp-named-resource.json

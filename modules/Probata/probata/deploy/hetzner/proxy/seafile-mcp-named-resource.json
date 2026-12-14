@@ -1,0 +1,6 @@
+{
+  "resource": "https://seafile.mcp.mitechconsult.com/mcp",
+  "authorization_servers": ["https://login.mitechconsult.com/oidc"],
+  "bearer_methods_supported": ["header"],
+  "scopes_supported": ["openid", "profile", "email", "offline_access", "mcp:access"]
+}
