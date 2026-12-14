@@ -42,6 +42,8 @@ const BASEMAPS: Basemap[] = [
   "ofm-liberty",
   "stadia-dark",
   "stadia-bright",
+  "google-roadmap",
+  "google-hybrid",
 ];
 const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] as const;
 const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["homes"];
