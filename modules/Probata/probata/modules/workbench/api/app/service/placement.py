@@ -4,7 +4,6 @@ Inputs: bounded route and JSON contracts. Outputs: backend records or actionable
 Effects: engine HTTP only. Choose for Sources catalog/placement and processing admission.
 """
 
-import os
 from typing import Any
 from urllib.parse import quote
 
@@ -46,8 +45,8 @@ async def admitted_source(proof: AdmissionRequest | None, source_ref: str) -> st
     if not isinstance(members, list) or len(members) != 1 or not isinstance(members[0], dict) or members[0].get("member_id") != proof.member_ids[0] or members[0].get("verified") is not True:
         raise ProfferError("Placement admission did not verify the exact selected member", 502)
     location = members[0].get("location", {})
-    primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
-    accepted_schemes = {"b2", "gdrive", "linode", "s3", primary}
+    from propria_containerkit.locations import accepted_storage_schemes
+    accepted_schemes = accepted_storage_schemes()
     provider = location.get("provider") if isinstance(location, dict) else None
     if not isinstance(location, dict) or provider not in accepted_schemes or not all(isinstance(location.get(key), str) and location[key] for key in ("bucket", "key", "version_id")):
         raise ProfferError("Placement admission has no exact retained B2 member reference", 502)

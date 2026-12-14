@@ -6,7 +6,7 @@ Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive
 """
 import hashlib
 import json
-import os
+from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
 from urllib.parse import urlsplit
 
 import httpx
@@ -22,9 +22,7 @@ QUERY_PREFIXES = (QUERY_PREFIX, LEGACY_QUERY_PREFIX)
 
 
 def _artifact_storage_target() -> tuple[str, str]:
-    scheme = (os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
-    bucket = (os.getenv("PROPRIA_PRIMARY_STORAGE_BUCKET") or "salem-data").strip()
-    return scheme, bucket
+    return primary_storage_scheme(), primary_storage_bucket()
 
 
 def _read_gdrive_artifact(ref: AnalysisArtifact, scheme: str) -> bytes:

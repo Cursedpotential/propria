@@ -8,7 +8,6 @@ reads or writes a bucket, so each rule is testable on its own.
 from __future__ import annotations
 
 import json
-import os
 import re
 import uuid
 from dataclasses import dataclass
@@ -19,16 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .synapse import MAX_PAYLOAD_BYTES
 from .unit_catalog import SCOPE
 
-ROOTS_ENV = "SOURCE_ROOTS_JSON"
-
-
 
 # Archive formats the inventory step can read; others are still marked, with the gap recorded.
 INVENTORY_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")
 ARCHIVE_SUFFIXES = (*INVENTORY_SUFFIXES, ".7z", ".rar", ".gz", ".bz2", ".xz")
 MANIFEST_SUFFIX = ".propria.json"
 MAX_PACKAGE_BODY_BYTES = MAX_PAYLOAD_BYTES  # the Temporal payload limit, the one real bound
-_SCHEME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 
 
 @dataclass(frozen=True)
@@ -55,31 +50,14 @@ class ContainerRoot:
 
 
 def configured_roots(raw: str | None = None) -> dict[str, ContainerRoot]:
-    """Read the selectable roots (B2 only) from SOURCE_ROOTS_JSON.
+    """The legacy manifest writer supports only explicitly registered B2 roots."""
+    from propria_containerkit.storage_config import configured_source_roots, parse_source_roots
 
-    Inputs: optional raw JSON, else the environment. Output: roots by id. Effects: environment
-    read only; a malformed entry raises ValueError. Only ``b2`` roots are selectable because
-    containers are written to and versioned in B2; the retired R2 roots are never offered.
-    """
-    text = os.environ.get(ROOTS_ENV, "") if raw is None else raw
-    entries = json.loads(text) if text.strip() else []
-    if not isinstance(entries, list) or not entries:
-        raise ValueError(f"{ROOTS_ENV} must be a non-empty JSON array")
-    roots: dict[str, ContainerRoot] = {}
-    for entry in entries:
-        root_id, label, url = (str(entry.get(k, "")).strip() for k in ("id", "label", "url"))
-        scheme, separator, rest = url.partition("://")
-        bucket, _, prefix = rest.partition("/")
-        if not root_id or not label or not separator or not bucket or root_id in roots:
-            raise ValueError("every source root needs a unique id, a label and a url")
-        if not _SCHEME.fullmatch(scheme) or "@" in bucket or "?" in url or "#" in url:
-            raise ValueError(f"source root {root_id} has an invalid url")
-        segments = prefix.split("/")
-        if prefix and (not prefix.endswith("/") or ".." in segments or "." in segments):
-            raise ValueError(f"source root {root_id} prefix must end in / and hold no dot segments")
-        if scheme == "b2":
-            roots[root_id] = ContainerRoot(root_id, label, scheme, bucket, prefix)
-    return roots
+    roots = configured_source_roots() if raw is None else parse_source_roots(raw)
+    return {
+        name: ContainerRoot(name, root.label, root.scheme, root.bucket, root.key_prefix)
+        for name, root in roots.items() if root.scheme == "b2"
+    }
 
 
 def clean_path(path: str, *, allow_empty: bool = False) -> str:

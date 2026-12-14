@@ -3,7 +3,6 @@
 Inputs: recorded projection pins and perspective. Outputs: typed Go contracts.
 Effects: none; use for reading analysis, never ingestion or evidence promotion.
 """
-import os
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -15,8 +14,8 @@ Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 def _accepted_locator_prefixes() -> tuple[str, ...]:
     """Accepted object-store locator prefixes for native original citations."""
-    primary = (os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
-    schemes = dict.fromkeys(("b2", "gdrive", "linode", "s3", primary))
+    from propria_containerkit.locations import accepted_storage_schemes
+    schemes = accepted_storage_schemes()
     return tuple(f"{scheme}://" for scheme in schemes if scheme)
 
 

@@ -255,6 +255,78 @@
       "description": "Canonical value used by: propria-platform-api. Moved from literal app env on 2026-12-02 (TASK-299)."
     },
     {
+      "name": "OBJECT_STORES_JSON",
+      "scope": "project",
+      "value": "{\"gdrive\":\"/run/secrets/gdrive/oauth.json\",\"linode\":\"/run/secrets/linode-object/main.json\"}",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "CS_SCAN_ROOTS_JSON",
+      "scope": "project",
+      "value": "{\"google-drive\":\"/srv/openlist/gdrive\",\"linode\":\"/srv/openlist/linode/main\"}",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "SOURCE_ROOTS_JSON",
+      "scope": "project",
+      "value": "[{\"id\":\"google-drive\",\"label\":\"Google Drive\",\"url\":\"gdrive://salem85-drive/\"},{\"id\":\"linode\",\"label\":\"Linode uploads\",\"url\":\"linode://main/uploads/\"}]",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_SCHEME",
+      "scope": "project",
+      "value": "gdrive",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_BUCKET",
+      "scope": "project",
+      "value": "salem85-drive",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES",
+      "scope": "project",
+      "value": "*",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT",
+      "scope": "project",
+      "value": "gdrive://salem85-drive/vault",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_VOLUME_NAME",
+      "scope": "project",
+      "value": "casevault.placement.vault",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_PRIMARY_STORAGE_HOME_PREFIX",
+      "scope": "project",
+      "value": "vault/propria-containers/",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_UPLOAD_STORAGE_SCHEME",
+      "scope": "project",
+      "value": "linode",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_UPLOAD_STORAGE_BUCKET",
+      "scope": "project",
+      "value": "main",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
+      "name": "PROPRIA_UPLOAD_STORAGE_VOLUME_NAME",
+      "scope": "project",
+      "value": "casevault.placement.linode_vault",
+      "description": "Propria shared storage configuration for the Platform API and Proffer worker."
+    },
+    {
       "name": "PROPRIA_STUDIO_SOCKET_DIR",
       "scope": "project",
       "value": "/data/probata/run/studio",

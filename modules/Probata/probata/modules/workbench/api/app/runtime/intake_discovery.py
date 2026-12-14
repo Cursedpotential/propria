@@ -1,7 +1,7 @@
 """Read-only Intake discovery endpoints. Byline: Codex · 2026-09-20."""
 import base64
 import hashlib
-import os
+from propria_containerkit.locations import primary_storage_bucket
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -191,7 +191,7 @@ class QualityRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     bucket: str = Field(
-        default_factory=lambda: (os.getenv("PROPRIA_PRIMARY_STORAGE_BUCKET") or "salem-data").strip(),
+        default_factory=primary_storage_bucket,
         min_length=1,
         max_length=200,
     )

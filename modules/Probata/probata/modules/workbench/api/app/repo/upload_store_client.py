@@ -1,46 +1,17 @@
 # Byline: Claude Code · Opus 5.5 · 2026-11-23 (task upload)
-"""Browser uploads straight to B2: multipart create, presigned UploadPart, list, complete and abort under ``uploads/``.
+"""Sign browser uploads against the configured upload store and validate the landing key."""
 
-Matt, 2026-11-23 10:03: "I also need an upload button.  That will handle large file and directories and zips"; landing
-``salem-data/uploads/<date>/<batch>/`` (his pick). The browser PUTs each part to a presigned URL; every other call is
-made here, server side, with the B2 credentials the Platform API already mounts (``OBJECT_STORES_JSON`` scheme ``b2``,
-the same document ``object_store_client`` and the Cell metadata writer use). Split out of
-``object_store_client.py`` (300-line cap) and built on its ``get_store_client`` and ``validate_source_key``.
-
-Every key is checked before a request is signed or sent: bucket ``salem-data`` only, under ``uploads/`` only, the key
-exactly as given (never trimmed or rewritten), no ``..``, no backslash, no NUL/CR/LF, at most 1024 bytes.
-"""
 
 from __future__ import annotations
 
 import math
-import os
+from propria_containerkit.locations import upload_storage_bucket as upload_bucket, upload_storage_scheme as upload_scheme
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.repo.object_store_client import MAX_SOURCE_KEY_LENGTH, get_store_client, validate_source_key
 
 
-def upload_scheme() -> str:
-    """Configured object-store locator scheme for browser uploads (defaults to 'b2')."""
-    return (
-        os.getenv("PROPRIA_UPLOAD_STORAGE_SCHEME")
-        or os.getenv("PROPRIA_PRIMARY_STORAGE_SCHEME")
-        or "b2"
-    ).strip().lower()
-
-
-def upload_bucket() -> str:
-    """Configured bucket name for browser uploads (defaults to 'salem-data')."""
-    return (
-        os.getenv("PROPRIA_UPLOAD_STORAGE_BUCKET")
-        or os.getenv("PROPRIA_PRIMARY_STORAGE_BUCKET")
-        or "salem-data"
-    ).strip()
-
-
-UPLOAD_SCHEME = upload_scheme()
-UPLOAD_BUCKET = upload_bucket()
 UPLOAD_PREFIX = "uploads/"
 MIB = 1 << 20
 #: S3/B2 limits: every part but the last is at least 5 MiB and at most 5 GiB; at most 10,000 parts; B2 objects <= 10 TB.

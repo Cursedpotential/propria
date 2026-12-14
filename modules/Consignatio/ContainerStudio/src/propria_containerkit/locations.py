@@ -122,7 +122,7 @@ def upload_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
 
 def accepted_storage_schemes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Object-store locator schemes accepted for pinned sources."""
-    return tuple(dict.fromkeys((primary_storage_scheme(environ), upload_storage_scheme(environ), "b2", "s3")))
+    return tuple(dict.fromkeys((primary_storage_scheme(environ), upload_storage_scheme(environ), "b2", "s3", "gdrive", "linode")))
 
 
 #: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already

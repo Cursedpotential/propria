@@ -22,8 +22,8 @@ def retain_original(file, name: str, media_type: str, size: int) -> dict:
     if not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name):
         raise ValueError("A plain original filename is required")
     root = get_source_root(os.environ.get("DATASETS_ORIGINAL_ROOT_ID") or DEFAULT_SOURCE_ROOT_ID)
-    primary = (os.environ.get("PROPRIA_PRIMARY_STORAGE_SCHEME") or "b2").strip().lower()
-    accepted_schemes = {"b2", "gdrive", "linode", "s3", primary}
+    from propria_containerkit.locations import accepted_storage_schemes
+    accepted_schemes = accepted_storage_schemes()
     if root.scheme not in accepted_schemes:
         raise ValueError("Dataset originals require a configured canonical object-store root")
     occurrence = str(uuid4())

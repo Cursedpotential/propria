@@ -32,7 +32,7 @@ from xml.etree import ElementTree
 import httpx
 
 _EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
-_UNSIGNED_SCHEMES = {"upload", "file", "http", "https", "s3"}
+
 DEFAULT_WINDOW_BYTES = 4 * 1024 * 1024
 
 
@@ -102,17 +102,13 @@ def _load_credentials(path: str, scheme: str | None = None):
 
 
 def credential_path(scheme: str) -> str:
-    """Resolve an explicit provider only from the shared registry."""
+    """Look up the exact scheme through the shared Platform registry."""
+    from propria_containerkit.storage_config import configured_object_stores
+
     try:
-        stores = json.loads(os.environ["OBJECT_STORES_JSON"])
+        return configured_object_stores()[scheme]
     except (KeyError, ValueError) as exc:
-        raise ObjectStoreError("OBJECT_STORES_JSON must be configured as JSON") from exc
-    if not isinstance(stores, dict) or scheme in _UNSIGNED_SCHEMES:
-        raise ObjectStoreError("OBJECT_STORES_JSON must map a non-reserved scheme to a path")
-    path = stores.get(scheme)
-    if not isinstance(path, str) or not path.startswith("/"):
-        raise ObjectStoreError(f"OBJECT_STORES_JSON has no absolute path for scheme {scheme!r}")
-    return path
+        raise ObjectStoreError(f"Invalid or missing store registration for {scheme!r}") from exc
 
 
 def configured_credentials(scheme: str | None = None):
