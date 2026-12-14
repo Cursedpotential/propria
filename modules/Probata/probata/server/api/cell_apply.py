@@ -479,15 +479,19 @@ async def _verify_linode_placement(placed: list[dict]) -> None:
 
 def _authorized_linode_repair(bucket, pack_path: str, member: dict, current: dict | None) -> bool:
     """Accept a changed canonical SMS XML only when its native Package record proves the exact replacement."""
-    if not current or not member.get("destination", "").lower().endswith(".xml"):
+    if (not current or not pack_path.startswith(bucket.prefix)
+            or not member.get("destination", "").lower().endswith(".xml")):
         return False
+    import httpx
+
     from server.analysis.surreal_client import load_analysis_db_config
 
     cfg = load_analysis_db_config()
+    receipt_key = pack_path.removeprefix(bucket.prefix) + "repair.json"
     try:
         with httpx.Client(timeout=httpx.Timeout(30, connect=10), auth=cfg.basic_auth,
                           headers=cfg.auth_headers) as client:
-            response = client.get(bucket.bucket_url(pack_path + "repair.json"))
+            response = client.get(bucket.bucket_url(receipt_key))
         if response.status_code != 200:
             return False
         record = response.json()
