@@ -47,6 +47,7 @@ def search_status() -> dict:
     """
     from app.config import settings
     from app.service import search_cache, search_scopes
+    from app.service.search_catalog import catalog_configured
 
     scopes = {}
     for name in search_scopes.SCOPES:
@@ -59,7 +60,7 @@ def search_status() -> dict:
         "backend": "unity_search",
         "kinds": ["vectors", "names", "both"],
         "scopes": scopes,
-        "unity_configured": bool(settings.search_unity_url and settings.search_b2_key_file),
+        "unity_configured": catalog_configured(),
         "vectors_configured": bool(settings.search_surreal_url and settings.litellm_base_url),
         "cache": search_cache.status(),
     }

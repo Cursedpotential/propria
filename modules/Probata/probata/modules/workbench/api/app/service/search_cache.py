@@ -63,7 +63,9 @@ Locate = Callable[[str], tuple[str | None, dict[str, str]]]
 
 
 def _cache_dir() -> Path:
-    path = Path(getattr(settings, "search_cache_dir", "") or "/var/cache/propria-search")
+    if not settings.search_cache_dir.strip():
+        raise RuntimeError("SEARCH_CACHE_DIR is required when building the search cache")
+    path = Path(settings.search_cache_dir)
     path.mkdir(parents=True, exist_ok=True)
     return path
 

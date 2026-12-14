@@ -33,10 +33,10 @@ PROVIDER_HOST = re.compile(
     r"r2\.cloudflarestorage\.com|wasabisys\.com|digitaloceanspaces\.com)\b",
     re.IGNORECASE,
 )
-HOST_PATH = re.compile(r"/(?:srv/openlist|run/secrets)(?=/|[\s'\"`]|$)")
+HOST_PATH = re.compile(r"/(?:srv/openlist|run/secrets|var/cache/propria-search)(?=/|[\s'\"`]|$)")
 STORAGE_ENV = (
     r"(?:PROPRIA_(?:PRIMARY|UPLOAD)_STORAGE_[A-Z_]+|OBJECT_STORES_JSON|SOURCE_ROOTS_JSON|"
-    r"INTAKE_OBJECT_STORE_CREDENTIALS|CS_SOURCE_BUCKET|SOURCE_BUCKET|"
+    r"INTAKE_OBJECT_STORE_CREDENTIALS|CS_SOURCE_BUCKET|SOURCE_BUCKET|SEARCH_B2_KEY_FILE|"
     r"(?:PRIMARY|UPLOAD)_STORAGE_(?:BUCKET|ENDPOINT|SCHEME)|"
     r"(?:AWS|B2|GDRIVE|LINODE|R2|S3)_(?:[A-Z_]*ENDPOINT[A-Z_]*|"
     r"[A-Z_]*BUCKET[A-Z_]*|[A-Z_]*CONFIG_PATH|ACCESS_KEY_ID|SECRET_ACCESS_KEY))"

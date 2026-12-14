@@ -114,7 +114,7 @@ class Settings(BaseSettings):
 
     # --- Search (Find-5): the one search function over the two stores ---
     # Vectors: the LiteLLM embedding route plus SurrealDB's fn::vector_search (namespace propria, database index).
-    # Names: the Unity Catalog table casevault.index.files, a Delta table on B2 read with the b2 key file.
+    # Names: the Unity Catalog table casevault.index.files, a Delta table on B2 read through the shared registry.
     search_surreal_url: str = ""  # e.g. http://100.91.190.107:8471
     search_surreal_ns: str = "propria"
     search_surreal_db: str = "index"
@@ -125,8 +125,7 @@ class Settings(BaseSettings):
     search_unity_url: str = ""  # e.g. http://100.91.190.107:8078/api/2.1/unity-catalog
     holdings_api_url: str = ""
     holdings_workbench_token_file: str = ""
-    search_b2_key_file: str = ""  # rclone-style ini with the b2 account/key
-    search_cache_dir: str = "/var/cache/propria-search"  # local DuckDB copy of the Unity catalog tables (a rebuildable cache)
+    search_cache_dir: str = ""  # local DuckDB copy of the Unity catalog tables (a rebuildable cache)
     # Off (2026-11-13): an in-process cache build is the likely cause of platform-api dying on ovh-app; the owner is
     # choosing where the cache gets built. Off means name/copies/path lookups read the Delta tables directly.
     search_cache_build: bool = False

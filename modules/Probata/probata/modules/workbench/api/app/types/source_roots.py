@@ -46,18 +46,7 @@ def in_configured_root(value: str) -> bool:
     for acquisition validation that also rejects retired R2 references.
     """
     parsed = urlsplit(value)
-    if not valid_object_version_query(parsed.query) or parsed.fragment or "@" in parsed.netloc or not parsed.netloc:
-        return False
-    key = unquote(parsed.path.removeprefix("/"))
-    if not key or key.startswith("/") or "\\" in key or ".." in key.split("/"):
-        return False
-    return any(
-        root.scheme == parsed.scheme.lower()
-        and root.bucket == parsed.netloc
-        and key.startswith(root.key_prefix)
-        and len(key) > len(root.key_prefix)
-        for root in configured_source_roots().values()
-    )
+    return valid_object_version_query(parsed.query) and locate_source_ref(parsed._replace(query="").geturl()) is not None
 
 
 def locate_source_ref(value: str) -> tuple[SourceRoot, str] | None:
@@ -104,7 +93,7 @@ def validate_authorized_source_ref(value: str) -> str:
     ):
         return value
     if parsed.scheme == "r2":
-        raise ValueError("r2:// is retired for new acquisitions; use the configured B2 Casevault source root")
+        raise ValueError("r2:// is retired for new acquisitions; choose a registered source root")
     if in_configured_root(value):
         return value
     raise ValueError("source_ref must be an upload reference or an object inside a configured source root")

@@ -12,7 +12,6 @@ Byline: Claude Code · Sonnet 5.5 · 2026-11-10; split out of search_core.py by 
 
 from __future__ import annotations
 
-import json
 import posixpath
 import re
 from pathlib import Path
@@ -24,8 +23,6 @@ from app.config import settings
 from app.service import search_cache
 
 _TIMEOUT = httpx.Timeout(120.0, connect=15.0)
-_B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
-_B2_REGION = "us-west-004"
 _NAME_COLUMNS = ["provider", "bucket", "key", "size", "sha1", "media_type"]
 _QUALITY_COLUMNS = ["copy_quality", "quality_basis", "good_copy_sha1"]
 # Copy-quality views of the main search (Matt 2026-11-24 16:05: keep bad copies "out of the fucking search. The main
@@ -72,41 +69,16 @@ def _required(value: str, label: str, setting_name: str) -> str:
     return value
 
 
-def _storage_credentials() -> tuple[str, str, str, str]:
-    """Return (account, key, endpoint_url, region) from the key file: JSON, two lines, or rclone ini."""
-    text = _read_secret(settings.search_b2_key_file, "names side", "search_b2_key_file")
-    if text.lstrip().startswith("{"):
-        try:
-            blob = json.loads(text)
-            account = blob["access_key_id"]
-            key = blob["secret_access_key"]
-        except (ValueError, KeyError) as error:
-            raise RuntimeError(f"names side: search_b2_key_file JSON lacks access_key_id/secret_access_key: {error}") from None
-        endpoint_url = str(blob.get("endpoint_url") or "").strip() or _B2_ENDPOINT
-        region = str(blob.get("region") or "").strip() or _B2_REGION
-        return account, key, endpoint_url, region
-    section = text
-    match = re.search(r"^\[b2\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
-    if match:
-        section = match.group(1)
-    account = re.search(r"^\s*(?:account|access_key_id)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
-    key = re.search(r"^\s*(?:key|secret_access_key)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
-    if not account or not key:
-        raise RuntimeError(
-            f"names side: search_b2_key_file {settings.search_b2_key_file!r} has no account=/key= pair "
-            "(expected two lines or an rclone [b2] section)"
-        )
-    endpoint_match = re.search(r"^\s*(?:endpoint_url|endpoint)\s*=\s*(\S+)\s*$", section, re.MULTILINE)
-    region_match = re.search(r"^\s*region\s*=\s*(\S+)\s*$", section, re.MULTILINE)
-    endpoint_url = endpoint_match.group(1).strip() if endpoint_match else _B2_ENDPOINT
-    region = region_match.group(1).strip() if region_match else _B2_REGION
-    return account.group(1), key.group(1), endpoint_url, region
+# The legacy catalog is pinned to its original provider, independent of the
+# current intake destination. Do not redirect old table keys to another store.
+_LEGACY_CATALOG_PROVIDER = "b2"
 
 
-def _b2_credentials() -> tuple[str, str]:
-    """Return (account, key) from the b2 key file: a JSON object, two ``account=``/``key=`` lines, or an rclone ini."""
-    account, key, _, _ = _storage_credentials()
-    return account, key
+def catalog_configured() -> bool:
+    """Only the original catalog provider can serve its historical Delta tables."""
+    from propria_containerkit.storage_config import configured_object_stores
+
+    return bool(settings.search_unity_url and _LEGACY_CATALOG_PROVIDER in configured_object_stores())
 
 
 def _table_location(unity: str, name: str, label: str, schema: str = "casevault.index") -> str | None:
@@ -127,10 +99,16 @@ def _table_location(unity: str, name: str, label: str, schema: str = "casevault.
 
 
 def _delta_options() -> dict[str, str]:
-    """S3 options for the Delta tables, from the key file (falling back to B2 endpoint/region when absent)."""
-    account, key, endpoint_url, region = _storage_credentials()
-    return {"AWS_ACCESS_KEY_ID": account, "AWS_SECRET_ACCESS_KEY": key,
-            "AWS_ENDPOINT_URL": endpoint_url, "AWS_REGION": region}
+    """Read historical catalog credentials through the same registry as Intake."""
+    from casebible_index.object_store import StoreCredentials, configured_credentials
+
+    if not catalog_configured():
+        raise RuntimeError("The storage provider for this search index is not registered")
+    credentials = configured_credentials(_LEGACY_CATALOG_PROVIDER)
+    if not isinstance(credentials, StoreCredentials):
+        raise RuntimeError("The search index requires S3-compatible storage")
+    return {"AWS_ACCESS_KEY_ID": credentials.access_key_id, "AWS_SECRET_ACCESS_KEY": credentials.secret_access_key,
+            "AWS_ENDPOINT_URL": credentials.endpoint_url, "AWS_REGION": credentials.region}
 
 
 def _locator(unity: str) -> search_cache.Locate:
