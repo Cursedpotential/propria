@@ -6,7 +6,7 @@ import (
 )
 
 func validInput() Input {
-	return Input{IngestID: 17, ContractVersion: ContractVersion, Mode: ModeIngest, CommandRef: "geo_raw_command:17"}
+	return Input{IngestID: 17, ContractVersion: ContractVersion, Mode: ModeIngest, CommandRef: "geo_raw_command:17", ActivityTaskQueue: "geo-raw-private-python-17"}
 }
 
 func validBatch() BatchRef {
@@ -23,11 +23,21 @@ func TestInputRequiresExplicitAuthorizedReceiptCommand(t *testing.T) {
 	for _, name := range []string{"zero receipt", "wrong contract", "implicit mode", "missing command", "control in command"} {
 		cases[name] = good
 	}
-	value := cases["zero receipt"]; value.IngestID = 0; cases["zero receipt"] = value
-	value = cases["wrong contract"]; value.ContractVersion = "other"; cases["wrong contract"] = value
-	value = cases["implicit mode"]; value.Mode = ""; cases["implicit mode"] = value
-	value = cases["missing command"]; value.CommandRef = ""; cases["missing command"] = value
-	value = cases["control in command"]; value.CommandRef = "command\nother"; cases["control in command"] = value
+	value := cases["zero receipt"]
+	value.IngestID = 0
+	cases["zero receipt"] = value
+	value = cases["wrong contract"]
+	value.ContractVersion = "other"
+	cases["wrong contract"] = value
+	value = cases["implicit mode"]
+	value.Mode = ""
+	cases["implicit mode"] = value
+	value = cases["missing command"]
+	value.CommandRef = ""
+	cases["missing command"] = value
+	value = cases["control in command"]
+	value.CommandRef = "command\nother"
+	cases["control in command"] = value
 	for name, input := range cases {
 		t.Run(name, func(t *testing.T) {
 			if input.Validate() == nil {
@@ -141,21 +151,17 @@ func TestEOFRequiresEveryOriginalByteEvenWithoutKnownRowTotal(t *testing.T) {
 	}
 }
 
-func TestTrustedActivityQueueUsesDefaultOrConfiguredQueue(t *testing.T) {
+func TestTrustedActivityQueueRequiresConfiguredQueue(t *testing.T) {
 	input := validInput()
-	if input.activityQueue() != ActivityTaskQueue {
-		t.Fatal("omitted activity queue changed the production default")
-	}
-	input.ActivityTaskQueue = "geo-raw-private-python-17"
 	if err := input.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	for _, long := range []bool{false, true} {
-		if activityOptions(input.activityQueue(), long).TaskQueue != input.ActivityTaskQueue {
+		if activityOptions(input.ActivityTaskQueue, long).TaskQueue != input.ActivityTaskQueue {
 			t.Fatal("configured queue was not propagated to Activity options")
 		}
 	}
-	for _, invalid := range []string{" queue", "queue ", "queue\nother", "queue\x00other", strings.Repeat("q", 2049)} {
+	for _, invalid := range []string{"", " queue", "queue ", "queue\nother", "queue\x00other", strings.Repeat("q", 2049)} {
 		input.ActivityTaskQueue = invalid
 		if input.Validate() == nil {
 			t.Fatal("invalid trusted queue configuration was accepted")

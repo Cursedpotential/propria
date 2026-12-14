@@ -11,30 +11,30 @@ import (
 
 // Resource budgets bound individual operations/history, never source membership.
 const (
-	maxBatchesPerRun = 128
-	queueWaitBudget = 2 * time.Minute
-	shortOperationBudget = 2 * time.Minute
-	shortRetryBudget = 15 * time.Minute
-	streamOperationBudget = 30 * time.Minute
-	streamRetryBudget = 2 * time.Hour
-	streamHeartbeatBudget = 45 * time.Second
-	initialRetryInterval = time.Second
-	maximumRetryInterval = 30 * time.Second
+	maxBatchesPerRun        = 128
+	queueWaitBudget         = 2 * time.Minute
+	shortOperationBudget    = 2 * time.Minute
+	shortRetryBudget        = 15 * time.Minute
+	streamOperationBudget   = 30 * time.Minute
+	streamRetryBudget       = 2 * time.Hour
+	streamHeartbeatBudget   = 45 * time.Second
+	initialRetryInterval    = time.Second
+	maximumRetryInterval    = 30 * time.Second
 	maximumActivityAttempts = 3
 )
 
 func activityOptions(queue string, long bool) workflow.ActivityOptions {
 	options := workflow.ActivityOptions{
-		TaskQueue: queue,
+		TaskQueue:              queue,
 		ScheduleToStartTimeout: queueWaitBudget,
-		StartToCloseTimeout: shortOperationBudget,
+		StartToCloseTimeout:    shortOperationBudget,
 		ScheduleToCloseTimeout: shortRetryBudget,
-		WaitForCancellation: true,
+		WaitForCancellation:    true,
 		RetryPolicy: &temporal.RetryPolicy{
-			InitialInterval: initialRetryInterval,
+			InitialInterval:    initialRetryInterval,
 			BackoffCoefficient: 2,
-			MaximumInterval: maximumRetryInterval,
-			MaximumAttempts: maximumActivityAttempts,
+			MaximumInterval:    maximumRetryInterval,
+			MaximumAttempts:    maximumActivityAttempts,
 		},
 	}
 	if long {
@@ -49,7 +49,6 @@ func activityOptions(queue string, long bool) workflow.ActivityOptions {
 // Inputs: existing numeric receipt and authorized inspect/ingest command reference.
 // Outputs: compact raw-stage progress; source JSON, rows, artifacts and cursors stay external.
 // Effects: independent Python Activities on the trusted server-configured queue
-// (evidence-pipeline when omitted).
 // Inspect ends inspected. Explicit ingest ends raw_verified; no derived job is started.
 func Workflow(ctx workflow.Context, in Input) (Progress, error) {
 	progress := Progress{IngestID: in.IngestID, Mode: in.Mode, State: "running", Stage: "resolving"}
@@ -69,7 +68,7 @@ func Workflow(ctx workflow.Context, in Input) (Progress, error) {
 	}
 
 	request := ActivityRequest{Input: in}
-	activityQueue := in.activityQueue()
+	activityQueue := in.ActivityTaskQueue
 	shortCtx := workflow.WithActivityOptions(ctx, activityOptions(activityQueue, false))
 	longCtx := workflow.WithActivityOptions(ctx, activityOptions(activityQueue, true))
 	fail := func(code string, cause error) (Progress, error) {

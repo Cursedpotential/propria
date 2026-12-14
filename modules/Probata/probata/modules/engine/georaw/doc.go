@@ -7,7 +7,7 @@
 // No catalog/adoption/container operation is a prerequisite invented by this package.
 //
 // Independent Python Activities poll the trusted server-configured ActivityTaskQueue,
-// defaulting to evidence-pipeline. Browsers cannot override it. Resolve, hash,
+// supplied by the caller. Browsers cannot override it. Resolve, hash,
 // inspect, parse, persist and verify remain separate operations. Parser output
 // is a pinned B2 artifact, not an array in Temporal history. Raw rows and cursors live
 // in SurrealDB/B2 under the service contract, with no source staging on server disk.

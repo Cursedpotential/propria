@@ -10,34 +10,33 @@ import (
 )
 
 const (
-	ContractVersion = "geo-raw-v1"
-	WorkflowName = "GeoRawFlattenWorkflow"
+	ContractVersion  = "geo-raw-v1"
+	WorkflowName     = "GeoRawFlattenWorkflow"
 	WorkflowIDPrefix = "geo-raw-"
-	ProgressQuery = "progress"
-	ActivityTaskQueue = "evidence-pipeline"
+	ProgressQuery    = "progress"
 
-	ResolveSourceActivity = "geo_raw_resolve_source_activity"
-	HashOriginalActivity = "geo_raw_hash_original_activity"
-	InspectSourceActivity = "geo_raw_inspect_source_activity"
-	ParseBatchActivity = "geo_raw_parse_batch_activity"
-	PersistBatchActivity = "geo_raw_persist_batch_activity"
-	VerifyBatchActivity = "geo_raw_verify_batch_activity"
+	ResolveSourceActivity   = "geo_raw_resolve_source_activity"
+	HashOriginalActivity    = "geo_raw_hash_original_activity"
+	InspectSourceActivity   = "geo_raw_inspect_source_activity"
+	ParseBatchActivity      = "geo_raw_parse_batch_activity"
+	PersistBatchActivity    = "geo_raw_persist_batch_activity"
+	VerifyBatchActivity     = "geo_raw_verify_batch_activity"
 	CompleteReceiptActivity = "geo_raw_complete_receipt_activity"
 
 	ModeInspect = "inspect"
-	ModeIngest = "ingest"
+	ModeIngest  = "ingest"
 )
 
 // Input selects one existing numeric receipt and its server-authorized command.
 // Inputs: receipt, contract, explicit mode and durable command reference.
 // Outputs: reference-only workflow input. Effects: none; no source adoption or payload.
 type Input struct {
-	IngestID int64 `json:"ingest_id"`
+	IngestID        int64  `json:"ingest_id"`
 	ContractVersion string `json:"contract_version"`
-	Mode string `json:"mode"`
-	CommandRef string `json:"command_ref"`
+	Mode            string `json:"mode"`
+	CommandRef      string `json:"command_ref"`
 	// ActivityTaskQueue comes from trusted server configuration, never a browser override.
-	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+	ActivityTaskQueue string `json:"activity_task_queue"`
 }
 
 // WorkflowID returns the stable Temporal identity of a numeric receipt.
@@ -53,17 +52,10 @@ func (in Input) Validate() error {
 		(in.Mode != ModeInspect && in.Mode != ModeIngest) || !boundedRef(in.CommandRef) {
 		return errors.New("positive ingest_id, geo-raw-v1, explicit inspect/ingest mode and command_ref required")
 	}
-	if in.ActivityTaskQueue != "" && !boundedRef(in.ActivityTaskQueue) {
+	if !boundedRef(in.ActivityTaskQueue) {
 		return errors.New("activity_task_queue must be a bounded trusted server queue name")
 	}
 	return nil
-}
-
-func (in Input) activityQueue() string {
-	if in.ActivityTaskQueue != "" {
-		return in.ActivityTaskQueue
-	}
-	return ActivityTaskQueue
 }
 
 func boundedRef(value string) bool {
@@ -87,13 +79,13 @@ type ActivityRequest struct {
 // BatchRef identifies one immutable B2 parser artifact without its row payload.
 // Artifact identity and ingest/batch coordinates must be conserved on every retry.
 type BatchRef struct {
-	IngestID int64 `json:"ingest_id"`
-	BatchID int64 `json:"batch_id"`
-	ArtifactKey string `json:"artifact_key"`
+	IngestID        int64  `json:"ingest_id"`
+	BatchID         int64  `json:"batch_id"`
+	ArtifactKey     string `json:"artifact_key"`
 	ArtifactVersion string `json:"artifact_version"`
-	ArtifactSHA256 string `json:"artifact_sha256"`
-	RowCount int64 `json:"row_count"`
-	Done bool `json:"done"`
+	ArtifactSHA256  string `json:"artifact_sha256"`
+	RowCount        int64  `json:"row_count"`
+	Done            bool   `json:"done"`
 }
 
 func (batch BatchRef) validate(ingestID int64) error {
@@ -114,97 +106,97 @@ type BatchRequest struct {
 // ResolveResult reconstructs only durable verified progress and pending work.
 // A pending batch has rows stored but its verified cursor has not advanced.
 type ResolveResult struct {
-	IngestID int64 `json:"ingest_id"`
-	ContractVersion string `json:"contract_version"`
-	Status string `json:"status"`
-	LeaseRef string `json:"lease_ref"`
-	PendingBatch *BatchRef `json:"pending_batch"`
-	Rows int64 `json:"rows"`
-	Batches int64 `json:"batches"`
-	ScannedBytes int64 `json:"scanned_bytes"`
-	SizeBytes int64 `json:"size_bytes"`
-	RowsTotal *int64 `json:"rows_total,omitempty"`
-	InspectionRef string `json:"inspection_ref,omitempty"`
+	IngestID        int64     `json:"ingest_id"`
+	ContractVersion string    `json:"contract_version"`
+	Status          string    `json:"status"`
+	LeaseRef        string    `json:"lease_ref"`
+	PendingBatch    *BatchRef `json:"pending_batch"`
+	Rows            int64     `json:"rows"`
+	Batches         int64     `json:"batches"`
+	ScannedBytes    int64     `json:"scanned_bytes"`
+	SizeBytes       int64     `json:"size_bytes"`
+	RowsTotal       *int64    `json:"rows_total,omitempty"`
+	InspectionRef   string    `json:"inspection_ref,omitempty"`
 }
 
 // HashResult reports the complete logical original's digest and byte size.
 // An already_hashed result still represents the same pinned source and receipt.
 type HashResult struct {
-	IngestID int64 `json:"ingest_id"`
-	SHA256 string `json:"sha256"`
-	SizeBytes int64 `json:"size_bytes"`
-	AlreadyHashed bool `json:"already_hashed"`
+	IngestID      int64  `json:"ingest_id"`
+	SHA256        string `json:"sha256"`
+	SizeBytes     int64  `json:"size_bytes"`
+	AlreadyHashed bool   `json:"already_hashed"`
 }
 
 // InspectResult references a durable source shape/count inspection, never raw rows.
 type InspectResult struct {
-	IngestID int64 `json:"ingest_id"`
+	IngestID      int64  `json:"ingest_id"`
 	InspectionRef string `json:"inspection_ref"`
-	Status string `json:"status"`
-	SizeBytes int64 `json:"size_bytes"`
-	RowsTotal *int64 `json:"rows_total,omitempty"`
+	Status        string `json:"status"`
+	SizeBytes     int64  `json:"size_bytes"`
+	RowsTotal     *int64 `json:"rows_total,omitempty"`
 }
 
 // ParseResult reports one bounded artifact or a durably established EOF.
 type ParseResult struct {
-	IngestID int64 `json:"ingest_id"`
-	Batch *BatchRef `json:"batch"`
-	Done bool `json:"done"`
+	IngestID int64     `json:"ingest_id"`
+	Batch    *BatchRef `json:"batch"`
+	Done     bool      `json:"done"`
 }
 
 // PersistResult acknowledges pending rows/cursor without claiming verification.
 type PersistResult struct {
-	IngestID int64 `json:"ingest_id"`
-	Batch BatchRef `json:"batch"`
-	AlreadyPersisted bool `json:"already_persisted"`
+	IngestID         int64    `json:"ingest_id"`
+	Batch            BatchRef `json:"batch"`
+	AlreadyPersisted bool     `json:"already_persisted"`
 }
 
 // VerifyResult is the independently read-back batch and committed cursor receipt.
 // Counts refer only to verified raw rows. A null total remains unknown.
 type VerifyResult struct {
-	IngestID int64 `json:"ingest_id"`
-	BatchID int64 `json:"batch_id"`
-	Verified bool `json:"verified"`
-	Done bool `json:"done"`
-	Rows int64 `json:"rows"`
-	Batches int64 `json:"batches"`
-	ScannedBytes int64 `json:"scanned_bytes"`
-	SizeBytes int64 `json:"size_bytes"`
-	RowsTotal *int64 `json:"rows_total,omitempty"`
+	IngestID     int64  `json:"ingest_id"`
+	BatchID      int64  `json:"batch_id"`
+	Verified     bool   `json:"verified"`
+	Done         bool   `json:"done"`
+	Rows         int64  `json:"rows"`
+	Batches      int64  `json:"batches"`
+	ScannedBytes int64  `json:"scanned_bytes"`
+	SizeBytes    int64  `json:"size_bytes"`
+	RowsTotal    *int64 `json:"rows_total,omitempty"`
 }
 
 // CompleteRequest finalizes inspected, verified raw, or resumable failed state.
 // It never authorizes a derived stage, source removal or a Verified assignment.
 type CompleteRequest struct {
 	ActivityRequest
-	Outcome string `json:"outcome"`
+	Outcome     string `json:"outcome"`
 	FailureCode string `json:"failure_code,omitempty"`
 }
 
 // CompleteResult describes only the durable Stage 1 receipt state.
 type CompleteResult struct {
-	IngestID int64 `json:"ingest_id"`
-	Status string `json:"status"`
-	Rows int64 `json:"rows"`
-	Batches int64 `json:"batches"`
+	IngestID int64  `json:"ingest_id"`
+	Status   string `json:"status"`
+	Rows     int64  `json:"rows"`
+	Batches  int64  `json:"batches"`
 }
 
 // Progress is a small immutable query/result snapshot for the first raw stage.
 // Byte progress and row progress are separate; unknown totals are never invented.
 type Progress struct {
-	IngestID int64 `json:"ingest_id"`
-	Mode string `json:"mode"`
-	State string `json:"state"`
-	Stage string `json:"stage"`
-	Rows int64 `json:"rows"`
-	Batches int64 `json:"batches"`
-	ScannedBytes int64 `json:"scanned_bytes"`
-	SizeBytes int64 `json:"size_bytes"`
-	RowsTotal *int64 `json:"rows_total,omitempty"`
-	SHA256 string `json:"sha256,omitempty"`
+	IngestID      int64  `json:"ingest_id"`
+	Mode          string `json:"mode"`
+	State         string `json:"state"`
+	Stage         string `json:"stage"`
+	Rows          int64  `json:"rows"`
+	Batches       int64  `json:"batches"`
+	ScannedBytes  int64  `json:"scanned_bytes"`
+	SizeBytes     int64  `json:"size_bytes"`
+	RowsTotal     *int64 `json:"rows_total,omitempty"`
+	SHA256        string `json:"sha256,omitempty"`
 	InspectionRef string `json:"inspection_ref,omitempty"`
-	LastBatchID int64 `json:"last_batch_id,omitempty"`
-	FailureCode string `json:"failure_code,omitempty"`
+	LastBatchID   int64  `json:"last_batch_id,omitempty"`
+	FailureCode   string `json:"failure_code,omitempty"`
 }
 
 func (progress Progress) snapshot() Progress {
@@ -242,7 +234,7 @@ func validateVerified(in Input, batch BatchRef, before Progress, result VerifyRe
 	if result.IngestID != in.IngestID || result.BatchID != batch.BatchID ||
 		!result.Verified || result.Done != batch.Done || result.SizeBytes != before.SizeBytes ||
 		!validCounts(result.Rows, result.Batches, result.ScannedBytes, result.SizeBytes, result.RowsTotal) ||
-		result.Rows != before.Rows + batch.RowCount || result.Batches != before.Batches + 1 ||
+		result.Rows != before.Rows+batch.RowCount || result.Batches != before.Batches+1 ||
 		result.ScannedBytes < before.ScannedBytes {
 		return errors.New("independent verification changed batch, counts or source coverage")
 	}
