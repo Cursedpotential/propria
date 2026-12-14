@@ -341,7 +341,7 @@ function MapView({
           }
         >
           <GeoMap
-            scopeKey={sha + JSON.stringify([toApiScope(scope), basis.location_basis])}
+            scopeKey={`${sha}:${basis.location_basis}`}
             visits={visits}
             activities={short && layers.activities ? allActivities : []}
             paths={short ? shownPaths : []}
@@ -651,7 +651,7 @@ export function GeoModule() {
 /** Geo views beneath the shared basis provider; source records are retained in both interpretations. */
 function GeoModuleContent() {
   const { view, set, back } = useGeoView();
-  const { tab, follow, scopeB } = view;
+  const { tab, follow } = view;
   const basis = useGeoBasis();
   const sources = useGeoSources();
   const sha = view.source || sources.data?.[0]?.sha256 || "";
@@ -666,7 +666,6 @@ function GeoModuleContent() {
   const spec = tabSpec(tab);
   const group = spec.group;
   const queryA = useGeoQuery(sha, scopeA ? toApiScope(scopeA) : null);
-  const queryB = useGeoQuery(sha, scopeB && group === "charts" ? toApiScope(scopeB) : null);
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   // The open view registers its Export items (stamped with its tab, so a view that registers nothing shows no stale items);
   // the menu re-renders only when the labels change.
@@ -919,7 +918,7 @@ function GeoModuleContent() {
           value={view.locationBasis}
           onChange={(e) => {
             setSelectedLocation(null);
-            const cleared = scopeA.locKeys.length > 0 || !!scopeB?.locKeys.length || !!view.edge;
+            const cleared = scopeA.locKeys.length > 0 || !!view.edge;
             setBasisNotice(
               cleared
                 ? "Place and route selections were cleared because their groups change with the location basis. Dates and other filters were retained."
@@ -929,7 +928,6 @@ function GeoModuleContent() {
               {
                 locationBasis: e.target.value as GeoView["locationBasis"],
                 ...(scopeA.locKeys.length ? { scope: { ...scopeA, locKeys: [] } } : {}),
-                ...(scopeB?.locKeys.length ? { scopeB: { ...scopeB, locKeys: [] } } : {}),
                 edge: null,
                 follow: null,
                 ...(view.selection?.kind === "location" ? { selection: null } : {}),
@@ -952,6 +950,7 @@ function GeoModuleContent() {
         </p>
       ) : null}
       <GeoScopeBar
+        key={sha}
         scope={scopeA}
         onChange={(next) => {
           setSelectedLocation(null);
@@ -964,30 +963,7 @@ function GeoModuleContent() {
         counts={a}
         fetching={queryA.isFetching}
         monthly={monthly.data}
-        compare={
-          <button
-            type="button"
-            className="pw-geo-btn"
-            aria-pressed={!!scopeB}
-            onClick={() => set({ scopeB: scopeB ? null : scopeA })}
-          >
-            Compare
-          </button>
-        }
       />
-      {scopeB && (
-        <GeoScopeBar
-          label="Compare"
-          scope={scopeB}
-          onChange={(next) => set({ scopeB: next })}
-          first={s.first_et}
-          last={s.last_et}
-          choices={choices.data ?? []}
-          homes={homes.data ?? []}
-          counts={queryB.data}
-          fetching={queryB.isFetching}
-        />
-      )}
       {queryA.error ? <p className="pw-geo-error">{geoErrorText(queryA.error)}</p> : null}
       <section className="pw-geo-card pw-geo-views" aria-label="Views">
         <div className="pw-geo-tabbar">
@@ -1146,9 +1122,8 @@ function GeoModuleContent() {
               <GeoCharts
                 sha={sha}
                 a={a}
-                b={scopeB ? queryB.data : undefined}
                 scope={scopeA}
-                scopeB={scopeB}
+                scopeB={null}
                 view={view}
                 set={set}
                 charts={

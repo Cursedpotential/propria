@@ -303,8 +303,6 @@
   font-size: var(--geo-meta);
 }
 .pw-geo-period-label {
-  min-width: 132px;
-  text-align: center;
   font-weight: 600;
   font-size: var(--geo-meta);
   white-space: nowrap;
@@ -369,28 +367,38 @@
   padding: 0 4px;
 }
 .pw-geo-strip {
-  position: relative;
+  overflow-x: auto;
 }
 .pw-geo-strip-bars {
   display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  height: 20px;
+  height: 32px;
 }
 .pw-geo-strip-bars button {
+  display: flex;
+  align-items: flex-end;
   flex: 1;
-  min-width: 1px;
-  padding: 0;
+  min-width: 0;
+  padding: 0 1px;
   border: 0;
-  border-radius: 2px 2px 0 0;
-  background: var(--pw-color-text-muted);
-  opacity: 0.35;
+  background: transparent;
   cursor: pointer;
 }
-.pw-geo-strip-bars button:hover {
-  opacity: 0.7;
+.pw-geo-strip-bars button > span {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--pw-color-text-muted);
+  opacity: 0.4;
 }
-.pw-geo-strip-bars button.is-on {
+.pw-geo-strip-bars button:hover,
+.pw-geo-strip-bars button:focus-visible {
+  background: var(--pw-color-surface-hover);
+}
+.pw-geo-strip-bars button:focus-visible {
+  outline: 2px solid var(--pw-color-accent);
+  outline-offset: -2px;
+}
+.pw-geo-strip-bars button.is-on > span {
+  min-height: 2px;
   background: var(--pw-color-accent);
   opacity: 1;
 }
