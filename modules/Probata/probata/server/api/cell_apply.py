@@ -372,7 +372,7 @@ def register_cell_apply(app: FastAPI) -> None:
         from propria_containerkit.workspace import digest_id
 
         from server.api.cell_routes import _head, _location, owner, workspace
-        from server.studio.cell_bucket import CellBucket, CellBucketError, DriveHomeWriter
+        from server.studio.cell_bucket import CellBucket, CellBucketError
 
         actor = owner(request)
         ws = workspace(request)
@@ -403,14 +403,11 @@ def register_cell_apply(app: FastAPI) -> None:
                 {"kind": "cell_apply_operation", "operation_id": operation_id, "package_id": pid,
                  "container_id": cell_id, "context": context, "plan_digest": plan["plan_digest"]},
             )
-            if not plan["status"].get("relocated"):
+            if plan.get("storage_scheme") != "gdrive" and not plan["status"].get("relocated"):
                 from propria_containerkit.home import write_home
 
-                if plan.get("storage_scheme") == "gdrive":
-                    writer = DriveHomeWriter()
-                else:
-                    writer = CellBucket(cell_id, location["prefix"])
-                    await asyncio.to_thread(writer.define)
+                writer = CellBucket(cell_id, location["prefix"])
+                await asyncio.to_thread(writer.define)
                 outcome = await asyncio.to_thread(write_home, ws, cell_id, writer)
                 if outcome["state"] != "written":
                     raise HTTPException(502, outcome["error"])
@@ -446,7 +443,7 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
 
 
-async def _verify_drive_placement(placed: list[dict]) -> None:
+async def _verify_drive_placement(placed: list[dict], pack_path: str) -> None:
     import httpx
     from casebible_index.gdrive_store import GoogleDriveStore
     from casebible_index.object_store import ObjectStoreError, configured_credentials
@@ -455,13 +452,17 @@ async def _verify_drive_placement(placed: list[dict]) -> None:
         credentials = configured_credentials("gdrive")
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
             store = GoogleDriveStore(credentials, placed[0]["bucket"], client)
+            for name in ("package.yaml", "manifest.json"):
+                head = await store.head_optional(pack_path + name)
+                if not head or not head["size"]:
+                    raise HTTPException(502, "The committed package metadata is missing from Google Drive")
             for member in placed:
                 head = await store.head_optional(member["destination"], member["destination_version"])
                 if (head is None or head["size"] != member["size"]
                         or head["sha256"] != member["destination_sha256"]):
                     raise HTTPException(502, "The published member failed Google Drive revision and SHA-256 readback")
     except (ObjectStoreError, httpx.HTTPError) as exc:
-        raise HTTPException(502, "Google Drive could not verify the published package member") from exc
+        raise HTTPException(502, "Google Drive could not verify the published Package") from exc
 
 
 async def _verify_linode_placement(placed: list[dict]) -> None:
@@ -521,13 +522,14 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
     pack_path = plan["home"] + package_metadata_prefix(package_id, folders.pop())
     members = []
     try:
-        bucket = CellBucket(cell_id, plan["home"])
-        for name in ("package.yaml", "manifest.json"):
-            if not bucket.head(pack_path + name):
-                raise HTTPException(502, "The committed package metadata is missing from the Cell bucket")
         drive_members = [member for member in placed if member.get("storage_scheme") == "gdrive"]
         if drive_members:
-            asyncio.run(_verify_drive_placement(drive_members))
+            asyncio.run(_verify_drive_placement(drive_members, pack_path))
+        if len(drive_members) != len(placed):
+            bucket = CellBucket(cell_id, plan["home"])
+            for name in ("package.yaml", "manifest.json"):
+                if not bucket.head(pack_path + name):
+                    raise HTTPException(502, "The committed package metadata is missing from the Cell bucket")
         linode_members = [member for member in placed if member.get("storage_scheme") == "linode"]
         if linode_members:
             asyncio.run(_verify_linode_placement(linode_members))
@@ -536,6 +538,8 @@ def _verify_package_placement(plan: dict, relocation: dict, package_id: str, pla
             scheme = member.get("storage_scheme")
             if scheme == "gdrive":
                 published = {"storage_uri": f"{scheme}://{member['bucket']}/{quote(key, safe='/')}",
+                             "storage_scheme": scheme, "bucket": member["bucket"], "key": key,
+                             "version": member["destination_version"], "size": member["size"],
                              "destination_version": member["destination_version"],
                              "sha256": member["destination_sha256"]}
             else:

@@ -153,11 +153,13 @@ def list_home(writer, container_id: str, folder: str | None = None) -> dict:
     return out
 
 
-def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: dict | None = None) -> dict:
+def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: dict | None = None,
+               *, package_ids: list[str] | None = None) -> dict:
     """Write new metadata for the Cell's head revision and record the outcome in cs_meta.
 
     Inputs: connected workspace, container ID, the host's writer (None when no store is configured), and the
-    container's Unity volume record (written into ``container.yaml``).
+    container's Unity volume record (written into ``container.yaml``). When package IDs are supplied, refresh
+    the complete Cell index and only those Packages' sidecars.
     Output: ``{state: written|write_failed|not_configured, membership_revision, keys, error}``. Side effects:
     B2 puts under the container home; hides superseded new-format package sidecars; one
     cs_meta record. Never raises for a storage failure: the caller returns the state so it is visible and
@@ -176,14 +178,24 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
         previous = (workspace._read("cs_meta", record_id) or {}).get("result") or {}
         try:
             objects = build_home(head, files, unity)
+            if package_ids is not None:
+                prefixes = (f"{CELL_METADATA}/", *(
+                    package_metadata_prefix(package["package_id"], _package_folder(package))
+                    for package in head["packages"] if package["package_id"] in package_ids
+                ))
+                objects = {key: value for key, value in objects.items() if key.startswith(prefixes)}
             for relative, (body, content_type) in objects.items():
                 writer.put(home["bucket"], home["prefix"] + relative, body, content_type)
                 result["keys"].append(home["prefix"] + relative)
                 result["written_keys"].append(home["prefix"] + relative)
             # Clean up superseded new-format package sidecars. Legacy keys and receipts remain readable.
-            stale = [key for key in previous.get("keys", []) if key not in result["keys"]
-                     and key.startswith(home["prefix"])
-                     and key.endswith((f"/{PACKAGE_METADATA}/package.yaml", f"/{PACKAGE_METADATA}/manifest.json"))]
+            stale = []
+            if package_ids is None:
+                stale = [key for key in previous.get("keys", []) if key not in result["keys"]
+                         and key.startswith(home["prefix"])
+                         and key.endswith((f"/{PACKAGE_METADATA}/package.yaml", f"/{PACKAGE_METADATA}/manifest.json"))]
+            else:
+                result["keys"] = sorted(set(previous.get("keys", [])) | set(result["keys"]))
             for key in stale:
                 writer.delete(home["bucket"], key)
             result["removed"] = stale

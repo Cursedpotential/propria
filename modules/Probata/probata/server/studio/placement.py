@@ -693,7 +693,17 @@ class PlacementService:
                                               "exclusions", "exclusions_ref")}
         record |= {"contract": "container-studio.placement-publication/v1", "members": rows}
         await asyncio.to_thread(self.store().publish, plan["plan_id"], plan["plan_digest"], record)
-        return (await self._relocate(plan)) | {"state": "recorded"}
+        relocation = await self._relocate(plan)
+        if storage and storage["storage_scheme"] == "gdrive":
+            from propria_containerkit.home import write_home
+
+            from server.studio.cell_bucket import DriveHomeWriter
+
+            result = await asyncio.to_thread(write_home, self.workspace, plan["container_id"], DriveHomeWriter(),
+                                             package_ids=plan["package_ids"])
+            if result["state"] != "written":
+                raise HTTPException(503, result["error"])
+        return relocation | {"state": "recorded"}
 
     def _project_view(self, container_id: str) -> dict:
         """Rewrite the container's SurrealFS view (``SurrealWorkspace.project_surrealfs``); report, never raise.
