@@ -72,6 +72,7 @@ import {
   type TableSpec,
 } from "./geo-view-specs";
 import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
+import { GOOGLE_BASEMAPS, googleTilesKey } from "./geo-google-basemap";
 import "./geo.css";
 
 const GeoLocationExplorer = lazy(() =>
@@ -489,6 +490,9 @@ function MapView({
             <option value="stadia-bright" disabled={!stadiaKey}>
               Detailed (Stadia)
             </option>
+            {googleTilesKey && GOOGLE_BASEMAPS.map(([id, label]) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
           </select>
         </div>
         {drawn ? (
