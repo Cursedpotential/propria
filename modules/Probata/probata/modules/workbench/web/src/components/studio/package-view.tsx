@@ -723,7 +723,7 @@ function FilePreview({
   const meta = [
     typeLabel(file),
     formatSize(file.size ?? data?.size),
-    file.version ? `B2 version ${file.version.slice(0, 10)}` : null,
+    file.version ? `Version ${file.version.slice(0, 10)}` : null,
     pages > 1 ? `page ${page} of ${pages.toLocaleString("en-US")}` : null,
   ]
     .filter(Boolean)
@@ -1052,9 +1052,7 @@ export function StudioFileViewer({
           <summary>Details</summary>
           <p>{subtitle}</p>
         </details>
-      ) : (
-        <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
-      )}
+      ) : null}
     </section>
   );
 }
