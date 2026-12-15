@@ -13,7 +13,8 @@
 # survives Coolify redeploys of any individual application (those only
 # regenerate each app's OWN docker-compose.yaml, never this file).
 #
-# Auth (2026-11-30, TASK-293/298): none. Every `int.` router carries only tailnet-only@file (tailnet addresses only).
+# Auth (2026-11-30, TASK-293/298): internal routers require tailnet-only@file.
+# Legal Work Desk requires the owner's Tailscale workstation peer before using the native private service.
 # oauth2-proxy and the old Propria portal were removed 2026-11-30 (owner). Upstreams use tailnet MagicDNS names, never raw IPs.
 # Byline amendment: Claude Code . Opus 5.5 . 2026-11-30 (Logto, MagicDNS upstreams, dead hosts removed)
 #
@@ -39,7 +40,7 @@ http:
       rule: "Host(`legal.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: legal-svc
-      middlewares: ["tailnet-only@file"]
+      middlewares: ["tailnet-only@file", "legal-owner-peer", "legal-strip-identity"]
       tls:
         certResolver: letsencrypt-dns
 
@@ -124,6 +125,28 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
+  middlewares:
+    legal-owner-peer:
+      ipAllowList:
+        sourceRange:
+          - "100.65.61.2/32"
+          - "fd7a:115c:a1e0::3732:3d03/128"
+    legal-strip-identity:
+      headers:
+        customRequestHeaders:
+          X-Auth-Request-User: ""
+          X-Auth-Request-Email: ""
+          X-Auth-Request-Preferred-Username: ""
+          X-Auth-Request-Groups: ""
+          X-Auth-Request-Access-Token: ""
+          X-Authentik-JWT: ""
+          X-Authentik-Uid: ""
+          X-Authentik-Username: ""
+          Tailscale-User-Login: ""
+          Tailscale-User-Name: ""
+          Tailscale-User-Profile-Pic: ""
+          Tailscale-App-Capabilities: ""
+
   services:
     # The Workbench's tailnet-bound door (Probata deploy/workbench.yaml). Docker masquerades
     # this hop to 10.201.8.1, the declared gateway of workbench-publish, which is the
@@ -134,8 +157,9 @@ http:
           - url: "http://ovh-app.tilapia-skilift.ts.net:9071"
     legal-svc:
       loadBalancer:
+        passHostHeader: false
         servers:
-          - url: "http://ovh-app.tilapia-skilift.ts.net:3011"
+          - url: "https://legal.tilapia-skilift.ts.net"
     filestash-svc:
       loadBalancer:
         servers:
