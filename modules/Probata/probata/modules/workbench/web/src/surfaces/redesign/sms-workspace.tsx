@@ -17,13 +17,14 @@ import {
   type SmsSource,
   type SmsChoice,
   type SmsThread,
+  type SmsThreadPage,
 } from "@/lib/platform-workbench-api";
 import { countLabel, displayDate } from "./preview-format";
 import { Details, Failure, PreviewPage, focus, pane, row, secondary } from "./preview-ui";
 
 export type SmsWorkspaceData = {
   sources: CursorPage<SmsSource>;
-  threads: Record<string, CursorPage<SmsThread>>;
+  threads: Record<string, SmsThreadPage>;
   runs: Record<string, SmsRunView[]>;
   error?: PlatformError;
 };
@@ -39,6 +40,27 @@ type SmsLiveRead = {
   loadMore?: () => void;
   loadingMore?: boolean;
 };
+
+function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
+  const messages = thread.preview;
+  if (!messages?.length) return <p role="status">No messages available. Process this backup again before deciding.</p>;
+  const lines = messages.map((message, i) => (
+    <li key={i} className="py-2">
+      <div className={secondary}>
+        <strong>{message.type === 2 ? "You" : message.type === 1 ? message.sender || label : "Unknown direction"}</strong>
+        {" · "}{message.date ? new Date(message.date * 1000).toLocaleString() : "Date unknown"}
+      </div>
+      <p className="whitespace-pre-wrap break-words text-sm">{message.body || (message.record_type === 2 ? "MMS without text" : "SMS without text")}</p>
+    </li>
+  ));
+  return <div className="mt-2 rounded border px-3">
+    <ol className="divide-y">{lines.slice(0, 4)}</ol>
+    {lines.length > 4 && <details>
+      <summary className="cursor-pointer py-2 text-sm underline">Show {lines.length - 4} more messages</summary>
+      <ol className="max-h-96 divide-y overflow-auto">{lines.slice(4)}</ol>
+    </details>}
+  </div>;
+}
 
 export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: SmsLiveRead }) {
   const sourceSelect = useId();
@@ -203,14 +225,14 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                 Threads
               </h2>
               <p role="status" className={secondary}>
-                {review ? `${left} undecided · ${kept} Keep · ${threads.length - kept - left} Drop` : `${picked.size} selected`}
+                {review ? `This backup · ${left} undecided · ${kept} Keep · ${threads.length - kept - left} Drop${threadPage?.keep_total != null ? " · Saved Keep list across backups: " + threadPage.keep_total : ""}` : `${picked.size} selected`}
               </p>
             </div>
             {review && (
               <>
                 <Button type="button" disabled={busy || live?.view?.run.status === "running" || (left > 0 && !choices.size)}
                   onClick={submit}>
-                  {busy ? "Saving…" : left ? "Save decisions" : kept ? "Copy kept threads & flush" : "Confirm no keeps & flush"}
+                  {busy ? "Saving…" : left ? "Save decisions" : kept ? "Export Keep to RAW & flush" : "Confirm no keeps & flush"}
                 </Button>
                 <p className={`w-full ${secondary}`} role="status">
                   {notice || (left
@@ -271,7 +293,8 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                         {displayDate(smsDate(thread.first_date))} – {displayDate(smsDate(thread.last_date))}
                       </span>
                     </div>
-                    <Details value={thread} />
+                    {thread.decision === "review" && <Exchange thread={thread} label={label} />}
+                    <Details value={{ ...thread, preview: undefined }} />
                   </div>
                 </li>
               );

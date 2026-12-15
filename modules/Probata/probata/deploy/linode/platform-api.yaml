@@ -12,6 +12,12 @@ services:
       - path: /data/probata/secrets/platform-api/runtime.env
         format: raw
     volumes:
+      - type: bind
+        source: /srv/propria/volumes/proffer/derive-scratch/sms-cache
+        target: &sms_cache_root /data/proffer/derive-scratch/sms-cache
+        read_only: true
+        bind:
+          create_host_path: false
       # Coolify's Compose validator requires literal bind paths.
       - type: bind
         source: /data/probata/run/studio
@@ -120,6 +126,7 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
     environment:
+      SMSRAW_CACHE_ROOT: *sms_cache_root
       OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"
       CS_SCAN_ROOTS_JSON: "${CS_SCAN_ROOTS_JSON:?Set project.CS_SCAN_ROOTS_JSON}"
       SOURCE_ROOTS_JSON: "${SOURCE_ROOTS_JSON:?Set project.SOURCE_ROOTS_JSON}"

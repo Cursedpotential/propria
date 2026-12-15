@@ -76,7 +76,8 @@ export function ProposalDetail({ id }: { id: string }) {
       </div>
       <Decision proposal={p} edits={edits} />
       <ProposalBlocks proposal={p} edits={edits} onEdits={setEdits} change={(block) => <ChangeBlock block={block} />} />
-      <h2 className="pp-section-title">The proposal</h2>
+      <details>
+      <summary className="pp-section-title">Decision history and technical details</summary>
       <section className="pp-card" aria-label="Proposal record">
         <Fields
           rows={[
@@ -138,6 +139,7 @@ export function ProposalDetail({ id }: { id: string }) {
           </details>
         )}
       </section>
+      </details>
     </article>
   );
 }
@@ -181,8 +183,7 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
       await client.invalidateQueries({ queryKey: ["studio"] });
     },
   });
-  // "approving" stays open: if its run never finished, Matt approves again (the server refuses while one is running).
-  const open = proposal.state === "pending" || proposal.state === "failed" || proposal.state === "approving";
+  const open = proposal.state === "pending" || proposal.state === "failed";
   const blocks = proposalBlocks(proposal);
   const { kept, total } = keptPackages(blocks, edits);
   const head = blocks[0];
@@ -299,13 +300,23 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
           Your approval is stored and being carried out.
         </p>
       )}
-      {!open && <p className="pp-note">This proposal is {proposal.state}; it can no longer be approved or rejected.</p>}
+      {proposal.state === "approving" && !outcome && <p role="status">Approval received. Waiting for the workflow…</p>}
+      {!open && proposal.state !== "approving" && <p className="pp-note">This proposal is {proposal.state}; it can no longer be approved or rejected.</p>}
       {proposal.state === "failed" && (
         <p className="pp-warn">
-          The last approval failed. Approving again retries it; check the last error below first.
+          {proposal.error?.code === "stale_membership_revision"
+            ? "Packages were added, but placement did not start. Review the current Cell before approving further changes."
+            : proposal.error?.code === "workflow_unavailable"
+              ? "The workflow timed out. Check Activity for the result before submitting another decision."
+              : str(proposal.error?.message) || "Approval failed."}
+          {" "}
+          {typeof proposal.error?.container_id === "string" && (
+            <AppLink href={`/workspace?container=${encodeURIComponent(proposal.error.container_id)}`}>Open Cell</AppLink>
+          )}{" "}
+          <AppLink href="/activity">Activity</AppLink>
         </p>
       )}
-      {outcome && (
+      {outcome && !(outcome.ok && proposal.state === "failed") && (
         <p className={outcome.ok ? "pp-ok" : "pp-error"} role={outcome.ok ? "status" : "alert"}>
           {outcome.text}
           {outcome.containerId && (

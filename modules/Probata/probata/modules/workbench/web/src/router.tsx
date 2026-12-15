@@ -110,7 +110,7 @@ const desktopTree = desktopRoute.addChildren([
   applicationRoute("repairs", () => import("@/app/repairs/page")),
   applicationRoute("runs", () => import("@/app/runs/page")),
   applicationRoute("schemas", () => import("@/app/schemas/page")),
-  applicationRoute("sms", () => import("@/app/sms/page")),
+
   // Sources replaces Intake as the front door (ratified 2026-09-22). /intake
   // stays reachable as a deep link while Activity and Read land.
   // The old Sources screen is retired (owner, 2026-11-04): sources open in Cell Studio from the workspace.
@@ -170,6 +170,7 @@ const routeTree = rootRoute.addChildren([
   desktopTree,
   mobileTree,
   unitWorkspaceRoute,
+  createRoute({ getParentRoute: () => rootRoute, path: "sms", component: lazyRouteComponent(() => import("@/app/sms/page")) }),
   proposalsRoute,
   proposalRoute,
   processingRoute,

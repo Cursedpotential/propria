@@ -13,7 +13,14 @@ function readError(error: Error | null): PlatformError | undefined {
   };
 }
 
+import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
+import "@/app/unit-workspace/workspace.css";
+
 export default function SmsPage() {
+  return <WorkspaceFrame current="sms" crumbs="SMS review" waiting={false}><SmsReview /></WorkspaceFrame>;
+}
+
+function SmsReview() {
   const [sourceId, setSourceId] = useState("");
   const [runId, setRunId] = useState("");
   const sources = useQuery({
@@ -24,7 +31,8 @@ export default function SmsPage() {
     queryKey: ["platform-sms", "threads", sourceId],
     queryFn: ({ signal }) => smsReads.threads(sourceId, signal),
     enabled: Boolean(sourceId),
-    staleTime: 60_000,
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

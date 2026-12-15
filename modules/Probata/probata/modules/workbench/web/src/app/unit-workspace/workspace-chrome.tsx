@@ -33,14 +33,14 @@ import { workspaceView, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
 /** A place the rail can show as current: the overview, a Workspace section, or one of the framed screens. */
-export type RailPlace = WorkspaceSection | "overview" | "search" | "proposals";
+export type RailPlace = WorkspaceSection | "overview" | "search" | "proposals" | "sms";
 
 /** Link to a rail place, keeping the selected cell. Inputs: place and optional cell id. Output: an app href. */
 export function workspaceLink(place: RailPlace, container?: string): string {
   const params = new URLSearchParams();
   if (container) params.set("container", container);
   if (place === "workflow") return `/activity${params.size ? `?${params}` : ""}`;
-  if (place === "search" || place === "proposals") return `/${place}${params.size ? `?${params}` : ""}`;
+  if (place === "search" || place === "proposals" || place === "sms") return `/${place}${params.size ? `?${params}` : ""}`;
   if (place !== "overview") params.set("view", workspaceView(place));
   return `/workspace${params.size ? `?${params}` : ""}`;
 }
@@ -164,7 +164,7 @@ export function WorkspaceRail({
         </a>
       );
     }
-    return onSelect && place !== "search" && place !== "proposals" && place !== "workflow" ? (
+    return onSelect && place !== "search" && place !== "proposals" && place !== "sms" && place !== "workflow" ? (
       <button type="button" key={place} {...shared} onClick={() => onSelect(place)}>
         {body}
       </button>
@@ -198,6 +198,7 @@ export function WorkspaceRail({
           {group.label === "Operations" && (
             <>
               {entry("search", Search, "Search", "Search")}
+              {entry("sms", MessagesSquare, "SMS review", "Review threads before export")}
               {entry("proposals", Inbox, "Proposals", "Review and approve what agents propose")}
             </>
           )}

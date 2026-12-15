@@ -29,7 +29,8 @@ from typing import Any, NamedTuple
 from urllib.parse import quote
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from server.api.sms_preview import add_previews
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -654,16 +655,23 @@ def register_sms_routes(app: FastAPI) -> None:
         if holder == "matt":
             rows, = await _sql("SELECT thread_key, decision FROM sms_thread_decision")
             decisions = {row["thread_key"]: row["decision"] for row in rows}
+            index["keep_total"] = sum(value == "keep" for value in decisions.values())
             for thread in index["threads"]:
                 thread["decision"] = decisions.get(thread["thread_key"], "review")
         return index
 
     @app.get("/v1/sms/sources/{source_id}/threads", tags=["sms"], summary="Threads of one backup")
-    async def list_threads(source_id: str) -> Any:
+    async def list_threads(source_id: str, request: Request, response: Response) -> Any:
         """Threads of a processed backup, largest first: thread_key, names, participants, messages, sms, mms, attachments, dates."""
         pin = await _pinned(app, source_id)
         index = await reviewed_index(pin)
-        return {"items": index["threads"], "cell_id": pin.cell_id, "version": pin.version}
+        response.headers["Cache-Control"] = "private, no-store"
+        if any(t.get("decision") == "review" for t in index["threads"]):
+            from server.api.cell_routes import owner
+            owner(request)
+            await run_in_threadpool(add_previews, _setting("SMSRAW_CACHE_ROOT"), pin.key, index)
+        return {"items": index["threads"], "cell_id": pin.cell_id, "version": pin.version,
+                "keep_total": index.get("keep_total")}
 
     @app.post("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="Lint one backup: is it well-formed XML")
     async def lint_source(source_id: str) -> Any:

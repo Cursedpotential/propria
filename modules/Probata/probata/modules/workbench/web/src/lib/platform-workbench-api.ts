@@ -254,7 +254,9 @@ export type SmsSource = {
   backup_date?: string | null;
 };
 export type SmsChoice = "keep" | "always_remove";
+export type SmsThreadPage = CursorPage<SmsThread> & { keep_total?: number | null };
 export type SmsThread = {
+  preview?: { date: number; type: number; record_type: number; body?: string; sender?: string }[];
   decision?: SmsChoice | "review";
   thread_key: string;
   participants: string[];
@@ -321,7 +323,7 @@ export async function submitSmsReview(
 export const smsReads = {
   sources: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsSources.path, { signal }),
   threads: (sourceId: string, signal: AbortSignal) =>
-    apiFetch<CursorPage<SmsThread> & { cell_id: string; version: string }>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
+    apiFetch<SmsThreadPage & { cell_id: string; version: string }>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
       signal,
     }),
   runs: (sourceId: string, signal: AbortSignal) =>

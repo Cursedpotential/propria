@@ -134,7 +134,8 @@ class ProposalWorkflowService:
         async def run():
             """Connect, make sure the workflow exists, send the Update and wait for its result."""
             client = await self._client()  # refuses first when Temporal is not configured
-            from temporalio.client import WorkflowUpdateFailedError, WorkflowUpdateStage
+            from temporalio.client import (WorkflowUpdateFailedError, WorkflowUpdateStage,
+                                           WorkflowUpdateRPCTimeoutOrCancelledError)
             from temporalio.service import RPCError, RPCStatusCode
 
             try:
@@ -145,7 +146,8 @@ class ProposalWorkflowService:
                                                    wait_for_stage=WorkflowUpdateStage.ACCEPTED)
                 try:
                     outcome = await asyncio.wait_for(update.result(), timeout=DECIDE_WAIT_SECONDS)
-                except TimeoutError:
+                except (TimeoutError, WorkflowUpdateRPCTimeoutOrCancelledError):
+                    # Temporal already accepted this decision. A client wait timeout is not a failed move.
                     return {"status": 202, "body": {"state": "approving", "message": "The run is carrying the "
                                                     "decision out; the proposal shows the outcome when it lands"}}
             except WorkflowUpdateFailedError as exc:

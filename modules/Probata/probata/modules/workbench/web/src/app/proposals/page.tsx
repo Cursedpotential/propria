@@ -65,7 +65,7 @@ function ProposalsScreen() {
                 <ChevronLeft size={18} aria-hidden="true" />
                 All proposals
               </AppLink>
-              <ProposalDetail id={id} />
+              <ProposalDetail key={id} id={id} />
             </>
           ) : (
             <ProposalList />
@@ -85,6 +85,9 @@ function ProposalList() {
   });
   const rows = proposals.data ? sortProposals(proposals.data) : [];
   const waiting = proposals.data ? waitingCount(proposals.data) : 0;
+  const history = rows.filter(p => p.state === "approved" || p.state === "rejected");
+  const active = rows.filter(p => !history.includes(p));
+  const failed = active.filter(p => p.state === "failed").length;
   return (
     <>
       <div className="pp-heading">
@@ -93,7 +96,7 @@ function ProposalList() {
           Proposals
         </h1>
         <p>
-          Agents propose; nothing they propose happens until you approve it. Open one to see exactly what it would do.
+          Review proposed Cell and Package changes.
         </p>
       </div>
       {proposals.isPending && (
@@ -104,17 +107,21 @@ function ProposalList() {
       {proposals.isError && <ReadError what="the proposal list" error={proposals.error} />}
       {proposals.data && (
         <p className="pp-note" role="status">
-          {waiting ? `${waiting} waiting for you` : "Nothing waiting for you"} · {rows.length} in all
+          {waiting} need a decision · {failed} failed · {active.length - waiting - failed} in progress
         </p>
       )}
       {proposals.data && rows.length === 0 && <p className="pp-empty">No proposals yet.</p>}
       <ul className="pp-list">
-        {rows.map((proposal) => (
+        {active.map((proposal) => (
           <li key={proposal.proposal_id}>
             <ProposalRow proposal={proposal} />
           </li>
         ))}
       </ul>
+      {history.length > 0 && <details>
+        <summary className="cursor-pointer">Approved and rejected ({history.length})</summary>
+        <ul className="pp-list">{history.map(p => <li key={p.proposal_id}><ProposalRow proposal={p} /></li>)}</ul>
+      </details>}
     </>
   );
 }
