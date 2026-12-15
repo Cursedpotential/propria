@@ -29,6 +29,13 @@ http:
       service: named-metadata
       middlewares: [storage-write-named-file, named-metadata-type]
       tls: {}
+    propria-surreal-db-named-discovery:
+      rule: Host(`propria-surreal-db.mcp.mitechconsult.com`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      entryPoints: [https]
+      priority: 530
+      service: named-metadata
+      middlewares: [propria-surreal-db-named-file, named-metadata-type]
+      tls: {}
     surreal-cloud-db-named-discovery:
       rule: Host(`surreal-cloud-db.mcp.mitechconsult.com`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
       entryPoints: [https]
@@ -72,6 +79,9 @@ http:
     storage-write-named-file:
       replacePath:
         path: /storage-write-named-resource.json
+    propria-surreal-db-named-file:
+      replacePath:
+        path: /propria-surreal-db-named-resource.json
     surreal-cloud-db-named-file:
       replacePath:
         path: /surreal-cloud-db-named-resource.json

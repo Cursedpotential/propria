@@ -20,7 +20,7 @@ EDGE = "5.222.78.62"
 ISSUER = "https://login.mitechconsult.com/oidc"
 PUBLIC_MCP = (
     "agent-workers coolify dev-docs docstore holdings-personal search seafile "
-    "storage-read storage-write surreal-agent-memory surreal-cloud-db surrealdb think"
+    "propria-surreal-db storage-read storage-write surreal-agent-memory surreal-cloud-db surrealdb think"
 ).split()
 PRIVATE_MCP = (
     "custom-runtime file-toolkit holdings-read holdings-write people-discovery propria-surreal-db"
@@ -80,7 +80,8 @@ def check(name):
         data = json.loads(body)
         matched = data.get("resource") == resource and data.get("authorization_servers") == [ISSUER]
         return status == 200 and matched, f"metadata HTTP {status}, resource match {matched}"
-    if name in PRIVATE_MCP:
+    if name.startswith("private/"):
+        name = name.removeprefix("private/")
         status, _, _ = fetch(f"https://contextforge.int.mitechconsult.com/{name}/mcp", HETZNER)
         return status == 401, f"private MCP HTTP {status}"
     if name == "litellm-public":
@@ -106,7 +107,7 @@ def inspect_route(name):
 
 
 if __name__ == "__main__":
-    names = [*PUBLIC_MCP, *PRIVATE_MCP, *(key + ".int" for key in PRIVATE), "litellm-public"]
+    names = [*PUBLIC_MCP, *("private/" + key for key in PRIVATE_MCP), *(key + ".int" for key in PRIVATE), "litellm-public"]
     with ThreadPoolExecutor(3) as pool:
         results = list(pool.map(inspect_route, names))
     for _, message in results:

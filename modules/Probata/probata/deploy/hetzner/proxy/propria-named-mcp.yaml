@@ -28,6 +28,13 @@ http:
       service: hetzner-contextforge@file
       middlewares: [named-storage-write-rpc, named-storage-write-resource]
       tls: {}
+    named-propria-surreal-db:
+      rule: Host(`propria-surreal-db.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [named-propria-surreal-db-rpc, named-propria-surreal-db-resource]
+      tls: {}
     named-surreal-cloud-db:
       rule: Host(`surreal-cloud-db.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
       priority: 510
@@ -117,6 +124,16 @@ http:
           X-MCP-Resource: https://storage-write.mcp.mitechconsult.com/mcp
         customResponseHeaders:
           WWW-Authenticate: 'Bearer resource_metadata="https://storage-write.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    named-propria-surreal-db-rpc:
+      replacePathRegex:
+        regex: '^/mcp/?$'
+        replacement: /servers/6eb5e5296bbf43ac954dc4c721e7f2ee/mcp
+    named-propria-surreal-db-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://propria-surreal-db.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://propria-surreal-db.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
     named-surreal-cloud-db-rpc:
       replacePathRegex:
         regex: '^/mcp/?$'
