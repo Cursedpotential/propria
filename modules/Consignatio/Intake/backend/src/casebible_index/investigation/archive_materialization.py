@@ -14,13 +14,13 @@ import io
 import json
 import struct
 import zipfile
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..archive_members import RangedObjectFile
-from ..context.sources import PinnedSourceReader
 from ..gdrive_reader import DriveReader
 from ..object_store import ObjectStore, configured_credentials
 from .duckdb_context import _heartbeating
@@ -285,14 +285,20 @@ async def _materialize_archive(request: dict) -> dict:
         writer_args = (client, listing["container_id"], source.unit_id, request["generation_id"])
         if existing := await read_manifest(manifest_writer, selection):
             return existing
+        # The exact URI and immutable version above already matched Studio's current placement.
+        # Discovery roots describe incoming files and do not authorize reads of placed archives.
+        location = urlsplit(source.source_ref)
+        scheme, bucket = location.scheme, location.netloc
+        key = unquote(location.path.removeprefix("/"))
+        version = source.provider_version_id
+        if not version or version == "null":
+            raise ValueError("The placed archive requires an exact provider revision")
         with httpx.Client(timeout=httpx.Timeout(120, connect=20), follow_redirects=False) as http:
-            reader = PinnedSourceReader.configured(http)
-            scheme, bucket, key, version, etag = reader.validate(source)
             credentials = configured_credentials(scheme)
             if scheme == "gdrive":
                 pinned = await asyncio.to_thread(
                     DriveReader(credentials).get_object,
-                    Bucket=bucket, Key=key, VersionId=version, IfMatch=etag,
+                    Bucket=bucket, Key=key, VersionId=version,
                 )
                 original = pinned["Body"]
                 if pinned["VersionId"] != version or pinned["ContentLength"] != size:
