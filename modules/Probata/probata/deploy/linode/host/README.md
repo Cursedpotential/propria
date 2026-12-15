@@ -25,6 +25,8 @@ Each mount runs with `--allow-other --umask 022` and a VFS write cache under `/d
 
 [The Docker drop-in](docker-requires-data.conf) retains its hard `/data` dependency and orders Docker after the three requested cloud mount services at boot. Adding this ordering did not restart Docker or interrupt running databases.
 
+Seafile uses the external Docker volume `propria-seafile-metadata`. This volume uses the local driver as a filesystem bind of `/srv/openlist/linode/main/seafile-metadata`. Its `commits` and `fs` subdirectories are mounted into Seafile's existing metadata paths. When restoring the host, verify that the Object Storage mount and both subdirectories are present before recreating the volume or deploying Seafile. [Live cutover receipt](../../../../../../docs/handoffs/HANDOFF-2026-12-15-seafile-mounted-metadata.md)
+
 ## Verification
 
 ```bash
