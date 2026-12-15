@@ -141,13 +141,13 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
             saved = await _geo_raw_call(LIST, {"sha": SHA})
             assert len(saved["rows"]) == 1 and saved["rows"][0]["targets"][0]["id"] == POINT
             assert saved["rows"][0]["raised_at"]
-            changed = {**args,"entry":str(uuid4()),"device":"Device 1"}
+            changed = {**args, "entry": str(uuid4()), "device": "Device 1"}
             assert (await _geo_raw_call(SAVE, changed))["saved"]
             history = (await _geo_raw_call(LIST, {"sha": SHA}))["rows"]
             assert [entry["device"] for entry in history] == ["Device 1", "Device 2"]
-            assert (await _geo_raw_call(LIST, {"sha":"b"*64}))["rows"] == []
+            assert (await _geo_raw_call(LIST, {"sha": "b" * 64}))["rows"] == []
             assert (await _geo_raw_call("RETURN {rows:(SELECT id FROM geo_point)};", {})) == {
-                "rows":[{"id":points["rows"][0]["id"]}]
+                "rows": [{"id": points["rows"][0]["id"]}]
             }
 
     try:
