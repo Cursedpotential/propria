@@ -12,7 +12,9 @@ Build the [Court Filing System Dockerfile](../../../modules/Legal-desktop/deploy
 
 ContextForge gateway `c0bcfdbe1435448d8ddccc18eaca6c71` feeds private virtual server `6cd43b0671904f1e8788d206f52e3e6f`. Its four tools search forms, find templates, inspect the current PDF, and create a draft. The Hetzner [named route](../../../modules/Probata/probata/deploy/hetzner/proxy/court-filing-system-mcp.yaml) advertises the existing Logto issuer. Logto resource `7ja1yclezzzstvr0k0htb` assigns `mcp:access` to the existing owner-only Propria MCP access role.
 
-The private plugin release `splugrel_6b218738611c8191941ab2fb124443b1` uses the verified 1.1.0 ZIP as its base. Overlay this directory's `plugin.json`, `mcp.json`, and `skills/` on its inner plugin directory to rebuild the hosted 1.1.2 archive, then update the existing private plugin. The original 1.1.0 ZIP and its checksum are available from the owner library. Version 1.1.2 places OAuth settings under the portable manifest's OpenAI extension. ChatGPT loaded only the skills when 1.1.1 put those settings directly on the server entry.
+The private plugin release `splugrel_6b218827babc81919aa01d85414a6d85` uses the verified 1.1.0 ZIP as its base. Overlay this directory's `plugin.json`, `.app.json`, and `skills/` on its inner plugin directory to rebuild the hosted 1.1.3 archive, then update the existing private plugin. The original 1.1.0 ZIP and its checksum are available from the owner library.
+
+The hosted package references ChatGPT's registered Court Filing System connector, `asdk_app_6b2187fe38488191b1841c9c588884cc`. Its discovered Logto configuration uses CIMD and the exact Court Filing System resource audience. The portable `mcp.json` is available separately for direct MCP clients. The 1.1.2 portable-only listing directed tool use to Codex Desktop. [OpenAI registered MCP setup](https://developers.openai.com/plugins/build/plugins#create-and-test-a-plugin-locally-with-an-mcp-server)
 
 ## Live verification
 
