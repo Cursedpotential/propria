@@ -1,0 +1,29 @@
+http:
+  routers:
+    court-filing-system-mcp:
+      rule: Host(`court-filing-system.mcp.mitechconsult.com`) && PathRegexp(`^/mcp/?$`)
+      priority: 510
+      entryPoints: [https]
+      service: hetzner-contextforge@file
+      middlewares: [court-filing-system-rpc, court-filing-system-resource]
+      tls: {}
+    court-filing-system-discovery:
+      rule: Host(`court-filing-system.mcp.mitechconsult.com`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 530
+      entryPoints: [https]
+      service: named-metadata@file
+      middlewares: [court-filing-system-discovery-file, named-metadata-type@file]
+      tls: {}
+  middlewares:
+    court-filing-system-rpc:
+      replacePath:
+        path: /servers/6cd43b0671904f1e8788d206f52e3e6f/mcp
+    court-filing-system-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://court-filing-system.mcp.mitechconsult.com/mcp
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://court-filing-system.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
+    court-filing-system-discovery-file:
+      replacePath:
+        path: /court-filing-system-named-resource.json

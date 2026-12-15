@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "court-filing-system",
+  "version": "1.1.1",
+  "description": "Find Michigan SCAO forms and editable templates and use the private Court Filing System connection to prepare PDF drafts.",
+  "author": {"name": "Matthew Salem"},
+  "license": "UNLICENSED",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Court Filing System",
+        "shortDescription": "Michigan forms and templates",
+        "longDescription": "Find Michigan SCAO forms and editable templates and use the private Court Filing System connection to prepare PDF drafts.",
+        "developerName": "Matthew Salem",
+        "category": "Productivity",
+        "defaultPrompt": "Find a Michigan SCAO form or an editable court template."
+      }
+    }
+  }
+}
