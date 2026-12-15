@@ -1,0 +1,15 @@
+services:
+  court-filing-system:
+    image: busybox@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6
+    restart: unless-stopped
+    user: "65534:65534"
+    command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+    volumes:
+      - /data/probata/volumes/court-filing-system/1.1.0:/www:ro
+    networks:
+      coolify:
+        aliases: [court-filing-system]
+
+networks:
+  coolify:
+    external: true

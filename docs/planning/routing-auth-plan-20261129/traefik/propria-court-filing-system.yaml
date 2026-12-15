@@ -1,0 +1,18 @@
+http:
+  routers:
+    court-filing-system:
+      rule: "Host(`legal.int.mitechconsult.com`) && PathPrefix(`/court-filing-system/`)"
+      entryPoints: [https]
+      service: court-filing-system
+      middlewares: [tailnet-only@file, legal-owner-peer@file, legal-strip-identity@file, court-filing-system-prefix]
+      tls:
+        certResolver: letsencrypt-dns
+  middlewares:
+    court-filing-system-prefix:
+      stripPrefix:
+        prefixes: [/court-filing-system]
+  services:
+    court-filing-system:
+      loadBalancer:
+        servers:
+          - url: http://court-filing-system:8080
