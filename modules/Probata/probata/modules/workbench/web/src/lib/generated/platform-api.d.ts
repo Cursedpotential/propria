@@ -545,6 +545,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/sms/runs/{run_id}/phone-confirmations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Confirm Phone
+     * @description Record the owner's explicit attribution of a line seen in this backup.
+     */
+    put: operations["confirm_phone_v1_sms_runs__run_id__phone_confirmations_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/sms/thread-decisions": {
     parameters: {
       query?: never;
@@ -570,10 +590,30 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * SMS backups in the configured source store
+     * SMS backups with a saved Package placement
      * @description Backups: source_id, file_name, b2_address, size.
      */
     get: operations["list_sources_v1_sms_sources_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sms/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Review Sources
+     * @description Offer only placed backups with an open review cache, newest first.
+     */
+    get: operations["review_sources_v1_sms_review_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -637,7 +677,7 @@ export interface paths {
     put?: never;
     /**
      * Repair one backup that failed its lint
-     * @description Only for a backup whose stored lint failed. Keeps the original beside it as <name>.bak, writes the repaired XML under the original name, lints it, and stores <package>/.PACK/repair.json: both versions and every problem the repair got past.
+     * @description Keeps the verified original as .bak and publishes the strictly linted repair at the Package file's root path.
      */
     post: operations["repair_source_v1_sms_sources__source_id__repair_post"];
     delete?: never;
@@ -657,7 +697,7 @@ export interface paths {
     put?: never;
     /**
      * Process one backup: cache it and list its threads
-     * @description SBV reads the backup once into its cache and writes <package>/.PACK/threads.json. Returns {package, threads, thread_index}.
+     * @description Recover a known failed XML lint, then have SBV cache the exact version and write .PACK/threads.json.
      */
     post: operations["process_source_v1_sms_sources__source_id__process_post"];
     delete?: never;
@@ -733,6 +773,26 @@ export interface paths {
     };
     /** Page of messages in one conversation */
     get: operations["message_table_messages_v1_sms_tables__table__messages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sms/tables/{table}/window": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read saved messages in a time window
+     * @description Read one table in [from, to), keeping raw and normalized source identities separate.
+     */
+    get: operations["message_table_window_v1_sms_tables__table__window_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1597,6 +1657,131 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/extraction/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start Extraction */
+    post: operations["startApprovedChatClaimExtraction"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/extraction/runs/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Run Status */
+    get: operations["getApprovedChatClaimExtraction"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/review/queue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Queue */
+    get: operations["listChatClaimReviewQueue"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/review/candidates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Candidates */
+    get: operations["listChatClaimCandidates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/review/candidates/{candidate_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Candidate */
+    get: operations["readChatClaimCandidate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/review/candidates/{candidate_id}/decision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Decide */
+    post: operations["decideChatClaimCandidate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/analysis/timeline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Timeline
+     * @description Return one bounded page of typed events, attributed claims, undated items or place entries.
+     *
+     *     Inputs: view, window, filters and cursor. Output: ``workbench-analysis-timeline/v1`` with source anchors, review
+     *     state, conflicts and time precision kept as stored. Effects: one schema read and one statement on analysis/main.
+     */
+    get: operations["readAnalysisTimeline"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/studio/placement/plans/{plan_id}/activities/{stage}": {
     parameters: {
       query?: never;
@@ -1758,6 +1943,26 @@ export interface paths {
     get: operations["getSourceOccurrence"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/cells/placement-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview New Cell
+     * @description Preview a new Cell and its exact Package paths without creating the Cell.
+     */
+    post: operations["previewNewCellPlacement"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2727,6 +2932,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/geo/sources/{sha}/annotations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Annotations
+     * @description Return saved notes and exact targets for this export, newest first, without modifying evidence.
+     */
+    get: operations["annotations_api_geo_sources__sha__annotations_get"];
+    put?: never;
+    /**
+     * Annotate
+     * @description Validate the entire selection against its export and create one review_flag in geo2.
+     */
+    post: operations["annotate_api_geo_sources__sha__annotations_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/geo/sources": {
     parameters: {
       query?: never;
@@ -2823,6 +3052,26 @@ export interface paths {
      *     same times in Eastern text, alignment class. Returns {rows, total_in_window, truncated}. Read-only.
      */
     get: operations["paths_api_geo_sources__sha__paths_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/geo/sources/{sha}/gap-points": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Gap Points
+     * @description Original GPS observations at or outside both boundaries of an event gap.
+     */
+    get: operations["gap_points_api_geo_sources__sha__gap_points_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -9816,6 +10065,50 @@ export interface components {
       cursor: string;
     };
     /**
+     * Annotation
+     * @description An idempotent user action on an explicit set of original records.
+     */
+    Annotation: {
+      /**
+       * Entry
+       * Format: uuid
+       */
+      entry: string;
+      /** Ids */
+      ids: string[];
+      /**
+       * Category
+       * @enum {string}
+       */
+      category: "Note" | "Review" | "Needs correction" | "POI" | "Anomaly" | "Concerning place" | "Concerning person";
+      /**
+       * Person
+       * @default
+       */
+      person: string;
+      /**
+       * Device
+       * @default
+       * @enum {string}
+       */
+      device: "" | "Device 1" | "Device 2";
+      /**
+       * Evidence
+       * @default false
+       */
+      evidence: boolean;
+      /**
+       * Label
+       * @default
+       */
+      label: string;
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+    };
+    /**
      * AnnotationEdit
      * @description Explicit display metadata for a pinned original, with an optimistic revision.
      */
@@ -10491,6 +10784,36 @@ export interface components {
        */
       decision: "approved" | "rejected" | "needs_info";
     };
+    /** CandidateDetail */
+    CandidateDetail: {
+      /** Id */
+      id: string;
+      /** Extraction Run Id */
+      extraction_run_id: string;
+      /** Package Id */
+      package_id: string;
+      /**
+       * Candidate Type
+       * @constant
+       */
+      candidate_type: "assertion";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "accepted" | "edited" | "deferred" | "rejected";
+      /** Statement */
+      statement: string;
+      /** Exact Text */
+      exact_text: string;
+      citation: components["schemas"]["PassageCitation"];
+      /** Published Target */
+      published_target?: string | null;
+      /** Pieces */
+      pieces: components["schemas"]["OpenedPiece"][];
+      /** Neighbors */
+      neighbors: components["schemas"]["OpenedTurn"][];
+    };
     /**
      * CandidatePackageDocument
      * @description One candidate package with identity, stats and (capped) members.
@@ -10642,6 +10965,11 @@ export interface components {
        */
       adopted_into?: string | null;
     };
+    /** CandidatePage */
+    CandidatePage: {
+      /** Items */
+      items: components["schemas"]["ChatCandidate"][];
+    };
     /**
      * CapturedInputSnapshot
      * @description Exact input set, with existing temporal authority pins and explicit coverage.
@@ -10748,6 +11076,32 @@ export interface components {
       tools: string[];
       /** Citations */
       citations: components["schemas"]["PassageCitation"][];
+    };
+    /** ChatCandidate */
+    ChatCandidate: {
+      /** Id */
+      id: string;
+      /** Extraction Run Id */
+      extraction_run_id: string;
+      /** Package Id */
+      package_id: string;
+      /**
+       * Candidate Type
+       * @constant
+       */
+      candidate_type: "assertion";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "accepted" | "edited" | "deferred" | "rejected";
+      /** Statement */
+      statement: string;
+      /** Exact Text */
+      exact_text: string;
+      citation: components["schemas"]["PassageCitation"];
+      /** Published Target */
+      published_target?: string | null;
     };
     /** ChatIndexCoverage */
     ChatIndexCoverage: {
@@ -11653,6 +12007,23 @@ export interface components {
       /** Request Key */
       request_key: string;
     };
+    /** DecisionInput */
+    DecisionInput: {
+      /**
+       * Request Key
+       * Format: uuid
+       */
+      request_key: string;
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "accept" | "edit" | "defer" | "reject";
+      /** Edited */
+      edited?: string | null;
+      /** Note */
+      note?: string | null;
+    };
     /** DecisionPayload */
     DecisionPayload: {
       /**
@@ -11677,6 +12048,20 @@ export interface components {
        * @enum {string}
        */
       explicitness: "explicit_in_source" | "ambiguous_candidate";
+    };
+    /** DecisionReceipt */
+    DecisionReceipt: {
+      /** Candidate Id */
+      candidate_id: string;
+      /** Decision Id */
+      decision_id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "accepted" | "edited" | "deferred" | "rejected";
+      /** Published Target */
+      published_target?: string | null;
     };
     /** DecisionRecord */
     DecisionRecord: {
@@ -12736,6 +13121,27 @@ export interface components {
        * @default
        */
       detail: string;
+    };
+    /** ExtractionInput */
+    ExtractionInput: {
+      citation: components["schemas"]["PassageCitation"];
+    };
+    /** ExtractionRun */
+    ExtractionRun: {
+      /** Extraction Run Id */
+      extraction_run_id: string;
+      /** State */
+      state: string;
+      /** Candidates */
+      candidates?: number | null;
+      /**
+       * Model Calls
+       * @default 0
+       * @constant
+       */
+      model_calls: 0;
+      /** Error */
+      error?: string | null;
     };
     /** ExtractionStarted */
     ExtractionStarted: {
@@ -14446,6 +14852,12 @@ export interface components {
       pieces: components["schemas"]["OpenedPiece"][];
       /** Neighbors */
       neighbors: components["schemas"]["OpenedTurn"][];
+      /** Export Sha256 */
+      export_sha256: string;
+      /** Matter Id */
+      matter_id: string;
+      /** Container Id */
+      container_id: string;
     };
     /** OpenedPiece */
     OpenedPiece: {
@@ -15248,6 +15660,13 @@ export interface components {
        * @enum {string}
        */
       evaluation: "untested" | "insufficient_data" | "supported_with_limits" | "challenged" | "reconciled_or_rejected";
+    };
+    /** PhoneConfirmation */
+    PhoneConfirmation: {
+      /** Phone */
+      phone: string;
+      /** Person */
+      person: string;
     };
     /**
      * PlaceChoice
@@ -17811,6 +18230,21 @@ export interface components {
       change: components["schemas"]["Change"];
       note?: components["schemas"]["Change"];
     };
+    /** ReviewNewCellPlacementRequest */
+    ReviewNewCellPlacementRequest: {
+      cell: components["schemas"]["CreateCell"];
+      /** Packages */
+      packages: components["schemas"]["PackageApplySelection"][];
+    };
+    /** ReviewNewCellPlacementResponse */
+    ReviewNewCellPlacementResponse: {
+      /** Packages */
+      packages: components["schemas"]["PackageDestination"][];
+      /** Cell Id */
+      cell_id: string;
+      /** Index Revision */
+      index_revision: string;
+    };
     /** ReviewParty */
     ReviewParty: {
       /** Label */
@@ -19356,7 +19790,7 @@ export interface components {
     TurnSource: {
       /**
        * Uri
-       * @description The export file, e.g. b2://salem-data/archive/vault/v1/.../conversations.json.
+       * @description The exact export URI in the configured source store.
        */
       uri: string;
       /**
@@ -20615,6 +21049,8 @@ export interface components {
        * @default false
        */
       use_kept_threads: boolean;
+      /** Reviewed Version */
+      reviewed_version?: string | null;
       /** Cell Id */
       cell_id: string;
     };
@@ -22242,9 +22678,48 @@ export interface operations {
       };
     };
   };
-  load_thread_decisions_v1_sms_thread_decisions_put: {
+  confirm_phone_v1_sms_runs__run_id__phone_confirmations_put: {
     parameters: {
       query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PhoneConfirmation"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  load_thread_decisions_v1_sms_thread_decisions_put: {
+    parameters: {
+      query?: {
+        append?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -22278,6 +22753,26 @@ export interface operations {
     };
   };
   list_sources_v1_sms_sources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+    };
+  };
+  review_sources_v1_sms_review_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -22579,6 +23074,44 @@ export interface operations {
     parameters: {
       query: {
         address: string;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        table: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  message_table_window_v1_sms_tables__table__window_get: {
+    parameters: {
+      query: {
+        from: string;
+        to: string;
         limit?: number;
         offset?: number;
       };
@@ -24522,6 +25055,244 @@ export interface operations {
       };
     };
   };
+  startApprovedChatClaimExtraction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExtractionInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtractionRun"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getApprovedChatClaimExtraction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtractionRun"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listChatClaimReviewQueue: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listChatClaimCandidates: {
+    parameters: {
+      query?: {
+        extraction_run_id?: string;
+        status?: ("pending" | "accepted" | "edited" | "deferred" | "rejected") | null;
+        type?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readChatClaimCandidate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  decideChatClaimCandidate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DecisionInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DecisionReceipt"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readAnalysisTimeline: {
+    parameters: {
+      query?: {
+        view?: string;
+        kind?: string;
+        axis?: string;
+        from?: string;
+        to?: string;
+        review?: string[] | null;
+        container?: string;
+        package?: string;
+        conversation?: string;
+        subject?: string;
+        lane?: string;
+        limit?: number;
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   activity_v1_studio_placement_plans__plan_id__activities__stage__post: {
     parameters: {
       query?: never;
@@ -24908,6 +25679,39 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  previewNewCellPlacement: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewNewCellPlacementRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewNewCellPlacementResponse"];
         };
       };
       /** @description Validation Error */
@@ -26286,6 +27090,72 @@ export interface operations {
       };
     };
   };
+  annotations_api_geo_sources__sha__annotations_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sha: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  annotate_api_geo_sources__sha__annotations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sha: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Annotation"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   sources_api_geo_sources_get: {
     parameters: {
       query?: never;
@@ -26413,6 +27283,40 @@ export interface operations {
         from: string;
         to: string;
         limit?: number;
+      };
+      header?: never;
+      path: {
+        sha: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  gap_points_api_geo_sources__sha__gap_points_get: {
+    parameters: {
+      query: {
+        start: string;
+        end: string;
       };
       header?: never;
       path: {
