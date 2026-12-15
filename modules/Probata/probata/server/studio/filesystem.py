@@ -33,8 +33,8 @@ class ContainerFilesystem:
         Effects: metadata reads only; no prefix walk, source rewrite or adoption.
         Use for processing; tree adds the container's other filesystem entries.
         """
-        from propria_containerkit.listing import home_of
         from propria_containerkit.membership import MembershipStore, fingerprint
+        from server.studio.placement_locations import active_stores, recovered_locations, working_location
 
         doc = await asyncio.to_thread(self.ws.container_document, cid)
         if doc is None:
@@ -48,6 +48,8 @@ class ContainerFilesystem:
         publications = await asyncio.to_thread(
             membership._rows, "cs_audit", "kind = 'placement_publication' AND container_id = $cid", {"cid": cid}
         )
+        recoveries = await asyncio.to_thread(recovered_locations, membership, cid)
+        stores = active_stores(self.placement.env)
         placed = {}
         for row in sorted(publications, key=lambda r: r["published_at"]):
             receipt = json.loads(row["receipt_json"])
@@ -69,18 +71,14 @@ class ContainerFilesystem:
                 missing.append((association, unity_error))
                 continue
             location = (
-                {
-                    "bucket": home_of(cid)["bucket"],
-                    "key": p["destination"],
-                    "version": p["destination_version"],
-                    "size": p["size"],
-                }
+                working_location(p, association["association_id"], recoveries, stores)
                 if p
                 else {
                     "bucket": source["bucket"],
                     "key": source["key"],
                     "version": source["object_version_id"],
                     "size": source["size"],
+                    "storage_scheme": source.get("storage_scheme"),
                 }
             )
             sources.append(
@@ -96,7 +94,7 @@ class ContainerFilesystem:
             ]
             raise HTTPException(
                 409,
-                f"{len(missing)} adopted source(s) have no current Unity or published B2 location: "
+                f"{len(missing)} adopted source(s) have no verified active location: "
                 + "; ".join(reasons)
                 + (" ..." if len(missing) > 20 else "")
                 + f". Dry run of a location repair: GET /api/containers/{cid}/location-repair",
@@ -118,6 +116,8 @@ class ContainerFilesystem:
         entries, seen = [], set()
         for original in selection["sources"]:
             association, location = original["association"], original["location"]
+            if location is None:
+                continue
             key, version, size = location["key"], location["version"], location["size"]
             pid = association.get("package_id") or "unpackaged"
             relative = relative_path(association.get("container_relative_path") or key.rsplit("/", 1)[-1])
@@ -135,6 +135,8 @@ class ContainerFilesystem:
                     "key": key,
                     "version": version,
                     "size": size,
+                    "storage_scheme": location.get("storage_scheme"),
+                    "bucket": location["bucket"],
                     "package_id": pid,
                     "consolidated": original["consolidated"],
                 }
@@ -211,13 +213,13 @@ class ContainerFilesystem:
                 media_type=entry.get("content_type") or "application/octet-stream",
                 headers={"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"},
             )
-        async with self.placement.object_store() as objects:
+        async with self.placement.object_store(entry.get("storage_scheme"), entry.get("bucket")) as objects:
             head = await objects.head_optional(entry["key"], entry["version"])
             if not head or head["size"] != entry["size"]:
                 raise HTTPException(409, "Listed file version is unavailable or changed")
 
         async def stream():
-            async with self.placement.object_store() as objects:
+            async with self.placement.object_store(entry.get("storage_scheme"), entry.get("bucket")) as objects:
                 async for chunk in objects.stream(entry["key"], version_id=entry["version"]):
                     yield chunk
 

@@ -25,10 +25,7 @@ def placed_preview_reader(workspace, bucket_name: str):
         location = urlsplit(uri)
         key = unquote(location.path.removeprefix("/"))
         version = member.get("version_id")
-        from propria_containerkit.locations import upload_storage_bucket
-
-        expected_bucket = upload_storage_bucket() if location.scheme == "linode" else bucket_name
-        if (location.scheme not in accepted_storage_schemes() or location.netloc != expected_bucket
+        if (location.scheme not in accepted_storage_schemes()
                 or location.query or location.fragment or not key
                 or any(part in ("", ".", "..") for part in key.split("/"))):
             raise PinnedPreviewUnavailable("The placed file is outside the configured source bucket", 403)
@@ -54,9 +51,18 @@ def placed_preview_reader(workspace, bucket_name: str):
                 != (location.netloc, key, version) or type(size) is not int or size < 0):
             raise PinnedPreviewUnavailable("The placed file does not match its saved publication", 409)
 
+        from server.studio.placement_locations import active_stores, recovered_locations, working_location
+
+        recoveries = recovered_locations(store.membership, plan["container_id"])
+        stores = active_stores()
+        active = [working_location(receipt, association_id, recoveries, stores) for association_id in receipt["association_ids"]]
+        if not active or active[0] is None or any(item != active[0] for item in active):
+            raise PinnedPreviewUnavailable("Recover the placed original to its active storage before previewing it", 409)
+        provider, expected_bucket = active[0]["storage_scheme"], active[0]["bucket"]
+        key, version = active[0]["key"], active[0]["version"]
         try:
             with httpx.Client(timeout=httpx.Timeout(60, connect=20), follow_redirects=False) as client:
-                creds = configured_credentials() if location.scheme == "s3" else configured_credentials(location.scheme)
+                creds = configured_credentials(provider)
                 from casebible_index.gdrive_store import GDriveCredentials, open_gdrive_pinned_file
 
                 if isinstance(creds, GDriveCredentials):
@@ -72,7 +78,7 @@ def placed_preview_reader(workspace, bucket_name: str):
 
                 # The ranged reader uses ObjectStore's signer with this same synchronous client.
                 signer = ObjectStore(creds, expected_bucket, client)  # type: ignore[arg-type]
-                if location.scheme == "linode" and re.fullmatch(r"sms-[0-9]+\.xml", PurePosixPath(key).name):
+                if provider == "linode" and re.fullmatch(r"sms-[0-9]+\.xml", PurePosixPath(key).name):
                     current = client.head(signer._url(key), headers=signer._headers("HEAD", key))
                     if current.status_code != 200:
                         raise PinnedPreviewUnavailable("The current SMS backup is unavailable", current.status_code)

@@ -123,6 +123,10 @@ class PlacementService:
         from casebible_index.object_store import configured_credentials, open_object_store
         from propria_containerkit.locations import primary_storage_bucket
 
+        from server.studio.placement_locations import active_stores
+
+        if scheme == "b2" and not any(provider == scheme for provider, _ in active_stores(self.env)):
+            raise HTTPException(409, "This placement uses retired storage and needs a verified active copy.")
         credentials = configured_credentials(scheme) if scheme else configured_credentials()
         async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=20)) as client:
             yield open_object_store(credentials, bucket or primary_storage_bucket(self.env), client, vault=True)
@@ -240,7 +244,12 @@ class PlacementService:
             container_id = package["owner_container_id"]
         listing = ContainerListing(self.workspace)
         home = await asyncio.to_thread(home_for, self.workspace, container_id)
-        publications, removals = await asyncio.to_thread(self.store().membership.placement_records, container_id)
+        from server.studio.placement_locations import active_stores, recovered_locations, working_location
+
+        membership = self.store().membership
+        publications, removals = await asyncio.to_thread(membership.placement_records, container_id)
+        recoveries = await asyncio.to_thread(recovered_locations, membership, container_id)
+        stores = active_stores(self.env)
         hidden = {(row["key"], row["source_version"]) for row in removals}
         placed: dict[tuple[str, str], dict] = {}  # (association_id, destination) -> latest member row
         first_seen: dict[tuple[str, str], str] = {}  # (destination, destination_version) -> first published_at
@@ -275,13 +284,15 @@ class PlacementService:
             source = entry["source"]
             location = {"source_locator": source.get("source_locator"),
                         "version": source.get("source_version_id"), "size": source.get("size")}
-            if member is not None:
-                location = {"bucket": member["bucket"], "key": member["destination"],
-                            "version": member["destination_version"], "size": member["size"]}
-                if member.get("storage_scheme") in ("gdrive", "linode"):
-                    location |= {"storage_scheme": member["storage_scheme"], "sha256": member["destination_sha256"]}
+            working = working_location(member, entry["association_id"], recoveries, stores) if member else None
+            recovery_required = member is not None and working is None
+            if working is not None:
+                location = working
+            elif recovery_required:
+                location = {"size": member["size"]}
             return {"association_id": entry["association_id"], "package_id": entry["package_id"],
-                    "path": relative, "expected_destination": expected, "placed": member is not None,
+                    "path": relative, "expected_destination": expected, "placed": working is not None,
+                    "recovery_required": recovery_required,
                     "location": location,
                     "source_retained": (member["key"], member["b2_version"]) not in hidden if member else True,
                     "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
@@ -343,7 +354,7 @@ class PlacementService:
             for row in files:
                 if row["placed"]:
                     location = row["location"]
-                    provider = (location.get("storage_scheme") or "b2", location["bucket"])
+                    provider = (location["storage_scheme"], location["bucket"])
                     providers.setdefault(provider, []).append(row)
             for provider, rows in providers.items():
                 async with self.object_store(*provider) as objects:

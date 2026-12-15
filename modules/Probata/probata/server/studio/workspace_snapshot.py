@@ -5,12 +5,11 @@ from fastapi import HTTPException
 
 def read_workspace_catalog(workspace, store, package_id: str, revision: str, receipt_id: str) -> dict:
     """Read the current adopted package, frozen plan and both placement audits without moving a source."""
-    from propria_containerkit.locations import primary_storage_scheme
     from propria_containerkit.membership import fingerprint
-    from propria_containerkit.pins import b2_uri
+    from propria_containerkit.pins import primary_uri
     from propria_containerkit.placement import validate_publication
 
-    provider = primary_storage_scheme()
+    from server.studio.placement_locations import active_stores, recovered_locations, working_location
 
     package = workspace.package_document(package_id, member_limit=5000)
     if not package or not package.get("adopted"):
@@ -73,6 +72,8 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     if len(relocated) != len(publication["members"]) or len(relocated) != len(relocation["members"]):
         raise HTTPException(409, "Studio relocation does not cover its published receipt")
     current = {(member.get("uri"), member.get("version_id")) for member in package["members"]}
+    recoveries = recovered_locations(store.membership, container_id)
+    stores = active_stores()
     members = []
     seen = set()
     for index, row in enumerate(publication["members"]):
@@ -80,7 +81,8 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
         if not selected:
             continue
         audit = relocated.get(index, {})
-        uri = b2_uri(row["bucket"], row["destination"])
+        provider = row.get("storage_scheme") or "b2"
+        uri = primary_uri(row["bucket"], row["destination"], scheme=provider)
         if (
             not row["destination"].startswith(plan["home"])
             or package_id not in audit.get("package_ids", [])
@@ -104,6 +106,9 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
             native_locator = (occurrence or {}).get("path") or association.get("container_relative_path")
             if not native_locator:
                 raise HTTPException(409, "Studio placement member has no recorded path")
+            location = working_location(row, association_id, recoveries, stores)
+            if location is None:
+                raise HTTPException(409, "Recover this Package's original to its active storage before processing.")
             seen.add(association_id)
             members.append({
                 "member_id": association_id,
@@ -116,8 +121,8 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
                 "native_locator": native_locator,
                 "byte_length": row["size"],
                 "originals": [{
-                    "provider": provider, "bucket": row["bucket"], "key": row["destination"],
-                    "provider_version_id": row["destination_version"],
+                    "provider": location["storage_scheme"], "bucket": location["bucket"], "key": location["key"],
+                    "provider_version_id": location["version"],
                 }],
                 "received_source": {
                     "provider": provider, "bucket": row["bucket"], "key": row["key"],

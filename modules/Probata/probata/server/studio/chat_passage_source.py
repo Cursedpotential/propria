@@ -356,15 +356,15 @@ class ChatPassageSource:
         """Read the exact B2 object or member. No source bytes are written to disk."""
         if not wanted:
             return {}
-        uri = urlsplit(a.registered.source_ref)
+        uri = urlsplit(a.member["source_ref"])
         if uri.scheme not in accepted_storage_schemes() or not uri.netloc:
-            raise HTTPException(409, "The placed original is not a versioned B2 source")
+            raise HTTPException(409, "The placed original has no supported versioned storage location")
         filesystem = self.studio.app.state.container_filesystem
         with os.fdopen(os.memfd_create("approved-chat-original"), "w+b") as memory:
-            async with filesystem.placement.object_store() as objects:
+            async with filesystem.placement.object_store(uri.scheme, uri.netloc) as objects:
                 if objects.bucket != uri.netloc:
                     raise HTTPException(409, "The source bucket differs from its placement")
-                async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.registered.provider_version_id):
+                async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.member["b2_version"]):
                     memory.write(part)
             if memory.tell() != _pinned_length(a.registered, a.member):
                 raise HTTPException(409, "The pinned export byte count differs from its recorded source version")

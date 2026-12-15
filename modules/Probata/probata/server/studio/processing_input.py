@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import AsyncExitStack
 from typing import Any
 
 import httpx
@@ -43,19 +44,22 @@ class ProcessingInput:
             store = placement.store()
             selection = (studio.workspace, store, package_id, revision, receipt_id)
             snapshot = await asyncio.to_thread(read_workspace_catalog, *selection)
-            async with placement.object_store() as objects:
+            async with AsyncExitStack() as sessions:
+                stores = {}
                 checked = set()
                 for member in snapshot["members"]:
                     original = member["originals"][0]
-                    if original["bucket"] != objects.bucket:
-                        raise HTTPException(409, "Studio placement destination is outside the configured B2 bucket")
+                    provider = original["provider"], original["bucket"]
+                    objects = stores.get(provider)
+                    if objects is None:
+                        objects = stores[provider] = await sessions.enter_async_context(placement.object_store(*provider))
                     key, version = original["key"], original["provider_version_id"]
-                    if (key, version) in checked:
+                    if (provider, key, version) in checked:
                         continue
                     pin = await objects.head_optional(key, version)
                     if pin is None or pin["version"] != version or pin["size"] != member["byte_length"]:
                         raise HTTPException(409, "A Studio placement destination no longer verifies at its recorded version")
-                    checked.add((key, version))
+                    checked.add((provider, key, version))
             # Placement HEADs may take time. Refuse a membership or relocation change during verification.
             current = await asyncio.to_thread(read_workspace_catalog, *selection)
             if snapshot != current:
@@ -81,6 +85,8 @@ class ProcessingInput:
         if status["package_status"] == "not_adopted":
             raise HTTPException(404, "Package is not adopted into a current Cell")
         if status["package_status"] != "placed":
+            if any(row.get("recovery_required") for row in status["files"]):
+                raise HTTPException(409, "Recover this Package's original to its active storage before processing.")
             raise HTTPException(409, "Finish placing this Package in its Cell before processing it.")
         return status
 
@@ -111,19 +117,24 @@ class ProcessingInput:
         selected = await filesystem.original_sources(cid, package_id)
         if selected["membership_revision"] != home["membership_revision"]:
             raise HTTPException(409, "The Cell membership changed while preparing to process it. Try again.")
-        from propria_containerkit.locations import primary_storage_scheme
+        from propria_containerkit.pins import primary_uri
 
         members = []
-        default_scheme = primary_storage_scheme()
-        async with filesystem.placement.object_store() as objects:
+        async with AsyncExitStack() as sessions:
+            stores = {}
             for original in selected["sources"]:
-                if not original["consolidated"]:
+                if not original["consolidated"] or original["location"] is None:
                     raise HTTPException(409, "A Package file has no verified placement in this Cell.")
                 association, location = original["association"], original["location"]
+                provider = location["storage_scheme"], location["bucket"]
+                objects = stores.get(provider)
+                if objects is None:
+                    objects = stores[provider] = await sessions.enter_async_context(filesystem.placement.object_store(*provider))
                 pin = await objects.head_optional(location["key"], location["version"])
-                if pin is None or pin["size"] != location["size"] or pin["version"] != location["version"]:
+                if (pin is None or pin["size"] != location["size"] or pin["version"] != location["version"]
+                        or (provider[0] == "gdrive" and location.get("sha256") and pin.get("sha256") != location["sha256"])):
                     raise HTTPException(
-                        409, "Recorded source location no longer matches its B2 version/size; refresh its location"
+                        409, "Requested source no longer matches its verified storage version or bytes"
                     )
                 source = association["source"]
                 occurrence = await asyncio.to_thread(studio.workspace._read, "cs_occurrence", source["observation_id"])
@@ -139,7 +150,7 @@ class ProcessingInput:
                         "source_kind": package.get("kind")
                         if package.get("kind") in {"ai_conversation", "human_messaging", "document", "image", "geodata"}
                         else "",
-                        "source_ref": f"{location.get('provider') or default_scheme}://{location['bucket']}/{location['key']}",
+                        "source_ref": primary_uri(location["bucket"], location["key"], scheme=location["storage_scheme"]),
                         "b2_version": location["version"],
                         "byte_length": location["size"],
                         "record_pointer": source.get("internal_locator"),
