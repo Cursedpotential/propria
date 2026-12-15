@@ -41,7 +41,7 @@ export const KIND_LABELS: Record<StudioProposalKind, string> = {
 export const STATE_LABELS: Record<StudioProposalState, string> = {
   pending: "Waiting for you",
   approving: "Being carried out",
-  failed: "Failed, can retry",
+  failed: "Failed",
   approved: "Approved",
   rejected: "Rejected",
 };
@@ -66,6 +66,20 @@ export function waitingCount(proposals: readonly StudioProposal[]): number {
 }
 
 /** One sentence saying what approving would do, from the proposal's own request. */
+export function proposalFailure(proposal: StudioProposal): string {
+  const error = proposal.error;
+  if (proposal.state !== "failed") return "";
+  if (error?.code === "stale_membership_revision")
+    return "Packages added. Placement stopped because Cell membership changed. Review the current Cell.";
+  if (error?.code === "workflow_unavailable")
+    return "The workflow did not return a result. Check Activity before submitting again.";
+  return text(error?.message).replace(/ ?Approve again to retry\.$/, "") || "Approval failed.";
+}
+
+export function canEditProposal(proposal: StudioProposal) {
+  return proposal.state === "pending" || (proposal.state === "failed" && proposal.error?.step !== "move");
+}
+
 export function proposalSummary(
   proposal: StudioProposal,
   cellName?: (id: string) => string | null | undefined
@@ -92,7 +106,7 @@ export function proposalSummary(
       const where =
         head.mode === "create" ? `a new Cell “${text(head.label) || "(no name)"}”` : cell(text(head.container_id));
       return packages
-        ? `Place ${plural(packages, "Package")} in ${where}.`
+        ? `Place ${packages === 1 && text(blocks[1].label) ? text(blocks[1].label) : plural(packages, "Package")} in ${where}.`
         : `Create ${where}. No files are adopted or moved.`;
     }
     case "rename": {

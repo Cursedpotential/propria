@@ -16,12 +16,14 @@ import {
   proposalHref,
   proposalIdFromPath,
   proposalSummary,
+  proposalFailure,
   proposerLabel,
   sortProposals,
   waitingCount,
   PROPOSALS_KEY,
   formatWhen,
 } from "@/lib/studio-proposals";
+import { useCreatedContainers } from "@/app/unit-workspace/container-data";
 import { ProposalDetail } from "./proposal-detail";
 import { ReadError, StatePill } from "./proposal-parts";
 import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
@@ -83,6 +85,8 @@ function ProposalList() {
     retry: false,
     staleTime: 10_000,
   });
+  const listing = useCreatedContainers();
+  const names = new Map(listing.data?.containers.map(c => [c.container_id, c.label] as const));
   const rows = proposals.data ? sortProposals(proposals.data) : [];
   const waiting = proposals.data ? waitingCount(proposals.data) : 0;
   const history = rows.filter(p => p.state === "approved" || p.state === "rejected");
@@ -114,19 +118,19 @@ function ProposalList() {
       <ul className="pp-list">
         {active.map((proposal) => (
           <li key={proposal.proposal_id}>
-            <ProposalRow proposal={proposal} />
+            <ProposalRow proposal={proposal} names={names} />
           </li>
         ))}
       </ul>
       {history.length > 0 && <details>
         <summary className="cursor-pointer">Approved and rejected ({history.length})</summary>
-        <ul className="pp-list">{history.map(p => <li key={p.proposal_id}><ProposalRow proposal={p} /></li>)}</ul>
+        <ul className="pp-list">{history.map(p => <li key={p.proposal_id}><ProposalRow proposal={p} names={names} /></li>)}</ul>
       </details>}
     </>
   );
 }
 
-function ProposalRow({ proposal }: { proposal: StudioProposal }) {
+function ProposalRow({ proposal, names }: { proposal: StudioProposal; names: ReadonlyMap<string, string | null | undefined> }) {
   return (
     <AppLink
       href={proposalHref(proposal.proposal_id)}
@@ -136,7 +140,8 @@ function ProposalRow({ proposal }: { proposal: StudioProposal }) {
         <span className="pw-pill pw-pill--neutral">{KIND_LABELS[proposal.kind] ?? proposal.kind}</span>
         <StatePill state={proposal.state} />
       </span>
-      <span className="pp-row-summary">{proposalSummary(proposal)}</span>
+      <span className="pp-row-summary">{proposalSummary(proposal, id => names.get(id))}</span>
+      {proposal.state === "failed" && <span className="pp-warn">{proposalFailure(proposal)}</span>}
       <span className="pp-row-meta">
         {proposerLabel(proposal.proposed_by)} · {formatWhen(proposal.proposed_at)}
       </span>

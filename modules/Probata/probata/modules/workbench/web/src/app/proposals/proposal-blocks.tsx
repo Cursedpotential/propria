@@ -42,6 +42,7 @@ import {
   nameProblem,
   namesEditable,
   proposalBlocks,
+  canEditProposal,
   type BlockEdits,
 } from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError } from "./proposal-parts";
@@ -61,7 +62,7 @@ export function ProposalBlocks({
 }) {
   const blocks = proposalBlocks(proposal);
   // "approving" stays open: if its run never finished, Matt approves again (the server refuses while one is running).
-  const open = proposal.state === "pending" || proposal.state === "failed" || proposal.state === "approving";
+  const open = canEditProposal(proposal);
   const names = open && namesEditable(proposal);
   const packages = open && (proposal.kind === "blocks" || proposal.kind === "adopt_packages");
   const first = blocks[0];

@@ -34,6 +34,8 @@ import {
   proposalBlocks,
   proposalErrorText,
   proposalSummary,
+  proposalFailure,
+  canEditProposal,
   proposerLabel,
   PROPOSALS_KEY,
   formatWhen,
@@ -42,6 +44,8 @@ import {
 import { ContainerCard, Fields, ReadError, StatePill } from "./proposal-parts";
 import { ProposalBlocks } from "./proposal-blocks";
 
+import { useCreatedContainers } from "@/app/unit-workspace/container-data";
+
 const MEMBERS_SHOWN = 25;
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -49,6 +53,7 @@ const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function ProposalDetail({ id }: { id: string }) {
   const [edits, setEdits] = useState<BlockEdits>(NO_EDITS);
+  const listing = useCreatedContainers();
   const proposal = useQuery({
     queryKey: [...PROPOSALS_KEY, "one", id],
     queryFn: ({ signal }) => proposalApi.get(id, signal),
@@ -72,7 +77,7 @@ export function ProposalDetail({ id }: { id: string }) {
           <span className="pw-pill pw-pill--neutral">{KIND_LABELS[p.kind] ?? p.kind}</span>
           <StatePill state={p.state} />
         </div>
-        <h1 id="pp-detail-title">{proposalSummary(p)}</h1>
+        <h1 id="pp-detail-title">{proposalSummary(p, id => listing.data?.containers.find(c => c.container_id === id)?.label)}</h1>
       </div>
       <Decision proposal={p} edits={edits} />
       <ProposalBlocks proposal={p} edits={edits} onEdits={setEdits} change={(block) => <ChangeBlock block={block} />} />
@@ -183,7 +188,7 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
       await client.invalidateQueries({ queryKey: ["studio"] });
     },
   });
-  const open = proposal.state === "pending" || proposal.state === "failed";
+  const open = canEditProposal(proposal);
   const blocks = proposalBlocks(proposal);
   const { kept, total } = keptPackages(blocks, edits);
   const head = blocks[0];
@@ -301,14 +306,10 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
         </p>
       )}
       {proposal.state === "approving" && !outcome && <p role="status">Approval received. Waiting for the workflow…</p>}
-      {!open && proposal.state !== "approving" && <p className="pp-note">This proposal is {proposal.state}; it can no longer be approved or rejected.</p>}
+      {!open && proposal.state !== "approving" && proposal.state !== "failed" && <p className="pp-note">This proposal is {proposal.state}; it can no longer be approved or rejected.</p>}
       {proposal.state === "failed" && (
         <p className="pp-warn">
-          {proposal.error?.code === "stale_membership_revision"
-            ? "Packages were added, but placement did not start. Review the current Cell before approving further changes."
-            : proposal.error?.code === "workflow_unavailable"
-              ? "The workflow timed out. Check Activity for the result before submitting another decision."
-              : str(proposal.error?.message) || "Approval failed."}
+          {proposalFailure(proposal)}
           {" "}
           {typeof proposal.error?.container_id === "string" && (
             <AppLink href={`/workspace?container=${encodeURIComponent(proposal.error.container_id)}`}>Open Cell</AppLink>
