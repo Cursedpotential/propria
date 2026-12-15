@@ -38,6 +38,90 @@ env:
   UV_SYSTEM_PYTHON: 1
 
 jobs:
+  timeline:
+    name: Check timeline interactions on synthetic points
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/Probata/probata/modules/workbench/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check render, selection, flag, clipboard and precise links
+        run: |
+          npm ci --no-audit --no-fund
+          node --test smoke/geo-device-review.test.mjs smoke/geo-timeline-render.test.mjs
+          cat > timeline-check.jsx <<'END'
+          import React from "react";
+          import {createRoot} from "react-dom/client";
+          import {Grip,usePaneSize} from "./src/app/unit-workspace/geo/geo-pane";
+          import {QueryClientProvider, QueryClient} from "@tanstack/react-query";
+          import {TrackTimeline} from "./src/app/unit-workspace/geo/geo-track-timeline";
+          const $=s=>document.querySelector(s);
+          const wait=()=>new Promise(r=>setTimeout(r,60));
+          let write,copy,pick;
+          function check(v,name) { if(!v)throw Error(name); }
+          const rows=[1,2,3].map((i)=>({kind:"point",path:"p",edge:"point",at:"2031-05-01 21:23:0"+i+".365",label:"GPS point",device:1,id:"id"+i,key:"key"+i,coordinates:"10, 2",item:"Sample address "+i,instant:i*1000}));
+          const tools={list:{data:[]},devices:new Map(),save:{reset(){},mutate(x,cb){write=x;cb.onSuccess();}}};
+          const queryClient=new QueryClient();
+          const gap={key:"gap",id:"gap",kind:"gap",label:"Gap",at:"2031-05-01 23:55:00",gap:{start:"s",end:"e"}};
+          function Resize(){
+            const pane=usePaneSize("records",34,10,80);
+            return <div className="pw-geo-record-workspace" style={{"--gt-records":pane.size+"%"}}><div className="pw-geo-table-pane">Table</div><Grip pane={pane} label="Resize table" across/><div className="pw-geo-record-detail">Detail</div></div>
+          }
+          async function run(){
+            Object.defineProperty(navigator,"clipboard",{value:{writeText(t){copy=t}}});
+            createRoot($("#size")).render(<Resize/>);
+            createRoot($("#root")).render(<QueryClientProvider client={queryClient}><TrackTimeline source="synthetic" lookup={async()=>({before:{xy:[2,1],utc:"2031-05-01T03:00:00Z"},after:{xy:[-3,0],utc:"2031-05-02T03:00:00Z"}})} rows={[...rows,gap]} tools={tools} hidden={new Set()} selection={{id:"id2",kind:"point"}} onSelect={s=>pick=s}/></QueryClientProvider>);
+            await wait();
+            check(getComputedStyle($(".gt-place")).userSelect==="text","text selection");
+            const range=document.createRange();
+            range.selectNodeContents($(".gt-place")); getSelection().addRange(range);
+            $(".gt-row").click();
+            check(!pick&&getSelection().toString()==="Sample address 1","pointer drag");
+            getSelection().removeAllRanges();
+            $(".gt-row").click();
+            check(pick.id==="id1","pick");
+            $(".gt-actions button").click();
+            await wait();
+            check(copy.includes("9:23:02.365 PM")&&copy.includes("Sample address 2")&&copy.includes("10, 2")&&copy.endsWith("id2"),"record clipboard");
+            check($(".gt-point-actions a").href.endsWith("query=10%2C%202"),"maps target");
+            $(".gt-point-actions button").click();await wait();check(copy==="10, 2"&&pick.id==="id1","point copy");
+            check($(".gt-nav").offsetHeight<=33&&$(".gt-nav").scrollWidth<=$(".gt-nav").clientWidth,"compact nav");
+            const size=$(".pw-geo-table-pane").offsetWidth;
+            $(".gt-grip").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));await wait();
+            check($(".pw-geo-table-pane").offsetWidth<size,"resize records");
+            $(".gt-gap-options button").click();await wait();await wait();
+            check(Array.from(document.querySelectorAll(".gt-gap-options a")).map(a=>new URL(a.href).searchParams.get("query")).join("|")==="1, 2|0, -3","both gap fixes");
+            const entries=document.querySelectorAll(".gt-entry .gt-row");
+            const toggle=(i,mod="ctrlKey")=>entries[i].dispatchEvent(new MouseEvent("click",{bubbles:true,[mod]:true}));
+            toggle(0);await wait();toggle(2,"shiftKey");await wait();
+            check(document.querySelectorAll(".gt-entry[data-marked=true]").length===3,"range");
+            toggle(1);await wait();$(".gt-batch button").click();await wait();
+            const rect=$(".gt-popup").getBoundingClientRect();
+            check(rect.width>220&&rect.left>$(".gt-rail").getBoundingClientRect().right,"popup width");
+            check($(".gt-popup").contains(document.elementFromPoint(rect.left+30,rect.top+28)),"unclipped popup");
+            const note=$(".gt-editor textarea");
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(note,"draft note");
+            note.dispatchEvent(new Event("input",{bubbles:true}));await wait();
+            $(".gt-batch button").click();await wait();$(".gt-batch button").click();await wait();
+            check($(".gt-editor textarea").value==="draft note","restore draft");
+            $(".gt-popup input[type=checkbox]").click(); await wait();
+            $(".gt-editor button[type=submit]").click(); await wait();
+            check(write.device==="Device 2"&&write.ids.join(",")==="id1,id3","two point assignment");
+            check(!$(".gt-popup")&&!$(".gt-entry[data-marked=true]"),"selection cleared");
+            document.body.textContent="GPS_DOM_CHECK_OK";
+          }
+          run().catch(e=>document.body.textContent="GPS_DOM_ERROR "+e.message);
+          END
+          ./node_modules/.bin/esbuild timeline-check.jsx --bundle --jsx=automatic --outfile=timeline-check.js
+          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gt-layout pw-geo-split" style="--gt-width:37%;--gt-height:600px;width:710px"><section class="gt-rail"><div id="root" class="gt-main"></div></section></div><div class="pw-geo-views" id="size" style="width:1100px"></div><script src="timeline-check.js"></script>' > timeline-check.html
+          google-chrome --headless --disable-gpu --window-size=1220,860 --virtual-time-budget=5000 --dump-dom "file://$PWD/timeline-check.html" > "$RUNNER_TEMP/check.html"
+          grep -oE 'GPS_DOM_[^<]{1,120}' "$RUNNER_TEMP/check.html" || true
+          grep -q GPS_DOM_CHECK_OK "$RUNNER_TEMP/check.html"
+
   python:
     name: Probata Python (ruff, mypy, pytest, naming)
     runs-on: ubuntu-latest
@@ -68,7 +152,7 @@ jobs:
         run: |
           python - <<'PY'
           import difflib, json, pathlib, subprocess
-          paths={"server":"server/geo/__init__.py","pytests":"tests/test_geo_annotations.py","client":"modules/workbench/web/src/lib/geo-client.ts"}
+          paths={"mod":"modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx","grid":"modules/workbench/web/src/app/unit-workspace/geo/geo-grid.tsx","spec":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-specs.ts","table":"modules/workbench/web/src/app/unit-workspace/geo/geo-spec-table.tsx","pane":"modules/workbench/web/src/app/unit-workspace/geo/geo-pane.tsx","editor":"modules/workbench/web/src/app/unit-workspace/geo/geo-annotation-editor.tsx","track":"modules/workbench/web/src/app/unit-workspace/geo/geo-track-timeline.tsx","type":"modules/workbench/web/src/app/unit-workspace/geo/geo-chronology.d.mts","date":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx","server":"server/geo/__init__.py","pytests":"tests/test_geo_annotations.py","client":"modules/workbench/web/src/lib/geo-client.ts","records":"modules/workbench/web/src/app/unit-workspace/geo/geo-records.tsx","displaytype":"modules/workbench/web/src/app/unit-workspace/geo/geo-display.d.mts","actions":"modules/workbench/web/src/app/unit-workspace/geo/geo-point-actions.tsx","view":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-state.ts"}
           for k,path in paths.items():
               a=pathlib.Path(path).read_text()
               cmd=['ruff','format','--stdin-filename',path,'-'] if path.endswith('.py') else ['npx','--yes','prettier@3.10.2','--config','../../../config/frontend-lint/.prettierrc','--stdin-filepath',path]

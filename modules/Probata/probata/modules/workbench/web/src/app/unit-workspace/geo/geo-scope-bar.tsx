@@ -1,9 +1,10 @@
 /** Always-visible range controls, independent month focus and optional filters. */
+import { usDate } from "./geo-display.mjs";
+import { clipFocus } from "./geo-chronology.mjs";
 import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { GeoHome, GeoLocationChoice, GeoMonthly, GeoQueryResult } from "@/lib/geo-client";
+import type { GeoHome, GeoLocationChoice, GeoQueryResult } from "@/lib/geo-client";
 import {
-  allBuckets,
   homePoint,
   NIGHT_LABELS,
   VISIT_TYPES,
@@ -271,71 +272,66 @@ function AddressSearch({
   );
 }
 
-/** The month strip: visits per month over the whole record, the applied range highlighted, a year label at each January.
- * Each month occupies a full-height button, including months without visits. */
-function MonthStrip({
-  monthly,
-  first,
-  last,
-  applied,
-  onPick,
-  focus,
-  canFocus,
-}: {
-  canFocus: boolean;
-  focus?: string;
-  monthly: GeoMonthly;
-  first: string;
-  last: string;
-  applied: ScopeState;
-  onPick: (month: string) => void;
-}) {
-  const months = useMemo(() => allBuckets("month", first, last), [first, last]);
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of monthly.visits_by_type) m.set(r.month, (m.get(r.month) ?? 0) + r.n);
-    return m;
-  }, [monthly]);
-  const max = Math.max(1, ...months.map((m) => counts.get(m) ?? 0));
-  const on = (m: string) => m >= applied.start.slice(0, 7) && m <= applied.end.slice(0, 7);
-  const name = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-  return (
-    <div className="pw-geo-strip" role="group" aria-label="Visits per month">
-      <div style={{ minWidth: months.length * (months.length <= 12 ? 36 : 11) }}>
+/** The chart is a viewport over the applied query. It has no date or fetch setter. */
+function LoadedStrip({start,end,days,focus,pick}:{
+  start:string;end:string;days:GeoQueryResult["days"];focus?:string;pick:(key?:string)=>void;
+}){
+  const [mode,setMode]=useState<"week"|"month">("month");
+  const unit=focus ? (focus.length===7?"month":"week") : mode;
+  const bins=useMemo(()=>{
+    const key=(day:string)=>unit==="month"?day.slice(0,7):periodStart(day,"week");
+    const sums=new Map<string,number>();
+    for(const d of days){
+      const day=d.day.slice(0,10);
+      if(day<start||day>end)continue;
+      const id=key(day);
+      sums.set(id,(sums.get(id)??0)+d.visits);
+    }
+    const list=[];
+    for(let d=periodStart(start,unit);d<=end;d=shiftPeriod(d,unit,1)){
+      const id=key(d);
+      const range=clipFocus(start,end,id);
+      if(!range)continue;
+      const label=unit==="month"?MONTHS[Number(d.slice(5,7))-1]+(d.endsWith("-01-01")||!list.length?" "+d.slice(2,4):""):usDate(range.start).slice(0,5);
+      list.push({id,label,n:sums.get(id)??0,caption:usDate(range.start)+" – "+usDate(range.end)});
+    }
+    return list;
+  },[start,end,days,unit]);
+  const max=Math.max(1,...bins.map(b=>b.n));
+  const active=bins.findIndex(b=>b.id===focus);
+  const change=(next:"month"|"week")=>{
+    setMode(next);
+    const day=clipFocus(start,end,focus)?.start??start;
+    pick(next==="month"?day.slice(0,7):periodStart(day,"week"));
+  };
+  return <div className="gt-zoom">
+    <div className="gt-zoom-tools">
+      <strong>Zoom</strong>
+      {(["month","week"] as const).map(m=><button type="button" key={m} aria-pressed={unit===m && !!focus} onClick={()=>change(m)}>{m==="month"?"Month":"Week"}</button>)}
+      <button type="button" aria-label={"Previous loaded "+unit} disabled={active<=0} onClick={()=>pick(bins[active-1]?.id)}>‹</button>
+      <span aria-live="polite">{bins[active]?.caption??"Full range"}</span>
+      <button type="button" aria-label={"Next loaded "+unit} disabled={active>=bins.length-1} onClick={()=>pick(bins[active+1]?.id)}>›</button>
+      {focus && <button type="button" onClick={()=>pick()}>Full range</button>}
+    </div>
+    <div className="pw-geo-strip" role="group" aria-label={"Visits per loaded "+unit}>
+      <div style={{minWidth:bins.length*(unit==="month"?40:35)}}>
         <div className="pw-geo-strip-bars">
-          {months.map((m) => {
-            const n = counts.get(m) ?? 0;
-            return (
-              <button
-                type="button"
-                key={m}
-                className={focus === m ? "is-on gt-focus" : on(m) ? "is-on" : undefined}
-                title={`${name(m)} · ${n.toLocaleString()} visits · ${on(m) && canFocus ? "Zoom within loaded dates" : "Select dates, then Apply"}`}
-                aria-label={`${name(m)}, ${n} visits, ${on(m) && canFocus ? "zoom" : "draft dates"}`}
-                aria-pressed={focus ? focus === m : on(m)}
-                onClick={() => onPick(m)}
-              >
-                <span aria-hidden="true" style={{ height: `${n ? Math.max(6, (n / max) * 100) : 0}%` }} />
-              </button>
-            );
-          })}
+          {bins.map(b=><button key={b.id} type="button" className={focus===b.id?"is-on gt-focus":focus?undefined:"is-on"}
+            title={b.caption+" · "+b.n+" visits"} aria-label={b.caption+", "+b.n+" visits"} aria-pressed={focus===b.id}
+            ref={el=>{if(el && focus===b.id){const parent=el.closest(".pw-geo-strip");if(parent){
+              const rect=el.getBoundingClientRect(), outer=parent.getBoundingClientRect();
+              if(rect.left<outer.left||rect.right>outer.right)parent.scrollLeft+=rect.left-outer.left-outer.width/2+rect.width/2;
+            }}}}
+            onClick={()=>pick(b.id===focus?undefined:b.id)}>
+            <span aria-hidden="true" style={{height:(b.n?Math.max(6,b.n/max*100):0)+"%"}}/>
+          </button>)}
         </div>
-        <div className="pw-geo-strip-years" aria-hidden="true">
-          {months.map(
-            (m, i) =>
-              (months.length <= 12 || m.endsWith("-01") || i === 0) && (
-                <span key={m} style={{ left: `${(i / months.length) * 100}%` }}>
-                  {months.length <= 12 ? MONTHS[Number(m.slice(5)) - 1] : m.slice(0, 4)}
-                </span>
-              )
-          )}
-        </div>
+        <div className="pw-geo-strip-years" aria-hidden="true">{bins.map((b,i)=><span key={b.id} style={{left:(i/bins.length*100)+"%"}}>{b.label}</span>)}</div>
       </div>
     </div>
-  );
+  </div>;
 }
 
-/** A count with its noun, singular for one ("1 overnight", "1,445 late nights"). */
 const count = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 /** The cleared filters (dates and series bucket kept). */
 const NO_FILTERS: Partial<ScopeState> = {
@@ -362,7 +358,6 @@ export function GeoScopeBar({
   homes,
   counts,
   fetching = false,
-  monthly,
   focus,
   onFocusMonth,
 }: {
@@ -376,7 +371,6 @@ export function GeoScopeBar({
   homes: GeoHome[];
   counts?: GeoQueryResult;
   fetching?: boolean;
-  monthly?: GeoMonthly;
 }) {
   const [pending, setPending] = useState<Partial<ScopeState>>({});
   const appliedKey = JSON.stringify(applied);
@@ -423,24 +417,24 @@ export function GeoScopeBar({
   const clampS = (d: string) => (d < firstDay ? firstDay : d),
     clampE = (d: string) => (d > lastDay ? lastDay : d);
   const goTo = (start: string, u: Period, anchor = start) => {
-    const next = { ...applied, start: clampS(start), end: clampE(periodEnd(start, u)), bucket: CHART_FOR[u] };
+    const next = { start: clampS(start), end: clampE(periodEnd(start, u)), bucket: CHART_FOR[u] };
     setAnchorDay(clampS(anchor));
     setUnit(u);
-    onChange(next);
+    set(next);
   };
   // What the window is right now: one calendar period (clamped to the record's ends), the whole record, or a custom range.
   const isPeriod = (u: Period) => {
-    const st = periodStart(applied.start, u);
+    const st = periodStart(scope.start, u);
     return (
-      applied.start === clampS(st) && applied.end === clampE(periodEnd(st, u)) && periodStart(applied.end, u) === st
+      scope.start === clampS(st) && scope.end === clampE(periodEnd(st, u)) && periodStart(scope.end, u) === st
     );
   };
-  const whole = applied.start === firstDay && applied.end === lastDay;
+  const whole = scope.start === firstDay && scope.end === lastDay;
   const current: Period | null = whole
     ? null
     : ((["day", "week", "month", "quarter", "year"] as Period[]).find(isPeriod) ?? null);
   const stepUnit = current ?? unit;
-  const focusedDay = anchorDay && anchorDay >= applied.start && anchorDay <= applied.end ? anchorDay : applied.start;
+  const focusedDay = anchorDay && anchorDay >= scope.start && anchorDay <= scope.end ? anchorDay : scope.start;
   const here = periodStart(focusedDay, stepUnit);
   const prevStart = shiftPeriod(here, stepUnit, -1),
     nextStart = shiftPeriod(here, stepUnit, 1);
@@ -536,17 +530,17 @@ export function GeoScopeBar({
       }}
     >
       <div className="pw-geo-row gt-range">
-        <div className="pw-geo-seg" role="group" aria-label="Date period">
+        <strong>Load range</strong><div className="pw-geo-seg" role="group" aria-label="Date period">
           {PERIODS.map(([period, name]) => (
             <button
               type="button"
               key={period}
               aria-pressed={period === "all" ? whole : current === period}
               onClick={() => {
-                const anchor = focus ? clampS(focus + "-01") : whole ? (anchorDay ?? lastDay) : focusedDay;
+                const anchor = whole ? (anchorDay ?? lastDay) : focusedDay;
                 if (period === "all") {
                   setAnchorDay(anchor);
-                  onChange({ ...applied, start: firstDay, end: lastDay, bucket: "month" });
+                  set({ start: firstDay, end: lastDay, bucket: "month" });
                 } else {
                   goTo(periodStart(anchor, period), period, anchor);
                 }
@@ -617,7 +611,7 @@ export function GeoScopeBar({
             );
           })}
           <button type="button" className="pw-geo-btn pw-geo-primary" disabled={!dirty || !!validation} onClick={apply}>
-            Apply
+            Load range
           </button>
           {dirty && (
             <button type="button" className="pw-geo-btn" onClick={() => setPending({})}>
@@ -875,7 +869,7 @@ export function GeoScopeBar({
       ) : null}
       {dirty ? (
         <p className="pw-geo-draft" role="status">
-          Showing {applied.start} to {applied.end}. Choose Apply to load the new range or filters.
+          Choose Load range to apply the pending dates and filters.
         </p>
       ) : null}
       <div className={"pw-geo-row pw-geo-applied" + (dirty ? " is-draft" : "")}>
@@ -888,40 +882,16 @@ export function GeoScopeBar({
             </button>
           </span>
         ))}
+        <strong>{fetching?"Loading":c?"Loaded":"Range"} {usDate(applied.start)} – {usDate(applied.end)}</strong>
         <span className="pw-geo-muted" role="status">
           {fetching
             ? "Reading…"
             : c
-              ? `${count(c.total_visits, "visit")} · ${count(c.places, "place")} · ${count(c.days_with_visits, "day")} · ${c.total_time_hm.replace(/^\d+/, (n) => Number(n).toLocaleString())} · ${count(c.overnights, "overnight")} · ${count(c.late_nights, "late night")}${c.truncated ? " · first 2,000 listed" : ""}`
+              ? `${count(c.total_visits, "visit")} · ${count(c.places, "place")} · ${count(c.days_with_visits, "day")} · ${c.total_time_hm.replace(/^\d+/, (n) => Number(n).toLocaleString())} · ${count(c.overnights, "overnight")} · ${count(c.late_nights, "late night")}${c.truncated ? " · partial results" : ""}`
               : ""}
         </span>
       </div>
-      {focus && onFocusMonth && (
-        <div className="gt-tools">
-          <strong>Map and timeline · {focus}</strong>
-          <button className="pw-geo-btn" onClick={() => onFocusMonth()}>
-            Full range
-          </button>
-        </div>
-      )}
-      {monthly ? (
-        <MonthStrip
-          monthly={monthly}
-          first={firstDay}
-          last={lastDay}
-          applied={applied}
-          focus={focus}
-          canFocus={!!onFocusMonth}
-          onPick={(month) => {
-            if (onFocusMonth && month >= applied.start.slice(0, 7) && month <= applied.end.slice(0, 7)) {
-              onFocusMonth(month === focus ? undefined : month);
-            } else {
-              const start = month + "-01";
-              set({ start: clampS(start), end: clampE(periodEnd(start, "month")), bucket: "day" });
-            }
-          }}
-        />
-      ) : null}
+      {c && onFocusMonth && <LoadedStrip start={applied.start} end={applied.end} days={c.days??[]} focus={focus} pick={onFocusMonth}/>}
     </section>
   );
 }

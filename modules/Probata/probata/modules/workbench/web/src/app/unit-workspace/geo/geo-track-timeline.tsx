@@ -1,5 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Copy, ExternalLink } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp, Copy, Info, MousePointer2, Route } from "lucide-react";
+import { compactAddress, usStamp, time12, usDate, shortDay, pointText } from "./geo-display.mjs";
+import { PointActions } from "./geo-point-actions";
+import type { GapPoints } from "@/lib/geo-client";
+import {useQuery} from "@tanstack/react-query";
 import { GeoMark } from "./geo-mark";
 import type { GeoSelection } from "./geo-colors";
 import { deviceRows, type TimelineRow } from "./geo-chronology.mjs";
@@ -7,10 +11,34 @@ import { AnnotationEditor, SavedNotes, type NoteTools } from "./geo-annotation-e
 
 const PAGE = 100;
 
+type GapLookup = (start:string, end:string, signal:AbortSignal)=>Promise<GapPoints>;
+function GapOptions({gap, lookup, source}:{gap: NonNullable<TimelineRow["gap"]>;lookup:GapLookup;source:string}){
+  const [open,setOpen] = useState(false);
+  const query = useQuery({
+    queryKey:["geo",source,"gap-points",gap.start,gap.end],
+    enabled:open, staleTime:Infinity,
+    queryFn:({signal})=>lookup(gap.start,gap.end,signal),
+  });
+  return <div className="gt-gap-options">
+    <button className="gt-copy" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      {open?"▾":"▸"} Before / after
+    </button>
+    {open && (query.isPending ? <small>Reading points…</small> : query.isError ?
+      <button className="gt-copy" type="button" onClick={()=>void query.refetch()}>Retry point lookup</button> :
+      (["before","after"] as const).map(side=>{
+        const fix=query.data[side];
+        const label=side==="before"?"Last point before gap":"First point after gap";
+        const coordinates=pointText(fix?.xy);
+        return <div key={side}><span>{label}<small>{coordinates && fix.utc ? new Date(fix.utc).toLocaleString("en-US",{timeZone:"America/New_York",timeZoneName:"short"}) : "No recorded point"}</small></span>
+          <PointActions coordinates={coordinates} label={label}/></div>;
+      }))}
+  </div>;
+}
+
 function SelectedRecord({ row, position }: { row: TimelineRow; position: string }) {
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState("");
-  const time = row.at + " ET";
+  const time = usStamp(row.at) + " ET";
   const detail = [
     time,
     row.label,
@@ -27,13 +55,6 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
   ]
     .filter(Boolean)
     .join("\t");
-  const query = row.coordinates || (row.address && !row.address.startsWith("ZIP ") ? row.address : row.item);
-  const map =
-    row.coordinates || !row.link
-      ? query && !/^(ZIP |Address unavailable|Endpoint unavailable)/.test(query)
-        ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query)
-        : undefined
-      : row.link;
   async function copy(value: string, title: string) {
     setManual("");
     try {
@@ -63,29 +84,12 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
         <button
           type="button"
           className="gt-copy"
+          aria-label="Copy record"
           title="Copy record with time, location, coordinates and source ID"
           onClick={() => void copy(detail, "Record")}
         >
-          <Copy size={14} aria-hidden />
-          Copy record
+          <Copy size={13} aria-hidden /><span>Copy record</span>
         </button>
-        {row.coordinates && (
-          <button
-            type="button"
-            className="gt-copy"
-            title={row.coordinates}
-            onClick={() => void copy(row.coordinates!, "Coordinates")}
-          >
-            <Copy size={14} aria-hidden />
-            Coordinates
-          </button>
-        )}
-        {map && (
-          <a className="gt-copy" href={map} target="_blank" rel="noopener noreferrer" title="View in Google Maps">
-            <ExternalLink size={14} aria-hidden />
-            Google Maps
-          </a>
-        )}
       </div>
       {status && <small role="status">{status}</small>}
       {manual && (
@@ -108,6 +112,8 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
 
 export function TrackTimeline({
   rows,
+  source,
+  lookup,
   selection,
   onSelect,
   busy,
@@ -119,6 +125,8 @@ export function TrackTimeline({
   pairMinutes = 2,
 }: {
   rows: TimelineRow[];
+  source?: string;
+  lookup?: GapLookup;
   selection: GeoSelection;
   onSelect: (value: GeoSelection) => void;
   busy: boolean;
@@ -130,6 +138,9 @@ export function TrackTimeline({
   pairMinutes?: number;
 }) {
   const [checked, setChecked] = useState(new Map<string, TimelineRow>());
+  const [selectMode,setSelectMode] = useState(false);
+  const [editing,setEditing] = useState(false);
+  const anchor = useRef<string | null>(null);
   const [showSaved, setShowSaved] = useState(false);
   const [message, setMessage] = useState("");
   const marks = useMemo(() => {
@@ -177,6 +188,32 @@ export function TrackTimeline({
     pages - 1,
     browse?.key === selectedKey ? browse.page : Math.max(0, Math.floor(activeGroup / PAGE))
   );
+  const clear = () => {
+    anchor.current = null;
+    setChecked(new Map());
+    setEditing(false);
+    setSelectMode(false);
+  };
+  function toggle(row:TimelineRow, range:boolean){
+    if(!tools || tools.save.isPending || row.kind==="gap") return;
+    tools.save.reset();
+    setShowSaved(false);
+    setMessage("");
+    const next = new Map(checked);
+    const start = visible.findIndex(r=>r.key===anchor.current);
+    const end = visible.indexOf(row);
+    if(range && start>=0 && end>=0){
+      for(const target of visible.slice(Math.min(start,end), Math.max(start,end)+1)){
+        if(target.kind!=="gap" && (row.kind!=="point" || target.kind==="point") && !next.has(target.id)) next.set(target.id,target);
+      }
+    } else {
+      if(next.has(row.id))next.delete(row.id);
+      else next.set(row.id,row);
+      anchor.current = row.key;
+    }
+    if(!next.size) setEditing(false);
+    setChecked(next);
+  }
   const pick = (row: TimelineRow) => {
     if (row.kind === "gap") return;
     setBrowse(null);
@@ -202,6 +239,12 @@ export function TrackTimeline({
       className="gt-flow"
       onKeyDown={(e) => {
         if ((e.target as HTMLElement).closest(".gt-popup, input, textarea, select, a")) return;
+        if(e.key==="Escape" && !tools?.save.isPending){
+          if(editing)setEditing(false);
+          else if(showSaved)setShowSaved(false);
+          else clear();
+          return;
+        }
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const index = e.key === "ArrowDown" ? next : e.key === "ArrowUp" ? prev : undefined;
         if (index === undefined) return;
@@ -210,45 +253,34 @@ export function TrackTimeline({
         pick(visible[index]);
       }}
     >
-      <div className="gt-tools">
-        <button className="pw-geo-btn" disabled={prev === undefined} onClick={() => pick(visible[prev])}>
-          ↑ Prev
+      <div className="gt-tools gt-nav" role="group" aria-label="Timeline controls">
+        <button title="Previous GPS point (↑)" aria-label="Previous GPS point" disabled={prev===undefined} onClick={()=>pick(visible[prev])}>
+          <ChevronUp size={15}/><span>Prev</span>
         </button>
-        <button className="pw-geo-btn" disabled={next === undefined} onClick={() => pick(visible[next])}>
-          Next ↓
+        <button title="Next GPS point (↓)" aria-label="Next GPS point" disabled={next===undefined} onClick={()=>pick(visible[next])}>
+          <ChevronDown size={15}/><span>Next</span>
         </button>
-        {chosen?.path && (
-          <button
-            className="pw-geo-btn"
-            aria-pressed={!!only}
-            onClick={() => {
-              setPath(only ? "" : (chosen.path ?? ""));
-              setBrowse(null);
-            }}
-          >
-            {only ? "All events" : "Follow path"}
-          </button>
-        )}
-        {tools && (
-          <button
-            type="button"
-            className="pw-geo-btn"
-            aria-pressed={showSaved}
-            disabled={checked.size > 0}
-            onClick={() => {
-              setShowSaved(!showSaved);
-              setMessage("");
-            }}
-          >
-            Saved{tools.list.data?.length ? " " + tools.list.data.length : ""}
-          </button>
-        )}
-        <button className="pw-geo-btn" onClick={onDetails}>
-          Details
-        </button>
+        {chosen?.path && <button title={only?"All events":"Follow path"} aria-label={only?"All events":"Follow path"} aria-pressed={!!only}
+          onClick={()=>{setPath(only?"":(chosen.path??"")); setBrowse(null);}}>
+          <Route size={14}/><span>{only?"All events":"Follow path"}</span>
+        </button>}
+        {tools && <>
+          <button title="Select records for notes, flags and evidence · Ctrl-click to toggle, Shift-click for a range" aria-label="Select records" aria-pressed={selectMode}
+            onClick={()=>setSelectMode(!selectMode)}><MousePointer2 size={14}/><span>Select</span></button>
+          <button title="Saved notes and flags" aria-label="Saved notes and flags" aria-pressed={showSaved} disabled={!!checked.size}
+            onClick={()=>{setShowSaved(!showSaved);setMessage("");}}><Bookmark size={14}/><span>Saved</span></button>
+        </>}
+        <button title="Details" aria-label="Details" onClick={onDetails}><Info size={14}/><span>Details</span></button>
       </div>
+      {tools && (checked.size>0 || selectMode) && <div className="gt-batch">
+        {checked.size>0 ? <>
+          <strong>{checked.size} selected</strong>
+          <button type="button" className="gt-copy" disabled={tools.save.isPending} onClick={()=>setEditing(!editing)}>{editing?"Hide editor":"Flag / note / evidence"}</button>
+        </> : <span>Click to select · Shift for range</span>}
+        <button type="button" className="gt-copy" disabled={tools.save.isPending} onClick={clear}>{checked.size?"Clear":"Done"}</button>
+      </div>}
       {message && <small role="status">{message}</small>}
-      {tools && (showSaved || checked.size > 0) && (
+      {tools && (showSaved || (editing && checked.size > 0)) && (
         <div className="gt-popup" role="dialog" aria-label={showSaved ? "Saved records" : "Flag or annotate"}>
           {showSaved ? (
             <SavedNotes tools={tools} close={() => setShowSaved(false)} />
@@ -256,10 +288,10 @@ export function TrackTimeline({
             <AnnotationEditor
               tools={tools}
               selected={Array.from(checked.values())}
-              cancel={() => setChecked(new Map())}
+              cancel={clear}
               saved={() => {
                 setMessage("Saved · " + checked.size + (checked.size === 1 ? " record" : " records"));
-                setChecked(new Map());
+                clear();
               }}
             />
           )}
@@ -297,7 +329,7 @@ export function TrackTimeline({
           return (
             <div key={group[0].key}>
               {(!i || day !== groups[page * PAGE + i - 1][0].at.slice(0, 10)) && (
-                <div className="gt-day">{day} · ET</div>
+                <div className="gt-day">{shortDay(day)} {usDate(day)} · ET</div>
               )}
               <div className={group.length > 1 ? "gt-pair" : undefined}>
                 {group.map((row) => {
@@ -309,43 +341,34 @@ export function TrackTimeline({
                       : Math.floor(elapsed / 60) + "m" + (elapsed % 60 ? " " + (elapsed % 60) + "s" : "");
                   return (
                     <div key={row.key} className="gt-entry" data-device={row.device} data-marked={checked.has(row.id)}>
-                      {tools && row.kind !== "gap" && (
-                        <input
-                          type="checkbox"
-                          aria-label={`Flag or annotate ${row.label} at ${row.at} ET`}
-                          checked={checked.has(row.id)}
-                          disabled={tools.save.isPending}
-                          onChange={(e) => {
-                            tools.save.reset();
-                            setShowSaved(false);
-                            setMessage("");
-                            const next = new Map(checked);
-                            if (e.target.checked) next.set(row.id, row);
-                            else next.delete(row.id);
-                            setChecked(next);
-                          }}
-                        />
-                      )}
                       <div
                         className="gt-row"
                         role={row.kind === "gap" ? undefined : "button"}
                         tabIndex={row.kind === "gap" ? undefined : 0}
+                        aria-pressed={tools && row.kind !== "gap" ? checked.has(row.id):undefined}
+                        aria-keyshortcuts={tools && row.kind !== "gap" ? "Control+Enter Shift+Enter" : undefined}
                         data-kind={row.kind}
                         data-edge={row.edge}
                         data-delay={row.longInterval}
                         aria-current={row.key === selectedKey}
                         onClick={(event) => {
+                          if(tools && (event.ctrlKey || event.metaKey || event.shiftKey || selectMode)){
+                            toggle(row,event.shiftKey);
+                            return;
+                          }
                           if (event.detail > 1 || window.getSelection()?.isCollapsed === false) return;
                           pick(row);
                         }}
                         onKeyDown={(event) => {
                           if (row.kind !== "gap" && (event.key === "Enter" || event.key === " ")) {
                             event.preventDefault();
-                            pick(row);
+                            if(tools && (event.ctrlKey || event.metaKey || event.shiftKey || selectMode)) toggle(row,event.shiftKey);
+                            else pick(row);
                           }
                         }}
                         title={[
-                          row.at + " ET",
+                          tools && row.kind !== "gap" && "Ctrl-click to select · Shift-click for range",
+                          usStamp(row.at) + " ET",
                           row.source ?? row.utc,
                           row.label,
                           row.pathTag,
@@ -356,7 +379,7 @@ export function TrackTimeline({
                           .filter(Boolean)
                           .join(" · ")}
                       >
-                        <time>{row.at.slice(11)}</time>
+                        <time>{time12(row.at)}</time>
                         <span className="gt-info">
                           <span className="gt-kind">
                             <GeoMark kind={row.kind} />
@@ -370,8 +393,8 @@ export function TrackTimeline({
                               </span>
                             )}
                           </span>
-                          {row.item && <span className="gt-place">{row.item}</span>}
-                          {row.address && <span className="gt-address">{row.address}</span>}
+                          {row.item && <span className="gt-place">{compactAddress(row.item)}</span>}
+                          {row.address && <span className="gt-address">{compactAddress(row.address)}</span>}
                           {marks.has(row.id) && <small className="gt-marked">{marks.get(row.id)}</small>}
                           {row.context && <small>{row.context}</small>}
                           {row.longInterval && <small>Long sampling interval · over 3× path median</small>}
@@ -391,6 +414,8 @@ export function TrackTimeline({
                           </span>
                         )}
                       </div>
+                      {row.kind === "gap" ? (source && lookup && row.gap && <GapOptions gap={row.gap} source={source} lookup={lookup}/>) :
+                        <PointActions coordinates={row.coordinates} label={row.label+" · "+usStamp(row.at)+" ET"}/>}
                     </div>
                   );
                 })}

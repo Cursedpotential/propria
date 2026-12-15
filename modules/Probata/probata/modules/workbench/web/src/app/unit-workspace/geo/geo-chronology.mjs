@@ -1,3 +1,4 @@
+import { recordedXY, pointText, time12, usStamp } from "./geo-display.mjs";
 import { distance } from "./geo-device-review.mjs";
 
 // Eastern wall clocks in event rows have no zone. Prefer supplied instants, including
@@ -47,7 +48,8 @@ function clock(original, utc, wall) {
   }
   return { at:at.slice(0,19)+fraction, value, source, sub };
 }
-function place(name, address, lat, lng, link) {
+function place(name, address, xy) {
+  const [lng, lat] = xy ?? [];
   const zip = /^\d{5}(?:-\d{4})?$/;
   const where = String(address || "").trim();
   let label = String(name || "").trim();
@@ -59,29 +61,32 @@ function place(name, address, lat, lng, link) {
   const extra = !same && label && where ? where : "";
   const limited = !where || zip.test(where);
   return {
-    coordinates: Number.isFinite(lat) && Number.isFinite(lng) ? lat + ", " + lng : undefined,
-    link: typeof link === "string" && /^https:\/\/(?:www\.|maps\.)?google\.com\//i.test(link) ? link : undefined,
+    coordinates: pointText(xy),
     item: zip.test(item) ? "ZIP " + item : item || (coords ? "Address unavailable" : ""),
     address: [zip.test(extra) ? "ZIP " + extra : extra, limited && coords].filter(Boolean).join(" · "),
   };
 }
 
 function pointPlace(p) {
-  return place(p.effective_place?.label || p.place_name, p.effective_place?.address || p.address, p.lat, p.lng, p.map_link);
+  return place(p.effective_place?.label || p.google_place_name || p.place_name || p.recorded_location?.place_name, p.effective_place?.address || p.address, recordedXY(p));
 }
 
 function endpoint(row, kind, opening) {
   if (kind === "visit") {
-    return place(row.effective_place?.label || row.google_place || row.place_name,
-      row.effective_place?.address || row.address || row.google_address, row.lat, row.lng, row.map_link);
+    return place(row.effective_place?.label || row.google_place || row.google_place_name || row.place_name,
+      row.effective_place?.address || row.address || row.google_address, recordedXY(row));
   }
-  return opening ? place(row.from_place, row.from_address, undefined, undefined, row.from_map_link) : place(row.place_name, row.address, undefined, undefined, row.map_link);
+  const xy = recordedXY(row, opening ? "start" : "end");
+  const item = opening ? place(row.from_place, row.from_address, xy) : place(row.place_name, row.address, xy);
+  if (kind === "gap" && row.start_utc && row.end_utc) {
+    item.gap = { start: row.start_utc, end: row.gap_resume_utc || row.end_utc };
+  }
+  return item;
 }
 
 function peerTime(at, peer) {
   if (!peer) return "";
-  const clock = peer.slice(11);
-  return peer.slice(0,10) === at.slice(0,10) ? clock : peer.slice(0,10) + " " + clock;
+  return peer.slice(0,10) === at.slice(0,10) ? time12(peer) : usStamp(peer);
 }
 
 const order = new Intl.Collator("en", { numeric: true });
@@ -102,7 +107,7 @@ export function chronology(events, points, paths, start, end, devices = new Map(
   const segments = new Map();
   const sequence = new Map(), byId = new Map(points.map(p => [p.id,p]));
   const byFix = new Map(points.map(p => [[p.path,p.time_et,p.lng,p.lat].join("/"),p]));
-  function pathEnd(id, opening) {
+  function pathEnd(id, opening, row) {
     const path = pathsById.get(id);
     const i = opening ? 0 : (path?.points?.length ?? 0)-1;
     const xy = path?.points?.[i];
@@ -110,7 +115,9 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     const exact = ref ? byId.get(ref) :
       xy && byFix.get([id,path.point_times_et?.[i],xy[0],xy[1]].join("/"));
     if (exact) return pointPlace(exact);
-    return xy ? place("", "", xy[1],xy[0]) : { item: "Endpoint unavailable" };
+    const raw = path?.recorded_points?.[i] ?? recordedXY(row, opening ? "start" : "end")
+      ?? (path?.verified_point_count ? undefined : xy);
+    return raw ? place("", "", raw) : { item: "Endpoint unavailable" };
   }
   for (const path of paths) {
     path.point_record_ids?.forEach((id, i) => sequence.set(id, i));
@@ -131,8 +138,8 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     const finish = clock(row.end_recorded,row.end_utc,row.end_et);
     const a = begin.at, b = finish.at;
     const zero = a && b && epoch(a,begin.value,offsets) === epoch(b,finish.value,offsets) && begin.sub === finish.sub;
-    const first = path ? pathEnd(id,true) : endpoint(row,kind,true);
-    const last = path ? pathEnd(id,false) : endpoint(row,kind,false);
+    const first = path ? pathEnd(id,true,row) : endpoint(row,kind,true);
+    const last = path ? pathEnd(id,false,row) : endpoint(row,kind,false);
     const count = row.point_count ?? row.points;
     const facts = [
       kind === "activity" && row.type?.replaceAll("_", " ").toLowerCase(),
@@ -215,6 +222,15 @@ export function chronology(events, points, paths, start, end, devices = new Map(
   return result;
 }
 
+// A month key or a Monday (ISO day) is a view into the loaded range, never a query.
+export function clipFocus(start,end,key) {
+  if(!key || key.length===7) return clipMonth(start,end,key);
+  const t=Date.parse(key+"T00:00:00Z");
+  if(!Number.isFinite(t) || new Date(t).toISOString().slice(0,10)!==key || new Date(t).getUTCDay()!==1)return null;
+  const through = new Date(t+6*86400000).toISOString().slice(0,10);
+  if(key>end || through<start)return null;
+  return {start:key<start?start:key,end:through>end?end:through};
+}
 export function clipMonth(start,end,month) {
   if (!month || month < start.slice(0,7) || month > end.slice(0,7)) return null;
   const last = new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);

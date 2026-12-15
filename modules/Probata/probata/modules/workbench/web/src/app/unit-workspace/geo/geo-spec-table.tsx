@@ -5,6 +5,7 @@
  * selection to the URL when selectable.
  * Byline: Claude Code · Fable 5.2 · 2026-11-10; onExport (the view's Export menu takes the CSV) Claude Code · Opus 5.5 · 2026-11-12.
  */
+import { usDate,shortDay,time12, pointText, mapUrl, recordedXY } from "./geo-display.mjs";
 import { useMemo, useState } from "react";
 import {
   useGeoBasis,
@@ -59,6 +60,13 @@ function gridColumns(all: ColumnSpec[], dual: boolean): GeoColumn<SpecRow>[] {
       width: column.width,
       grow: column.grow,
       value: (row: SpecRow) => columnValue(column, row),
+      displayValue:(row:SpecRow,raw:string)=>{
+        if(column.field==="date_local")return usDate(raw);
+        if(column.field==="weekday")return shortDay(String(row.date_local??row.start_et??row.time_et??""))||raw.slice(0,3);
+        if(column.field==="start_et"||column.field==="time_et")return time12(raw);
+        if(column.field==="end_et")return time12(raw,String(row.start_et??""));
+        return raw;
+      },
       sortValue: (row: SpecRow) => {
         const field = column.field ?? "";
         if (field.endsWith("_hm")) {
@@ -71,7 +79,11 @@ function gridColumns(all: ColumnSpec[], dual: boolean): GeoColumn<SpecRow>[] {
         }
         return columnValue(column, row);
       },
-      link: column.link ? (row: SpecRow) => row[column.link as string] as string | null | undefined : undefined,
+      link: column.link ? (row: SpecRow) => {
+        const key=column.link!;
+        if(key==="to_map_link" || key==="google_place_url" || row.loc_key && !row.start_et && !row.time_et) return row[key] as string|undefined;
+        return mapUrl(pointText(recordedXY(row,key==="start_map_link"?"start":"end")));
+      } : undefined,
     }));
     cache.set(all, made);
   }
@@ -274,6 +286,7 @@ export function GeoSpecTable({
   showError = true,
   onExport,
   anySpan = false,
+  focus,
   onOpen,
   selectedRowId,
 }: {
@@ -289,6 +302,7 @@ export function GeoSpecTable({
   onExport?: (download: () => void) => void;
   /** True on the Tables tab: the table reads any date range, the whole record included (owner 2026-11-12 23:38). */
   anySpan?: boolean;
+  focus?: {start:string;end:string}|null;
   onOpen?: (row: SpecRow) => void;
   selectedRowId?: string | null;
 }) {
@@ -317,10 +331,15 @@ export function GeoSpecTable({
     );
     return [...original.slice(0, firstPlace), location, ...original.slice(firstPlace)];
   }, [spec.columns, table, view.dual, basis.location_basis]);
-  const { rows, error, short, loading } = useSpecRows(spec, sha, scope, view, true, anySpan);
+  const { rows:loadedRows, error, short, loading } = useSpecRows(spec, sha, scope, view, true, anySpan);
+  const rows=useMemo(()=>!focus?loadedRows:loadedRows.filter(row=>{
+    const start=String(row.start_et??row.time_et??"").slice(0,10);
+    const end=String(row.end_et||start).slice(0,10);
+    return start<=focus.end&&end>=focus.start;
+  }),[loadedRows,focus]);
 
   const kind = selectable ? spec.select : undefined;
-  const correctionKey = JSON.stringify([sha, table, scope, basis.location_basis, basis.verification_revision]);
+  const correctionKey = JSON.stringify([sha, table, scope, focus, basis.location_basis, basis.verification_revision]);
   const [correction, setCorrection] = useState<{ key: string; ids: string[] } | null>(null);
   const selecting = correction?.key === correctionKey;
   const correctionRows = selecting ? rows.filter((row) => correction.ids.includes(row.id)) : [];
@@ -413,7 +432,7 @@ export function GeoSpecTable({
         label={
           spec.labelNoiseHidden && view.noise ? spec.labelNoiseHidden : table === "locations" ? "locations" : spec.label
         }
-        fileName={spec.file.replace("{start}", scope.start).replace("{end}", scope.end)}
+        fileName={spec.file.replace("{start}", focus?.start??scope.start).replace("{end}", focus?.end??scope.end)}
         rows={rows}
         columns={columns}
         height={height}

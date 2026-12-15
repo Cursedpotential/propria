@@ -105,7 +105,9 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
                 " time_utc = d'2031-01-01T17:01:45.123Z', location = (6.2,4.1);",
                 {"sha": SHA},
             )
-            await db.query("CREATE geo_visit:demo SET location = (2.3, 4.5), raw = {startTime: '2031-01-01T12:01:45.788-05:00'};")
+            await db.query(
+                "CREATE geo_visit:demo SET location = (2.3, 4.5), raw = {startTime: '2031-01-01T12:01:45.788-05:00'};"
+            )
             await db.query("CREATE geo_event:demo SET kind = 'visit', ref = geo_visit:demo;")
             points = await _geo_raw_call(
                 source_clock_sql("RETURN fn::geo_window_points(", "RETURN {rows:(SELECT id FROM geo_point)};"), {}
@@ -117,7 +119,9 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
             )
             assert events[0]["start_recorded"].endswith(".788-05:00")
             scoped = await _geo_raw_call(
-                source_clock_sql("RETURN fn::geo_scoped_events(", "RETURN {rows:(SELECT ref, kind FROM geo_event),total:1};"),
+                source_clock_sql(
+                    "RETURN fn::geo_scoped_events(", "RETURN {rows:(SELECT ref, kind FROM geo_event),total:1};"
+                ),
                 {},
             )
             assert scoped["total"] == 1 and scoped["rows"] == events
@@ -137,7 +141,8 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
                     source_clock_sql(f"RETURN fn::{fn}(", f"RETURN {{rows:(SELECT id FROM {table})}};"), {}
                 )
                 assert page["rows"][0][key] == expected
-            await db.query("""
+            await db.query(
+                """
                 CREATE geo_point:later SET time_utc = d'2031-01-02T01:00:00Z', location = (-5.1,1.2);
                 CREATE geo_point:inner SET time_utc = d'2031-01-01T18:00:00Z', location = (-8,4);
                 INSERT INTO geo_point_t [
@@ -146,12 +151,14 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
                     {id:[$sha,d'2031-01-02T01:00:00Z',23,0],of:geo_point:later},
                     {id:['other',d'2031-01-02T01:00:00Z',24,1],of:geo_point:inner}
                 ];
-            """, {"sha": SHA})
-            times = {"sha": SHA, "start":"2031-01-01T17:01:45.123Z","end":"2031-01-02T01:00:00Z"}
+            """,
+                {"sha": SHA},
+            )
+            times = {"sha": SHA, "start": "2031-01-01T17:01:45.123Z", "end": "2031-01-02T01:00:00Z"}
             sides = await _geo_raw_call(GAP_POINTS_SQL, times)
-            assert sides["before"]["xy"] == [6.2,4.1]
-            assert sides["after"]["xy"] == [-5.1,1.2]
-            missing = await _geo_raw_call(GAP_POINTS_SQL, {**times,"sha":"absent"})
+            assert sides["before"]["xy"] == [6.2, 4.1]
+            assert sides["after"]["xy"] == [-5.1, 1.2]
+            missing = await _geo_raw_call(GAP_POINTS_SQL, {**times, "sha": "absent"})
             assert not missing["before"].get("xy") and not missing["after"].get("xy")
             await db.query("DELETE geo_point:later; DELETE geo_point:inner;")
             result = await _geo_raw_call(

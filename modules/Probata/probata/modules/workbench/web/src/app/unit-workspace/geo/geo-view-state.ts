@@ -80,6 +80,7 @@ export interface GeoView {
   edge: { from: string; to: string } | null;
   /** The two-phone logic (twin and flip columns, the twin chart, the second-device map layer): off unless drawn. */
   dual: boolean;
+  /** A calendar month, or the Monday of a zoomed week. */
   monthFocus?: string;
   /** The loaded export (its sha256) picked in the header; null = the first one listed. */
   source: string | null;
@@ -205,7 +206,7 @@ export function parseGeoSearch(raw: Search): Search {
   );
   keep("g_noise", flag(raw.g_noise));
   keep("g_dual", flag(raw.g_dual));
-  keep("g_focus", /^\d{4}-(0[1-9]|1[0-2])$/.test(String(raw.g_focus)) ? String(raw.g_focus) : undefined);
+  keep("g_focus", /^\d{4}-(0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/.test(String(raw.g_focus)) ? String(raw.g_focus) : undefined);
   keep("g_play", flag(raw.g_play));
   if (raw.g_layers !== undefined)
     keep(

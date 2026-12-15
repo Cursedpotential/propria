@@ -243,7 +243,9 @@ def source_clock_sql(requested: str, prepared: str) -> str:
     elif visits:
         fields = "{ recorded_xy: $r.id.location.coordinates }"
     elif activities:
-        fields = "{ recorded_start_xy: $r.id.start_location.coordinates, recorded_end_xy: $r.id.end_location.coordinates }"
+        fields = (
+            "{ recorded_start_xy: $r.id.start_location.coordinates, recorded_end_xy: $r.id.end_location.coordinates }"
+        )
     else:
         fields = """{
             start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime,

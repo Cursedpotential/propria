@@ -590,7 +590,7 @@ export function useGeoQuery(sha: string, scope: GeoScope | null) {
 type GapFix = { xy?: [number, number]; utc?: string };
 export type GapPoints = { before: GapFix; after: GapFix };
 export function geoGapPoints(sha: string, start: string, end: string, signal?: AbortSignal) {
-  return geoGet<GapPoints>(`/sources/${sha}/gap-points?${new URLSearchParams({start,end})}`, signal);
+  return geoGet<GapPoints>(`/sources/${sha}/gap-points?${new URLSearchParams({ start, end })}`, signal);
 }
 
 /** One data gap (table geo_gap): no recorded data between two events. */
