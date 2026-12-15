@@ -19,7 +19,7 @@ OVH = "100.72.169.40"
 EDGE = "5.222.78.62"
 ISSUER = "https://login.mitechconsult.com/oidc"
 PUBLIC_MCP = (
-    "agent-workers coolify dev-docs docstore holdings-personal memsearch search seafile "
+    "agent-workers coolify dev-docs docstore holdings-personal search seafile "
     "storage-read storage-write surreal-agent-memory surreal-cloud-db surrealdb think"
 ).split()
 PRIVATE_MCP = (
@@ -45,7 +45,8 @@ PRIVATE = {
     "surreal-intake": (LINODE, "/version", {200}),
     "unity-catalog": (LINODE, "/api/2.1/unity-catalog/catalogs", {200}),
     "workbench": (LINODE, "/health", {200}),
-    "legal": (OVH, "/", {401}),
+    # The two VPS probes are outside the workstation's owner allowlist.
+    "legal": (OVH, "/", {403}),
     "temporal": (OVH, "/api/v1/namespaces", {200}),
 }
 

@@ -1,5 +1,24 @@
 # Dawarich private hostname verification
 
+## Approved web transfer and retest
+
+After owner approval, I compared all 286 schema migrations and 24 data migrations with the live database immediately before the stop. Neither set had pending entries. The [web-only application](../../modules/Probata/probata/deploy/linode/dawarich-web.yaml) came from Propria commit `91b494211dbb105120675c62a449542922a39027`. The hosted Coolify connector queued deployment `ul0blvsp5jxjr0u22epagdmm` for [the Linode application](https://coolify.int.mitechconsult.com/project/nbg0ocqqrf91xag492yjqf5i/environment/pqol69twwx07ln6c6ucoplkb/application/c5z6dw9soxa05cvnj6sm1y8k). Coolify returned that commit and finished. Both hosted CLI and API then reported `running:healthy`.
+
+The web image is still `sha256:b8ee8d9fdff92a9d6ca570f98e0e875624f4bfb24b61363f8246bba124d5849d`. All three host mounts and the loopback binding remain. Embedded workers remain paused. PostgreSQL and Dragonfly retained their December 9 start times. After the switch the migration comparison still passed. Before and after, the database contained one user, 258 countries, 55,919 points and 5,436 tracks.
+
+The [watched proxy configuration](../../modules/Probata/probata/deploy/linode/proxy/propria-private-apps.yaml) now sends the original Host to Rails on the private network. Live SHA-256 is `d9b19d4630d4aa0f965748580e2786c9e577e82857bc767bccb5ee99228ee3e7`. Windows, Hetzner and Linode each received the same HTTPS results with certificate validation enabled.
+
+| Request | Current result |
+| --- | --- |
+| Fresh root, then root and map with the app-issued session cookie | 302 to `https://dawarich.int.mitechconsult.com/users/sign_in` in all three cases |
+| Sign-in, recovery, unlock and health pages | 200 |
+| Map via Linode public address with private TLS name | 403 |
+| Password form with existing Windows service profile and fresh authenticity token | 422. The signed-in map remains unverified. No credential was changed. |
+
+The prior Keycloak issuer is retired. A Logto identity migration was outside the authorized web-only transfer. The former unmanaged Rails container remains stopped for rollback. Its proxy backup is outside the watched directory at `/data/coolify/proxy/propria-private-apps.before-91b494211.bak`. The older combined definition is historical for the web process. Do not start it alongside the Coolify web process because the port, aliases and files are shared.
+
+## Before the transfer
+
 Verified from Linode on December 14, 2026 Eastern with TLS certificate validation enabled. The requested app origin is `https://dawarich.int.mitechconsult.com`.
 
 | Live request | Result |

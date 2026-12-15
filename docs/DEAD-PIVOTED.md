@@ -6,6 +6,9 @@
 
 | System | Status | Date Killed | Replacement | Notes |
 |--------|--------|-------------|-------------|-------|
+| MemSearch | DEAD | 2026-12-14 | Engram and Stele for project recall | Owner retired MemSearch. The MCP is stopped, the gateway and server disabled, and Search uses Docstore. Existing Milvus data was preserved. |
+| Family Court Console and standalone toolkit | DEAD | 2026-12-14 | [Legal Work Desk](https://legal.int.mitechconsult.com/) | The stopped console and retired connector are separate from the retained Advocatio application and source material. |
+| OpenList Storage MCP backend | PIVOTED | 2026-12-14 | Filestash | [Storage Read and Write](receipts/2026-12-14-storage-filestash.md) use the existing native Filestash tools. |
 | **Superindex** | DEAD | 2026-11-17 09:18 | Holdings (Unity-based) | Owner: "Kill the Super index. It needs to just go." Coolify app stopped, containers gone. Intake `temporal_worker.py` "superindex" queue has no live worker. Callers removed 2026-11-25 (Matt 14:22, "Remove all of it"): the Platform API search (`/v1/context/retrieve*`, `server/core/retrieval_*`), the Workbench `/api/retrieval/*`, `/api/intake` roots/tree/search/containers relays and `/api/datasets` relay, the Datasets screen, the Source Package browser, the Read search panel, the n8n `wf-read-retrieval` flow, and the `CONTEXT_RETRIEVAL_*`/`INTAKE_DISCOVERY_INDEX_URL` settings (deploy files and 14 Coolify entries on `propria-platform-api`). Commits 141fa408e (deletions), d99571d39, da62d172f, 860523f80. Coolify app `f12skzwshwp85b1k4lbgm0pp` deleted (Coolify 404 "Application not found", checked 2026-12-02; Matt approved 2026-12-02 11:23). |
 | **DNS names browser., windmill., milvus.mitechconsult.com** | DEAD | 2026-12-02 | — | Owner "ok go and yes" 2026-12-02 02:12. Cloudflare A records `079d44bd7f0744b000464fd047e32e16` (browser, 40.160.5.19), `303d8418621b583c9a7bca8d7a41d844` (windmill, 51.81.83.191), `3ce9779420ce3798ec147350c2fa5ff3` (milvus, 51.81.83.191) deleted. No Traefik router or Coolify app used them (checked file routers, container labels, app/service FQDNs). Milvus itself stays the memsearch backing store (tailnet only, no public name). |
 | **Walk process / as-live walks** | DEAD | 2026-11-17 | Tri-temporal system | Owner: "Get rid of references to the walk situation through the walk process or the walk steps... We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter." |
@@ -68,7 +71,6 @@
 | PostgreSQL 18 | ACTIVE — process journaling |
 | Temporal | ACTIVE — durability |
 | DuckDB | ACTIVE — bulk scans |
-| memsearch | ACTIVE — shared agent memory (Milvus) |
 | CCC / CocoIndex Code | ACTIVE — local code indexes |
 | Docstore | SUSPENDED as recall and republish target until it works (Matt 2026-12-02 11:13 EST: "just drop docstore as recall till it works"); service kept, not deleted. Recall: Engram, Stele, git history |
 
