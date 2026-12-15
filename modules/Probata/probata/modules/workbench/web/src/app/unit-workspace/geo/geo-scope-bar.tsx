@@ -944,7 +944,7 @@ export function GeoScopeBar({
         </span>
       </div>
       {c && onFocusMonth && (
-        <LoadedStrip start={applied.start} end={applied.end} days={c.days ?? []} focus={focus} pick={onFocusMonth} />
+        <LoadedStrip key={applied.start + "/" + applied.end} start={applied.start} end={applied.end} days={c.days ?? []} focus={focus} pick={onFocusMonth} />
       )}
     </section>
   );

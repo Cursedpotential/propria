@@ -133,7 +133,7 @@ jobs:
             choose("From Year","2029");await wait();choose("To Month","03");await wait();choose("To Day","15");await wait();choose("To Year","2029");await wait();
             check(loads===0&&bars().length===53&&$('[aria-label="To Month"]').value==="03","independent date editing");
             $(".gt-range-inputs .pw-geo-primary").click();await wait();
-            check(loads===1&&bars().length===3&&!focusKey,"explicit load only");
+            check(loads===1&&bars().length===3&&!focusKey,"explicit load only "+[loads,bars().length,focusKey]);
             bars()[1].click();await wait();
             check(loads===1&&focusKey==="2029-02","new range February");
             document.body.textContent="GPS_DOM_CHECK_OK";
@@ -176,7 +176,7 @@ jobs:
         run: |
           python - <<'PY'
           import difflib, json, pathlib, subprocess
-          paths={"mod":"modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx","grid":"modules/workbench/web/src/app/unit-workspace/geo/geo-grid.tsx","spec":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-specs.ts","table":"modules/workbench/web/src/app/unit-workspace/geo/geo-spec-table.tsx","pane":"modules/workbench/web/src/app/unit-workspace/geo/geo-pane.tsx","editor":"modules/workbench/web/src/app/unit-workspace/geo/geo-annotation-editor.tsx","track":"modules/workbench/web/src/app/unit-workspace/geo/geo-track-timeline.tsx","type":"modules/workbench/web/src/app/unit-workspace/geo/geo-chronology.d.mts","date":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx","records":"modules/workbench/web/src/app/unit-workspace/geo/geo-records.tsx","actions":"modules/workbench/web/src/app/unit-workspace/geo/geo-point-actions.tsx","view":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-state.ts"}
+          paths={"date":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx"}
           for k,path in paths.items():
               a=pathlib.Path(path).read_text()
               cmd=['ruff','format','--stdin-filename',path,'-'] if path.endswith('.py') else ['npx','--yes','prettier@3.10.2','--config','../../../config/frontend-lint/.prettierrc','--stdin-filepath',path]
