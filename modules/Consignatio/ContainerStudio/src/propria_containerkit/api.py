@@ -24,7 +24,7 @@ import io
 import re
 import zipfile
 import yaml
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Literal, Mapping
 
@@ -1353,13 +1353,16 @@ def create_app(
         of ``conversations.json``), so the whole ZIP can be reviewed before adoption (Claude Code · Opus 5.5 ·
         2026-11-12).
         """
-        return tree_of(_package_or_404(package_id), list_archives=archives)
+        return tree_of(_package_or_404(package_id), list_archives=archives, placed_reader=placed_preview_reader)
 
-    def archive_page(unit: dict, member: str, offset: int):
-        from .preview import package_archive_page
+    def archive_page(unit: dict, member: str, offset: int, *, placed_reader=None):
+        from .preview import PinnedPreviewUnavailable, package_archive_page
         refuse_bad_member(unit, member)
         try:
-            return package_archive_page(unit, member, offset, roots, superindex_prefixes())
+            return package_archive_page(unit, member, offset, roots, superindex_prefixes(),
+                                        placed_reader=placed_reader)
+        except PinnedPreviewUnavailable as exc:
+            raise HTTPException(exc.status, detail=str(exc)) from exc
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except FileNotFoundError as exc:
@@ -1370,7 +1373,7 @@ def create_app(
     @app.get("/api/packages/{package_id}/tree/archive")
     def package_archive_tree_route(package_id: str, member: str, offset: int = Query(ge=0)):
         """Read more of an included ZIP directory without extracting it or expanding package scope."""
-        return archive_page(_package_or_404(package_id), member, offset)
+        return archive_page(_package_or_404(package_id), member, offset, placed_reader=placed_preview_reader)
 
     def unit_preview(unit: dict, path: str, entry: str, page: int, *, placed_reader=None):
         """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
@@ -1402,13 +1405,13 @@ def create_app(
         @contextmanager
         def open_placed(package, member):
             with placed_preview_reader(package, member) as source:
+                response.headers["X-Source-Version-Id"] = source[2]
                 yield source
-            response.headers["X-Source-Version-Id"] = member["version_id"]
 
         reader = open_placed if placed_preview_reader is not None else None
         return unit_preview(_package_or_404(package_id), path, entry, page, placed_reader=reader)
 
-    def unit_raw(unit: dict, path: str, entry: str):
+    def unit_raw(unit: dict, path: str, entry: str, *, placed_reader=None, range_header=None):
         """Stream one package file or one ZIP entry for the preview pane (images, PDF, audio, video).
 
         Plain files are served with HTTP range support straight from the read-only mount; a ZIP entry is
@@ -1416,24 +1419,36 @@ def create_app(
         Same membership and containment checks as /preview.
         """
         from fastapi.responses import FileResponse, StreamingResponse
-        from .preview import preview_raw
+        from starlette.background import BackgroundTask
+        from .preview import PinnedPreviewUnavailable, preview_raw, placed_raw
 
         refuse_bad_member(unit, path)
+        headers = {
+            "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=300",
+        }
         try:
+            with ExitStack() as resources:
+                opened = placed_raw(unit, path, entry, placed_reader, resources, range_header)
+                if opened:
+                    stream, media, status, range_headers = opened
+                    cleanup = resources.pop_all()
+                    return StreamingResponse(stream, media_type=media, status_code=status,
+                                             headers={**headers, **range_headers},
+                                             background=BackgroundTask(cleanup.close))
             local, stream, media, size = preview_raw(
                 unit, path, entry, roots, superindex_prefixes()
             )
+        except PinnedPreviewUnavailable as exc:
+            raise HTTPException(exc.status, detail=str(exc),
+                                headers=getattr(exc, "headers", None)) from exc
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(404, detail="File not found: " + str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(413, detail=str(exc)) from exc
-        headers = {
-            "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, max-age=300",
-        }
         if local is not None:
             return FileResponse(
                 local, media_type=media, headers=headers, content_disposition_type="inline"
@@ -1445,9 +1460,10 @@ def create_app(
         )
 
     @app.get("/api/packages/{package_id}/raw")
-    def package_raw(package_id: str, path: str, entry: str = ""):
+    def package_raw(package_id: str, path: str, request: Request, entry: str = ""):
         """Stream one package member or archive entry from the source; reads only."""
-        return unit_raw(_package_or_404(package_id), path, entry)
+        return unit_raw(_package_or_404(package_id), path, entry, placed_reader=placed_preview_reader,
+                        range_header=request.headers.get("range"))
 
     def selection_unit(proposal_id: str, selection_id: str) -> dict:
         from .proposals import ProposalStore

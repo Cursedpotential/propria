@@ -12,11 +12,12 @@ directory and streamed one entry at a time; the archive is never extracted.
 from __future__ import annotations
 
 import mimetypes
+import re
 import tarfile
 import zipfile
 from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
-from typing import Iterator, Literal, Mapping
+from typing import IO, Iterator, Literal, Mapping
 from urllib.request import url2pathname
 from urllib.parse import unquote, urlparse
 
@@ -36,9 +37,10 @@ class PreviewWindowUnavailable(ValueError):
 class PinnedPreviewUnavailable(RuntimeError):
     """The saved placed object could not be verified or read."""
 
-    def __init__(self, message: str, status: int):
+    def __init__(self, message: str, status: int, *, headers: dict[str, str] | None = None):
         super().__init__(message)
         self.status = status
+        self.headers = headers
 
 
 KINDS = {
@@ -61,6 +63,8 @@ def kind_of(name: str) -> str:
     archive (ZIP, TAR, TGZ, GZ, BZ2, XZ) or other."""
     if archive_type(name):
         return "archive"
+    if PurePosixPath(name.lower()).name in {"readme", "license", "sha256sums", "sha1sums", "md5sums"}:
+        return "text"
     ext = PurePosixPath(name.lower()).suffix
     for kind, exts in KINDS.items():
         if ext in exts:
@@ -169,7 +173,8 @@ def record_path(member: str, entry: str) -> str:
     return f"{member}/{name} record {label}"
 
 
-def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str], *, list_archives: bool = False) -> dict:
+def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str], *,
+              list_archives: bool = False, placed_reader=None) -> dict:
     """List a package's or container's files as they sit, archive entries included, with kind and size.
 
     ``unit`` is a package, or a container shaped the same way (``payload.members``). Output:
@@ -223,17 +228,26 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
         if m.get("uri", "").startswith("b2://"):
             row["source_ref"] = m["uri"]
         entries.append(row)
-        if row["size"] is None or row["kind"] == "archive":
+        if is_placed(m, placed_reader) or row["size"] is None or row["kind"] == "archive":
             need_local.append((m, row))
     named = {e["member"] for e in entries if e["entry"] and not (list_archives and record_entry(e["entry"]))}
 
     def visit(item: tuple[dict, dict]):
         m, row = item
         try:
+            if is_placed(m, placed_reader):
+                with placed_reader(unit, m) as (size, stream, version, source_ref):
+                    row["size"] = size
+                    row["version"] = version
+                    row["source_ref"] = source_ref
+                    listed = (list_archive(stream, row["member"], limit=MAX_ZIP_LIST, size=size)
+                              if row["kind"] == "archive" and row["member"] not in named else None)
+                    return row, listed, None, None
             local = locate(m.get("uri", ""), roots, prefixes)
             if row["size"] is None:
                 row["size"] = local.stat().st_size
-        except (PermissionError, OSError) as exc:
+        except (PermissionError, OSError, PinnedPreviewUnavailable, zipfile.BadZipFile,
+                tarfile.TarError, EOFError, ValueError) as exc:
             return row, None, None, str(exc)
         if row["kind"] != "archive" or row["member"] in named:
             return row, None, None, None
@@ -269,15 +283,20 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
 package_tree = unit_tree  # the name the package routes have used since 096766f9
 
 
-def package_archive_page(unit: dict, member: str, offset: int, roots, prefixes) -> dict:
+def package_archive_page(unit: dict, member: str, offset: int, roots, prefixes, *, placed_reader=None) -> dict:
     """Read a bounded directory page from a whole ZIP included in the package, not from a record-only pointer."""
     if archive_type(member) != "zip":
         raise ValueError("This archive does not support paged listings")
     matching = [m for m in _members(unit) if m.get("path") == member]
     if not matching or not any(not m.get("record_pointer") for m in matching):
         raise PermissionError("The whole ZIP is not included in this package")
-    _, local = _check(unit, member, "", roots, prefixes)
-    found, cut = list_archive(local, member, limit=MAX_ZIP_LIST, offset=offset)
+    selected = _checked_member(unit, member, "")
+    if is_placed(selected, placed_reader):
+        with placed_reader(unit, selected) as (size, stream, _version, _source_ref):
+            found, cut = list_archive(stream, member, limit=MAX_ZIP_LIST, offset=offset, size=size)
+    else:
+        local = locate(selected.get("uri", ""), roots, prefixes)
+        found, cut = list_archive(local, member, limit=MAX_ZIP_LIST, offset=offset)
     return {"entries": [{"path": f"{member}/{entry}", "member": member, "entry": entry,
                         "kind": kind_of(entry), "size": size, "version": None} for entry, size in found],
             "next_offset": offset + MAX_ZIP_LIST if cut else None}
@@ -294,6 +313,11 @@ def _checked_member(unit: dict, member: str, entry: str) -> dict:
             raise PermissionError("Entries can only be read from an archive member")
     plain = [m for m in match if not (m.get("record_pointer") or "").startswith("zip:/")] or match
     return plain[0]
+
+
+def is_placed(member: dict, placed_reader) -> bool:
+    return bool(placed_reader is not None and not member.get("record_pointer")
+                and (member.get("moved_from") or {}).get("plan_id"))
 
 
 def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:
@@ -323,9 +347,7 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
     match = _checked_member(unit, member, entry)
     name = entry or member
     kind = kind_of(name)
-    pinned = (placed_reader is not None and not entry and not match.get("record_pointer")
-              and (match.get("moved_from") or {}).get("plan_id")
-              and kind in ("text", "html", "table", "email", "document"))
+    pinned = is_placed(match, placed_reader) and kind != "sqlite"
     local = None if pinned else locate(match.get("uri", ""), roots, prefixes)
     record = record_entry(entry)
     if record and local is not None:
@@ -339,7 +361,13 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
                                        "decompression; use Head or page preview")
     page = max(1, page)
     if pinned:
-        with placed_reader(unit, match) as (size, stream):
+        with placed_reader(unit, match) as (size, stream, _version, _source_ref):
+            if record:
+                return _record_preview(stream, member, entry, record, page)
+            if entry:
+                length = entry_size(stream, member, entry, size=size)
+                return _format_preview(name, kind, length, page, view,
+                                       lambda: open_entry(stream, member, entry, size=size), archive_entry=True)
             return _format_preview(name, kind, size, page, view, lambda: nullcontext(stream), archive_entry=False)
 
     assert local is not None
@@ -408,7 +436,7 @@ def _format_preview(name, kind, size, page, view, open_stream, *, archive_entry:
     return out
 
 
-def _record_preview(local: Path, member: str, entry: str, record: tuple[str, str], page: int) -> dict:
+def _record_preview(local: Path | IO[bytes], member: str, entry: str, record: tuple[str, str], page: int) -> dict:
     """One JSON record of a ZIP entry (``conversations.json#json:/[3]``), pretty-printed and paged like text.
 
     Reads the entry up to MAX_ZIP_ENTRY (ValueError past it), walks the pointer the way the turns route does
@@ -462,3 +490,53 @@ def preview_raw(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[P
     if size is not None and size > MAX_ZIP_ENTRY:
         raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
     return None, iter_chunks(open_entry(local, member, entry)), media, size
+
+
+def placed_raw(unit, member, entry, placed_reader, resources, range_header):
+    """Stream the verified Package version or an entry in that version."""
+    selected = _checked_member(unit, member, entry)
+    if not is_placed(selected, placed_reader):
+        return None
+    size, source, version, _source_ref = resources.enter_context(placed_reader(unit, selected))
+    media = mimetypes.guess_type(entry or member)[0] or "application/octet-stream"
+    headers = {"X-Source-Version-Id": version}
+    if entry:
+        length = entry_size(source, member, entry, size=size)
+        if length is not None:
+            if length > MAX_ZIP_ENTRY:
+                raise ValueError(f"Too large to preview, {length / 1024 ** 2:.0f} MB")
+            headers["Content-Length"] = str(length)
+        stream = resources.enter_context(open_entry(source, member, entry, size=size))
+        return iter_chunks(stream), media, 200, headers
+    if size > MAX_RAW:
+        raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
+    start, stop = _range_bounds(range_header, size) if range_header else (0, size)
+    headers.update({"Accept-Ranges": "bytes", "Content-Length": str(stop - start)})
+    if range_header:
+        headers["Content-Range"] = f"bytes {start}-{stop - 1}/{size}"
+
+    def chunks():
+        source.seek(start)
+        remaining = stop - start
+        while remaining:
+            chunk = source.read(min(remaining, 1024 * 1024))
+            if not chunk:
+                raise OSError("Placed file ended before the recorded byte count")
+            remaining -= len(chunk)
+            yield chunk
+
+    return chunks(), media, 206 if range_header else 200, headers
+
+
+def _range_bounds(header: str, size: int) -> tuple[int, int]:
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", header.strip())
+    if match:
+        first, last = match.groups()
+        if first:
+            start = int(first)
+            stop = min(int(last) + 1, size) if last else size
+            if start < stop:
+                return start, stop
+        elif last and int(last) > 0 and size:
+            return max(0, size - int(last)), size
+    raise PinnedPreviewUnavailable("Byte range is unavailable", 416, headers={"Content-Range": f"bytes */{size}"})

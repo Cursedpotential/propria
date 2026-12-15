@@ -238,7 +238,6 @@ export function PackageNextStep({
   const runState = run.data?.state?.toLowerCase() ?? "";
   const runFailed = run.isError || ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(runState);
   const proposalFailure = activityFailure(proposalRun.data);
-  const since = (value?: string | null) => (value ? `, since ${readableTime(value)}` : "");
   const readError = proposals.error ?? view.error ?? pending.error ?? latest.error;
 
   let body: ReactNode;
@@ -269,7 +268,7 @@ export function PackageNextStep({
       <Failed
         what={
           proposal.state === "rejected"
-            ? "You turned this package down."
+            ? "Rejected"
             : `Adding it to ${containerName} failed. ${proposalFailure ?? ""}`
         }
       >
@@ -291,7 +290,7 @@ export function PackageNextStep({
   } else if (proposal?.state === "pending") {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">This package is ready to add to {containerName}.</p>
+        <p className="pk-sentence">Ready to add</p>
         {isMessages && summaries.data!.map((item) => <SmsLine key={item.path} item={item} />)}
         {add.isError && (
           <p className="pk-bad" role="alert">
@@ -312,11 +311,11 @@ export function PackageNextStep({
       </div>
     );
   } else if (proposal?.state === "approving") {
+    const started = proposalRun.data?.pending[0]?.last_started_at;
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">
-          Adding it to {containerName}
-          {since(proposalRun.data?.pending[0]?.last_started_at)}.
+        <p className="pk-sentence" title={started ? readableTime(started) : undefined}>
+          Placing…
         </p>
       </div>
     );
@@ -336,7 +335,7 @@ export function PackageNextStep({
   } else if (pause?.pause === "P2" && pause.plan_ref) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">Check the chunks. Waiting for you since {readableTime(pause.waiting_since)}.</p>
+        <p className="pk-sentence" title={readableTime(pause.waiting_since)}>Chunk review</p>
         <ChunkCheck
           file={{ packageId, fileKey: pause.file_key, workflowId, planRef: pause.plan_ref, revision: pause.revision }}
         />
@@ -345,7 +344,7 @@ export function PackageNextStep({
   } else if (pause?.pause === "P3" && pause.batch_key) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">Review candidates.</p>
+        <p className="pk-sentence">Candidate review</p>
         <CandidateDecision
           batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }}
           container={containerId}
@@ -381,7 +380,7 @@ export function PackageNextStep({
   } else if (interruptedRefresh) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">The metadata refresh can continue.</p>
+        <p className="pk-sentence">Metadata refresh paused</p>
         {detectAgain}
       </div>
     );
@@ -439,7 +438,7 @@ export function PackageNextStep({
   } else if (pkg) {
     body = (
       <div className="pk-next">
-        <p className="pk-sentence">It&apos;s in {containerName}. Ready to process.</p>
+        <p className="pk-sentence">Ready to process</p>
         {process.isError && (
           <p className="pk-bad" role="alert">
             {process.error.message}
@@ -461,7 +460,7 @@ export function PackageNextStep({
     body = (
       <div className="pk-next">
         <p className="pk-sentence">
-          {proposals.isPending || view.isPending ? "Reading…" : "Nothing proposes adding this package yet."}
+          {proposals.isPending || view.isPending ? "Loading…" : "Awaiting proposal"}
         </p>
       </div>
     );

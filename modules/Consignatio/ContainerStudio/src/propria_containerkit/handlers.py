@@ -56,7 +56,8 @@ def _single_name(name: str) -> str:
     return PurePosixPath(name).stem or "file"
 
 
-def list_archive(local: Path, name: str, *, limit: int, offset: int = 0) -> tuple[list[tuple[str, int | None]], bool]:
+def list_archive(local: Path | IO[bytes], name: str, *, limit: int, offset: int = 0,
+                 size: int | None = None) -> tuple[list[tuple[str, int | None]], bool]:
     """List archive files without extraction. ZIP offsets count central directory slots, including directories."""
     kind = archive_type(name)
     if kind == "zip":
@@ -70,11 +71,14 @@ def list_archive(local: Path, name: str, *, limit: int, offset: int = 0) -> tupl
     if offset:
         raise ValueError("Only ZIP listings support pagination")
     if kind == "tar":
-        if local.stat().st_size > MAX_TAR_LIST:
-            raise ValueError(f"TAR archive is {local.stat().st_size / 1024 ** 3:.1f} GB; a TAR has no index, "
+        length = local.stat().st_size if isinstance(local, Path) else size
+        if length is None or length > MAX_TAR_LIST:
+            raise ValueError("TAR archive exceeds the supported inspection size"
+                             if length is None else
+                             f"TAR archive is {length / 1024 ** 3:.1f} GB; a TAR has no index, "
                              f"so it is listed only up to {MAX_TAR_LIST // 1024 ** 3} GB")
         out = []
-        with tarfile.open(local, mode="r|*") as archive:
+        with _open_tar(local) as archive:
             for info in archive:
                 if len(out) >= limit:
                     return out, True
@@ -86,7 +90,13 @@ def list_archive(local: Path, name: str, *, limit: int, offset: int = 0) -> tupl
     raise ValueError("Not an archive: " + name)
 
 
-def open_entry(local: Path, name: str, entry: str) -> IO[bytes]:
+def _open_tar(source: Path | IO[bytes]):
+    if isinstance(source, Path):
+        return tarfile.open(source, mode="r|*")
+    return tarfile.open(fileobj=source, mode="r|*", bufsize=1024 * 1024)
+
+
+def open_entry(local: Path | IO[bytes], name: str, entry: str, *, size: int | None = None) -> IO[bytes]:
     """Open one archive entry as a forward-only byte stream (the archive is never extracted)."""
     if ".." in entry.split("/") or entry.startswith("/") or "\\" in entry:
         raise PermissionError("Unsafe archive entry name")
@@ -99,9 +109,10 @@ def open_entry(local: Path, name: str, entry: str) -> IO[bytes]:
             archive.close()
             raise
     if kind == "tar":
-        if local.stat().st_size > MAX_TAR_LIST:
+        length = local.stat().st_size if isinstance(local, Path) else size
+        if length is None or length > MAX_TAR_LIST:
             raise ValueError("TAR archive too large to open an entry from")
-        archive = tarfile.open(local, mode="r|*")
+        archive = _open_tar(local)
         for info in archive:
             if info.name == entry and info.isfile():
                 handle = archive.extractfile(info)
@@ -116,15 +127,19 @@ def open_entry(local: Path, name: str, entry: str) -> IO[bytes]:
     raise PermissionError("Entries can only be read from an archive member")
 
 
-def entry_size(local: Path, name: str, entry: str) -> int | None:
+def entry_size(local: Path | IO[bytes], name: str, entry: str, *, size: int | None = None) -> int | None:
     """The uncompressed size of an entry when the archive records it."""
     if archive_type(name) == "zip":
         with zipfile.ZipFile(local) as archive:
             return archive.getinfo(entry).file_size
     if archive_type(name) == "tar":
-        for listed, size in list_archive(local, name, limit=1_000_000)[0]:
-            if listed == entry:
-                return size
+        try:
+            for listed, length in list_archive(local, name, limit=1_000_000, size=size)[0]:
+                if listed == entry:
+                    return length
+        finally:
+            if not isinstance(local, Path):
+                local.seek(0)
     return None
 
 

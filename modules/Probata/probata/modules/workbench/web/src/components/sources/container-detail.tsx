@@ -207,7 +207,7 @@ export function ContainerDetail({
               <tr>
                 <th scope="col">Package</th>
                 <th scope="col">Files</th>
-                <th scope="col">Where it stands</th>
+                <th scope="col">Status</th>
                 <th scope="col">Queue</th>
                 {others.length > 0 && <th scope="col">Move to another cell</th>}
                 <th scope="col">

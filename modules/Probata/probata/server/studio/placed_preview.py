@@ -1,4 +1,4 @@
-"""Open a whole Package file at its exact B2 placement version for Studio preview."""
+"""Open a whole Package file at its verified active storage revision."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from casebible_index.archive_members import RangedObjectFile
 from casebible_index.object_store import ObjectStore, ObjectStoreError, canonical_query, configured_credentials
 from propria_containerkit.locations import accepted_storage_schemes
 from propria_containerkit.membership import MembershipError
+from propria_containerkit.pins import primary_uri
 from propria_containerkit.placement import PlacementStore
 from propria_containerkit.preview import PinnedPreviewUnavailable
 
@@ -73,7 +74,7 @@ def placed_preview_reader(workspace, bucket_name: str):
                     except ValueError as exc:
                         raise PinnedPreviewUnavailable("Drive returned a different file version or size", 409) from exc
                     with stream:
-                        yield size, stream
+                        yield size, stream, version, primary_uri(expected_bucket, key, scheme=provider)
                     return
 
                 # The ranged reader uses ObjectStore's signer with this same synchronous client.
@@ -107,7 +108,7 @@ def placed_preview_reader(workspace, bucket_name: str):
                     raise PinnedPreviewUnavailable("Object store returned a different file version or size", 409)
 
                 with RangedObjectFile(signer, key, size, client, version_id=version) as stream:
-                    yield size, stream
+                    yield size, stream, version, primary_uri(expected_bucket, key, scheme=provider)
         except (httpx.HTTPError, ObjectStoreError) as exc:
             raise PinnedPreviewUnavailable("Could not read the placed file version", 502) from exc
 
