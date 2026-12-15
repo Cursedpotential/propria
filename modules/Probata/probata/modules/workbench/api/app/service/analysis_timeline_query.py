@@ -218,6 +218,7 @@ def claims_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     fields = ", ".join(n.CLAIM_COLUMNS)
     order = f"{time_field}, id" if dated else "id"
     sql = (f"SELECT {fields}, "
+           "(SELECT VALUE payload.citation FROM analysis_candidate WHERE published_target = $parent.id LIMIT 1)[0] AS chat_citation, "
            f"->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, name: out.{n.PERSON_NAME}, {n.SPEAKER_ROLE}, {n.EDGE_STATUS} }} AS speakers, "
            f"->({n.DESCRIBES} WHERE {n.EDGE_STATUS} != 'rejected')->{n.EVENT} AS describes_events, "
            f"{_mention_projection()} AS mentions, "

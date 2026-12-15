@@ -255,6 +255,7 @@ func RegisterAll(registrar interface {
 	registrar = operatingRegistrar{registrar}
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
 	if registrations.PreviewAdmissionRepair != nil {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})

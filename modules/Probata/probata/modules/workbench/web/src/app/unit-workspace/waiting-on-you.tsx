@@ -18,6 +18,7 @@ import {
   type ReviewPause,
 } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
+import { chatClaimApi, chatClaimQueueKey, chatClaimReviewHref } from "@/lib/chat-claim-review";
 import { studioApi, studioKeys, type StudioContainerView } from "@/lib/studio-client";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import { KIND_LABELS, PROPOSALS_KEY, proposalHref, proposalSummary } from "@/lib/studio-proposals";
@@ -142,6 +143,12 @@ type Row = { key: string; since: string } & (
 export function WaitingOnYou() {
   const { pending, resolving, items, failedRuns, cellNames } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
+  const claims = useQuery({
+    queryKey: chatClaimQueueKey,
+    queryFn: ({ signal }) => chatClaimApi.queue(signal),
+    retry: false,
+    refetchInterval: 15_000,
+  });
   const pathOf = useContainerPaths(items.map((item) => item.containerId ?? ""));
   const rows: Row[] = [
     ...items.map((item) => ({ key: item.key, since: item.since, kind: "review" as const, item })),
@@ -152,14 +159,30 @@ export function WaitingOnYou() {
       proposal,
     })),
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-  const incomplete = !!(pending.data?.truncated || failedRuns || pending.isError || proposals.isError);
+  const claimRows = claims.data?.items ?? [];
+  const total = rows.length + claimRows.length;
+  const incomplete = !!(pending.data?.truncated || failedRuns || pending.isError || proposals.isError || claims.isError);
   const details = (
     <>
-      {!rows.length && !incomplete && (
+      {!total && !incomplete && (
         <p className="pw-waiting-note">
-          {pending.isPending || proposals.isPending ? "Checking for decisions…" : "Nothing needs your review."}
+          {pending.isPending || proposals.isPending || claims.isPending ? "Checking for decisions…" : "Nothing needs your review."}
         </p>
       )}
+      {claimRows.length > 0 && (
+        <ul className="pw-waiting-list">
+          {claimRows.map((claim) => (
+            <li key={claim.id}>
+              <span className="pw-waiting-what">
+                <strong>Chat claim</strong>
+                <span className="line-clamp-2 break-words">{claim.exact_text}</span>
+              </span>
+              <AppLink className="pw-button" href={chatClaimReviewHref(claim.id)}>Review claim</AppLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      {claims.isError && <p className="pw-waiting-note" role="alert">Chat claims unavailable: {claims.error.message}</p>}
       {rows.length > 0 && (
         <ul className="pw-waiting-list">
           {rows.map((row) => {
@@ -258,11 +281,11 @@ export function WaitingOnYou() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Waiting on you${rows.length ? `, ${rows.length} decisions` : ""}${incomplete ? ", list incomplete" : ""}`}>
+        <button type="button" aria-label={`Waiting on you${total ? `, ${total} decisions` : ""}${incomplete ? ", list incomplete" : ""}`}>
           <Hourglass size={16} aria-hidden="true" />
           <span>Waiting on you</span>
-          {(rows.length > 0 || incomplete) && (
-            <span className="pw-waiting-count">{rows.length}{incomplete ? "+" : ""}</span>
+          {(total > 0 || incomplete) && (
+            <span className="pw-waiting-count">{total}{incomplete ? "+" : ""}</span>
           )}
         </button>
       </PopoverTrigger>

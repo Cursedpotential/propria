@@ -8,6 +8,7 @@ import {
   type KnowledgeScope,
 } from "@/lib/ai-chat-passages";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
+import { ExtractChatClaims } from "./chat-claim-review";
 import { AppLink, useAppNavigate } from "@/lib/router-compat";
 import { ChunkResults } from "@/platform-ui/donors/ragflow/chunk-results";
 
@@ -532,6 +533,9 @@ function PackagePassages({ packageId, params }: { packageId: string; params: URL
           {opened.error && <p role="alert">{opened.error.message}</p>}
           {opened.data && (
             <>
+              {citation && !scope && opened.data.pieces.some((piece) => ["human", "user"].includes(piece.role)) && (
+                <ExtractChatClaims key={encoded} citation={citation} />
+              )}
               <NeighborTurns items={opened.data.neighbors.filter((turn) => turn.side === "before")} />
               {opened.data.pieces.map((piece, index) => (
                 <article key={`${piece.turn_id}:${piece.start}:${index}`} className="space-y-1">

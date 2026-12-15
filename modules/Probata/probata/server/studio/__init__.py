@@ -45,6 +45,12 @@ def register_studio(app: FastAPI) -> None:
     from server.studio.chat_passage_routes import passage_router
 
     app.include_router(passage_router(studio))
+    from server.api.chat_claim_review import chat_claim_router
+
+    app.include_router(chat_claim_router(studio))
+    from app.runtime.analysis_timeline import read_timeline
+
+    app.add_api_route("/v1/analysis/timeline", read_timeline, methods=["GET"], operation_id="readAnalysisTimeline")
     # Worker callbacks use the established private /v1 surface, not the
     # browser-authenticated mount. Only an already reserved plan can execute.
     from server.studio.placement import register_internal_placement

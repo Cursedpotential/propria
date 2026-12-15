@@ -24,7 +24,7 @@ async function readTimeline(path: string, query: URLSearchParams, signal?: Abort
 }
 
 export async function readTimelinePage(query: URLSearchParams, signal?: AbortSignal): Promise<TimelinePage> {
-  const data = await readTimeline("/api/timeline", query, signal);
+  const data = await readTimeline("/v1/analysis/timeline", query, signal);
   if (data?.contract !== "workbench-analysis-timeline/v1" || !Array.isArray(data.items))
     throw new TimelineReadError("Timeline response does not match workbench-analysis-timeline/v1", 502);
   return data as TimelinePage;

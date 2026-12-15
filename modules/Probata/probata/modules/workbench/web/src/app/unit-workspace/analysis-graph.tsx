@@ -15,7 +15,6 @@ import {
   type LinkedRef,
   type TimelineClaim,
   type TimelineEvent,
-  type TimelineItem,
 } from "@/lib/analysis-timeline";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { GraphModule } from "./graph-module";
@@ -26,34 +25,21 @@ import type { GraphLink, GraphNode } from "./relationship-graph";
 
 type View = "people" | "events" | "event";
 
-function readAll(
+function readGraphPage(
   view: "events" | "claims",
   containerId: string,
   packageId: string,
-  window?: { from: string; to: string; axis: "said" | "occurred" }
+  window: { from: string; to: string; axis: "said" | "occurred" }
 ) {
   return async ({ signal }: { signal: AbortSignal }) => {
-    const items: TimelineItem[] = [];
-    let cursor: string | null = null;
-    let cut = false;
-    /* Page to the end; past 100 pages (20,000 rows) the view says plainly that it is cut off (review 2026-11-24). */
-    for (let page = 0; page < (window ? 1 : 100); page++) {
-      const query = new URLSearchParams({ view, limit: "200" });
-      if (window) {
-        query.set("from", window.from);
-        query.set("to", window.to);
-        if (view === "claims") query.set("axis", window.axis);
-      }
-      if (containerId) query.set("container", containerId);
-      if (packageId) query.set("package", packageId);
-      if (cursor) query.set("cursor", cursor);
-      const result = await readTimelinePage(query, signal);
-      items.push(...result.items);
-      cursor = result.next_cursor;
-      if (!cursor) break;
-    }
-    if (cursor) cut = true;
-    return { items, cut };
+    const query = new URLSearchParams({ view, limit: "200" });
+    if (window.from) query.set("from", window.from);
+    if (window.to) query.set("to", window.to);
+    if (view === "claims") query.set("axis", window.axis);
+    if (containerId) query.set("container", containerId);
+    if (packageId) query.set("package", packageId);
+    const result = await readTimelinePage(query, signal);
+    return { items: result.items, cut: !!result.next_cursor };
   };
 }
 
@@ -96,17 +82,17 @@ function AnalysisGraphBody({
   to: string;
 }) {
   const params = useBrowserSearchParams();
-  const axis = readTimelineState(params).axis;
-  const window = from && to ? { from, to, axis } : undefined;
+  const axis = params.has("tl_axis") || track ? readTimelineState(params).axis : "said";
+  const window = { from, to, axis } as const;
   const events = useQuery({
     queryKey: ["analysis-graph", "events", containerId, packageId, from, to],
-    queryFn: readAll("events", containerId, packageId, window),
+    queryFn: readGraphPage("events", containerId, packageId, window),
     retry: false,
     staleTime: 60_000,
   });
   const claims = useQuery({
     queryKey: ["analysis-graph", "claims", containerId, packageId, from, to, axis],
-    queryFn: readAll("claims", containerId, packageId, window),
+    queryFn: readGraphPage("claims", containerId, packageId, window),
     retry: false,
     staleTime: 60_000,
   });
@@ -283,12 +269,22 @@ function AnalysisGraphBody({
             onSelect={open}
           />
           <aside className="ag-side" aria-label="Selected">
+            {claimList.length > 0 && (
+              <label>
+                Claim{" "}
+                <select aria-label="Claim in graph" value={selectedClaim ? selected : ""}
+                  onChange={(event) => open(event.target.value)}>
+                  <option value="">Choose a claim</option>
+                  {claimList.map((claim) => <option key={claim.id} value={`claim:${claim.id}`}>{claimLabel(claim)}</option>)}
+                </select>
+              </label>
+            )}
             {selectedClaim && (
               <>
                 <p className="ag-type">{selectedClaim.kind_label || selectedClaim.statement_kind || "Statement"}</p>
                 <p>{selectedClaim.quote || selectedClaim.proposition}</p>
                 <p className="pw-summary-description">
-                  Said by {selectedClaim.speakers.map((s) => name(s.who)).join(", ") || "unknown"} ·{" "}
+                  {selectedClaim.speakers.map((s) => name(s.who)).join(", ") || selectedClaim.attribution_note || "Unknown speaker"} ·{" "}
                   {day(when(selectedClaim))}
                 </p>
                 <AnchorLinks anchors={selectedClaim.anchors} params={params} />

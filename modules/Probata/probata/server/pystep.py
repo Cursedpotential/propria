@@ -126,6 +126,10 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.entity_event_activities",
         "extract_retained_semantica_activity",
     ),
+    "extract_approved_chat_claims": (
+        "server.analysis.chat_claim_runs",
+        "extract_approved_chat_claims",
+    ),
     "build_timeline_generation_activity": (
         "server.temporal.timeline_activities",
         "build_timeline_generation_activity",

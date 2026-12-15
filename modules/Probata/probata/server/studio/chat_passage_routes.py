@@ -173,6 +173,9 @@ class OpenedChatPassage(BaseModel):
     source: ChatPlanPin
     pieces: list[OpenedPiece]
     neighbors: list[OpenedTurn]
+    export_sha256: str
+    matter_id: str
+    container_id: str
 
 
 _read_slots = asyncio.Semaphore(4)
@@ -296,8 +299,14 @@ def passage_router(studio) -> APIRouter:
         approved, selectors = await checked(package_id, body)
         scope = _scope(body.scope)
         pieces = await _go("resolve", approved.pin, chunk_id=body.citation.chunk_id, selectors=selectors, scope=scope)
-        original = await sources.reopen(approved, body.citation.chunk_id, exact_pieces=pieces, include_neighbors=not scope)
-        return OpenedChatPassage(source=approved.pin, pieces=original["pieces"], neighbors=original["neighbors"])
+        export_hash = hashlib.sha256()
+        original = await sources.reopen(approved, body.citation.chunk_id, exact_pieces=pieces,
+                                        include_neighbors=not scope, export_hash=export_hash)
+        return OpenedChatPassage(
+            source=approved.pin, pieces=original["pieces"], neighbors=original["neighbors"],
+            export_sha256=export_hash.hexdigest(), matter_id=approved.registered.matter_id,
+            container_id=approved.registered.metadata["container_id"],
+        )
 
     @router.post("/{package_id}/passages/conversation", operation_id="openAiChatPassageConversation",
                  summary="Read the full pinned original outside the historical evidence view",

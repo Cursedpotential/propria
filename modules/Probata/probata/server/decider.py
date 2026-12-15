@@ -27,6 +27,7 @@ from fastapi import HTTPException, Request
 IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/me$",
     r"^/v1/review/",
+    r"^/v1/extraction/runs(?:/[^/]+)?$",
     r"^/v1/runs/[^/]+/(continue|abort|review-actions)$",
     r"^/v1/knowledge-reconcile/reviews/[^/]+/decision$",
     r"^/v1/matters/[^/]+/evidence-items/[^/]+/reviews$",

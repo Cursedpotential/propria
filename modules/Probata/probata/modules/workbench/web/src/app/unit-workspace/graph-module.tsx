@@ -144,7 +144,14 @@ export function GraphModule({
                 const item = items[0];
                 if (!item) return "";
                 const d = item.data ?? {};
-                return `<div class="pw-g6-tip"><strong>${String(d.label ?? item.id)}</strong><span>${String(d.kind ?? d.label ?? "relationship")}</span></div>`;
+                const tooltip = document.createElement("div");
+                tooltip.className = "pw-g6-tip";
+                const label = document.createElement("strong");
+                label.textContent = String(d.label ?? item.id);
+                const kind = document.createElement("span");
+                kind.textContent = String(d.kind ?? d.label ?? "relationship");
+                tooltip.append(label, kind);
+                return tooltip;
               },
             },
           ],

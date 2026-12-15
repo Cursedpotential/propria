@@ -94,7 +94,8 @@ def anchor(raw: Mapping[str, Any], origin: str) -> dict[str, Any]:
 
 def anchors_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [anchor(a, "anchors") for a in row.get(n.ANCHORS) or [] if isinstance(a, Mapping)] + \
-           [anchor(a, "context_anchors") for a in row.get(n.CONTEXT_ANCHORS) or [] if isinstance(a, Mapping)]
+           [{**anchor(a, "context_anchors"), **({"citation": row["chat_citation"]} if row.get("chat_citation") else {})}
+            for a in row.get(n.CONTEXT_ANCHORS) or [] if isinstance(a, Mapping)]
 
 
 def window_match(start: str | None, end: str | None, request: TimelineRequest) -> str | None:

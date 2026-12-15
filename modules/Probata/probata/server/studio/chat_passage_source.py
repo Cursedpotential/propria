@@ -352,7 +352,7 @@ class ChatPassageSource:
                 return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
         raise ApprovedPlanPending()
 
-    async def _original(self, a: ApprovedChatSource, wanted: set[str]) -> dict:
+    async def _original(self, a: ApprovedChatSource, wanted: set[str], *, export_hash=None) -> dict:
         """Read the exact B2 object or member. No source bytes are written to disk."""
         if not wanted:
             return {}
@@ -366,6 +366,8 @@ class ChatPassageSource:
                     raise HTTPException(409, "The source bucket differs from its placement")
                 async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.member["b2_version"]):
                     memory.write(part)
+                    if export_hash is not None:
+                        export_hash.update(part)
             if memory.tell() != _pinned_length(a.registered, a.member):
                 raise HTTPException(409, "The pinned export byte count differs from its recorded source version")
             memory.seek(0)
@@ -381,7 +383,7 @@ class ChatPassageSource:
                 return _source_conversations(memory, wanted)
             return await asyncio.to_thread(load)
 
-    async def _materialize(self, a: ApprovedChatSource, chunks: list[dict]) -> tuple[list[dict], dict]:
+    async def _materialize(self, a: ApprovedChatSource, chunks: list[dict], *, export_hash=None) -> tuple[list[dict], dict]:
         from casebible_index.context.runtime import connect_context_store
 
         ordinals = {n for c in chunks for n in c["turn_ordinals"]}
@@ -390,7 +392,7 @@ class ChatPassageSource:
         turns = {t["ordinal"]: t for t in a.plan["turns"] if t["ordinal"] in ordinals}
         async with connect_context_store() as store:
             texts = await read_turn_texts(store, a.plan, turns)
-        docs = await self._original(a, {c["conversation_id"] for c in chunks})
+        docs = await self._original(a, {c["conversation_id"] for c in chunks}, export_hash=export_hash)
         native = {cid: _turns(doc, base) for cid, (doc, base) in docs.items()}
         aliases = {}
         for cid, by_key in native.items():
@@ -423,11 +425,11 @@ class ChatPassageSource:
         return rows, approved.exclusions
 
     async def reopen(self, approved: ApprovedChatSource, chunk_id: str, *, exact_pieces: list[dict] | None = None,
-                     include_neighbors: bool = False) -> dict:
+                     include_neighbors: bool = False, export_hash=None) -> dict:
         chunk = approved.chunks.get(chunk_id)
         if chunk is None or chunk_id in approved.exclusions:
             raise HTTPException(404, "The selected chunk is outside the approved passage set")
-        rows, native = await self._materialize(approved, [chunk])
+        rows, native = await self._materialize(approved, [chunk], export_hash=export_hash)
         original = rows[0]
         selected = original["pieces"] if exact_pieces is None else exact_pieces
         if not selected:

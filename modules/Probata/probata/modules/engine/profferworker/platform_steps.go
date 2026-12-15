@@ -117,6 +117,11 @@ func platformSteps() []steprunner.Step {
 		{Name: "extract_entities_events_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv)},
 		{Name: "extract_entities_events_langextract_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv)},
 		{Name: "extract_retained_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, retainedEnv)},
+		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: []steprunner.EnvBinding{
+			{Child: "PLATFORM_API_URL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_URL"},
+			{Child: "PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_USER_FILE"},
+			{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
+		}},
 		{Name: "build_timeline_generation_activity", MemoryMB: 512, MaxParallel: 1, Env: joinEnv(platformDatabaseEnv)},
 		// Optional adaptive discovery scoring (its Go workflow registers only with ADAPTIVE_DISCOVERY_ENABLED); one
 		// local CPU model per call, as the old worker's single CPU slot.

@@ -13,6 +13,8 @@ import type { ReactNode } from "react";
 import { Clock3, Lightbulb, MapPin } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { retainedReaderHref } from "@/lib/intermediate-client";
+import { chatReaderHref } from "@/lib/ai-chat-reader";
+import { ChatClaimReview } from "@/components/chats/chat-claim-review";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
 import { useGeoTrackAnalysis } from "./geo/geo-track-analysis";
 import { TimesketchExplore } from "./geo/timesketch-explore";
@@ -190,7 +192,13 @@ export function AnchorLinks({ anchors, params }: { anchors: TimelineAnchor[]; pa
                 {quote}
               </blockquote>
             )}
-            {anchor.open ? (
+            {anchor.citation ? (
+              <AppLink href={chatReaderHref(anchor.citation.package_id, new URLSearchParams({
+                citation: JSON.stringify(anchor.citation),
+              }))}>
+                Open exact chat passage
+              </AppLink>
+            ) : anchor.open ? (
               <AppLink
                 href={retainedReaderHref(
                   params,
@@ -434,13 +442,19 @@ function Filters({
       <button type="button" aria-pressed={state.undated} onClick={() => onChange({ undated: !state.undated })}>
         Undated only
       </button>
-      {section === "claims" && (
+      {(section === "claims" || state.kind === "claim") && (
         <button
           type="button"
           aria-pressed={state.axis === "said"}
           onClick={() => onChange({ axis: state.axis === "said" ? "occurred" : "said" })}
         >
           {state.axis === "said" ? "Statement time" : "Event time"}
+        </button>
+      )}
+      {section === "timeline" && (
+        <button type="button" aria-pressed={state.kind === "claim"}
+          onClick={() => onChange(state.kind === "claim" ? { kind: "event" } : { kind: "claim", axis: "said" })}>
+          Claims
         </button>
       )}
       {section === "timeline" && (
@@ -514,7 +528,8 @@ export function AnalysisTimelineModule({
   const geoTrack = useGeoTrackAnalysis();
   const navigate = useAppNavigate();
   const state = readTimelineState(params);
-  const view = section === "claims" ? "claims" : state.kind === "place" ? "places" : "events";
+  const view = section === "claims" || state.kind === "claim" ? "claims" : state.kind === "place" ? "places" : "events";
+  const reviewId = params.get("chat_review");
   const needsSubject = view === "places" && !state.subject;
   const pages = useInfiniteQuery({
     queryKey: ["analysis-timeline-module", view, timelineQuery(view, state).toString()],
@@ -535,6 +550,7 @@ export function AnalysisTimelineModule({
     );
   return (
     <div className="pw-module-content">
+      {reviewId && section === "claims" && <ChatClaimReview key={reviewId} id={reviewId} />}
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
       <p className="pw-summary-description px-5 pt-3">
         <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · Dates without a time start at midnight ET

@@ -6,6 +6,8 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-22 (MVP Phase 6, timeline-20261122).
  */
 
+import type { ClaimCitation } from "./chat-claim-review";
+
 export type TimelineView = "events" | "claims" | "undated" | "places";
 export type ReviewState = "candidate" | "source_checked" | "reviewed" | "rejected";
 export const REVIEW_STATES: ReviewState[] = ["candidate", "source_checked", "reviewed", "rejected"];
@@ -54,6 +56,7 @@ export interface TimelineAnchor {
   stored: Record<string, unknown>;
   open: ReaderPin | null;
   missing_pins: string[];
+  citation?: ClaimCitation;
 }
 export interface ItemTime {
   occurred?: TimeBound | null;
