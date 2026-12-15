@@ -45,8 +45,14 @@ def test_manual_assignment_can_stand_alone():
 
 def test_manual_annotation_accepts_mixed_group_and_evidence_review():
     client, writes = fake_api()
-    data = {"entry": str(uuid4()), "category": "Anomaly", "ids": [PATH, POINT], "person": "Case A",
-            "evidence": True, "note": "  Follow up  "}
+    data = {
+        "entry": str(uuid4()),
+        "category": "Anomaly",
+        "ids": [PATH, POINT],
+        "person": "Case A",
+        "evidence": True,
+        "note": "  Follow up  ",
+    }
     assert client.post(URL, json=data).status_code == 200
     assert writes[0]["note"] == "Follow up" and writes[0]["evidence"]
     assert [t["kind"] for t in writes[0]["targets"]] == ["path", "point"]
@@ -79,6 +85,20 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
 
             monkeypatch.setattr("server.geo.geo_client", connection)
             await db.query("DEFINE FUNCTION fn::geo_et($at: datetime) { RETURN <string>$at; };")
+            # Match the relevant constraints in Vestigia's 001_types_and_nodes.surql.
+            await db.query("""
+                DEFINE TABLE OVERWRITE rule SCHEMAFULL;
+                DEFINE FIELD OVERWRITE value           ON rule TYPE any;
+                DEFINE FIELD OVERWRITE description     ON rule TYPE string;
+                DEFINE FIELD OVERWRITE plausible_range ON rule TYPE option<string>;
+                DEFINE TABLE OVERWRITE review_flag SCHEMAFULL;
+                DEFINE FIELD OVERWRITE rule      ON review_flag TYPE record<rule> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+                DEFINE FIELD OVERWRITE about     ON review_flag TYPE record;
+                DEFINE FIELD OVERWRITE detail    ON review_flag TYPE object FLEXIBLE;
+                DEFINE FIELD OVERWRITE raised_at ON review_flag TYPE datetime DEFAULT time::now();
+                DEFINE FIELD OVERWRITE reviewed  ON review_flag TYPE bool DEFAULT false;
+                DEFINE FIELD OVERWRITE note      ON review_flag TYPE option<string>;
+            """)
             await db.query("CREATE type::record('export', $sha);", {"sha": SHA})
             await db.query(
                 "CREATE type::record('geo_point', [$sha,21,0]) SET source = type::record('geo_source',$sha),"
@@ -87,23 +107,48 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
             )
             await db.query("CREATE geo_visit:demo SET raw = {startTime: '2031-01-01T12:01:45.788-05:00'};")
             await db.query("CREATE geo_event:demo SET ref = geo_visit:demo;")
-            points = await _geo_raw_call(source_clock_sql(
-                "RETURN fn::geo_window_points(", "RETURN {rows:(SELECT id FROM geo_point)};"
-            ), {})
+            points = await _geo_raw_call(
+                source_clock_sql("RETURN fn::geo_window_points(", "RETURN {rows:(SELECT id FROM geo_point)};"), {}
+            )
             assert "123" in str(points["rows"][0]["time_utc"])
             assert points["rows"][0]["recorded_xy"] == [6.2, 4.1]
-            events = await _geo_raw_call(source_clock_sql(
-                "RETURN fn::geo_events(", "RETURN (SELECT ref FROM geo_event);"
-            ), {})
+            events = await _geo_raw_call(
+                source_clock_sql("RETURN fn::geo_events(", "RETURN (SELECT ref FROM geo_event);"), {}
+            )
             assert events[0]["start_recorded"].endswith(".788-05:00")
-            result = await _geo_raw_call(CHECK, {"sha": SHA, "targets": [{"kind":"point", "segment":21, "seq":0, "id":POINT}]})
+            scoped = await _geo_raw_call(
+                source_clock_sql("RETURN fn::geo_scoped_events(", "RETURN {rows:(SELECT ref FROM geo_event),total:1};"),
+                {},
+            )
+            assert scoped["total"] == 1 and scoped["rows"] == events
+            result = await _geo_raw_call(
+                CHECK, {"sha": SHA, "targets": [{"kind": "point", "segment": 21, "seq": 0, "id": POINT}]}
+            )
             assert result["rows"][0]["valid"]
-            args = {"sha":SHA, "entry":str(uuid4()), "label":"sample", "device":"Device 2", "category":"Note",
-                    "person":"", "note":"fixture", "evidence":False, "targets":[{"id":POINT,"kind":"point","at":"sample"}]}
+            args = {
+                "sha": SHA,
+                "entry": str(uuid4()),
+                "label": "sample",
+                "device": "Device 2",
+                "category": "Note",
+                "person": "",
+                "note": "fixture",
+                "evidence": False,
+                "targets": [{"id": POINT, "kind": "point", "at": "sample"}],
+            }
             for _ in range(2):
-                assert (await _geo_raw_call(SAVE,args))["saved"]
+                assert (await _geo_raw_call(SAVE, args))["saved"]
             saved = await _geo_raw_call(LIST, {"sha": SHA})
             assert len(saved["rows"]) == 1 and saved["rows"][0]["targets"][0]["id"] == POINT
+            assert saved["rows"][0]["raised_at"]
+            changed = {**args,"entry":str(uuid4()),"device":"Device 1"}
+            assert (await _geo_raw_call(SAVE, changed))["saved"]
+            history = (await _geo_raw_call(LIST, {"sha": SHA}))["rows"]
+            assert [entry["device"] for entry in history] == ["Device 1", "Device 2"]
+            assert (await _geo_raw_call(LIST, {"sha":"b"*64}))["rows"] == []
+            assert (await _geo_raw_call("RETURN {rows:(SELECT id FROM geo_point)};", {})) == {
+                "rows":[{"id":points["rows"][0]["id"]}]
+            }
 
     try:
         asyncio.run(exercise())

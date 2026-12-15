@@ -63,9 +63,7 @@ class Annotation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     entry: UUID
     ids: list[str] = Field(min_length=1, max_length=1000)
-    category: Literal[
-        "Note", "Review", "Needs correction", "POI", "Anomaly", "Concerning place", "Concerning person"
-    ]
+    category: Literal["Note", "Review", "Needs correction", "POI", "Anomaly", "Concerning place", "Concerning person"]
     person: str = Field(default="", max_length=160)
     device: Literal["", "Device 1", "Device 2"] = ""
     evidence: bool = False
@@ -96,17 +94,26 @@ def register_annotation_routes(
                 raise HTTPException(400, "Select points, paths, visits or activities from this export.")
             if body.device and match[1] != "point":
                 raise HTTPException(400, "Select only individual GPS points for a device assignment.")
-            targets.append({
-                "id": record, "kind": match[1], "segment": int(match[3]),
-                "seq": int(match[4]) if match[4] is not None else None,
-            })
+            targets.append(
+                {
+                    "id": record,
+                    "kind": match[1],
+                    "segment": int(match[3]),
+                    "seq": int(match[4]) if match[4] is not None else None,
+                }
+            )
         rows = (await read(CHECK, {"sha": sha, "targets": targets}))["rows"]
         if len(rows) != len(targets) or not all(row.get("valid") and row.get("at") for row in rows):
             raise HTTPException(409, "One or more selected records are unavailable. Nothing was saved.")
         item = {
-            "entry": str(body.entry), "targets": [{k: r[k] for k in ("id", "kind", "at")} for r in rows],
-            "category": body.category, "label": body.label, "note": body.note,
-            "person": body.person, "device": body.device, "evidence": body.evidence,
+            "entry": str(body.entry),
+            "targets": [{k: r[k] for k in ("id", "kind", "at")} for r in rows],
+            "category": body.category,
+            "label": body.label,
+            "note": body.note,
+            "person": body.person,
+            "device": body.device,
+            "evidence": body.evidence,
         }
         result = await read(SAVE, {"sha": sha, **item}, database=database)
         if not result.get("saved"):

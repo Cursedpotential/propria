@@ -57,7 +57,15 @@ import { TrackTimeline } from "./geo-track-timeline";
 import { GeoMark } from "./geo-mark";
 import { SavedNotes, type NoteTools } from "./geo-annotation-editor";
 import { mapAssets } from "./geo-map-assets";
-import { chronology, clipMonth, sourceDay, deviceParts, reviewBounds, inWindow, type ReviewBounds } from "./geo-chronology.mjs";
+import {
+  chronology,
+  clipMonth,
+  sourceDay,
+  deviceParts,
+  reviewBounds,
+  inWindow,
+  type ReviewBounds,
+} from "./geo-chronology.mjs";
 import { defaults, deviceReview, type DeviceEpisode } from "./geo-device-review.mjs";
 import { DeviceReview } from "./geo-device-review-bar";
 import { GeoRecords, type GeoListRow } from "./geo-records";
@@ -125,11 +133,18 @@ function useNotes(sha: string, enabled: boolean, view: GeoView, set: Set): NoteT
   }, [notes.list.data]);
   const jump = (target: GeoAnnotation["targets"][number]) => {
     const day = target.at.slice(0, 10);
-    set({
-      tab: "map", scope: defaultScope(day, day), monthFocus: undefined, detailDay: null, follow: null,
-      selection: { kind: target.kind, id: target.id },
-      layers: { ...view.layers, visits: true, points: true, paths: true, activities: true },
-    }, { push: true });
+    set(
+      {
+        tab: "map",
+        scope: defaultScope(day, day),
+        monthFocus: undefined,
+        detailDay: null,
+        follow: null,
+        selection: { kind: target.kind, id: target.id },
+        layers: { ...view.layers, visits: true, points: true, paths: true, activities: true },
+      },
+      { push: true }
+    );
   };
   return { ...notes, devices, jump };
 }
@@ -168,11 +183,16 @@ function MapView({
   );
   const reviewing = pane === "review";
   const [classify, setClassify] = useState(false);
-  const tools = useNotes(sha, DRAWN.some((k) => layers[k]), view, set);
+  const tools = useNotes(
+    sha,
+    DRAWN.some((k) => layers[k]),
+    view,
+    set
+  );
   const locations = useGeoLocationChoices(sha);
   const [rules, setRules] = useState(defaults);
-  const [stayRadius,setStayRadius]=useState(50);
-  const [stayMinutes,setStayMinutes]=useState(5);
+  const [stayRadius, setStayRadius] = useState(50);
+  const [stayMinutes, setStayMinutes] = useState(5);
   const [opened, setOpened] = useState<DeviceEpisode>();
   const drawn = DRAWN.some((k) => layers[k]) || reviewing;
   const [focus, setFocus] = useState<[number, number] | null>(null);
@@ -195,8 +215,9 @@ function MapView({
   const end = month?.end ?? scope.end;
   const hasMonth = !!month;
   const within = useCallback(
-    (at: string, until = at) => inWindow(bounds,at,until) && (!hasMonth || (at.slice(0, 10) <= end && (until || at).slice(0, 10) >= start)),
-    [start, end, hasMonth,bounds]
+    (at: string, until = at) =>
+      inWindow(bounds, at, until) && (!hasMonth || (at.slice(0, 10) <= end && (until || at).slice(0, 10) >= start)),
+    [start, end, hasMonth, bounds]
   );
   const review = useMemo(
     () =>
@@ -233,8 +254,10 @@ function MapView({
     () => (points.data?.rows ?? []).filter((p) => keepRow(p as unknown as Record<string, unknown>, p.time_et)),
     [points.data, keepRow]
   );
-  const parts=useMemo(()=>deviceParts(allPoints,tools.devices,{radius:stayRadius,dwell:stayMinutes,pause:rules.pause}),
-    [allPoints,tools.devices,stayRadius,stayMinutes,rules.pause]);
+  const parts = useMemo(
+    () => deviceParts(allPoints, tools.devices, { radius: stayRadius, dwell: stayMinutes, pause: rules.pause }),
+    [allPoints, tools.devices, stayRadius, stayMinutes, rules.pause]
+  );
   // The GPS record inspector must also resolve a signal outside the ordinary filters.
   const inspectPoints = useMemo(() => {
     if (!review || selection?.kind !== "point" || allPoints.some((p) => p.id === selection.id)) return allPoints;
@@ -264,7 +287,7 @@ function MapView({
                   point_record_ids: p.point_record_ids?.filter((_, i) => keep[i]),
                 };
           }),
-    [allPaths, hideNoise, isNoise, hasMonth, within,bounds]
+    [allPaths, hideNoise, isNoise, hasMonth, within, bounds]
   );
   const shownPoints = useMemo(
     () => (hideNoise ? allPoints.filter((p) => !isNoise(p.noise_m, p.noise)) : allPoints),
@@ -318,9 +341,10 @@ function MapView({
         layers.paths ? allPaths : [],
         start,
         end,
-        tools.devices,parts
-      ).filter(row=>inWindow(bounds,row.at)),
-    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end, tools.devices,bounds,parts]
+        tools.devices,
+        parts
+      ).filter((row) => inWindow(bounds, row.at)),
+    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end, tools.devices, bounds, parts]
   );
   const hidden = useMemo(
     () => new globalThis.Set(hideNoise ? allPoints.filter((p) => isNoise(p.noise_m, p.noise)).map((p) => p.id) : []),
@@ -540,34 +564,70 @@ function MapView({
               <input type="checkbox" checked={playback} disabled={!drawn} onChange={() => set({ play: !playback })} />
               Replay by day
             </label>
-            {parts.size>0 && <details className="pw-geo-legend-box">
-              <summary>Device visits</summary>
-              <label>Stay radius (m) <input type="number" min={1} max={500} value={stayRadius}
-                onChange={e=>setStayRadius(Math.max(1,Math.min(500,Number(e.target.value))))} /></label>
-              <label>Minimum minutes <input type="number" min={1} max={180} value={stayMinutes}
-                onChange={e=>setStayMinutes(Math.max(1,Math.min(180,Number(e.target.value))))} /></label>
-              <small>Based on recorded fixes. A pause over {rules.pause} min separates runs. Rings show inferred visits.</small>
-            </details>}
+            {parts.size > 0 && (
+              <details className="pw-geo-legend-box">
+                <summary>Device visits</summary>
+                <label>
+                  Stay radius (m){" "}
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={stayRadius}
+                    onChange={(e) => setStayRadius(Math.max(1, Math.min(500, Number(e.target.value))))}
+                  />
+                </label>
+                <label>
+                  Minimum minutes{" "}
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={stayMinutes}
+                    onChange={(e) => setStayMinutes(Math.max(1, Math.min(180, Number(e.target.value))))}
+                  />
+                </label>
+                <small>
+                  Based on recorded fixes. A pause over {rules.pause} min separates runs. Rings show inferred visits.
+                </small>
+              </details>
+            )}
             <details className="pw-geo-legend-box">
               <summary>Legend</summary>
               <dl className="gt-legend">
-                <dt><GeoMark kind="visit" /> Visit</dt><dd>Time at a place, with a start and end.</dd>
-                <dt><GeoMark kind="point" /> GPS point</dt><dd>One timestamped position. Orange for Device 1, pink for Device 2.</dd>
-                <dt><GeoMark kind="path" /> Path</dt><dd>Recorded points connected in order. P is the source segment number.</dd>
-                <dt><GeoMark kind="activity" /> Activity</dt><dd>Reported movement between two endpoints. The dashed line shows their connection.</dd>
-                <dt><GeoMark kind="gap" /> Event gap</dt><dd>Time between source events. Points can still occur here.</dd>
+                <dt>
+                  <GeoMark kind="visit" /> Visit
+                </dt>
+                <dd>Time at a place, with a start and end.</dd>
+                <dt>
+                  <GeoMark kind="point" /> GPS point
+                </dt>
+                <dd>One timestamped position. Orange for Device 1, pink for Device 2.</dd>
+                <dt>
+                  <GeoMark kind="path" /> Path
+                </dt>
+                <dd>Recorded points connected in order. P is the source segment number.</dd>
+                <dt>
+                  <GeoMark kind="activity" /> Activity
+                </dt>
+                <dd>Reported movement between two endpoints. The dashed line shows their connection.</dd>
+                <dt>
+                  <GeoMark kind="gap" /> Event gap
+                </dt>
+                <dd>Time between source events. Points can still occur here.</dd>
               </dl>
               <label className="pw-geo-check">
                 <input type="checkbox" checked={classify} onChange={(e) => setClassify(e.target.checked)} />
                 Color by place and path type
               </label>
               <ul className="pw-geo-legend">
-                {classify && Object.entries(TYPE_COLORS).map(([type, color]) => (
-                  <li key={type}>
-                    <i style={{ background: color }} />
-                    {type.replaceAll("_", " ").toLowerCase()}
-                  </li>
-                ))}
+                {classify &&
+                  Object.entries(TYPE_COLORS).map(([type, color]) => (
+                    <li key={type}>
+                      <i style={{ background: color }} />
+                      {type.replaceAll("_", " ").toLowerCase()}
+                    </li>
+                  ))}
                 <li>
                   <i className="pw-geo-line" style={{ background: ACTIVITY_COLOR }} />
                   activity (dashed, start to end)
@@ -584,12 +644,13 @@ function MapView({
                   <i style={{ background: DUAL_COLOR }} />
                   GPS pattern for review
                 </li>
-                {classify && Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
-                  <li key={kind}>
-                    <i className="pw-geo-line" style={{ background: color }} />
-                    path: {kind.replace("_", " ")}
-                  </li>
-                ))}
+                {classify &&
+                  Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
+                    <li key={kind}>
+                      <i className="pw-geo-line" style={{ background: color }} />
+                      path: {kind.replace("_", " ")}
+                    </li>
+                  ))}
               </ul>
             </details>
           </div>
@@ -745,16 +806,26 @@ function TableDay({
   view: GeoView;
   set: Set;
 }) {
-  const bounds=useMemo(()=>reviewBounds(day,cutoff),[day,cutoff]);
+  const bounds = useMemo(() => reviewBounds(day, cutoff), [day, cutoff]);
   // Load a lead-in day to include visits and paths already open at the boundary.
-  const dayScope = useMemo(() => defaultScope(addDays(day,-1), addDays(day,1)), [day]);
+  const dayScope = useMemo(() => defaultScope(addDays(day, -1), addDays(day, 1)), [day]);
   const query = useGeoQuery(sha, toApiScope(dayScope));
   const shown = useMemo(
     () => ({ ...view, layers: { ...view.layers, visits: true, activities: true, paths: true, points: true } }),
     [view]
   );
   const noExport = useCallback(() => undefined, []);
-  return <MapView sha={sha} bounds={bounds} scope={dayScope} a={query.data} view={shown} set={set} registerExport={noExport} />;
+  return (
+    <MapView
+      sha={sha}
+      bounds={bounds}
+      scope={dayScope}
+      a={query.data}
+      view={shown}
+      set={set}
+      registerExport={noExport}
+    />
+  );
 }
 
 export function GeoModule() {
@@ -863,7 +934,7 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const exportsRef = useRef<ExportItem[]>([]);
   const [exportLabels, setExportLabels] = useState<{ tab: string; labels: string[] }>({ tab: "", labels: [] });
   const openDay = view.detailDay;
-  const [cutoff,setCutoff]=useState(4);
+  const [cutoff, setCutoff] = useState(4);
   const [basisNotice, setBasisNotice] = useState("");
   const [selectedLocation, setSelectedLocation] = useState<Record<string, unknown> | null>(null);
   const locationSnapshotKey = `${sha}:${basis.location_basis}:${basis.verification_revision ?? "loading"}`;
@@ -1037,9 +1108,9 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const summaryTabs = tabsOf("summaries");
   /** Tables: a row click opens that row's day under the table with its record selected (the table stays where it is). */
   const openRow = (r: Record<string, unknown>) => {
-    const stamp=String(r.start_et ?? r.time_et ?? "");
-    const date=stamp.slice(0,10);
-    const day = date.length === 10 && Number(stamp.slice(11,13))<cutoff ? addDays(date,-1) : date;
+    const stamp = String(r.start_et ?? r.time_et ?? "");
+    const date = stamp.slice(0, 10);
+    const day = date.length === 10 && Number(stamp.slice(11, 13)) < cutoff ? addDays(date, -1) : date;
     if (day.length < 10) return;
     const kind = String(r.kind ?? (spec.table ? (GEO_TABLE_SPECS[spec.table] as TableSpec).select : "") ?? "");
     const selection =
@@ -1309,9 +1380,18 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
                 <div className="pw-geo-record-detail">
                   <div className="pw-geo-row pw-geo-toolbar">
                     <h3>{openDay} · ET</h3>
-                    <label className="gt-step">Day ends
-                      <select className="pw-geo-input" value={cutoff} onChange={e=>setCutoff(Number(e.target.value))}>
-                        {[0,2,4,6].map(hour=><option key={hour} value={hour}>{hour ? hour+" am next day" : "Midnight"}</option>)}
+                    <label className="gt-step">
+                      Day ends
+                      <select
+                        className="pw-geo-input"
+                        value={cutoff}
+                        onChange={(e) => setCutoff(Number(e.target.value))}
+                      >
+                        {[0, 2, 4, 6].map((hour) => (
+                          <option key={hour} value={hour}>
+                            {hour ? hour + " am next day" : "Midnight"}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     <span className="pw-geo-grow" />

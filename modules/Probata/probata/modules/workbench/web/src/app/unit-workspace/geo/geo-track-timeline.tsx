@@ -12,16 +12,28 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
   const [manual, setManual] = useState("");
   const time = row.at + " ET";
   const detail = [
-    time, row.label, row.device && "Device " + row.device, row.pathTag, row.item, row.address, row.coordinates,
-    row.context, row.seconds != null && "+" + row.seconds + "s",
+    time,
+    row.label,
+    row.device && "Device " + row.device,
+    row.pathTag,
+    row.item,
+    row.address,
+    row.coordinates,
+    row.context,
+    row.seconds != null && "+" + row.seconds + "s",
     row.meters != null && Math.round(row.meters) + " m",
-    row.source ? "Original " + row.source : row.utc && "UTC " + row.utc, row.id,
-  ].filter(Boolean).join("\t");
+    row.source ? "Original " + row.source : row.utc && "UTC " + row.utc,
+    row.id,
+  ]
+    .filter(Boolean)
+    .join("\t");
   const query = row.coordinates || (row.address && !row.address.startsWith("ZIP ") ? row.address : row.item);
-  const map = row.coordinates || !row.link
-    ? (query && !/^(ZIP |Address unavailable|Endpoint unavailable)/.test(query) ?
-       "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query) : undefined)
-    : row.link;
+  const map =
+    row.coordinates || !row.link
+      ? query && !/^(ZIP |Address unavailable|Endpoint unavailable)/.test(query)
+        ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query)
+        : undefined
+      : row.link;
   async function copy(value: string, title: string) {
     setManual("");
     try {
@@ -37,20 +49,59 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
       <span>{position}</span>
       <span className="gt-time">
         <time title={row.source ?? row.utc}>{time}</time>
-        <button type="button" className="gt-copy" title="Copy Eastern timestamp" aria-label="Copy Eastern timestamp"
-          onClick={() => void copy(time,"Time")}><Copy size={14} aria-hidden /></button>
+        <button
+          type="button"
+          className="gt-copy"
+          title="Copy Eastern timestamp"
+          aria-label="Copy Eastern timestamp"
+          onClick={() => void copy(time, "Time")}
+        >
+          <Copy size={14} aria-hidden />
+        </button>
       </span>
       <div className="gt-actions">
-        <button type="button" className="gt-copy" title="Copy record with time, location, coordinates and source ID"
-          onClick={() => void copy(detail,"Record")}><Copy size={14} aria-hidden />Copy record</button>
-        {row.coordinates && <button type="button" className="gt-copy" title={row.coordinates}
-          onClick={() => void copy(row.coordinates!, "Coordinates")}><Copy size={14} aria-hidden />Coordinates</button>}
-        {map && <a className="gt-copy" href={map} target="_blank" rel="noopener noreferrer"
-          title="View in Google Maps"><ExternalLink size={14} aria-hidden />Google Maps</a>}
+        <button
+          type="button"
+          className="gt-copy"
+          title="Copy record with time, location, coordinates and source ID"
+          onClick={() => void copy(detail, "Record")}
+        >
+          <Copy size={14} aria-hidden />
+          Copy record
+        </button>
+        {row.coordinates && (
+          <button
+            type="button"
+            className="gt-copy"
+            title={row.coordinates}
+            onClick={() => void copy(row.coordinates!, "Coordinates")}
+          >
+            <Copy size={14} aria-hidden />
+            Coordinates
+          </button>
+        )}
+        {map && (
+          <a className="gt-copy" href={map} target="_blank" rel="noopener noreferrer" title="View in Google Maps">
+            <ExternalLink size={14} aria-hidden />
+            Google Maps
+          </a>
+        )}
       </div>
       {status && <small role="status">{status}</small>}
-      {manual && <textarea readOnly value={manual} aria-label="Copy manually" onFocus={e=>e.currentTarget.select()}
-        ref={e=>{if(e){e.focus(); e.select();}}} />}
+      {manual && (
+        <textarea
+          readOnly
+          value={manual}
+          aria-label="Copy manually"
+          onFocus={(e) => e.currentTarget.select()}
+          ref={(e) => {
+            if (e) {
+              e.focus();
+              e.select();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -82,11 +133,18 @@ export function TrackTimeline({
   const [showSaved, setShowSaved] = useState(false);
   const [message, setMessage] = useState("");
   const marks = useMemo(() => {
-    const result = new Map<string,string>();
+    const result = new Map<string, string>();
     for (const note of tools?.list.data ?? []) {
       for (const target of note.targets) {
-        const tag = [note.category !== "Note" && note.category, note.label, note.person, note.evidence && "Evidence review",
-          note.category === "Note" && !note.label && note.note && "Note"].filter(Boolean).join(" · ");
+        const tag = [
+          note.category !== "Note" && note.category,
+          note.label,
+          note.person,
+          note.evidence && "Evidence review",
+          note.category === "Note" && !note.label && note.note && "Note",
+        ]
+          .filter(Boolean)
+          .join(" · ");
         if (tag && !result.has(target.id)) result.set(target.id, tag);
       }
     }
@@ -115,7 +173,10 @@ export function TrackTimeline({
   const groups = useMemo(() => deviceRows(visible, pairMinutes), [visible, pairMinutes]);
   const activeGroup = chosen ? groups.findIndex((g) => g.includes(chosen)) : -1;
   const pages = Math.max(1, Math.ceil(groups.length / PAGE));
-  const page = Math.min(pages - 1, browse?.key === selectedKey ? browse.page : Math.max(0, Math.floor(activeGroup / PAGE)));
+  const page = Math.min(
+    pages - 1,
+    browse?.key === selectedKey ? browse.page : Math.max(0, Math.floor(activeGroup / PAGE))
+  );
   const pick = (row: TimelineRow) => {
     if (row.kind === "gap") return;
     setBrowse(null);
@@ -169,8 +230,16 @@ export function TrackTimeline({
           </button>
         )}
         {tools && (
-          <button type="button" className="pw-geo-btn" aria-pressed={showSaved} disabled={checked.size > 0}
-            onClick={() => { setShowSaved(!showSaved); setMessage(""); }}>
+          <button
+            type="button"
+            className="pw-geo-btn"
+            aria-pressed={showSaved}
+            disabled={checked.size > 0}
+            onClick={() => {
+              setShowSaved(!showSaved);
+              setMessage("");
+            }}
+          >
             Saved{tools.list.data?.length ? " " + tools.list.data.length : ""}
           </button>
         )}
@@ -181,17 +250,36 @@ export function TrackTimeline({
       {message && <small role="status">{message}</small>}
       {tools && (showSaved || checked.size > 0) && (
         <div className="gt-popup" role="dialog" aria-label={showSaved ? "Saved records" : "Flag or annotate"}>
-          {showSaved ? <SavedNotes tools={tools} close={() => setShowSaved(false)} /> : (
-            <AnnotationEditor tools={tools} selected={Array.from(checked.values())}
+          {showSaved ? (
+            <SavedNotes tools={tools} close={() => setShowSaved(false)} />
+          ) : (
+            <AnnotationEditor
+              tools={tools}
+              selected={Array.from(checked.values())}
               cancel={() => setChecked(new Map())}
-              saved={() => { setMessage("Saved · " + checked.size + (checked.size === 1 ? " record" : " records")); setChecked(new Map()); }} />
+              saved={() => {
+                setMessage("Saved · " + checked.size + (checked.size === 1 ? " record" : " records"));
+                setChecked(new Map());
+              }}
+            />
           )}
         </div>
       )}
-      {tools?.list.isError && <small role="alert">Assignments and notes unavailable. <button type="button" className="pw-geo-btn"
-        onClick={() => void tools.list.refetch()}>Retry</button></small>}
-      {chosen && <SelectedRecord key={chosen.key} row={chosen}
-        position={chosen.kind === "point" ? cursor + 1 + " / " + pointIndices.length : chosen.label} />}
+      {tools?.list.isError && (
+        <small role="alert">
+          Assignments and notes unavailable.{" "}
+          <button type="button" className="pw-geo-btn" onClick={() => void tools.list.refetch()}>
+            Retry
+          </button>
+        </small>
+      )}
+      {chosen && (
+        <SelectedRecord
+          key={chosen.key}
+          row={chosen}
+          position={chosen.kind === "point" ? cursor + 1 + " / " + pointIndices.length : chosen.label}
+        />
+      )}
       {busy ? (
         <small>Reading timeline…</small>
       ) : (
@@ -208,26 +296,35 @@ export function TrackTimeline({
           const day = group[0].at.slice(0, 10);
           return (
             <div key={group[0].key}>
-              {(!i || day !== groups[page * PAGE + i - 1][0].at.slice(0, 10)) && <div className="gt-day">{day} · ET</div>}
+              {(!i || day !== groups[page * PAGE + i - 1][0].at.slice(0, 10)) && (
+                <div className="gt-day">{day} · ET</div>
+              )}
               <div className={group.length > 1 ? "gt-pair" : undefined}>
                 {group.map((row) => {
                   const elapsed = row.seconds;
-                  const delta = !elapsed ? "" : elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 60) + "m" +
-                    (elapsed % 60 ? " " + (elapsed % 60) + "s" : "");
+                  const delta = !elapsed
+                    ? ""
+                    : elapsed < 60
+                      ? elapsed + "s"
+                      : Math.floor(elapsed / 60) + "m" + (elapsed % 60 ? " " + (elapsed % 60) + "s" : "");
                   return (
                     <div key={row.key} className="gt-entry" data-device={row.device} data-marked={checked.has(row.id)}>
                       {tools && row.kind !== "gap" && (
-                        <input type="checkbox" aria-label={`Flag or annotate ${row.label} at ${row.at} ET`}
-                          checked={checked.has(row.id)} disabled={tools.save.isPending}
+                        <input
+                          type="checkbox"
+                          aria-label={`Flag or annotate ${row.label} at ${row.at} ET`}
+                          checked={checked.has(row.id)}
+                          disabled={tools.save.isPending}
                           onChange={(e) => {
                             tools.save.reset();
                             setShowSaved(false);
                             setMessage("");
                             const next = new Map(checked);
-                            if (e.target.checked) next.set(row.id,row);
+                            if (e.target.checked) next.set(row.id, row);
                             else next.delete(row.id);
                             setChecked(next);
-                          }} />
+                          }}
+                        />
                       )}
                       <div
                         className="gt-row"
@@ -247,15 +344,31 @@ export function TrackTimeline({
                             pick(row);
                           }
                         }}
-                        title={[row.at + " ET", row.source ?? row.utc, row.label, row.pathTag, row.item, row.address, row.context].filter(Boolean).join(" · ")}
+                        title={[
+                          row.at + " ET",
+                          row.source ?? row.utc,
+                          row.label,
+                          row.pathTag,
+                          row.item,
+                          row.address,
+                          row.context,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       >
                         <time>{row.at.slice(11)}</time>
                         <span className="gt-info">
                           <span className="gt-kind">
                             <GeoMark kind={row.kind} />
                             <b>{row.label}</b>
-                            {row.device && !tools?.list.isError && !tools?.list.isPending && <span className="gt-device">Device {row.device}</span>}
-                            {row.pathTag && <span className="gt-tag" title="Source path segment">{row.pathTag}</span>}
+                            {row.device && !tools?.list.isError && !tools?.list.isPending && (
+                              <span className="gt-device">Device {row.device}</span>
+                            )}
+                            {row.pathTag && (
+                              <span className="gt-tag" title="Source path segment">
+                                {row.pathTag}
+                              </span>
+                            )}
                           </span>
                           {row.item && <span className="gt-place">{row.item}</span>}
                           {row.address && <span className="gt-address">{row.address}</span>}
@@ -265,9 +378,16 @@ export function TrackTimeline({
                           {hidden.has(row.id) && <small>Hidden by noise filter</small>}
                         </span>
                         {(delta || (elapsed === 0 && !!row.meters)) && (
-                          <span className="gt-delta" title="Elapsed time and straight-line distance from the preceding loaded point on this path">
+                          <span
+                            className="gt-delta"
+                            title="Elapsed time and straight-line distance from the preceding loaded point on this path"
+                          >
                             {delta ? "+" + delta : "Same time"}
-                            <small>{(row.meters ?? 0) >= 1609.344 ? ((row.meters ?? 0) / 1609.344).toFixed(2) + " mi" : Math.round(row.meters ?? 0).toLocaleString() + " m"}</small>
+                            <small>
+                              {(row.meters ?? 0) >= 1609.344
+                                ? ((row.meters ?? 0) / 1609.344).toFixed(2) + " mi"
+                                : Math.round(row.meters ?? 0).toLocaleString() + " m"}
+                            </small>
                           </span>
                         )}
                       </div>

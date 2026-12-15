@@ -590,9 +590,8 @@ export function GeoScopeBar({
                   const slot = [1, 2, 0][index];
                   const values =
                     slot === 0
-                      ? Array.from(
-                          { length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 },
-                          (_, i) => String(Number(firstDay.slice(0, 4)) + i)
+                      ? Array.from({ length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 }, (_, i) =>
+                          String(Number(firstDay.slice(0, 4)) + i)
                         )
                       : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
                   return (

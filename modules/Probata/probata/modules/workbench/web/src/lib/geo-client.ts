@@ -171,7 +171,7 @@ export interface GeoPath extends GeoLocationProjection {
 }
 export interface GeoPoint extends GeoLocationProjection {
   time_utc?: string;
-  recorded_xy?: [number,number];
+  recorded_xy?: [number, number];
   id: string;
   time_et: string;
   lng: number;

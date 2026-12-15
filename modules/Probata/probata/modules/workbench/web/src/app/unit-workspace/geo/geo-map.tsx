@@ -143,29 +143,46 @@ function pathFeatures(paths: GeoPath[], parts: DeviceParts) {
   const features: GeoJSON.Feature[] = [];
   for (const path of paths) {
     const projected = parts.get(path.id);
-    const add = (coords:number[][],second:boolean,at:string,visit=false,pointId?:string) => {
+    const add = (coords: number[][], second: boolean, at: string, visit = false, pointId?: string) => {
       if (!coords.length) return;
       features.push({
-        type:"Feature",
-        geometry: coords.length===1 ? {type:"Point",coordinates:coords[0]} : {type:"LineString",coordinates:coords},
-        properties:{id:pointId??path.id,kind:pointId?"point":"path",second,visit,
-          alignment:path.alignment??"unknown",day:at.slice(0,10),start:at},
+        type: "Feature",
+        geometry:
+          coords.length === 1 ? { type: "Point", coordinates: coords[0] } : { type: "LineString", coordinates: coords },
+        properties: {
+          id: pointId ?? path.id,
+          kind: pointId ? "point" : "path",
+          second,
+          visit,
+          alignment: path.alignment ?? "unknown",
+          day: at.slice(0, 10),
+          start: at,
+        },
       });
     };
-    if(!projected){
-      add(path.points.map(q=>[q[0],q[1]]), false,path.start_et);
+    if (!projected) {
+      add(
+        path.points.map((q) => [q[0], q[1]]),
+        false,
+        path.start_et
+      );
       continue;
     }
-    for(const segment of projected){
-      const coords=segment.fixes.map(p=>[p.lng,p.lat]);
-      const marker=segment.kind!=="path";
-      add(marker?[coords[0]]:coords,segment.device===2,segment.start,segment.kind==="visit",
-        marker ? segment.fixes[0].id : undefined);
+    for (const segment of projected) {
+      const coords = segment.fixes.map((p) => [p.lng, p.lat]);
+      const marker = segment.kind !== "path";
+      add(
+        marker ? [coords[0]] : coords,
+        segment.device === 2,
+        segment.start,
+        segment.kind === "visit",
+        marker ? segment.fixes[0].id : undefined
+      );
     }
   }
   return fc(features);
 }
-function pointFeatures(points: GeoPoint[], devices?: ReadonlyMap<string,string>) {
+function pointFeatures(points: GeoPoint[], devices?: ReadonlyMap<string, string>) {
   return fc(
     points.map((p) => ({
       type: "Feature",
@@ -287,14 +304,16 @@ function addData(map: MLMap) {
     },
   });
   map.addLayer({
-    id:"geo-device-stops",type:"circle",source:"geo-paths",
-    filter:["==",["geometry-type"],"Point"],
-    paint:{
-      "circle-radius":["case",["get","visit"],12,4],
-      "circle-color":["case",["get","second"],"#F451A7",GPS_POINT_COLOR],
-      "circle-opacity":0.25,
-      "circle-stroke-width":2,
-      "circle-stroke-color":["case",["get","second"],"#F451A7",GPS_POINT_COLOR],
+    id: "geo-device-stops",
+    type: "circle",
+    source: "geo-paths",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": ["case", ["get", "visit"], 12, 4],
+      "circle-color": ["case", ["get", "second"], "#F451A7", GPS_POINT_COLOR],
+      "circle-opacity": 0.25,
+      "circle-stroke-width": 2,
+      "circle-stroke-color": ["case", ["get", "second"], "#F451A7", GPS_POINT_COLOR],
     },
   });
   const selectedLine: import("maplibre-gl").FilterSpecification = [
@@ -479,7 +498,7 @@ export function GeoMap({
   points: GeoPoint[];
   homes: GeoHome[];
   locations: GeoLocationChoice[];
-  devices?: ReadonlyMap<string,string>;
+  devices?: ReadonlyMap<string, string>;
   parts?: DeviceParts;
   classify?: boolean;
   layers: GeoLayers;
@@ -723,7 +742,7 @@ export function GeoMap({
     set("geo-points", points, () => pointFeatures(points, devices), devices);
     set("geo-device-signals", signals, () => pointFeatures(signals ?? []));
     set("geo-homes", homes, () => homeFeatures(homes));
-  }, [visits, activities, paths, points, signals, homes, state, styleTick, playback, devices,parts]);
+  }, [visits, activities, paths, points, signals, homes, state, styleTick, playback, devices, parts]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -732,7 +751,10 @@ export function GeoMap({
     map.setPaintProperty("geo-visit-dots", "circle-color", color);
     map.setPaintProperty("geo-visit-spider", "text-color", color);
     map.setPaintProperty("geo-path-lines", "line-color", [
-      "case", ["get", "second"], "#F451A7", classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR,
+      "case",
+      ["get", "second"],
+      "#F451A7",
+      classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR,
     ]);
     map.setPaintProperty("geo-track-selected", "line-color", ["case", ["get", "second"], "#D52D88", "#1d65c7"]);
   }, [classify, state, styleTick]);
@@ -789,7 +811,7 @@ export function GeoMap({
     const show = (ids: string[], on: boolean) =>
       ids.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
     show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
-    show(["geo-path-lines","geo-device-stops"], layers.paths && !playback);
+    show(["geo-path-lines", "geo-device-stops"], layers.paths && !playback);
     show(["geo-activity-lines"], layers.activities && !playback);
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);
@@ -840,7 +862,15 @@ export function GeoMap({
           type: "line",
           source: "geo-paths",
           filter: ["all", ["==", ["get", "day"], day], ["==", ["geometry-type"], "LineString"]],
-          paint: { "line-color": ["case", ["get", "second"], "#F451A7", classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR], "line-width": 3 },
+          paint: {
+            "line-color": [
+              "case",
+              ["get", "second"],
+              "#F451A7",
+              classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR,
+            ],
+            "line-width": 3,
+          },
         };
         map.addLayer(pathLayer as import("maplibre-gl").LayerSpecification);
         map.addLayer(visitLayer as import("maplibre-gl").LayerSpecification);

@@ -2071,3 +2071,14 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
 .gt-copy:hover { text-decoration: underline; }
 .gt-status { gap: 2px 6px; padding: 4px 8px; }
 .gt-status textarea { width: 100%; }
+
+.gt-scroll { container: timeline / inline-size; }
+@container timeline (max-width: 335px) {
+  .gt-entry .gt-row:not(.gt-pair .gt-row) {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .gt-entry .gt-row:not(.gt-pair .gt-row) .gt-info { grid-row: 2; grid-column: 1 / -1; }
+  .gt-entry .gt-row:not(.gt-pair .gt-row) .gt-delta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .gt-pair { grid-template-columns: minmax(0,1fr); }
+  .gt-pair .gt-entry[data-device="2"] { margin-left: 12px; }
+}
