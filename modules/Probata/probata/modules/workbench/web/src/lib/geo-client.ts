@@ -337,9 +337,10 @@ export function useGeoWindow<T>(
   recordedOnly = false
 ) {
   const applied = useGeoBasis();
-  const basis: GeoBasisState = recordedOnly && applied.location_basis !== "recorded"
-    ? { ...applied, location_basis: "recorded", verification_revision: undefined }
-    : applied;
+  const basis: GeoBasisState =
+    recordedOnly && applied.location_basis !== "recorded"
+      ? { ...applied, location_basis: "recorded", verification_revision: undefined }
+      : applied;
   return useQuery({
     queryKey: [...geoKeys.window(sha, kind, from, to), limit, basisOptions(basis)],
     enabled: !!sha && enabled,

@@ -173,7 +173,7 @@ function MapView({
   // hidden by search, layer visibility, noise or a reviewed location override.
   const recorded = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && view.dual, true);
   const review = useMemo(
-    () => view.dual && short && recorded.data ? deviceReview(recorded.data.rows) : null,
+    () => (view.dual && short && recorded.data ? deviceReview(recorded.data.rows) : null),
     [view.dual, short, recorded.data]
   );
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && layers.activities);
@@ -201,8 +201,8 @@ function MapView({
   );
   // The GPS record inspector must also resolve a signal outside the ordinary filters.
   const inspectPoints = useMemo(() => {
-    if (!review || selection?.kind !== "point" || allPoints.some(p => p.id === selection.id)) return allPoints;
-    const extra = review.flags.find(p => p.id === selection.id);
+    if (!review || selection?.kind !== "point" || allPoints.some((p) => p.id === selection.id)) return allPoints;
+    const extra = review.flags.find((p) => p.id === selection.id);
     return extra ? [...allPoints, extra] : allPoints;
   }, [review, selection, allPoints]);
   const isNoise = useCallback(
@@ -490,7 +490,7 @@ function MapView({
                 </li>
                 <li>
                   <i style={{ background: DUAL_COLOR }} />
-                  recorded device signal
+                  GPS pattern for review
                 </li>
                 {Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
                   <li key={kind}>

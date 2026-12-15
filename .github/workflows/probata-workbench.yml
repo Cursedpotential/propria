@@ -48,6 +48,8 @@ jobs:
       # package, which this suite does not install; clear them for this run.
       - name: Run the suite
         env:
+          # Import the source browser with an isolated, credential-free test root.
+          SOURCE_ROOTS_JSON: '[{"id":"test","label":"Test","url":"fixture://workbench/"}]'
           PYTHONPATH: ${{ github.workspace }}/modules/Probata/probata:${{ github.workspace }}/modules/Consignatio/ContainerStudio/src:${{ github.workspace }}/modules/Consignatio/Intake/backend/src
         run: python -m pytest -q -o addopts="" tests
 
