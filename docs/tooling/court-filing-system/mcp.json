@@ -4,11 +4,15 @@
     "court-filing-system": {
       "type": "streamable-http",
       "url": "https://court-filing-system.mcp.mitechconsult.com/mcp",
-      "auth": {
-        "type": "oauth",
-        "client": {"mode": "dcr"},
-        "baseScopes": ["openid", "profile", "email", "offline_access", "mcp:access"],
-        "oidcEnabled": true
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {"mode": "dcr"},
+            "baseScopes": ["openid", "profile", "email", "offline_access", "mcp:access"],
+            "oidcEnabled": true
+          }
+        }
       }
     }
   }
