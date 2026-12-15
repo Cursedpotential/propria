@@ -47,7 +47,12 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const left = pending.length - choices.size;
-  const keeps = threads.filter(t => t.decision === "keep" || choices.get(t.thread_key) === "keep").length;
+  const selected = threads.filter(t => t.decision === "keep" || choices.get(t.thread_key) === "keep");
+  const keeps = selected.length;
+  const checked = threads.every(t => t.decision === "always_remove" ||
+    (t.new_messages != null && t.already_present != null));
+  const fresh = selected.reduce((n, t) => n + (t.new_messages ?? 0), 0);
+  const present = selected.reduce((n, t) => n + (t.already_present ?? 0), 0);
 
   async function save() {
     if (!live || busy) return;
@@ -73,12 +78,22 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
           {data?.sources.items.map(s => <option key={s.source_id} value={s.source_id}>{s.file_name}</option>)}
         </select>
       </div>
-      <Button disabled={!live || busy || !threads.length || (left > 0 && !choices.size)} onClick={save}>
-        {busy ? "Saving…" : left && choices.size ? "Save progress" : keeps || left ? "Save and export" : "Save decisions"}
+      <Button disabled={!live || busy || !checked || !threads.length || (left > 0 && !choices.size)} onClick={save}>
+        {busy ? "Saving…" : left && choices.size ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
       </Button>
+      {live && <p className="w-full text-sm" role="status">
+        {!checked ? "Backup comparison unavailable. Reopen the processed backup before exporting." :
+          `${keeps} selected · ${fresh.toLocaleString()} new messages · ${present.toLocaleString()} already in RAW`}
+      </p>}
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
     </header>
-    {pending.length === 0 && <p className="py-3">{keeps} conversations selected by your saved Keep list.</p>}
+    {live && checked && keeps > 0 && <details className="py-2">
+      <summary className="cursor-pointer">Kept conversations ({keeps})</summary>
+      {selected.map(t => <div className="flex flex-wrap justify-between gap-2 py-1 text-sm" key={t.thread_key}>
+        <span>{t.names?.join(", ")} {t.thread_key}</span>
+        <span>{t.new_messages?.toLocaleString()} new · {t.already_present?.toLocaleString()} already in RAW</span>
+      </div>)}
+    </details>}
     <ul className="divide-y">
       {pending.map(thread => {
         const label = smsParticipants(thread).map(p => p.name).join(", ") || thread.thread_key;
@@ -87,6 +102,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 break-words">
               <h2 className="font-semibold">{label}</h2>
+              {checked && <p className="text-sm">{thread.new_messages?.toLocaleString()} new · {thread.already_present?.toLocaleString()} already in RAW</p>}
               {label !== thread.thread_key && <p className="break-all text-xs text-pw-text-muted">{thread.thread_key}</p>}
             </div>
             <div role="group" aria-label={`Decision for ${label}`} className="flex gap-2">
@@ -106,6 +122,6 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
         </li>;
       })}
     </ul>
-    {pending.length > 0 && <p className="py-3 text-sm">Choices apply across backups. Export includes {keeps} kept conversations in this backup.</p>}
+    {pending.length > 0 && <p className="py-3 text-sm">Keep and Drop apply across backups. Save progress only records choices. Finishing the review clears this backup’s cache after export.</p>}
   </section>;
 }

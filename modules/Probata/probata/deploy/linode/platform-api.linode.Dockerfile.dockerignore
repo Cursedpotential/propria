@@ -1,5 +1,10 @@
 *
 !modules/Probata/probata/requirements.txt
+!modules/Probata/probata/modules/forks/sbv/go.mod
+!modules/Probata/probata/modules/forks/sbv/go.sum
+!modules/Probata/probata/modules/forks/sbv/internal/**
+!modules/Probata/probata/modules/forks/sbv/pkg/**
+!modules/Probata/probata/modules/forks/sbv/cmd/sms-preview/**
 !modules/Probata/probata/registry/formats.yaml
 !modules/Probata/probata/modules/workbench/web/**
 !modules/Probata/probata/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts

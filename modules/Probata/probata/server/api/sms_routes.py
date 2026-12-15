@@ -30,7 +30,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from server.api.sms_preview import add_previews, cached_sources
+from server.api.sms_preview import add_previews, cached_sources, compare_preview
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -678,10 +678,16 @@ def register_sms_routes(app: FastAPI) -> None:
         pin = await _pinned(app, source_id)
         index = await reviewed_index(pin)
         response.headers["Cache-Control"] = "private, no-store"
-        if any(t.get("decision") == "review" for t in index["threads"]):
+        if index.get("holder") == "matt":
             from server.api.cell_routes import owner
             owner(request)
-            await run_in_threadpool(add_previews, _setting("SMSRAW_CACHE_ROOT"), pin.key, index)
+            identities = await run_in_threadpool(add_previews, _setting("SMSRAW_CACHE_ROOT"), pin.key, index)
+            if identities is not None:
+                keys = [t["thread_key"] for t in index["threads"] if t["decision"] in ("review", "keep")]
+                existing, = await _sql(
+                    f"SELECT VALUE record::id(id) FROM {RAW_TABLE} WHERE thread_key IN {json.dumps(keys)}"
+                )
+                compare_preview(index, identities, set(existing))
         return {"items": index["threads"], "cell_id": pin.cell_id, "version": pin.version,
                 "keep_total": index.get("keep_total")}
 

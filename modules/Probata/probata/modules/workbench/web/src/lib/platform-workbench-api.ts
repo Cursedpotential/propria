@@ -269,6 +269,8 @@ export type SmsSource = {
 export type SmsChoice = "keep" | "always_remove";
 export type SmsThreadPage = CursorPage<SmsThread> & { keep_total?: number | null };
 export type SmsThread = {
+  new_messages?: number;
+  already_present?: number;
   preview?: { date: number; type: number; record_type: number; body?: string; sender?: string }[];
   decision?: SmsChoice | "review";
   thread_key: string;
@@ -284,6 +286,8 @@ export type SmsHolderRequest = { backup_holder: string; device_owner?: string };
 export type SmsCounts = { messages?: number; attachments?: number };
 export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
 export type SmsRun = {
+  rows_added?: number;
+  rows_already_present?: number;
   run_id: string;
   source_file_name: string;
   source_b2_address: string;

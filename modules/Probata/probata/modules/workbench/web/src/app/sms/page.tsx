@@ -40,7 +40,13 @@ function SmsReview() {
   if (runId) {
     const result = progress.data;
     return <div className="p-5" role="status">
-      {result?.status === "completed" ? "Export complete." :
+      {result?.status === "completed" ? <>
+        <h1 className="font-semibold">{result.rows_added === 0 ? "No new messages added" :
+          result.rows_added == null ? "Export complete" : `${result.rows_added.toLocaleString()} new messages added to RAW`}</h1>
+        <p>{result.source_file_name}</p>
+        <p>{result.selected_threads.length} conversations selected
+          {result.rows_already_present != null && ` · ${result.rows_already_present.toLocaleString()} messages already in RAW`}</p>
+      </> :
         result?.status === "failed" ? result.error || "Export failed." : "Exporting saved conversations…"}
       {result && result.status !== "running" && <button className="ml-3 underline" onClick={async () => {
         await sources.refetch();
