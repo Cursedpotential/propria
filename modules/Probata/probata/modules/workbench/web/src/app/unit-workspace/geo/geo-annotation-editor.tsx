@@ -88,13 +88,27 @@ export function SavedNotes({ tools, close }: { tools: NoteTools; close?: () => v
   );
 }
 
-type Draft={label:string;note:string;person:string;category:string;evidence:boolean;second:boolean|null};
-function readDraft(key:string): Partial<Draft>{
-  try{return JSON.parse(sessionStorage.getItem(key) || "{}") ?? {};}
-  catch {return {};}
+type Draft = {
+  label: string;
+  note: string;
+  person: string;
+  category: string;
+  evidence: boolean;
+  second: boolean | null;
+};
+function readDraft(key: string): Partial<Draft> {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || "{}") ?? {};
+  } catch {
+    return {};
+  }
 }
-function discardDraft(key:string){
-  try{sessionStorage.removeItem(key);}catch{/* Storage may be disabled. */}
+function discardDraft(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    /* Storage may be disabled. */
+  }
 }
 export function AnnotationEditor({
   tools,
@@ -107,24 +121,30 @@ export function AnnotationEditor({
   cancel: () => void;
   saved: () => void;
 }) {
-  const key = "propria.gps.draft."+JSON.stringify(selected.map(r=>r.id).sort());
-  const prior=useRef(key);
-  const [draft] = useState(()=>readDraft(key));
-  const [category, setCategory] = useState(draft.category??"Note");
-  const [label, setLabel] = useState(draft.label??"");
-  const [note, setNote] = useState(draft.note??"");
-  const [person, setPerson] = useState(draft.person??"");
-  const [evidence, setEvidence] = useState(draft.evidence??false);
+  const key = "propria.gps.draft." + JSON.stringify(selected.map((r) => r.id).sort());
+  const prior = useRef(key);
+  const [draft] = useState(() => readDraft(key));
+  const [category, setCategory] = useState(draft.category ?? "Note");
+  const [label, setLabel] = useState(draft.label ?? "");
+  const [note, setNote] = useState(draft.note ?? "");
+  const [person, setPerson] = useState(draft.person ?? "");
+  const [evidence, setEvidence] = useState(draft.evidence ?? false);
   const allPoints = selected.every((r) => r.kind === "point");
   const assigned = selected.filter((r) => tools.devices.get(r.id) === "Device 2").length;
-  const [second, setSecond] = useState<boolean | null>(draft.second??null);
-  useEffect(()=>{
-    if(prior.current!==key)discardDraft(prior.current);
-    prior.current=key;
-    if(!label&&!note&&!person&&category==="Note"&&!evidence&&second===null){discardDraft(key);return;}
-    try{sessionStorage.setItem(key,JSON.stringify({label,note,person,category,evidence,second}));}
-    catch{/* Keep the active edit when browser storage is unavailable. */}
-  },[key,category,label,note,person,evidence,second]);
+  const [second, setSecond] = useState<boolean | null>(draft.second ?? null);
+  useEffect(() => {
+    if (prior.current !== key) discardDraft(prior.current);
+    prior.current = key;
+    if (!label && !note && !person && category === "Note" && !evidence && second === null) {
+      discardDraft(key);
+      return;
+    }
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ label, note, person, category, evidence, second }));
+    } catch {
+      /* Keep the active edit when browser storage is unavailable. */
+    }
+  }, [key, category, label, note, person, evidence, second]);
   const device = !allPoints || second === null ? "" : second ? "Device 2" : "Device 1";
   const busy = tools.save.isPending;
   const valid = category !== "Note" || note.trim() || label.trim() || person.trim() || evidence || device;
@@ -140,7 +160,15 @@ export function AnnotationEditor({
         const signature = JSON.stringify(data);
         const entry = signature === attempt.signature ? attempt.entry : crypto.randomUUID();
         setAttempt({ signature, entry });
-        tools.save.mutate({ ...data, entry }, { onSuccess: ()=>{discardDraft(key);saved();} });
+        tools.save.mutate(
+          { ...data, entry },
+          {
+            onSuccess: () => {
+              discardDraft(key);
+              saved();
+            },
+          }
+        );
       }}
     >
       <strong>{only ? only.label + " · " + time12(only.at) + " ET" : selected.length + " records selected"}</strong>
@@ -200,7 +228,14 @@ export function AnnotationEditor({
           <button type="submit" className="pw-geo-btn pw-geo-primary" disabled={!valid || selected.length > 1000}>
             {busy ? "Saving…" : "Save"}
           </button>
-          <button type="button" className="pw-geo-btn" onClick={()=>{discardDraft(key);cancel();}}>
+          <button
+            type="button"
+            className="pw-geo-btn"
+            onClick={() => {
+              discardDraft(key);
+              cancel();
+            }}
+          >
             Cancel
           </button>
         </div>

@@ -285,7 +285,7 @@ function MapView({
               : {
                   ...p,
                   points: p.points.filter((_, i) => keep[i]),
-                   recorded_points:p.recorded_points?.filter((_,i)=>keep[i]),
+                  recorded_points: p.recorded_points?.filter((_, i) => keep[i]),
                   point_times_et: p.point_times_et.filter((_, i) => keep[i]),
                   point_record_ids: p.point_record_ids?.filter((_, i) => keep[i]),
                 };
@@ -749,7 +749,7 @@ function MapView({
             <TrackTimeline
               key={sha}
               source={sha}
-              lookup={(start,end,signal)=>geoGapPoints(sha,start,end,signal)}
+              lookup={(start, end, signal) => geoGapPoints(sha, start, end, signal)}
               rows={timeline}
               tools={tools}
               pairMinutes={rules.minutes}
@@ -928,17 +928,17 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const last = s?.last_et.slice(0, 10) ?? sourceDay(source?.last_end);
   const fallbackScope = useMemo(() => (first && last ? initialWindowScope(first, last) : null), [first, last]);
   const scopeA = view.scope ?? fallbackScope;
-  const canZoom = tab==="map" || tabSpec(tab).group==="tables";
+  const canZoom = tab === "map" || tabSpec(tab).group === "tables";
   const focused = scopeA && canZoom ? clipFocus(scopeA.start, scopeA.end, view.monthFocus) : null;
   const spec = tabSpec(tab);
   const group = spec.group;
-  const queryA = useGeoQuery(sha, !waiting && scopeA ? toApiScope(scopeA,{limit:50000}) : null);
+  const queryA = useGeoQuery(sha, !waiting && scopeA ? toApiScope(scopeA, { limit: 50000 }) : null);
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   // The open view registers its Export items (stamped with its tab, so a view that registers nothing shows no stale items);
   // the menu re-renders only when the labels change.
   const exportsRef = useRef<ExportItem[]>([]);
   const [exportLabels, setExportLabels] = useState<{ tab: string; labels: string[] }>({ tab: "", labels: [] });
-  const recordsWidth=usePaneSize("records",34,10,80);
+  const recordsWidth = usePaneSize("records", 34, 10, 80);
   const openDay = view.detailDay;
   const [cutoff, setCutoff] = useState(4);
   const [basisNotice, setBasisNotice] = useState("");
@@ -1235,11 +1235,15 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
         counts={a}
         fetching={queryA.isFetching}
         focus={focused ? view.monthFocus : undefined}
-        onFocusMonth={canZoom ? (month) => {
-          const zoom=clipFocus(scopeA.start,scopeA.end,month);
-          const outside=zoom && openDay && (openDay<zoom.start || openDay>zoom.end);
-          set({monthFocus:month,...(outside?{detailDay:null,selection:null}:{})});
-        } : undefined}
+        onFocusMonth={
+          canZoom
+            ? (month) => {
+                const zoom = clipFocus(scopeA.start, scopeA.end, month);
+                const outside = zoom && openDay && (openDay < zoom.start || openDay > zoom.end);
+                set({ monthFocus: month, ...(outside ? { detailDay: null, selection: null } : {}) });
+              }
+            : undefined
+        }
       />
       {queryA.error ? <p className="pw-geo-error">{geoErrorText(queryA.error)}</p> : null}
       <section className="pw-geo-card pw-geo-views" aria-label="Views">
@@ -1333,7 +1337,7 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
               )}
             </div>
             <div
-              style={{"--gt-records":recordsWidth.size+"%"} as CSSProperties}
+              style={{ "--gt-records": recordsWidth.size + "%" } as CSSProperties}
               className={
                 tab === "places" || tab === "locations"
                   ? "pw-geo-location-workspace"
@@ -1387,11 +1391,15 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
                   />
                 </Suspense>
               )}
-              {group==="tables" && openDay && <Grip pane={recordsWidth} label="Resize records table and day view" across/>}
+              {group === "tables" && openDay && (
+                <Grip pane={recordsWidth} label="Resize records table and day view" across />
+              )}
               {group === "tables" && openDay ? (
                 <div className="pw-geo-record-detail">
                   <div className="pw-geo-row pw-geo-toolbar">
-                    <h3>{shortDay(openDay)} {usDate(openDay)} · ET</h3>
+                    <h3>
+                      {shortDay(openDay)} {usDate(openDay)} · ET
+                    </h3>
                     <label className="gt-step">
                       Day ends
                       <select

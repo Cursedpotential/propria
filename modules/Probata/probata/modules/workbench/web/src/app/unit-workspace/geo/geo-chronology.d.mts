@@ -35,7 +35,7 @@ export function chronology(
   parts?: DeviceParts
 ): TimelineRow[];
 export function deviceRows(rows: TimelineRow[], minutes?: number): TimelineRow[][];
-export function clipFocus(start:string,end:string,key?:string): { start:string;end:string }|null;
+export function clipFocus(start: string, end: string, key?: string): { start: string; end: string } | null;
 export function clipMonth(start: string, end: string, month?: string): { start: string; end: string } | null;
 
 export type ReviewBounds = { from: string; until: string };

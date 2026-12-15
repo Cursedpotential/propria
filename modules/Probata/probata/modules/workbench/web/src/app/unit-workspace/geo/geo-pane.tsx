@@ -49,9 +49,12 @@ export function Grip({
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        const parent=e.currentTarget.parentElement;
+        const parent = e.currentTarget.parentElement;
         const width = parent?.clientWidth || 1;
-        const size = across && parent ? (e.currentTarget.getBoundingClientRect().left-parent.getBoundingClientRect().left)*100/width : pane.size;
+        const size =
+          across && parent
+            ? ((e.currentTarget.getBoundingClientRect().left - parent.getBoundingClientRect().left) * 100) / width
+            : pane.size;
         drag.current = { start: across ? e.clientX : e.clientY, size, scale: across ? 100 / width : 1 };
       }}
       onLostPointerCapture={() => {

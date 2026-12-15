@@ -56,6 +56,8 @@ jobs:
           cat > timeline-check.jsx <<'END'
           import React from "react";
           import {createRoot} from "react-dom/client";
+          import {GeoScopeBar} from "./src/app/unit-workspace/geo/geo-scope-bar";
+          import {defaultScope} from "./src/app/unit-workspace/geo/geo-scope";
           import {Grip,usePaneSize} from "./src/app/unit-workspace/geo/geo-pane";
           import {QueryClientProvider, QueryClient} from "@tanstack/react-query";
           import {TrackTimeline} from "./src/app/unit-workspace/geo/geo-track-timeline";
@@ -70,6 +72,12 @@ jobs:
           function Resize(){
             const pane=usePaneSize("records",34,10,80);
             return <div className="pw-geo-record-workspace" style={{"--gt-records":pane.size+"%"}}><div className="pw-geo-table-pane">Table</div><Grip pane={pane} label="Resize table" across/><div className="pw-geo-record-detail">Detail</div></div>
+          }
+          let loads=0,focusKey;
+          function Zoom(){
+            const [focus,setFocus]=React.useState();
+            const [applied,setApplied]=React.useState(defaultScope("2031-01-01","2031-12-31"));
+            return <GeoScopeBar choices={[]} homes={[]} first="2028-02-01" last="2032-12-31" counts={{total_visits:3,places:1,total_time_hm:"1h",days_with_visits:2,overnights:0,late_nights:0,days:[{day:"2031-01-02",visits:2},{day:"2031-12-23",visits:1}]}} scope={applied} focus={focus} onFocusMonth={k=>{focusKey=k;setFocus(k)}} onChange={x=>{loads++;setApplied(x);setFocus(undefined)}}/>
           }
           async function run(){
             Object.defineProperty(navigator,"clipboard",{value:{writeText(t){copy=t}}});
@@ -112,12 +120,28 @@ jobs:
             $(".gt-editor button[type=submit]").click(); await wait();
             check(write.device==="Device 2"&&write.ids.join(",")==="id1,id3","two point assignment");
             check(!$(".gt-popup")&&!$(".gt-entry[data-marked=true]"),"selection cleared");
+            createRoot($("#dates")).render(<Zoom/>);await wait();
+            const bars=()=>document.querySelectorAll(".pw-geo-strip-bars button");
+            check(bars().length===12,"chart limited to loaded year");
+            bars()[6].click();await wait();
+            check(loads===0&&focusKey==="2031-07","July locally");
+            $('.gt-zoom-tools button:nth-of-type(2)').click();await wait();
+            check(loads===0&&focusKey==="2031-06-30"&&bars().length===53,"week zoom");
+            $('[aria-label="Next loaded week"]').click();await wait();
+            check(loads===0&&focusKey==="2031-07-07","move week locally");
+            function choose(name,value){const el=$('[aria-label="'+name+'"]');el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}))}
+            choose("From Year","2029");await wait();choose("To Month","03");await wait();choose("To Day","15");await wait();choose("To Year","2029");await wait();
+            check(loads===0&&bars().length===53&&$('[aria-label="To Month"]').value==="03","independent date editing");
+            $(".gt-range-inputs .pw-geo-primary").click();await wait();
+            check(loads===1&&bars().length===3&&!focusKey,"explicit load only");
+            bars()[1].click();await wait();
+            check(loads===1&&focusKey==="2029-02","new range February");
             document.body.textContent="GPS_DOM_CHECK_OK";
           }
           run().catch(e=>document.body.textContent="GPS_DOM_ERROR "+e.message);
           END
           ./node_modules/.bin/esbuild timeline-check.jsx --bundle --jsx=automatic --outfile=timeline-check.js
-          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gt-layout pw-geo-split" style="--gt-width:37%;--gt-height:600px;width:710px"><section class="gt-rail"><div id="root" class="gt-main"></div></section></div><div class="pw-geo-views" id="size" style="width:1100px"></div><script src="timeline-check.js"></script>' > timeline-check.html
+          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gt-layout pw-geo-split" style="--gt-width:37%;--gt-height:600px;width:710px"><section class="gt-rail"><div id="root" class="gt-main"></div></section></div><div class="pw-geo-views" id="size" style="width:1100px"></div><div id="dates"></div><script src="timeline-check.js"></script>' > timeline-check.html
           google-chrome --headless --disable-gpu --window-size=1220,860 --virtual-time-budget=5000 --dump-dom "file://$PWD/timeline-check.html" > "$RUNNER_TEMP/check.html"
           grep -oE 'GPS_DOM_[^<]{1,120}' "$RUNNER_TEMP/check.html" || true
           grep -q GPS_DOM_CHECK_OK "$RUNNER_TEMP/check.html"
@@ -152,7 +176,7 @@ jobs:
         run: |
           python - <<'PY'
           import difflib, json, pathlib, subprocess
-          paths={"mod":"modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx","grid":"modules/workbench/web/src/app/unit-workspace/geo/geo-grid.tsx","spec":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-specs.ts","table":"modules/workbench/web/src/app/unit-workspace/geo/geo-spec-table.tsx","pane":"modules/workbench/web/src/app/unit-workspace/geo/geo-pane.tsx","editor":"modules/workbench/web/src/app/unit-workspace/geo/geo-annotation-editor.tsx","track":"modules/workbench/web/src/app/unit-workspace/geo/geo-track-timeline.tsx","type":"modules/workbench/web/src/app/unit-workspace/geo/geo-chronology.d.mts","date":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx","server":"server/geo/__init__.py","pytests":"tests/test_geo_annotations.py","client":"modules/workbench/web/src/lib/geo-client.ts","records":"modules/workbench/web/src/app/unit-workspace/geo/geo-records.tsx","displaytype":"modules/workbench/web/src/app/unit-workspace/geo/geo-display.d.mts","actions":"modules/workbench/web/src/app/unit-workspace/geo/geo-point-actions.tsx","view":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-state.ts"}
+          paths={"mod":"modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx","grid":"modules/workbench/web/src/app/unit-workspace/geo/geo-grid.tsx","spec":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-specs.ts","table":"modules/workbench/web/src/app/unit-workspace/geo/geo-spec-table.tsx","pane":"modules/workbench/web/src/app/unit-workspace/geo/geo-pane.tsx","editor":"modules/workbench/web/src/app/unit-workspace/geo/geo-annotation-editor.tsx","track":"modules/workbench/web/src/app/unit-workspace/geo/geo-track-timeline.tsx","type":"modules/workbench/web/src/app/unit-workspace/geo/geo-chronology.d.mts","date":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx","records":"modules/workbench/web/src/app/unit-workspace/geo/geo-records.tsx","actions":"modules/workbench/web/src/app/unit-workspace/geo/geo-point-actions.tsx","view":"modules/workbench/web/src/app/unit-workspace/geo/geo-view-state.ts"}
           for k,path in paths.items():
               a=pathlib.Path(path).read_text()
               cmd=['ruff','format','--stdin-filename',path,'-'] if path.endswith('.py') else ['npx','--yes','prettier@3.10.2','--config','../../../config/frontend-lint/.prettierrc','--stdin-filepath',path]

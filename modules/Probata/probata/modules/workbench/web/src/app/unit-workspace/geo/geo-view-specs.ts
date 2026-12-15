@@ -72,8 +72,12 @@ const open = (id: string, title: string, width: number, link: string, text = "Op
   link,
 });
 
-const dateColumns = [col("date","Date",100,"date_local"),col("wd","Day",54,"weekday")];
-const periodColumns = [...dateColumns,col("start","Start (ET)",108,"start_et"),col("end","End (ET)",131,"end_et")];
+const dateColumns = [col("date", "Date", 100, "date_local"), col("wd", "Day", 54, "weekday")];
+const periodColumns = [
+  ...dateColumns,
+  col("start", "Start (ET)", 108, "start_et"),
+  col("end", "End (ET)", 131, "end_et"),
+];
 const VISIT_COLUMNS: ColumnSpec[] = [
   ...periodColumns,
   col("dur", "Stay", 85, "duration_hm"),
@@ -409,7 +413,7 @@ export const tabsOf = (group: GeoViewId): TabSpec[] =>
 
 /** The one accessor: what a column shows for a row. */
 export function columnValue(column: ColumnSpec, row: Record<string, unknown>): string | number | null | undefined {
-  if(column.field==="date_local" && !row.date_local) return String(row.start_et??row.time_et??"").slice(0,10);
+  if (column.field === "date_local" && !row.date_local) return String(row.start_et ?? row.time_et ?? "").slice(0, 10);
   if (column.text !== undefined) return column.text;
   const raw = (column.fields ?? [column.field ?? column.id])
     .map((field) => row[field])

@@ -206,7 +206,10 @@ export function parseGeoSearch(raw: Search): Search {
   );
   keep("g_noise", flag(raw.g_noise));
   keep("g_dual", flag(raw.g_dual));
-  keep("g_focus", /^\d{4}-(0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/.test(String(raw.g_focus)) ? String(raw.g_focus) : undefined);
+  keep(
+    "g_focus",
+    /^\d{4}-(0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/.test(String(raw.g_focus)) ? String(raw.g_focus) : undefined
+  );
   keep("g_play", flag(raw.g_play));
   if (raw.g_layers !== undefined)
     keep(
