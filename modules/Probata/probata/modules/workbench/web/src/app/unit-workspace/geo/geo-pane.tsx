@@ -7,27 +7,44 @@ export function usePaneSize(name: string, initial: number, min: number, max: num
     try {
       const n = Number(localStorage.getItem(key));
       if (Number.isFinite(n) && n > 0) return clamp(n);
-    } catch { /* Browser storage disabled. */ }
+    } catch {
+      /* Browser storage disabled. */
+    }
     return initial;
   });
   const set = (n: number) => {
     const value = clamp(Math.round(n));
     setSize(value);
-    try { localStorage.setItem(key, String(value)); } catch { /* Keep the current layout in memory. */ }
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {
+      /* Keep the current layout in memory. */
+    }
   };
   return { size, set, initial, min, max };
 }
 
-export function Grip({ pane, label, across = false }: {
+export function Grip({
+  pane,
+  label,
+  across = false,
+}: {
   pane: ReturnType<typeof usePaneSize>;
   label: string;
   across?: boolean;
 }) {
   const drag = useRef<{ start: number; size: number; scale: number } | null>(null);
   return (
-    <div role="separator" tabIndex={0} aria-label={label} title={label + " · Drag or use arrows · Double-click to reset"}
-      aria-orientation={across ? "vertical" : "horizontal"} className="gt-grip"
-      aria-valuenow={pane.size} aria-valuemin={pane.min} aria-valuemax={pane.max}
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-label={label}
+      title={label + " · Drag or use arrows · Double-click to reset"}
+      aria-orientation={across ? "vertical" : "horizontal"}
+      className="gt-grip"
+      aria-valuenow={pane.size}
+      aria-valuemin={pane.min}
+      aria-valuemax={pane.max}
       aria-valuetext={pane.size + (across ? " percent" : " pixels")}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -35,7 +52,9 @@ export function Grip({ pane, label, across = false }: {
         const width = e.currentTarget.parentElement?.clientWidth ?? 1;
         drag.current = { start: across ? e.clientX : e.clientY, size: pane.size, scale: across ? 100 / width : 1 };
       }}
-      onLostPointerCapture={() => { drag.current = null; }}
+      onLostPointerCapture={() => {
+        drag.current = null;
+      }}
       onPointerMove={(e) => {
         const d = drag.current;
         if (d && e.currentTarget.hasPointerCapture(e.pointerId)) {

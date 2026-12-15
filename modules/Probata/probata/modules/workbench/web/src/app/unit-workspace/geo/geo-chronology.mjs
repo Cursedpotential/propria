@@ -52,6 +52,18 @@ export function chronology(events, points, paths, start, end) {
     }
     previous.set(row.path,row);
   }
+  // Compare spacing within this path. This describes coverage, never expected travel time.
+  const spacing = new Map();
+  for (const row of result) {
+    if (!(row.seconds > 0)) continue;
+    if (!spacing.has(row.path)) spacing.set(row.path, []);
+    spacing.get(row.path).push(row.seconds);
+  }
+  for (const values of spacing.values()) values.sort((a,b) => a-b);
+  for (const row of result) {
+    const values = spacing.get(row.path);
+    if (values?.length >= 4 && row.seconds > 3 * values[Math.floor((values.length-1)/2)]) row.longInterval = true;
+  }
   return result;
 }
 

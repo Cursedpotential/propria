@@ -11,6 +11,7 @@ export interface TimelineRow {
   item: string;
   path?: string;
   seconds?: number;
+  longInterval?: boolean;
   meters?: number;
 }
 

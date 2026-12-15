@@ -394,12 +394,12 @@ export function GeoScopeBar({
       : scope.start < first.slice(0, 10) || scope.end > last.slice(0, 10)
         ? "Choose dates within this source."
         : scope.start > scope.end
-      ? "Start date must be on or before end date."
-      : (scope.minMin !== null && scope.minMin < 0) || (scope.maxMin !== null && scope.maxMin < 0)
-        ? "Stay length cannot be negative."
-        : scope.minMin !== null && scope.maxMin !== null && scope.minMin > scope.maxMin
-          ? "Minimum stay must not exceed maximum stay."
-          : "";
+          ? "Start date must be on or before end date."
+          : (scope.minMin !== null && scope.minMin < 0) || (scope.maxMin !== null && scope.maxMin < 0)
+            ? "Stay length cannot be negative."
+            : scope.minMin !== null && scope.maxMin !== null && scope.minMin > scope.maxMin
+              ? "Minimum stay must not exceed maximum stay."
+              : "";
   const set = (patch: Partial<ScopeState>) => setPending((prev) => ({ ...prev, ...patch }));
   const dirty = (Object.keys(pending) as Array<keyof ScopeState>).some(
     (k) => JSON.stringify(pending[k]) !== JSON.stringify(applied[k])
@@ -429,7 +429,9 @@ export function GeoScopeBar({
   // What the window is right now: one calendar period (clamped to the record's ends), the whole record, or a custom range.
   const isPeriod = (u: Period) => {
     const st = periodStart(applied.start, u);
-    return applied.start === clampS(st) && applied.end === clampE(periodEnd(st, u)) && periodStart(applied.end, u) === st;
+    return (
+      applied.start === clampS(st) && applied.end === clampE(periodEnd(st, u)) && periodStart(applied.end, u) === st
+    );
   };
   const whole = applied.start === firstDay && applied.end === lastDay;
   const current: Period | null = whole
@@ -543,7 +545,7 @@ export function GeoScopeBar({
         </button>
         <select
           aria-label="Date period"
-          value={whole ? "all" : current ?? "custom"}
+          value={whole ? "all" : (current ?? "custom")}
           onChange={(event) => {
             const period = event.target.value as Period | "all";
             if (period === "all") {
@@ -551,7 +553,7 @@ export function GeoScopeBar({
               onChange({ ...applied, start: firstDay, end: lastDay, bucket: "month" });
               return;
             }
-            const anchor = whole ? anchorDay ?? lastDay : focusedDay;
+            const anchor = whole ? (anchorDay ?? lastDay) : focusedDay;
             goTo(periodStart(anchor, period), period, anchor);
           }}
         >
@@ -600,17 +602,29 @@ export function GeoScopeBar({
                   <legend>{name}</legend>
                   {["Month", "Day", "Year"].map((unit, index) => {
                     const slot = [1, 2, 0][index];
-                    const values = slot === 0
-                      ? Array.from({ length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 },
-                          (_, i) => String(Number(firstDay.slice(0, 4)) + i))
-                      : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+                    const values =
+                      slot === 0
+                        ? Array.from(
+                            { length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 },
+                            (_, i) => String(Number(firstDay.slice(0, 4)) + i)
+                          )
+                        : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
                     return (
-                      <select key={unit} value={parts[slot]} aria-label={name + " " + unit} onChange={(e) => {
-                        const next = [...parts];
-                        next[slot] = e.target.value;
-                        set({ [key]: next.join("-") });
-                      }}>
-                        {values.map((v) => <option key={v} value={v}>{slot === 1 ? MONTHS[Number(v) - 1] : v}</option>)}
+                      <select
+                        key={unit}
+                        value={parts[slot]}
+                        aria-label={name + " " + unit}
+                        onChange={(e) => {
+                          const next = [...parts];
+                          next[slot] = e.target.value;
+                          set({ [key]: next.join("-") });
+                        }}
+                      >
+                        {values.map((v) => (
+                          <option key={v} value={v}>
+                            {slot === 1 ? MONTHS[Number(v) - 1] : v}
+                          </option>
+                        ))}
                       </select>
                     );
                   })}
@@ -879,7 +893,9 @@ export function GeoScopeBar({
       {focus && onFocusMonth && (
         <div className="gt-tools">
           <strong>Viewing {focus}</strong>
-          <button className="pw-geo-btn" onClick={() => onFocusMonth()}>Full range</button>
+          <button className="pw-geo-btn" onClick={() => onFocusMonth()}>
+            Full range
+          </button>
         </div>
       )}
       {monthly ? (

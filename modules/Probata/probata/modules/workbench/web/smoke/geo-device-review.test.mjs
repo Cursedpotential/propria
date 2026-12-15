@@ -123,3 +123,12 @@ test("clip month without moving applied endpoints", () => {
   assert.deepEqual(clipMonth("2024-01-07","2024-11-04","2024-11"),{start:"2024-11-01",end:"2024-11-04"});
   assert.equal(clipMonth("2024-01-07","2024-11-04","2025-09"),null);
 });
+
+test("spacing baseline is per path, before pagination or noise visibility", () => {
+  const rows = [0,2,4,6,27].map((minute, i) => ({
+    ...point(minute, i * 20), path:"one", time_et:"1970-01-01 00:" + String(minute).padStart(2,"0")
+  }));
+  const list = chronology([],rows,[],"1970-01-01","1970-01-01");
+  assert.equal(list.filter(r => r.longInterval).length, 1);
+  assert.equal(list.at(-1).seconds, 1260);
+});

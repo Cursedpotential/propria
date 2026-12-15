@@ -55,20 +55,6 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/modules/Probata/probata:${{ github.workspace }}/modules/Consignatio/ContainerStudio/src:${{ github.workspace }}/modules/Consignatio/Intake/backend/src
         run: python -m pytest -q -o addopts="" tests
 
-  geo-format-report:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - working-directory: modules/Probata/probata/modules/workbench/web
-        run: |
-          npm ci --no-audit --no-fund
-          folder=src/app/unit-workspace/geo
-          node_modules/.bin/prettier --config ../../../../../../config/frontend-lint/.prettierrc --write "$folder"/{geo-device-review-bar.tsx,geo-grid.tsx,geo-map.tsx,geo-module.tsx,geo-pane.tsx,geo-scope-bar.tsx,geo-track-timeline.tsx,geo-view-state.ts}
-          git diff --relative --no-color --unified=1 -- "$folder"
-          node_modules/.bin/tsc --noEmit
   web:
     name: Workbench web lint, build and smoke
     runs-on: ubuntu-latest

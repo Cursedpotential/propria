@@ -689,7 +689,8 @@ export function GeoMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || state !== "ready" || !map.getLayer("geo-track-selected")) return;
-    const pathId = layers.paths && !playback ? (selected?.kind === "path" ? selected.id : cursorPoint?.path ?? "") : "";
+    const pathId =
+      layers.paths && !playback ? (selected?.kind === "path" ? selected.id : (cursorPoint?.path ?? "")) : "";
     const filter: import("maplibre-gl").FilterSpecification = [
       "all",
       ["==", ["geometry-type"], "LineString"],

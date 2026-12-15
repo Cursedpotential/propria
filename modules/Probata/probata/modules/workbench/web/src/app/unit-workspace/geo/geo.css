@@ -864,7 +864,8 @@
   align-items: center;
   gap: 8px;
   min-height: 24px;
-  padding: 3px 12px 3px 152px;
+  padding: 6px 10px;
+  flex-wrap: wrap;
   font-size: var(--geo-meta);
   cursor: pointer;
   white-space: nowrap;
@@ -1882,7 +1883,6 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
   grid-template-columns: minmax(0, clamp(260px, var(--gt-width), calc(100% - 320px))) 14px minmax(0, 1fr);
   grid-template-areas: "rail split map" "height height height";
   gap: 0;
-  container-type: inline-size;
 }
 .gt-layout > .pw-geo-mapbox { grid-area: map; height: var(--gt-height); }
 .gt-layout > .pw-geo-mapbox > .pw-geo-map { height: 100%; min-height: 0; }
@@ -1975,3 +1975,9 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
   .gt-layout > .pw-geo-mapbox { height: min(var(--gt-height), 72vh); }
   .gt-rail { height: min(var(--gt-height), 72vh); }
 }
+
+.gt-rail .pw-geo-pathpoint .pw-geo-rec-time { flex: 0 0 auto; }
+.gt-rail .pw-geo-pathpoint .pw-geo-rec-sub { flex-basis: 100%; white-space: normal; }
+.gt-flow > small { padding: 5px 9px; }
+.gt-row[data-delay="true"] .gt-delta { color: #ffbf70; font-weight: 650; }
+.gt-rail .pw-geo-side-list { min-height: 0; }
