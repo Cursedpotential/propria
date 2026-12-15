@@ -21,6 +21,8 @@ import {
   geoErrorText,
   useGeoBasemapKeys,
   useGeoFlags,
+  useGeoAnnotations,
+  type GeoAnnotation,
   useGeoHomes,
   useGeoLocationChoices,
   useGeoPart,
@@ -40,6 +42,8 @@ import { SummaryFields, SummaryState } from "../workspace-summary";
 import {
   ACTIVITY_COLOR,
   GPS_POINT_COLOR,
+  VISIT_COLOR,
+  PATH_COLOR,
   ALIGNMENT_COLORS,
   DUAL_COLOR,
   TYPE_COLORS,
@@ -50,7 +54,10 @@ import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
 import { Grip, usePaneSize } from "./geo-pane";
 import { TrackTimeline } from "./geo-track-timeline";
-import { chronology, clipMonth } from "./geo-chronology.mjs";
+import { GeoMark } from "./geo-mark";
+import { SavedNotes, type NoteTools } from "./geo-annotation-editor";
+import { mapAssets } from "./geo-map-assets";
+import { chronology, clipMonth, sourceDay } from "./geo-chronology.mjs";
 import { defaults, deviceReview, type DeviceEpisode } from "./geo-device-review.mjs";
 import { DeviceReview } from "./geo-device-review-bar";
 import { GeoRecords, type GeoListRow } from "./geo-records";
@@ -97,13 +104,35 @@ type Register = (items: ExportItem[]) => void;
 /** Layers with a chronological record list. */
 const DRAWN = ["visits", "activities", "paths", "points", "heat"] as const;
 type Ticks = Record<(typeof DRAWN)[number], boolean>;
-const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {
-  visits: ["Visits", "#5AA8F7"],
-  activities: ["Activities", ACTIVITY_COLOR],
-  paths: ["Paths", "#9AA1A9"],
-  points: ["GPS points", GPS_POINT_COLOR],
-  heat: ["Heatmap", ""],
-};
+const LAYERS = {
+  visits: ["Visits", "visit"],
+  activities: ["Activities", "activity"],
+  paths: ["Paths", "path"],
+  points: ["GPS points", "point"],
+  heat: ["Heatmap", null],
+} as const;
+const EMPTY: never[] = [];
+
+function useNotes(sha: string, enabled: boolean, view: GeoView, set: Set): NoteTools {
+  const notes = useGeoAnnotations(sha, enabled);
+  const devices = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of notes.list.data ?? []) {
+      if (!item.device) continue;
+      for (const t of item.targets) if (t.kind === "point" && !map.has(t.id)) map.set(t.id, item.device);
+    }
+    return map;
+  }, [notes.list.data]);
+  const jump = (target: GeoAnnotation["targets"][number]) => {
+    const day = target.at.slice(0, 10);
+    set({
+      tab: "map", scope: defaultScope(day, day), monthFocus: undefined, detailDay: null, follow: null,
+      selection: { kind: target.kind, id: target.id },
+      layers: { ...view.layers, visits: true, points: true, paths: true, activities: true },
+    }, { push: true });
+  };
+  return { ...notes, devices, jump };
+}
 const fallback = <p className="pw-geo-empty">Loading…</p>;
 
 /** Keep one map mounted while the inspector, selected point and month change. */
@@ -136,6 +165,9 @@ function MapView({
     selection?.kind === "path" && linkedFix?.startsWith(`path:${selection.id}:`) ? "details" : "timeline"
   );
   const reviewing = pane === "review";
+  const [classify, setClassify] = useState(false);
+  const tools = useNotes(sha, DRAWN.some((k) => layers[k]), view, set);
+  const locations = useGeoLocationChoices(sha);
   const [rules, setRules] = useState(defaults);
   const [opened, setOpened] = useState<DeviceEpisode>();
   const drawn = DRAWN.some((k) => layers[k]) || reviewing;
@@ -223,6 +255,7 @@ function MapView({
                   ...p,
                   points: p.points.filter((_, i) => keep[i]),
                   point_times_et: p.point_times_et.filter((_, i) => keep[i]),
+                  point_record_ids: p.point_record_ids?.filter((_, i) => keep[i]),
                 };
           }),
     [allPaths, hideNoise, isNoise, hasMonth, within]
@@ -278,9 +311,10 @@ function MapView({
         layers.points || layers.paths ? allPoints : [],
         layers.paths ? allPaths : [],
         start,
-        end
+        end,
+        tools.devices
       ),
-    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end]
+    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end, tools.devices]
   );
   const hidden = useMemo(
     () => new globalThis.Set(hideNoise ? allPoints.filter((p) => isNoise(p.noise_m, p.noise)).map((p) => p.id) : []),
@@ -291,6 +325,7 @@ function MapView({
       ? (episode?.points.find((p) => p.id === selection.id) ?? allPoints.find((p) => p.id === selection.id))
       : undefined;
   const listRows = useMemo<GeoListRow[]>(() => {
+    if (pane !== "details" && drawn) return [];
     const out: GeoListRow[] = records.rows.map((r) =>
       short
         ? {
@@ -340,16 +375,16 @@ function MapView({
         });
       }
     return out.filter((item) => !grouped.has(item.key)).sort((x, y) => x.start_et.localeCompare(y.start_et));
-  }, [records.rows, short, layers.points, allPaths, shownPoints]);
+  }, [records.rows, short, layers.points, allPaths, shownPoints, pane, drawn]);
   const onSelect = (next: GeoSelection) => {
     setFocus(null);
     set({ selection: next });
   };
   const readError = detail.error || paths.error || points.error || homes.error || activities.error || records.error;
-  const count = (label: string, w: GeoWindow<unknown> | undefined, shown: number) =>
+  const count = (label: "activities" | "paths" | "points", w: GeoWindow<unknown> | undefined, shown: number) =>
     w ? (
-      <div>
-        {shown.toLocaleString()} <span>{label}</span>
+      <div className="gt-count">
+        <GeoMark kind={LAYERS[label][1]} /> <span>{label}</span> <strong>{shown.toLocaleString()}</strong>
         {w.truncated ? <span> (cut at {w.limit.toLocaleString()})</span> : null}
       </div>
     ) : null;
@@ -393,13 +428,15 @@ function MapView({
           <GeoMap
             scopeKey={`${sha}:${basis.location_basis}`}
             visits={visits}
-            activities={short && layers.activities ? allActivities : []}
-            paths={short ? shownPaths : []}
-            points={short ? shownPoints : []}
+            activities={short && layers.activities ? allActivities : EMPTY}
+            paths={short ? shownPaths : EMPTY}
+            points={short ? shownPoints : EMPTY}
             signals={recorded.error ? undefined : episode?.points}
             cursorPoint={cursor}
-            homes={homes.data ?? []}
-            locations={[]}
+            homes={homes.data ?? EMPTY}
+            locations={locations.data ?? EMPTY}
+            devices={tools.devices}
+            classify={classify}
             layers={layers}
             basemap={basemap}
             selected={selection}
@@ -442,15 +479,15 @@ function MapView({
             ) : null}
           </div>
           <div className="pw-geo-layers-body" hidden={!layersOpen}>
-            {(Object.keys(LAYER_DOTS) as Array<keyof Ticks>).map((k) => (
-              <label key={k} className="pw-geo-check">
+            {(Object.keys(LAYERS) as Array<keyof Ticks>).map((k) => (
+              <label key={k} className="pw-geo-check gt-layer">
                 <input
                   type="checkbox"
                   checked={layers[k]}
                   onChange={() => set({ layers: { ...layers, [k]: !layers[k] } })}
                 />
-                {LAYER_DOTS[k][1] ? <i className="pw-geo-dot" style={{ background: LAYER_DOTS[k][1] }} /> : null}
-                {LAYER_DOTS[k][0]}
+                {k !== "heat" && <GeoMark kind={LAYERS[k][1]} />}
+                {LAYERS[k][0]}
               </label>
             ))}
             <hr />
@@ -498,8 +535,19 @@ function MapView({
             </label>
             <details className="pw-geo-legend-box">
               <summary>Legend</summary>
+              <dl className="gt-legend">
+                <dt><GeoMark kind="visit" /> Visit</dt><dd>Time at a place, with a start and end.</dd>
+                <dt><GeoMark kind="point" /> GPS point</dt><dd>One timestamped position. Orange for Device 1, pink for Device 2.</dd>
+                <dt><GeoMark kind="path" /> Path</dt><dd>Recorded points connected in order. P is the source segment number.</dd>
+                <dt><GeoMark kind="activity" /> Activity</dt><dd>Reported movement between two endpoints. The dashed line shows their connection.</dd>
+                <dt><GeoMark kind="gap" /> Event gap</dt><dd>Time between source events. Points can still occur here.</dd>
+              </dl>
+              <label className="pw-geo-check">
+                <input type="checkbox" checked={classify} onChange={(e) => setClassify(e.target.checked)} />
+                Color by place and path type
+              </label>
               <ul className="pw-geo-legend">
-                {Object.entries(TYPE_COLORS).map(([type, color]) => (
+                {classify && Object.entries(TYPE_COLORS).map(([type, color]) => (
                   <li key={type}>
                     <i style={{ background: color }} />
                     {type.replaceAll("_", " ").toLowerCase()}
@@ -521,7 +569,7 @@ function MapView({
                   <i style={{ background: DUAL_COLOR }} />
                   GPS pattern for review
                 </li>
-                {Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
+                {classify && Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
                   <li key={kind}>
                     <i className="pw-geo-line" style={{ background: color }} />
                     path: {kind.replace("_", " ")}
@@ -551,8 +599,8 @@ function MapView({
         {drawn ? (
           <div className="pw-geo-overlay pw-geo-mapcount" role="status">
             {layers.visits ? (
-              <div>
-                {visits.length.toLocaleString()} <span>visits</span>
+              <div className="gt-count">
+                <GeoMark kind="visit" /> <span>visits</span> <strong>{visits.length.toLocaleString()}</strong>
                 {visitRows?.truncated ? <span> (first {visits.length.toLocaleString()})</span> : null}
               </div>
             ) : null}
@@ -623,6 +671,8 @@ function MapView({
             <TrackTimeline
               key={sha}
               rows={timeline}
+              tools={tools}
+              pairMinutes={rules.minutes}
               hidden={hidden}
               visiblePane={pane === "timeline"}
               selection={selection}
@@ -697,6 +747,12 @@ export function GeoModule() {
   const sources = useGeoSources();
   const source = view.source || sources.data?.[0]?.sha256 || "";
   const status = useGeoVerificationStatus(source);
+  useGeoBasemapKeys();
+  useEffect(() => {
+    if (view.tab === "map") {
+      void Promise.all([import("./geo-map"), mapAssets()]).catch(() => undefined);
+    }
+  }, [view.tab]);
   const summary = useGeoSummary(source);
   const targetScope = summary.data ? initialWindowScope(summary.data.first_et, summary.data.last_et) : null;
   const cache = useQueryClient();
@@ -757,30 +813,34 @@ export function GeoModule() {
           </button>
         </div>
       ) : null}
-      <GeoModuleContent />
+      <GeoModuleContent waiting={view.locationBasis === "verified" && !!source && status.isPending} />
     </GeoBasisContext.Provider>
   );
 }
 
 /** Geo views beneath the shared basis provider; source records are retained in both interpretations. */
-function GeoModuleContent() {
+function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const { view, set, back } = useGeoView();
   const { tab, follow } = view;
   const basis = useGeoBasis();
   const sources = useGeoSources();
   const sha = view.source || sources.data?.[0]?.sha256 || "";
   const summary = useGeoSummary(sha);
-  const choices = useGeoLocationChoices(sha);
+  const choices = useGeoLocationChoices(waiting ? "" : sha);
   const homes = useGeoHomes();
-  const monthly = useGeoPart<GeoMonthly>(sha, "monthly");
-  const flags = useGeoFlags();
+  const monthly = useGeoPart<GeoMonthly>(sha, "monthly", !waiting);
+  const flags = useGeoFlags(!waiting);
+  const savedNotes = useNotes(sha, tab === "flagged", view, set);
   const s = summary.data;
-  const fallbackScope = useMemo(() => (s ? initialWindowScope(s.first_et, s.last_et) : null), [s]);
+  const source = sources.data?.find((x) => x.sha256 === sha);
+  const first = s?.first_et.slice(0, 10) ?? sourceDay(source?.first_start);
+  const last = s?.last_et.slice(0, 10) ?? sourceDay(source?.last_end);
+  const fallbackScope = useMemo(() => (first && last ? initialWindowScope(first, last) : null), [first, last]);
   const scopeA = view.scope ?? fallbackScope;
   const focused = scopeA && tab === "map" ? clipMonth(scopeA.start, scopeA.end, view.monthFocus) : null;
   const spec = tabSpec(tab);
   const group = spec.group;
-  const queryA = useGeoQuery(sha, scopeA ? toApiScope(scopeA) : null);
+  const queryA = useGeoQuery(sha, !waiting && scopeA ? toApiScope(scopeA) : null);
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   // The open view registers its Export items (stamped with its tab, so a view that registers nothing shows no stale items);
   // the menu re-renders only when the labels change.
@@ -819,15 +879,15 @@ function GeoModuleContent() {
     [registerExport]
   );
 
-  if (sources.isPending || summary.isPending)
+  if (sources.isPending || waiting || (!!sha && (!first || !last) && summary.isPending))
     return <SummaryState title="Reading geo data…">Listing the loaded location exports.</SummaryState>;
-  if (sources.error || summary.error)
+  if (sources.error || ((!first || !last) && summary.error))
     return (
       <SummaryState title="Geo database unavailable" error>
         {geoErrorText(sources.error || summary.error)}
       </SummaryState>
     );
-  if (!sha || !s || !scopeA)
+  if (!sha || !first || !last || !scopeA)
     return (
       <SummaryState title="No geo export loaded">
         No location export has been loaded into the geo database.
@@ -885,7 +945,7 @@ function GeoModuleContent() {
       {
         follow: { title: `visits at ${String(r.address ?? r.google_place_name ?? r.loc_key)}`, ...here },
         scope: {
-          ...(tab === "locations" && view.locationAll ? defaultScope(s.first_et, s.last_et) : scopeA),
+          ...(tab === "locations" && view.locationAll ? defaultScope(first, last) : scopeA),
           locKeys: [String(r.loc_key)],
         },
         detailDay: null,
@@ -947,14 +1007,14 @@ function GeoModuleContent() {
   );
   const nightsAway = (monthly.data?.overnights ?? []).reduce((n, m) => n + m.away, 0);
   const tiles: Array<[string, string, number | undefined]> = [
-    ["Visits", "#5AA8F7", s.visits_top_level],
-    ["Activities", ACTIVITY_COLOR, s.activities],
-    ["Paths", "#9AA1A9", s.paths],
-    ["GPS points", "", s.points],
-    ["Nested visits", "", s.visits_nested],
+    ["Visits", VISIT_COLOR, s?.visits_top_level],
+    ["Activities", ACTIVITY_COLOR, s?.activities],
+    ["Paths", PATH_COLOR, s?.paths],
+    ["GPS points", GPS_POINT_COLOR, s?.points],
+    ["Nested visits", "", s?.visits_nested],
     ["Home bases", "#C6A0FF", homes.data?.length],
     ["Nights away", "", monthly.data ? nightsAway : undefined],
-    ["Open findings", "", s.review_open],
+    ["Open findings", "", s?.review_open],
     ["Flagged", "", flags.data?.length],
   ];
   const summaryTabs = tabsOf("summaries");
@@ -996,7 +1056,7 @@ function GeoModuleContent() {
           className="pw-geo-who"
           aria-label="Person and timeline"
           value={sha}
-          title={`${s.visit_method}; times ${s.timezone}; ${s.crs}`}
+          title={s ? `${s.visit_method} · ${s.timezone} · ${s.crs}` : "Location export"}
           onChange={(e) =>
             set({ source: e.target.value, scope: null, scopeB: null, selection: null, detailDay: null, follow: null })
           }
@@ -1011,7 +1071,7 @@ function GeoModuleContent() {
         <dl
           className="pw-geo-tiles"
           aria-label="Record totals"
-          title={`${s.first_et.slice(0, 10)} – ${s.last_et.slice(0, 10)} · ${s.visit_method}`}
+          title={`${first} – ${last} · ${s?.visit_method ?? "Source totals"}`}
         >
           {tiles
             .filter((t) => t[2] !== undefined)
@@ -1026,6 +1086,7 @@ function GeoModuleContent() {
             ))}
         </dl>
       </header>
+      {summary.error && <p role="alert">Source totals unavailable. {geoErrorText(summary.error)}</p>}
       <div className="pw-geo-location-basis">
         <label htmlFor="geo-location-basis">Location basis</label>
         <select
@@ -1071,8 +1132,8 @@ function GeoModuleContent() {
           setSelectedLocation(null);
           set({ scope: next, detailDay: null, monthFocus: undefined, follow: null });
         }}
-        first={s.first_et}
-        last={s.last_et}
+        first={first}
+        last={last}
         choices={choices.data ?? []}
         homes={homes.data ?? []}
         counts={a}
@@ -1217,7 +1278,7 @@ function GeoModuleContent() {
                     selected={selectedLocation}
                     onOpenVisits={instancesRow}
                     visitScope={toApiScope(
-                      tab === "locations" && view.locationAll ? defaultScope(s.first_et, s.last_et) : scopeA
+                      tab === "locations" && view.locationAll ? defaultScope(first, last) : scopeA
                     )}
                     scopeLabel={
                       tab === "locations" && view.locationAll ? "Whole record" : scopeA.start + " – " + scopeA.end
@@ -1298,6 +1359,7 @@ function GeoModuleContent() {
         {group === "review" && (
           <>
             <div className="pw-geo-row pw-geo-toolbar">{sub("review")}</div>
+            {tab === "flagged" && <SavedNotes tools={savedNotes} />}
             <Suspense fallback={fallback}>
               {tab === "flagged" && (
                 <GeoFlagged

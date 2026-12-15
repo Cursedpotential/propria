@@ -727,6 +727,7 @@ def register_geo(app: FastAPI) -> None:
     """Add the /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
     from server.geo.read_context import install_location_basis
+    from server.geo.annotations import register_annotation_routes
     from server.geo.stalls import register_stall_routes
     from server.geo.verified import register_verified_routes
 
@@ -734,6 +735,7 @@ def register_geo(app: FastAPI) -> None:
 
     register_verified_routes(app, call, record_detail_read, graph_database(), source_sha)
     register_stall_routes(app, _geo_raw_call, graph_database(), source_sha)
+    register_annotation_routes(app, _geo_raw_call, graph_database(), source_sha, GEO_RECORD_ID)
     src = "type::record('geo_source', $sha)"
 
     @app.get("/api/geo/sources", tags=["geo"])

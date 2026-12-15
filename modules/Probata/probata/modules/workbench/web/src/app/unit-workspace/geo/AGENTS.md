@@ -54,3 +54,9 @@ Read the web module `AGENTS.md` and the server side, `server/geo/AGENTS.md`, fir
 
 Run lint and build on the VPS devbox, then use the deployed app (headless browser on the VPS) for the flow you changed,
 and check IDs and content through the API. Update these tables when files or integration points change.
+
+### GPS opening and annotation review
+- Source timestamps and verification load alongside the map assets. Summary totals can arrive later. The overview keeps every month visible. In-range month clicks change focus only, out-of-range clicks stage dates for Apply.
+- Timeline, layer toggles and counts reuse geo-mark.tsx. P numbers are source segment indices. Break timestamp ties by closing gaps before new paths and opening gaps after final points and path ends. Preserve name, address and the exact endpoint.
+- One checkbox selects the source ID, including both edges of a path or visit. geo-annotation-editor.tsx saves one grouped review item and lists it under Saved and Review → Flagged. Evidence review is a queue, person is a user-supplied association. No automatic publication or identity merge.
+- Default Device 1 is a display convention. The latest explicit point assignment overrides it. Adjacent points on different devices within the configured pairing window share one visual row. Compute spacing within a path and device. Manual annotations never change source rows or the recorded anomaly input.

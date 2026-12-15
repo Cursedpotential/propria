@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deviceReview } from "../src/app/unit-workspace/geo/geo-device-review.mjs";
 
-import { chronology, clipMonth } from "../src/app/unit-workspace/geo/geo-chronology.mjs";
+import { chronology, clipMonth, deviceRows, sourceDay } from "../src/app/unit-workspace/geo/geo-chronology.mjs";
 
 const point = (minute, meters, id = minute + "-" + meters) => ({
   id: String(id), lat: 0, lng: meters / 111195, time_utc: new Date(minute * 60000).toISOString(),
@@ -131,4 +131,53 @@ test("spacing baseline is per path, before pagination or noise visibility", () =
   const list = chronology([],rows,[],"1970-01-01","1970-01-01");
   assert.equal(list.filter(r => r.longInterval).length, 1);
   assert.equal(list.at(-1).seconds, 1260);
+});
+
+test("source calendar opens before counts and respects Eastern date boundaries", () => {
+  assert.equal(sourceDay("2030-06-01T03:45:00Z"),"2030-05-31");
+  assert.equal(sourceDay("2030-01-02T04:59:00Z"),"2030-01-01");
+  assert.equal(sourceDay("2030-01-02 04:59:00"),undefined);
+});
+test("closing fix, path end, gap, path start, opening fix have a stable order at ties", () => {
+  const d="2030-06-08", a=d+" 03:15:00", b=d+" 07:45:00";
+  const result=chronology([
+    {id:"gap",kind:"gap",start_et:a,end_et:b,from_address:"Origin",address:"Destination"},
+    {ref:"old",kind:"path",seg:53,start_et:d+" 02:30:00",end_et:a},
+    {ref:"new",kind:"path",seg:57,start_et:b,end_et:d+" 08:01:00"}
+  ],[
+    {id:"fix1",time_et:a,path:"old",place_name:"Depot",address:"12 Example St, Sample City, MI"},
+    {id:"fix2",time_et:b,path:"new",address:"12345",lat:0,lng:0}
+  ],[
+    {id:"old",point_count:2,points:[[1,1],[2,2]],point_record_ids:["p","fix1"]},
+    {id:"new",point_count:2,points:[[3,3],[4,4]],point_record_ids:["fix2","q"]}
+  ],d,d);
+  assert.deepEqual(result.map(r=>r.label),["Path starts","GPS point","Path ends","Event gap starts","Event gap ends","Path starts","GPS point","Path ends"]);
+  assert.equal(result[2].item,"Depot");
+  assert.equal(result[2].address,"12 Example St, Sample City, MI");
+  assert.equal(result[2].pathTag,"P53");
+  assert.equal(result[3].item,"Origin");
+  assert.equal(result[4].item,"Destination");
+  assert.equal(result[5].item,"ZIP 12345");
+  assert.ok(result[5].address.includes("0.00000"));
+});
+test("manual assignment retains both fixes and measures only within each device", () => {
+  const d="2030-01-05";
+  const fixes=[0,1,2,5].map((n,i)=>({id:"f"+i,path:"p",time_et:d+" 11:0"+n+":00",lat:0,lng:i/10000}));
+  const normal=chronology([],fixes,[],d,d);
+  assert.ok(normal.every(r=>r.device===1));
+  const list=chronology([],fixes,[],d,d,new Map([["f1","Device 2"]]));
+  assert.equal(list[1].seconds,undefined);
+  assert.equal(list[2].seconds,120);
+  assert.deepEqual(deviceRows(list).map(g=>g.map(p=>p.id)),[["f0","f1"],["f2"],["f3"]]);
+  assert.equal(deviceRows(list,0).length,4);
+  assert.equal(deviceRows([list[0],{kind:"gap"},list[1]]).length,3);
+});
+test("activity endpoints use separate places, point addresses do not repeat a street",()=>{
+  const d="2030-11-19";
+  const list=chronology([{id:"x",kind:"activity",start_et:d+" 01:01:00",end_et:d+" 01:30:00",
+    type:"ON_FOOT",from_place:"Hall",from_address:"1 Test St, Teston",place_name:"Park",address:"2 End Rd, Teston"}],
+    [{id:"p",time_et:d+" 01:08:00",place_name:"1 Test St",address:"1 Test St, Teston"}],[],d,d);
+  assert.deepEqual(list.map(x=>x.item),["Hall","1 Test St, Teston","Park"]);
+  assert.ok(list[0].context.includes("on foot"));
+  assert.equal(list[1].address,"");
 });

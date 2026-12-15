@@ -44,3 +44,16 @@ test("anomaly review distinguishes no records from no matches and a failed load"
   assert.match(render(12,"Read failed"), /Read failed/);
   assert.doesNotMatch(render(12,"Read failed"), /No matches/);
 });
+
+test("two assigned points share one row with distinct devices, names, addresses and a single checkbox each", () => {
+  const rows=[1,2].map((device)=>({key:"fix"+device,id:"p"+device,kind:"point",edge:"point",label:"GPS point",
+    at:"2030-11-20 14:20:00",instant:500,device,item:"Office",address:"21 Demo St, Testville"}));
+  const tools={devices:new Map(),list:{data:[]},save:{isPending:false}};
+  const html=renderToStaticMarkup(createElement(TrackTimeline,{rows,selection:null,hidden:new Set(),tools}));
+  for(const s of ["gt-pair","Device 1","Device 2","Office","21 Demo St, Testville"]) assert.ok(html.includes(s),s);
+  assert.equal((html.match(/type="checkbox"/g)??[]).length,2);
+  assert.doesNotMatch(html,/textarea/);
+  const { AnnotationEditor }=load("geo-annotation-editor");
+  const popup=renderToStaticMarkup(createElement(AnnotationEditor,{selected:rows,tools}));
+  for(const s of ["Device 2","POI","Anomaly","Needs correction","Associated person","textarea","evidence review"]) assert.ok(popup.includes(s),s);
+});

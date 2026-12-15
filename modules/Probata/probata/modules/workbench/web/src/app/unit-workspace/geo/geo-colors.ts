@@ -10,6 +10,8 @@ export interface GeoLayers {
   homes: boolean;
   heat: boolean;
 }
+export const VISIT_COLOR = "#66B5FF";
+export const PATH_COLOR = "#B797FF";
 export const ACTIVITY_COLOR = "#7FE0D0";
 export const GPS_POINT_COLOR = "#FFB454";
 /** The second-device layer (twin and flip fixes). */

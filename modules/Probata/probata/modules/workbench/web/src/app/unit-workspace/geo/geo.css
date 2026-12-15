@@ -1949,10 +1949,21 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
 .gt-delta { text-align: right; }
 .gt-row b { font-weight: 550; overflow-wrap: anywhere; }
 .gt-row[data-kind="point"] b { font-weight: 400; }
-.gt-row[data-edge="start"] b { color: #6ed7bf; }
-.gt-row[data-edge="end"] b { color: #c7b2f5; }
+.gt-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.gt-kind, .gt-count { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.gt-count { font-variant-numeric: tabular-nums; }
+.gt-count strong { margin-left: auto; padding-left: 6px; }
+.gt-mark { flex: none; vertical-align: middle; }
+.gt-tag { font: 11px ui-monospace, monospace; color: var(--pw-color-text-secondary); }
+.gt-kind b { font-size: var(--geo-meta); }
+.gt-row[data-kind="visit"] b { color: #66b5ff; }
+.gt-row[data-kind="path"] b { color: #b797ff; }
+.gt-row[data-kind="point"] b { color: #ffb454; }
+.gt-row[data-kind="activity"] b { color: #7fe0d0; }
+.gt-place { color: var(--pw-color-text-primary); font-weight: 500; }
+.gt-row[data-edge="end"] { border-bottom-color: var(--pw-color-border-control); }
 .gt-row[data-kind="gap"] { cursor: default; opacity: 1; }
-.gt-row[data-kind="gap"] b { color: #ffbf70; }
+.gt-row[data-kind="gap"] b { color: #ff998d; }
 .gt-row:hover, .gt-result:hover { background: var(--pw-color-surface-hover); }
 .gt-row[aria-current="true"] { background: #2472bf38; box-shadow: inset 3px 0 #5aa8f7; }
 .gt-review { padding: 10px; }
@@ -1964,7 +1975,20 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
 .gt-leg, .gt-result { display: block; padding: 8px; border-bottom: 1px solid var(--pw-color-border-subtle); }
 .gt-leg span { display: block; color: var(--pw-color-text-secondary); }
 .gt-leg button { margin: 4px 4px 0 0; }
-.gt-date { display: flex; gap: 3px; padding: 4px; min-width: 0; border: none; }
+.gt-range { padding: 3px 0; }
+.gt-range .pw-geo-seg { overflow-x: auto; }
+.gt-step, .gt-date { display: inline-flex; align-items: center; gap: 4px; }
+.gt-date { padding: 0; margin: 0; border: none; min-width: 0; }
+.gt-date select { padding-inline: 4px; min-width: 0; }
+.gt-range-inputs { gap: 5px 10px; }
+.gt-step .pw-geo-period-label { min-width: 62px; text-align: center; }
+.pw-geo-strip-bars button.is-on { background: color-mix(in srgb, var(--pw-color-accent) 9%, transparent); }
+.pw-geo-strip-bars button.gt-focus > span { background: #7fe0d0; }
+.pw-geo-strip-bars button.gt-focus { outline: 2px solid #7fe0d0; outline-offset: -2px; }
+.pw-geo-strip-bars button:hover { background: var(--pw-color-surface-hover); }
+.pw-geo-layers-body .gt-layer { display: flex; min-height: 25px; }
+.gt-legend dt { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.gt-legend dd { margin: 1px 0 5px; font-size: var(--geo-meta); color: var(--pw-color-text-secondary); }
 .gt-focus { outline: 2px solid #91ceff; outline-offset: -2px; }
 @media (max-width: 860px) {
   .gt-layout.pw-geo-split {
@@ -1981,3 +2005,54 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
 .gt-flow > small { padding: 5px 9px; }
 .gt-row[data-delay="true"] .gt-delta { color: #ffbf70; font-weight: 650; }
 .gt-rail .pw-geo-side-list { min-height: 0; }
+
+/* Keep the list in place while the operator checks records on different pages. */
+.gt-layout { position: relative; }
+.gt-popup {
+  position: absolute;
+  z-index: 12;
+  top: 12px;
+  right: 12px;
+  width: min(310px, 100% - clamp(260px, var(--gt-width), 100% - 320px) - 30px);
+  max-height: min(calc(var(--gt-height) - 24px), 70vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--pw-color-surface-raised);
+  color: var(--pw-color-text-primary);
+  border: 1px solid var(--pw-color-border-control);
+  border-radius: 9px;
+  box-shadow: 0 12px 40px #0008;
+  padding: 12px;
+}
+.gt-editor, .gt-editor fieldset, .gt-saved { display: grid; gap: 8px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.gt-saved { max-width: 100%; overflow-wrap: anywhere; }
+.gt-editor :is(input:not([type="checkbox"]), textarea, select), .gt-saved :is(input, select) {
+  display: block; width: 100%; padding: 6px 8px; min-width: 0; box-sizing: border-box;
+  border-radius: 5px; border: 1px solid var(--pw-color-border-control);
+  color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); font: inherit; height: auto;
+}
+.gt-editor textarea { resize: vertical; }
+.gt-saved article { padding: 8px 0; border-top: 1px solid var(--pw-color-border-subtle); }
+.gt-saved article p { margin: 4px 0; white-space: pre-wrap; }
+.gt-saved article button { margin: 4px 4px 0 0; max-width: 100%; white-space: normal; height: auto; min-height: 28px; }
+.gt-saved > .pw-geo-row button { margin-left: auto; }
+.pw-geo-views > .gt-saved { margin: 8px; max-height: 320px; overflow-y: auto; }
+.gt-entry { display: grid; grid-template-columns: 25px minmax(0,1fr); align-items: center; min-width: 0; }
+.gt-entry input[type="checkbox"] { width: 15px; height: 15px; margin: 0 auto; cursor: pointer; accent-color: var(--pw-color-accent); }
+.gt-entry .gt-row { grid-column: 2; padding: 7px 5px; gap: 4px; }
+.gt-entry[data-marked="true"] { background: var(--pw-color-surface-selected); }
+.gt-entry .gt-address { display: block; color: var(--pw-color-text-secondary); font-size: 12px; line-height: 1.35; }
+.gt-entry .gt-marked { color: #9bc8fa; }
+.gt-device { font-size: 11px; color: var(--pw-color-text-secondary); }
+.gt-entry[data-device="2"] { background: #f451a710; box-shadow: inset 2px 0 #f451a7; }
+.gt-entry[data-device="2"] :is(.gt-device, .gt-kind b, .gt-mark) { color: #ff91cc; }
+.gt-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; background: #ffb45407; }
+.gt-pair .gt-entry { align-items: start; }
+.gt-pair .gt-entry input[type="checkbox"] { margin-top: 9px; }
+.gt-pair .gt-row { grid-template-columns: minmax(0,1fr); align-content: start; height: 100%; }
+.gt-pair .gt-delta { display: flex; gap: 5px; flex-wrap: wrap; }
+.gt-pair .gt-device { font-weight: 600; }
+.gt-pair .gt-entry[data-device="1"] .gt-device { color: #ffb454; }
+@media (max-width: 860px) {
+  .gt-popup { position: fixed; top: 58px; right: 12px; width: min(310px, calc(100vw - 48px)); max-height: 45vh; }
+}

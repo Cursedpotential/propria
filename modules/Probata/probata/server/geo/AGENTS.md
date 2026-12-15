@@ -40,3 +40,6 @@
 - Every route, Activity and workflow gets a purpose/input/output/side-effect docstring.
 - Build, migration applied, deployed, live behaviour and owner acceptance are separate states; report which one you checked.
 - Update this table when a module is added or renamed.
+
+### GPS review notes
+annotations.py registers GET and POST /api/geo/sources/{sha}/annotations. Validate original point, path, activity and visit IDs against geo, then append a grouped review_flag about the export in geo2 under rule:gps_annotation. Labels, named associations, device designations and evidence review requests are operator metadata. The saved ID makes retries idempotent. No source edits or evidence promotion.
