@@ -28,6 +28,7 @@ export interface GeoColumn<T> {
   title: string;
   width?: number;
   grow?: number;
+  displayValue?: (row: T, raw: string) => string;
   value: (row: T) => string | number | null | undefined;
   sortValue?: (row: T) => string | number | null | undefined;
   link?: (row: T) => string | null | undefined;
@@ -36,6 +37,7 @@ export interface GeoColumn<T> {
 type Sort = { id: string; descending: boolean } | null;
 /** What the owner changed about a table: column order, hidden columns, widths. */
 interface Layout {
+  compact?: boolean;
   order: string[];
   hidden: string[];
   widths: Record<string, number>;
@@ -108,7 +110,16 @@ export function GeoGrid<T extends { id: string }>({
   const theme = useWorkspaceGridTheme(host);
   const layoutKey = `geo-grid:${fileName.replace(/[-.].*$/, "")}`;
   const pane = usePaneSize(layoutKey, height, 200, 1600);
-  const [layout, setLayout] = useState<Layout>(() => readLayout(layoutKey));
+  const defaults: Layout = {
+    ...EMPTY,
+    compact: true,
+    hidden: allColumns.filter((c) => c.id === "code" && c.title === "ID").map((c) => c.id),
+  };
+  const [layout, setLayout] = useState<Layout>(() => {
+    const current = readLayout(layoutKey);
+    if (current.compact) return current;
+    return { ...current, compact: true, hidden: Array.from(new Set([...current.hidden, ...defaults.hidden])) };
+  });
   const [initialSort] = useState(() => readLayout(layoutKey).sort);
   const [sort, setSort] = useState<Sort>(() => initialSort ?? null);
   useEffect(() => {
@@ -213,7 +224,13 @@ export function GeoGrid<T extends { id: string }>({
             }
           : { kind: GridCellKind.Text, data: "", displayData: "", allowOverlay: false, readonly: true };
       const value = text(column.value(item));
-      return { kind: GridCellKind.Text, data: value, displayData: value, allowOverlay: false, readonly: true };
+      return {
+        kind: GridCellKind.Text,
+        data: value,
+        displayData: column.displayValue?.(item, value) ?? value,
+        allowOverlay: false,
+        readonly: true,
+      };
     },
     [sorted, columns]
   );
@@ -247,9 +264,7 @@ export function GeoGrid<T extends { id: string }>({
         </span>
         <span className="pw-geo-grid-tools">
           <details className="pw-geo-columns">
-            <summary className="pw-button">
-              Columns{layout.hidden.length ? ` (${layout.hidden.length} hidden)` : ""}
-            </summary>
+            <summary className="pw-button">Columns</summary>
             <div role="group" aria-label="Columns shown">
               {ordered.map((c) => (
                 <label key={c.id} className="pw-geo-check">
@@ -262,7 +277,7 @@ export function GeoGrid<T extends { id: string }>({
                 className="pw-button"
                 onClick={() => {
                   setSort(null);
-                  setLayout(EMPTY);
+                  setLayout(defaults);
                 }}
               >
                 Reset columns

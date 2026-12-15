@@ -233,3 +233,37 @@ test("isolated fixes, conflicting simultaneous fixes and long silence do not est
   const chosen=new Map(samples.map(p=>[p.id,"Device 2"]));
   assert.deepEqual(deviceParts(samples,chosen).get("pair").map(s=>s.kind),["fix","fix","fix"]);
 });
+
+import {compactAddress, usDate, shortDay, time12, pointText, recordedXY, mapUrl} from "../src/app/unit-workspace/geo/geo-display.mjs";
+import {clipFocus} from "../src/app/unit-workspace/geo/geo-chronology.mjs";
+test("recorded validation uses unrounded lng/lat, ignores corrections and never geocodes address text",()=>{
+  const day="2030-01-01",at=day+" 08:00:00";
+  const p={id:"p",time_et:at,lat:24,lng:17,recorded_xy:[0,43.1234567891],effective_place:{label:"Other",address:"Sample City"}};
+  const rows=chronology([{id:"a",kind:"activity",start_et:at,end_et:day+" 08:10:00",recorded_start_xy:[1,2],map_link:"bad"},
+    {id:"v",kind:"visit",start_et:at,recorded_xy:[10,-1.234567891]},
+    {id:"g",kind:"gap",start_utc:"2030-01-01T13:00:00Z",end_utc:"2030-01-01T14:00:00Z",start_et:at,end_et:day+" 09:00:00",lat:20,lng:20}],
+    [p],[{id:"path",points:[[19,20,0]],recorded_points:[[2,5,0]],start_et:at,end_et:at,point_count:1}],day,day);
+  assert.equal(rows.find(r=>r.id==="p").coordinates,"43.1234567891, 0");
+  assert.equal(rows.find(r=>r.id==="v").coordinates,"-1.234567891, 10");
+  assert.equal(rows.find(r=>r.id==="path").coordinates,"5, 2");
+  assert.deepEqual(rows.filter(r=>r.id==="a").map(r=>r.coordinates),["2, 1",undefined]);
+  assert.equal(rows.filter(r=>r.gap && !r.coordinates).length,2);
+  assert.equal(pointText(recordedXY({effective_place:{label:"test"},lat:5,lng:2})),undefined);
+  assert.equal(mapUrl("11 Test St"),undefined);
+  assert.equal(mapUrl("91, 0"),undefined);
+  assert.equal(pointText([null,0]),undefined);
+  assert.equal(pointText([0,0]),"0, 0");
+});
+test("Eastern compact clocks, exact dates and independent month and week zoom",()=>{
+  assert.equal(usDate("2031-01-02"),"01/02/2031");
+  assert.equal(shortDay("2031-01-02"),"Thu");
+  assert.equal(time12("2031-01-02 00:05:00.000","2031-01-01"),"12:05:00 AM +1d");
+  assert.equal(time12("2031-01-02 12:01:45.456"),"12:01:45.456 PM");
+  assert.equal(time12("2031-01-02 21:03:03.123456"),"9:03:03.123456 PM");
+  assert.equal(compactAddress("11 Test St, Sample City, MI 12345 US"),"11 Test St, Sample City");
+  assert.equal(compactAddress("Office"),"Office");
+  const start="2031-01-02",end="2031-03-02";
+  assert.deepEqual(clipFocus(start,end,"2030-12-30"),{start,end:"2031-01-05"});
+  assert.deepEqual(clipFocus(start,end,"2031-03"),{start:"2031-03-01",end});
+  assert.equal(clipFocus(start,end,"2031-04"),null);
+});

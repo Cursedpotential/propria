@@ -8,7 +8,7 @@ export interface TimelineRow {
   source?: string;
   utc?: string;
   coordinates?: string;
-  link?: string;
+  gap?: { start: string; end: string };
   kind: "point" | "path" | "visit" | "activity" | "gap";
   edge: "start" | "end" | "point" | "instant";
   context?: string;
@@ -35,6 +35,7 @@ export function chronology(
   parts?: DeviceParts
 ): TimelineRow[];
 export function deviceRows(rows: TimelineRow[], minutes?: number): TimelineRow[][];
+export function clipFocus(start: string, end: string, key?: string): { start: string; end: string } | null;
 export function clipMonth(start: string, end: string, month?: string): { start: string; end: string } | null;
 
 export type ReviewBounds = { from: string; until: string };

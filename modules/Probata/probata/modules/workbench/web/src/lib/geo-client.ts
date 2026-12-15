@@ -56,6 +56,9 @@ export function useGeoVerificationStatus(sha: string) {
 
 /** Projected location metadata is separate from every provider's original fields. */
 export interface GeoLocationProjection {
+  recorded_xy?: [number, number];
+  recorded_start_xy?: [number, number];
+  recorded_end_xy?: [number, number];
   effective_place?: { place_id?: string; label?: string; address?: string | null; point?: [number, number] } | null;
   verified_location?: unknown;
   recorded_location?: unknown;
@@ -162,6 +165,7 @@ export interface GeoPath extends GeoLocationProjection {
   point_record_ids?: string[];
   activity?: string | null;
   point_count: number;
+  recorded_points?: Array<[number, number, number]>;
   points: Array<[number, number, number]>;
   point_times_et: string[];
   point_noise?: boolean[];
@@ -171,7 +175,6 @@ export interface GeoPath extends GeoLocationProjection {
 }
 export interface GeoPoint extends GeoLocationProjection {
   time_utc?: string;
-  recorded_xy?: [number, number];
   id: string;
   time_et: string;
   lng: number;
@@ -584,6 +587,12 @@ export function useGeoQuery(sha: string, scope: GeoScope | null) {
   });
 }
 /** Every visited location for the place picker. */
+type GapFix = { xy?: [number, number]; utc?: string };
+export type GapPoints = { before: GapFix; after: GapFix };
+export function geoGapPoints(sha: string, start: string, end: string, signal?: AbortSignal) {
+  return geoGet<GapPoints>(`/sources/${sha}/gap-points?${new URLSearchParams({ start, end })}`, signal);
+}
+
 /** One data gap (table geo_gap): no recorded data between two events. */
 export interface GeoGap {
   key: unknown;

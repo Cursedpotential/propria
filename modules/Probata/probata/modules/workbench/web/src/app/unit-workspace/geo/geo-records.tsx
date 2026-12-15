@@ -11,6 +11,8 @@
  * clipboard; links open a new tab.
  * Byline: Claude Code · Fable 5.2 · 2026-11-12. Fields from the Inspector in geo-module.tsx (Claude Code · Opus 5.5 · 2026-11-10).
  */
+import { PointActions } from "./geo-point-actions";
+import { pointText, recordedXY, time12, usStamp, shortDay, usDate } from "./geo-display.mjs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   useGeoLocationChoices,
@@ -58,42 +60,15 @@ const DOT: Record<Kind, string> = {
 
 /** A coordinate as "lat, lng" text (Google order), with a copy button. Inputs: lat and lng in degrees. */
 export function Coords({ lat, lng }: { lat: number; lng: number }) {
-  const text = `${lat}, ${lng}`;
-  return (
+  const text = pointText([lng, lat]);
+  return text ? (
     <span className="pw-geo-coords">
       <span className="pw-geo-mono">{text}</span>
-      <button
-        type="button"
-        className="pw-geo-btn pw-geo-icon pw-geo-icon--small"
-        title="Copy coordinates"
-        aria-label={`Copy ${text}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          void navigator.clipboard?.writeText(text).catch(() => undefined);
-        }}
-      >
-        ⧉
-      </button>
+      <PointActions coordinates={text} />
     </span>
-  );
+  ) : null;
 }
-/** A link that opens in a new tab, or a dash. */
-const link = (label: string, href?: string | null) =>
-  href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {label}
-    </a>
-  ) : (
-    "—"
-  );
-/** [lng, lat] (the API's order) as a Coords element. */
-const lngLat = (c: unknown): ReactNode =>
-  Array.isArray(c) && c.length >= 2 ? <Coords lat={Number(c[1])} lng={Number(c[0])} /> : "—";
-/** The lat/lng a Google Maps link points at, or null. */
-function fromMapLink(href: unknown): [number, number] | null {
-  const m = typeof href === "string" ? /query=(-?[\d.]+),(-?[\d.]+)/.exec(href) : null;
-  return m ? [Number(m[1]), Number(m[2])] : null;
-}
+const lngLat = (c?: readonly number[]): ReactNode => (pointText(c) && c ? <Coords lat={c[1]} lng={c[0]} /> : "—");
 /** The street part of an address ("4024 Davison Rd"), and the rest ("Burton, MI 48509 US"). */
 const street = (address: unknown) =>
   String(address ?? "")
@@ -111,8 +86,7 @@ const words = (v: unknown) =>
     .toLowerCase();
 
 type Fields = Array<[string, ReactNode]>;
-/** A start and end as one line: the date once when both fall on the same day ("2024-05-01 11:28:00 – 11:59:00 ET"). */
-const span = (a: string, b: string) => `${a} – ${a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b} ET`;
+const span = (a: string, b: string) => usStamp(a) + " – " + time12(b, a) + " ET";
 /** The fields whose values may run onto more lines; every other value stays on one line. */
 const WRAPS = new Set(["Note", "Address", "At home", "Method", "From", "To"]);
 /** Every field of a path, with its first and last point and its alignment with activities. */
@@ -122,8 +96,8 @@ function pathFields(p: GeoPath): Fields {
     ["Duration", p.duration_hm],
     ["Points", String(p.point_count)],
     ["Miles", String(p.distance_mi)],
-    ["First point", lngLat(p.points[0])],
-    ["Last point", lngLat(p.points[p.points.length - 1])],
+    ["First point", lngLat((p.recorded_points ?? p.points)[0])],
+    ["Last point", lngLat((p.recorded_points ?? p.points).at(-1))],
     ["Alignment", words(p.alignment) || "—"],
     ["Noise points", String(p.noise_points ?? 0)],
     ["ID", p.code ?? "—"],
@@ -141,7 +115,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
     return [
       ["Path record", p.path],
       ["Duplicate of", p.duplicate_of ?? "—"],
-      ["Point", `${p.time_et} ET`],
+      ["Point", `${usStamp(p.time_et)} ET`],
       ["ID", p.code ?? "—"],
       ["Noise", p.noise ? (p.noise_reason ?? "yes") : "no"],
       ...(dual
@@ -153,8 +127,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
         : []),
       ["Address", p.address ?? "—"],
       ["Place name", p.place_name ?? "—"],
-      ["Coordinates", <Coords key="coordinates" lat={p.lat} lng={p.lng} />],
-      ["Maps link", link("Google Maps", p.map_link)],
+      ["Coordinates", lngLat(recordedXY(p))],
       ["Since previous", p.gap_prev_hm ?? "—"],
       ["Step", has(p.step_mi) ? `${p.step_mi} mi` : "—"],
       ["Radar match", p.radar_match ?? "—"],
@@ -174,9 +147,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
       ["Google place", v.google_place_name ?? "—"],
       ["Google address", v.google_address ?? "Not supplied in this view"],
       ["Radar match", v.radar_match ?? "Not supplied in this view"],
-      ["Coordinates", <Coords key="coordinates" lat={v.lat} lng={v.lng} />],
-      ["Google place link", link("Open Google place", v.google_place_url)],
-      ["Maps link", link("Google Maps", v.map_link)],
+      ["Coordinates", lngLat(recordedXY(v))],
       ["Overnight", v.overnight ? "yes" : "no"],
       ["Late night", v.late ? "yes" : "no"],
       [
@@ -191,9 +162,8 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
       ["Record", v.id],
     ];
   }
-  const at =
-    has(row.lat) && has(row.lng) ? ([Number(row.lat), Number(row.lng)] as [number, number]) : fromMapLink(row.map_link);
-  const from = fromMapLink(row.from_map_link);
+  const at = recordedXY(row);
+  const from = item.kind === "activity" || item.kind === "path" ? recordedXY(row, "start") : undefined;
   const cols = GEO_TABLE_SPECS.events.columns.filter(
     (c) => (dual || !("dual" in c && c.dual)) && !("link" in c && c.link)
   );
@@ -202,21 +172,10 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
       .map((c) => [c.title, columnValue(c, row)] as [string, unknown])
       .filter(([, v]) => has(v))
       .map(([k, v]) => [k, String(v)] as [string, ReactNode]),
-    ...(from
-      ? ([
-          ["From coordinates", <Coords key="from-coordinates" lat={from[0]} lng={from[1]} />],
-          ["From map", link("Google Maps", row.from_map_link as string | null)],
-        ] as Fields)
-      : []),
+    ...(from ? ([["From coordinates", lngLat(from)]] as Fields) : []),
     ...(at
-      ? ([
-          [
-            item.kind === "activity" ? "To coordinates" : "Coordinates",
-            <Coords key="coordinates" lat={at[0]} lng={at[1]} />,
-          ],
-        ] as Fields)
+      ? ([[item.kind === "activity" || item.kind === "path" ? "To coordinates" : "Coordinates", lngLat(at)]] as Fields)
       : []),
-    ["Maps link", link("Google Maps", row.map_link as string | null)],
     ...(item.ref ? ([["Record", item.ref]] as Fields) : []),
   ];
 }
@@ -232,7 +191,7 @@ function summary(
   const row = item.row,
     s = item.start_et,
     e = String(row.end_et ?? "");
-  const time = e && e.slice(11, 16) !== s.slice(11, 16) ? `${s.slice(11, 16)} – ${e.slice(11, 16)}` : s.slice(11, 16);
+  const time = e && e !== s ? time12(s) + " – " + time12(e, s) : time12(s);
   const length = String(row.duration_hm ?? "");
   const distance = path?.distance_mi ?? row.distance_mi;
   const miles = has(distance) ? `${String(distance)} mi` : "";
@@ -269,13 +228,6 @@ function summary(
   const name = st || named || "—";
   return { time, name, sub: named && named !== name ? named : cityOf(row.address), length };
 }
-const DAY_NAME = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 /** The home bases, before anything is drawn: address, dates and "lat, lng"; a click flies the map there. */
 function HomeList({ homes, onFocus }: { homes: GeoHome[]; onFocus: (lngLat: [number, number]) => void }) {
@@ -415,7 +367,7 @@ function PathPoints({
           )}
           {current !== null && (
             <span role="status">
-              Point {current + 1} of {path.points.length} {path.point_times_et[current]?.slice(11, 19) || ""}
+              Point {current + 1} of {path.points.length} {time12(path.point_times_et[current])}
             </span>
           )}
         </div>
@@ -452,8 +404,8 @@ function PathPoints({
                 onChange={() => onToggle(known.id)}
               />
             ) : null}
-            <span className="pw-geo-rec-time">{t.slice(11, 19)}</span>
-            <Coords lat={c[1]} lng={c[0]} />
+            <span className="pw-geo-rec-time">{time12(t)}</span>
+            {lngLat(known ? recordedXY(known) : (path.recorded_points?.[i] ?? c))}
             <span className="pw-geo-rec-sub">
               {[known?.address, path.point_noise?.[i] ? "noise" : "", !known ? "Point metadata unavailable" : ""]
                 .filter(Boolean)
@@ -684,7 +636,7 @@ export function GeoRecords({
       day = d;
       items.push(
         <div key={`d-${d}`} className="pw-geo-day">
-          {d ? DAY_NAME.format(new Date(`${d}T12:00:00Z`)) : "—"} · {(perDay.get(d) ?? 0).toLocaleString()}
+          {d ? shortDay(d) + " " + usDate(d) : "—"} · {(perDay.get(d) ?? 0).toLocaleString()}
         </div>
       );
     }

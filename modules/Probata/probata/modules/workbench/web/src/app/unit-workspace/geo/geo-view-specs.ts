@@ -72,11 +72,15 @@ const open = (id: string, title: string, width: number, link: string, text = "Op
   link,
 });
 
+const dateColumns = [col("date", "Date", 100, "date_local"), col("wd", "Day", 54, "weekday")];
+const periodColumns = [
+  ...dateColumns,
+  col("start", "Start (ET)", 108, "start_et"),
+  col("end", "End (ET)", 131, "end_et"),
+];
 const VISIT_COLUMNS: ColumnSpec[] = [
-  col("start", "Start (ET)", 160, "start_et"),
-  col("end", "End (ET)", 160, "end_et"),
+  ...periodColumns,
   col("dur", "Stay", 85, "duration_hm"),
-  col("wd", "Weekday", 95, "weekday"),
   col("addr", "Address", 260, "address", { grow: 1 }),
   col("gname", "Google place", 200, "google_place_name"),
   col("pname", "Place name", 160, "place_name"),
@@ -87,7 +91,6 @@ const VISIT_COLUMNS: ColumnSpec[] = [
   yes("lstart", "Late start", 85, "late_start"),
   yes("home", "At home", 75, "at_home"),
   col("homemi", "Home mi", 75, "home_distance_mi"),
-  open("gmap", "Google place link", 130, "google_place_url", "Google place"),
   open("map", "Maps link", 100, "map_link"),
 ];
 
@@ -107,8 +110,7 @@ export const GEO_TABLE_SPECS = {
     select: "activity",
     source: { kind: "window", part: "activities", limit: 10000 },
     columns: [
-      col("start", "Start (ET)", 160, "start_et"),
-      col("end", "End (ET)", 160, "end_et"),
+      ...periodColumns,
       col("dur", "Duration", 90, "duration_hm"),
       { id: "type", title: "Type", width: 150, fields: ["type", "raw_type"] },
       col("mi", "Miles", 70, "distance_mi"),
@@ -130,8 +132,7 @@ export const GEO_TABLE_SPECS = {
     source: { kind: "window", part: "paths", limit: 10000 },
     columns: [
       col("code", "ID", 150, "code"),
-      col("start", "Start (ET)", 160, "start_et"),
-      col("end", "End (ET)", 160, "end_et"),
+      ...periodColumns,
       col("dur", "Duration", 90, "duration_hm"),
       col("pts", "Points", 70, "point_count"),
       col("noise", "Noise points", 100, "noise_points"),
@@ -148,7 +149,8 @@ export const GEO_TABLE_SPECS = {
     source: { kind: "window", part: "points", limit: 50000, hideNoise: true },
     columns: [
       col("code", "ID", 170, "code"),
-      col("time", "Time (ET)", 160, "time_et"),
+      ...dateColumns,
+      col("time", "Time (ET)", 108, "time_et"),
       col("addr", "Address", 260, "address", { grow: 1 }),
       col("pname", "Place name", 170, "place_name"),
       col("gap", "Since previous", 110, "gap_prev_hm"),
@@ -168,10 +170,7 @@ export const GEO_TABLE_SPECS = {
     columns: [
       { id: "code", title: "ID", width: 150, fields: ["code", "id"] },
       col("kind", "Kind", 75, "kind"),
-      col("date", "Date", 100, "date_local"),
-      col("wd", "Weekday", 95, "weekday"),
-      col("start", "Start (ET)", 160, "start_et"),
-      col("end", "End (ET)", 160, "end_et"),
+      ...periodColumns,
       col("dur", "Duration", 90, "duration_hm"),
       col("fplace", "From place", 170, "from_place"),
       col("faddr", "From address", 240, "from_address"),
@@ -299,8 +298,7 @@ export const GEO_TABLE_SPECS = {
     source: { kind: "part", part: "review" },
     columns: [
       col("rule", "Rule", 200, "rule"),
-      col("start", "Start (ET)", 160, "start_et"),
-      col("end", "End (ET)", 160, "end_et"),
+      ...periodColumns,
       col("dur", "Duration", 90, "duration_hm"),
       col("detail", "Detail", 400, "detail", { grow: 1, format: "json" }),
     ],
@@ -415,6 +413,7 @@ export const tabsOf = (group: GeoViewId): TabSpec[] =>
 
 /** The one accessor: what a column shows for a row. */
 export function columnValue(column: ColumnSpec, row: Record<string, unknown>): string | number | null | undefined {
+  if (column.field === "date_local" && !row.date_local) return String(row.start_et ?? row.time_et ?? "").slice(0, 10);
   if (column.text !== undefined) return column.text;
   const raw = (column.fields ?? [column.field ?? column.id])
     .map((field) => row[field])
