@@ -213,9 +213,8 @@ async def resolve_members(request: dict) -> dict:
     """Resolve a package's members from Container Studio, or from the unit catalog.
 
     Inputs: subject, matter_id and package_id. Output: {package_id, members[]} with each
-    member's exact B2 pins. A Container Studio package (``pkg_…``) lists its members from
-    Container Studio's membership, in place, unmoved (studio_membership, a STUB bridge until the
-    listing API lands). A direct unit lists its registered sources (with occurrence and
+    member's exact provider pins. A Container Studio package (``pkg_…``) lists its members from
+    Studio's verified current placements. A direct unit lists its registered sources (with occurrence and
     version IDs); a container package lists its package-member rows with empty occurrence_id,
     version_id and source_kind, plus byte_length, so the workflow registers each source after
     detecting its format. Effects: keyed hosted reads; no parsing, no writes. Choose it as the
@@ -232,10 +231,8 @@ async def resolve_members(request: dict) -> dict:
     if listing is not None:
         from ..photo_metadata import takeout_json_candidates
 
-        roots = configured_roots()
         by_path: dict[str, list[dict]] = {}
         for member in listing["members"]:
-            member_source_ref({"source_ref": member["source_ref"]}, roots)
             by_path.setdefault(member["path"], []).append(member)
         for member in listing["members"]:
             matches = takeout_json_candidates(member["path"], by_path)
@@ -346,10 +343,11 @@ async def register_member_source(request: dict) -> dict:
         )
         if row is None or row.get("b2_version") != request["b2_version"]:
             raise ApplicationError(
-                "Member is not pinned by this package at that B2 version",
+                "Member is not pinned by this Package at that storage version",
                 non_retryable=True,
             )
-        source_ref = member_source_ref(row, configured_roots())
+        # Studio already verified this exact provider URI against its saved placement.
+        source_ref = studio_row["source_ref"] if studio_row else member_source_ref(row, configured_roots())
         if request["source_ref"] != source_ref or size != row.get("size"):
             raise ApplicationError(
                 "Member source URI or size differs from its package pin",
