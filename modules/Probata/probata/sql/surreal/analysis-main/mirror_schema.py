@@ -58,9 +58,8 @@ def types_in_order(types: dict) -> list:
     return order
 
 
-def main() -> None:
-    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).parent / "database" / "schema"
-    info = dump()
+def write_schema(info: dict, out: pathlib.Path) -> tuple[int, int]:
+    """Mirror a catalog read to the working schema directory and return counts."""
     (out / "tables").mkdir(parents=True, exist_ok=True)
 
     def write(path: pathlib.Path, lines: list) -> int:
@@ -78,7 +77,13 @@ def main() -> None:
         p = per_table[table]
         lines = [info["tables"][table]] + [p[g][k] for g in ("fields", "indexes", "events") for k in sorted(p[g])]
         count += write(out / "tables" / f"{table}.surql", [overwrite(s) for s in lines])
-    print(f"{len(kept)} tables, {count} definitions written to {out}")
+    return len(kept), count
+
+
+def main() -> None:
+    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).parent / "database" / "schema"
+    tables, definitions = write_schema(dump(), out)
+    print(f"{tables} tables, {definitions} definitions written to {out}")
 
 
 if __name__ == "__main__":
