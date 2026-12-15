@@ -1,6 +1,6 @@
 // sms-overlap reads one JSON line (Files with Name, Size, MD5, plus Own,
 // Keep and Focus thread keys), then exactly two concatenated XML streams.
-// It produces aggregate counts only. No raw publication or media extraction.
+// Set IncludeFocusIDs for a RAW lookup of left-only hashes. No publication.
 package main
 
 import (
@@ -23,6 +23,7 @@ type source struct {
 	MD5  string
 }
 type request struct {
+	IncludeFocusIDs  bool
 	Files            []source
 	Own, Keep, Focus []string
 }
@@ -141,7 +142,18 @@ func run() (err error) {
 	if _, err := in.ReadByte(); err != io.EOF {
 		return fmt.Errorf("unexpected trailing input or read failure")
 	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{"records_threads_ids": stats, "all": compare(sets[0].All, sets[1].All), "keep": compare(sets[0].Keep, sets[1].Keep), "focus": compare(sets[0].Focus, sets[1].Focus)})
+	result := map[string]any{"records_threads_ids": stats, "all": compare(sets[0].All, sets[1].All), "keep": compare(sets[0].Keep, sets[1].Keep), "focus": compare(sets[0].Focus, sets[1].Focus)}
+	if q.IncludeFocusIDs {
+		ids := []string{}
+		for id := range sets[0].Focus {
+			if sets[1].Focus[id] == nil {
+				ids = append(ids, id)
+			}
+		}
+		sort.Strings(ids)
+		result["focus_left_only_ids"] = ids
+	}
+	return json.NewEncoder(os.Stdout).Encode(result)
 }
 func main() {
 	if err := run(); err != nil {
