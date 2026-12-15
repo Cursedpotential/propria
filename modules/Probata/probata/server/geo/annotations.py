@@ -17,7 +17,7 @@ RETURN { rows: array::map($targets, |$t| {
     LET $r = type::record('geo_' + $t.kind, $key);
     LET $at = IF $t.kind = 'point' THEN $r.time_utc
               ELSE IF $t.kind = 'path' THEN (type::record('geo_path_d', $key).first_point_utc ?? $r.start_utc)
-              ELSE $r.start_utc END END;
+              ELSE $r.start_utc END;
     RETURN { valid: $r.source = type::record('geo_source', $sha), kind: $t.kind,
              id: $t.id, at: IF $at != NONE THEN fn::geo_et($at) END };
 }) };

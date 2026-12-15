@@ -209,6 +209,27 @@ async def _geo_raw_call(sql: str, params: dict[str, Any], database: str | None =
     return plain(result)
 
 
+def source_clock_sql(requested: str, prepared: str) -> str:
+    """Extend only the timeline responses with original times in their existing database round trip."""
+    point_window = requested.startswith("RETURN fn::geo_window_points(")
+    events = requested.startswith("RETURN fn::geo_events(")
+    scoped = requested.startswith("RETURN fn::geo_scoped_events(")
+    if not (point_window or events or scoped):
+        return prepared
+    # The existing adapters choose the location basis and preserve the canonical original ref.
+    # Bind the source clock by that exact reference, never by a place or rounded timestamp.
+    expr = prepared.removeprefix("RETURN ").removesuffix(";")
+    rows = "$page" if events else "$page.rows"
+    fields = (
+        "{ time_utc: $r.id.time_utc }"
+        if point_window
+        else "{ start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime }"
+    )
+    mapped = f"array::map({rows}, |$r| object::extend($r, {fields}))"
+    projected = mapped if events else "object::extend($page, { rows: " + mapped + " })"
+    return f"RETURN {{ LET $page = {expr}; RETURN {projected}; }};"
+
+
 async def call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
     """Run a Geo capability with the authoritative server location basis and registry snapshot.
 
@@ -218,7 +239,10 @@ async def call(sql: str, params: dict[str, Any], database: str | None = None) ->
     """
     from server.geo.read_context import prepare_geo_read
 
+    requested_sql = sql
     sql, params = await prepare_geo_read(_geo_raw_call, graph_database(), sql, params, database)
+    if database is None:
+        sql = source_clock_sql(requested_sql, sql)
     return await _geo_raw_call(sql, params, database=database)
 
 
