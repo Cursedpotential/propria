@@ -45,6 +45,16 @@ services:
       ENABLE_SEARCH: "false"
     volumes:
       - /data/probata/volumes/seafile/shared:/shared
+      - type: bind
+        source: ${SEAFILE_METADATA_ROOT:?Set the mounted Seafile metadata root in Coolify}/commits
+        target: /shared/seafile/seafile-data/storage/commits
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SEAFILE_METADATA_ROOT:?Set the mounted Seafile metadata root in Coolify}/fs
+        target: /shared/seafile/seafile-data/storage/fs
+        bind:
+          create_host_path: false
     networks:
       default: {}
       probata:
