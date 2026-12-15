@@ -91,7 +91,7 @@ const GeoReports = lazy(() => import("./geo-reports").then((m) => ({ default: m.
 
 type Set = (patch: Partial<GeoView>, options?: { push?: boolean }) => void;
 type Register = (items: ExportItem[]) => void;
-/** The layers that wait for Draw map (the record layers and the second-device layer). */
+/** The record layers wait for Draw map. Second device applies immediately. */
 const DRAWN = ["visits", "activities", "paths", "points", "heat"] as const;
 type Ticks = Record<(typeof DRAWN)[number], boolean>;
 const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {

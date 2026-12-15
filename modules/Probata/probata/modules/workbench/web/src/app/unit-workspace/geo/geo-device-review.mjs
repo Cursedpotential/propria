@@ -18,7 +18,7 @@ function pair(a, b) {
 }
 
 // Find disjoint pairs in a two-minute window. Prefer the smallest recorded
-// time difference. Break ties by source order, never by address or path.
+// time difference. Break ties by stable point ID, never by address or path.
 // A burst of two may reflect one provider, minute rounding, or drift.
 function pairedEpisodes(rows) {
   const matches = [], used = new Set();
@@ -72,7 +72,8 @@ function returnEpisodes(rows) {
       const support = [...new Set(run.flatMap(i => [i - 2, i - 1, i]))].sort((a, b) => a - b);
       hits.push({
         kind: "Repeated returns",
-        pairs: run.map(i => pair(rows[i - 1], rows[i])),
+        // Include the outbound leg and show each shared edge only once.
+        pairs: support.slice(1).map(i => pair(rows[i - 1], rows[i])),
         points: support.map(i => rows[i].point),
       });
     }
