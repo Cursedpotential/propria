@@ -12,6 +12,8 @@ http:
       rule: >-
         Host(`litellm.mitechconsult.com`) && (
         Path(`/`) || Path(`/ui`) || Path(`/login`) || Path(`/models`) || Path(`/v1/models`) ||
+        PathPrefix(`/litellm-asset-prefix/`) || Path(`/get_favicon`) || Path(`/favicon.ico`) ||
+        Path(`/v2/login`) || Path(`/v3/login`) || Path(`/v3/login/exchange`) || Path(`/session/logout`) ||
         PathRegexp(`^/(ui|sso|get|key|model|model_group|team|user|spend|global|organization|budget)/`)
         )
       entryPoints: [https]
