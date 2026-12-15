@@ -185,7 +185,7 @@ formats:
     route_note: "iMessage HTML export streams through the SBV parser; every element, attribute and text is kept"
     adapter: sbv
     source_type: messaging
-    note: "Streams through the SBV parser (parser identity sbv_streaming:imessage_html:1.5.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
+    note: "Streams through the SBV parser (parser identity sbv_streaming:imessage_html:1.7.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
     found_in:
       - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:32
       - modules/Probata/probata/modules/engine/superindex/sbv_completeness_test.go:61
@@ -215,7 +215,7 @@ formats:
     route_note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"
     adapter: sbv
     source_type: messaging
-    note: "Streams through the SBV parser (parser identity sbv_streaming:google_voice_html:1.5.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
+    note: "Streams through the SBV parser (parser identity sbv_streaming:google_voice_html:1.7.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
     found_in:
       - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:33
       - modules/Probata/probata/modules/engine/superindex/sbv_completeness_test.go:63

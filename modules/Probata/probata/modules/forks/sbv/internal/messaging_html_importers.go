@@ -206,7 +206,7 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 		current.addRaw(raw)
 		// A section has an explicit closing tag. Count nested sections only
 		// so a void element inside the record cannot hide that boundary.
-		if (!current.section || tok.Data == "section") && (platform != "facebook" || !isHTMLVoidElement(tok.Data)) {
+		if (!current.section || tok.Data == "section") && !isHTMLVoidElement(tok.Data) {
 			switch tt {
 			case html.StartTagToken:
 				current.depth++

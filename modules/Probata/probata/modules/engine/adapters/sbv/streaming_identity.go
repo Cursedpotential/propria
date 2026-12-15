@@ -19,6 +19,9 @@ const StreamingParserVersion = "1.5.0"
 // StreamingSMSVersion retains raw MMS by original byte range and decoded parts by B2 version.
 const StreamingSMSVersion = "1.6.0"
 
+// StreamingHTMLVersion counts HTML void elements without swallowing subsequent messages.
+const StreamingHTMLVersion = "1.7.0"
+
 // streamingParserPrefix starts every SBV streaming parser ID; sbv_context.py validates the same scheme.
 const streamingParserPrefix = "sbv_streaming:"
 
@@ -55,7 +58,10 @@ func StreamingParserIdentity(format string) string {
 
 // StreamingWireVersion keeps existing generations for other SBV importers readable.
 func StreamingWireVersion(format string) string {
-	if strings.TrimSpace(format) == "smsbackuprestore_sms_xml" {
+	switch strings.TrimSpace(format) {
+	case "imessage_html", "google_voice_html":
+		return StreamingHTMLVersion
+	case "smsbackuprestore_sms_xml":
 		return StreamingSMSVersion
 	}
 	return StreamingParserVersion

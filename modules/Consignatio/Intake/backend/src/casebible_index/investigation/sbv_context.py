@@ -36,6 +36,7 @@ Caller = Annotated[Identity, Depends(caller)]
 PARSER_PREFIX = "sbv_streaming:"
 PARSER_VERSION = "1.5.0"
 SMS_PARSER_VERSION = "1.6.0"
+HTML_PARSER_VERSION = "1.7.0"
 ORIGINAL_XML_RANGE = "b2_original_xml_range"
 _PARSER_ID = re.compile(r"sbv_streaming:([a-z][a-z0-9_]*)\Z")
 # The XML formats whose SBV importer numbers records element:N (sms_xml_importer recordNo++); every other format's
@@ -83,9 +84,14 @@ def element_positions(parser_id: str) -> bool:
 
 
 def validate_parser_version(parser_id: str, version: str) -> None:
-    """Accept stored legacy generations and scope the new wire identity to SMS backups."""
+    """Accept stored legacy generations and scope each new identity to the affected formats."""
     format_id = parser_format(parser_id)
-    if version != PARSER_VERSION and (version != SMS_PARSER_VERSION or format_id != "smsbackuprestore_sms_xml"):
+    current = {
+        "smsbackuprestore_sms_xml": SMS_PARSER_VERSION,
+        "imessage_html": HTML_PARSER_VERSION,
+        "google_voice_html": HTML_PARSER_VERSION,
+    }
+    if version != PARSER_VERSION and version != current.get(format_id):
         raise ValueError("SBV parser version differs from the format's wire contract")
 
 
@@ -100,7 +106,7 @@ class WireBatch(BaseModel):
     # "sbv_streaming:<registry format id>", validated by parser_format (2026-11-21, task sbvroutes).
     parser_id: str = Field(pattern=r"^sbv_streaming:[a-z][a-z0-9_]*$")
     # Bump with PARSER_VERSION and Go's StreamingParserVersion (adapters/sbv/streaming_identity.go).
-    parser_version: Literal["1.5.0", "1.6.0"] = PARSER_VERSION
+    parser_version: Literal["1.5.0", "1.6.0", "1.7.0"] = PARSER_VERSION
     # The 1-based stream ordinal of the first wire record; it numbers records without element:N positions.
     first_ordinal: int = Field(strict=True, ge=1)
     wire_records: list[str] = Field(min_length=1, max_length=500)
@@ -115,7 +121,7 @@ class StreamComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     selection: Selection
     parser_id: str = Field(pattern=r"^sbv_streaming:[a-z][a-z0-9_]*$")
-    parser_version: Literal["1.5.0", "1.6.0"] = PARSER_VERSION
+    parser_version: Literal["1.5.0", "1.6.0", "1.7.0"] = PARSER_VERSION
     record_count: int = Field(strict=True, gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     algorithm: Literal["sbv-wire-ndjson-v1"]
