@@ -1,8 +1,8 @@
-"""Extract one adopted native export into its existing container's B2 storage.
+"""Extract one adopted native export into its Cell's configured primary storage.
 
 Inputs: registered source/generation references from Go/Temporal. Outputs: exact
 manifest and native-member read pins. Effects: ranged original reads and streamed
-B2 writes; no server files, new membership, recursive extraction or evidence step.
+artifact writes; no server files, new membership, recursive extraction or evidence step.
 Before intake, the existing archive reader continues to provide previews only.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
 import json
 import struct
 import zipfile
@@ -20,6 +21,7 @@ from temporalio.exceptions import ApplicationError
 
 from ..archive_members import RangedObjectFile
 from ..context.sources import PinnedSourceReader
+from ..gdrive_reader import DriveReader
 from ..object_store import ObjectStore, configured_credentials
 from .duckdb_context import _heartbeating
 from .elt_rows_artifact import B2ContainerArtifact, existing_b2_client
@@ -33,7 +35,7 @@ MANIFEST_BYTES = 64 * 1024 * 1024
 CONTRACT = "container-studio.extracted-package/v1"
 
 
-def check_zip_directory(raw: RangedObjectFile) -> None:
+def check_zip_directory(raw: io.RawIOBase) -> None:
     """Bound ZIP directory allocation before the standard reader indexes members.
 
     Input: pinned range reader. Output: none. Effects: one bounded tail read.
@@ -97,10 +99,14 @@ async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | N
     reference-only receipt or None. Effects: bounded B2 metadata/manifest reads and
     exact-version HEADs. Missing or differing output fails explicitly.
     """
+    from propria_containerkit.locations import primary_storage_scheme
+
     try:
         head = await asyncio.to_thread(
             writer.client.head_object, Bucket=writer.bucket, Key=writer.key
         )
+    except FileNotFoundError:
+        return None
     except Exception as error:
         if str(getattr(error, "response", {}).get("Error", {}).get("Code")) in {
             "404",
@@ -145,7 +151,7 @@ async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | N
     return extraction_receipt(
         manifest,
         {
-            "source_ref": f"b2://{writer.bucket}/{writer.key}",
+            "source_ref": f"{primary_storage_scheme()}://{writer.bucket}/{writer.key}",
             "bucket": writer.bucket,
             "key": writer.key,
             "provider_version_id": version,
@@ -246,9 +252,15 @@ async def _materialize_archive(request: dict) -> dict:
             raise ApplicationError(
                 "Package is no longer adopted by this container", non_retryable=True
             )
-        if not any(m["path"] == source.metadata.get("path") for m in listing["members"]):
+        if not any(
+            member["path"] == source.metadata.get("path")
+            and member["source_ref"] == source.source_ref
+            and member["b2_version"] == source.provider_version_id
+            for member in listing["members"]
+        ):
             raise ApplicationError(
-                "Original occurrence is no longer a member of this package", non_retryable=True
+                "The saved archive location differs from the current Studio placement. Open a new run from the Package.",
+                non_retryable=True,
             )
         selected, selected_size = (
             source.metadata.get("archive_member"),
@@ -273,19 +285,29 @@ async def _materialize_archive(request: dict) -> dict:
         writer_args = (client, listing["container_id"], source.unit_id, request["generation_id"])
         if existing := await read_manifest(manifest_writer, selection):
             return existing
-        # ObjectStore's existing signer and range reader retain exact B2 versions.
         with httpx.Client(timeout=httpx.Timeout(120, connect=20), follow_redirects=False) as http:
             reader = PinnedSourceReader.configured(http)
-            scheme, bucket, key, version, _ = reader.validate(source)
-            original = RangedObjectFile(
-                ObjectStore(configured_credentials(scheme), bucket, http),
-                key,
-                size,
-                http,
-                version_id=version,
-            )
-            await asyncio.to_thread(check_zip_directory, original)
-            archive = await asyncio.to_thread(zipfile.ZipFile, original)
+            scheme, bucket, key, version, etag = reader.validate(source)
+            credentials = configured_credentials(scheme)
+            if scheme == "gdrive":
+                pinned = await asyncio.to_thread(
+                    DriveReader(credentials).get_object,
+                    Bucket=bucket, Key=key, VersionId=version, IfMatch=etag,
+                )
+                original = pinned["Body"]
+                if pinned["VersionId"] != version or pinned["ContentLength"] != size:
+                    original.close()
+                    raise ValueError("The Drive archive differs from its saved revision or size")
+            else:
+                original = RangedObjectFile(
+                    ObjectStore(credentials, bucket, http), key, size, http, version_id=version,
+                )
+            try:
+                await asyncio.to_thread(check_zip_directory, original)
+                archive = await asyncio.to_thread(zipfile.ZipFile, original)
+            except BaseException:
+                original.close()
+                raise
             try:
                 entries = member_plan(archive, selected, selected_size)
                 members = []
@@ -341,11 +363,11 @@ async def _materialize_archive(request: dict) -> dict:
 
 @activity.defn(name="package_materialize_archive_activity")
 async def materialize_archive(request: dict) -> dict:
-    """Extract the selected adopted ZIP to B2 and return exact manifest/native input refs.
+    """Extract an adopted ZIP to primary storage and return exact manifest/native input refs.
 
     Inputs: authenticated original/generation refs from the existing Go workflow.
-    Output: compact version-pinned receipt, never bodies. Effects: ranged B2 reads
-    and streamed B2 output only, with no disk, membership or evidence change.
+    Output: compact version-pinned receipt, never bodies. Effects: ranged source reads
+    and artifact writes, with no disk, membership or evidence change.
     Choose after native detection/registration; invalid archives fail explicitly
     without retrying them as network failures or discarding their originals.
     """

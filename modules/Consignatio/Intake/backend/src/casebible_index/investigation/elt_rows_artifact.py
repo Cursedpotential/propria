@@ -25,6 +25,11 @@ class _GDriveArtifactClient(DriveReader):
 
     def _metadata(self, Bucket, Key, VersionId):
         """Reopen the exact stored artifact receipt, including after a rename."""
+        if VersionId is None:
+            pin = self._run(Bucket, lambda store: store.head_optional(Key))
+            if pin is None:
+                raise FileNotFoundError(Key)
+            VersionId = pin["version"]
         return self._run(Bucket, lambda store: store.head_object(Key, version_id=VersionId))
 
     def put_object(
@@ -224,12 +229,14 @@ class B2ContainerArtifact:
 
     async def call(self, operation: str, **arguments):
         """Run one provider operation off the Activity event loop, with safe failure detail."""
+        from propria_containerkit.locations import primary_storage_scheme
+
         try:
             return await asyncio.to_thread(getattr(self.client, operation), **arguments)
         except Exception as error:
             code = getattr(error, "response", {}).get("Error", {}).get("Code", type(error).__name__)
             raise ApplicationError(
-                f"B2 artifact {operation} failed ({code}); check container-vault B2 access"
+                f"{primary_storage_scheme()} artifact {operation} failed ({code})"
             ) from None
 
     async def write(self, data: bytes) -> None:
