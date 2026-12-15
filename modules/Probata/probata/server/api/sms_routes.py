@@ -929,7 +929,11 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(404, "Attachment not found") from None
         if not record.startswith(f"{table}:") or part_index < 0:
             raise HTTPException(404, "Attachment not found")
-        columns = NORMALIZED_MESSAGE_COLUMNS if normalized else RAW_MESSAGE_COLUMNS
+        # Only the byte reader needs storage pins. Both views resolve them from
+        # the originating RAW part, whose ordinal can differ after normalization.
+        columns = ("attachments, raw.parts AS source_parts, type::record('run', raw.run).cell_id AS cell_id, "
+                   "type::record('run', raw.run).package_dir AS package_dir" if normalized else
+                   "parts, type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir")
         rows, = await _sql(f"SELECT {columns} FROM type::record({json.dumps(record, ensure_ascii=False)});")
         parts = (rows[0].get("attachments" if normalized else "parts") or []) if rows else []
         if part_index >= len(parts):
@@ -942,13 +946,12 @@ def register_sms_routes(app: FastAPI) -> None:
         content_type = mime.split(";", 1)[0].strip().lower()
         inline = content_type.startswith(("image/", "audio/", "video/")) and content_type != "image/svg+xml"
         disposition = "inline" if inline else "attachment"
-        byte_range = request.headers.get("range")
-        if part.get("drive_version_id"):
-            from server.api.sms_drive_attachments import native_drive_attachment_response
-
-            return await native_drive_attachment_response(part, mime, name, disposition, byte_range)
-        return await _stream_attachment(*locator, mime, name, "Attachment not found",
-                                        disposition=disposition, range_header=byte_range)
+        source = part
+        if normalized:
+            source = next((item for item in rows[0].get("source_parts") or []
+                           if _attachment_locator(rows[0], item, normalized=False) == locator), part)
+        return await _stream_attachment(*locator, mime, name, "Attachment not found", source=source,
+                                        disposition=disposition, range_header=request.headers.get("range"))
 
     @app.get("/v1/sms/runs", tags=["sms"], summary="Runs")
     async def list_runs(source_id: str | None = Query(default=None)) -> Any:
@@ -1018,22 +1021,20 @@ def register_sms_routes(app: FastAPI) -> None:
         if not rows:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
         row = rows[0]
-        if row.get("drive_version_id"):
-            from server.api.sms_drive_attachments import native_drive_attachment_response
-
-            return await native_drive_attachment_response(row, row.get("mime_type"),
-                                                          str(row.get("file_name") or index), "inline",
-                                                          request.headers.get("range"))
         bucket, _, key = row["link"].partition(":")
         return await _stream_attachment(bucket, key.lstrip("/"), row.get("mime_type"),
                                         str(row.get("file_name") or index), f"no attachment {index} in {run_id}",
-                                        range_header=request.headers.get("range"))
+                                        source=row, range_header=request.headers.get("range"))
 
 
 async def _stream_attachment(
     cell: str, key: str, mime: str | None, name: str, missing: str, *,
-    disposition: str = "inline", range_header: str | None = None,
+    source: dict, disposition: str = "inline", range_header: str | None = None,
 ) -> StreamingResponse:
+    if source.get("drive_version_id"):
+        from server.api.sms_drive_attachments import native_drive_attachment_response
+
+        return await native_drive_attachment_response(source, mime, name, disposition, range_header)
     headers = {
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}",
         "X-Content-Type-Options": "nosniff",
