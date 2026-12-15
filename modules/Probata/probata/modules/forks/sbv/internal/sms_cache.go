@@ -636,15 +636,7 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 		if hash == "" || date == "" {
 			return fmt.Errorf("a message of thread %q has no element hash or no date", m.thread)
 		}
-		box, _ := m.row["type"].(string)
-		extra := ""
-		if element == "mms" {
-			box, _ = m.row["msg_box"].(string)
-		} else {
-			extra, _ = m.row["body"].(string)
-		}
-		sum := sha256.Sum256([]byte(strings.Join([]string{element, m.thread, date, box, extra}, "\x00")))
-		id := hex.EncodeToString(sum[:])
+		id := rawMessageID(element, m.thread, date, m.row)
 		recordID := m.row["_id"]
 		if s, _ := recordID.(string); s == "" {
 			recordID = m.row["m_id"]
