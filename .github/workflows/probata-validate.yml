@@ -66,7 +66,8 @@ jobs:
 
       - name: Check GPS source projections and saved annotations in memory
         run: |
-          ruff format --diff server/geo/annotations.py tests/test_geo_annotations.py || true
+          uv pip install --system 'surrealdb[embedded]==3.0.0'
+          ruff check server/geo/annotations.py tests/test_geo_annotations.py || true
           python -m pytest -q tests/test_geo_annotations.py
       - name: Format with ruff
         run: uv run ruff format --config pyproject.toml --check server tests

@@ -439,6 +439,7 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
+const noAssignments = new Map<string, string>();
 export function GeoMap({
   visits,
   activities,
@@ -446,8 +447,8 @@ export function GeoMap({
   points,
   homes,
   locations,
-  devices,
-  classify,
+  devices = noAssignments,
+  classify = false,
   layers,
   basemap,
   selected,
@@ -466,8 +467,8 @@ export function GeoMap({
   points: GeoPoint[];
   homes: GeoHome[];
   locations: GeoLocationChoice[];
-  devices: ReadonlyMap<string,string>;
-  classify: boolean;
+  devices?: ReadonlyMap<string,string>;
+  classify?: boolean;
   layers: GeoLayers;
   basemap: Basemap;
   selected: GeoSelection;

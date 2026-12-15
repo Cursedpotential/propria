@@ -63,7 +63,9 @@ def test_reject_foreign_missing_or_invalid_targets_before_writing():
 
 def test_source_timestamps_and_flags_against_embedded_surreal():
     import asyncio
+    import pytest
     from surrealdb import AsyncSurreal
+    from surrealdb.errors import UnsupportedEngineError
     from server.geo import source_clock_sql
 
     async def exercise():
@@ -95,4 +97,7 @@ def test_source_timestamps_and_flags_against_embedded_surreal():
             saved = await db.query(LIST, {"sha": SHA})
             assert len(saved["rows"]) == 1 and saved["rows"][0]["targets"][0]["id"] == POINT
 
-    asyncio.run(exercise())
+    try:
+        asyncio.run(exercise())
+    except UnsupportedEngineError:
+        pytest.skip("Install surrealdb[embedded] for the isolated database test.")
