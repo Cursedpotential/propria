@@ -209,22 +209,53 @@ async def _geo_raw_call(sql: str, params: dict[str, Any], database: str | None =
     return plain(result)
 
 
+# Resolve both sides only when a gap is opened. The source time index includes
+# segment and sequence so ties are stable even outside the current day or page.
+GAP_POINTS_SQL = """
+RETURN {
+    LET $lo = <datetime> $start;
+    LET $hi = <datetime> $end;
+    LET $left = (SELECT id, of FROM geo_point_t:[$sha]..=[$sha, $lo, ..] ORDER BY id DESC LIMIT 1)[0].of;
+    LET $right = (SELECT id, of FROM geo_point_t:[$sha, $hi]..[$sha, ..] ORDER BY id ASC LIMIT 1)[0].of;
+    RETURN {
+        before: { xy: $left.location.coordinates, utc: $left.time_utc },
+        after: { xy: $right.location.coordinates, utc: $right.time_utc }
+    };
+};
+"""
+
+
 def source_clock_sql(requested: str, prepared: str) -> str:
-    """Extend only the timeline responses with original times in their existing database round trip."""
+    """Bind source times and coordinates to the immutable references after applying display corrections."""
     point_window = requested.startswith("RETURN fn::geo_window_points(")
     events = requested.startswith("RETURN fn::geo_events(")
     scoped = requested.startswith("RETURN fn::geo_scoped_events(")
-    if not (point_window or events or scoped):
+    visits = requested.startswith(("RETURN fn::geo_query(", "RETURN fn::geo_window_visits("))
+    activities = requested.startswith("RETURN fn::geo_window_activities(")
+    if not (point_window or visits or activities or events or scoped):
         return prepared
     # The existing adapters choose the location basis and preserve the canonical original ref.
     # Bind the source clock by that exact reference, never by a place or rounded timestamp.
     expr = prepared.removeprefix("RETURN ").removesuffix(";")
     rows = "$page" if events else "$page.rows"
-    fields = (
-        "{ time_utc: $r.id.time_utc, recorded_xy: $r.id.location.coordinates }"
-        if point_window
-        else "{ start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime }"
-    )
+    if point_window:
+        fields = "{ time_utc: $r.id.time_utc, recorded_xy: $r.id.location.coordinates }"
+    elif visits:
+        fields = "{ recorded_xy: $r.id.location.coordinates }"
+    elif activities:
+        fields = "{ recorded_start_xy: $r.id.start_location.coordinates, recorded_end_xy: $r.id.end_location.coordinates }"
+    else:
+        fields = """{
+            start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime,
+            recorded_xy: IF $r.kind = 'visit' THEN $r.ref.location.coordinates END,
+            recorded_start_xy: IF $r.kind = 'activity' THEN $r.ref.start_location.coordinates
+                ELSE IF $r.kind = 'path' THEN $r.point_record_ids[0].location.coordinates END,
+            recorded_end_xy: IF $r.kind = 'activity' THEN $r.ref.end_location.coordinates
+                ELSE IF $r.kind = 'path' THEN array::last($r.point_record_ids ?? []).location.coordinates END,
+            gap_resume_utc: IF $r.kind = 'gap' AND $r.ref.after_kind = 'path'
+                THEN type::record('geo_path_d', record::id($r.ref.after)).first_point_utc
+                ELSE IF $r.kind = 'gap' THEN $r.ref.after.start_utc END
+        }"""
     mapped = f"array::map({rows}, |$r| object::extend($r, {fields}))"
     projected = mapped if events else "object::extend($page, { rows: " + mapped + " })"
     return f"RETURN {{ LET $page = {expr}; RETURN {projected}; }};"
@@ -803,6 +834,17 @@ def register_geo(app: FastAPI) -> None:
         """Paths (one Google array each) whose first point is in [from, to): ordered [lng, lat, unix] points, the
         same times in Eastern text, alignment class. Returns {rows, total_in_window, truncated}. Read-only."""
         return await window("paths", sha, start, end, limit)
+
+    @app.get("/api/geo/sources/{sha}/gap-points", tags=["geo"])
+    async def gap_points(sha: str, start: str, end: str) -> Any:
+        """Original GPS observations at or outside both boundaries of an event gap."""
+        try:
+            a, b = datetime.fromisoformat(start), datetime.fromisoformat(end)
+        except ValueError as exc:
+            raise HTTPException(400, "Expected two ISO instants") from exc
+        if a.tzinfo is None or b.tzinfo is None or b < a:
+            raise HTTPException(400, "Expected ordered timestamps with UTC offsets")
+        return await _geo_raw_call(GAP_POINTS_SQL, {"sha": source_sha(sha), "start": start, "end": end})
 
     @app.get("/api/geo/sources/{sha}/points", tags=["geo"])
     async def points(
