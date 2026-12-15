@@ -1,16 +1,23 @@
 http:
   routers:
     court-filing-system:
-      rule: "Host(`legal.int.mitechconsult.com`) && PathPrefix(`/court-filing-system/`)"
+      rule: "Host(`court-filing-system.int.mitechconsult.com`)"
       entryPoints: [https]
       service: court-filing-system
-      middlewares: [tailnet-only@file, legal-owner-peer@file, legal-strip-identity@file, court-filing-system-prefix]
+      middlewares: [tailnet-only@file, legal-owner-peer@file, legal-strip-identity@file]
+      tls:
+        certResolver: letsencrypt-dns
+    court-filing-system-upstream:
+      rule: "Host(`court-filing-system.int.mitechconsult.com`) && Path(`/mcp`)"
+      entryPoints: [https]
+      service: court-filing-system
+      middlewares: [court-filing-system-gateway]
       tls:
         certResolver: letsencrypt-dns
   middlewares:
-    court-filing-system-prefix:
-      stripPrefix:
-        prefixes: [/court-filing-system]
+    court-filing-system-gateway:
+      ipAllowList:
+        sourceRange: [100.77.129.19/32]
   services:
     court-filing-system:
       loadBalancer:

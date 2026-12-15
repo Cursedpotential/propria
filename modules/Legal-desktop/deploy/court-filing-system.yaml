@@ -1,11 +1,14 @@
 services:
   court-filing-system:
-    image: busybox@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6
+    image: local/court-filing-system:1.1.1
     restart: unless-stopped
     user: "65534:65534"
-    command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+    init: true
+    environment:
+      COURT_FILING_SYSTEM_LIBRARY_URL: https://court-filing-system.int.mitechconsult.com
     volumes:
-      - /data/probata/volumes/court-filing-system/1.1.0:/www:ro
+      - /data/probata/volumes/court-filing-system/1.1.0:/release:ro
+      - /data/probata/volumes/court-filing-system/drafts:/drafts
     networks:
       coolify:
         aliases: [court-filing-system]
