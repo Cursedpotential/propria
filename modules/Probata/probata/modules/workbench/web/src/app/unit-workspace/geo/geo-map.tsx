@@ -1,3 +1,4 @@
+import type { DeviceParts } from "./geo-chronology.mjs";
 import { mapAssets } from "./geo-map-assets";
 import { geoPlaceLabel } from "@/lib/geo-client";
 /** Geo Data map on MapLibre GL JS with the owner's plugins (2026-11-10): spiderfy for stacked visits, temporal control
@@ -138,33 +139,31 @@ function activityFeatures(activities: GeoActivity[]) {
       }))
   );
 }
-function pathFeatures(paths: GeoPath[], devices: ReadonlyMap<string,string>) {
-  return fc(
-    paths.flatMap((path) => {
-      if (!path.point_record_ids?.some((id) => devices.get(id) === "Device 2")) return [{ ...path, second: false }];
-      return [false, true].map((second) => ({
-        ...path,
-        second,
-        points: path.points.filter((_, i) => (devices.get(path.point_record_ids![i]) === "Device 2") === second),
-      }));
-    })
-      .filter((p) => p.points.length > 0)
-      .map((p) => ({
-        type: "Feature",
-        geometry:
-          p.points.length > 1
-            ? { type: "LineString", coordinates: p.points.map((q) => [q[0], q[1]]) }
-            : { type: "Point", coordinates: [p.points[0][0], p.points[0][1]] },
-        properties: {
-          id: p.id,
-          kind: "path",
-          second: p.second,
-          alignment: p.alignment ?? "unknown",
-          day: p.start_et.slice(0, 10),
-          start: p.start_et,
-        },
-      }))
-  );
+function pathFeatures(paths: GeoPath[], parts: DeviceParts) {
+  const features: GeoJSON.Feature[] = [];
+  for (const path of paths) {
+    const projected = parts.get(path.id);
+    const add = (coords:number[][],second:boolean,at:string,visit=false,pointId?:string) => {
+      if (!coords.length) return;
+      features.push({
+        type:"Feature",
+        geometry: coords.length===1 ? {type:"Point",coordinates:coords[0]} : {type:"LineString",coordinates:coords},
+        properties:{id:pointId??path.id,kind:pointId?"point":"path",second,visit,
+          alignment:path.alignment??"unknown",day:at.slice(0,10),start:at},
+      });
+    };
+    if(!projected){
+      add(path.points.map(q=>[q[0],q[1]]), false,path.start_et);
+      continue;
+    }
+    for(const segment of projected){
+      const coords=segment.fixes.map(p=>[p.lng,p.lat]);
+      const marker=segment.kind!=="path";
+      add(marker?[coords[0]]:coords,segment.device===2,segment.start,segment.kind==="visit",
+        marker ? segment.fixes[0].id : undefined);
+    }
+  }
+  return fc(features);
 }
 function pointFeatures(points: GeoPoint[], devices?: ReadonlyMap<string,string>) {
   return fc(
@@ -285,6 +284,17 @@ function addData(map: MLMap) {
       "line-color": PATH_COLOR,
       "line-width": 3,
       "line-opacity": 0.85,
+    },
+  });
+  map.addLayer({
+    id:"geo-device-stops",type:"circle",source:"geo-paths",
+    filter:["==",["geometry-type"],"Point"],
+    paint:{
+      "circle-radius":["case",["get","visit"],12,4],
+      "circle-color":["case",["get","second"],"#F451A7",GPS_POINT_COLOR],
+      "circle-opacity":0.25,
+      "circle-stroke-width":2,
+      "circle-stroke-color":["case",["get","second"],"#F451A7",GPS_POINT_COLOR],
     },
   });
   const selectedLine: import("maplibre-gl").FilterSpecification = [
@@ -440,6 +450,7 @@ function addData(map: MLMap) {
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
 const noAssignments = new Map<string, string>();
+const noParts: DeviceParts = new Map();
 export function GeoMap({
   visits,
   activities,
@@ -448,6 +459,7 @@ export function GeoMap({
   homes,
   locations,
   devices = noAssignments,
+  parts = noParts,
   classify = false,
   layers,
   basemap,
@@ -468,6 +480,7 @@ export function GeoMap({
   homes: GeoHome[];
   locations: GeoLocationChoice[];
   devices?: ReadonlyMap<string,string>;
+  parts?: DeviceParts;
   classify?: boolean;
   layers: GeoLayers;
   basemap: Basemap;
@@ -543,6 +556,7 @@ export function GeoMap({
         for (const layer of [
           "geo-dd-dots",
           "geo-point-dots",
+          "geo-device-stops",
           "geo-visit-dots",
           "geo-path-lines",
           "geo-activity-lines",
@@ -705,11 +719,11 @@ export function GeoMap({
     set("geo-visits", visits, () => visitFeatures(visits));
     if (playback) set("geo-visits-flat", visits, () => visitFeatures(visits));
     set("geo-activities", activities, () => activityFeatures(activities));
-    set("geo-paths", paths, () => pathFeatures(paths, devices), devices);
+    set("geo-paths", paths, () => pathFeatures(paths, parts), parts);
     set("geo-points", points, () => pointFeatures(points, devices), devices);
     set("geo-device-signals", signals, () => pointFeatures(signals ?? []));
     set("geo-homes", homes, () => homeFeatures(homes));
-  }, [visits, activities, paths, points, signals, homes, state, styleTick, playback, devices]);
+  }, [visits, activities, paths, points, signals, homes, state, styleTick, playback, devices,parts]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -775,7 +789,7 @@ export function GeoMap({
     const show = (ids: string[], on: boolean) =>
       ids.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
     show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
-    show(["geo-path-lines"], layers.paths && !playback);
+    show(["geo-path-lines","geo-device-stops"], layers.paths && !playback);
     show(["geo-activity-lines"], layers.activities && !playback);
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);

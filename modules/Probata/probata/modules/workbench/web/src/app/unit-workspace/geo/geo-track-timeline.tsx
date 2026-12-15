@@ -1,10 +1,59 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Copy, ExternalLink } from "lucide-react";
 import { GeoMark } from "./geo-mark";
 import type { GeoSelection } from "./geo-colors";
 import { deviceRows, type TimelineRow } from "./geo-chronology.mjs";
 import { AnnotationEditor, SavedNotes, type NoteTools } from "./geo-annotation-editor";
 
 const PAGE = 100;
+
+function SelectedRecord({ row, position }: { row: TimelineRow; position: string }) {
+  const [status, setStatus] = useState("");
+  const [manual, setManual] = useState("");
+  const time = row.at + " ET";
+  const detail = [
+    time, row.label, row.device && "Device " + row.device, row.pathTag, row.item, row.address, row.coordinates,
+    row.context, row.seconds != null && "+" + row.seconds + "s",
+    row.meters != null && Math.round(row.meters) + " m",
+    row.source ? "Original " + row.source : row.utc && "UTC " + row.utc, row.id,
+  ].filter(Boolean).join("\t");
+  const query = row.coordinates || (row.address && !row.address.startsWith("ZIP ") ? row.address : row.item);
+  const map = row.coordinates || !row.link
+    ? (query && !/^(ZIP |Address unavailable|Endpoint unavailable)/.test(query) ?
+       "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query) : undefined)
+    : row.link;
+  async function copy(value: string, title: string) {
+    setManual("");
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus(title + " copied");
+    } catch {
+      setManual(value);
+      setStatus("Select and copy below");
+    }
+  }
+  return (
+    <div className="gt-status">
+      <span>{position}</span>
+      <span className="gt-time">
+        <time title={row.source ?? row.utc}>{time}</time>
+        <button type="button" className="gt-copy" title="Copy Eastern timestamp" aria-label="Copy Eastern timestamp"
+          onClick={() => void copy(time,"Time")}><Copy size={14} aria-hidden /></button>
+      </span>
+      <div className="gt-actions">
+        <button type="button" className="gt-copy" title="Copy record with time, location, coordinates and source ID"
+          onClick={() => void copy(detail,"Record")}><Copy size={14} aria-hidden />Copy record</button>
+        {row.coordinates && <button type="button" className="gt-copy" title={row.coordinates}
+          onClick={() => void copy(row.coordinates!, "Coordinates")}><Copy size={14} aria-hidden />Coordinates</button>}
+        {map && <a className="gt-copy" href={map} target="_blank" rel="noopener noreferrer"
+          title="View in Google Maps"><ExternalLink size={14} aria-hidden />Google Maps</a>}
+      </div>
+      {status && <small role="status">{status}</small>}
+      {manual && <textarea readOnly value={manual} aria-label="Copy manually" onFocus={e=>e.currentTarget.select()}
+        ref={e=>{if(e){e.focus(); e.select();}}} />}
+    </div>
+  );
+}
 
 export function TrackTimeline({
   rows,
@@ -45,7 +94,6 @@ export function TrackTimeline({
   }, [tools?.list.data]);
   const [edge, setEdge] = useState("");
   const [path, setPath] = useState("");
-  const [copy, setCopy] = useState("");
   const [browse, setBrowse] = useState<{ key: string; page: number } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const chosen = useMemo(() => {
@@ -72,7 +120,6 @@ export function TrackTimeline({
     if (row.kind === "gap") return;
     setBrowse(null);
     setEdge(row.key);
-    setCopy("");
     onSelect({ kind: row.kind, id: row.id });
   };
   useLayoutEffect(() => {
@@ -93,7 +140,7 @@ export function TrackTimeline({
     <div
       className="gt-flow"
       onKeyDown={(e) => {
-        if ((e.target as HTMLElement).closest(".gt-popup")) return;
+        if ((e.target as HTMLElement).closest(".gt-popup, input, textarea, select, a")) return;
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const index = e.key === "ArrowDown" ? next : e.key === "ArrowUp" ? prev : undefined;
         if (index === undefined) return;
@@ -141,25 +188,10 @@ export function TrackTimeline({
           )}
         </div>
       )}
-      {chosen && (
-        <div className="gt-status">
-          <span>{chosen.kind === "point" ? cursor + 1 + " / " + pointIndices.length : chosen.label}</span>
-          <button
-            className="gt-copy"
-            title="Copy selected timestamp"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(chosen.at + " ET");
-                setCopy(chosen.key);
-              } catch {
-                setCopy("error");
-              }
-            }}
-          >
-            {chosen.at} ET · {copy === chosen.key ? "Copied" : copy === "error" ? "Copy failed" : "Copy"}
-          </button>
-        </div>
-      )}
+      {tools?.list.isError && <small role="alert">Assignments and notes unavailable. <button type="button" className="pw-geo-btn"
+        onClick={() => void tools.list.refetch()}>Retry</button></small>}
+      {chosen && <SelectedRecord key={chosen.key} row={chosen}
+        position={chosen.kind === "point" ? cursor + 1 + " / " + pointIndices.length : chosen.label} />}
       {busy ? (
         <small>Reading timeline…</small>
       ) : (
@@ -197,22 +229,32 @@ export function TrackTimeline({
                             setChecked(next);
                           }} />
                       )}
-                      <button
+                      <div
                         className="gt-row"
+                        role={row.kind === "gap" ? undefined : "button"}
+                        tabIndex={row.kind === "gap" ? undefined : 0}
                         data-kind={row.kind}
                         data-edge={row.edge}
                         data-delay={row.longInterval}
-                        disabled={row.kind === "gap"}
                         aria-current={row.key === selectedKey}
-                        onClick={() => pick(row)}
-                        title={[row.at + " ET", row.label, row.pathTag, row.item, row.address, row.context].filter(Boolean).join(" · ")}
+                        onClick={(event) => {
+                          if (event.detail > 1 || window.getSelection()?.isCollapsed === false) return;
+                          pick(row);
+                        }}
+                        onKeyDown={(event) => {
+                          if (row.kind !== "gap" && (event.key === "Enter" || event.key === " ")) {
+                            event.preventDefault();
+                            pick(row);
+                          }
+                        }}
+                        title={[row.at + " ET", row.source ?? row.utc, row.label, row.pathTag, row.item, row.address, row.context].filter(Boolean).join(" · ")}
                       >
-                        <time>{row.at.slice(11, 19)}</time>
+                        <time>{row.at.slice(11)}</time>
                         <span className="gt-info">
                           <span className="gt-kind">
                             <GeoMark kind={row.kind} />
                             <b>{row.label}</b>
-                            {row.device && <span className="gt-device">Device {row.device}</span>}
+                            {row.device && !tools?.list.isError && !tools?.list.isPending && <span className="gt-device">Device {row.device}</span>}
                             {row.pathTag && <span className="gt-tag" title="Source path segment">{row.pathTag}</span>}
                           </span>
                           {row.item && <span className="gt-place">{row.item}</span>}
@@ -228,8 +270,7 @@ export function TrackTimeline({
                             <small>{(row.meters ?? 0) >= 1609.344 ? ((row.meters ?? 0) / 1609.344).toFixed(2) + " mi" : Math.round(row.meters ?? 0).toLocaleString() + " m"}</small>
                           </span>
                         )}
-                      </button>
-
+                      </div>
                     </div>
                   );
                 })}

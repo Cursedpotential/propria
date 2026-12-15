@@ -100,6 +100,7 @@ export function AnnotationEditor({ tools, selected, cancel, saved }: {
             Device 2{second === false ? " · return to Device 1" : ""}
           </label>
         )}
+        {allPoints && second !== null && <small>Recalculate visits and paths separately for each device. Original points stay unchanged.</small>}
         {!allPoints && second !== null && <small>Select only points to change devices.</small>}
         <label className="pw-geo-check">
           <input type="checkbox" checked={evidence} onChange={(e) => setEvidence(e.target.checked)} />

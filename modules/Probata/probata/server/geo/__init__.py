@@ -221,7 +221,7 @@ def source_clock_sql(requested: str, prepared: str) -> str:
     expr = prepared.removeprefix("RETURN ").removesuffix(";")
     rows = "$page" if events else "$page.rows"
     fields = (
-        "{ time_utc: $r.id.time_utc }"
+        "{ time_utc: $r.id.time_utc, recorded_xy: $r.id.location.coordinates }"
         if point_window
         else "{ start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime }"
     )

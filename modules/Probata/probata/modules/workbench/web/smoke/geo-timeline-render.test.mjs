@@ -57,3 +57,12 @@ test("two assigned points share one row with distinct devices, names, addresses 
   const popup=renderToStaticMarkup(createElement(AnnotationEditor,{selected:rows,tools}));
   for(const s of ["Device 2","POI","Anomaly","Needs correction","Associated person","textarea","evidence review"]) assert.ok(popup.includes(s),s);
 });
+
+test("selectable timestamps, keyboard rows, copy and Google Maps stay in the timeline",()=>{
+  const row={key:"fix",id:"p",kind:"point",edge:"point",label:"GPS point",at:"2031-04-12 01:02:03.456",
+    instant:123,device:1,item:"Example",address:"10 Test Drive, Demo",coordinates:"0, -1.2"};
+  const html=renderToStaticMarkup(createElement(TrackTimeline,{rows:[row],selection:{id:row.id,kind:"point"},hidden:new Set()}));
+  for(const part of ["Copy record","Copy Eastern timestamp","Coordinates","Google Maps","query=0%2C%20-1.2",
+    'rel="noopener noreferrer"', "01:02:03.456 ET</time>",'<div class="gt-row" role="button"']) assert.ok(html.includes(part),part);
+  assert.doesNotMatch(html,/<button class="gt-row"/);
+});

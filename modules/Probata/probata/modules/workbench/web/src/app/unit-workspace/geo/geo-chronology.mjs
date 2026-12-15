@@ -85,7 +85,18 @@ function peerTime(at, peer) {
 }
 
 const order = new Intl.Collator("en", { numeric: true });
-export function chronology(events, points, paths, start, end, devices = new Map()) {
+export function chronology(events, points, paths, start, end, devices = new Map(), parts = deviceParts(points,devices)) {
+  const details = new Map();
+  for (const lane of parts.values()) {
+    for (const part of lane) {
+      const label = part.kind === "visit" ? "Inferred visit" : part.kind === "path" ? "Device path" : "Single fix";
+      part.fixes.forEach((fix,i) => {
+        const edge = part.kind === "fix" ? "" : i === 0 ? " starts" : i === part.fixes.length-1 ? " ends" : "";
+        const span = edge && part.seconds ? " · " + Math.round(part.seconds / 6)/10 + " min" : "";
+        details.set(fix.id, { part, text:label + edge + span });
+      });
+    }
+  }
   const result = [], seen = new Set(), offsets = new Map();
   const pathsById = new Map(paths.map(p => [p.id, p]));
   const segments = new Map();
@@ -113,7 +124,7 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     result.push({ key, kind, id, edge, at, instant: epoch(at, utc, offsets), sub, source, utc, zero, label, path, ...item, context });
   };
   const interval = (kind,id,row) => {
-    const label = kind === "path" ? "Path" : kind === "visit" ? (row.level > 0 ? "Nested visit" : "Visit")
+    const label = kind === "path" ? (parts.has(id) ? "Source path" : "Path") : kind === "visit" ? (row.level > 0 ? "Nested visit" : "Visit")
       : kind === "gap" ? "Event gap" : "Activity";
     const path = kind === "path" ? id : undefined;
     const begin = clock(row.start_recorded,row.start_utc,row.start_et);
@@ -126,7 +137,8 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     const facts = [
       kind === "activity" && row.type?.replaceAll("_", " ").toLowerCase(),
       path && Number.isInteger(count) && count + (count === 1 ? " point" : " points"),
-      (path || kind === "activity") && Number.isFinite(row.distance_mi) && row.distance_mi.toFixed(2) + " mi",
+      path && parts.has(id) && parts.get(id).filter(x=>x.kind !== "fix").map(x=>"D"+x.device+" "+x.kind).join(" · "),
+      !parts.has(id) && (path || kind === "activity") && Number.isFinite(row.distance_mi) && row.distance_mi.toFixed(2) + " mi",
     ].filter(Boolean).join(" · ");
     if (kind === "path" && Number.isInteger(row.seg)) segments.set(id, row.seg);
     // A one-fix path is one boundary, not a trip of zero minutes. Its point remains selectable.
@@ -169,6 +181,11 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     }
     if (row.kind !== "point") continue;
     row.device = devices.get(row.id) === "Device 2" ? 2 : 1;
+    const detail = details.get(row.id);
+    if(detail) {
+      row.context = [detail.text,row.context].filter(Boolean).join(" · ");
+      row.part = detail.part.kind;
+    }
     if (!row.path) continue;
     const stream = row.path + "/" + row.device;
     const prior = previous.get(stream);
@@ -214,6 +231,77 @@ export function deviceRows(rows, minutes = 2) {
       result.push(a.device === 2 ? [b,a] : [a,b]);
       i++;
     } else result.push([a]);
+  }
+  return result;
+}
+
+// A review day is a half-open Eastern wall-clock interval. The source dates
+// stay intact, including both occurrences of 01:00 when daylight saving ends.
+export function reviewBounds(day, hour) {
+  const next = new Date(Date.parse(day+"T00:00:00Z")+86400000).toISOString().slice(0,10);
+  const cutoff = " "+String(hour).padStart(2,"0")+":00:00";
+  return { from:day+cutoff, until:next+cutoff };
+}
+export function inWindow(bounds, start, end) {
+  if (!bounds) return true;
+  if (!start) return false;
+  return start < bounds.until && (end || start) >= bounds.from;
+}
+
+// The immutable path is the lineage key. Only paths with an explicit second
+// device are reinterpreted. Noise visibility never determines the result.
+export function deviceParts(points, devices, { radius=50, dwell=5, pause=30 } = {}) {
+  const result = new Map();
+  if (!devices.size) return result;
+  const affected = new Set(points.filter(p=>devices.get(p.id)==="Device 2").map(p=>p.path));
+  const groups = new Map();
+  for (const p of points) {
+    if (!p.path || !affected.has(p.path)) continue;
+    if (!groups.has(p.path)) groups.set(p.path,[[],[]]);
+    const [lng,lat] = p.recorded_xy ?? [p.lng,p.lat];
+    const t=Date.parse(p.time_utc);
+    const device=devices.get(p.id)==="Device 2" ? 2 : 1;
+    groups.get(p.path)[device-1].push({id:p.id, t, lat, lng, device, at:p.time_et});
+  }
+  for (const [path, lanes] of groups) {
+    const parts=[];
+    result.set(path,parts);
+    for(const lane of lanes) {
+      lane.sort((a,b)=>a.t-b.t || order.compare(a.id,b.id));
+      let run=[];
+      function emit(kind, fixes) {
+        if(!fixes.length) return;
+        const first=fixes[0], last=fixes.at(-1);
+        parts.push({kind,device:first.device,fixes,start:first.at,end:last.at,
+          seconds:(last.t-first.t)/1000});
+      }
+      function flush() {
+        let moving=[];
+        function motion() {
+          if (moving.length>1 && moving.some(p=>distance(moving[0],p)>radius)) emit("path",moving);
+          else for (const p of moving) emit("fix",[p]);
+          moving=[];
+        }
+        for (let i=0; i<run.length;) {
+          let j=i+1;
+          while (j<run.length && distance(run[i],run[j])<=radius) j++;
+          if (j>i+1 && run[j-1].t-run[i].t>=dwell*60000) {
+            motion();
+            emit("visit",run.slice(i,j));
+            i=j;
+          } else moving.push(run[i++]);
+        }
+        motion();
+        run=[];
+      }
+      for(const p of lane) {
+        const prev=run.at(-1);
+        if (![p.t,p.lat,p.lng].every(Number.isFinite)) { flush(); continue; }
+        if(prev && (p.t-prev.t>pause*60000 || (p.t===prev.t && distance(p,prev)>radius))) flush();
+        run.push(p);
+      }
+      flush();
+    }
   }
   return result;
 }

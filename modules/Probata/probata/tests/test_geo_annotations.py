@@ -82,7 +82,7 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
             await db.query("CREATE type::record('export', $sha);", {"sha": SHA})
             await db.query(
                 "CREATE type::record('geo_point', [$sha,21,0]) SET source = type::record('geo_source',$sha),"
-                " time_utc = d'2031-01-01T17:01:45.123Z';",
+                " time_utc = d'2031-01-01T17:01:45.123Z', location = (6.2,4.1);",
                 {"sha": SHA},
             )
             await db.query("CREATE geo_visit:demo SET raw = {startTime: '2031-01-01T12:01:45.788-05:00'};")
@@ -91,6 +91,7 @@ def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
                 "RETURN fn::geo_window_points(", "RETURN {rows:(SELECT id FROM geo_point)};"
             ), {})
             assert "123" in str(points["rows"][0]["time_utc"])
+            assert points["rows"][0]["recorded_xy"] == [6.2, 4.1]
             events = await _geo_raw_call(source_clock_sql(
                 "RETURN fn::geo_events(", "RETURN (SELECT ref FROM geo_event);"
             ), {})

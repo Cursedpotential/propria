@@ -57,7 +57,7 @@ import { TrackTimeline } from "./geo-track-timeline";
 import { GeoMark } from "./geo-mark";
 import { SavedNotes, type NoteTools } from "./geo-annotation-editor";
 import { mapAssets } from "./geo-map-assets";
-import { chronology, clipMonth, sourceDay } from "./geo-chronology.mjs";
+import { chronology, clipMonth, sourceDay, deviceParts, reviewBounds, inWindow, type ReviewBounds } from "./geo-chronology.mjs";
 import { defaults, deviceReview, type DeviceEpisode } from "./geo-device-review.mjs";
 import { DeviceReview } from "./geo-device-review-bar";
 import { GeoRecords, type GeoListRow } from "./geo-records";
@@ -138,6 +138,7 @@ const fallback = <p className="pw-geo-empty">Loading…</p>;
 /** Keep one map mounted while the inspector, selected point and month change. */
 function MapView({
   month,
+  bounds,
   sha,
   scope,
   a,
@@ -151,6 +152,7 @@ function MapView({
   view: GeoView;
   set: Set;
   registerExport: Register;
+  bounds?: ReviewBounds;
   month?: { start: string; end: string } | null;
 }) {
   const basis = useGeoBasis();
@@ -169,6 +171,8 @@ function MapView({
   const tools = useNotes(sha, DRAWN.some((k) => layers[k]), view, set);
   const locations = useGeoLocationChoices(sha);
   const [rules, setRules] = useState(defaults);
+  const [stayRadius,setStayRadius]=useState(50);
+  const [stayMinutes,setStayMinutes]=useState(5);
   const [opened, setOpened] = useState<DeviceEpisode>();
   const drawn = DRAWN.some((k) => layers[k]) || reviewing;
   const [focus, setFocus] = useState<[number, number] | null>(null);
@@ -191,8 +195,8 @@ function MapView({
   const end = month?.end ?? scope.end;
   const hasMonth = !!month;
   const within = useCallback(
-    (at: string, until = at) => !hasMonth || (at.slice(0, 10) <= end && (until || at).slice(0, 10) >= start),
-    [start, end, hasMonth]
+    (at: string, until = at) => inWindow(bounds,at,until) && (!hasMonth || (at.slice(0, 10) <= end && (until || at).slice(0, 10) >= start)),
+    [start, end, hasMonth,bounds]
   );
   const review = useMemo(
     () =>
@@ -229,6 +233,8 @@ function MapView({
     () => (points.data?.rows ?? []).filter((p) => keepRow(p as unknown as Record<string, unknown>, p.time_et)),
     [points.data, keepRow]
   );
+  const parts=useMemo(()=>deviceParts(allPoints,tools.devices,{radius:stayRadius,dwell:stayMinutes,pause:rules.pause}),
+    [allPoints,tools.devices,stayRadius,stayMinutes,rules.pause]);
   // The GPS record inspector must also resolve a signal outside the ordinary filters.
   const inspectPoints = useMemo(() => {
     if (!review || selection?.kind !== "point" || allPoints.some((p) => p.id === selection.id)) return allPoints;
@@ -241,7 +247,7 @@ function MapView({
   );
   const shownPaths = useMemo(
     () =>
-      !hideNoise && !hasMonth
+      !hideNoise && !hasMonth && !bounds
         ? allPaths
         : allPaths.map((p) => {
             const keep = p.points.map(
@@ -258,7 +264,7 @@ function MapView({
                   point_record_ids: p.point_record_ids?.filter((_, i) => keep[i]),
                 };
           }),
-    [allPaths, hideNoise, isNoise, hasMonth, within]
+    [allPaths, hideNoise, isNoise, hasMonth, within,bounds]
   );
   const shownPoints = useMemo(
     () => (hideNoise ? allPoints.filter((p) => !isNoise(p.noise_m, p.noise)) : allPoints),
@@ -312,9 +318,9 @@ function MapView({
         layers.paths ? allPaths : [],
         start,
         end,
-        tools.devices
-      ),
-    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end, tools.devices]
+        tools.devices,parts
+      ).filter(row=>inWindow(bounds,row.at)),
+    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end, tools.devices,bounds,parts]
   );
   const hidden = useMemo(
     () => new globalThis.Set(hideNoise ? allPoints.filter((p) => isNoise(p.noise_m, p.noise)).map((p) => p.id) : []),
@@ -436,6 +442,7 @@ function MapView({
             homes={homes.data ?? EMPTY}
             locations={locations.data ?? EMPTY}
             devices={tools.devices}
+            parts={parts}
             classify={classify}
             layers={layers}
             basemap={basemap}
@@ -533,6 +540,14 @@ function MapView({
               <input type="checkbox" checked={playback} disabled={!drawn} onChange={() => set({ play: !playback })} />
               Replay by day
             </label>
+            {parts.size>0 && <details className="pw-geo-legend-box">
+              <summary>Device visits</summary>
+              <label>Stay radius (m) <input type="number" min={1} max={500} value={stayRadius}
+                onChange={e=>setStayRadius(Math.max(1,Math.min(500,Number(e.target.value))))} /></label>
+              <label>Minimum minutes <input type="number" min={1} max={180} value={stayMinutes}
+                onChange={e=>setStayMinutes(Math.max(1,Math.min(180,Number(e.target.value))))} /></label>
+              <small>Based on recorded fixes. A pause over {rules.pause} min separates runs. Rings show inferred visits.</small>
+            </details>}
             <details className="pw-geo-legend-box">
               <summary>Legend</summary>
               <dl className="gt-legend">
@@ -719,26 +734,27 @@ function ExportMenu({ labels, onRun }: { labels: string[]; onRun: (label: string
  * each path's points, and the row's record selected. The filters other than the dates are lifted so the whole day shows. */
 function TableDay({
   sha,
-  scope,
+  cutoff,
   day,
   view,
   set,
 }: {
   sha: string;
-  scope: ScopeState;
+  cutoff: number;
   day: string;
   view: GeoView;
   set: Set;
 }) {
-  const dayScope = useMemo(() => defaultScope(day, day), [day]);
-  void scope;
+  const bounds=useMemo(()=>reviewBounds(day,cutoff),[day,cutoff]);
+  // Load a lead-in day to include visits and paths already open at the boundary.
+  const dayScope = useMemo(() => defaultScope(addDays(day,-1), addDays(day,1)), [day]);
   const query = useGeoQuery(sha, toApiScope(dayScope));
   const shown = useMemo(
     () => ({ ...view, layers: { ...view.layers, visits: true, activities: true, paths: true, points: true } }),
     [view]
   );
   const noExport = useCallback(() => undefined, []);
-  return <MapView sha={sha} scope={dayScope} a={query.data} view={shown} set={set} registerExport={noExport} />;
+  return <MapView sha={sha} bounds={bounds} scope={dayScope} a={query.data} view={shown} set={set} registerExport={noExport} />;
 }
 
 export function GeoModule() {
@@ -847,6 +863,7 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const exportsRef = useRef<ExportItem[]>([]);
   const [exportLabels, setExportLabels] = useState<{ tab: string; labels: string[] }>({ tab: "", labels: [] });
   const openDay = view.detailDay;
+  const [cutoff,setCutoff]=useState(4);
   const [basisNotice, setBasisNotice] = useState("");
   const [selectedLocation, setSelectedLocation] = useState<Record<string, unknown> | null>(null);
   const locationSnapshotKey = `${sha}:${basis.location_basis}:${basis.verification_revision ?? "loading"}`;
@@ -1020,7 +1037,9 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const summaryTabs = tabsOf("summaries");
   /** Tables: a row click opens that row's day under the table with its record selected (the table stays where it is). */
   const openRow = (r: Record<string, unknown>) => {
-    const day = String(r.start_et ?? r.time_et ?? "").slice(0, 10);
+    const stamp=String(r.start_et ?? r.time_et ?? "");
+    const date=stamp.slice(0,10);
+    const day = date.length === 10 && Number(stamp.slice(11,13))<cutoff ? addDays(date,-1) : date;
     if (day.length < 10) return;
     const kind = String(r.kind ?? (spec.table ? (GEO_TABLE_SPECS[spec.table] as TableSpec).select : "") ?? "");
     const selection =
@@ -1289,13 +1308,18 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
               {group === "tables" && openDay ? (
                 <div className="pw-geo-record-detail">
                   <div className="pw-geo-row pw-geo-toolbar">
-                    <h3>{openDay} · full day context</h3>
+                    <h3>{openDay} · ET</h3>
+                    <label className="gt-step">Day ends
+                      <select className="pw-geo-input" value={cutoff} onChange={e=>setCutoff(Number(e.target.value))}>
+                        {[0,2,4,6].map(hour=><option key={hour} value={hour}>{hour ? hour+" am next day" : "Midnight"}</option>)}
+                      </select>
+                    </label>
                     <span className="pw-geo-grow" />
                     <button type="button" className="pw-geo-btn" onClick={goBack}>
                       Back to visits
                     </button>
                   </div>
-                  <TableDay sha={sha} scope={scopeA} day={openDay} view={view} set={set} />
+                  <TableDay sha={sha} cutoff={cutoff} day={openDay} view={view} set={set} />
                 </div>
               ) : null}
             </div>
