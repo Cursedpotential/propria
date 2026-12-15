@@ -25,3 +25,11 @@ For side-by-side compare, let either pane choose the same or a different convers
 - Unified Thinking run `be3996157e1e4a9aa6f25fd2e6165d57` carries the source clarification from the initial graph, second-order and systems pass.
 
 Resume the checked order at TASK-310 → TASK-311/TASK-313 → TASK-314. Keep the Drive/Studio/Intake path in its current lane. The real acceptance is one saved card grounded in a reviewed chat claim, an exact message range and a bounded GPS comparison, reopened in the same case.
+
+## December 15 model-free claim workflow
+
+Matt approved the verified SurrealKit output in `d876e0ba5`. [TASK-310](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-310) is complete. The first chat claim path runs through one approved source citation, the existing Go Temporal worker, the Analysis held-candidate table, a locked owner decision, and typed publication. It copies explicit first-person statements for review and makes zero model calls. Occurrence time stays unresolved unless supported. Statement time comes from the exact native turn. An accepted statement begins as an attributed, unassessed claim.
+
+- `446177cad` implements the workflow and Workbench surfaces. `455eee59a` corrected the API import order. Worker release `qojup3vppaosqpupe0cjjlrt` and API release `9ckpiokwtv8pimggcfpxcetj` completed. `da98443e9` records the types generated from the live API and passed Workbench TypeScript verification.
+- A real Workbench session opened the exact original Drive passage, used **Extract claims**, and opened its staged candidate in review. The run receipt reports completed with zero model calls. The stored candidate and the on-screen quote match the pinned original. The candidate is pending and the scoped Timeline read still has zero published claims.
+- [Review the staged claim](https://workbench.tilapia-skilift.ts.net/workspace?view=claims&chat_review=8c5df8cea224eca59f8eedf47ac217500e7f67092d39ecfb2b56a60ee3ef9512&tl_kind=claim&tl_axis=said). The remaining acceptance requires Matt’s **Keep claim** action. Verify the resulting claim from both Workbench **Timeline** and **Graph**, following **Open exact chat passage** from each and comparing the native text and exact range.
