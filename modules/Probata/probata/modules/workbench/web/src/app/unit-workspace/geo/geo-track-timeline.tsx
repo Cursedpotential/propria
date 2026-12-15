@@ -20,8 +20,8 @@ function SelectedRecord({ row, position }: { row: TimelineRow; position: string 
     row.address,
     row.coordinates,
     row.context,
-    row.seconds != null && "+" + row.seconds + "s",
-    row.meters != null && Math.round(row.meters) + " m",
+    row.seconds !== undefined && "+" + row.seconds + "s",
+    row.meters !== undefined && Math.round(row.meters) + " m",
     row.source ? "Original " + row.source : row.utc && "UTC " + row.utc,
     row.id,
   ]
