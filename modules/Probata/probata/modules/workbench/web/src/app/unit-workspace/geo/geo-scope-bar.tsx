@@ -298,8 +298,8 @@ function MonthStrip({
   const on = (m: string) => m >= applied.start.slice(0, 7) && m <= applied.end.slice(0, 7);
   const name = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   return (
-    <div className="pw-geo-strip" role="group" aria-label="Visits per month, whole record">
-      <div style={{ minWidth: months.length * 18 }}>
+    <div className="pw-geo-strip" role="group" aria-label="Visits per month">
+      <div style={{ minWidth: months.length * (months.length <= 12 ? 40 : 18) }}>
         <div className="pw-geo-strip-bars">
           {months.map((m) => {
             const n = counts.get(m) ?? 0;
@@ -321,9 +321,9 @@ function MonthStrip({
         <div className="pw-geo-strip-years" aria-hidden="true">
           {months.map(
             (m, i) =>
-              (m.endsWith("-01") || i === 0) && (
+              (months.length <= 12 || m.endsWith("-01") || i === 0) && (
                 <span key={m} style={{ left: `${(i / months.length) * 100}%` }}>
-                  {m.slice(0, 4)}
+                  {months.length <= 12 ? MONTHS[Number(m.slice(5)) - 1] : m.slice(0, 4)}
                 </span>
               )
           )}
@@ -518,6 +518,7 @@ export function GeoScopeBar({
     ...(scope.lateOnly ? [["Late nights", { lateOnly: false }] as [string, Partial<ScopeState>]] : []),
   ];
   const c = counts;
+  const zoomable = onFocusMonth && applied.start.slice(0, 7) !== applied.end.slice(0, 7);
   return (
     <section
       className="pw-geo-card pw-geo-bar"
@@ -901,8 +902,8 @@ export function GeoScopeBar({
       {monthly ? (
         <MonthStrip
           monthly={monthly}
-          first={firstDay}
-          last={lastDay}
+          first={zoomable ? applied.start : firstDay}
+          last={zoomable ? applied.end : lastDay}
           applied={applied}
           focus={focus}
           onPick={(month) => {

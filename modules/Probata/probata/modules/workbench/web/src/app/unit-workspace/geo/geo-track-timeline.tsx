@@ -136,7 +136,7 @@ export function TrackTimeline({
         {visible.slice(page * PAGE, (page + 1) * PAGE).map((row, i) => {
           const day = row.at.slice(0, 10);
           const elapsed = row.seconds;
-          const delta = elapsed == null ? "" : elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 60) + "m";
+          const delta = elapsed === undefined ? "" : elapsed < 60 ? elapsed + "s" : Math.floor(elapsed / 60) + "m";
           return (
             <div key={row.key}>
               {(!i || day !== visible[page * PAGE + i - 1].at.slice(0, 10)) && <div className="gt-day">{day} · ET</div>}

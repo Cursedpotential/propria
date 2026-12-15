@@ -525,17 +525,20 @@ export function GeoMap({
         });
         map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
         map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
+        const handled = new WeakSet<MouseEvent>();
         for (const layer of [
-          "geo-visit-dots",
-          "geo-activity-lines",
-          "geo-path-lines",
-          "geo-point-dots",
           "geo-dd-dots",
+          "geo-point-dots",
+          "geo-visit-dots",
+          "geo-path-lines",
+          "geo-activity-lines",
           "geo-homes",
         ]) {
           map.on("click", layer, (event) => {
             const f = event.features?.[0];
-            if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
+            if (!f || handled.has(event.originalEvent)) return;
+            handled.add(event.originalEvent);
+            onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
           });
           map.on("mouseenter", layer, () => {
             map.getCanvas().style.cursor = "pointer";
