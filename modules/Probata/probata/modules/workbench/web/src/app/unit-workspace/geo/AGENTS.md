@@ -54,3 +54,15 @@ Read the web module `AGENTS.md` and the server side, `server/geo/AGENTS.md`, fir
 
 Run lint and build on the VPS devbox, then use the deployed app (headless browser on the VPS) for the flow you changed,
 and check IDs and content through the API. Update these tables when files or integration points change.
+
+### GPS opening and annotation review
+- Source timestamps and verification load alongside the map assets. Summary totals can arrive later. The overview keeps every month visible. In-range month clicks change focus only, out-of-range clicks stage dates for Apply.
+- Timeline, layer toggles and counts reuse geo-mark.tsx. P numbers are source segment indices. Break timestamp ties by closing gaps before new paths and opening gaps after final points and path ends. Preserve name, address and the exact endpoint.
+- One checkbox selects the source ID, including both edges of a path or visit. geo-annotation-editor.tsx saves one grouped review item and lists it under Saved and Review → Flagged. Evidence review is a queue, person is a user-supplied association. No automatic publication or identity merge.
+- Default Device 1 is a display convention. The latest explicit point assignment overrides it. Adjacent points on different devices within the configured pairing window share one visual row. Compute spacing within a path and device. Manual annotations never change source rows or the recorded anomaly input.
+
+### Clock precision and derived device views
+- Read original visit/activity timestamps first. Sort by instant, including sub-millisecond digits. At a true tie close a visit before opening an activity. Keep point timestamps at the precision held by geo_point.time_utc.
+- In Tables, use a half-open Eastern day, initially 04:00 to the next 04:00. The user can choose midnight, 02:00 or 06:00. A calendar date remains the date of the actual reading.
+- Text selection, copy time, copy record, copy coordinates and an explicit Google Maps link are independent from picking a timeline row. Map links open on request only.
+- Rebuild each explicitly split source path from the two sets of original point IDs, UTC and coordinates. Use a 50 m radius and five minutes for a suggested visit unless changed in Layers. Break at the review pause threshold. Isolated readings stay points. Use the same result to label the timeline and draw map lines or visit rings. Grouping is calculated in the loaded window and does not write visits back to the export.

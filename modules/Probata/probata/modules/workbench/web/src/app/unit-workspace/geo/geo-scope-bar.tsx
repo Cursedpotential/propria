@@ -1,4 +1,4 @@
-/** Workbench date navigation, monthly visit history, and on-demand range and filter editing. */
+/** Always-visible range controls, independent month focus and optional filters. */
 import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GeoHome, GeoLocationChoice, GeoMonthly, GeoQueryResult } from "@/lib/geo-client";
@@ -280,7 +280,9 @@ function MonthStrip({
   applied,
   onPick,
   focus,
+  canFocus,
 }: {
+  canFocus: boolean;
   focus?: string;
   monthly: GeoMonthly;
   first: string;
@@ -299,7 +301,7 @@ function MonthStrip({
   const name = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   return (
     <div className="pw-geo-strip" role="group" aria-label="Visits per month">
-      <div style={{ minWidth: months.length * (months.length <= 12 ? 40 : 18) }}>
+      <div style={{ minWidth: months.length * (months.length <= 12 ? 36 : 11) }}>
         <div className="pw-geo-strip-bars">
           {months.map((m) => {
             const n = counts.get(m) ?? 0;
@@ -308,8 +310,8 @@ function MonthStrip({
                 type="button"
                 key={m}
                 className={focus === m ? "is-on gt-focus" : on(m) ? "is-on" : undefined}
-                title={`${name(m)} · ${n.toLocaleString()} visits`}
-                aria-label={`${name(m)}, ${n} visits`}
+                title={`${name(m)} · ${n.toLocaleString()} visits · ${on(m) && canFocus ? "Zoom within loaded dates" : "Select dates, then Apply"}`}
+                aria-label={`${name(m)}, ${n} visits, ${on(m) && canFocus ? "zoom" : "draft dates"}`}
                 aria-pressed={focus ? focus === m : on(m)}
                 onClick={() => onPick(m)}
               >
@@ -424,7 +426,7 @@ export function GeoScopeBar({
     const next = { ...applied, start: clampS(start), end: clampE(periodEnd(start, u)), bucket: CHART_FOR[u] };
     setAnchorDay(clampS(anchor));
     setUnit(u);
-    if (next.start !== applied.start || next.end !== applied.end || next.bucket !== applied.bucket) onChange(next);
+    onChange(next);
   };
   // What the window is right now: one calendar period (clamped to the record's ends), the whole record, or a custom range.
   const isPeriod = (u: Period) => {
@@ -518,7 +520,6 @@ export function GeoScopeBar({
     ...(scope.lateOnly ? [["Late nights", { lateOnly: false }] as [string, Partial<ScopeState>]] : []),
   ];
   const c = counts;
-  const zoomable = onFocusMonth && applied.start.slice(0, 7) !== applied.end.slice(0, 7);
   return (
     <section
       className="pw-geo-card pw-geo-bar"
@@ -534,104 +535,108 @@ export function GeoScopeBar({
         }
       }}
     >
-      <div className="pw-geo-row">
-        <button
-          type="button"
-          className="pw-geo-btn pw-geo-icon"
-          aria-label="Previous period"
-          disabled={whole || periodEnd(prevStart, stepUnit) < firstDay}
-          onClick={() => goTo(prevStart, stepUnit)}
-        >
-          ‹
-        </button>
-        <select
-          aria-label="Date period"
-          value={whole ? "all" : (current ?? "custom")}
-          onChange={(event) => {
-            const period = event.target.value as Period | "all";
-            if (period === "all") {
-              setAnchorDay(focusedDay);
-              onChange({ ...applied, start: firstDay, end: lastDay, bucket: "month" });
-              return;
-            }
-            const anchor = whole ? (anchorDay ?? lastDay) : focusedDay;
-            goTo(periodStart(anchor, period), period, anchor);
-          }}
-        >
-          {!whole && !current ? (
-            <option value="custom" disabled>
-              Custom range
-            </option>
-          ) : null}
+      <div className="pw-geo-row gt-range">
+        <div className="pw-geo-seg" role="group" aria-label="Date period">
           {PERIODS.map(([period, name]) => (
-            <option key={period} value={period}>
-              {period === "all" ? "All dates" : name}
-            </option>
+            <button
+              type="button"
+              key={period}
+              aria-pressed={period === "all" ? whole : current === period}
+              onClick={() => {
+                const anchor = focus ? clampS(focus + "-01") : whole ? (anchorDay ?? lastDay) : focusedDay;
+                if (period === "all") {
+                  setAnchorDay(anchor);
+                  onChange({ ...applied, start: firstDay, end: lastDay, bucket: "month" });
+                } else {
+                  goTo(periodStart(anchor, period), period, anchor);
+                }
+              }}
+            >
+              {name}
+            </button>
           ))}
-        </select>
-        <button
-          type="button"
-          className="pw-geo-btn pw-geo-icon"
-          aria-label="Next period"
-          disabled={whole || nextStart > lastDay}
-          onClick={() => goTo(nextStart, stepUnit)}
-        >
-          ›
-        </button>
-        <span className="pw-geo-period-label" aria-live="polite">
-          {whole ? "" : current ? periodLabel(here, current) : `${applied.start} – ${applied.end}`}
-        </span>
+        </div>
+        <div className="gt-step" role="group" aria-label="Move the date range">
+          <button
+            type="button"
+            className="pw-geo-btn pw-geo-icon"
+            aria-label="Previous period"
+            disabled={whole || periodEnd(prevStart, stepUnit) < firstDay}
+            onClick={() => goTo(prevStart, stepUnit)}
+          >
+            ‹
+          </button>
+          <span className="pw-geo-period-label" aria-live="polite">
+            {whole ? "All dates" : current ? periodLabel(here, current) : "Custom"}
+          </span>
+          <button
+            type="button"
+            className="pw-geo-btn pw-geo-icon"
+            aria-label="Next period"
+            disabled={whole || nextStart > lastDay}
+            onClick={() => goTo(nextStart, stepUnit)}
+          >
+            ›
+          </button>
+        </div>
+        <div className="pw-geo-row gt-range-inputs">
+          {(["start", "end"] as const).map((key) => {
+            const name = key === "start" ? "From" : "To";
+            const parts = scope[key].split("-");
+            return (
+              <fieldset key={key} className="gt-date" aria-label={name}>
+                <span className="pw-geo-muted">{name}</span>
+                {["Month", "Day", "Year"].map((unit, index) => {
+                  const slot = [1, 2, 0][index];
+                  const values =
+                    slot === 0
+                      ? Array.from({ length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 }, (_, i) =>
+                          String(Number(firstDay.slice(0, 4)) + i)
+                        )
+                      : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+                  return (
+                    <select
+                      key={unit}
+                      value={parts[slot]}
+                      aria-label={name + " " + unit}
+                      onChange={(e) => {
+                        const next = [...parts];
+                        next[slot] = e.target.value;
+                        set({ [key]: next.join("-") });
+                      }}
+                    >
+                      {values.map((v) => (
+                        <option key={v} value={v}>
+                          {slot === 1 ? MONTHS[Number(v) - 1] : v}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
+          <button type="button" className="pw-geo-btn pw-geo-primary" disabled={!dirty || !!validation} onClick={apply}>
+            Apply
+          </button>
+          {dirty && (
+            <button type="button" className="pw-geo-btn" onClick={() => setPending({})}>
+              Discard
+            </button>
+          )}
+        </div>
         <button type="button" className="pw-geo-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Dates &amp; filters{active ? <span className="pw-geo-count">{active}</span> : null}
+          Filters{active ? <span className="pw-geo-count">{active}</span> : null}
         </button>
       </div>
       {open && (
         <div className="pw-geo-filter-popover" role="region" aria-label="Advanced filters">
           <div className="pw-geo-row pw-geo-filter-heading">
-            <strong>Dates &amp; filters</strong>
+            <strong>Filters</strong>
             <span className="pw-geo-grow" />
             <button type="button" className="pw-geo-btn" onClick={() => setOpen(false)}>
               Close filters
             </button>
-          </div>
-          <div className="pw-geo-row">
-            {(["start", "end"] as const).map((key) => {
-              const name = key === "start" ? "From" : "To";
-              const parts = scope[key].split("-");
-              return (
-                <fieldset key={key} className="gt-date">
-                  <legend>{name}</legend>
-                  {["Month", "Day", "Year"].map((unit, index) => {
-                    const slot = [1, 2, 0][index];
-                    const values =
-                      slot === 0
-                        ? Array.from(
-                            { length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 },
-                            (_, i) => String(Number(firstDay.slice(0, 4)) + i)
-                          )
-                        : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
-                    return (
-                      <select
-                        key={unit}
-                        value={parts[slot]}
-                        aria-label={name + " " + unit}
-                        onChange={(e) => {
-                          const next = [...parts];
-                          next[slot] = e.target.value;
-                          set({ [key]: next.join("-") });
-                        }}
-                      >
-                        {values.map((v) => (
-                          <option key={v} value={v}>
-                            {slot === 1 ? MONTHS[Number(v) - 1] : v}
-                          </option>
-                        ))}
-                      </select>
-                    );
-                  })}
-                </fieldset>
-              );
-            })}
           </div>
           <div className="pw-geo-filters">
             <div>
@@ -870,7 +875,7 @@ export function GeoScopeBar({
       ) : null}
       {dirty ? (
         <p className="pw-geo-draft" role="status">
-          Unapplied changes. Results still show {applied.start} to {applied.end}; press Apply to update.
+          Showing {applied.start} to {applied.end}. Choose Apply to load the new range or filters.
         </p>
       ) : null}
       <div className={"pw-geo-row pw-geo-applied" + (dirty ? " is-draft" : "")}>
@@ -893,7 +898,7 @@ export function GeoScopeBar({
       </div>
       {focus && onFocusMonth && (
         <div className="gt-tools">
-          <strong>Viewing {focus}</strong>
+          <strong>Map and timeline · {focus}</strong>
           <button className="pw-geo-btn" onClick={() => onFocusMonth()}>
             Full range
           </button>
@@ -902,15 +907,17 @@ export function GeoScopeBar({
       {monthly ? (
         <MonthStrip
           monthly={monthly}
-          first={zoomable ? applied.start : firstDay}
-          last={zoomable ? applied.end : lastDay}
+          first={firstDay}
+          last={lastDay}
           applied={applied}
           focus={focus}
+          canFocus={!!onFocusMonth}
           onPick={(month) => {
             if (onFocusMonth && month >= applied.start.slice(0, 7) && month <= applied.end.slice(0, 7)) {
               onFocusMonth(month === focus ? undefined : month);
             } else {
-              goTo(month + "-01", "month");
+              const start = month + "-01";
+              set({ start: clampS(start), end: clampE(periodEnd(start, "month")), bucket: "day" });
             }
           }}
         />

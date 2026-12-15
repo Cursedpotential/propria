@@ -171,6 +171,7 @@ export interface GeoPath extends GeoLocationProjection {
 }
 export interface GeoPoint extends GeoLocationProjection {
   time_utc?: string;
+  recorded_xy?: [number, number];
   id: string;
   time_et: string;
   lng: number;
@@ -609,6 +610,10 @@ export interface GeoTwin {
 }
 /** One row of the flat events table (geo_event): a visit, activity, path or data gap; the id is its readable code. */
 export interface GeoEvent extends GeoLocationProjection {
+  start_recorded?: string | null;
+  end_recorded?: string | null;
+  start_utc?: string | null;
+  end_utc?: string | null;
   id: string;
   code?: string | null;
   kind: "visit" | "activity" | "path" | "gap";
@@ -694,11 +699,11 @@ export interface GeoFlag {
   reviewed?: boolean;
 }
 /** The owner's flagged records, oldest first. Read-only; answers 502 until vestigia db/graph/016_flags.surql is applied. */
-export function useGeoFlags() {
+export function useGeoFlags(enabled = true) {
   const basis = useGeoBasis();
   return useQuery({
     queryKey: ["geo", "flags", basis.source, basisOptions(basis)],
-    enabled: !!basis.source,
+    enabled: !!basis.source && enabled,
     staleTime: 60_000,
     retry: false,
     queryFn: ({ signal }) =>
@@ -967,4 +972,39 @@ export function useGeoScopedEvents(sha: string, scope: GeoScope, kinds: string[]
       }>;
     },
   });
+}
+
+export interface GeoAnnotation {
+  entry: string;
+  device: string;
+  person: string;
+  evidence: boolean;
+  category: string;
+  label: string;
+  note: string;
+  raised_at: string;
+  targets: { id: string; kind: "point" | "path" | "visit" | "activity"; at: string }[];
+}
+
+export function useGeoAnnotations(sha: string, enabled: boolean) {
+  const client = useQueryClient();
+  const key = ["geo", sha, "annotations"];
+  const url = `/sources/${encodeURIComponent(sha)}/annotations`;
+  const list = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => geoGet<GeoAnnotation[]>(url, signal),
+    enabled: enabled && !!sha,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const save = useMutation({
+    mutationFn: (data: Omit<GeoAnnotation, "targets" | "raised_at"> & { ids: string[] }) =>
+      geoSend<GeoAnnotation>(url, "POST", data),
+    onSuccess: async (item) => {
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<GeoAnnotation[]>(key, (old) => [item, ...(old ?? []).filter((x) => x.entry !== item.entry)]);
+      void client.invalidateQueries({ queryKey: key });
+    },
+  });
+  return { list, save };
 }

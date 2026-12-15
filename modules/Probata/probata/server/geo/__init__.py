@@ -209,6 +209,27 @@ async def _geo_raw_call(sql: str, params: dict[str, Any], database: str | None =
     return plain(result)
 
 
+def source_clock_sql(requested: str, prepared: str) -> str:
+    """Extend only the timeline responses with original times in their existing database round trip."""
+    point_window = requested.startswith("RETURN fn::geo_window_points(")
+    events = requested.startswith("RETURN fn::geo_events(")
+    scoped = requested.startswith("RETURN fn::geo_scoped_events(")
+    if not (point_window or events or scoped):
+        return prepared
+    # The existing adapters choose the location basis and preserve the canonical original ref.
+    # Bind the source clock by that exact reference, never by a place or rounded timestamp.
+    expr = prepared.removeprefix("RETURN ").removesuffix(";")
+    rows = "$page" if events else "$page.rows"
+    fields = (
+        "{ time_utc: $r.id.time_utc, recorded_xy: $r.id.location.coordinates }"
+        if point_window
+        else "{ start_recorded: $r.ref.raw.startTime, end_recorded: $r.ref.raw.endTime }"
+    )
+    mapped = f"array::map({rows}, |$r| object::extend($r, {fields}))"
+    projected = mapped if events else "object::extend($page, { rows: " + mapped + " })"
+    return f"RETURN {{ LET $page = {expr}; RETURN {projected}; }};"
+
+
 async def call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
     """Run a Geo capability with the authoritative server location basis and registry snapshot.
 
@@ -218,7 +239,10 @@ async def call(sql: str, params: dict[str, Any], database: str | None = None) ->
     """
     from server.geo.read_context import prepare_geo_read
 
+    requested_sql = sql
     sql, params = await prepare_geo_read(_geo_raw_call, graph_database(), sql, params, database)
+    if database is None:
+        sql = source_clock_sql(requested_sql, sql)
     return await _geo_raw_call(sql, params, database=database)
 
 
@@ -727,6 +751,7 @@ def register_geo(app: FastAPI) -> None:
     """Add the /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
     from server.geo.read_context import install_location_basis
+    from server.geo.annotations import register_annotation_routes
     from server.geo.stalls import register_stall_routes
     from server.geo.verified import register_verified_routes
 
@@ -734,6 +759,7 @@ def register_geo(app: FastAPI) -> None:
 
     register_verified_routes(app, call, record_detail_read, graph_database(), source_sha)
     register_stall_routes(app, _geo_raw_call, graph_database(), source_sha)
+    register_annotation_routes(app, _geo_raw_call, graph_database(), source_sha, GEO_RECORD_ID)
     src = "type::record('geo_source', $sha)"
 
     @app.get("/api/geo/sources", tags=["geo"])

@@ -1,3 +1,5 @@
+import type { DeviceParts } from "./geo-chronology.mjs";
+import { mapAssets } from "./geo-map-assets";
 import { geoPlaceLabel } from "@/lib/geo-client";
 /** Geo Data map on MapLibre GL JS with the owner's plugins (2026-11-10): spiderfy for stacked visits, temporal control
  * for day-by-day playback, export to PDF/PNG/SVG, address search over the loaded locations, and the MapLibre theme.
@@ -11,15 +13,16 @@ import { geoPlaceLabel } from "@/lib/geo-client";
  * layer marks the original fixes behind review signals, independently of display filters.
  */
 import { useEffect, useRef, useState } from "react";
-import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
+import type { GeoHome, GeoLocationChoice, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
 import {
   ALIGNMENT_COLORS,
   TYPE_COLORS,
   type Basemap,
   type GeoLayers,
   type GeoSelection,
-  ACTIVITY_COLOR,
   GPS_POINT_COLOR,
+  VISIT_COLOR,
+  PATH_COLOR,
   DUAL_COLOR,
   GENESEE_CENTER,
 } from "./geo-colors";
@@ -136,27 +139,50 @@ function activityFeatures(activities: GeoActivity[]) {
       }))
   );
 }
-function pathFeatures(paths: GeoPath[]) {
-  return fc(
-    paths
-      .filter((p) => p.points.length > 0)
-      .map((p) => ({
+function pathFeatures(paths: GeoPath[], parts: DeviceParts) {
+  const features: GeoJSON.Feature[] = [];
+  for (const path of paths) {
+    const projected = parts.get(path.id);
+    const add = (coords: number[][], second: boolean, at: string, visit = false, pointId?: string) => {
+      if (!coords.length) return;
+      features.push({
         type: "Feature",
         geometry:
-          p.points.length > 1
-            ? { type: "LineString", coordinates: p.points.map((q) => [q[0], q[1]]) }
-            : { type: "Point", coordinates: [p.points[0][0], p.points[0][1]] },
+          coords.length === 1 ? { type: "Point", coordinates: coords[0] } : { type: "LineString", coordinates: coords },
         properties: {
-          id: p.id,
-          kind: "path",
-          alignment: p.alignment ?? "unknown",
-          day: p.start_et.slice(0, 10),
-          start: p.start_et,
+          id: pointId ?? path.id,
+          kind: pointId ? "point" : "path",
+          second,
+          visit,
+          alignment: path.alignment ?? "unknown",
+          day: at.slice(0, 10),
+          start: at,
         },
-      }))
-  );
+      });
+    };
+    if (!projected) {
+      add(
+        path.points.map((q) => [q[0], q[1]]),
+        false,
+        path.start_et
+      );
+      continue;
+    }
+    for (const segment of projected) {
+      const coords = segment.fixes.map((p) => [p.lng, p.lat]);
+      const marker = segment.kind !== "path";
+      add(
+        marker ? [coords[0]] : coords,
+        segment.device === 2,
+        segment.start,
+        segment.kind === "visit",
+        marker ? segment.fixes[0].id : undefined
+      );
+    }
+  }
+  return fc(features);
 }
-function pointFeatures(points: GeoPoint[]) {
+function pointFeatures(points: GeoPoint[], devices?: ReadonlyMap<string, string>) {
   return fc(
     points.map((p) => ({
       type: "Feature",
@@ -164,6 +190,7 @@ function pointFeatures(points: GeoPoint[]) {
       properties: {
         id: p.id,
         kind: "point",
+        second: devices?.get(p.id) === "Device 2",
         day: p.time_et.slice(0, 10),
         time: p.time_et,
       },
@@ -271,9 +298,22 @@ function addData(map: MLMap) {
     source: "geo-paths",
     filter: ["==", ["geometry-type"], "LineString"],
     paint: {
-      "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"),
+      "line-color": PATH_COLOR,
       "line-width": 3,
       "line-opacity": 0.85,
+    },
+  });
+  map.addLayer({
+    id: "geo-device-stops",
+    type: "circle",
+    source: "geo-paths",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": ["case", ["get", "visit"], 12, 4],
+      "circle-color": ["case", ["get", "second"], "#F451A7", GPS_POINT_COLOR],
+      "circle-opacity": 0.25,
+      "circle-stroke-width": 2,
+      "circle-stroke-color": ["case", ["get", "second"], "#F451A7", GPS_POINT_COLOR],
     },
   });
   const selectedLine: import("maplibre-gl").FilterSpecification = [
@@ -326,7 +366,7 @@ function addData(map: MLMap) {
     type: "line",
     source: "geo-activities",
     layout: { visibility: "none" },
-    paint: { "line-color": ACTIVITY_COLOR, "line-width": 2, "line-opacity": 0.8, "line-dasharray": [2, 2] },
+    paint: { "line-color": "#14A990", "line-width": 3.5, "line-opacity": 1, "line-dasharray": [2, 1.5] },
   });
   map.addLayer({
     id: "geo-point-dots",
@@ -335,7 +375,7 @@ function addData(map: MLMap) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": 4.5,
-      "circle-color": GPS_POINT_COLOR,
+      "circle-color": ["case", ["get", "second"], "#F451A7", GPS_POINT_COLOR],
       "circle-stroke-color": "#17242C",
       "circle-stroke-width": 1.5,
     },
@@ -409,9 +449,9 @@ function addData(map: MLMap) {
     filter: ["!", ["has", "point_count"]],
     paint: {
       "circle-radius": 6,
-      "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
-      "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", "#111316"],
-      "circle-stroke-width": ["case", ["get", "overnight"], 2, 1],
+      "circle-color": "#12283d",
+      "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", VISIT_COLOR],
+      "circle-stroke-width": 2.5,
     },
   });
   map.addLayer({
@@ -428,6 +468,8 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
+const noAssignments = new Map<string, string>();
+const noParts: DeviceParts = new Map();
 export function GeoMap({
   visits,
   activities,
@@ -435,6 +477,9 @@ export function GeoMap({
   points,
   homes,
   locations,
+  devices = noAssignments,
+  parts = noParts,
+  classify = false,
   layers,
   basemap,
   selected,
@@ -452,7 +497,10 @@ export function GeoMap({
   paths: GeoPath[];
   points: GeoPoint[];
   homes: GeoHome[];
-  locations: GeoLocationStat[];
+  locations: GeoLocationChoice[];
+  devices?: ReadonlyMap<string, string>;
+  parts?: DeviceParts;
+  classify?: boolean;
   layers: GeoLayers;
   basemap: Basemap;
   selected: GeoSelection;
@@ -493,9 +541,7 @@ export function GeoMap({
     if (!element) return;
     (async () => {
       try {
-        const lib = await import("maplibre-gl");
-        await import("maplibre-theme/icons.default.css");
-        await import("maplibre-theme/modern.css");
+        const [lib] = await mapAssets();
         if (cancelled || !container.current) return;
         libRef.current = lib;
         const map = new lib.Map({
@@ -529,6 +575,7 @@ export function GeoMap({
         for (const layer of [
           "geo-dd-dots",
           "geo-point-dots",
+          "geo-device-stops",
           "geo-visit-dots",
           "geo-path-lines",
           "geo-activity-lines",
@@ -575,8 +622,8 @@ export function GeoMap({
                       geometry: { type: "Point", coordinates: [l.lng!, l.lat!] },
                       center: [l.lng!, l.lat!],
                       place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "),
-                      properties: { id: l.id },
-                      text: l.google_place_name || l.address || "",
+                      properties: { id: l.loc_key },
+                      text: geoPlaceLabel(l),
                       place_type: ["poi"],
                     }));
                   return {
@@ -674,20 +721,43 @@ export function GeoMap({
     map.setStyle(styleOf(basemap, stadiaKey), { diff: false });
   }, [basemap, state, stadiaKey]);
 
-  // Push data into the sources.
+  // Send only changed sources to workers. A style replacement creates fresh
+  // source objects, so unchanged input arrays must be uploaded once again.
+  const submitted = useRef(new WeakMap<object, { rows: unknown; devices?: unknown }>());
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || state !== "ready" || !map.getSource("geo-visits")) return;
-    const set = (id: string, data: GeoJSON.FeatureCollection) =>
-      (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
-    set("geo-visits", visitFeatures(visits));
-    set("geo-visits-flat", visitFeatures(visits));
-    set("geo-activities", activityFeatures(activities));
-    set("geo-paths", pathFeatures(paths));
-    set("geo-points", pointFeatures(points));
-    set("geo-device-signals", pointFeatures(signals ?? []));
-    set("geo-homes", homeFeatures(homes));
-  }, [visits, activities, paths, points, signals, homes, state, styleTick]);
+    if (!map || state !== "ready") return;
+    const set = (id: string, rows: unknown, build: () => GeoJSON.FeatureCollection, assignments?: unknown) => {
+      const source = map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined;
+      if (!source) return;
+      const last = submitted.current.get(source);
+      if (last && last.rows === rows && last.devices === assignments) return;
+      source.setData(build());
+      submitted.current.set(source, { rows, devices: assignments });
+    };
+    set("geo-visits", visits, () => visitFeatures(visits));
+    if (playback) set("geo-visits-flat", visits, () => visitFeatures(visits));
+    set("geo-activities", activities, () => activityFeatures(activities));
+    set("geo-paths", paths, () => pathFeatures(paths, parts), parts);
+    set("geo-points", points, () => pointFeatures(points, devices), devices);
+    set("geo-device-signals", signals, () => pointFeatures(signals ?? []));
+    set("geo-homes", homes, () => homeFeatures(homes));
+  }, [visits, activities, paths, points, signals, homes, state, styleTick, playback, devices, parts]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready" || !map.getLayer("geo-visit-dots")) return;
+    const color = classify ? matchColor("type", TYPE_COLORS, VISIT_COLOR) : "#12283d";
+    map.setPaintProperty("geo-visit-dots", "circle-color", color);
+    map.setPaintProperty("geo-visit-spider", "text-color", color);
+    map.setPaintProperty("geo-path-lines", "line-color", [
+      "case",
+      ["get", "second"],
+      "#F451A7",
+      classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR,
+    ]);
+    map.setPaintProperty("geo-track-selected", "line-color", ["case", ["get", "second"], "#D52D88", "#1d65c7"]);
+  }, [classify, state, styleTick]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -741,7 +811,7 @@ export function GeoMap({
     const show = (ids: string[], on: boolean) =>
       ids.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
     show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
-    show(["geo-path-lines"], layers.paths && !playback);
+    show(["geo-path-lines", "geo-device-stops"], layers.paths && !playback);
     show(["geo-activity-lines"], layers.activities && !playback);
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);
@@ -782,7 +852,7 @@ export function GeoMap({
           filter: ["==", ["get", "day"], day],
           paint: {
             "circle-radius": 7,
-            "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
+            "circle-color": classify ? matchColor("type", TYPE_COLORS, VISIT_COLOR) : VISIT_COLOR,
             "circle-stroke-color": "#FFFFFF",
             "circle-stroke-width": 1.5,
           },
@@ -792,7 +862,15 @@ export function GeoMap({
           type: "line",
           source: "geo-paths",
           filter: ["all", ["==", ["get", "day"], day], ["==", ["geometry-type"], "LineString"]],
-          paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 3 },
+          paint: {
+            "line-color": [
+              "case",
+              ["get", "second"],
+              "#F451A7",
+              classify ? matchColor("alignment", ALIGNMENT_COLORS, PATH_COLOR) : PATH_COLOR,
+            ],
+            "line-width": 3,
+          },
         };
         map.addLayer(pathLayer as import("maplibre-gl").LayerSpecification);
         map.addLayer(visitLayer as import("maplibre-gl").LayerSpecification);
@@ -810,7 +888,7 @@ export function GeoMap({
       cancelled = true;
       clear();
     };
-  }, [playback, visits, paths, state, styleTick]);
+  }, [playback, visits, paths, state, styleTick, classify]);
 
   // A new focus request or a newly selected record moves the camera once; data refreshes do not replay it.
   useEffect(() => {
