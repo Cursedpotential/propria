@@ -69,6 +69,8 @@ export function waitingCount(proposals: readonly StudioProposal[]): number {
 export function proposalFailure(proposal: StudioProposal): string {
   const error = proposal.error;
   if (proposal.state !== "failed") return "";
+  if (error?.step === "move" && error.code === "move_not_started")
+    return "This approval added the Package listing, but the file move didn’t start. Check the current Cell before submitting again.";
   if (error?.code === "stale_membership_revision")
     return "Packages added. Placement stopped because Cell membership changed. Review the current Cell.";
   if (error?.code === "workflow_unavailable")

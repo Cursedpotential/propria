@@ -80,7 +80,7 @@ export function ProposalDetail({ id }: { id: string }) {
         <h1 id="pp-detail-title">{proposalSummary(p, id => listing.data?.containers.find(c => c.container_id === id)?.label)}</h1>
       </div>
       <Decision proposal={p} edits={edits} />
-      <ProposalBlocks proposal={p} edits={edits} onEdits={setEdits} change={(block) => <ChangeBlock block={block} />} />
+      <ProposalBlocks proposal={p} edits={edits} onEdits={setEdits} change={(block) => <ChangeBlock block={block} checkRevision={canEditProposal(p)} />} />
       <details>
       <summary className="pp-section-title">Decision history and technical details</summary>
       <section className="pp-card" aria-label="Proposal record">
@@ -333,12 +333,12 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
 }
 
 /** An older edit or move proposal inside the block template: what it changes, as text, beside the containers it names. */
-function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change" }> }) {
+function ChangeBlock({ block, checkRevision }: { checkRevision: boolean; block: Extract<ProposalBlock, { block: "change" }> }) {
   const r = block.request;
   if (block.kind === "edit_membership")
     return (
       <>
-        <ContainerCard id={block.target} title="In this cell" expectedRevision={r.expected_membership_revision} />
+        <ContainerCard id={block.target} title="In this cell" expectedRevision={checkRevision ? r.expected_membership_revision : undefined} />
         <Changes request={r} />
       </>
     );
@@ -349,12 +349,12 @@ function ChangeBlock({ block }: { block: Extract<ProposalBlock, { block: "change
         <ContainerCard
           id={str(r.source_container_id)}
           title="From this cell"
-          expectedRevision={r.expected_source_revision}
+          expectedRevision={checkRevision ? r.expected_source_revision : undefined}
         />
         <ContainerCard
           id={str(r.target_container_id)}
           title="To this cell"
-          expectedRevision={r.expected_target_revision}
+          expectedRevision={checkRevision ? r.expected_target_revision : undefined}
         />
         {str(r.reason) && (
           <section className="pp-card">

@@ -41,7 +41,10 @@ function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
 
 export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: SmsReview }) {
   const sourceId = live?.sourceId ?? data?.sources.items[0]?.source_id ?? "";
-  const threads = data?.threads[sourceId]?.items ?? [];
+  const page = data?.threads[sourceId];
+  const threads = page?.items ?? [];
+  const claimed = Number(page?.claimed_count);
+  const read = Number(page?.encountered_count);
   const pending = threads.filter(t => t.decision === "review" || !live);
   const [choices, setChoices] = useState(new Map<string, SmsChoice>());
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,10 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       </Button>
       {live && <p className="w-full text-sm" role="status">
         {!checked ? "Backup comparison unavailable. Reopen the processed backup before exporting." :
-          `${keeps} selected · ${fresh.toLocaleString()} new messages · ${present.toLocaleString()} already in RAW`}
+          `${keeps} selected · ${fresh.toLocaleString()} new ${fresh === 1 ? "message" : "messages"} · ${present.toLocaleString()} already in RAW`}
+      </p>}
+      {claimed > read && <p className="w-full text-sm" role="status">
+        Incomplete backup. Read {read.toLocaleString()} of {claimed.toLocaleString()} declared records. Counts cover only readable messages.
       </p>}
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
     </header>

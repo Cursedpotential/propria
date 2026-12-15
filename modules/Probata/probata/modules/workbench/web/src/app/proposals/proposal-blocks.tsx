@@ -92,6 +92,7 @@ export function ProposalBlocks({
           return (
             <ContainerBlockCard
               key="container"
+              checkRevision={open}
               block={block}
               editable={names}
               value={edits.container}
@@ -263,7 +264,7 @@ function RenameBlockCard({
         <ContainerCard
           id={block.container_id}
           title="Cell"
-          expectedRevision={block.expected_membership_revision ?? undefined}
+          expectedRevision={editable ? block.expected_membership_revision : undefined}
         />
         {block.label !== null && block.label !== undefined && (
           <NameField
@@ -294,11 +295,13 @@ function RenameBlockCard({
 }
 
 function ContainerBlockCard({
+  checkRevision,
   block,
   editable,
   value,
   onChange,
 }: {
+  checkRevision: boolean;
   block: ContainerBlock;
   editable: boolean;
   value: string | undefined;
@@ -315,8 +318,8 @@ function ContainerBlockCard({
     return (
       <ContainerCard
         id={block.container_id ?? ""}
-        title="Into this cell"
-        expectedRevision={block.expected_membership_revision ?? undefined}
+        title={checkRevision ? "Into this cell" : "Destination Cell"}
+        expectedRevision={checkRevision ? block.expected_membership_revision : undefined}
       />
     );
   return (

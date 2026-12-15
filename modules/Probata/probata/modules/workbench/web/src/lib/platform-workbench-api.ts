@@ -267,7 +267,11 @@ export type SmsSource = {
   backup_date?: string | null;
 };
 export type SmsChoice = "keep" | "always_remove";
-export type SmsThreadPage = CursorPage<SmsThread> & { keep_total?: number | null };
+export type SmsThreadPage = CursorPage<SmsThread> & {
+  keep_total?: number | null;
+  claimed_count?: string;
+  encountered_count?: string;
+};
 export type SmsThread = {
   new_messages?: number;
   already_present?: number;

@@ -689,7 +689,8 @@ def register_sms_routes(app: FastAPI) -> None:
                 )
                 compare_preview(index, identities, set(existing))
         return {"items": index["threads"], "cell_id": pin.cell_id, "version": pin.version,
-                "keep_total": index.get("keep_total")}
+                "keep_total": index.get("keep_total"), "claimed_count": index.get("claimed_count"),
+                "encountered_count": index.get("encountered_count")}
 
     @app.post("/v1/sms/sources/{source_id}/lint", tags=["sms"], summary="Lint one backup: is it well-formed XML")
     async def lint_source(source_id: str) -> Any:
@@ -796,8 +797,19 @@ def register_sms_routes(app: FastAPI) -> None:
                    "source_size": pin.size, "own_lines": lines, "source_store": pin.store}
         if pin.read_key != pin.key:
             request["read_key"] = pin.read_key
-        return await _workflow(NAMES["process_workflow"], request,
-                               timeout=float(NAMES["process_seconds"]))
+        result = await _workflow(NAMES["process_workflow"], request,
+                                 timeout=float(NAMES["process_seconds"]))
+        index = await reviewed_index(pin)
+        if index["holder"] == "matt":
+            result["pending_review"] = undecided(index)
+            if not result["pending_review"]:
+                result["export"] = await submit_copy(RunRequest(
+                    source_id=source_id, cell_id=pin.cell_id, reviewed_version=pin.version, use_kept_threads=True,
+                ), pin, index)
+        return result
+
+    def undecided(index: dict) -> int:
+        return sum(t["decision"] == "review" for t in index["threads"])
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
     async def start_run(body: RunRequest) -> Any:
@@ -809,12 +821,14 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(409, "Backup changed. Reload and review the current version.")
         if body.cell_id != pin.cell_id:
             raise HTTPException(409, "The backup belongs to a different Cell")
+        return await submit_copy(body, pin, await reviewed_index(pin))
+
+    async def submit_copy(body: RunRequest, pin: PinnedBackup, index: dict) -> Any:
         if await _known_failed_lint(pin):
             raise HTTPException(409, "Process this backup's repair before copying threads")
-        index = await reviewed_index(pin)
         holder = index["holder"]
         if holder == "matt":
-            pending = sum(t["decision"] == "review" for t in index["threads"])
+            pending = undecided(index)
             if pending:
                 raise HTTPException(409, f"Review {pending} undecided threads in SMS before copy. SQLite retained.")
         if body.use_kept_threads and holder != "matt":

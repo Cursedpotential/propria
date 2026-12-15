@@ -1180,7 +1180,7 @@ paths:
                     type: string
       responses:
         '200':
-          description: The thread index was saved for this backup version.
+          description: Thread index saved. Matt’s backups with no undecided threads also return the started export.
           content:
             application/json:
               schema:
@@ -1192,6 +1192,13 @@ paths:
                   thread_index: {type: string}
                   threads: {type: integer}
                   source_b2_version_id: {type: string}
+                  pending_review: {type: integer}
+                  export:
+                    type: object
+                    required: [run_id]
+                    properties:
+                      run_id: {type: string}
+                      status: {type: string}
         '409':
           $ref: '#/components/responses/E409'
         '502':
