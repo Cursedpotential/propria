@@ -87,14 +87,11 @@ func detectHTMLContent(head []byte) (format, signatureKind string, ok bool) {
 	if !htmlRoot.Match(probe) {
 		return "", "", false
 	}
-	ownerIMessage := classToken(head, "bubble") &&
-		(classToken(head, "from-me") || classToken(head, "from-them")) &&
-		classToken(head, "meta")
 	stockIMessage := classToken(head, "message") &&
 		(classToken(head, "sent") || classToken(head, "received")) &&
 		(classToken(head, "timestamp") || classToken(head, "sender")) &&
 		stockIMessageLayout(head)
-	if ownerIMessage || stockIMessage {
+	if HasOwnerIMessageLayout(head) || stockIMessage {
 		return "imessage_html", "imessage_message_html_v1", true
 	}
 	if classToken(head, "_a6-g") && classToken(head, "_a6-h") && classToken(head, "_a6-p") &&
@@ -102,4 +99,12 @@ func detectHTMLContent(head []byte) (format, signatureKind string, ok bool) {
 		return "facebook_messenger_html", "facebook_messenger_thread_html_v1", true
 	}
 	return "generic_html_document", "html_document_root_v1", true
+}
+
+// HasOwnerIMessageLayout checks the owner-custom bubble and metadata classes
+// in a prefix already classified as HTML.
+func HasOwnerIMessageLayout(head []byte) bool {
+	return classToken(head, "bubble") &&
+		(classToken(head, "from-me") || classToken(head, "from-them")) &&
+		classToken(head, "meta")
 }

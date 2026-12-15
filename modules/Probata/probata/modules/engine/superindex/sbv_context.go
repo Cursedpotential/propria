@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/humancontext"
@@ -80,10 +81,12 @@ type sbvSourceVersion struct {
 	ProviderVersionID string `json:"provider_version_id"`
 	SourceKind        string `json:"source_kind"`
 	Metadata          struct {
-		ByteLength     *int64 `json:"byte_length"`
-		Bytes          *int64 `json:"bytes"`
-		ETag           string `json:"etag"`
-		DeclaredFormat string `json:"declared_format"`
+		ByteLength         *int64 `json:"byte_length"`
+		Bytes              *int64 `json:"bytes"`
+		ETag               string `json:"etag"`
+		DeclaredFormat     string `json:"declared_format"`
+		ArchiveMember      string `json:"archive_member"`
+		ArchiveMemberBytes int64  `json:"archive_member_bytes"`
 	} `json:"metadata"`
 }
 
@@ -111,6 +114,29 @@ func sbvOriginal(source sbvSourceVersion, in SynapseRequest, format string) (hum
 		return humancontext.Source{}, errors.New("SBV source byte length invalid")
 	}
 	return out, nil
+}
+
+func (a *SBVContextActivities) openOriginal(ctx context.Context, original humancontext.Source, archiveMember string, memberBytes int64) (io.ReadCloser, humancontext.Source, error) {
+	if archiveMember != "" || memberBytes != 0 {
+		ranged, ok := a.opener.(acquisition.PinnedRangeOpener)
+		if !ok || original.Format != parseonly.FormatIMessageHTML {
+			return nil, original, errors.New("SBV ZIP payload requires iMessage HTML and a pinned range opener")
+		}
+		reader, err := acquisition.OpenPinnedZIPMember(ctx, ranged, original, archiveMember, memberBytes)
+		return reader, original, err
+	}
+	reader, observed, err := a.opener.Open(ctx, original)
+	if err != nil {
+		return nil, original, err
+	}
+	if reader == nil {
+		return nil, original, errors.New("SBV original opener returned no reader")
+	}
+	if observed.SourceRef != original.SourceRef || observed.SourceVersionRef != original.SourceVersionRef || observed.ProviderVersionID != original.ProviderVersionID || original.ByteLength > 0 && observed.ByteLength != original.ByteLength || original.ETag != "" && !humancontext.SameETag(original.ETag, observed.ETag) {
+		_ = reader.Close()
+		return nil, original, errors.New("SBV original provider pins changed")
+	}
+	return reader, observed, nil
 }
 
 type sbvProgressReader struct {
@@ -198,21 +224,13 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	if err != nil {
 		return empty, err
 	}
-	reader, observed, err := a.opener.Open(ctx, original)
+	reader, observed, err := a.openOriginal(ctx, original, registered.Metadata.ArchiveMember, registered.Metadata.ArchiveMemberBytes)
 	if err != nil {
 		return empty, fmt.Errorf("SBV registered original unavailable: %w", err)
 	}
-	if reader == nil {
-		return empty, errors.New("SBV original opener returned no reader")
-	}
 	defer func() { _ = reader.Close() }()
-	if observed.SourceRef != original.SourceRef || observed.SourceVersionRef != original.SourceVersionRef || observed.ProviderVersionID != original.ProviderVersionID || original.ByteLength > 0 && observed.ByteLength != original.ByteLength || original.ETag != "" && !humancontext.SameETag(original.ETag, observed.ETag) {
-		return empty, errors.New("SBV original provider pins changed")
-	}
 	version := sbvadapter.StreamingWireVersion(in.Format)
-	if ranged, ok := a.opener.(interface {
-		OpenRange(context.Context, humancontext.Source, int64, int64) (io.ReadCloser, error)
-	}); ok && version == sbvadapter.StreamingSMSVersion && observed.ByteLength > 0 {
+	if ranged, ok := a.opener.(acquisition.PinnedRangeOpener); ok && version == sbvadapter.StreamingSMSVersion && observed.ByteLength > 0 {
 		reader = smsthreads.ResumePinnedBody(ctx, reader, observed.ByteLength, func(ctx context.Context, offset int64) (io.ReadCloser, error) {
 			return ranged.OpenRange(ctx, observed, offset, observed.ByteLength)
 		})
@@ -220,7 +238,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	var count int64
 	progress := &sbvProgressReader{ctx: ctx, reader: reader, records: &count, last: time.Now()}
 	probeBytes := parseonly.DetectHeadBytes
-	if importerFormat == parseonly.FormatFacebookJSON || importerFormat == parseonly.FormatFacebookHTML {
+	if importerFormat == parseonly.FormatFacebookJSON || importerFormat == parseonly.FormatFacebookHTML || registered.Metadata.ArchiveMember != "" {
 		// The export can place its transcript signature after a long page header.
 		probeBytes = int(sourceformat.ReadLimit)
 	}

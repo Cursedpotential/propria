@@ -1,7 +1,6 @@
 package packageprocess
 
 import (
-	"archive/zip"
 	"context"
 	"errors"
 	"io"
@@ -9,86 +8,14 @@ import (
 	"path"
 	"strings"
 
-	"github.com/Cursedpotential/probata/engine/archiveio"
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
+	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
 
-const archiveReadBlock = int64(64 << 10)
-const archiveCachedBlocks = 8
-
-// pinnedArchiveReaderAt adapts the existing verified range opener to archive/zip.
-// Inputs: exact original version and byte length. Output: bounded ReaderAt reads.
-// Effects: pinned GETs only, with at most eight 64 KiB cached blocks; no disk.
-// The cache follows the existing contacts ZIP reader's bounded-block pattern.
-type pinnedArchiveReaderAt struct {
-	ctx    context.Context
-	opener RangeOpener
-	source humancontext.Source
-	blocks map[int64][]byte
-	order  []int64
-}
-
-func (r *pinnedArchiveReaderAt) block(index int64) ([]byte, error) {
-	if data, ok := r.blocks[index]; ok {
-		return data, nil
-	}
-	start := index * archiveReadBlock
-	end := min(r.source.ByteLength, start+archiveReadBlock)
-	if start >= end {
-		return nil, io.EOF
-	}
-	body, err := r.opener.OpenRange(r.ctx, r.source, start, end)
-	if err != nil {
-		return nil, errors.New("pinned archive range unavailable")
-	}
-	defer body.Close()
-	data, err := io.ReadAll(io.LimitReader(body, end-start+1))
-	if err != nil || int64(len(data)) != end-start {
-		return nil, errors.New("pinned archive range length differs")
-	}
-	if r.blocks == nil {
-		r.blocks = make(map[int64][]byte)
-	}
-	r.blocks[index] = data
-	r.order = append(r.order, index)
-	if len(r.order) > archiveCachedBlocks {
-		delete(r.blocks, r.order[0])
-		r.order = r.order[1:]
-	}
-	return data, nil
-}
-
-func (r *pinnedArchiveReaderAt) ReadAt(buffer []byte, offset int64) (int, error) {
-	if len(buffer) == 0 {
-		return 0, nil
-	}
-	if offset < 0 {
-		return 0, errors.New("negative archive offset")
-	}
-	copied := 0
-	for copied < len(buffer) {
-		if err := r.ctx.Err(); err != nil {
-			return copied, err
-		}
-		position := offset + int64(copied)
-		if position >= r.source.ByteLength {
-			return copied, io.EOF
-		}
-		data, err := r.block(position / archiveReadBlock)
-		if err != nil {
-			return copied, err
-		}
-		n := copy(buffer[copied:], data[position%archiveReadBlock:])
-		if n == 0 {
-			return copied, io.ErrUnexpectedEOF
-		}
-		copied += n
-	}
-	return copied, nil
-}
-
 // detectPinned reuses byte detection and opens a native ZIP payload through ranges.
-// Inputs: exact source pins and display path. Output: the existing JSON detection
+// Inputs: exact source pins and display path. Output: the native payload detection
 // plus its ZIP-member locator when confirmed. Effects: bounded provider reads only.
 // Membership stays the whole export; unsupported archives retain their own route.
 func (a *Activities) detectPinned(ctx context.Context, source humancontext.Source, name string) (Detection, error) {
@@ -100,7 +27,7 @@ func (a *Activities) detectPinned(ctx context.Context, source humancontext.Sourc
 	if detected.DetectedFormat != "archive" || source.ByteLength <= 0 || len(head) < 4 || string(head[:4]) != "PK\x03\x04" {
 		return detected, nil
 	}
-	reader := &pinnedArchiveReaderAt{ctx: ctx, opener: a.Opener, source: source}
+	reader := acquisition.NewPinnedArchiveReaderAt(ctx, a.Opener, source)
 	nested, found, err := detectNativeZIP(ctx, reader, source.ByteLength)
 	if err != nil {
 		return Detection{}, err
@@ -111,22 +38,28 @@ func (a *Activities) detectPinned(ctx context.Context, source humancontext.Sourc
 	return detected, nil
 }
 
-// detectNativeZIP classifies the native JSON payload without unpacking an archive.
-// Inputs: a ReaderAt and exact size. Output: existing ChatGPT/Claude JSON route,
+// detectNativeZIP classifies a native payload without unpacking an archive.
+// Inputs: a ReaderAt and exact size. Output: existing ChatGPT/Claude or iMessage route,
 // member path/size and whether one was found. Effects: reads only. Reuses the
 // engine's ZIP structural check and DetectMember; it creates no second parser.
 func detectNativeZIP(ctx context.Context, reader io.ReaderAt, size int64) (Detection, bool, error) {
-	if err := archiveio.CheckZIPCentralDirectory(ctx, reader, size, archiveio.DefaultMaxDirectoryBytes); err != nil {
-		return Detection{}, false, err
-	}
-	archive, err := zip.NewReader(reader, size)
+	archive, err := acquisition.OpenNativeZIP(ctx, reader, size)
 	if err != nil {
 		return Detection{}, false, err
 	}
 	var selected Detection
 	found := false
+	indexNames := make(map[string]int)
 	for _, member := range archive.File {
-		if member.FileInfo().IsDir() || !strings.EqualFold(path.Base(member.Name), "conversations.json") {
+		base := path.Base(member.Name)
+		isIndex := strings.EqualFold(base, "index.html")
+		if isIndex {
+			indexNames[member.Name]++
+		}
+		if member.FileInfo().IsDir() || (!isIndex && !strings.EqualFold(base, "conversations.json")) {
+			continue
+		}
+		if isIndex && !member.Mode().IsRegular() {
 			continue
 		}
 		if path.IsAbs(member.Name) || path.Clean(member.Name) != member.Name || strings.ContainsAny(member.Name, "\\\x00:") || member.Name == ".." || strings.HasPrefix(member.Name, "../") {
@@ -145,7 +78,16 @@ func detectNativeZIP(ctx context.Context, reader io.ReaderAt, size int64) (Detec
 			return Detection{}, false, errors.New("native archive member prefix is unreadable")
 		}
 		candidate := DetectMember(head, member.Name)
-		if candidate.DetectedFormat != "chatgpt_official_json" && candidate.DetectedFormat != "claude_ai_export_json" {
+		if isIndex {
+			if candidate.DetectedFormat != parseonly.FormatIMessageHTML || !sourceformat.HasOwnerIMessageLayout(head) {
+				continue
+			}
+			format, ok := parseonly.DetectFormat(head, member.Name)
+			if !ok || format != parseonly.FormatIMessageHTML {
+				continue
+			}
+			candidate.SBVFormat = format
+		} else if candidate.DetectedFormat != "chatgpt_official_json" && candidate.DetectedFormat != "claude_ai_export_json" {
 			continue
 		}
 		if found {
@@ -155,6 +97,9 @@ func detectNativeZIP(ctx context.Context, reader io.ReaderAt, size int64) (Detec
 		candidate.ArchiveMember = member.Name
 		candidate.ArchiveMemberBytes = int64(member.UncompressedSize64)
 		selected, found = candidate, true
+	}
+	if indexNames[selected.ArchiveMember] > 1 {
+		return Detection{}, false, errors.New("native archive member name is duplicated")
 	}
 	return selected, found, nil
 }
