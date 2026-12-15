@@ -181,3 +181,20 @@ test("activity endpoints use separate places, point addresses do not repeat a st
   assert.ok(list[0].context.includes("on foot"));
   assert.equal(list[1].address,"");
 });
+
+test("original visit and activity clocks precede derived clocks, even below one millisecond",()=>{
+  const day="2030-05-02", t=day+" 19:15:17";
+  const end=day+"T19:15:17.246789-04:00";
+  const visit={kind:"visit",id:"v",end_recorded:end,end_et:t,end_utc:day+"T23:15:18Z"};
+  const activity={kind:"activity",id:"a",start_et:t,start_utc:day+"T23:15:16Z"};
+  const order=fraction=>chronology([{...activity,start_recorded:day+"T23:15:17."+fraction+"Z"},visit],[],[],day,day);
+  const tie=order("246789");
+  assert.deepEqual(tie.map(x=>x.label),["Visit ends","Activity starts"]);
+  assert.equal(tie[0].at,t+".246789");
+  assert.equal(tie[0].source,end);
+  assert.equal(order("246788")[0].label,"Activity starts");
+  assert.equal(order("247")[0].label,"Visit ends");
+  assert.equal(chronology([{...visit,end_recorded:null,end_utc:null}],[],[],day,day)[0].at,t);
+  const zero=chronology([{kind:"visit",id:"empty",start_et:t,end_et:t}],[],[],day,day);
+  assert.deepEqual(zero.map(x=>x.edge),["start","end"]);
+});

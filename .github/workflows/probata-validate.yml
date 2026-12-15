@@ -64,6 +64,22 @@ jobs:
           ruff --version
           mypy --version
 
+      - name: Inspect formatting differences for GPS edits
+        run: |
+          python - <<'PY'
+          import difflib, json, pathlib, subprocess
+          paths={"track":"modules/workbench/web/src/app/unit-workspace/geo/geo-track-timeline.tsx","dates":"modules/workbench/web/src/app/unit-workspace/geo/geo-scope-bar.tsx","map":"modules/workbench/web/src/app/unit-workspace/geo/geo-map.tsx","mod":"modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx","editor":"modules/workbench/web/src/app/unit-workspace/geo/geo-annotation-editor.tsx","warm":"modules/workbench/web/src/app/unit-workspace/geo/geo-map-assets.ts","mark":"modules/workbench/web/src/app/unit-workspace/geo/geo-mark.tsx","colors":"modules/workbench/web/src/app/unit-workspace/geo/geo-colors.ts","client":"modules/workbench/web/src/lib/geo-client.ts","type":"modules/workbench/web/src/app/unit-workspace/geo/geo-chronology.d.mts","notespy":"server/geo/annotations.py","pytests":"tests/test_geo_annotations.py","server":"server/geo/__init__.py"}
+          for k,path in paths.items():
+              a=pathlib.Path(path).read_text()
+              cmd=['ruff','format','--stdin-filename',path,'-'] if path.endswith('.py') else ['npx','--yes','prettier@3.10.2','--config','../../../config/frontend-lint/.prettierrc','--stdin-filepath',path]
+              res=subprocess.run(cmd,input=a,text=True,capture_output=True)
+              if res.returncode:
+                  print("format issue",k,res.stderr[:160])
+                  continue
+              A,B=a.split('\n'),res.stdout.split('\n')
+              patches=[[i,j,B[u:v]] for op,i,j,u,v in difflib.SequenceMatcher(None,A,B,autojunk=False).get_opcodes() if op!="equal"]
+              print("GPSFMT",k,json.dumps(patches,ensure_ascii=True))
+          PY
       - name: Check GPS source projections and saved annotations in memory
         run: |
           uv pip install --system 'surrealdb[embedded]==3.0.0'

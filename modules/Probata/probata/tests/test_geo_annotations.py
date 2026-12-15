@@ -61,16 +61,23 @@ def test_reject_foreign_missing_or_invalid_targets_before_writing():
     assert not writes
 
 
-def test_source_timestamps_and_flags_against_embedded_surreal():
+def test_source_timestamps_and_flags_against_embedded_surreal(monkeypatch):
     import asyncio
     import pytest
     from surrealdb import AsyncSurreal
     from surrealdb.errors import UnsupportedEngineError
-    from server.geo import source_clock_sql
+    from contextlib import asynccontextmanager
+    from server.geo import _geo_raw_call, source_clock_sql
 
     async def exercise():
         async with AsyncSurreal("mem://") as db:
             await db.use("test", "geo")
+
+            @asynccontextmanager
+            async def connection(database=None):
+                yield db
+
+            monkeypatch.setattr("server.geo.geo_client", connection)
             await db.query("DEFINE FUNCTION fn::geo_et($at: datetime) { RETURN <string>$at; };")
             await db.query("CREATE type::record('export', $sha);", {"sha": SHA})
             await db.query(
@@ -80,21 +87,21 @@ def test_source_timestamps_and_flags_against_embedded_surreal():
             )
             await db.query("CREATE geo_visit:demo SET raw = {startTime: '2031-01-01T12:01:45.788-05:00'};")
             await db.query("CREATE geo_event:demo SET ref = geo_visit:demo;")
-            points = await db.query(source_clock_sql(
+            points = await _geo_raw_call(source_clock_sql(
                 "RETURN fn::geo_window_points(", "RETURN {rows:(SELECT id FROM geo_point)};"
-            ))
+            ), {})
             assert "123" in str(points["rows"][0]["time_utc"])
-            events = await db.query(source_clock_sql(
+            events = await _geo_raw_call(source_clock_sql(
                 "RETURN fn::geo_events(", "RETURN (SELECT ref FROM geo_event);"
-            ))
+            ), {})
             assert events[0]["start_recorded"].endswith(".788-05:00")
-            result = await db.query(CHECK, {"sha": SHA, "targets": [{"kind":"point", "segment":21, "seq":0, "id":POINT}]})
+            result = await _geo_raw_call(CHECK, {"sha": SHA, "targets": [{"kind":"point", "segment":21, "seq":0, "id":POINT}]})
             assert result["rows"][0]["valid"]
             args = {"sha":SHA, "entry":str(uuid4()), "label":"sample", "device":"Device 2", "category":"Note",
                     "person":"", "note":"fixture", "evidence":False, "targets":[{"id":POINT,"kind":"point","at":"sample"}]}
             for _ in range(2):
-                assert (await db.query(SAVE,args))["saved"]
-            saved = await db.query(LIST, {"sha": SHA})
+                assert (await _geo_raw_call(SAVE,args))["saved"]
+            saved = await _geo_raw_call(LIST, {"sha": SHA})
             assert len(saved["rows"]) == 1 and saved["rows"][0]["targets"][0]["id"] == POINT
 
     try:

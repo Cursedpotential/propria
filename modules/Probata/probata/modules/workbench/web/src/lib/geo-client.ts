@@ -609,6 +609,10 @@ export interface GeoTwin {
 }
 /** One row of the flat events table (geo_event): a visit, activity, path or data gap; the id is its readable code. */
 export interface GeoEvent extends GeoLocationProjection {
+  start_recorded?: string | null;
+  end_recorded?: string | null;
+  start_utc?: string | null;
+  end_utc?: string | null;
   id: string;
   code?: string | null;
   kind: "visit" | "activity" | "path" | "gap";

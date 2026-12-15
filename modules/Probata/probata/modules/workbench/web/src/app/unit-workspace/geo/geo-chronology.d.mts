@@ -5,6 +5,10 @@ export interface TimelineRow {
   id: string;
   at: string;
   instant: number;
+  source?: string;
+  utc?: string;
+  coordinates?: string;
+  link?: string;
   kind: "point" | "path" | "visit" | "activity" | "gap";
   edge: "start" | "end" | "point" | "instant";
   context?: string;

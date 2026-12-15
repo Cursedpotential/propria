@@ -29,7 +29,25 @@ export function sourceDay(value) {
   return [parts.year, parts.month, parts.day].join("-");
 }
 
-function place(name, address, lat, lng) {
+const eventFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23",
+});
+function clock(original, utc, wall) {
+  const valid = value => !!value && /(Z|[+-]\d\d:\d\d)$/i.test(value) && Number.isFinite(Date.parse(value));
+  const source = valid(original) ? original : undefined;
+  const value = source || (valid(utc) ? utc : undefined);
+  if (!value) return { at:wall, sub:0 };
+  const fraction = value.match(/:\d\d(\.\d+)(?:Z|[+-]\d\d:\d\d)$/i)?.[1] ?? "";
+  const sub = Number(fraction.slice(4,10).padEnd(6,"0"));
+  let at = wall;
+  if (source || !at) {
+    const t = Object.fromEntries(eventFormat.formatToParts(Date.parse(value)).map(p=>[p.type,p.value]));
+    at = t.year+"-"+t.month+"-"+t.day+" "+t.hour+":"+t.minute+":"+t.second;
+  }
+  return { at:at.slice(0,19)+fraction, value, source, sub };
+}
+function place(name, address, lat, lng, link) {
   const zip = /^\d{5}(?:-\d{4})?$/;
   const where = String(address || "").trim();
   let label = String(name || "").trim();
@@ -41,26 +59,28 @@ function place(name, address, lat, lng) {
   const extra = !same && label && where ? where : "";
   const limited = !where || zip.test(where);
   return {
+    coordinates: Number.isFinite(lat) && Number.isFinite(lng) ? lat + ", " + lng : undefined,
+    link: typeof link === "string" && /^https:\/\/(?:www\.|maps\.)?google\.com\//i.test(link) ? link : undefined,
     item: zip.test(item) ? "ZIP " + item : item || (coords ? "Address unavailable" : ""),
     address: [zip.test(extra) ? "ZIP " + extra : extra, limited && coords].filter(Boolean).join(" · "),
   };
 }
 
 function pointPlace(p) {
-  return place(p.effective_place?.label || p.place_name, p.effective_place?.address || p.address, p.lat, p.lng);
+  return place(p.effective_place?.label || p.place_name, p.effective_place?.address || p.address, p.lat, p.lng, p.map_link);
 }
 
 function endpoint(row, kind, opening) {
   if (kind === "visit") {
     return place(row.effective_place?.label || row.google_place || row.place_name,
-      row.effective_place?.address || row.address || row.google_address, row.lat, row.lng);
+      row.effective_place?.address || row.address || row.google_address, row.lat, row.lng, row.map_link);
   }
-  return opening ? place(row.from_place, row.from_address) : place(row.place_name, row.address);
+  return opening ? place(row.from_place, row.from_address, undefined, undefined, row.from_map_link) : place(row.place_name, row.address, undefined, undefined, row.map_link);
 }
 
 function peerTime(at, peer) {
   if (!peer) return "";
-  const clock = peer.slice(11,19);
+  const clock = peer.slice(11);
   return peer.slice(0,10) === at.slice(0,10) ? clock : peer.slice(0,10) + " " + clock;
 }
 
@@ -84,18 +104,22 @@ export function chronology(events, points, paths, start, end, devices = new Map(
   for (const path of paths) {
     path.point_record_ids?.forEach((id, i) => sequence.set(id, i));
   }
-  const add = (kind, id, edge, at, utc, label, path, item, context = "") => {
+  const add = (kind, id, edge, stamp, label, path, item, context = "", zero = false) => {
+    const { at, value: utc, source, sub } = stamp;
     if (!at || at.slice(0,10) < start || at.slice(0,10) > end) return;
     const key = [kind,id,edge].join("/");
     if (seen.has(key)) return;
     seen.add(key);
-    result.push({ key, kind, id, edge, at, instant: epoch(at, utc, offsets), label, path, ...item, context });
+    result.push({ key, kind, id, edge, at, instant: epoch(at, utc, offsets), sub, source, utc, zero, label, path, ...item, context });
   };
   const interval = (kind,id,row) => {
     const label = kind === "path" ? "Path" : kind === "visit" ? (row.level > 0 ? "Nested visit" : "Visit")
       : kind === "gap" ? "Event gap" : "Activity";
     const path = kind === "path" ? id : undefined;
-    const a = row.start_et, b = row.end_et;
+    const begin = clock(row.start_recorded,row.start_utc,row.start_et);
+    const finish = clock(row.end_recorded,row.end_utc,row.end_et);
+    const a = begin.at, b = finish.at;
+    const zero = a && b && epoch(a,begin.value,offsets) === epoch(b,finish.value,offsets) && begin.sub === finish.sub;
     const first = path ? pathEnd(id,true) : endpoint(row,kind,true);
     const last = path ? pathEnd(id,false) : endpoint(row,kind,false);
     const count = row.point_count ?? row.points;
@@ -106,14 +130,14 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     ].filter(Boolean).join(" · ");
     if (kind === "path" && Number.isInteger(row.seg)) segments.set(id, row.seg);
     // A one-fix path is one boundary, not a trip of zero minutes. Its point remains selectable.
-    if (path && count === 1 && a && b && epoch(a,row.start_utc,offsets) === epoch(b,row.end_utc,offsets)) {
-      add(kind,id,"instant",a,row.start_utc,"Path starts & ends",path,first,facts);
+    if (path && count === 1 && zero) {
+      add(kind,id,"instant",begin,"Path starts & ends",path,first,facts);
       return;
     }
     const duration = row.duration_hm && row.duration_hm !== "0m" ? row.duration_hm : "";
     const note = (at, peer, prefix) => [peer && at && prefix + peerTime(at,peer), duration, facts].filter(Boolean).join(" · ");
-    add(kind,id,"start",a,row.start_utc,label+" starts",path,first,note(a,b,"Ends "));
-    add(kind,id,"end",b,row.end_utc,label+" ends",path,last,note(b,a,"Started "));
+    add(kind,id,"start",begin,label+" starts",path,first,note(a,b,"Ends "));
+    add(kind,id,"end",finish,label+" ends",path,last,note(b,a,"Started "),zero);
   };
   // Events carry actual first/last fix times, UTC and segment IDs. The path
   // window supplies geometry and is the fallback when its event isn't loaded.
@@ -128,14 +152,13 @@ export function chronology(events, points, paths, start, end, devices = new Map(
   }
   for (const p of paths) if (!eventPaths.has(p.id)) interval("path", p.id, p);
   for (const p of points) {
-    add("point",p.id,"point",p.time_et,p.time_utc,"GPS point",p.path,pointPlace(p),
+    add("point",p.id,"point",clock(p.time_recorded,p.time_utc,p.time_et),"GPS point",p.path,pointPlace(p),
       p.duplicate_of ? "Marked duplicate" : "");
   }
-  // A gap closes before a new interval opens at the same instant. Other
-  // simultaneous edges have no inferred ordering across independent records.
-  const rank = row => row.kind === "gap" ? (row.edge === "end" ? -1 : 3)
-    : row.edge === "end" ? 2 : row.edge === "point" ? 1 : 0;
-  result.sort((a,b) => a.instant-b.instant || rank(a)-rank(b) ||
+  // Use full precision first. Only exact ties need a reading order.
+  const rank = row => row.kind === "gap" ? (row.edge === "end" ? (row.zero ? 6 : -2) : 5)
+    : row.edge === "end" ? (row.kind === "path" || row.zero ? 3 : -1) : row.edge === "point" ? 2 : 0;
+  result.sort((a,b) => a.instant-b.instant || a.sub-b.sub || rank(a)-rank(b) ||
     (a.path && a.path === b.path && sequence.has(a.id) && sequence.has(b.id) ?
       sequence.get(a.id)-sequence.get(b.id) : order.compare(a.key,b.key)));
   const previous = new Map();
@@ -150,7 +173,7 @@ export function chronology(events, points, paths, start, end, devices = new Map(
     const stream = row.path + "/" + row.device;
     const prior = previous.get(stream);
     if (prior && Number.isFinite(row.instant-prior.instant)) {
-      row.seconds = (row.instant-prior.instant)/1000;
+      row.seconds = ((row.instant-prior.instant)*1000000+row.sub-prior.sub)/1e9;
       row.meters = distance(byId.get(prior.id),byId.get(row.id));
       if (row.seconds === 0) {
         const same = row.meters === 0 ? "Same time and position" : "Same time, different positions";

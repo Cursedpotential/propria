@@ -80,7 +80,7 @@ export function AnnotationEditor({ tools, selected, cancel, saved }: {
       setAttempt({ signature, entry });
       tools.save.mutate({ ...data, entry }, { onSuccess: saved });
     }}>
-      <strong>{only ? only.label + " · " + only.at.slice(11,19) + " ET" : selected.length + " records selected"}</strong>
+      <strong>{only ? only.label + " · " + only.at.slice(11) + " ET" : selected.length + " records selected"}</strong>
       {only && <small>{[only.item, only.address].filter(Boolean).join(" · ")}</small>}
       <fieldset disabled={busy}>
         <select aria-label="Reason for flag" value={category} onChange={(e) => setCategory(e.target.value)}>
