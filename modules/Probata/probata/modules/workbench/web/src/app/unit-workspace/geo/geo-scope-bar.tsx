@@ -279,7 +279,9 @@ function MonthStrip({
   last,
   applied,
   onPick,
+  focus,
 }: {
+  focus?: string;
   monthly: GeoMonthly;
   first: string;
   last: string;
@@ -305,10 +307,10 @@ function MonthStrip({
               <button
                 type="button"
                 key={m}
-                className={on(m) ? "is-on" : undefined}
+                className={focus === m ? "is-on gt-focus" : on(m) ? "is-on" : undefined}
                 title={`${name(m)} · ${n.toLocaleString()} visits`}
                 aria-label={`${name(m)}, ${n} visits`}
-                aria-pressed={on(m)}
+                aria-pressed={focus ? focus === m : on(m)}
                 onClick={() => onPick(m)}
               >
                 <span aria-hidden="true" style={{ height: `${n ? Math.max(6, (n / max) * 100) : 0}%` }} />
@@ -359,7 +361,11 @@ export function GeoScopeBar({
   counts,
   fetching = false,
   monthly,
+  focus,
+  onFocusMonth,
 }: {
+  focus?: string;
+  onFocusMonth?: (month?: string) => void;
   scope: ScopeState;
   onChange: (next: ScopeState) => void;
   first: string;
@@ -378,8 +384,16 @@ export function GeoScopeBar({
     setPending({});
   }
   const scope: ScopeState = { ...applied, ...pending };
+  const validDay = (day: string) => {
+    const t = Date.parse(day + "T00:00:00Z");
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === day;
+  };
   const validation =
-    scope.start > scope.end
+    !validDay(scope.start) || !validDay(scope.end)
+      ? "Enter two complete dates."
+      : scope.start < first.slice(0, 10) || scope.end > last.slice(0, 10)
+        ? "Choose dates within this source."
+        : scope.start > scope.end
       ? "Start date must be on or before end date."
       : (scope.minMin !== null && scope.minMin < 0) || (scope.maxMin !== null && scope.maxMin < 0)
         ? "Stay length cannot be negative."
@@ -578,16 +592,31 @@ export function GeoScopeBar({
             </button>
           </div>
           <div className="pw-geo-row">
-            <label>
-              From{" "}
-              <input type="date" value={scope.start} min={firstDay} max={lastDay}
-                onChange={(event) => event.target.value && set({ start: event.target.value })} />
-            </label>
-            <label>
-              To{" "}
-              <input type="date" value={scope.end} min={firstDay} max={lastDay}
-                onChange={(event) => event.target.value && set({ end: event.target.value })} />
-            </label>
+            {(["start", "end"] as const).map((key) => {
+              const name = key === "start" ? "From" : "To";
+              const parts = scope[key].split("-");
+              return (
+                <fieldset key={key} className="gt-date">
+                  <legend>{name}</legend>
+                  {["Month", "Day", "Year"].map((unit, index) => {
+                    const slot = [1, 2, 0][index];
+                    const values = slot === 0
+                      ? Array.from({ length: Number(lastDay.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 },
+                          (_, i) => String(Number(firstDay.slice(0, 4)) + i))
+                      : Array.from({ length: slot === 1 ? 12 : 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+                    return (
+                      <select key={unit} value={parts[slot]} aria-label={name + " " + unit} onChange={(e) => {
+                        const next = [...parts];
+                        next[slot] = e.target.value;
+                        set({ [key]: next.join("-") });
+                      }}>
+                        {values.map((v) => <option key={v} value={v}>{slot === 1 ? MONTHS[Number(v) - 1] : v}</option>)}
+                      </select>
+                    );
+                  })}
+                </fieldset>
+              );
+            })}
           </div>
           <div className="pw-geo-filters">
             <div>
@@ -847,13 +876,26 @@ export function GeoScopeBar({
               : ""}
         </span>
       </div>
+      {focus && onFocusMonth && (
+        <div className="gt-tools">
+          <strong>Viewing {focus}</strong>
+          <button className="pw-geo-btn" onClick={() => onFocusMonth()}>Full range</button>
+        </div>
+      )}
       {monthly ? (
         <MonthStrip
           monthly={monthly}
           first={firstDay}
           last={lastDay}
           applied={applied}
-          onPick={(month) => goTo(`${month}-01`, "month")}
+          focus={focus}
+          onPick={(month) => {
+            if (onFocusMonth && month >= applied.start.slice(0, 7) && month <= applied.end.slice(0, 7)) {
+              onFocusMonth(month === focus ? undefined : month);
+            } else {
+              goTo(month + "-01", "month");
+            }
+          }}
         />
       ) : null}
     </section>

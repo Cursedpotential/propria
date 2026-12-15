@@ -443,6 +443,7 @@ export function GeoMap({
   playback,
   dual = false,
   signals,
+  cursorPoint,
   stadiaKey = null,
   scopeKey = "default",
 }: {
@@ -460,6 +461,7 @@ export function GeoMap({
   playback: boolean;
   dual?: boolean;
   signals?: GeoPoint[];
+  cursorPoint?: GeoPoint;
   stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
   scopeKey?: string;
@@ -687,7 +689,7 @@ export function GeoMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || state !== "ready" || !map.getLayer("geo-track-selected")) return;
-    const pathId = selected?.kind === "path" && layers.paths && !playback ? selected.id : "";
+    const pathId = layers.paths && !playback ? (selected?.kind === "path" ? selected.id : cursorPoint?.path ?? "") : "";
     const filter: import("maplibre-gl").FilterSpecification = [
       "all",
       ["==", ["geometry-type"], "LineString"],
@@ -697,10 +699,11 @@ export function GeoMap({
     if (map.getLayer("geo-track-direction")) map.setFilter("geo-track-direction", filter);
     map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? 0.3 : 0.85);
     const cursor = map.getSource("geo-track-cursor") as import("maplibre-gl").GeoJSONSource | undefined;
+    const position: [number, number] | null = cursorPoint ? [cursorPoint.lng, cursorPoint.lat] : pathId ? focus : null;
     cursor?.setData(
-      fc(pathId && focus ? [{ type: "Feature", geometry: { type: "Point", coordinates: focus }, properties: {} }] : [])
+      fc(position ? [{ type: "Feature", geometry: { type: "Point", coordinates: position }, properties: {} }] : [])
     );
-  }, [selected, focus, layers.paths, playback, state, styleTick]);
+  }, [selected, cursorPoint, focus, layers.paths, playback, state, styleTick]);
 
   /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
   const fitResults = () => {
@@ -826,10 +829,10 @@ export function GeoMap({
       selected.kind === "visit"
         ? visits.find((v) => v.id === selected.id)
         : selected.kind === "point"
-          ? (signals?.find((p) => p.id === selected.id) ?? points.find((p) => p.id === selected.id))
+          ? (cursorPoint ?? signals?.find((p) => p.id === selected.id) ?? points.find((p) => p.id === selected.id))
           : null;
     if (coord) {
-      map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 17), duration: 700 });
+      map.easeTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 15), duration: 240 });
       focusedSelection.current = key;
       return;
     }
@@ -848,7 +851,7 @@ export function GeoMap({
     for (const c of coordinates) bounds.extend(c);
     map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 700 });
     focusedSelection.current = key;
-  }, [selected, focus, visits, points, signals, paths, activities, homes, scopeKey, state]);
+  }, [selected, cursorPoint, focus, visits, points, signals, paths, activities, homes, scopeKey, state]);
 
   return (
     <div className="pw-geo-map">

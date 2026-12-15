@@ -80,6 +80,7 @@ export interface GeoView {
   edge: { from: string; to: string } | null;
   /** The two-phone logic (twin and flip columns, the twin chart, the second-device map layer): off unless drawn. */
   dual: boolean;
+  monthFocus?: string;
   /** The loaded export (its sha256) picked in the header; null = the first one listed. */
   source: string | null;
   /** Selected table record day; retained in deep links and cleared on scope changes. */
@@ -204,6 +205,7 @@ export function parseGeoSearch(raw: Search): Search {
   );
   keep("g_noise", flag(raw.g_noise));
   keep("g_dual", flag(raw.g_dual));
+  keep("g_focus", /^\d{4}-(0[1-9]|1[0-2])$/.test(String(raw.g_focus)) ? String(raw.g_focus) : undefined);
   keep("g_play", flag(raw.g_play));
   if (raw.g_layers !== undefined)
     keep(
@@ -235,6 +237,7 @@ export function viewFromSearch(search: Search): GeoView {
     layers: Object.fromEntries(LAYER_KEYS.map((key) => [key, layerList.includes(key)])) as unknown as GeoLayers,
     noise: flag(search.g_noise) ?? false,
     dual: flag(search.g_dual) ?? false,
+    monthFocus: typeof search.g_focus === "string" ? search.g_focus : undefined,
     radius: numberOf(search.g_radius) ?? 150,
     basemap: oneOf(search.g_map, BASEMAPS) ?? DEFAULT_BASEMAP,
     play: flag(search.g_play) ?? false,
@@ -273,6 +276,7 @@ export function viewFromSearch(search: Search): GeoView {
 /** A partial view as search keys (defaults become undefined, which removes the key from the link). */
 export function viewToSearch(patch: Partial<GeoView>): Search {
   const out: Search = {};
+  if ("monthFocus" in patch || "scope" in patch || "source" in patch) out.g_focus = patch.monthFocus;
   if ("scope" in patch) Object.assign(out, scopeToSearch("g_", patch.scope ?? null));
   if ("scopeB" in patch) Object.assign(out, scopeToSearch("gb_", patch.scopeB ?? null));
   if (patch.tab !== undefined) out.g_tab = patch.tab === "map" ? undefined : patch.tab;
