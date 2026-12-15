@@ -35,6 +35,12 @@ Read the web module `AGENTS.md` and the server side, `server/geo/AGENTS.md`, fir
 | `geo-stalls.tsx`                          | Review → Flagged → Stalls. Filter recorded GPS gaps by duration, resumption distance class and saved flags. Show both fixes and save notes through the Geo API.                                                                     |
 | `geo-colors.ts`                           | Shared geometry/selection types and colours.                                                                                                                                                                                        |
 
+## Paired reading review (TASK-29)
+
+The Second device switch applies immediately. `geo-device-review.mjs` scans the selected export's recorded UTC point window before noise, visit filters or corrections. `geo-device-review-bar.tsx` groups possible signals and opens source point IDs. MapLibre uses an independent source. These flags are derived when the window loads and never assign a person, device, or location. The group filter changes review navigation only. Map rings continue to show all signals.
+
+Pair matching uses a two-minute maximum difference and 150 m maximum separation with no minimum separation. Exact time-and-coordinate duplicates cannot add support. The nearest timestamp match wins and a fix participates in at most one close pair. Three distinct paired bursts spanning five minutes within a run with gaps of at most 30 minutes earn the repeated label. A burst means two simultaneous readings or adjacent readings closer together in time than either surrounding gap. Test with `node --test smoke/geo-device-review.test.mjs` from the web root. These are screening defaults, not calibrated probabilities. Path timestamps can be rounded and exports can omit samples entirely.
+
 ## State today
 
 - URL (TanStack Router): source, scope, tabs, map state, selection, playback flag. Reload and Back restore them.

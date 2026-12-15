@@ -41,10 +41,18 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v3
       - name: Install the Workbench API requirements (the production image's set)
-        run: uv pip install --system -r requirements.txt
+        run: |
+          uv pip install --system -r requirements.txt
+          uv pip install --system --constraint ../../../requirements.txt 'surrealdb[pydantic]' temporalio
       # Probata's pyproject addopts load a reporter plugin from the Probata server
       # package, which this suite does not install; clear them for this run.
       - name: Run the suite
+        env:
+          # Import the source browser with an isolated, credential-free test root.
+          PROPRIA_PRIMARY_STORAGE_SCHEME: fixture
+          PROPRIA_PRIMARY_STORAGE_BUCKET: workbench
+          SOURCE_ROOTS_JSON: '[{"id":"test","label":"Test","url":"fixture://workbench/"}]'
+          PYTHONPATH: ${{ github.workspace }}/modules/Probata/probata:${{ github.workspace }}/modules/Consignatio/ContainerStudio/src:${{ github.workspace }}/modules/Consignatio/Intake/backend/src
         run: python -m pytest -q -o addopts="" tests
 
   web:
@@ -60,7 +68,14 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: modules/Probata/probata/modules/workbench/web/package-lock.json
+      - name: Test GPS signal grouping
+        run: node --test smoke/geo-device-review.test.mjs
+      - name: Install shared ESLint dependencies
+        working-directory: config/frontend-lint
+        run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
+        id: web-install
       - run: npm run lint
       - run: npm run smoke
+        if: ${{ !cancelled() && steps.web-install.outcome == 'success' }}
       - run: npm run build-storybook

@@ -48,6 +48,8 @@ import {
 } from "./geo-colors";
 import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
+import { deviceReview } from "./geo-device-review.mjs";
+import { DeviceReviewBar } from "./geo-device-review-bar";
 import { GeoRecords, type GeoListRow } from "./geo-records";
 import { GeoTrackViewLinks } from "./geo-track-analysis";
 import { GeoScopeBar } from "./geo-scope-bar";
@@ -89,15 +91,14 @@ const GeoReports = lazy(() => import("./geo-reports").then((m) => ({ default: m.
 
 type Set = (patch: Partial<GeoView>, options?: { push?: boolean }) => void;
 type Register = (items: ExportItem[]) => void;
-/** The layers that wait for Draw map (the record layers and the second-device layer). */
+/** The record layers wait for Draw map. Second device applies immediately. */
 const DRAWN = ["visits", "activities", "paths", "points", "heat"] as const;
-type Ticks = Record<(typeof DRAWN)[number] | "dual", boolean>;
+type Ticks = Record<(typeof DRAWN)[number], boolean>;
 const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {
   visits: ["Visits", "#5AA8F7"],
   activities: ["Activities", ACTIVITY_COLOR],
   paths: ["Paths", "#9AA1A9"],
   points: ["GPS points", GPS_POINT_COLOR],
-  dual: ["Second device", DUAL_COLOR],
   heat: ["Heatmap", ""],
 };
 const fallback = <p className="pw-geo-empty">Loading…</p>;
@@ -127,7 +128,6 @@ function MapView({
     paths: layers.paths,
     points: layers.points,
     heat: layers.heat,
-    dual: view.dual,
   };
   const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
@@ -153,7 +153,6 @@ function MapView({
         points: ticks.points,
         heat: ticks.heat,
       },
-      dual: ticks.dual,
     });
   };
   const drawn = DRAWN.some((k) => layers[k]) || view.dual;
@@ -169,6 +168,13 @@ function MapView({
     to,
     50000,
     short && (layers.points || layers.paths || layers.heat || view.dual || selection?.kind === "point")
+  );
+  // The review window must retain the original time sequence, including points
+  // hidden by search, layer visibility, noise or a reviewed location override.
+  const recorded = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && view.dual, true);
+  const review = useMemo(
+    () => (view.dual && short && recorded.data ? deviceReview(recorded.data.rows) : null),
+    [view.dual, short, recorded.data]
   );
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && layers.activities);
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
@@ -193,7 +199,12 @@ function MapView({
     () => (points.data?.rows ?? []).filter((p) => keepRow(p as unknown as Record<string, unknown>, p.time_et)),
     [points.data, keepRow]
   );
-  // Noise is a switch with an adjustable radius (owner 2026-11-10): hidden, never removed; twins and flips are not noise.
+  // The GPS record inspector must also resolve a signal outside the ordinary filters.
+  const inspectPoints = useMemo(() => {
+    if (!review || selection?.kind !== "point" || allPoints.some((p) => p.id === selection.id)) return allPoints;
+    const extra = review.flags.find((p) => p.id === selection.id);
+    return extra ? [...allPoints, extra] : allPoints;
+  }, [review, selection, allPoints]);
   const isNoise = useCallback(
     (m: number | null | undefined, flagged: boolean | undefined) => noiseAt(m, flagged, radius),
     [radius]
@@ -336,6 +347,16 @@ function MapView({
   });
   return (
     <div className="pw-geo-split">
+      {view.dual && (
+        <DeviceReviewBar
+          key={sha + from + to}
+          review={review}
+          selected={selection?.kind === "point" ? selection.id : undefined}
+          onPick={(id) => onSelect({ kind: "point", id })}
+          partial={!!recorded.data?.truncated}
+          error={!short ? "Select a shorter window" : recorded.error ? geoErrorText(recorded.error) : undefined}
+        />
+      )}
       <div className="pw-geo-mapbox" data-layers-right={layersRight} data-replay={playback && short}>
         <Suspense
           fallback={
@@ -350,6 +371,7 @@ function MapView({
             activities={short && layers.activities ? allActivities : []}
             paths={short ? shownPaths : []}
             points={short ? shownPoints : []}
+            signals={recorded.error ? undefined : review?.flags}
             homes={homes.data ?? []}
             locations={[]}
             layers={layers}
@@ -394,6 +416,11 @@ function MapView({
             ) : null}
           </div>
           <div className="pw-geo-layers-body" hidden={!layersOpen}>
+            <label className="pw-geo-check">
+              <input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />
+              <i className="pw-geo-dot" style={{ background: DUAL_COLOR }} />
+              Second device
+            </label>
             {(Object.keys(LAYER_DOTS) as Array<keyof Ticks>).map((k) => (
               <label key={k} className="pw-geo-check">
                 <input type="checkbox" checked={ticks[k]} onChange={() => setTicks({ ...ticks, [k]: !ticks[k] })} />
@@ -463,7 +490,7 @@ function MapView({
                 </li>
                 <li>
                   <i style={{ background: DUAL_COLOR }} />
-                  twin or flip fix
+                  GPS pattern for review
                 </li>
                 {Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => (
                   <li key={kind}>
@@ -518,7 +545,7 @@ function MapView({
         homes={homes.data ?? []}
         rows={listRows}
         paths={allPaths}
-        points={allPoints}
+        points={inspectPoints}
         loading={records.loading}
         selection={selection}
         trackComparison={

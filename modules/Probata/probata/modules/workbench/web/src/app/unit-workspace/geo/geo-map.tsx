@@ -8,7 +8,7 @@ import { geoPlaceLabel } from "@/lib/geo-client";
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Donor: vestigia/ui MapView (map modes, legend), rebuilt on native
  * MapLibre layers because the plugins act on MapLibre layers, not deck.gl.
  * Redesign rev 3 (Claude Code · Opus 5.5 · 2026-11-12): opens on Genesee County (owner 2026-11-11 23:26); a second-device
- * layer marks the GPS fixes that are twins or flips (the two-phone signals) when that layer is drawn.
+ * layer marks the original fixes behind review signals, independently of display filters.
  */
 import { useEffect, useRef, useState } from "react";
 import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
@@ -166,7 +166,6 @@ function pointFeatures(points: GeoPoint[]) {
         kind: "point",
         day: p.time_et.slice(0, 10),
         time: p.time_et,
-        dd: !!p.flip || (p.twin_m !== null && p.twin_m !== undefined),
       },
     }))
   );
@@ -252,6 +251,7 @@ function boostLabels(map: MLMap) {
 function addData(map: MLMap) {
   boostLabels(map);
   map.addSource("geo-paths", { type: "geojson", data: fc([]) });
+  map.addSource("geo-device-signals", { type: "geojson", data: fc([]) });
   map.addSource("geo-points", { type: "geojson", data: fc([]) });
   map.addSource("geo-activities", { type: "geojson", data: fc([]) });
   map.addSource("geo-visits", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 28, clusterMaxZoom: 18 });
@@ -343,14 +343,14 @@ function addData(map: MLMap) {
   map.addLayer({
     id: "geo-dd-dots",
     type: "circle",
-    source: "geo-points",
-    filter: ["==", ["get", "dd"], true],
+    source: "geo-device-signals",
     layout: { visibility: "none" },
     paint: {
-      "circle-radius": 4,
+      "circle-radius": 8,
       "circle-color": DUAL_COLOR,
-      "circle-stroke-color": "#111316",
-      "circle-stroke-width": 1,
+      "circle-opacity": 0.18,
+      "circle-stroke-color": DUAL_COLOR,
+      "circle-stroke-width": 2,
     },
   });
   map.addLayer({
@@ -442,6 +442,7 @@ export function GeoMap({
   onSelect,
   playback,
   dual = false,
+  signals,
   stadiaKey = null,
   scopeKey = "default",
 }: {
@@ -458,6 +459,7 @@ export function GeoMap({
   onSelect: (selection: GeoSelection) => void;
   playback: boolean;
   dual?: boolean;
+  signals?: GeoPoint[];
   stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
   scopeKey?: string;
@@ -678,8 +680,9 @@ export function GeoMap({
     set("geo-activities", activityFeatures(activities));
     set("geo-paths", pathFeatures(paths));
     set("geo-points", pointFeatures(points));
+    set("geo-device-signals", pointFeatures(signals ?? []));
     set("geo-homes", homeFeatures(homes));
-  }, [visits, activities, paths, points, homes, state, styleTick]);
+  }, [visits, activities, paths, points, signals, homes, state, styleTick]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -706,6 +709,7 @@ export function GeoMap({
     if (!map || !lib || state !== "ready") return false;
     const all: Array<[number, number]> = [
       ...visits.map((v) => [v.lng, v.lat] as [number, number]),
+      ...(signals ?? []).map((p) => [p.lng, p.lat] as [number, number]),
       ...points.map((p) => [p.lng, p.lat] as [number, number]),
       ...paths.flatMap((p) => p.points.map((c) => [c[0], c[1]] as [number, number])),
       ...activities.flatMap((a) => [a.start, a.end].filter((c): c is [number, number] => !!c)),
@@ -721,7 +725,7 @@ export function GeoMap({
     if (fittedScope.current !== scopeKey && fitResults()) fittedScope.current = scopeKey;
     // fitResults uses exactly these current inputs; its function identity is intentionally not an effect trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey, visits, activities, paths, points, state]);
+  }, [scopeKey, visits, activities, paths, points, signals, state]);
 
   // Layer switches.
   useEffect(() => {
@@ -822,7 +826,7 @@ export function GeoMap({
       selected.kind === "visit"
         ? visits.find((v) => v.id === selected.id)
         : selected.kind === "point"
-          ? points.find((p) => p.id === selected.id)
+          ? (signals?.find((p) => p.id === selected.id) ?? points.find((p) => p.id === selected.id))
           : null;
     if (coord) {
       map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 17), duration: 700 });
@@ -844,7 +848,7 @@ export function GeoMap({
     for (const c of coordinates) bounds.extend(c);
     map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 700 });
     focusedSelection.current = key;
-  }, [selected, focus, visits, points, paths, activities, homes, scopeKey, state]);
+  }, [selected, focus, visits, points, signals, paths, activities, homes, scopeKey, state]);
 
   return (
     <div className="pw-geo-map">
