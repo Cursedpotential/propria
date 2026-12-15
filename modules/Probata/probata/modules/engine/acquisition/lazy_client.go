@@ -17,6 +17,25 @@ type LazyObjectClient struct {
 	scheme, path string
 	mu           sync.Mutex
 	client       *s3.Client
+	drive        *GDriveClient
+}
+
+// openDrive loads the configured OAuth credentials only when the worker needs Drive.
+func (l *LazyObjectClient) openDrive() (*GDriveClient, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.drive == nil {
+		cfg, err := LoadGDriveConfigFile(l.path)
+		if err != nil {
+			return nil, err
+		}
+		client, err := NewGDriveClient(cfg)
+		if err != nil {
+			return nil, err
+		}
+		l.drive = client
+	}
+	return l.drive, nil
 }
 
 // NewLazyObjectClient records where the credentials live without reading them.

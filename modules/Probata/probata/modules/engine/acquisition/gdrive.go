@@ -575,6 +575,10 @@ func (c *GDriveClient) openObject(ctx context.Context, key, versionID string) (i
 }
 
 func (c *GDriveClient) openObjectWithRange(ctx context.Context, key, versionID, byteRange string) (io.ReadCloser, int64, error) {
+	return c.openObjectWithPins(ctx, key, versionID, byteRange, -1, "")
+}
+
+func (c *GDriveClient) openObjectWithPins(ctx context.Context, key, versionID, byteRange string, pinnedSize int64, pinnedETag string) (io.ReadCloser, int64, error) {
 	if _, err := splitDriveKey(key); err != nil {
 		return nil, -1, err
 	}
@@ -593,13 +597,14 @@ func (c *GDriveClient) openObjectWithRange(ctx context.Context, key, versionID, 
 		if err != nil {
 			return nil, -1, err
 		}
-		if meta.ID != fileID {
+		if meta.ID != fileID || meta.Trashed {
 			return nil, -1, errors.New("acquisition: google drive returned a different fileId")
 		}
 		if meta.MimeType == gdriveFolderMimeType {
 			return nil, -1, errors.New("acquisition: google drive target is a folder")
 		}
 		headRevID = meta.HeadRevisionID
+		checksum := meta.MD5Checksum
 		if meta.Size != nil {
 			expectedSize = int64(*meta.Size)
 		}
@@ -616,10 +621,13 @@ func (c *GDriveClient) openObjectWithRange(ctx context.Context, key, versionID, 
 			} else {
 				expectedSize = -1
 			}
-			return c.downloadMedia(ctx, fileID, revID, expectedSize, byteRange)
+			checksum = revMeta.MD5Checksum
 		}
 		if revID != "" && headRevID == "" {
 			return nil, -1, errors.New("acquisition: google drive did not confirm headRevisionId")
+		}
+		if pinnedSize >= 0 && pinnedSize != expectedSize || pinnedETag != "" && strings.Trim(pinnedETag, `"`) != checksum {
+			return nil, -1, errors.New("acquisition: google drive revision differs from its recorded size or checksum")
 		}
 		return c.downloadMedia(ctx, fileID, revID, expectedSize, byteRange)
 	}

@@ -49,6 +49,31 @@ func (s *HumanObjectSource) open(ctx context.Context, source humancontext.Source
 	if client == nil {
 		return nil, source, errors.New("native object store is not configured")
 	}
+	if drive, ok := client.(*LazyObjectClient); ok && u.Scheme == "gdrive" {
+		if source.ProviderVersionID == "" || !strings.Contains(source.ProviderVersionID, ":") {
+			return nil, source, errors.New("native Drive original requires an exact revision")
+		}
+		objects, err := drive.openDrive()
+		if err != nil {
+			return nil, source, errors.New("native Drive credentials are unavailable")
+		}
+		byteRange := ""
+		if ranged {
+			byteRange = fmt.Sprintf("bytes=%d-%d", start, end-1)
+		}
+		expectedSize := int64(-1)
+		if source.ByteLength > 0 {
+			expectedSize = source.ByteLength
+		}
+		body, length, err := objects.openObjectWithPins(ctx, strings.TrimPrefix(u.Path, "/"), source.ProviderVersionID, byteRange, expectedSize, source.ETag)
+		if err != nil {
+			return nil, source, err
+		}
+		if !ranged {
+			source.ByteLength = length
+		}
+		return body, source, nil
+	}
 	input := &s3.GetObjectInput{Bucket: aws.String(u.Host), Key: aws.String(strings.TrimPrefix(u.Path, "/"))}
 	if source.ProviderVersionID != "" {
 		input.VersionId = aws.String(source.ProviderVersionID)
