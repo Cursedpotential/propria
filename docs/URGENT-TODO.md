@@ -1,5 +1,7 @@
 # Urgent Propria follow-ups
 
+- [ ] Seafile and storage mounts (December 14 owner direction). Resolve the provider and mounting decision before extending Studio, Workbench or Intake mount integrations. If Seafile is selected, identify which libraries it would own and verify that Studio can reopen the saved version of a real Package file and its manifest through the shared storage settings. Keep the existing Drive and Linode workflows available during the decision. [Existing Seafile work](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-327)
+
 - [ ] Container Studio consolidation (TASK-296, December 13 owner direction). After the SMS SDK cutover is verified and its blocker clears, finish the approved internal Go library and single published Platform API contract. Verify real callers and their live workflows on the replacement, then remove the superseded routes and code before closing the task. [TASK-296](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-296)
 
 - [x] Coolify Write hosted CLI. Updated the legacy package, loaded its hosted skill through ContextForge, and verified a reversible application-description write with the runtime credential.
