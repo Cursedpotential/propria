@@ -23,6 +23,15 @@ http:
       middlewares: [tailnet-only@file, propria-private-strip-identity]
       tls:
         certResolver: letsencrypt-dns
+    propria-private-holdings-gateway:
+      rule: >-
+        Host(`holdings.int.mitechconsult.com`) && Method(`POST`) &&
+        PathRegexp(`^/v1/holdings/(gateway/(browse|copies|duplicates|history|metadata|plan_migration|read|search)|owner-gateway/(metadata|search))$`)
+      entryPoints: [https]
+      service: propria-private-holdings-gateway
+      middlewares: [tailnet-only@file, propria-private-strip-identity]
+      tls:
+        certResolver: letsencrypt-dns
     propria-private-holdings:
       rule: Host(`holdings.int.mitechconsult.com`)
       entryPoints: [https]
@@ -104,6 +113,10 @@ http:
         passHostHeader: false
         servers:
           - url: https://docstore-api.tilapia-skilift.ts.net
+    propria-private-holdings-gateway:
+      loadBalancer:
+        servers:
+          - url: http://100.124.0.81:9495
     propria-private-holdings:
       loadBalancer:
         passHostHeader: false
