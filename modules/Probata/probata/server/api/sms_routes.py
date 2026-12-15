@@ -30,7 +30,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from server.api.sms_preview import add_previews
+from server.api.sms_preview import add_previews, cached_sources
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -382,7 +382,7 @@ async def _placed_files(placement, cell_id: str):
             return
 
 
-async def _sources(app: FastAPI) -> list[dict[str, Any]]:
+async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]]:
     """List the same committed Package placements that Process can resolve."""
     placement = _placement_service(app)
     placement.store()
@@ -391,6 +391,8 @@ async def _sources(app: FastAPI) -> list[dict[str, Any]]:
     cells = await run_in_threadpool(placement.workspace.list_created_containers)
     items = []
     for cell in cells:
+        if review and HOLDER_BY_CELL.get(cell["label"]) != "matt":
+            continue
         async for _, location in _placed_files(placement, cell["unit_id"]):
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key) and _placed_store(location) in stores:
@@ -641,6 +643,16 @@ def register_sms_routes(app: FastAPI) -> None:
     async def list_sources() -> Any:
         """Backups: source_id, file_name, b2_address, size."""
         return {"items": await _sources(app)}
+
+    @app.get("/v1/sms/review", tags=["sms"])
+    async def review_sources(request: Request, response: Response) -> Any:
+        """Offer only placed backups with an open review cache, newest first."""
+        from server.api.cell_routes import owner
+        owner(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        cached = await run_in_threadpool(cached_sources, _setting("SMSRAW_CACHE_ROOT"))
+        items = [item for item in await _sources(app, review=True) if item["b2_address"] in cached]
+        return {"items": sorted(items, key=lambda item: item["file_name"], reverse=True)}
 
     async def reviewed_index(pin: PinnedBackup) -> dict:
         index = await _thread_index(pin)

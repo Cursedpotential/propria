@@ -6,6 +6,22 @@ from glob import escape
 from pathlib import Path
 
 
+def cached_sources(root: str) -> set[str]:
+    """Only completed, still available SBV caches are review candidates."""
+    sources = set()
+    for path in Path(root).glob("*.sqlite"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                source, = db.execute("SELECT value FROM cache_meta WHERE key = 'source'").fetchone()
+                sources.add(source.rsplit("@", 1)[0])
+        except sqlite3.OperationalError:
+            if path.exists():
+                raise
+    return sources
+
+
 def add_previews(root: str, key: str, index: dict) -> None:
     pending = {t["thread_key"]: t for t in index["threads"] if t.get("decision") == "review"}
     for path in Path(root).glob(escape(Path(key).name) + "-*.sqlite"):

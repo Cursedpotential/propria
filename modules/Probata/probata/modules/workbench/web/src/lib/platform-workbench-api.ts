@@ -13,6 +13,7 @@ function operation<Status extends "published" | "planned" | "missing">(
 }
 
 export const platformWorkbenchApi = {
+  smsReview: operation("published", "GET", "/v1/sms/review"),
   smsSources: operation("published", "GET", "/v1/sms/sources"),
   smsThreads: operation("published", "GET", "/v1/sms/sources/{source_id}/threads"),
   smsDecisions: operation("published", "PUT", "/v1/sms/thread-decisions"),
@@ -333,6 +334,7 @@ export async function submitSmsReview(
 }
 
 export const smsReads = {
+  review: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsReview.path, { signal }),
   sources: (signal: AbortSignal) => apiFetch<CursorPage<SmsSource>>(platformWorkbenchApi.smsSources.path, { signal }),
   threads: (sourceId: string, signal: AbortSignal) =>
     apiFetch<SmsThreadPage & { cell_id: string; version: string }>(platformWorkbenchApi.smsThreads.path.replace("{source_id}", segment(sourceId)), {
