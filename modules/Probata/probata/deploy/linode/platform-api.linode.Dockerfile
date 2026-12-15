@@ -7,8 +7,8 @@ COPY modules/Probata/probata/modules/workbench/web/ ./
 COPY modules/Probata/probata/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts /src/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 RUN npm run build
 
-# The Linode build host pins the accepted b2f6799cb Platform runtime under this tag.
-FROM platform-api:linode-base-b2f6799cb
+# Last healthy Linode release 0b15deedd8. Keep this input separate from the Compose output tag.
+FROM platform-api:linode-coolify@sha256:d7402b47e51a03854a2067009be4772b41b80ec421fc94447ecdfc6c6da47e14
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=webbuild /src/modules/workbench/web/dist/ /app/static/
