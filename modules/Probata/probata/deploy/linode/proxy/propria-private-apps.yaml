@@ -1,14 +1,5 @@
 http:
   routers:
-    propria-private-dawarich-sign-in:
-      rule: >-
-        Host(`dawarich.int.mitechconsult.com`) && Method(`GET`) && Path(`/`) &&
-        !HeaderRegexp(`Cookie`, `(^|;[ ]*)_dawarich_session=`)
-      entryPoints: [https]
-      service: propria-private-dawarich
-      middlewares: [tailnet-only@file, propria-private-dawarich-sign-in]
-      tls:
-        certResolver: letsencrypt-dns
     propria-private-dawarich:
       rule: Host(`dawarich.int.mitechconsult.com`)
       entryPoints: [https]
@@ -89,10 +80,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
   middlewares:
-    propria-private-dawarich-sign-in:
-      redirectRegex:
-        regex: '^https://dawarich\.int\.mitechconsult\.com/([?].*)?$'
-        replacement: https://dawarich.int.mitechconsult.com/users/sign_in
     propria-private-strip-identity:
       headers:
         customRequestHeaders:
@@ -105,9 +92,9 @@ http:
   services:
     propria-private-dawarich:
       loadBalancer:
-        passHostHeader: false
+        passHostHeader: true
         servers:
-          - url: https://dawarich.tilapia-skilift.ts.net
+          - url: http://dawarich-app:3000
     propria-private-docstore-api:
       loadBalancer:
         passHostHeader: false

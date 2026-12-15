@@ -1,0 +1,46 @@
+# Linode web process only. The existing Dragonfly and PostgreSQL services stay in place.
+services:
+  dawarich:
+    image: local/propria-dawarich:20261209-b8ee8d9fdff9
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    entrypoint: [web-entrypoint.sh]
+    command: [bin/rails, server, "-p", "3000", "-b", "::"]
+    # Private file preserves source credentials; embedded workers are paused
+    # (SIDEKIQ_EMBEDDED=false) while the existing geocoder quota issue is resolved.
+    # BACKGROUND_PROCESSING_CONCURRENCY=2 is retained for a later resume.
+    env_file:
+      - path: /data/probata/secrets/dawarich/app.env
+        format: raw
+    volumes:
+      - /data/probata/volumes/dawarich/public:/var/app/public
+      - /data/probata/volumes/dawarich/storage:/var/app/storage
+      - /data/probata/volumes/dawarich/watched:/var/app/tmp/imports/watched
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      probata:
+        aliases: [dawarich, dawarich-app]
+    environment:
+      APPLICATION_HOSTS: dawarich.int.mitechconsult.com,localhost,::1,127.0.0.1,100.124.0.81,dawarich.tilapia-skilift.ts.net
+      DOMAIN: dawarich.int.mitechconsult.com
+      OIDC_REDIRECT_URI: https://dawarich.int.mitechconsult.com/users/auth/openid_connect/callback
+      APPLICATION_PROTOCOL: https
+      SIDEKIQ_EMBEDDED: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO - --header='X-Forwarded-Proto: https' http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  probata:
+    external: true
+    name: probata
