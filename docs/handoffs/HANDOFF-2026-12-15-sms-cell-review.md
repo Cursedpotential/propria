@@ -17,3 +17,7 @@ The read-only cache mount serves only the owner and the exact source version, ow
 The previous Proposals screen offered a fresh approval even for a committed membership. See 159f996c9 and the shared proposal helpers. Of seven failed proposals, three had stale revisions, two had changed files, one had a previous storage root and one had a workflow error at last read. Check current membership, exact selected version and placement receipts before any move. Do not replay historical proposals blindly. Check Temporal before resuming any Process or Copy interrupted by a deployment.
 
 Engram conv_fWOQixxoT35D_VUiMxbRe. Check the running revision in Coolify and verify the owner-facing pages again after other releases. Avoid concurrent devbox and production web builds on the same constrained host. An overlap caused a memory outage during this session.
+
+## Direct review
+
+03c69f6b2 deployed. The owner review page opens the newest available backup from /v1/sms/review. Browser readback showed 42 message previews with Keep and Drop on first load, no run IDs or horizontal overflow. Save progress records partial decisions. Save and export uses the existing workflow when all threads are decided. No decisions or export were submitted in this browser check.
