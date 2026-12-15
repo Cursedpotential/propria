@@ -82,6 +82,11 @@ def create_app() -> FastAPI:
     register_knowledge_reconcile_routes(app)
     app.include_router(repair_router)
 
+    # Studio registers the Workbench timeline reader during startup.
+    workbench_dir = str(_WORKBENCH_API_DIR)
+    if workbench_dir not in sys.path:
+        sys.path.append(workbench_dir)
+
     # Container Studio mount (/api/studio) and its live-query channel register here, before the Workbench,
     # whose SPA catch-all must stay last.
     from server.studio import register_studio
@@ -146,9 +151,6 @@ def create_app() -> FastAPI:
 
         register_publication_status(app)
 
-    workbench_dir = str(_WORKBENCH_API_DIR)
-    if workbench_dir not in sys.path:
-        sys.path.append(workbench_dir)
     # The platform-wide search module (Matt 2026-11-16 "Everybody can call it"): /v1/search on the Workbench's one
     # search function, before the Workbench's SPA catch-all (Claude Code · Opus 5.5 · 2026-11-16).
     from server.api.search_routes import register_search_routes
