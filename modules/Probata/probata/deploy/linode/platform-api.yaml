@@ -1,7 +1,7 @@
 name: propria-platform-api
 services:
   platform-api:
-    image: platform-api:linode-coolify
+    image: platform-api:linode-workbench
     pull_policy: never
     build:
       context: .
