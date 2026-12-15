@@ -5,15 +5,15 @@ import type { GeoCorrectionNotice } from "@/lib/geo-client";
  * the record list beside it), Tables, Charts, Analysis, Review and Reports, each with its Export menu and, when it does not
  * follow the filters, a label saying so ("All dates", "Filters not applied").
  * The page holds no state of its own: the view is in the URL (geo-view-state.ts, through TanStack Router); tables are drawn
- * from the spec registry (geo-view-specs.ts). Nothing record-level is drawn on the map until layers are ticked and Draw map is
- * pressed; the map opens on Genesee County with the home bases pinned (owner 2026-11-11 21:54, 23:26). Every time is Eastern.
+ * from the spec registry (geo-view-specs.ts). Layer changes apply immediately. Times are Eastern.
  * Inputs: none (`geo_source` in the URL picks an export when several are loaded). Effects: reads /api/geo (Run analysis posts a
  * read); opening a link opens a new tab; view changes write the URL; Export downloads files.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; URL state and view specs Claude Code · Fable 5.2 · 2026-11-10; redesign rev 3
  * Claude Code · Opus 5.5 · 2026-11-12.
  */
+import { useBrowserSearchParams } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   GeoBasisContext,
   useGeoBasis,
@@ -48,8 +48,11 @@ import {
 } from "./geo-colors";
 import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
-import { deviceReview } from "./geo-device-review.mjs";
-import { DeviceReviewBar } from "./geo-device-review-bar";
+import { Grip, usePaneSize } from "./geo-pane";
+import { TrackTimeline } from "./geo-track-timeline";
+import { chronology, clipMonth } from "./geo-chronology.mjs";
+import { defaults, deviceReview, type DeviceEpisode } from "./geo-device-review.mjs";
+import { DeviceReview } from "./geo-device-review-bar";
 import { GeoRecords, type GeoListRow } from "./geo-records";
 import { GeoTrackViewLinks } from "./geo-track-analysis";
 import { GeoScopeBar } from "./geo-scope-bar";
@@ -91,7 +94,7 @@ const GeoReports = lazy(() => import("./geo-reports").then((m) => ({ default: m.
 
 type Set = (patch: Partial<GeoView>, options?: { push?: boolean }) => void;
 type Register = (items: ExportItem[]) => void;
-/** The record layers wait for Draw map. Second device applies immediately. */
+/** Layers with a chronological record list. */
 const DRAWN = ["visits", "activities", "paths", "points", "heat"] as const;
 type Ticks = Record<(typeof DRAWN)[number], boolean>;
 const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {
@@ -103,9 +106,9 @@ const LAYER_DOTS: Record<keyof Ticks, [string, string]> = {
 };
 const fallback = <p className="pw-geo-empty">Loading…</p>;
 
-/** The Map view: the map with its Layers panel (record layers wait for Draw map; home bases, noise, replay and basemap are
- * instant), and the record list beside it. Everything it shows comes from the view (the URL). */
+/** Keep one map mounted while the inspector, selected point and month change. */
 function MapView({
+  month,
   sha,
   scope,
   a,
@@ -119,43 +122,23 @@ function MapView({
   view: GeoView;
   set: Set;
   registerExport: Register;
+  month?: { start: string; end: string } | null;
 }) {
   const basis = useGeoBasis();
   const { layers, basemap, play: playback, selection, noise: hideNoise, radius } = view;
-  const drawnNow: Ticks = {
-    visits: layers.visits,
-    activities: layers.activities,
-    paths: layers.paths,
-    points: layers.points,
-    heat: layers.heat,
-  };
-  const drawnKey = JSON.stringify(drawnNow);
-  const [ticks, setTicks] = useState<Ticks>(drawnNow);
+  const width = usePaneSize("timeline", 37, 22, 68);
+  const height = usePaneSize("map", 600, 320, 1500);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layersRight, setLayersRight] = useState(false);
   const [layersWide, setLayersWide] = useState(false);
-  // A link, Back or "follow a row" changes what is drawn without Draw map: the ticks follow it (set while rendering, the
-  // React pattern for state that tracks a prop).
-  const [syncedKey, setSyncedKey] = useState(drawnKey);
-  if (syncedKey !== drawnKey) {
-    setSyncedKey(drawnKey);
-    setTicks(drawnNow);
-  }
-  const changed = (Object.keys(ticks) as Array<keyof Ticks>).some((k) => ticks[k] !== drawnNow[k]);
-  const draw = () => {
-    if (Object.values(ticks).some(Boolean)) setLayersOpen(false);
-    set({
-      layers: {
-        ...layers,
-        visits: ticks.visits,
-        activities: ticks.activities,
-        paths: ticks.paths,
-        points: ticks.points,
-        heat: ticks.heat,
-      },
-    });
-  };
-  const drawn = DRAWN.some((k) => layers[k]) || view.dual;
+  const linkedFix = useBrowserSearchParams().get("g_fix");
+  const [pane, setPane] = useState<"timeline" | "details" | "review">(
+    selection?.kind === "path" && linkedFix?.startsWith(`path:${selection.id}:`) ? "details" : "timeline"
+  );
+  const reviewing = pane === "review";
+  const [rules, setRules] = useState(defaults);
+  const [opened, setOpened] = useState<DeviceEpisode>();
+  const drawn = DRAWN.some((k) => layers[k]) || reviewing;
   const [focus, setFocus] = useState<[number, number] | null>(null);
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start),
@@ -167,15 +150,29 @@ function MapView({
     from,
     to,
     50000,
-    short && (layers.points || layers.paths || layers.heat || view.dual || selection?.kind === "point")
+    short && (layers.points || layers.paths || layers.heat || reviewing || selection?.kind === "point")
   );
   // The review window must retain the original time sequence, including points
   // hidden by search, layer visibility, noise or a reviewed location override.
-  const recorded = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && view.dual, true);
-  const review = useMemo(
-    () => (view.dual && short && recorded.data ? deviceReview(recorded.data.rows) : null),
-    [view.dual, short, recorded.data]
+  const recorded = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && reviewing, true);
+  const start = month?.start ?? scope.start;
+  const end = month?.end ?? scope.end;
+  const hasMonth = !!month;
+  const within = useCallback(
+    (at: string, until = at) => !hasMonth || (at.slice(0, 10) <= end && (until || at).slice(0, 10) >= start),
+    [start, end, hasMonth]
   );
+  const review = useMemo(
+    () =>
+      reviewing && short && recorded.data
+        ? deviceReview(
+            recorded.data.rows.filter((p) => within(p.time_et)),
+            rules
+          )
+        : null,
+    [reviewing, short, recorded.data, rules, within]
+  );
+  const episode = reviewing && opened && review?.episodes.includes(opened) ? opened : undefined;
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && layers.activities);
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
   const scopedDays = useMemo(
@@ -184,8 +181,9 @@ function MapView({
   );
   const near = useMemo(() => nearRowFilter(scope), [scope]);
   const keepRow = useCallback(
-    (row: Record<string, unknown>, et: string) => (near ? near(row) : !scopedDays || scopedDays.has(et.slice(0, 10))),
-    [near, scopedDays]
+    (row: Record<string, unknown>, et: string) =>
+      within(et, String(row.end_et || et)) && (near ? near(row) : !scopedDays || scopedDays.has(et.slice(0, 10))),
+    [near, scopedDays, within]
   );
   const allActivities = useMemo(
     () => (activities.data?.rows ?? []).filter((x) => keepRow(x as unknown as Record<string, unknown>, x.start_et)),
@@ -202,19 +200,23 @@ function MapView({
   // The GPS record inspector must also resolve a signal outside the ordinary filters.
   const inspectPoints = useMemo(() => {
     if (!review || selection?.kind !== "point" || allPoints.some((p) => p.id === selection.id)) return allPoints;
-    const extra = review.flags.find((p) => p.id === selection.id);
+    const extra = episode?.points.find((p) => p.id === selection.id);
     return extra ? [...allPoints, extra] : allPoints;
-  }, [review, selection, allPoints]);
+  }, [review, episode, selection, allPoints]);
   const isNoise = useCallback(
     (m: number | null | undefined, flagged: boolean | undefined) => noiseAt(m, flagged, radius),
     [radius]
   );
   const shownPaths = useMemo(
     () =>
-      !hideNoise
+      !hideNoise && !hasMonth
         ? allPaths
         : allPaths.map((p) => {
-            const keep = p.points.map((_, i) => !isNoise(p.point_noise_m?.[i], p.point_noise?.[i]));
+            const keep = p.points.map(
+              (_, i) =>
+                within(p.point_times_et[i] ?? p.start_et) &&
+                (!hideNoise || !isNoise(p.point_noise_m?.[i], p.point_noise?.[i]))
+            );
             return keep.every(Boolean)
               ? p
               : {
@@ -223,7 +225,7 @@ function MapView({
                   point_times_et: p.point_times_et.filter((_, i) => keep[i]),
                 };
           }),
-    [allPaths, hideNoise, isNoise]
+    [allPaths, hideNoise, isNoise, hasMonth, within]
   );
   const shownPoints = useMemo(
     () => (hideNoise ? allPoints.filter((p) => !isNoise(p.noise_m, p.noise)) : allPoints),
@@ -237,12 +239,16 @@ function MapView({
       );
   const homes = useGeoHomes();
   const stadiaKey = useGeoBasemapKeys().data?.stadia ?? null;
+  const detail = useGeoQuery(sha, month && a?.truncated ? toApiScope({ ...scope, start, end }) : null);
+  const visitRows = month && a?.truncated ? detail.data : a;
   const visits: GeoVisit[] = useMemo(
-    () => (!layers.visits ? [] : (a?.rows ?? []).map((r) => ({ ...r, level0: true }))),
-    [a, layers.visits]
+    () =>
+      !layers.visits
+        ? []
+        : (visitRows?.rows ?? []).filter((r) => within(r.start_et, r.end_et)).map((r) => ({ ...r, level0: true })),
+    [visitRows, layers.visits, within]
   );
-  // The record list follows the Layers panel: in a window of 92 days or less it is the events table (visits, activities,
-  // paths and the gaps between them) cut to the drawn layers; over a longer window only visits load, so it lists those.
+  // Project interval boundaries and loaded points together before paginating.
   const spec: TableSpec = short ? GEO_TABLE_SPECS.events : GEO_TABLE_SPECS.visits;
   const listView = useMemo(
     () => ({
@@ -257,7 +263,33 @@ function MapView({
     }),
     [view, layers.visits, layers.activities, layers.paths]
   );
-  const records = useSpecRows(spec, sha, scope, listView, drawn && (short || layers.visits));
+  const loaded = useSpecRows(spec, sha, scope, listView, drawn && (short || layers.visits), short);
+  const records = {
+    ...loaded,
+    rows: useMemo(
+      () => loaded.rows.filter((r) => within(String(r.start_et), String(r.end_et || r.start_et))),
+      [loaded.rows, within]
+    ),
+  };
+  const timeline = useMemo(
+    () =>
+      chronology(
+        records.rows,
+        layers.points || layers.paths ? allPoints : [],
+        layers.paths ? allPaths : [],
+        start,
+        end
+      ),
+    [records.rows, allPoints, allPaths, layers.points, layers.paths, start, end]
+  );
+  const hidden = useMemo(
+    () => new globalThis.Set(hideNoise ? allPoints.filter((p) => isNoise(p.noise_m, p.noise)).map((p) => p.id) : []),
+    [allPoints, hideNoise, isNoise]
+  );
+  const cursor =
+    selection?.kind === "point"
+      ? (episode?.points.find((p) => p.id === selection.id) ?? allPoints.find((p) => p.id === selection.id))
+      : undefined;
   const listRows = useMemo<GeoListRow[]>(() => {
     const out: GeoListRow[] = records.rows.map((r) =>
       short
@@ -313,7 +345,7 @@ function MapView({
     setFocus(null);
     set({ selection: next });
   };
-  const readError = paths.error || points.error || homes.error || activities.error || records.error;
+  const readError = detail.error || paths.error || points.error || homes.error || activities.error || records.error;
   const count = (label: string, w: GeoWindow<unknown> | undefined, shown: number) =>
     w ? (
       <div>
@@ -333,7 +365,7 @@ function MapView({
             {
               label: "Records (CSV)",
               run: () => {
-                const cols = spec.columns.filter((c) => view.dual || !c.dual);
+                const cols = spec.columns.filter((c) => reviewing || !c.dual);
                 downloadCsv(
                   spec.file.replace("{start}", scope.start).replace("{end}", scope.end),
                   cols.map((c) => c.title),
@@ -346,17 +378,10 @@ function MapView({
     ]);
   });
   return (
-    <div className="pw-geo-split">
-      {view.dual && (
-        <DeviceReviewBar
-          key={sha + from + to}
-          review={review}
-          selected={selection?.kind === "point" ? selection.id : undefined}
-          onPick={(id) => onSelect({ kind: "point", id })}
-          partial={!!recorded.data?.truncated}
-          error={!short ? "Select a shorter window" : recorded.error ? geoErrorText(recorded.error) : undefined}
-        />
-      )}
+    <div
+      className="pw-geo-split gt-layout"
+      style={{ "--gt-width": width.size + "%", "--gt-height": height.size + "px" } as CSSProperties}
+    >
       <div className="pw-geo-mapbox" data-layers-right={layersRight} data-replay={playback && short}>
         <Suspense
           fallback={
@@ -371,7 +396,8 @@ function MapView({
             activities={short && layers.activities ? allActivities : []}
             paths={short ? shownPaths : []}
             points={short ? shownPoints : []}
-            signals={recorded.error ? undefined : review?.flags}
+            signals={recorded.error ? undefined : episode?.points}
+            cursorPoint={cursor}
             homes={homes.data ?? []}
             locations={[]}
             layers={layers}
@@ -380,7 +406,7 @@ function MapView({
             focus={focus}
             onSelect={onSelect}
             playback={playback && short}
-            dual={view.dual}
+            dual={reviewing}
             stadiaKey={stadiaKey}
           />
         </Suspense>
@@ -416,27 +442,30 @@ function MapView({
             ) : null}
           </div>
           <div className="pw-geo-layers-body" hidden={!layersOpen}>
-            <label className="pw-geo-check">
-              <input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />
-              <i className="pw-geo-dot" style={{ background: DUAL_COLOR }} />
-              Second device
-            </label>
             {(Object.keys(LAYER_DOTS) as Array<keyof Ticks>).map((k) => (
               <label key={k} className="pw-geo-check">
-                <input type="checkbox" checked={ticks[k]} onChange={() => setTicks({ ...ticks, [k]: !ticks[k] })} />
+                <input
+                  type="checkbox"
+                  checked={layers[k]}
+                  onChange={() => set({ layers: { ...layers, [k]: !layers[k] } })}
+                />
                 {LAYER_DOTS[k][1] ? <i className="pw-geo-dot" style={{ background: LAYER_DOTS[k][1] }} /> : null}
                 {LAYER_DOTS[k][0]}
               </label>
             ))}
+            <hr />
             <button
               type="button"
-              className={"pw-geo-btn" + (changed ? " pw-geo-primary" : "")}
-              disabled={!changed}
-              onClick={draw}
+              className="pw-geo-btn"
+              aria-pressed={reviewing}
+              onClick={() => {
+                setPane(reviewing ? "timeline" : "review");
+                setOpened(undefined);
+                setLayersOpen(false);
+              }}
             >
-              Draw map
+              {reviewing ? "Close review" : "Review anomalies"}
             </button>
-            <hr />
             <label className="pw-geo-check">
               <input
                 type="checkbox"
@@ -524,12 +553,12 @@ function MapView({
             {layers.visits ? (
               <div>
                 {visits.length.toLocaleString()} <span>visits</span>
-                {a?.truncated ? <span> (first {visits.length.toLocaleString()})</span> : null}
+                {visitRows?.truncated ? <span> (first {visits.length.toLocaleString()})</span> : null}
               </div>
             ) : null}
             {layers.activities ? count("activities", activities.data, allActivities.length) : null}
             {layers.paths || playback ? count("paths", paths.data, allPaths.length) : null}
-            {layers.points || layers.heat || view.dual ? count("points", points.data, allPoints.length) : null}
+            {layers.points || layers.heat || reviewing ? count("points", points.data, allPoints.length) : null}
           </div>
         ) : null}
         {readError ? (
@@ -538,23 +567,74 @@ function MapView({
           </p>
         ) : null}
       </div>
-      <GeoRecords
-        key={sha + JSON.stringify(toApiScope(scope))}
-        sha={sha}
-        drawn={drawn}
-        homes={homes.data ?? []}
-        rows={listRows}
-        paths={allPaths}
-        points={inspectPoints}
-        loading={records.loading}
-        selection={selection}
-        trackComparison={
-          selection?.kind === "path" ? <GeoTrackViewLinks sha={sha} scope={scope} trackId={selection.id} /> : null
-        }
-        onSelect={onSelect}
-        onFocus={setFocus}
-        dual={view.dual}
-      />
+      <Grip pane={width} label="Resize timeline and map" across />
+      <section className="gt-rail" aria-label="GPS records">
+        {pane !== "timeline" && (
+          <div className="gt-tools">
+            <button
+              className="pw-geo-btn"
+              onClick={() => {
+                setOpened(undefined);
+                setPane("timeline");
+              }}
+            >
+              ‹ Timeline
+            </button>
+            <strong>{reviewing ? "Anomaly review" : "Record details"}</strong>
+          </div>
+        )}
+        {reviewing ? (
+          <DeviceReview
+            key={sha + start + end}
+            rules={rules}
+            onRules={setRules}
+            episode={episode}
+            onOpen={(e) => {
+              setOpened(e);
+              if (e) onSelect({ kind: "point", id: e.points[0].id });
+            }}
+            review={review}
+            selected={selection?.kind === "point" ? selection.id : undefined}
+            onPick={(id) => onSelect({ kind: "point", id })}
+            partial={!!recorded.data?.truncated}
+            error={!short ? "Select a shorter window" : recorded.error ? geoErrorText(recorded.error) : undefined}
+          />
+        ) : pane === "details" || !drawn ? (
+          <GeoRecords
+            key={sha + JSON.stringify(toApiScope(scope))}
+            sha={sha}
+            drawn={drawn}
+            homes={homes.data ?? []}
+            rows={listRows}
+            paths={allPaths}
+            points={inspectPoints}
+            loading={records.loading}
+            selection={selection}
+            trackComparison={
+              selection?.kind === "path" ? <GeoTrackViewLinks sha={sha} scope={scope} trackId={selection.id} /> : null
+            }
+            onSelect={onSelect}
+            onFocus={setFocus}
+            dual={false}
+          />
+        ) : null}
+        {drawn && (
+          <div className="gt-main" hidden={pane !== "timeline"}>
+            <TrackTimeline
+              key={sha}
+              rows={timeline}
+              hidden={hidden}
+              visiblePane={pane === "timeline"}
+              selection={selection}
+              onSelect={onSelect}
+              onDetails={() => setPane("details")}
+              busy={records.loading || points.isFetching || paths.isFetching}
+              partial={!!(points.data?.truncated || paths.data?.truncated || loaded.rows.length >= 50000 || readError)}
+            />
+          </div>
+        )}
+      </section>
+      <Grip pane={height} label="Resize map and timeline height" />
     </div>
   );
 }
@@ -697,6 +777,7 @@ function GeoModuleContent() {
   const s = summary.data;
   const fallbackScope = useMemo(() => (s ? initialWindowScope(s.first_et, s.last_et) : null), [s]);
   const scopeA = view.scope ?? fallbackScope;
+  const focused = scopeA && tab === "map" ? clipMonth(scopeA.start, scopeA.end, view.monthFocus) : null;
   const spec = tabSpec(tab);
   const group = spec.group;
   const queryA = useGeoQuery(sha, scopeA ? toApiScope(scopeA) : null);
@@ -988,7 +1069,7 @@ function GeoModuleContent() {
         scope={scopeA}
         onChange={(next) => {
           setSelectedLocation(null);
-          set({ scope: next, detailDay: null, selection: null, follow: null });
+          set({ scope: next, detailDay: null, monthFocus: undefined, follow: null });
         }}
         first={s.first_et}
         last={s.last_et}
@@ -997,6 +1078,8 @@ function GeoModuleContent() {
         counts={a}
         fetching={queryA.isFetching}
         monthly={monthly.data}
+        focus={focused ? view.monthFocus : undefined}
+        onFocusMonth={tab === "map" ? (month) => set({ monthFocus: month }) : undefined}
       />
       {queryA.error ? <p className="pw-geo-error">{geoErrorText(queryA.error)}</p> : null}
       <section className="pw-geo-card pw-geo-views" aria-label="Views">
@@ -1029,7 +1112,15 @@ function GeoModuleContent() {
           </div>
         ) : null}
         {group === "map" && (
-          <MapView sha={sha} scope={scopeA} a={a} view={view} set={set} registerExport={registerExport} />
+          <MapView
+            month={focused}
+            sha={sha}
+            scope={scopeA}
+            a={a}
+            view={view}
+            set={set}
+            registerExport={registerExport}
+          />
         )}
         {(group === "tables" || group === "summaries") && spec.table && (
           <>

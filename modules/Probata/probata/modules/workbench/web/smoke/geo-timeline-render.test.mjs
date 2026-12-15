@@ -1,0 +1,46 @@
+// Exercise the real timeline and inspector in the browser-free Workbench suite.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildSync } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+function load(name) {
+  const source = fileURLToPath(new URL("../src/app/unit-workspace/geo/" + name + ".tsx", import.meta.url));
+  const { outputFiles } = buildSync({
+    entryPoints: [source], write: false, bundle: true, jsx: "automatic",
+    platform: "node", format: "cjs", external: ["react", "react/*"],
+  });
+  const mod = { exports: {} };
+  new Function("module", "exports", "require", outputFiles[0].text)(mod, mod.exports, require);
+  return mod.exports;
+}
+const { TrackTimeline } = load("geo-track-timeline");
+const { DeviceReview } = load("geo-device-review-bar");
+
+test("timeline opens for the exact point and keeps times and controls visible without review or corrections", () => {
+  const rows = Array.from({length: 123}, (_,i) => ({
+    key: "key" + i, id: String(i), path: "one", kind: "point", label:"GPS point", item:"site" + i,
+    edge: "point", at:"2031-01-01 09:12:05",
+  }));
+  const html = renderToStaticMarkup(createElement(TrackTimeline, {
+    rows, selection: {kind:"point", id:"121"}, hidden:new Set(["121"]), busy:false, partial:false,
+  }));
+  for (const text of ["site121","Page 2 / 2","09:12:05","Follow path","Next","Prev","Copy","Details",'aria-current="true"']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.doesNotMatch(html, /Device signals|GPS patterns|correction|provider|site91/);
+});
+test("anomaly review distinguishes no records from no matches and a failed load", () => {
+  const render = (checked, error) => renderToStaticMarkup(createElement(DeviceReview, {
+    rules:{minutes:2,repeats:3,speed:90,pause:30},
+    review:{episodes:[],skipped:0,checked,duplicates:0}, error,
+  }));
+  assert.match(render(0), /No usable readings/);
+  assert.match(render(12), /No matches/);
+  assert.match(render(12,"Read failed"), /Read failed/);
+  assert.doesNotMatch(render(12,"Read failed"), /No matches/);
+});

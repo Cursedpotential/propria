@@ -1,132 +1,139 @@
 import { useState } from "react";
-import type { DeviceEpisode, DeviceReviewResult } from "./geo-device-review.mjs";
+import { defaults, type DeviceReviewResult, type DeviceEpisode } from "./geo-device-review.mjs";
 
-/** Derived flags only. Selection reuses the source point ID and existing detail/correction flow. */
-export function DeviceReviewBar({
+type Rules = typeof defaults;
+const options: [keyof Rules, string, number, number][] = [
+  ["minutes", "Pair spacing · minutes", 0, 60],
+  ["repeats", "Minimum repeats", 3, 30],
+  ["pause", "Split after · minutes", 1, 240],
+  ["speed", "Travel check · mph", 1, 1000],
+];
+
+export function DeviceReview({
   review,
-  selected,
+  episode,
+  onOpen,
   onPick,
   partial,
   error,
+  rules,
+  onRules,
+  selected,
 }: {
   review: DeviceReviewResult | null;
-  selected?: string;
+  episode?: DeviceEpisode;
+  onOpen: (episode?: DeviceEpisode) => void;
   onPick: (id: string) => void;
   partial: boolean;
   error?: string;
+  rules: Rules;
+  onRules: (next: Rules) => void;
+  selected?: string;
 }) {
-  const [mode, setMode] = useState("all");
-  const episodes =
-    review?.episodes.filter((e) => {
-      if (mode === "all") return true;
-      const close = e.kind === "Repeated close pairs" || e.kind === "Close observations";
-      if (mode === "near") return close;
-      if (mode === "band") return close && e.pairs.some((p) => p.meters >= 50 && p.meters <= 100);
-      return e.kind === mode;
-    }) ?? [];
-  const [anchor, setAnchor] = useState<DeviceEpisode>();
-  const current =
-    anchor && episodes.includes(anchor) && anchor.points.some((p) => p.id === selected)
-      ? anchor
-      : (episodes.find((e) => e.points.some((p) => p.id === selected)) ?? episodes[0]);
-  const index = current ? episodes.indexOf(current) : -1;
-  const pick = (episode: DeviceEpisode, id: string) => {
-    setAnchor(episode);
-    onPick(id);
-  };
-  const jump = (i: number) => {
-    const e = episodes[i];
-    if (e) pick(e, e.points[0].id);
-  };
+  const [filter, setFilter] = useState("");
+  const groups = review?.episodes.filter((e) => !filter || e.kind === filter) ?? [];
   return (
-    <section
-      aria-label="GPS pattern review"
-      className="pw-geo-card"
-      style={{ gridColumn: "1 / -1", order: -2, padding: "6px 10px", minWidth: 0 }}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <strong>GPS patterns</strong>
-        <span role="status">
-          {error ||
-            (!review
-              ? "Checking recorded points…"
-              : `${review.flags.length} flagged points · ${episodes.length} matching groups`)}
-          {partial || review?.limited ? " · Partial coverage" : ""}
-          {review?.skipped ? ` · ${review.skipped} unusable readings` : ""}
-        </span>
-        {review && !error && (
-          <>
-            <select aria-label="Pattern type" value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="all">All patterns</option>
-              <option value="near">Paired readings</option>
-              <option value="band">Groups with a 50–100 m pair</option>
-              <option>Repeated close pairs</option>
-              <option>Repeated returns</option>
-              <option>Jump and return</option>
-              <option>Near copy</option>
-            </select>
-            {current && (
-              <>
-                <button
-                  className="pw-geo-btn"
-                  type="button"
-                  aria-label="Previous pattern"
-                  disabled={index <= 0}
-                  onClick={() => jump(index - 1)}
-                >
-                  ‹
-                </button>
-                <button className="pw-geo-btn" type="button" onClick={() => jump(index)}>
-                  {index + 1}/{episodes.length} · {current.kind} · {current.points[0].time_et} ET
-                </button>
-                <button
-                  className="pw-geo-btn"
-                  type="button"
-                  aria-label="Next pattern"
-                  disabled={index + 1 >= episodes.length}
-                  onClick={() => jump(index + 1)}
-                >
-                  ›
-                </button>
-              </>
-            )}
-          </>
+    <div className="gt-review">
+      <details>
+        <summary>Detection settings</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            const next = { ...rules };
+            for (const [key] of options) next[key] = Number(data.get(key));
+            onRules(next);
+            onOpen();
+          }}
+        >
+          {options.map(([key, label, min, max]) => (
+            <label key={key}>
+              {label}
+              <input name={key} type="number" min={min} max={max} required defaultValue={rules[key]} />
+            </label>
+          ))}
+          <button className="pw-geo-btn" type="submit">
+            Recheck range
+          </button>
+        </form>
+        <p>
+          Recorded points before filters. Drift, rounded times and missing observations can produce similar patterns. A
+          travel check allows one extra minute for time rounding. No device is assigned.
+        </p>
+        {review && (
+          <p>
+            {review.checked} checked · {review.duplicates} duplicate · {review.skipped} unavailable
+          </p>
         )}
-      </div>
-      {review && !error && (
-        <details>
-          <summary className="cursor-pointer">Inspect readings · Recorded coordinates · Full date window</summary>
-          <p>Map rings include points hidden as noise. Paired readings are within 2 minutes and 150 m.</p>
-          <p>Three bursts spanning at least 5 minutes count as repeated. Drift and rounded times can look similar.</p>
-          <p>A and B label individual readings in each pair. Device identity is unknown.</p>
-          <p>Exact copies excluded from matching: {review.duplicates}.</p>
-          <div style={{ maxHeight: 160, overflow: "auto" }}>
-            {current?.pairs.map(({ a, b, seconds, meters }) => (
-              <div key={a.id + "/" + b.id} className="flex flex-wrap items-center gap-2">
-                <button
-                  className="pw-geo-btn"
-                  type="button"
-                  aria-pressed={a.id === selected}
-                  onClick={() => pick(current, a.id)}
-                >
-                  A · {a.time_et} ET
+      </details>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : !review ? (
+        <p>Checking recorded points…</p>
+      ) : (
+        <>
+          {(partial || review.skipped > 0) && <p role="status">Incomplete coverage</p>}
+          {episode ? (
+            <>
+              <button className="pw-geo-btn" onClick={() => onOpen()}>
+                ‹ All results
+              </button>
+              <strong>{episode.kind}</strong>
+              <p>
+                {episode.kind === "Recurring pairs"
+                  ? "Separated bursts repeatedly line up in space."
+                  : episode.kind === "Repeated returns"
+                    ? "The track keeps returning close to an earlier position."
+                    : episode.kind === "Isolated jump"
+                      ? "One point could explain both fast legs."
+                      : episode.kind.startsWith("Recorded")
+                        ? "Existing source marker. Review the original point."
+                        : "The separation exceeds your travel threshold, allowing for time rounding."}
+              </p>
+              {episode.pairs.length === 0 && (
+                <button className="pw-geo-btn" onClick={() => onPick(episode.points[0].id)}>
+                  {episode.points[0].time_et} ET
                 </button>
-                <span>
-                  {seconds === 0 ? "Same recorded time" : seconds + " s"} · {Math.round(meters)} m
-                </span>
-                <button
-                  className="pw-geo-btn"
-                  type="button"
-                  aria-pressed={b.id === selected}
-                  onClick={() => pick(current, b.id)}
-                >
-                  B · {b.time_et} ET
+              )}
+              {episode.pairs.map(({ a, b, meters, seconds, mph }) => (
+                <div key={a.id + "/" + b.id} className="gt-leg">
+                  <span>
+                    {Math.round(meters).toLocaleString()} m · {seconds ? seconds + " s" : "same timestamp"}
+                    {mph !== null && " · " + Math.round(mph) + " mph straight line"}
+                  </span>
+                  {[a, b].map((point) => (
+                    <button
+                      key={point.id}
+                      className="pw-geo-btn"
+                      aria-pressed={point.id === selected}
+                      onClick={() => onPick(point.id)}
+                    >
+                      {point.time_et} ET
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <select aria-label="Filter anomalies" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                <option value="">All patterns ({review.episodes.length})</option>
+                {Array.from(new Set(review.episodes.map((e) => e.kind))).map((kind) => (
+                  <option key={kind}>{kind}</option>
+                ))}
+              </select>
+              {!groups.length && <p>{review.checked ? "No matches in checked points." : "No usable readings."}</p>}
+              {groups.map((e) => (
+                <button key={e.kind + e.points[0].id} className="gt-result" onClick={() => onOpen(e)}>
+                  <strong>{e.kind}</strong> · {e.points.length} points
+                  <br />
+                  {e.points[0].time_et} ET
                 </button>
-              </div>
-            ))}
-          </div>
-        </details>
+              ))}
+            </>
+          )}
+        </>
       )}
-    </section>
+    </div>
   );
 }

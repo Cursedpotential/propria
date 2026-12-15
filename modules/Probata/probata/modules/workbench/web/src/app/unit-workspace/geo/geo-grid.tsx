@@ -8,6 +8,7 @@
  * The CSV download is also a helper (downloadCsv), and a grid can hand its download to the view's Export menu (onExport)
  * instead of showing its own button: Claude Code · Opus 5.5 · 2026-11-12.
  */
+import { Grip, usePaneSize } from "./geo-pane";
 import {
   CompactSelection,
   DataEditor,
@@ -106,6 +107,7 @@ export function GeoGrid<T extends { id: string }>({
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const theme = useWorkspaceGridTheme(host);
   const layoutKey = `geo-grid:${fileName.replace(/[-.].*$/, "")}`;
+  const pane = usePaneSize(layoutKey, height, 200, 1600);
   const [layout, setLayout] = useState<Layout>(() => readLayout(layoutKey));
   const [initialSort] = useState(() => readLayout(layoutKey).sort);
   const [sort, setSort] = useState<Sort>(() => initialSort ?? null);
@@ -274,7 +276,7 @@ export function GeoGrid<T extends { id: string }>({
           )}
         </span>
       </div>
-      <div ref={setHost} style={{ height }} role="region" aria-label={label}>
+      <div ref={setHost} style={{ height: pane.size }} role="region" aria-label={label}>
         {theme && (
           <DataEditor
             width="100%"
@@ -333,6 +335,7 @@ export function GeoGrid<T extends { id: string }>({
           />
         )}
       </div>
+      <Grip pane={pane} label="Resize table height" />
     </div>
   );
 }
