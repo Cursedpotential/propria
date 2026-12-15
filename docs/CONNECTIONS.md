@@ -1,6 +1,6 @@
 # Propria connection directory
 
-Updated December 14, 2026 Eastern. Use Tailscale for addresses containing `.int.`. Open application links in a browser. Copy an MCP URL into a connector and use the named authorization method. A browser GET to an MCP address can return 401 or 405. Passwords, grants and keys stay in the existing credential stores.
+Updated December 15, 2026 Eastern. Use Tailscale for addresses containing `.int.`. Open application links in a browser. Copy an MCP URL into a connector and use the named authorization method. A browser GET to an MCP address can return 401 or 405. Passwords, grants and keys stay in the existing credential stores.
 
 ## Start here
 
@@ -83,7 +83,8 @@ Salemnet and Salemnma need renewed Google consent. B2 is absent from active File
 | seafile | [https://seafile.mcp.mitechconsult.com/mcp](https://seafile.mcp.mitechconsult.com/mcp) | Logto · Seafile service access |
 | docstore | [https://docstore.mcp.mitechconsult.com/mcp](https://docstore.mcp.mitechconsult.com/mcp) | Logto · Document search and source access |
 | dev-docs | [https://dev-docs.mcp.mitechconsult.com/mcp](https://dev-docs.mcp.mitechconsult.com/mcp) | Logto · Developer documentation |
-| surrealdb | [https://surrealdb.mcp.mitechconsult.com/mcp](https://surrealdb.mcp.mitechconsult.com/mcp) | Logto · Docstore SurrealDB tools |
+| propria-surreal-db | [https://propria-surreal-db.mcp.mitechconsult.com/mcp](https://propria-surreal-db.mcp.mitechconsult.com/mcp) | Logto · Propria analysis/main. Use this URL in Gemini. [Private bearer](https://contextforge.int.mitechconsult.com/propria-surreal-db/mcp) also available. |
+| surrealdb | [https://surrealdb.mcp.mitechconsult.com/mcp](https://surrealdb.mcp.mitechconsult.com/mcp) | Logto · Docstore probata/docs |
 | surreal-agent-memory | [https://surreal-agent-memory.mcp.mitechconsult.com/mcp](https://surreal-agent-memory.mcp.mitechconsult.com/mcp) | Logto · Shared graph memory |
 | surreal-cloud-db | [https://surreal-cloud-db.mcp.mitechconsult.com/mcp](https://surreal-cloud-db.mcp.mitechconsult.com/mcp) | Logto · SurrealDB cloud operations |
 | agent-workers | [https://agent-workers.mcp.mitechconsult.com/mcp](https://agent-workers.mcp.mitechconsult.com/mcp) | Logto · Devbox and worker tasks |
@@ -96,7 +97,6 @@ Salemnet and Salemnma need renewed Google consent. B2 is absent from active File
 | holdings-read | [https://contextforge.int.mitechconsult.com/holdings-read/mcp](https://contextforge.int.mitechconsult.com/holdings-read/mcp) | Private bearer · Holdings and native Filestash reads |
 | holdings-write | [https://contextforge.int.mitechconsult.com/holdings-write/mcp](https://contextforge.int.mitechconsult.com/holdings-write/mcp) | Private bearer · Holdings and authorized file changes |
 | people-discovery | [https://contextforge.int.mitechconsult.com/people-discovery/mcp](https://contextforge.int.mitechconsult.com/people-discovery/mcp) | Private bearer · Discovery sources |
-| propria-surreal-db | [https://contextforge.int.mitechconsult.com/propria-surreal-db/mcp](https://contextforge.int.mitechconsult.com/propria-surreal-db/mcp) | Private bearer · Propria database tools |
 
 ## Hosted Coolify quick start
 
