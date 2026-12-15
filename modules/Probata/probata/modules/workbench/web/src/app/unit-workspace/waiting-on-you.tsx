@@ -9,9 +9,8 @@
  * Proposals pending a decision join the same list, by age, each
  * opening its own review (Matt 2026-11-23 06:41 EST: "Yes, add proposals"). Claude Code · Opus 5.5 · 2026-11-23.
  */
-import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Hourglass } from "lucide-react";
+import { Hourglass } from "lucide-react";
 import {
   heldBatchProcessingHref,
   readPendingReviews,
@@ -139,28 +138,8 @@ type Row = { key: string; since: string } & (
   { kind: "review"; item: WaitingItem } | { kind: "proposal"; proposal: StudioProposal }
 );
 
-/** Render the strip under the overview heading. An honest error or truncation note shows even when no item does. */
-const OPEN_KEY = "pw-waiting-open";
-export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
-  const storageKey = `${OPEN_KEY}-decisions`;
-  /* Pinned at the top of every screen; collapsible to one line, remembered per browser (Matt 2026-11-23 08:45 EST). */
-  const [open, setOpen] = useState(() => {
-    if (compact) return false;
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      return saved === "true";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    if (compact) return;
-    try {
-      window.localStorage.setItem(storageKey, String(open));
-    } catch {
-      /* still works without storage */
-    }
-  }, [compact, open, storageKey]);
+/** Show pending decisions in the shared workspace navigation. */
+export function WaitingOnYou() {
   const { pending, resolving, items, failedRuns, cellNames } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
   const pathOf = useContainerPaths(items.map((item) => item.containerId ?? ""));
@@ -174,11 +153,15 @@ export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
     })),
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
   const incomplete = !!(pending.data?.truncated || failedRuns || pending.isError || proposals.isError);
-  if (!rows.length && !incomplete) return null;
   const details = (
-    <div id="pw-waiting-details">
-      {(compact || open) && rows.length > 0 && (
-        <ul className="pw-waiting-list" id="pw-waiting-list">
+    <>
+      {!rows.length && !incomplete && (
+        <p className="pw-waiting-note">
+          {pending.isPending || proposals.isPending ? "Checking for decisions…" : "Nothing needs your review."}
+        </p>
+      )}
+      {rows.length > 0 && (
+        <ul className="pw-waiting-list">
           {rows.map((row) => {
             if (row.kind === "proposal") {
               const { proposal } = row;
@@ -270,53 +253,22 @@ export function WaitingOnYou({ compact = false }: { compact?: boolean }) {
           here.
         </p>
       )}
-    </div>
+    </>
   );
-  if (compact) {
-    return (
-      <div className="pw-waiting-compact">
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="pw-waiting-toggle"
-              aria-label={`Waiting on you, ${rows.length} known reviews${incomplete ? ", list incomplete" : ""}`}
-            >
-              <Hourglass size={14} aria-hidden="true" />
-              Waiting on you
-              <span className="pw-waiting-count">
-                {rows.length}
-                {incomplete ? "+" : ""}
-              </span>
-              <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" aria-label="Waiting on you" className="pw-waiting-popup">
-            {details}
-          </PopoverContent>
-        </Popover>
-      </div>
-    );
-  }
   return (
-    <section className="pw-waiting" aria-labelledby="pw-waiting-title">
-      <header className="pw-waiting-heading">
-        <Hourglass size={16} aria-hidden="true" />
-        <h2 id="pw-waiting-title">Waiting on you</h2>
-        <span className="pw-waiting-count">{rows.length}</span>
-        {!open && rows[0] && <span className="pw-waiting-peek">Oldest since {readableTime(rows[0].since)}</span>}
-        <button
-          type="button"
-          className="pw-waiting-toggle"
-          aria-expanded={open}
-          aria-controls="pw-waiting-details"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-          {open ? "Hide" : "Show"}
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`Waiting on you${rows.length ? `, ${rows.length} decisions` : ""}${incomplete ? ", list incomplete" : ""}`}>
+          <Hourglass size={16} aria-hidden="true" />
+          <span>Waiting on you</span>
+          {(rows.length > 0 || incomplete) && (
+            <span className="pw-waiting-count">{rows.length}{incomplete ? "+" : ""}</span>
+          )}
         </button>
-      </header>
-      {details}
-    </section>
+      </PopoverTrigger>
+      <PopoverContent side="right" align="start" aria-label="Waiting on you" className="pw-waiting-popup">
+        {details}
+      </PopoverContent>
+    </Popover>
   );
 }

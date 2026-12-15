@@ -32,7 +32,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
-from .locations import primary_root_id, primary_source_root
+from .locations import primary_root_id, primary_source_root, primary_storage_scheme
 from .engine import discover
 from .storage import LocalStorage
 from .manifest import package_manifest
@@ -484,6 +484,9 @@ def create_app(
         from .locations import SourceLocations, retired_key_prefixes
         from .preview import mount_aliases
 
+        if primary_storage_scheme() != "b2":
+            # The old quality index contains B2 keys, not native Drive or Linode versions.
+            return CopyQualityGate(quality, lambda _root: None, lambda _uri: None)
         prefixes = superindex_prefixes()
         place = SourceLocations(roots=roots, prefixes=prefixes, mount_aliases=mount_aliases(),
                                 retired_prefixes=retired_key_prefixes())
@@ -656,9 +659,10 @@ def create_app(
         # are never listed, offered or placed; the answer carries only their counts. A root with no B2 key prefix has
         # no Unity rows to check, and says so.
         storage = LocalStorage(target, recursive=request.recursive)
-        base = superindex_prefix(root_id, roots, superindex_prefixes())
+        base = (superindex_prefix(root_id, roots, superindex_prefixes())
+                if primary_storage_scheme() == "b2" else None)
         prefix = None if base is None else base + (sub + "/" if sub else "")
-        excluded: dict = {"error": f"no B2 key prefix configured for root {root_id}; copy quality not checked"}
+        excluded: dict = {"error": f"No copy-quality index for this storage root: {root_id}"}
         if prefix is not None:
             try:
                 storage, excluded = filter_storage(storage, prefix, quality)

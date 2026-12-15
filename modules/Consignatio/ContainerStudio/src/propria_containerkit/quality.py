@@ -233,7 +233,7 @@ class CopyQualityGate:
         prefix = self._prefix_of(root_id)
         if prefix is None:
             return set(), {"checked": 0, "excluded": 0, "by_quality": {}, "with_good_copy": 0,
-                           "error": f"no B2 key prefix configured for root {root_id}; copy quality not checked"}
+                           "error": f"No copy-quality index for this storage root: {root_id}"}
         hidden = self._excluded(prefix + p for p in paths)
         return {k[len(prefix):] for k in hidden}, exclusion_summary(hidden, len(paths))
 

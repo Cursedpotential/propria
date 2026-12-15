@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from propria_containerkit.membership import MembershipError, MembershipStore, fingerprint, relative_path
 from propria_containerkit.workspace import digest_id
+from server.api.cell_routes import CreateCell
 from server.studio.placement import PlacementService
 
 
@@ -43,6 +44,13 @@ class ReviewPlacementRequest(BaseModel):
     packages: list[PackageApplySelection] = Field(min_length=1)
 
 
+class ReviewNewCellPlacementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cell: CreateCell
+    packages: list[PackageApplySelection] = Field(min_length=1)
+
+
 class DestinationMember(BaseModel):
     relative_path: str
     path: str
@@ -57,6 +65,11 @@ class PackageDestination(BaseModel):
 
 class ReviewPlacementResponse(BaseModel):
     packages: list[PackageDestination]
+
+
+class ReviewNewCellPlacementResponse(ReviewPlacementResponse):
+    cell_id: str
+    index_revision: str
 
 
 def _saved_occurrence(ws: Any, occurrence_id: str) -> tuple[dict, dict]:
@@ -122,8 +135,10 @@ def _source_detail(ws: Any, occurrence_id: str) -> dict:
 def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
     """Resolve the selected public IDs to existing, exact, whole-file Studio observations."""
     from propria_containerkit.pins import b2_key, is_pinned
+    from server.studio.placement_locations import active_stores
 
     saved: list[dict] = []
+    stores = active_stores()
     for member in members:
         occurrence_id = member.occurrence_id
         row, source = _saved_occurrence(ws, occurrence_id)
@@ -134,6 +149,8 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         if source["source_version_id"] != member.shown_version_id:
             raise HTTPException(409, "Selected source version changed. Review the current source before applying")
         location = urlsplit(source["source_locator"])
+        if (location.scheme, location.netloc) not in stores:
+            raise HTTPException(409, "Recover this source to its active storage before placing it")
         key = b2_key(source)
         if not key or location.fragment or location.query:
             raise HTTPException(409, "Selected source occurrence has no exact saved provider key")
@@ -268,7 +285,6 @@ def _apply_digest(body: PackageApplyRequest) -> str:
 
 
 def _review_destinations(ws: Any, cell_id: str, review: ReviewPlacementRequest, actor: str) -> dict:
-    from propria_containerkit.membership import package_folder
     from server.api.cell_routes import _head, _location
 
     head = _head(ws, cell_id)
@@ -276,15 +292,21 @@ def _review_destinations(ws: Any, cell_id: str, review: ReviewPlacementRequest, 
     membership = MembershipStore(ws)
     membership._check_expected(membership._head(cell_id), revision)
     _, entries, packages = membership.snapshot(cell_id, revision)
-    decisions = {entry["association_id"]: entry for entry in entries}
     _, location = _location(head)
-    home = location["prefix"].rstrip("/") + "/"
-    names = [package_folder(item.name).casefold() for item in review.packages if item.name.strip()]
-    if len(names) != len(set(names)) or len({item.request_key for item in review.packages}) != len(review.packages):
+    return _preview_packages(ws, cell_id, review.packages, actor, location["prefix"], revision,
+                             {entry["association_id"]: entry for entry in entries}, packages)
+
+
+def _preview_packages(ws, cell_id, selections, actor, prefix, revision, decisions, packages) -> dict:
+    from propria_containerkit.membership import package_folder
+
+    home = prefix.rstrip("/") + "/"
+    names = [package_folder(item.name).casefold() for item in selections if item.name.strip()]
+    if len(names) != len(set(names)) or len({item.request_key for item in selections}) != len(selections):
         raise HTTPException(422, "Use a distinct name and request key for every Package")
     destinations = []
     folders: dict[str, str] = {}
-    for item in review.packages:
+    for item in selections:
         members = _saved_members(ws, item.members)
         store = ApplyMembership(ws, members, home=home)
         command = _apply_command(cell_id, item, members, revision)
@@ -353,6 +375,39 @@ def register_cell_apply(app: FastAPI) -> None:
         from server.api.cell_routes import workspace
 
         return _source_detail(workspace(request), occurrence_id)
+
+    @app.post("/v1/cells/placement-preview", tags=["cells"], response_model=ReviewNewCellPlacementResponse,
+              operation_id="previewNewCellPlacement")
+    def preview_new_cell(body: ReviewNewCellPlacementRequest, request: Request):
+        """Preview a new Cell and its exact Package paths without creating the Cell."""
+        from propria_containerkit.documents import where_it_is
+        from propria_containerkit.naming import check_name, check_unique
+        from server.api.cell_routes import owner, workspace
+
+        actor = owner(request).subject
+        ws = workspace(request)
+        membership = MembershipStore(ws)
+        name = body.cell.name
+        command = {"label": name, "request_key": body.cell.request_key, "description": body.cell.description}
+        try:
+            receipt, _, replay = membership._receipt("create", "", command, actor)
+            cell_id, folder = membership.new_cell_location(receipt, name)
+            if replay:
+                head = membership._head(cell_id)
+                revision = str(head["membership_revision"])
+                result = _review_destinations(
+                    ws, cell_id, ReviewPlacementRequest(expected_membership_revision=revision, packages=body.packages),
+                    actor,
+                )
+            else:
+                check_name(name, "container")
+                check_unique(ws, name, "container", kind="container")
+                revision = "1"
+                home = where_it_is(cell_id, {"home_folder": folder})["prefix"]
+                result = _preview_packages(ws, cell_id, body.packages, actor, home, 1, {}, {})
+            return result | {"cell_id": cell_id, "index_revision": revision}
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
 
     @app.post("/v1/cells/{cell_id}/packages/placement-preview", tags=["cells"],
               response_model=ReviewPlacementResponse, operation_id="previewPackagePlacement")

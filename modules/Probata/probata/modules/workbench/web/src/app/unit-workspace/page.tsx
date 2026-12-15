@@ -55,7 +55,6 @@ import {
   workspaceSection,
   type WorkspaceSection,
 } from "./workspace-state";
-import { WaitingOnYou } from "./waiting-on-you";
 import { allSections, sections } from "./workspace-sections";
 import { ChatDock, WorkspaceRail, WorkspaceTopbar, useChatDockOpen, workspaceLink } from "./workspace-chrome";
 import "./workspace.css";
@@ -310,12 +309,6 @@ function WorkspaceSession({
         onSelect={(place) => (place === "overview" ? backToCards() : open(place))}
       />
       <main className="pw-main" id="workspace-content">
-        {expanded !== "geo" && (
-          <WaitingOnYou
-            key={expanded === "package" && native.kind === "none" ? "sources" : "workspace"}
-            compact={expanded === "package" && native.kind === "none"}
-          />
-        )}
         {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
         <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
           <div>
@@ -396,9 +389,6 @@ function WorkspaceSession({
               <ChevronLeft size={16} />
               Back to all cards
             </button>
-            <AppLink className="pw-button pw-primary" href={workspaceLink("workflow", containerId)}>
-              Waiting on you
-            </AppLink>
           </div>
         ) : (
           active &&

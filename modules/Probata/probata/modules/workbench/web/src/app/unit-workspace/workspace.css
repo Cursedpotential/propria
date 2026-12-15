@@ -458,75 +458,14 @@ a.pw-brand {
   min-height: 0;
 }
 /* ---------- Waiting on you: runs stopped at a review step (Matt 2026-11-22 20:25 EST). Claude Code · Opus 5.5 ---------- */
-.pw-waiting {
-  position: sticky;
-  top: calc(var(--pw-layout-topbar) + 8px);
-  z-index: 20;
-  max-height: 40dvh;
-  overflow-y: auto;
-  margin: 0 0 12px;
-  padding: 10px 14px 12px;
-  border: 1px solid color-mix(in srgb, var(--pw-color-attention) 45%, var(--pw-border));
-  border-radius: var(--pw-radius-card);
-  background: color-mix(in srgb, var(--pw-color-attention) 6%, var(--pw-color-surface));
-}
-/* Let the review strip scroll out of the way of the GPS controls. */
-.pw-shell[data-workspace-view="geo"] .pw-main > .pw-waiting {
-  position: static;
-}
-.pw-waiting-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pw-waiting-compact {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 4px;
-}
-.pw-waiting-compact .pw-waiting-count {
-  color: var(--pw-color-text-secondary);
-  background: var(--pw-color-surface-raised);
-}
 .pw-waiting-popup[data-slot="popover-content"] {
   width: min(24rem, calc(100vw - 2rem));
   max-height: min(20rem, var(--radix-popover-content-available-height));
   padding: 8px 12px;
 }
-.pw-waiting-heading + div .pw-waiting-list {
-  margin-top: 6px;
-}
-.pw-waiting-peek {
-  color: var(--pw-color-text-muted);
-  font-size: var(--pw-type-dense-size);
-}
-.pw-waiting-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  min-height: 28px;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: var(--pw-radius-control);
-  color: var(--pw-color-text-secondary);
-  background: transparent;
-  font-size: var(--pw-type-dense-size);
-}
-.pw-waiting-toggle:hover {
-  background: var(--pw-color-surface-hover);
-}
-.pw-waiting-heading > svg {
-  flex: none;
-  color: var(--pw-color-attention);
-}
-.pw-waiting-heading h2 {
-  margin: 0;
-  font-size: var(--pw-type-card-size);
-  line-height: var(--pw-type-card-line);
-  font-weight: var(--pw-type-card-weight);
-}
 .pw-waiting-count {
+  flex-shrink: 0;
+  margin-left: auto;
   min-width: 20px;
   padding: 0 6px;
   border-radius: var(--pw-radius-pill);
@@ -2343,7 +2282,6 @@ a.pw-brand {
 }
 @media (pointer: coarse), (max-width: 999px) {
   .pw-chat-dock-button,
-  .pw-waiting-toggle,
   .pw-navigation-toggle,
   .pw-inline-icon-button {
     min-width: 44px;
@@ -2461,9 +2399,6 @@ a.pw-brand {
   }
   .pw-waiting-list > li {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .pw-waiting-peek {
-    display: none;
   }
   .pw-waiting-time {
     white-space: normal;

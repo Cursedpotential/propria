@@ -20,7 +20,6 @@ export default function PackagePage() {
   return (
     <WorkspaceFrame
       current="package"
-      waiting={false}
       crumbs={
         <span aria-current="page" title={packageId}>
           Package

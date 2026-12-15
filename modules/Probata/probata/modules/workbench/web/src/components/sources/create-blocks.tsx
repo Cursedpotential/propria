@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   cellOperations,
   platformActivityHref,
+  type CellCreateRequest,
   type CellCreated,
   type PackageDestination,
 } from "@/lib/platform-workbench-api";
@@ -52,7 +53,7 @@ export function PackageMembership({ drafts, onDrafts, openKey, onOpen }: Package
   ));
 }
 
-/** Create the Cell independently, then review and apply the exact saved selections. */
+/** Review exact Package destinations before applying to an existing or new Cell. */
 export function CreateBlocks({
   target,
   onTarget,
@@ -88,6 +89,7 @@ export function CreateBlocks({
     signature: string;
     revision: string;
     selections: ReviewedPlacement[];
+    cell?: CellCreateRequest;
   } | null>(null);
   const placement = useApplyPlacement((cellId) => {
     void client.invalidateQueries({ queryKey: studioKeys.listing() });
@@ -97,6 +99,9 @@ export function CreateBlocks({
   const busy = preparing || placement.busy;
   const signature = JSON.stringify([
     target,
+    newCell,
+    name.trim(),
+    description.trim(),
     drafts.map(({ key, items, label, package_format }) => [key, items, label, package_format]),
     [...picked.keys()],
   ]);
@@ -107,28 +112,28 @@ export function CreateBlocks({
     containers.set(cell.container_id, cell.label || cell.container_id);
   }
   const canReview =
-    !!target &&
+    (!!target || (newCell && /^[A-Za-z0-9_-]+$/.test(name.trim()))) &&
     !busy &&
     !creatingCell &&
     !placement.submitted &&
     picked.size + drafts.length > 0 &&
     drafts.every((d) => d.items.length > 0 && (!d.label.trim() || !nameProblem(d.label, "package")));
 
-  const createCell = async () => {
+  const cellRequest = (): CellCreateRequest => {
     const cellName = name.trim();
-    if (!cellName || creatingCell) return;
     const cellDescription = description.trim() || undefined;
     const identity = JSON.stringify([cellName, cellDescription]);
     const requestKey = createKeys.current.get(identity) ?? crypto.randomUUID();
     createKeys.current.set(identity, requestKey);
+    return { name: cellName, description: cellDescription, request_key: requestKey };
+  };
+
+  const createCell = async () => {
+    if (!name.trim() || creatingCell) return;
     setCreatingCell(true);
     setCellError("");
     try {
-      const cell = await cellOperations.create({
-        name: cellName,
-        description: cellDescription,
-        request_key: requestKey,
-      });
+      const cell = await cellOperations.create(cellRequest());
       setCreatedCells((current) => [...current.filter((item) => item.cell_id !== cell.cell_id), cell]);
       onTarget(cell.cell_id);
       setNewCell(false);
@@ -146,11 +151,11 @@ export function CreateBlocks({
     if (!canReview) return;
     setPreparing(true);
     setError("");
+    setCellError("");
     placement.reset();
     setReview(null);
     try {
-      const [head, manual, detected] = await Promise.all([
-        cellOperations.index(target, new AbortController().signal),
+      const [manual, detected] = await Promise.all([
         Promise.all(
           drafts.map(async (draft) => {
             const selection = await proposalApi.prepareApply({ request_key: crypto.randomUUID(), items: draft.items });
@@ -176,20 +181,25 @@ export function CreateBlocks({
         ...selection,
         requestKey: crypto.randomUUID(),
       }));
-      const destinations = await cellOperations.previewPlacement(target, {
-        expected_membership_revision: head.index_revision,
-        packages: selections.map(({ name, package_format, requestKey, members }) => ({
-          name,
-          package_format: package_format || undefined,
-          request_key: requestKey,
-          members: members.map(({ occurrence_id, shown_version_id }) => ({ occurrence_id, shown_version_id })),
-        })),
+      const packages = selections.map(({ name, package_format, requestKey, members }) => ({
+        name,
+        package_format: package_format || undefined,
+        request_key: requestKey,
+        members: members.map(({ occurrence_id, shown_version_id }) => ({ occurrence_id, shown_version_id })),
+      }));
+      const cell = target ? undefined : cellRequest();
+      const preview = cell ? await cellOperations.previewNewCellPlacement(cell, packages) : null;
+      const revision = preview?.index_revision ?? (await cellOperations.index(target, new AbortController().signal)).index_revision;
+      const destinations = preview ?? await cellOperations.previewPlacement(target, {
+        expected_membership_revision: revision,
+        packages,
       });
       if (destinations.packages.length !== selections.length) throw new Error("Destination paths are incomplete.");
       setReview({
-        target,
+        target: preview?.cell_id ?? target,
         signature,
-        revision: head.index_revision,
+        revision,
+        cell,
         selections: selections.map((selection, index) => ({ ...selection, destination: destinations.packages[index] })),
       });
     } catch (e) {
@@ -199,7 +209,33 @@ export function CreateBlocks({
     }
   };
 
+  const applyReviewed = async () => {
+    if (!reviewed || creatingCell) return;
+    if (reviewed.cell && !placement.submitted) {
+      setCreatingCell(true);
+      setCellError("");
+      try {
+        const created = await cellOperations.create(reviewed.cell);
+        if (created.cell_id !== reviewed.target) throw new Error("The new Cell differs from the reviewed destination.");
+        setCreatedCells((current) => [...current.filter((item) => item.cell_id !== created.cell_id), created]);
+        void client.invalidateQueries({ queryKey: studioKeys.listing() });
+      } catch (e) {
+        setCellError(proposalErrorText(e));
+        return;
+      } finally {
+        setCreatingCell(false);
+      }
+    }
+    await placement.start(reviewed.target, reviewed.revision, reviewed.selections);
+  };
+
   const dismissPlacement = () => {
+    if (placement.complete && reviewed?.cell) {
+      onTarget(reviewed.target);
+      setNewCell(false);
+      setName("");
+      setDescription("");
+    }
     if (reviewMatches) {
       onPick(new Map());
       onDrafts([]);
@@ -235,7 +271,7 @@ export function CreateBlocks({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              void createCell();
+              if (drafts.length + picked.size === 0) void createCell();
             }}
           >
             <label>
@@ -243,7 +279,7 @@ export function CreateBlocks({
               <input
                 value={name}
                 maxLength={512}
-                disabled={creatingCell}
+                disabled={creatingCell || busy || placement.submitted}
                 pattern="\s*[A-Za-z0-9_\-]+\s*"
                 title="Use letters, numbers, underscores or hyphens."
                 onChange={(event) => setName(event.target.value)}
@@ -253,13 +289,15 @@ export function CreateBlocks({
               Description (optional)
               <input
                 value={description}
-                disabled={creatingCell}
+                disabled={creatingCell || busy || placement.submitted}
                 onChange={(event) => setDescription(event.target.value)}
               />
             </label>
-            <button type="submit" className="pw-button" disabled={creatingCell || !name.trim()}>
-              {creatingCell ? "Creating Cell…" : "Create Cell"}
-            </button>
+            {drafts.length + picked.size === 0 && (
+              <button type="submit" className="pw-button" disabled={creatingCell || !name.trim()}>
+                {creatingCell ? "Creating Cell…" : "Create empty Cell"}
+              </button>
+            )}
             {cellError && (
               <p role="alert" className="studio-error">
                 {cellError}
@@ -298,6 +336,7 @@ export function CreateBlocks({
       )}
       {reviewed && (
         <div className="src-placement-review">
+          <p className="studio-muted">Studio keeps the original files and folders in place.</p>
           {reviewed.selections.map((selection, index) => {
             const receipt = placement.receipts[index];
             return (
@@ -348,10 +387,10 @@ export function CreateBlocks({
             <button
               type="button"
               className="pw-button pw-primary"
-              disabled={busy}
-              onClick={() => void placement.start(reviewed.target, reviewed.revision, reviewed.selections)}
+              disabled={busy || creatingCell}
+              onClick={() => void applyReviewed()}
             >
-              {placement.busy ? "Applying…" : placement.error ? "Resume Apply" : "Apply"}
+              {creatingCell || placement.busy ? "Applying…" : placement.error ? "Resume Apply" : "Apply"}
             </button>
             {!placement.submitted && !placement.error && (
               <button type="button" className="pw-button" disabled={busy} onClick={() => setReview(null)}>

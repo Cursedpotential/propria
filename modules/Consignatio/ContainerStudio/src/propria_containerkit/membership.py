@@ -449,7 +449,7 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         if not isinstance(label, str) or not label.strip() or len(label) > 512:
             raise MembershipError("invalid_label", "Container label is required (up to 512 characters)", 422)
         # Name guard (Matt 2026-11-16 10:29-10:30): A-Z a-z 0-9 _ - only, and no other container differing only by case.
-        from .naming import check_name, check_unique, home_folder_name
+        from .naming import check_name, check_unique
         check_name(label.strip(), "container")
         check_unique(self.ws, label.strip(), "container", kind="container")
         basis = request.get("basis_enumeration_id")
@@ -457,15 +457,23 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             enumeration = self.ws._read("cs_meta", basis)
             if not enumeration or enumeration.get("kind") != "membership_enumeration":
                 raise MembershipError("enumeration_not_found", "Unknown enumeration basis", 404)
-        cid = "ctr_" + digest_id("working", rid)
+        cid, home_folder = self.new_cell_location(rid, label.strip())
         head = {"unit_id": cid, "container_id": cid, "record_kind": "working",
                 "membership_revision": 0, "label": label.strip(), "basis_enumeration_id": basis,
                 # The home folder is computed here, once, and stored (Matt 2026-11-23 08:36); readers never recompute it.
                 "payload": {"id": cid, "export_key": label.strip(), "members": [],
-                            "home_folder": home_folder_name(cid, label.strip())}}
+                            "home_folder": home_folder}}
         if request.get("description") is not None:
             head["description"] = request["description"]
         return self._commit([(head, [], {})], [], rid, digest, actor, creating=True, approved=approved)
+
+    @staticmethod
+    def new_cell_location(receipt_id: str, label: str) -> tuple[str, str]:
+        """Use the same deterministic Cell identity and folder for preview and creation."""
+        from .naming import home_folder_name
+
+        cell_id = "ctr_" + digest_id("working", receipt_id)
+        return cell_id, home_folder_name(cell_id, label)
 
     @serialized
     def discard_new(self, created: dict) -> list[str]:

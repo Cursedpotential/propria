@@ -17,7 +17,7 @@ import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import "@/app/unit-workspace/workspace.css";
 
 export default function SmsPage() {
-  return <WorkspaceFrame current="sms" crumbs="SMS review" waiting={false}><SmsReview /></WorkspaceFrame>;
+  return <WorkspaceFrame current="sms" crumbs="SMS review"><SmsReview /></WorkspaceFrame>;
 }
 
 function SmsReview() {

@@ -31,6 +31,7 @@ export const platformWorkbenchApi = {
   cellCreate: operation("planned", "POST", "/v1/cells"),
   cellPackageApply: operation("planned", "POST", "/v1/cells/{cell_id}/packages"),
   cellPackagePreview: operation("published", "POST", "/v1/cells/{cell_id}/packages/placement-preview"),
+  newCellPlacementPreview: operation("published", "POST", "/v1/cells/placement-preview"),
   cellIndex: operation("planned", "GET", "/v1/cells/{cell_id}/index"),
   package: operation("planned", "GET", "/v1/packages/{package_id}"),
   activities: operation("published", "GET", "/v1/activity"),
@@ -198,6 +199,17 @@ export const sourceReads = {
 };
 
 export const cellOperations = {
+  previewNewCellPlacement: (
+    cell: CellCreateRequest,
+    packages: Omit<CellPackageRequest, "expected_membership_revision" | "placement_digest">[]
+  ) =>
+    apiFetch<{ cell_id: string; index_revision: string; packages: PackageDestination[] }>(
+      platformWorkbenchApi.newCellPlacementPreview.path, {
+        method: platformWorkbenchApi.newCellPlacementPreview.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cell, packages }),
+      },
+    ),
   previewPlacement: (
     cellId: string,
     body: {

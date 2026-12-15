@@ -137,7 +137,7 @@ class VaultListing:
         registry ``copy_quality.yaml``). Matt 2026-11-24 16:05: Container Studio never pulls them up. Each kept row
         carries its ``copy_quality`` fields; ``self.excluded`` holds the counts. A search client without a quality
         lookup (a test double) skips this; a failing lookup raises, so no listing is ever half-checked."""
-        if not rows:
+        if not rows or primary_storage_scheme() != "b2":
             return rows
         if self._quality is not None:
             found = self._quality([r["key"] for r in rows])

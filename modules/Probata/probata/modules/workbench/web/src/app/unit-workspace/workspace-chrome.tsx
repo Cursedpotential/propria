@@ -182,6 +182,7 @@ export function WorkspaceRail({
       aria-label="Workspace navigation"
     >
       {entry("overview", Home, "Workspace")}
+      <WaitingOnYou />
       {railGroups.map((group) => (
         <div key={group.label} className="pw-sidebar-group" role="group" aria-label={group.label}>
           <span className="pw-sidebar-group-label">{group.label}</span>
@@ -280,16 +281,14 @@ export function WorkspaceFrame({
   current,
   crumbs,
   children,
-  waiting = true,
 }: {
   current: RailPlace;
   crumbs: ReactNode;
   children: ReactNode;
-  waiting?: boolean;
 }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <Frame current={current} crumbs={crumbs} waiting={waiting}>
+      <Frame current={current} crumbs={crumbs}>
         {children}
       </Frame>
     </QueryClientProvider>
@@ -300,12 +299,10 @@ function Frame({
   current,
   crumbs,
   children,
-  waiting,
 }: {
   current: RailPlace;
   crumbs: ReactNode;
   children: ReactNode;
-  waiting: boolean;
 }) {
   const params = useBrowserSearchParams();
   const pathname = useCurrentPath();
@@ -367,8 +364,6 @@ function Frame({
       />
       <WorkspaceRail open={navOpen} current={current} container={container} />
       <main className="pw-main pw-main--framed" id="workspace-content">
-        {/* A package page has its own next step; a second guide competes (17:20). */}
-        {waiting && <WaitingOnYou />}
         {children}
       </main>
       <ChatDock
