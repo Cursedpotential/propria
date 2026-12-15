@@ -1,0 +1,15 @@
+[Unit]
+Description=Authorized Holdings Desktop share
+Wants=network-online.target
+After=network-online.target tailscaled.service
+Before=docker.service
+
+[Mount]
+What=//100.65.61.2/platform-workspace
+Where=/mnt/holdings-desktop-broker
+Type=cifs
+Options=credentials=/root/.smb-desktop,vers=3.1.1,seal,rw,nodfs,nosuid,nodev,noexec,uid=10001,gid=10001,forceuid,forcegid,file_mode=0600,dir_mode=0700
+TimeoutSec=15
+
+[Install]
+WantedBy=remote-fs.target
