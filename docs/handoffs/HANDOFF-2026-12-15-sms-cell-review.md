@@ -41,3 +41,9 @@ Go bf23c18a9 deployed via vxgthgmtxj9lziqwwe0mlr0w, then included in 446177cad. 
 Concurrent Platform release 446177cad broke Studio startup. 455eee59a moves Workbench library path initialization ahead of Studio registration. Coolify 9ckpiokwtv8pimggcfpxcetj deployed the fix. Verified live SMS review and normalized conversation lists, and resumed the same open Studio upload batch after confirming it was empty.
 
 November 24 2025 and November 6 and 15 2026 completed through Studio uploads, placement, lint and Process. RAW receipts show 4146, 31 and 31 already present respectively, zero added, SQLite flush confirmed for each. Four backups still in review. Normalized conversation totals still 40909 and 4271. No change to the other holder. No approved RAW destination for iMessage or Voice found in current contracts. See TASK-21 and Engram conv_fWOQixxoT35D_VUiMxbRe.
+
+## Native message readback
+
+TASK-21. Live API 687f55291 and worker 30f4d73e5, schema f2473ed2a, import 68c1f1c63. Studio placement and seven reviewed Process receipts verified. Google Voice added and normalized 703. iMessage added 49,393 RAW records including nine labeled calls. The original printed timestamps remain unconfirmed. Read back each conversation and message page via Workbench API and matched 16 day-boundary samples by source hash, ordinal, text and direction. Counts are records per source, without cross-export identity claims. No changes to the other holder.
+
+BLOCKED ON OWNER — Confirm the zone for each ZIP after the local day comparison. Add a reviewed timezone resolution step for existing unzoned runs before publication. Changing inputs on an existing Process run is rejected. Check media independently. Keep original files intact. Source removal and recoverable duplicate handling in the Platform API specification are outstanding. The seven placements are verified copies. Private transfer ledgers remain outside Git. Engram conv_fWOQixxoT35D_VUiMxbRe.

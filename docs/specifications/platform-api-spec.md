@@ -121,6 +121,21 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 
 ### 5. SMS workspace (Codex `sms-workspace.tsx`)
 
+**Consolidation and duplicate disposition (owner decision, December 15).**
+The managed Cell becomes the working copy. A placement receipt must distinguish
+verified destination bytes from confirmed removal of the old active source.
+Log intent before moving files and read back both locations afterward under
+the repository move logging rule. Retain receipts outside the affected Package.
+For a fully parsed backup with every thread decided and all records and parts
+verified redundant, move the original to a recoverable duplicate folder outside
+the managed Cell for one to two days. Verify it there before removing the
+duplicate Package and its contents from the Cell. Zero new Keep rows alone
+cannot establish redundancy. No permanent purge is authorized by this rule.
+
+For iMessage HTML without offsets, preserve the printed clock and source
+position in RAW. Leave the instant unresolved until the source zone is
+confirmed. Only resolved instants are eligible for the normalized timeline.
+
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
 | POST | `/v1/sms/packages/{package_id}/process` | A | L | Owner-reviewed direct iMessage ZIP or Google Voice HTML. Verify the Studio placement, saved Keep, version, SHA-256 and expected count. Preserve native records and publish eligible dated messages. Return the RAW and normalized counts. |
