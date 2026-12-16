@@ -4,15 +4,15 @@
 
 Matt, 2026-11-23 09:00: "shouldn't all of that be handled [by] temporal?"; 10:24: place the upload straight into the
 container with the type he selects, no detector and no candidate. ``ContainerStudioUploadPlaceWorkflow`` reads the
-batch's files, hashes each one from B2 in Go, and calls these steps (``python -m server.pystep <step>``) for everything
+batch's files, hashes the saved upload objects in Go, and calls these steps (``python -m server.pystep <step>``) for everything
 that touches Container Studio's working database, as ``server/studio/steps.py`` does for approvals:
 
 - ``container_studio_upload_files_step``   ``{batch_id, after, limit}`` -> a page of complete files (references)
 - ``container_studio_upload_hashes_step``  ``{batch_id, hashes}``       -> the SHA-256s recorded, observations saved
 - ``container_studio_upload_place_step``   ``{batch_id}``               -> ``{status, body}``: the package placed
 - ``container_studio_upload_failed_step``  ``{batch_id, error}``        -> the batch marked failed with the reason
-- ``unity_files_refresh_upload_step``      ``{batch_id}``               -> Unity's ``casevault.index.files`` refreshed
-  for the batch's landing prefix only (coordinator 2026-11-23: option (a), Unity stays the one catalog)
+- ``unity_files_refresh_upload_step``      ``{batch_id}``               -> hashed Studio occurrences verified
+  for the batch, or the historical B2 landing-prefix index refreshed
 
 Errors use the approval steps' classes: ``ProposalInvalid`` (final) for a bad request, ``ProposalConfiguration``
 (final) for a missing setting, ``ProposalActivityFailed`` final for the kit's 400/403/404/409/422 refusals and retried
@@ -77,7 +77,7 @@ def container_studio_upload_files_step(request: dict[str, Any]) -> dict[str, Any
 
 
 def container_studio_upload_hashes_step(request: dict[str, Any]) -> dict[str, Any]:
-    """Record the original-file SHA-256 the Go Activity streamed from each file's exact B2 version.
+    """Record the original-file SHA-256 the Go Activity streamed from each file's exact upload object version.
 
     Inputs: ``{batch_id, hashes: [{file_id, sha256, size, version_id}]}`` (at most 500). Output: ``{recorded,
     already}``. Effects: ``UploadStore.record_hashes``: the file rows gain ``sha256`` and each becomes one saved
@@ -117,7 +117,7 @@ def container_studio_upload_failed_step(request: dict[str, Any]) -> dict[str, An
     """Mark the batch failed with the reason the workflow stopped (a hash that could not be taken, for example).
 
     Inputs: ``{batch_id, error: {code, message}}``. Output: ``{batch_id, state}``. Nothing is adopted or removed; the
-    uploaded objects stay in B2 and completing the batch again starts a new attempt.
+    uploaded objects stay with their saved provider and completing the batch again starts a new attempt.
     """
     batch_id = _batch(request, {"batch_id", "error"})
     reason = request["error"]
@@ -139,13 +139,11 @@ DEFAULT_TOOLS_DIR = "/opt/casebible-tools"
 _LANDING = re.compile(r"uploads/\d{4}-\d{2}-\d{2}/upl_[0-9a-f]{32}/")
 
 
-def _upload_document() -> dict[str, str]:
-    """Use the same upload provider and registry as Studio."""
+def _upload_document(scheme: str) -> dict[str, str]:
+    """Load credentials for the provider recorded on the batch."""
     from dataclasses import asdict
     from casebible_index.object_store import ObjectStoreError, StoreCredentials, configured_credentials
-    from propria_containerkit.locations import upload_storage_scheme
 
-    scheme = upload_storage_scheme()
     try:
         credentials = configured_credentials(scheme)
         if not isinstance(credentials, StoreCredentials):
@@ -189,29 +187,69 @@ def _refresher():
     return unity_files_refresh_b2
 
 
-def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
-    """Refresh Unity's ``casevault.index.files`` for one upload batch's landing prefix, never the whole bucket.
+def _verify_studio_upload_index(uploads, batch: dict, scheme: str, prefix: str) -> dict:
+    """Read back each completed upload from the same occurrence index used by adoption."""
+    from propria_containerkit.pins import primary_uri
 
-    Coordinator, 2026-11-23: Unity stays the one catalog (OWNER-RULES 2026-11-12, "Unity is the catalog"), so the
-    uploaded objects are indexed before they are placed; the move into the container home and package processing
-    find their members there. Inputs: ``{batch_id}``. Output: the refresh's summary (``prefix``, ``version_read``,
-    ``version_written``, ``listed``, ``replaced``, ``kept``, ``written``), also recorded on the batch as
-    ``unity_index``. Effects: one live S3 listing of ``uploads/<date>/<batch_id>/`` and one overwrite commit of the Delta
-    table through ``unity_files_refresh_b2.refresh`` with that prefix (the table's one writer); the DuckDB working file
-    sits in this call's scratch directory (``TMPDIR``). One writer at a time: the workflow runs this Activity only from
-    ``UnityFilesIndexRefreshWorkflow`` under the fixed ID ``unity-files-index-writer``. A table that changed while it ran
-    (another writer) is a retried failure; nothing is written then.
+    batch_id, bucket = batch["batch_id"], batch["bucket"]
+    indexed, after = 0, ""
+    while True:
+        files = uploads.files(batch_id, after=after, limit=500, state="complete")
+        if not files:
+            break
+        observations = uploads.ws._query(
+            "SELECT unit_id, uri, payload FROM cs_occurrence "
+            "WHERE enumeration_id = $batch AND selectable = true AND unit_id IN $observations;",
+            {"batch": batch_id, "observations": [row.get("observation_id") for row in files]},
+        ) or []
+        by_id = {item["unit_id"]: item for item in observations}
+        for row in files:
+            observation = by_id.get(row.get("observation_id")) or {}
+            payload = observation.get("payload") or {}
+            version, digest = row.get("version_id"), row.get("sha256")
+            locator = primary_uri(bucket, row["key"], scheme=scheme)
+            if (not row["key"].startswith(prefix) or not isinstance(version, str) or version in ("", "null")
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or observation.get("uri") != locator or payload.get("uri") != locator
+                    or (payload.get("version_id"), payload.get("size"), payload.get("sha256"))
+                    != (version, row["size"], digest)):
+                raise _error(f"Upload file {row['file_id']} is missing its exact indexed Studio occurrence",
+                             ERROR_FAILED, False)
+            indexed += 1
+        if len(files) < 500:
+            break
+        after = files[-1]["unit_id"]
+    if not indexed:
+        raise _error("The sealed upload has no indexed complete files", ERROR_FAILED, True)
+    summary = {"index": "cs_occurrence", "storage_scheme": scheme, "bucket": bucket,
+               "prefix": prefix, "indexed": indexed}
+    uploads.note(batch_id, upload_index=summary)
+    return summary
+
+
+def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Verify the sealed batch index before adoption under the existing Activity name.
+
+    Studio uses saved hashed occurrences for non-B2 uploads. Historical B2
+    batches retain their original per-prefix Unity refresh.
     """
     batch_id = _batch(request, {"batch_id"})
     from propria_containerkit.uploads import UploadStore
 
     with _membership_store() as store:
-        batch = _kit(lambda: UploadStore(store.ws).batch(batch_id))
-    prefix = batch.get("landing_prefix") or ""
-    if batch.get("state") not in ("sealed", "placing", "placed") or not _LANDING.fullmatch(prefix) \
-            or not prefix.endswith(batch_id + "/"):
-        raise _error("only a sealed batch's own landing prefix uploads/<date>/<batch_id>/ is indexed", ERROR_FAILED,
-                     True)
+        uploads = UploadStore(store.ws)
+        batch = _kit(lambda: uploads.batch(batch_id))
+        prefix = batch.get("landing_prefix") or ""
+        if (batch.get("state") not in ("sealed", "placing", "placed") or not _LANDING.fullmatch(prefix)
+                or not prefix.endswith(batch_id + "/")):
+            raise _error("only a sealed batch's own landing prefix uploads/<date>/<batch_id>/ is indexed",
+                         ERROR_FAILED, True)
+        scheme = batch.get("storage_scheme")
+        if not scheme:
+            raise _error("The upload batch has no saved storage provider", ERROR_CONFIGURATION, True)
+        if scheme != "b2":
+            return _kit(lambda: _verify_studio_upload_index(uploads, batch, scheme, prefix))
+
     import boto3
     import pyarrow as pa
     from botocore.config import Config
@@ -220,7 +258,7 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
     pa.set_cpu_count(1)
     pa.set_io_thread_count(1)
     refresher = _refresher()
-    creds = _upload_document()
+    creds = _upload_document(scheme)
     client = boto3.client("s3", endpoint_url=creds["endpoint_url"], region_name=creds["region"],
                           aws_access_key_id=creds["access_key_id"], aws_secret_access_key=creds["secret_access_key"],
                           config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
@@ -232,7 +270,7 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
         raise _error("TMPDIR is not set: run this step through the worker's step runner", ERROR_CONFIGURATION, True)
     work_db = os.path.join(scratch, "unity_files_refresh.duckdb")
     try:
-        summary = refresher.refresh(s3_listing(client, refresher.BUCKET, prefix), opts, prefix=prefix,
+        summary = refresher.refresh(s3_listing(client, batch["bucket"], prefix), opts, prefix=prefix,
                                     work_db=work_db, log=lambda *args, **kwargs: None, quality_s3=client)
     except SystemExit as stop:  # the script's own refusals (another writer, a lost commit): retried, nothing hidden
         raise _error(f"Unity index refresh refused: {stop}", ERROR_FAILED, False) from None

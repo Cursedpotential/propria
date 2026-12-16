@@ -42,3 +42,5 @@
 - [ ] Shared message reader and Workbench History integration (TASK-21 and TASK-72). Reuse SBV's conversation list, message reader, and attachment display directly in Workbench History. Make the underlying message reads and actions reusable through the existing Platform API so Workbench, agents, and other Propria tools share the same conversation, message, attachment, and source references. In History, read and search messages, flag them, extract from them, or send them to Analysis in the same view. Verify that an exact selected message reaches Analysis with its source link and reopens in History in context. Start after the Drive adapter, Studio placement, Intake, and repeatable extraction are verified.
 
 Defer the platform-wide atomic tool catalog until the Think and Family Court rewrites. It should let the owner or an agent discover and run individual workflow steps on demand.
+
+- [ ] TASK-21 · Verify dense RAW, normalized and import screens with real conversations, source details, flags, media, dates, totals and paging. Confirm provider-specific upload indexing through Studio.
