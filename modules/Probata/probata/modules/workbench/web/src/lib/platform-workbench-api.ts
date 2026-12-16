@@ -112,6 +112,8 @@ export type CellPackageReceipt = {
   membership_revision: string;
   plan_digest: string;
   receipt_id: string;
+  source_count?: number;
+  sources_removed?: number;
   members: {
     source_id: string | null;
     version_id: string;

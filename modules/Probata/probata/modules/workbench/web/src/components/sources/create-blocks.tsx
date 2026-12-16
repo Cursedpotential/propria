@@ -336,14 +336,31 @@ export function CreateBlocks({
       )}
       {reviewed && (
         <div className="src-placement-review">
-          <p className="studio-muted">Studio keeps the original files and folders in place.</p>
+          {!placement.submitted && (
+            <p className="studio-muted">
+              Apply verifies the Package in the Cell before removing files from their original locations.
+            </p>
+          )}
           {reviewed.selections.map((selection, index) => {
             const receipt = placement.receipts[index];
+            const sourceCount = receipt?.source_count ?? selection.members.length;
+            const sourcesRemoved = receipt?.sources_removed;
+            const moved = Boolean(receipt?.receipt_id) && sourceCount > 0 && sourcesRemoved === sourceCount;
             return (
               <div key={selection.requestKey} className="src-placement-package">
                 {receipt ? (
                   <>
-                    <p role="status">Package and .PACK/ verified in the Cell.</p>
+                    <p role="status">
+                      {moved
+                        ? `Package and .PACK/ verified in the Cell. Moved ${sourceCount} of ${sourceCount} source files.`
+                        : "Package and .PACK/ verified in the Cell. Source removal is unconfirmed."}
+                    </p>
+                    {receipt.receipt_id && (
+                      <p className="src-receipt-path">
+                        Placement receipt <code>{receipt.receipt_id}</code>
+                        <CopyValue value={receipt.receipt_id} label="Placement receipt ID" />
+                      </p>
+                    )}
                     <PlacementPaths plan={selection.destination} />
                     <button
                       type="button"
