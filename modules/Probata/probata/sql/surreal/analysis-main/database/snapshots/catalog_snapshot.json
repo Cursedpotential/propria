@@ -28555,6 +28555,22 @@
     },
     {
       "kind": "index",
+      "scope": "google_voice_raw",
+      "name": "google_voice_raw_runs",
+      "source_path": "schema/tables/google_voice_raw.surql",
+      "statement_hash": "5c567e0196387d26628d1708a3fee37ce556c6432495fcadea9b67a2804bc644",
+      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+    },
+    {
+      "kind": "index",
+      "scope": "google_voice_raw",
+      "name": "google_voice_raw_thread",
+      "source_path": "schema/tables/google_voice_raw.surql",
+      "statement_hash": "d9a0300fbcd9086438b785ae6743fc7acf42ef57da9de0e04e65008d235f1092",
+      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+    },
+    {
+      "kind": "index",
       "scope": "holder_of",
       "name": "holder_of_device",
       "source_path": "schema/tables/holder_of.surql",
@@ -28592,6 +28608,22 @@
       "source_path": "schema/tables/identifies.surql",
       "statement_hash": "dcf47c6e59cff6c07410a88f7ce3bab365e63d56169d3bce1859b2355509cfe7",
       "file_hash": "45d3f8b03a68d4b58a5c6f08b28f4e4053fddf98be5823c03f2fc3f81ffd2928"
+    },
+    {
+      "kind": "index",
+      "scope": "imessage_raw",
+      "name": "imessage_raw_runs",
+      "source_path": "schema/tables/imessage_raw.surql",
+      "statement_hash": "fe878403a0cf35d2b924ff93ef5724c303dbfe619d0fdfae904400dd4abcbc13",
+      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+    },
+    {
+      "kind": "index",
+      "scope": "imessage_raw",
+      "name": "imessage_raw_thread",
+      "source_path": "schema/tables/imessage_raw.surql",
+      "statement_hash": "ca209ae5daad1d93daea38f8a26fdc4d40f47355b63c3120320ddf81306941bb",
+      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
     },
     {
       "kind": "index",
@@ -29916,6 +29948,14 @@
     {
       "kind": "table",
       "scope": null,
+      "name": "google_voice_raw",
+      "source_path": "schema/tables/google_voice_raw.surql",
+      "statement_hash": "2d9e5a3e1cf8a8c73bd91cfe15086f9b20b22de2e2b1ddff1b5e20cb078c0f37",
+      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+    },
+    {
+      "kind": "table",
+      "scope": null,
       "name": "holder_of",
       "source_path": "schema/tables/holder_of.surql",
       "statement_hash": "39a9df890229e500b6245d4a01093be7acdb02e658332a9550f63852f5167f43",
@@ -29936,6 +29976,14 @@
       "source_path": "schema/tables/identifies.surql",
       "statement_hash": "9a932f333f7d7d4bdce1cea4aa568b6bec1ab1a59001c4c14960ce9be65a5937",
       "file_hash": "45d3f8b03a68d4b58a5c6f08b28f4e4053fddf98be5823c03f2fc3f81ffd2928"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "imessage_raw",
+      "source_path": "schema/tables/imessage_raw.surql",
+      "statement_hash": "ea250a194cc76dedd0ce0df9e819d1b2bc840f8e80ff24a0aac758b7f5a3dc95",
+      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
     },
     {
       "kind": "table",

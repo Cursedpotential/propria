@@ -1,0 +1,52 @@
+id = "20261215235915__task21_native_message_raw_tables"
+name = "task21_native_message_raw_tables"
+source_schema_hash = "9c228539e7248cfef686b835ef0881ba41d83431f2085be06e2c9b5d7dbedfea"
+target_schema_hash = "cf9fdd3c7be6c8766c7cf0b85579c251dc24ef6b939da9e3c067118e577e8886"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/google_voice_raw.surql"
+hash = "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+
+[[steps.files]]
+path = "schema/tables/imessage_raw.surql"
+hash = "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "index"
+scope = "google_voice_raw"
+name = "google_voice_raw_runs"
+
+[[steps.entities]]
+kind = "index"
+scope = "google_voice_raw"
+name = "google_voice_raw_thread"
+
+[[steps.entities]]
+kind = "index"
+scope = "imessage_raw"
+name = "imessage_raw_runs"
+
+[[steps.entities]]
+kind = "index"
+scope = "imessage_raw"
+name = "imessage_raw_thread"
+
+[[steps.entities]]
+kind = "table"
+name = "google_voice_raw"
+
+[[steps.entities]]
+kind = "table"
+name = "imessage_raw"

@@ -270,6 +270,10 @@
       "hash": "7ea1a232ea130d23706e828e454a78b7b569f6e45796bf41cbe3f211de1d138c"
     },
     {
+      "path": "schema/tables/google_voice_raw.surql",
+      "hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+    },
+    {
       "path": "schema/tables/holder_of.surql",
       "hash": "5f2ef8e0ddc4b756ad371a12f7f117f929be354099b20c84fd5da674f4959cf2"
     },
@@ -280,6 +284,10 @@
     {
       "path": "schema/tables/identifies.surql",
       "hash": "45d3f8b03a68d4b58a5c6f08b28f4e4053fddf98be5823c03f2fc3f81ffd2928"
+    },
+    {
+      "path": "schema/tables/imessage_raw.surql",
+      "hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
     },
     {
       "path": "schema/tables/interest.surql",
