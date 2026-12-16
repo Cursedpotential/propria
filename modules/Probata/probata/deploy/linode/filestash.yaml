@@ -2,11 +2,15 @@
   "name": "propria-filestash",
   "services": {
     "filestash": {
-      "image": "propria-filestash:8a85e85b-plugins-f68540921d03",
+      "image": "propria-filestash:8a85e85b-gateway-f68c6a1e",
       "pull_policy": "never",
       "restart": "unless-stopped",
       "init": true,
       "env_file": [
+        {
+          "path": "/data/probata/secrets/filestash/seafile-s3.env",
+          "format": "raw"
+        },
         {
           "path": "/data/probata/secrets/filestash/filestash.env",
           "format": "raw"
@@ -21,7 +25,14 @@
         }
       },
       "mem_limit": "512m",
+      "environment": {"FILESTASH_SEAFILE_S3_ROOT": "/run/seafile-drive-blocks"},
       "volumes": [
+        {
+          "type": "bind",
+          "source": "/mnt/filestash-seafile/blocks",
+          "target": "/run/seafile-drive-blocks",
+          "bind": {"create_host_path": false}
+        },
         {
           "type": "bind",
           "source": "/data/probata/volumes/filestash",

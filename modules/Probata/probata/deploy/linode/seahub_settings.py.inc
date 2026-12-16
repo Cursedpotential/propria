@@ -12,3 +12,6 @@ if hasattr(_defaults, "TEXT_PREVIEW_EXT"):
         [ext.strip() for ext in _defaults.TEXT_PREVIEW_EXT.split(",")]
         + ["jsonl", "ndjson", "tsv", "yaml", "srt", "vtt"]
     ))
+
+ENABLE_STORAGE_CLASSES = True
+STORAGE_CLASS_MAPPING_POLICY = "USER_SELECT"

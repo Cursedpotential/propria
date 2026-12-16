@@ -52,12 +52,19 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${SEAFILE_CACHE_PASSWORD:?Set the shared Dragonfly password in Coolify}
       ENABLE_SEAFDAV: "true"
+      SEAF_SERVER_STORAGE_TYPE: multiple
+      FILESTASH_SEAFILE_S3_HOST: ${FILESTASH_SEAFILE_S3_HOST:?Set the internal Filestash gateway address}
+      FILESTASH_SEAFILE_S3_BUCKET: ${FILESTASH_SEAFILE_S3_BUCKET:?Set the block bucket}
+      FILESTASH_SEAFILE_S3_ACCESS_KEY_ID: ${FILESTASH_SEAFILE_S3_ACCESS_KEY_ID:?Set the gateway access key}
+      FILESTASH_SEAFILE_S3_SECRET_ACCESS_KEY: ${FILESTASH_SEAFILE_S3_SECRET_ACCESS_KEY:?Set the gateway secret}
+      FILESTASH_SEAFILE_S3_REGION: ${FILESTASH_SEAFILE_S3_REGION:?Set the signing region}
       ENABLE_SEADOC: "false"
       ENABLE_SEARCH: "true"
       SEARCH_ENGINE: elasticsearch
       ENABLE_FULL_TEXT_SEARCH: "true"
     volumes:
       - /data/probata/volumes/seafile/shared:/shared
+      - /data/probata/config/seafile/storage_classes.py:/etc/my_init.d/02_storage_classes.py:ro
       - type: volume
         source: seafile-metadata
         target: /shared/seafile/seafile-data/storage/commits
