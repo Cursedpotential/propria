@@ -64,12 +64,12 @@ func TestPrimaryStorageConfiguration(t *testing.T) {
 
 func TestIsSupportedPrimaryScheme(t *testing.T) {
 	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "wasabi")
-	for _, wantYes := range []string{"b2", "B2", "linode", "gdrive", "wasabi"} {
+	for _, wantYes := range []string{"linode", "gdrive", "GDrive"} {
 		if !IsSupportedPrimaryScheme(wantYes) {
 			t.Errorf("IsSupportedPrimaryScheme(%q) = false, want true", wantYes)
 		}
 	}
-	for _, wantNo := range []string{"", "upload", "http", "file", "r2"} {
+	for _, wantNo := range []string{"", "b2", "B2", "upload", "http", "file", "r2", "wasabi"} {
 		if IsSupportedPrimaryScheme(wantNo) {
 			t.Errorf("IsSupportedPrimaryScheme(%q) = true, want false", wantNo)
 		}

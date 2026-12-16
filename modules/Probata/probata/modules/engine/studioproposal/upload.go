@@ -309,11 +309,11 @@ func (a *Activities) RefreshUnityForUpload(ctx context.Context, raw json.RawMess
 	return a.uploadStep(ctx, UploadIndexStep, raw, "batch_id")
 }
 
-// UploadObjectHasher hashes one exact object version (acquisition.HashObjectVersion over the b2 store's client).
+// UploadObjectHasher hashes one exact version in the configured upload store.
 type UploadObjectHasher func(ctx context.Context, bucket, key, versionID string, onProgress func(int64)) ([]byte, int64, error)
 
 // UploadHasherFromEnv builds the hasher over the configured upload store (PROPRIA_UPLOAD_STORAGE_SCHEME /
-// PROPRIA_PRIMARY_STORAGE_SCHEME in OBJECT_STORES_JSON, defaulting to b2), its credential file read on
+// PROPRIA_PRIMARY_STORAGE_SCHEME in OBJECT_STORES_JSON), its credential file read on
 // first use. Outputs: the hasher, or nil and the reason (no configured upload store).
 func UploadHasherFromEnv() (UploadObjectHasher, string) {
 	stores, err := objectstores.StoresFromEnv()
@@ -321,10 +321,7 @@ func UploadHasherFromEnv() (UploadObjectHasher, string) {
 		return nil, err.Error()
 	}
 	scheme := objectstores.UploadScheme()
-	if !stores.Has(scheme) && scheme != "b2" && stores.Has("b2") {
-		scheme = "b2"
-	}
-	if !stores.Has(scheme) {
+	if !objectstores.IsSupportedPrimaryScheme(scheme) || !stores.Has(scheme) {
 		return nil, fmt.Sprintf("OBJECT_STORES_JSON has no %s store", scheme)
 	}
 	client := acquisition.NewLazyObjectClient(scheme, stores[strings.ToLower(scheme)])
@@ -359,7 +356,7 @@ func (a *Activities) HashUploadObject(ctx context.Context, file UploadFile) (Upl
 	}
 	if length != file.Size {
 		return UploadHash{}, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("B2 holds %d bytes for %s; the upload recorded %d", length, file.Key, file.Size), ErrorUploadHash, nil)
+			fmt.Sprintf("Storage holds %d bytes for %s; the upload recorded %d", length, file.Key, file.Size), ErrorUploadHash, nil)
 	}
 	return UploadHash{FileID: file.FileID, SHA256: hex.EncodeToString(digest), Size: length, VersionID: file.VersionID}, nil
 }

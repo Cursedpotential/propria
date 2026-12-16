@@ -38,13 +38,13 @@ type SBVContextActivities struct {
 	backendURL, scratchRoot, smsScratchRoot string
 	opener                                  humancontext.SourceOpener
 	batchRecords                            int
-	openSMSAttachmentStore                  func() (sbvadapter.CreateOnlyStore, error)
+	openSMSAttachmentStore                  func(string) (sbvadapter.CreateOnlyStore, error)
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
 // Inputs: backend URL, preprovisioned DeriveScratchDir, source opener and configured record limit.
 // Output: Activity implementation. Effects: none; register Extract on the existing Go worker.
-func NewSBVContextActivities(backendURL, scratchRoot, smsScratchRoot string, opener humancontext.SourceOpener, batchRecords int, openSMSAttachmentStore func() (sbvadapter.CreateOnlyStore, error)) (*SBVContextActivities, error) {
+func NewSBVContextActivities(backendURL, scratchRoot, smsScratchRoot string, opener humancontext.SourceOpener, batchRecords int, openSMSAttachmentStore func(string) (sbvadapter.CreateOnlyStore, error)) (*SBVContextActivities, error) {
 	if opener == nil || strings.TrimSpace(scratchRoot) == "" || strings.TrimSpace(smsScratchRoot) == "" {
 		return nil, errors.New("SBV source opener and scratch root required")
 	}
@@ -254,7 +254,8 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	if version == sbvadapter.StreamingSMSVersion {
 		var attachmentStore sbvadapter.CreateOnlyStore
 		if a.openSMSAttachmentStore != nil {
-			attachmentStore, err = a.openSMSAttachmentStore()
+			uri, _ := url.Parse(original.SourceRef)
+			attachmentStore, err = a.openSMSAttachmentStore(uri.Scheme)
 			if err != nil {
 				return empty, err
 			}

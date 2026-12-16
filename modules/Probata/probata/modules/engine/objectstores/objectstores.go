@@ -5,8 +5,8 @@
 // from. Cloudflare R2, Backblaze B2 and any other S3-compatible provider differ
 // only in an endpoint and a credential file, so neither is named in code:
 //
-//	OBJECT_STORES_JSON = {"b2": "/run/secrets/casebible-b2.json", "r2": "/run/secrets/casebible-r2.json"}
-//	SOURCE_ROOTS_JSON  = [{"id": "b2-vault", "label": "B2 / Vault", "url": "b2://salem-data/archive/vault/v1/"}]
+//	OBJECT_STORES_JSON = {"linode": "/run/secrets/linode.json"}
+//	SOURCE_ROOTS_JSON  = [{"id": "linode-vault", "label": "Linode / Vault", "url": "linode://main/vault/"}]
 //
 // A store's key is the locator scheme ("b2://bucket/key"). Adding or switching a
 // provider is a credential file plus these two values; no resolver, allowlist
@@ -65,8 +65,12 @@ func ParseStores(raw string) (Stores, error) {
 	return stores, nil
 }
 
-// StoresFromEnv reads OBJECT_STORES_JSON.
-func StoresFromEnv() (Stores, error) { return ParseStores(os.Getenv(StoresEnv)) }
+// StoresFromEnv reads active object stores from OBJECT_STORES_JSON.
+func StoresFromEnv() (Stores, error) {
+	stores, err := ParseStores(os.Getenv(StoresEnv))
+	delete(stores, "b2")
+	return stores, err
+}
 
 // Schemes returns the configured schemes in a stable order.
 func (s Stores) Schemes() []string {
@@ -145,8 +149,17 @@ func ParseRoots(raw string) (Roots, error) {
 	return roots, nil
 }
 
-// RootsFromEnv reads SOURCE_ROOTS_JSON.
-func RootsFromEnv() (Roots, error) { return ParseRoots(os.Getenv(RootsEnv)) }
+// RootsFromEnv reads active source roots from SOURCE_ROOTS_JSON.
+func RootsFromEnv() (Roots, error) {
+	roots, err := ParseRoots(os.Getenv(RootsEnv))
+	active := roots[:0]
+	for _, root := range roots {
+		if root.Scheme() != "b2" {
+			active = append(active, root)
+		}
+	}
+	return active, err
+}
 
 // Match returns the root that contains scheme://bucket/key, if any. key is the
 // unescaped object key. A key equal to the bare prefix is not an object.

@@ -50,8 +50,12 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 		return nil, nil, errors.New("SBV SMS memory scratch directory unavailable")
 	}
 	openStore := derivationStores(stores)
-	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, smsScratch, opener, batchRecords, func() (sbvadapter.CreateOnlyStore, error) {
-		store, err := openStore("b2")
+	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, smsScratch, opener, batchRecords, func(scheme string) (sbvadapter.CreateOnlyStore, error) {
+		if scheme == "gdrive" {
+			// Drive has no create-only writer. The sink reports an error if an MMS part needs one.
+			return nil, nil
+		}
+		store, err := openStore(scheme)
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +64,7 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 			sbvadapter.VersionedCreateOnlyStore
 		})
 		if !ok {
-			return nil, errors.New("B2 MMS attachment store cannot publish versioned objects")
+			return nil, errors.New("MMS attachment store cannot publish versioned objects")
 		}
 		return versioned, nil
 	})

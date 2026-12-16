@@ -14,14 +14,14 @@ import (
 
 // NewSchemeRouter combines any number of ImmutableAcquisitionResolver
 // values — the local-filesystem resolver from engine/runtimeapi, this
-// package's r2/b2 resolvers, and NewUploadIngressResolver — into the one
+// configured object-store resolvers, and NewUploadIngressResolver — into the one
 // ImmutableAcquisitionResolver that engine/postgres.NewSourceLifecycleRepository
 // takes. It is the sole place that looks at where a Ref came from
 // (its URI scheme); every resolver behind it, and everything downstream of
 // retain_original_activity, stays provider-agnostic.
 //
 // resolvers is keyed by lowercase URI scheme, e.g. {"file": fsResolver,
-// "r2": r2Resolver, "b2": b2Resolver, "upload": uploadResolver}. An
+// "linode": linodeResolver, "upload": uploadResolver}. An
 // unregistered or unparsable scheme is a closed failure, never a silent
 // fallback to some default provider.
 func NewSchemeRouter(resolvers map[string]platformpostgres.ImmutableAcquisitionResolver) (platformpostgres.ImmutableAcquisitionResolver, error) {
@@ -52,6 +52,9 @@ func NewSchemeRouter(resolvers map[string]platformpostgres.ImmutableAcquisitionR
 			return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("acquisition: acquisition reference %q has no URI scheme", value)
 		}
 		scheme := strings.ToLower(parsed.Scheme)
+		if scheme == "b2" {
+			return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("acquisition: storage scheme %q is retired", scheme)
+		}
 		resolver, ok := byScheme[scheme]
 		if !ok {
 			return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("acquisition: no acquisition resolver registered for scheme %q", scheme)

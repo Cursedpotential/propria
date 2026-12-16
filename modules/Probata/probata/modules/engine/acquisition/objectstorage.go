@@ -42,6 +42,17 @@ type ObjectStorageConfig struct {
 }
 
 func (c ObjectStorageConfig) validate(label string) error {
+	if label == "Backblaze B2" {
+		return errors.New("acquisition: B2 storage is retired")
+	}
+	if endpoint, err := url.Parse(strings.TrimSpace(c.Endpoint)); err == nil {
+		host := strings.TrimSuffix(strings.ToLower(endpoint.Hostname()), ".")
+		for _, component := range strings.Split(host, ".") {
+			if component == "backblazeb2" {
+				return errors.New("acquisition: B2 storage is retired")
+			}
+		}
+	}
 	var problems []string
 	if strings.TrimSpace(c.Endpoint) == "" {
 		problems = append(problems, "endpoint is required")

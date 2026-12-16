@@ -114,7 +114,7 @@ func TestObjectStorageConfigValidation(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestObjectStorageResolverConstructorsProduceUsablePathStyleClients(t *testing.T) {
+func TestObjectStorageResolverConstructorsRespectActiveProviders(t *testing.T) {
 	resolver, err := NewCloudflareR2AcquisitionResolver(t.TempDir(), ObjectStorageConfig{
 		Endpoint:        "https://example.r2.cloudflarestorage.com",
 		Region:          "auto",
@@ -130,6 +130,6 @@ func TestObjectStorageResolverConstructorsProduceUsablePathStyleClients(t *testi
 		AccessKeyID:     "ak",
 		SecretAccessKey: "sk",
 	})
-	require.NoError(t, err)
-	require.NotNil(t, resolver)
+	require.ErrorContains(t, err, "B2 storage is retired")
+	require.Nil(t, resolver)
 }

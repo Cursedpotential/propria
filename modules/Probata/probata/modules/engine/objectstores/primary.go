@@ -22,6 +22,9 @@ func RequirePrimary() (scheme, bucket string, err error) {
 	if scheme == "" || bucket == "" {
 		return "", "", errors.New("set PROPRIA_PRIMARY_STORAGE_SCHEME and PROPRIA_PRIMARY_STORAGE_BUCKET")
 	}
+	if !IsSupportedPrimaryScheme(scheme) {
+		return "", "", errors.New("primary storage requires gdrive or linode")
+	}
 	return scheme, bucket, nil
 }
 
@@ -50,9 +53,8 @@ func UploadBucket() string {
 	return PrimaryBucket()
 }
 
-// IsSupportedPrimaryScheme reports whether scheme is an admitted primary object-store
-// scheme ("b2", "linode", "gdrive", or the configured PrimaryScheme()).
+// IsSupportedPrimaryScheme reports whether scheme can serve active primary storage.
 func IsSupportedPrimaryScheme(scheme string) bool {
 	s := strings.ToLower(strings.TrimSpace(scheme))
-	return s == "b2" || s == "linode" || s == "gdrive" || (s != "" && s == PrimaryScheme())
+	return s == "linode" || s == "gdrive"
 }
