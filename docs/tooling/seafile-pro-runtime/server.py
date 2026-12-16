@@ -65,9 +65,11 @@ def file_transfer_url(base: str, link: str) -> str:
 def seafile_instance(
     operation: Literal["status", "libraries", "create_library", "directory", "read_text", "write_text"],
     library_id: str = "", path: str = "/", name: str = "", text: str = "", replace: bool = False,
+    storage_id: str = "",
 ) -> dict:
     """Read Seafile health and libraries, create a library, list a folder, or read and write UTF-8 files.
 
+    For create_library, storage_id selects a configured server storage class.
     For files, path is the absolute library path. Write creates a file by default. Set replace to update it.
     """
     base, token = connection()
@@ -85,7 +87,10 @@ def seafile_instance(
     if operation == "create_library":
         if not name.strip():
             raise ValueError("Provide a library name.")
-        return {"library": json.loads(seafile_request(api + "/repos/", token, urlencode({"name": name}).encode()))}
+        fields = {"name": name}
+        if storage_id:
+            fields["storage_id"] = storage_id
+        return {"library": json.loads(seafile_request(api + "/repos/", token, urlencode(fields).encode()))}
 
     repo = f"/repos/{UUID(library_id)}/"
     if not path.startswith("/"):

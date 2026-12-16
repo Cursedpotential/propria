@@ -67,6 +67,12 @@ services:
       - /data/probata/config/seafile/storage_classes.py:/etc/my_init.d/02_storage_classes.py:ro
       - type: volume
         source: seafile-metadata
+        target: /shared/managed-metadata
+        volume:
+          subpath: managed
+          nocopy: true
+      - type: volume
+        source: seafile-metadata
         target: /shared/seafile/seafile-data/storage/commits
         volume:
           subpath: commits
