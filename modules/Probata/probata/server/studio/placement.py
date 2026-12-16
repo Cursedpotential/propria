@@ -586,10 +586,10 @@ class PlacementService:
     async def activity(self, plan_id: str, stage: str, body: PlacementActivityRequest) -> dict:
         """Run one Go-requested step of a saved plan's move under the plan's cross-process lock.
 
-        ``prepare``: the plan's file count. ``move`` (``member_index``): move that file (``container_move.move_file``)
-        and record its hidden old name. ``record``: write where every file now lives (``_record``). A real failure
+        Prepare counts files, move stages each verified destination, and record publishes, relocates,
+        verifies metadata and logs each source removal after provider readback.
         (source missing, size differs, a newer source version) answers 409 in plain words, so the run stops at once;
-        a B2 or network error answers 503 and the step is retried. The failure is also kept on the plan's status.
+        a provider or network error answers 503 and the step is retried. The failure is also kept on the plan's status.
         """
         from casebible_index.investigation.container_move import MoveFailed
         from casebible_index.object_store import ObjectStoreError
@@ -608,19 +608,16 @@ class PlacementService:
             storage = self.plan_storage(plan)
             member = plan["members"][index]
             async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
-                if storage["storage_scheme"] == "gdrive":
-                    if await store.head_optional(member["destination"]) is None:
-                        await store.copy_object(member["key"], member["b2_version"], member["size"],
-                                                member["destination"], {})
-                    current = await store.verified_placement(
-                        member["key"], member["b2_version"], member["size"], member["destination"],
-                    )
-                    moved = {"destination_version": current["version"], "hidden": None}
+                if plan["publication"]:
+                    moved = plan["publication"]["members"][index]
+                elif storage["storage_scheme"] == "gdrive":
+                    from casebible_index.investigation.container_move import move_file
+
+                    if member["key"] != member["destination"]:
+                        await store.require_move_source(member["key"], member["b2_version"], member["size"])
+                    moved = await move_file(store, member)
                 else:
                     moved = await self._linode_copy(store, member)
-            if moved["hidden"]:
-                await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
-                                        moved["hidden"] | {"destination_version": moved["destination_version"]})
             return {"plan_id": plan_id, "plan_digest": body.plan_digest, "member_index": index, "state": "moved",
                     "destination": plan["members"][index]["destination"],
                     "destination_version": moved["destination_version"]}
@@ -678,6 +675,10 @@ class PlacementService:
         storage = self.plan_storage(plan)
         async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
             for member in plan["members"]:
+                if plan["publication"]:
+                    # Resume a partial cleanup from its durable pins, even after Trash succeeded.
+                    rows = plan["publication"]["members"]
+                    break
                 if isinstance(store, GoogleDriveStore):
                     current = await store.verified_placement(member["key"], member["b2_version"],
                                                              member["size"], member["destination"])
@@ -710,7 +711,39 @@ class PlacementService:
                                              package_ids=plan["package_ids"])
             if result["state"] != "written":
                 raise HTTPException(503, result["error"])
+        await self._finish_move(plan, storage, rows)
         return relocation | {"state": "recorded"}
+
+    async def _finish_move(self, plan: dict, storage: dict, rows: list[dict]) -> None:
+        """Remove originals only after publication, relocation and metadata readback."""
+        from casebible_index.investigation.container_move import MoveFailed
+        from propria_containerkit.metadata_paths import package_metadata_prefix
+
+        audit = self.store()
+        saved = await asyncio.to_thread(audit.source_removals, plan["plan_id"])
+        done = {row["member_index"] for row in saved}
+        async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
+            if storage["storage_scheme"] == "gdrive":
+                for pid, folder in {(m["package_id"], m["package_folder"]) for m in rows}:
+                    await store.verify_package_metadata(plan["home"] + package_metadata_prefix(pid, folder))
+            for index, row in enumerate(rows):
+                key, target = row["key"], row["destination"]
+                if key == target or index in done:
+                    continue
+                if any(target_row["destination"] == key for target_row in rows):
+                    raise MoveFailed(f"{key}: original is also a Package destination")
+                version = row["destination_version"]
+                current = await store.head_optional(target)
+                if (not current or current["version"] != version or current["size"] != row["size"]
+                        or (storage["storage_scheme"] == "gdrive" and
+                            (current["sha256"] != row["destination_sha256"]
+                             or version.split(":")[0] == row["b2_version"].split(":")[0]))):
+                    raise MoveFailed(f"{target}: could not verify a separate, unchanged destination")
+                hidden = await store.hide_version(key, row["b2_version"])
+                if await store.head_optional(key) is not None:
+                    raise MoveFailed(f"{key}: old location still occupied after placement")
+                await asyncio.to_thread(audit.record_source_removal, plan["plan_id"], plan["plan_digest"],
+                                        index, hidden | {"destination_version": version})
 
     def _project_view(self, container_id: str) -> dict:
         """Rewrite the container's SurrealFS view (``SurrealWorkspace.project_surrealfs``); report, never raise.

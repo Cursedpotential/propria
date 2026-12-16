@@ -166,6 +166,24 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
     ids = [member["observation_id"] for member in saved]
     if len(ids) != len(set(ids)):
         raise HTTPException(422, "Select each saved source occurrence once")
+    async def check_drive() -> None:
+        from casebible_index.investigation.container_move import MoveFailed
+        from casebible_index.object_store import ObjectStoreError
+        import httpx
+
+        service = PlacementService(ws, dict(os.environ))
+        try:
+            for bucket in {m["bucket"] for m in saved if m.get("storage_scheme") == "gdrive"}:
+                async with service.object_store("gdrive", bucket) as drive:
+                    for m in saved:
+                        if m.get("storage_scheme") == "gdrive" and m["bucket"] == bucket:
+                            await drive.require_move_source(m["key"], m["provider_version"], m["size"])
+        except MoveFailed as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (ObjectStoreError, httpx.HTTPError) as exc:
+            raise HTTPException(502, "Drive could not confirm source move permissions") from exc
+
+    asyncio.run(check_drive())
     return saved
 
 
@@ -507,10 +525,7 @@ async def _verify_drive_placement(placed: list[dict], pack_path: str) -> None:
         credentials = configured_credentials("gdrive")
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
             store = GoogleDriveStore(credentials, placed[0]["bucket"], client)
-            for name in ("package.yaml", "manifest.json"):
-                head = await store.head_optional(pack_path + name)
-                if not head or not head["size"]:
-                    raise HTTPException(502, "The committed package metadata is missing from Google Drive")
+            await store.verify_package_metadata(pack_path)
             for member in placed:
                 head = await store.head_optional(member["destination"], member["destination_version"])
                 if (head is None or head["size"] != member["size"]
@@ -626,7 +641,13 @@ def _verify_package_placement(ws: Any, plan: dict, relocation: dict, package_id:
                 members.append({"source_id": source_ids[pin], "version_id": pin[1], "b2_key": key} | published)
     except CellBucketError as exc:
         raise HTTPException(502, str(exc)) from exc
+    from propria_containerkit.placement import PlacementStore
+
+    pins = {(m["key"], m["b2_version"], m["destination"]) for m in placed if m["key"] != m["destination"]}
+    removed = {(r["key"], r["source_version"], r["destination"])
+               for r in PlacementStore(ws).source_removals(plan["plan_id"])}
     return {"package_id": package_id, "cell_id": cell_id, "pack_path": pack_path,
+            "source_count": len(pins), "sources_removed": len(pins & removed),
             "membership_revision": str(plan["membership_revision"]), "plan_digest": plan["plan_digest"],
             "receipt_id": relocation["unit_id"], "members": members, "placed_at": relocation["relocated_at"]}
 

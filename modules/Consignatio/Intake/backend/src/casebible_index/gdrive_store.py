@@ -25,7 +25,7 @@ _FOLDER_MIME = "application/vnd.google-apps.folder"
 _SHORTCUT_MIME = "application/vnd.google-apps.shortcut"
 _FILE_FIELDS = (
     "id,name,mimeType,size,modifiedTime,md5Checksum,sha256Checksum,"
-    "headRevisionId,appProperties,trashed"
+    "headRevisionId,appProperties,trashed,capabilities(canTrash)"
 )
 _RETRY_STATUSES = frozenset({429, 503})
 _MAX_RETRIES = 4
@@ -525,6 +525,7 @@ class GoogleDriveStore:
                 copy_metadata[str(prop_key)] = str(prop_val)
         return {
             "version": pin,
+            "can_trash": (meta.get("capabilities") or {}).get("canTrash") is True,
             "size": int(meta.get("size") or 0),  # type: ignore[call-overload]
             "sha256": str(meta.get("sha256Checksum") or ""),
             "copy_metadata": copy_metadata,
@@ -896,28 +897,42 @@ class GoogleDriveStore:
             raise MoveFailed("Google Drive placement destination revision was not retained")
         return destination
 
+    async def verify_package_metadata(self, pack_path: str) -> None:
+        for name in ("package.yaml", "manifest.json"):
+            head = await self.head_optional(pack_path + name)
+            if not head or not head["size"]:
+                raise ObjectStoreError("The committed package metadata is missing from Google Drive")
+
+    async def require_move_source(self, key: str, version: str, size: int) -> None:
+        """Reject a copy-only grant before adding a Package or copying any bytes."""
+        from .investigation.container_move import MoveFailed
+
+        source = await self._placement_source(key, version, size)
+        if not source["can_trash"]:
+            raise MoveFailed(f"{key}: this Drive account cannot move the original to Trash. "
+                             "Select the owner's copy or connect the owning account.")
+
     async def hide_version(self, key: str, version: str) -> dict[str, object]:
         """Move ``key`` to Trash if its current version matches ``version``."""
         from .investigation.container_move import MoveFailed
 
+        file_id, _ = parse_version_id(version)
         current = await self.head_optional(key)
-        if current is None:
-            return {"state": "already_hidden", "delete_marker_version": None}
-        if current["version"] != version:
-            raise MoveFailed(f"{key} has a newer version than the one moved; it was left in place")
-
-        file_id, _ = parse_version_id(str(current["version"]))
-        response = await self._request(
-            "PATCH",
-            self._api_url(f"/drive/v3/files/{quote(file_id, safe='')}"),
-            params={"supportsAllDrives": "true"},
-            json_body={"trashed": True},
-        )
-        if response.status_code != 200:
-            raise ObjectStoreError(
-                f"Google Drive trash failed for {key} (HTTP {response.status_code})"
+        if current and (current["version"] != version or not current["can_trash"]):
+            raise MoveFailed(f"{key}: source version or Trash permission changed. Original left in place.")
+        if current:
+            response = await self._request(
+                "PATCH", self._api_url(f"/drive/v3/files/{quote(file_id, safe='')}"),
+                params={"supportsAllDrives": "true"}, json_body={"trashed": True},
             )
-        return {"state": "hidden", "delete_marker_version": f"trash:{file_id}"}
+            if response.status_code in (403, 404):
+                raise MoveFailed(f"{key}: Drive refused to trash the original. Check the owning account.")
+            if response.status_code != 200:
+                raise ObjectStoreError(f"Google Drive trash failed for {key} (HTTP {response.status_code})")
+        original = await self._get_file_by_id(file_id)
+        if not original.get("trashed") or _format_version(original) != version:
+            raise MoveFailed(f"{key}: Drive did not confirm the exact original in Trash")
+        return {"state": "hidden" if current else "already_hidden", "delete_marker_version": f"trash:{file_id}"}
 
     async def delete_key(self, key: str) -> None:
         """Move the current file at ``key`` to Google Drive Trash."""
