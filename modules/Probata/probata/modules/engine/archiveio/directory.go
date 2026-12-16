@@ -17,7 +17,7 @@ const DefaultMaxDirectoryBytes int64 = 64 << 20
 // Inputs: an exact-version ReaderAt, object size and metadata memory budget. Output:
 // a structural error or nil. Effects: bounded reads only. This is the existing
 // runtimeapi algorithm, shared with processing; it adds no context/evidence gate.
-// Single-disk, non-ZIP64 support and failure behavior are preserved.
+// Also accept single-disk ZIP64 offsets with a matching classic directory.
 func CheckZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int64, maxDirectoryBytes int64) error {
 	const endLength = 22
 	const headerLength = 46
@@ -69,6 +69,24 @@ func CheckZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int6
 		return fmt.Errorf("ZIP central directory byte limit exceeded: %d", directoryBytes)
 	}
 	endOffset := size - tailSize + int64(endAt)
+	// Some exporters emit the ZIP64 footer even when the directory still
+	// fits in the classic fields. Require both representations to agree.
+	const footer = 56 + 20
+	if endOffset-int64(directoryOffset)-int64(directoryBytes) == footer {
+		var buf [footer]byte
+		if _, err := source.ReadAt(buf[:], endOffset-footer); err != nil {
+			return fmt.Errorf("read ZIP64 footer: %w", err)
+		}
+		u32, u64 := binary.LittleEndian.Uint32, binary.LittleEndian.Uint64
+		if u32(buf[:]) != 0x06064b50 || u64(buf[4:]) != 44 || u64(buf[16:]) != 0 ||
+			u64(buf[24:]) != uint64(records) || u64(buf[32:]) != uint64(records) ||
+			u64(buf[40:]) != uint64(directoryBytes) || u64(buf[48:]) != uint64(directoryOffset) ||
+			u32(buf[56:]) != 0x07064b50 || u32(buf[60:]) != 0 ||
+			u64(buf[64:]) != uint64(endOffset-footer) || u32(buf[72:]) != 1 {
+			return errors.New("inconsistent ZIP64 directory or locator")
+		}
+		endOffset -= footer
+	}
 	if int64(directoryOffset)+int64(directoryBytes) != endOffset {
 		return errors.New("ZIP central directory extent does not match end record")
 	}
@@ -92,9 +110,9 @@ func CheckZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int6
 		if binary.LittleEndian.Uint16(header[34:]) != 0 {
 			return errors.New("multi-disk ZIP central directory entry is unsupported")
 		}
+		needsOffset := binary.LittleEndian.Uint32(header[42:]) == 0xffffffff
 		if binary.LittleEndian.Uint32(header[20:]) == 0xffffffff ||
-			binary.LittleEndian.Uint32(header[24:]) == 0xffffffff ||
-			binary.LittleEndian.Uint32(header[42:]) == 0xffffffff {
+			binary.LittleEndian.Uint32(header[24:]) == 0xffffffff {
 			return errors.New("ZIP64 central directory entry is unsupported")
 		}
 		nameBytes := int64(binary.LittleEndian.Uint16(header[28:]))
@@ -117,10 +135,16 @@ func CheckZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int6
 					return errors.New("malformed ZIP central directory extra field extent")
 				}
 				if binary.LittleEndian.Uint16(field[:2]) == 0x0001 {
-					return errors.New("ZIP64 central directory extra field is unsupported")
+					if !needsOffset || fieldBytes != 8 || binary.LittleEndian.Uint64(field[4:]) >= uint64(directoryOffset) {
+						return errors.New("invalid ZIP64 local header offset")
+					}
+					needsOffset = false
 				}
 				field = field[4+fieldBytes:]
 			}
+		}
+		if needsOffset {
+			return errors.New("missing ZIP64 local header offset")
 		}
 		count++
 		position += entryBytes
