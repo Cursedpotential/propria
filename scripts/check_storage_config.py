@@ -87,6 +87,13 @@ def runtime_source(path: str) -> bool:
     )
 
 
+def check_source(path: str) -> bool:
+    file = PurePosixPath(path)
+    if file.suffix in {".yaml", ".yml", ".env"} or file.name.startswith(".env"):
+        return "deploy" in file.parts or file.name.startswith("compose") or ".env" in file.name
+    return runtime_source(path)
+
+
 def added_lines(comparison: str):
     path = ""
     line_number = 0
@@ -108,14 +115,14 @@ def added_lines(comparison: str):
             in_hunk = True
             line_number = int(match[1])
         elif in_hunk and line.startswith(("+", " ")):
-            if line.startswith("+") and runtime_source(path):
+            if line.startswith("+") and check_source(path):
                 yield path, line_number, line[1:]
             line_number += 1
 
 
 def tracked_lines():
     for path in git("ls-files", "--cached", "-z").split("\0"):
-        if runtime_source(path):
+        if check_source(path):
             file = ROOT / path
             if file.is_file() and not file.is_symlink():
                 for line_number, line in enumerate(
@@ -332,6 +339,12 @@ def duplicate_functions(comparison: str, audit: bool):
 
 def violations(path: str, line: str):
     if line.lstrip().startswith(("#", "//", "/*", "* ", "--", '"""', "'''")):
+        return
+    if re.search(r"\b(?:LITELLM|ENTITY_MODEL|AI_CONTEXT_(?:MODEL|SEGMENT))_BASE_URL\b.*https?://", line, re.I) or re.search(
+        r"https?://litellm(?:[.:/]|\b)", line, re.I
+    ):
+        yield "model gateway URL literal: use project.LITELLM_BASE_URL"
+    if not runtime_source(path):
         return
     if re.search(r"""['"](?:google-drive|vault-v1)['"]""", line):
         yield "resolve the mount through the configured source roots"
