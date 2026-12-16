@@ -48,3 +48,5 @@ Defer the platform-wide atomic tool catalog until the Think and Family Court rew
 - [x] Verified Court selection and preview in ChatGPT. Published the SurrealDB workspace, skills, five saved roles and code mode. [Live verification](handoffs/HANDOFF-2026-12-16-court-surreal-plugins.md)
 
 - [x] TASK-291 verified SurrealDB node and link creation, editing and independent readback in ChatGPT. [Graph receipts and browser limits](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md)
+
+- [x] TASK-291 consolidated SurrealDB access on the hosted plugin. [Verified client settings](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md#single-hosted-plugin-correction)

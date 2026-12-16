@@ -25,3 +25,23 @@ None.
 
 ## Limits and resumption
 ChatGPT temporarily failed to reopen two earlier conversations and displayed retry times. Try in chat from the installed plugin repeatedly loaded the live database in fresh sessions. Graph Reload succeeded. Find on canvas searches up to 16 rows plus endpoints. Use Query & code for larger searches. The app uses charcoal, mint and amber. Both pane sizes were visually checked. The browser automation refused drag input inside a fractional iframe, so drag and pan remain unverified. Layout is view-local. No live Claude verification. Recheck any later deployments with the same record IDs before retrying a save.
+
+## Single hosted plugin correction
+
+### RULINGS
+Use one hosted SurrealDB plugin. Its [existing ChatGPT app](https://chatgpt.com/plugins/plugin_asdk_app_6b22d25b27c481919faa517ba78af498) and its three hosted tools are the active source in Codex. The client URL is https://propria-surreal-db.mcp.mitechconsult.com/mcp.
+
+### DEAD
+The local marketplace registrations in both clients and the legacy standalone Codex Docstore binding were disabled. Leave those entries inactive. No hosted service was removed.
+
+### PIVOTED
+Claude Code is an HTTP client of the same URL. Its user configuration references the existing user environment variable. The marketplace package is no longer required at runtime.
+
+### UNCOMMITTED
+User settings belong outside Git. Original local packages retained disabled. No release or infrastructure changes for this correction.
+
+### BLOCKED ON OWNER
+None. Restart clients for prior tool catalogs to unload.
+
+### Evidence and resumption
+Codex CLI reported both local sources disabled. Claude Code reported Connected with the Windows user environment loaded and the old plugin-prefixed server was absent. The current shell did not inherit that user variable. No Claude model request was made. Hosted plugin readbacks matched the primary tag, cloud node and directed link. Docstore returned probata/docs. The hosted package contains three entry skills and five roles. Fresh remote discovery reported open-workspace, search and execute. Verify after any future client changes using the same records. ReAct verification c0a1ea6d4d644eefbbdce2e80d2ea0c2, Stele TASK-291 and Engram conv_qpoCSHAv_hmHZEkEny7L0.
