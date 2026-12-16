@@ -45,3 +45,27 @@ None. Restart clients for prior tool catalogs to unload.
 
 ### Evidence and resumption
 Codex CLI reported both local sources disabled. Claude Code reported Connected with the Windows user environment loaded and the old plugin-prefixed server was absent. The current shell did not inherit that user variable. No Claude model request was made. Hosted plugin readbacks matched the primary tag, cloud node and directed link. Docstore returned probata/docs. The hosted package contains three entry skills and five roles. Fresh remote discovery reported open-workspace, search and execute. Verify after any future client changes using the same records. ReAct verification c0a1ea6d4d644eefbbdce2e80d2ea0c2, Stele TASK-291 and Engram conv_qpoCSHAv_hmHZEkEny7L0.
+
+## Direct connector correction · 2.2.0
+
+### DEAD
+The earlier statement about a single active client connection did not account for calls inside the workspace. Release 2.1 still used outbound MCP for every operation. Analysis and docs used SurrealDB's native MCP. Cloud and memory reached separate MCP adapters on Linode.
+
+### PIVOTED
+[Implementation](https://github.com/Cursedpotential/propria-plugins/commit/92d914054d5d2894ebc12f2533d5856b67d7c236) and [trace handling](https://github.com/Cursedpotential/propria-plugins/commit/85764f717019659a0c12fcff483013b0e6967e96) now serve the same private ChatGPT plugin and app binding. The hosted runtime bundles its schemas. Code mode issues HTTPS RPC or GraphQL to database origins, and REST to the configured Agent Memory context. Only the incoming ChatGPT app connection uses the MCP gateway. Existing standalone services remain available for other uses.
+
+### RULINGS
+One hosted plugin, no plugin-to-plugin delegation. The existing UI calls its own search and execute tools. The bundled catalog must be reviewed when provider schemas change.
+
+### UNCOMMITTED
+Runtime credentials remain in Coolify. No local client was reinstalled. The marketplace checkout was clean. Unrelated edits in Propria are excluded.
+
+### BLOCKED ON OWNER
+None.
+
+### Evidence and resumption
+- Private release splugrel_6b230d4b15b481919607a3b4f988b655. Existing Coolify app, deployments wii1ktajplbs74jfmosvnzfy then pfzo3gpuje20qutvlrrqo6a9. The previous host-only environment-file issue and database deployment are unchanged by this release.
+- TASK-291, Unified Thinking ReAct 4d87f47c191545198569e7fc8803de13, Engram conv_qpoCSHAv_hmHZEkEny7L0. Existing three tools. Hosted inputs match the previous 14 analysis, 14 docs, 13 cloud and 7 memory schemas. The original 33 skill files remain discoverable.
+- The connector changed only the existing deployment tag in analysis/main and read it back. In main/main it created mcp_deployment_receipt:surreal_workspace_220_92d9140 and mcp_deployment_receipt:direct_workspace_220_updates_210 pointing to the earlier graph release. Independent reads confirmed the stored commit and endpoints. Final runtime receipt updated and verified separately. Docstore scope returned probata/docs.
+- Fetched the registered UI via the authenticated route. Ran its schema, page and record queries through the same execute tool. Four nodes, three directed edges, expected release ID and a revision fingerprint returned. Post-release browser rendering was unavailable in this session. Previous visual verification applies to the unchanged UI.
+- Final verification sample from workspace outbound HTTP logs had 16 Cloud RPC, two Analysis RPC, one Docstore RPC, one memory REST. All 20 returned HTTP 200. No outbound MCP. Agent Memory returned a hit and trace. The provider separately returned 404 for the ID. The workspace preserves the inline trace and resolves trace_ref inside the same execution. Separate later lookups still depend on vendor retention.

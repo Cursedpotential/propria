@@ -51,3 +51,5 @@ Defer the platform-wide atomic tool catalog until the Think and Family Court rew
 - [x] TASK-291 verified SurrealDB node and link creation, editing and independent readback in ChatGPT. [Graph receipts and browser limits](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md)
 
 - [x] TASK-291 consolidated SurrealDB access on the hosted plugin. [Verified client settings](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md#single-hosted-plugin-correction)
+
+- [x] TASK-291 removed outbound MCP dependencies from the single hosted SurrealDB workspace. [Live route and write verification](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md#direct-connector-correction--220)
