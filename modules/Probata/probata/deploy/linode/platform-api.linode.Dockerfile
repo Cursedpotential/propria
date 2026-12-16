@@ -8,7 +8,6 @@ COPY modules/Probata/probata/modules/forks/sbv/cmd/sms-preview/ ./cmd/sms-previe
 RUN --mount=type=cache,id=propria-linode-worker-gomod,target=/go/pkg/mod --mount=type=cache,id=propria-linode-worker-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -tags fts5 -trimpath -o /out/sms-preview ./cmd/sms-preview
 
 FROM node:22-alpine AS webbuild
-ENV NODE_OPTIONS=--max-old-space-size=1024
 WORKDIR /src/modules/workbench/web
 COPY modules/Probata/probata/modules/workbench/web/package.json modules/Probata/probata/modules/workbench/web/package-lock.json ./
 RUN --mount=type=cache,id=propria-linode-web-npm,target=/root/.npm npm ci --no-audit --no-fund
