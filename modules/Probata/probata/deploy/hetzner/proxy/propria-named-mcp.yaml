@@ -132,6 +132,7 @@ http:
       headers:
         customRequestHeaders:
           X-MCP-Resource: https://propria-surreal-db.mcp.mitechconsult.com/mcp
+          X-Context-Forge-Gateway-Id: "173c2aecbd994ca7b90d46dccc21b1f1"
         customResponseHeaders:
           WWW-Authenticate: 'Bearer resource_metadata="https://propria-surreal-db.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
     named-surreal-cloud-db-rpc:
