@@ -16,7 +16,7 @@ services:
         format: raw
     volumes:
       - type: bind
-        source: /srv/propria/volumes/proffer/derive-scratch/sms-cache
+        source: /data/probata/volumes/proffer/derive-scratch/sms-cache
         target: &sms_cache_root /data/proffer/derive-scratch/sms-cache
         read_only: true
         bind:
@@ -41,9 +41,11 @@ services:
         target: /data/inbox
         read_only: false
       - type: bind
-        source: /srv/ingest
+        source: /data/probata/volumes/ingest
         target: /data/ingest
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
         source: /data/probata/volumes/ingest-staging
         target: /data/ingest-staging
@@ -58,10 +60,6 @@ services:
         read_only: false
         bind:
           propagation: rslave
-      - type: bind
-        source: /data/probata/secrets/brain-runtime/review-key
-        target: /run/secrets/brain-review-key
-        read_only: true
       - type: bind
         source: /data/probata/secrets/gdrive
         target: /run/secrets/gdrive
@@ -125,6 +123,8 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
     environment:
+      BRAIN_BASE_URL: ""
+      BRAIN_REVIEW_KEY_FILE: ""
       SMSRAW_CACHE_ROOT: *sms_cache_root
       LITELLM_BASE_URL: "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
       OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"

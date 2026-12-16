@@ -14,6 +14,11 @@ services:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
+      BRAIN_BASE_URL: ""
+      BRAIN_REVIEW_KEY_FILE: ""
+      BRAIN_API_KEY_FILE: ""
+      PACKAGE_BRAIN_KEY_FILE: ""
+      PACKAGE_BRAIN_STAGES: "off"
       PROFFER_RETRIEVAL_BATCH_ROWS: "${PROFFER_RETRIEVAL_BATCH_ROWS:-}"
       PROFFER_RETRIEVAL_MAX_BYTES: "${PROFFER_RETRIEVAL_MAX_BYTES:-}"
       PROFFER_RETRIEVAL_MAX_INDEX_ROWS: "${PROFFER_RETRIEVAL_MAX_INDEX_ROWS:-}"
@@ -51,29 +56,41 @@ services:
         bind:
           propagation: rslave
       - type: bind
-        source: /srv/propria/volumes/proffer/derive-scratch
+        source: /data/probata/volumes/proffer/derive-scratch
         target: /data/proffer/derive-scratch
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
-        source: /srv/propria/volumes/proffer/inventory-manifests
+        source: /data/probata/volumes/proffer/inventory-manifests
         target: /data/proffer/inventory-manifests
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
-        source: /srv/propria/volumes/proffer/library-validation
+        source: /data/probata/volumes/proffer/library-validation
         target: /data/proffer/library-validation
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
-        source: /srv/propria/volumes/proffer/normalized-bundles
+        source: /data/probata/volumes/proffer/normalized-bundles
         target: /data/proffer/normalized-bundles
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
-        source: /srv/propria/volumes/proffer/parser-bundles
+        source: /data/probata/volumes/proffer/parser-bundles
         target: /data/proffer/parser-bundles
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
-        source: /srv/propria/volumes/proffer/source-objects
+        source: /data/probata/volumes/proffer/source-objects
         target: /data/proffer/source-objects
         read_only: false
+        bind:
+          create_host_path: false
       - type: bind
         source: /data/probata/secrets/ai-content-providers
         target: /run/secrets/ai-content
@@ -89,14 +106,6 @@ services:
       - type: bind
         source: /data/probata/secrets/analysis-graph/analysis-surreal-user
         target: /run/secrets/analysis-surreal-user
-        read_only: true
-      - type: bind
-        source: /data/probata/secrets/brain-runtime/proffer-worker-agent-key
-        target: /run/secrets/brain-agent-key
-        read_only: true
-      - type: bind
-        source: /data/probata/secrets/brain-runtime/proffer-worker-review-key
-        target: /run/secrets/brain-review-key
         read_only: true
       - type: bind
         source: /data/probata/secrets/family-court/case-mcp-token
@@ -203,9 +212,11 @@ services:
         target: /run/secrets/validator-user
         read_only: true
       - type: bind
-        source: /srv/propria/volumes/proffer/derive-scratch/source-placement
+        source: /data/probata/volumes/proffer/derive-scratch/source-placement
         target: /data/proffer/derive-scratch/source-placement
         read_only: false
+        bind:
+          create_host_path: false
     command: null
     networks:
       probata:

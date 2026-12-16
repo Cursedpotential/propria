@@ -86,7 +86,17 @@ def _same_source(registered, original: dict) -> bool:
     receipt = original.get("location_receipt") or {}
     uri = urlsplit(registered.source_ref)
     key = unquote(uri.path.lstrip("/"))
-    return (uri.scheme in accepted_storage_schemes() and receipt.get("package_id") == registered.unit_id
+    # The receipt can name the pre-recovery object. Only the current, verified
+    # placement is opened in reopen(). Never resolve a historical provider here.
+    live = urlsplit(original["source_ref"])
+    if live.scheme not in accepted_storage_schemes() or not live.netloc:
+        return False
+    prior_scheme = receipt.get("storage_scheme")
+    if prior_scheme and prior_scheme != uri.scheme:
+        return False
+    if uri.scheme not in accepted_storage_schemes() and uri.scheme != "b2":
+        return False
+    return (receipt.get("package_id") == registered.unit_id
             and uri.netloc == receipt.get("bucket") and key == receipt.get("key")
             and registered.provider_version_id == receipt.get("b2_version")
             and _pinned_length(registered, original) is not None)
