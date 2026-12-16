@@ -45,4 +45,4 @@ Defer the platform-wide atomic tool catalog until the Think and Family Court rew
 
 - [ ] TASK-21 · Verify dense RAW, normalized and import screens with real conversations, source details, flags, media, dates, totals and paging. Confirm provider-specific upload indexing through Studio.
 
-- [ ] Verify Court Filing System selection and page preview inside ChatGPT. Reconcile the SurrealDB plugin with local skills, five saved agents, hosted targets and code mode under TASK-291.
+- [x] Verified Court selection and preview in ChatGPT. Published the SurrealDB workspace, skills, five saved roles and code mode. [Live verification](handoffs/HANDOFF-2026-12-16-court-surreal-plugins.md)
