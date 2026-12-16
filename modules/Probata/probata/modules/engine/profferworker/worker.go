@@ -256,6 +256,7 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ReviewClaim, workflow.RegisterOptions{Name: chatshistory.ClaimReviewName})
 	registrar.RegisterActivityWithOptions(agent.RetrieveClaim, activity.RegisterOptions{Name: chatshistory.RetrieveActivity})
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
@@ -614,7 +615,11 @@ func Run(ctx context.Context, cfg Config) error {
 		agentBrain = nil
 	}
 	registrations.AgentBrain = agentBrain
-	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, workerOptions(cfg))
+	options := workerOptions(cfg)
+	if err := installBudget(&options, strings.TrimSpace(os.Getenv("PROFFER_ACTIVITY_BUDGET_FILE"))); err != nil {
+		return err
+	}
+	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, options)
 	RegisterAll(temporalWorker, registrations)
 	registerHoldingsCopy(temporalWorker, pool, cfg.DeriveScratchDir, registrations.ToolkitPreservation.Stores)
 	RegisterExtraction(temporalWorker, registrations.Extraction)
@@ -658,7 +663,7 @@ func Run(ctx context.Context, cfg Config) error {
 	slog.Info(
 		"universal import worker started",
 		"task_queue", cfg.TemporalTaskQueue,
-		"max_concurrent_activities", cfg.MaxConcurrentActivities,
+		"max_concurrent_activities", options.MaxConcurrentActivityExecutionSize,
 		"namespace", cfg.TemporalNamespace,
 		"activity_count", len(stagegraph.Stages),
 		"n8n_flow_activity", platformtemporal.RunFlowActivityName,

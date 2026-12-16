@@ -14,6 +14,8 @@ services:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
+      PROFFER_MAX_CONCURRENT_ACTIVITIES: "${PROFFER_MAX_CONCURRENT_ACTIVITIES:-3}"
+      PROFFER_ACTIVITY_BUDGET_FILE: "${PROFFER_ACTIVITY_BUDGET_FILE:-/etc/propria/activity-budget.json}"
       LITELLM_BASE_URL: &gateway "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
       AI_CONTEXT_MODEL_BASE_URL: *gateway
       AI_CONTEXT_SEGMENT_BASE_URL: *gateway
