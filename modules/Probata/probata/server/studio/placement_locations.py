@@ -11,6 +11,8 @@ from propria_containerkit.locations import (
     upload_storage_scheme,
 )
 
+from propria_containerkit.storage_config import ACTIVE_STORAGE_SCHEMES
+
 RECOVERY_KIND = "placement_storage_recovery"
 
 
@@ -42,11 +44,12 @@ def working_location(member: dict, association_id: str, recoveries: dict, stores
     """A historical placement can be opened through a verified recovery of its exact bytes."""
     key, version = member["destination"], member["destination_version"]
     recovered = recoveries.get(recovery_key(association_id, key, version))
-    if recovered and recovered["size"] == member["size"]:
+    if (recovered and recovered["storage_scheme"] in ACTIVE_STORAGE_SCHEMES
+            and recovered["size"] == member["size"]):
         if (recovered["storage_scheme"], recovered["bucket"]) in stores:
             return dict(recovered)
     scheme = member.get("storage_scheme") or "b2"
-    if (scheme, member["bucket"]) not in stores:
+    if scheme not in ACTIVE_STORAGE_SCHEMES or (scheme, member["bucket"]) not in stores:
         return None
     location = {
         "storage_scheme": scheme, "bucket": member["bucket"], "key": key,

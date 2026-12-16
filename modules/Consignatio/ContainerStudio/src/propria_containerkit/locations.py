@@ -40,6 +40,7 @@ from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
 from .quality import QUALITY_FIELDS, copy_quality_policy
+from .storage_config import ACTIVE_STORAGE_SCHEMES
 
 def _primary_setting(name: str, environ: Mapping[str, str] | None) -> str:
     env = os.environ if environ is None else environ
@@ -50,7 +51,10 @@ def _primary_setting(name: str, environ: Mapping[str, str] | None) -> str:
 
 
 def primary_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
-    return _primary_setting("PROPRIA_PRIMARY_STORAGE_SCHEME", environ).lower()
+    scheme = _primary_setting("PROPRIA_PRIMARY_STORAGE_SCHEME", environ).lower()
+    if scheme not in ACTIVE_STORAGE_SCHEMES:
+        raise ValueError("PROPRIA_PRIMARY_STORAGE_SCHEME must be gdrive or linode")
+    return scheme
 
 
 def primary_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
@@ -118,7 +122,10 @@ def upload_storage_volume_name(environ: Mapping[str, str] | None = None) -> str:
 def upload_storage_scheme(environ: Mapping[str, str] | None = None) -> str:
     """The upload signing scheme, falling back to the primary storage scheme."""
     env = os.environ if environ is None else environ
-    return (env.get("PROPRIA_UPLOAD_STORAGE_SCHEME") or "").strip().lower() or primary_storage_scheme(env)
+    scheme = env.get("PROPRIA_UPLOAD_STORAGE_SCHEME", "").strip().lower() or primary_storage_scheme(env)
+    if scheme not in ACTIVE_STORAGE_SCHEMES:
+        raise ValueError("PROPRIA_UPLOAD_STORAGE_SCHEME must be gdrive or linode")
+    return scheme
 
 
 def upload_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
@@ -129,7 +136,7 @@ def upload_storage_bucket(environ: Mapping[str, str] | None = None) -> str:
 
 def accepted_storage_schemes(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Object-store locator schemes accepted for pinned sources."""
-    return tuple(dict.fromkeys((primary_storage_scheme(environ), upload_storage_scheme(environ), "b2", "s3", "gdrive", "linode")))
+    return ACTIVE_STORAGE_SCHEMES
 
 
 #: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already
@@ -297,21 +304,19 @@ class SourceLocations:
         return match, self.roots[match].joinpath(*relative.split("/")), relative
 
     def _schemes(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys((self.scheme, "b2", "s3")))
+        return (self.scheme,) if self.scheme in ACTIVE_STORAGE_SCHEMES else ()
 
     def _from_uri(self, uri: str | None) -> tuple[str, Path, str] | None:
         """(root ID, local file, relative path) from a stored ``file://`` or object-store URI, through aliases and prefixes."""
         if not uri:
             return None
-        from .preview import aliased
-
         parsed = urlparse(uri)
         if parsed.scheme == "file":
-            local = Path(url2pathname(aliased(parsed.path, self.mount_aliases)))
+            local = Path(url2pathname(parsed.path))
             hit = self._inside(local)
             return (hit[0], local, self._resolved(local).relative_to(hit[1]).as_posix()) if hit else None
-        if parsed.scheme in self._schemes():
-            return self.local_for_key(current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes))
+        if parsed.scheme in self._schemes() and parsed.netloc == self.bucket:
+            return self.local_for_key(unquote(parsed.path).lstrip("/"))
         return None
 
     def key_for_uri(self, uri: str | None) -> str | None:
@@ -323,8 +328,8 @@ class SourceLocations:
         if not uri:
             return None
         parsed = urlparse(uri)
-        if parsed.scheme in self._schemes():
-            return current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes) or None
+        if parsed.scheme in self._schemes() and parsed.netloc == self.bucket:
+            return unquote(parsed.path).lstrip("/") or None
         hit = self._from_uri(uri) if parsed.scheme == "file" else None
         prefix = None if hit is None else self._key_prefix(hit[0])
         return None if prefix is None else prefix + hit[2]
@@ -334,8 +339,7 @@ class SourceLocations:
         if scheme in self._schemes():
             prefix = self._key_prefix(root_id)
             if prefix is not None:
-                target_scheme = self.scheme if scheme == "s3" else scheme
-                return f"{target_scheme}://{self.bucket}/{prefix}{relative}"
+                return f"{scheme}://{self.bucket}/{prefix}{relative}"
         return local.as_uri()
 
     # -- the contract ------------------------------------------------------------------------------------------
@@ -365,8 +369,11 @@ class SourceLocations:
 
     def _locate(self, *, path: str, uri: str | None, source_identity: str | None) -> Resolved | SourceUnresolved:
         """One uncached resolution (``resolve`` without the archive fragment); a miss is returned, not raised."""
-        scheme = urlparse(uri or "").scheme or "file"
+        parsed = urlparse(uri or "")
+        scheme = parsed.scheme or "file"
         tried: list[str] = []
+        if scheme != "file" and (scheme not in self._schemes() or parsed.netloc != self.bucket):
+            return SourceUnresolved(path, uri, tried)
         for basis, hit in (("scan_root_and_path", self._from_identity(source_identity, path)),
                            ("stored_uri_through_config", self._from_uri(uri))):
             if hit is None:

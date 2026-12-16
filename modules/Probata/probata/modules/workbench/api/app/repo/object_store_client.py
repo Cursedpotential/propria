@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import logging
 import mimetypes
+import os
 import re
 from functools import lru_cache
 from typing import IO
@@ -26,6 +27,7 @@ import boto3  # noqa: F401  (tests patch the SDK through this module; clients ar
 from botocore.exceptions import ClientError
 
 from propria_containerkit.locations import primary_root_id
+from propria_containerkit.storage_config import STORES_ENV, parse_object_stores
 from app.config import settings
 from app.repo import object_store_factory
 from app.types.source_roots import (
@@ -58,8 +60,8 @@ CASEBIBLE_SORTED_ROOT_ID = "r2-sorted"
 @lru_cache(maxsize=1)
 def get_r2_client():
     """The store fixed Workbench staging (``nexus``) and Case Bible Sorted live in."""
-    stores = configured_object_stores(legacy_r2_path=get_casebible_r2_config_path())
-    return object_store_factory.build_store_client(str(stores.get("r2", "")).strip(), "r2")
+    stores = parse_object_stores(os.environ.get(STORES_ENV, ""), legacy_r2_path=get_casebible_r2_config_path())
+    return object_store_factory.build_store_client(stores.get("r2", ""), "r2")
 
 
 @lru_cache(maxsize=8)

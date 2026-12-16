@@ -22,6 +22,7 @@ from .object_store import (
 )
 
 _FOLDER_MIME = "application/vnd.google-apps.folder"
+_SHORTCUT_MIME = "application/vnd.google-apps.shortcut"
 _FILE_FIELDS = (
     "id,name,mimeType,size,modifiedTime,md5Checksum,sha256Checksum,"
     "headRevisionId,appProperties,trashed"
@@ -314,7 +315,7 @@ class GoogleDriveStore:
             "trashed = false",
         ]
         if folder_only:
-            clauses.append(f"mimeType = '{_FOLDER_MIME}'")
+            clauses.append(f"(mimeType = '{_FOLDER_MIME}' or mimeType = '{_SHORTCUT_MIME}')")
         else:
             clauses.append(f"mimeType != '{_FOLDER_MIME}'")
         data = await self._json(
@@ -322,7 +323,7 @@ class GoogleDriveStore:
             self._api_url("/drive/v3/files"),
             params={
                 "q": " and ".join(clauses),
-                "fields": f"nextPageToken,files({_FILE_FIELDS})",
+                "fields": f"nextPageToken,files({_FILE_FIELDS},shortcutDetails(targetId,targetMimeType))",
                 "pageSize": "2",
                 "orderBy": "modifiedTime desc",
                 "supportsAllDrives": "true",
@@ -334,6 +335,11 @@ class GoogleDriveStore:
         if isinstance(files, list) and (len(files) > 1 or data.get("nextPageToken")):
             raise ObjectStoreError(f"Google Drive has ambiguous children named {name!r}")
         if isinstance(files, list) and files and isinstance(files[0], dict):
+            if folder_only and files[0].get("mimeType") == _SHORTCUT_MIME:
+                target = files[0].get("shortcutDetails") or {}
+                if target.get("targetMimeType") != _FOLDER_MIME or not target.get("targetId"):
+                    raise ObjectStoreError("Drive shortcut does not resolve to a folder")
+                return {"id": target["targetId"], "mimeType": _FOLDER_MIME}
             return files[0]
         return None
 

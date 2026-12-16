@@ -43,6 +43,15 @@ async def recover(args, env):
         bucket = primary_storage_bucket(env)
         async with service.object_store("gdrive", bucket) as objects:
             drive = await objects.head_optional(args.key)
+            if args.source_key:
+                source = await objects.head_optional(args.source_key)
+                if (not source or source["version"] != args.source_version
+                        or source["size"] != previous["size"] or source["sha256"] != args.sha256):
+                    raise ValueError("Drive source does not match the verified revision, checksum and size")
+                if drive is None:
+                    await objects.copy_object(args.source_key, args.source_version, source["size"],
+                                              args.key, source["copy_metadata"])
+                    drive = await objects.head_optional(args.key)
             if not drive or drive["size"] != previous["size"] or drive["sha256"] != args.sha256:
                 raise ValueError("Drive file does not match the verified checksum and original size")
             await objects.verified_placement(args.key, drive["version"], drive["size"], args.key)
@@ -62,6 +71,8 @@ async def recover(args, env):
                 raise ValueError("A different recovery has already been published for this source")
             receipt = {"association_id": association_id, "previous_key": args.key, "previous_version": prior_version,
                        "location": location, "package_id": args.package, "actor": args.actor}
+            if args.source_key:
+                receipt.update(source_key=args.source_key, source_version=args.source_version)
             row_id = digest_id(RECOVERY_KIND, args.cell, *ref)
             row = {"unit_id": row_id, "kind": RECOVERY_KIND, "plan_id": plan_id, "container_id": args.cell,
                    "receipt_json": json.dumps(receipt, sort_keys=True), "published_at": utcnow()}
@@ -77,7 +88,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cell", "package", "key", "sha256", "actor"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--source-key")
+    parser.add_argument("--source-version")
     args = parser.parse_args()
+    if bool(args.source_key) != bool(args.source_version):
+        parser.error("Supply both the Drive source key and its exact revision")
     if not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
         parser.error("Supply the SHA-256 of the independently verified original")
     env = with_password_file(os.environ)

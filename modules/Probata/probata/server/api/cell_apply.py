@@ -495,7 +495,7 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     if any(m["package_id"] != package_id for m in placed):
         raise HTTPException(502, "Published placement does not describe this Apply's package")
     source_ids = {(m["occurrence_id"], m["version_id"]): m.get("source_id") for m in marker["context"]["members"]}
-    return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
+    return _verify_package_placement(ws, plan, relocation, package_id, placed, source_ids)
 
 
 async def _verify_drive_placement(placed: list[dict], pack_path: str) -> None:
@@ -563,14 +563,27 @@ def _authorized_linode_repair(bucket, pack_path: str, member: dict, current: dic
     return repaired is not None and current.get("size") == repaired["size"]
 
 
-def _verify_package_placement(plan: dict, relocation: dict, package_id: str, placed: list[dict],
+def _verify_package_placement(ws: Any, plan: dict, relocation: dict, package_id: str, placed: list[dict],
                               source_ids: dict[tuple[str, str], str | None]) -> dict:
     """Read operational metadata from the Cell bucket and verify each member at its recorded provider."""
     from propria_containerkit.metadata_paths import package_metadata_prefix
 
     from server.studio.cell_bucket import CellBucket, CellBucketError
+    from server.studio.placement_locations import active_stores, recovered_locations, working_location
 
     cell_id = plan["container_id"]
+    recoveries = recovered_locations(MembershipStore(ws), cell_id)
+    stores = active_stores()
+    resolved = []
+    for member in placed:
+        locations = [working_location(member, aid, recoveries, stores) for aid in member["association_ids"]]
+        if not locations or not locations[0] or any(loc != locations[0] for loc in locations):
+            raise HTTPException(409, "Package needs verified storage recovery before it can be opened")
+        loc = locations[0]
+        resolved.append(member | {"storage_scheme": loc["storage_scheme"], "bucket": loc["bucket"],
+                                  "destination": loc["key"], "destination_version": loc["version"],
+                                  "destination_sha256": loc.get("sha256")})
+    placed = resolved
     folders = {m["package_folder"] for m in placed}
     if len(folders) != 1:
         raise HTTPException(502, "Published placement does not have one Package folder")
@@ -653,7 +666,7 @@ def package_receipt(ws: Any, cell_id: str, home: str, package_id: str, definitio
     if not placed or published != saved:
         return None
     source_ids = {(m["occurrence_id"], m["version_id"]): m["source_id"] for m in members}
-    return _verify_package_placement(plan, relocation, package_id, placed, source_ids)
+    return _verify_package_placement(ws, plan, relocation, package_id, placed, source_ids)
 
 
 def package_apply_status(ws: Any, package_id: str) -> str:

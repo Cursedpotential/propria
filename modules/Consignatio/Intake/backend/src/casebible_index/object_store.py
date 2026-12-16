@@ -31,6 +31,8 @@ from xml.etree import ElementTree
 
 import httpx
 
+from propria_containerkit.storage_config import is_backblaze_endpoint
+
 _EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
 DEFAULT_WINDOW_BYTES = 4 * 1024 * 1024
@@ -61,6 +63,8 @@ class StoreCredentials:
         parsed = urlsplit(values["endpoint_url"])
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ObjectStoreError("Object store endpoint_url must be an http(s) origin")
+        if is_backblaze_endpoint(values["endpoint_url"]):
+            raise ObjectStoreError("Backblaze B2 storage is retired")
         if parsed.query or parsed.fragment or parsed.path not in {"", "/"}:
             raise ObjectStoreError("Object store endpoint_url must be a bare origin")
         if not all(values.values()):
@@ -113,11 +117,11 @@ def credential_path(scheme: str) -> str:
 
 def configured_credentials(scheme: str | None = None):
     """Resolve the selected store without allowing a global credential to override a pin."""
+    selected = scheme if scheme is not None else primary_storage_scheme()
     if scheme is None and not os.getenv("OBJECT_STORES_JSON"):
         direct = os.getenv("INTAKE_OBJECT_STORE_CREDENTIALS", "").strip()
         if direct:
-            return _load_credentials(direct)
-    selected = scheme if scheme is not None else primary_storage_scheme()
+            return _load_credentials(direct, selected)
     return _load_credentials(credential_path(selected), selected)
 
 
@@ -134,6 +138,8 @@ def open_object_store(
 
     if isinstance(credentials, GDriveCredentials):
         return GoogleDriveStore(credentials, bucket, client, counters=counters)
+    if is_backblaze_endpoint(credentials.endpoint_url):
+        raise ObjectStoreError("Backblaze B2 storage is retired")
     if vault:
         from .investigation.container_move import CaseVaultStore
 

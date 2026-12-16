@@ -12,7 +12,7 @@ that touches Container Studio's working database, as ``server/studio/steps.py`` 
 - ``container_studio_upload_place_step``   ``{batch_id}``               -> ``{status, body}``: the package placed
 - ``container_studio_upload_failed_step``  ``{batch_id, error}``        -> the batch marked failed with the reason
 - ``unity_files_refresh_upload_step``      ``{batch_id}``               -> hashed Studio occurrences verified
-  for the batch, or the historical B2 landing-prefix index refreshed
+  for the batch
 
 Errors use the approval steps' classes: ``ProposalInvalid`` (final) for a bad request, ``ProposalConfiguration``
 (final) for a missing setting, ``ProposalActivityFailed`` final for the kit's 400/403/404/409/422 refusals and retried
@@ -21,9 +21,7 @@ otherwise (database unavailable).
 
 from __future__ import annotations
 
-import os
 import re
-import sys
 from typing import Any
 
 from server.studio.steps import (
@@ -81,7 +79,7 @@ def container_studio_upload_hashes_step(request: dict[str, Any]) -> dict[str, An
 
     Inputs: ``{batch_id, hashes: [{file_id, sha256, size, version_id}]}`` (at most 500). Output: ``{recorded,
     already}``. Effects: ``UploadStore.record_hashes``: the file rows gain ``sha256`` and each becomes one saved
-    observation (``b2://`` locator, version, size, hash). A hash that does not match its file is a final refusal.
+    observation (locator, version, size, hash). A hash that does not match its file is a final refusal.
     """
     batch_id = _batch(request, {"batch_id", "hashes"})
     hashes = request["hashes"]
@@ -132,59 +130,7 @@ def container_studio_upload_failed_step(request: dict[str, Any]) -> dict[str, An
 
 
 INDEX_STEP = "unity_files_refresh_upload_step"
-#: Where the one writer of casevault.index.files lives in the worker image (deploy/docker/proffer-worker/Dockerfile);
-#: a checkout uses modules/Consignatio/casebible/tools.
-TOOLS_DIR_ENV = "UNITY_REFRESH_TOOLS_DIR"
-DEFAULT_TOOLS_DIR = "/opt/casebible-tools"
 _LANDING = re.compile(r"uploads/\d{4}-\d{2}-\d{2}/upl_[0-9a-f]{32}/")
-
-
-def _upload_document(scheme: str) -> dict[str, str]:
-    """Load credentials for the provider recorded on the batch."""
-    from dataclasses import asdict
-    from casebible_index.object_store import ObjectStoreError, StoreCredentials, configured_credentials
-
-    try:
-        credentials = configured_credentials(scheme)
-        if not isinstance(credentials, StoreCredentials):
-            raise ObjectStoreError("The upload signer requires S3-compatible storage")
-        return asdict(credentials)
-    except ObjectStoreError as exc:
-        raise _error(str(exc), ERROR_CONFIGURATION, True) from exc
-
-
-def s3_listing(client, bucket: str, prefix: str):
-    """Yield the current version of every object under ``prefix`` as the refresh's LIVE rows (a live S3 listing).
-
-    Inputs: an S3 client, bucket, prefix. Output: ``{key, object_version_id, size, sha1, media_type, modtime}`` per
-    object (delete markers and older versions left out; sha1 and media_type are not in an S3 listing and stay None).
-    Effects: ListObjectVersions pages only.
-    """
-    request = {"Bucket": bucket, "Prefix": prefix, "MaxKeys": 1000}
-    while True:
-        page = client.list_object_versions(**request)
-        for version in page.get("Versions", []):
-            if version.get("IsLatest"):
-                modified = version.get("LastModified")
-                yield {"key": version["Key"], "object_version_id": version.get("VersionId"),
-                       "size": version.get("Size"), "sha1": None, "media_type": None,
-                       "modtime": modified.isoformat() if hasattr(modified, "isoformat") else modified}
-        if not page.get("IsTruncated"):
-            return
-        request["KeyMarker"] = page.get("NextKeyMarker")
-        request["VersionIdMarker"] = page.get("NextVersionIdMarker")
-
-
-def _refresher():
-    """Import the one writer of casevault.index.files (``unity_files_refresh_b2``) from its tools folder."""
-    folder = os.environ.get(TOOLS_DIR_ENV) or DEFAULT_TOOLS_DIR
-    if not os.path.isfile(os.path.join(folder, "unity_files_refresh_b2.py")):
-        raise _error(f"unity_files_refresh_b2.py is not in {folder}; set {TOOLS_DIR_ENV}", ERROR_CONFIGURATION, True)
-    if folder not in sys.path:
-        sys.path.insert(0, folder)
-    import unity_files_refresh_b2
-
-    return unity_files_refresh_b2
 
 
 def _verify_studio_upload_index(uploads, batch: dict, scheme: str, prefix: str) -> dict:
@@ -228,11 +174,9 @@ def _verify_studio_upload_index(uploads, batch: dict, scheme: str, prefix: str) 
 
 
 def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
-    """Verify the sealed batch index before adoption under the existing Activity name.
+    """Verify the sealed batch index before adoption under the existing Activity name."""
+    from propria_containerkit.storage_config import ACTIVE_STORAGE_SCHEMES
 
-    Studio uses saved hashed occurrences for non-B2 uploads. Historical B2
-    batches retain their original per-prefix Unity refresh.
-    """
     batch_id = _batch(request, {"batch_id"})
     from propria_containerkit.uploads import UploadStore
 
@@ -245,40 +189,11 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
             raise _error("only a sealed batch's own landing prefix uploads/<date>/<batch_id>/ is indexed",
                          ERROR_FAILED, True)
         scheme = batch.get("storage_scheme")
-        if not scheme:
-            raise _error("The upload batch has no saved storage provider", ERROR_CONFIGURATION, True)
-        if scheme != "b2":
-            return _kit(lambda: _verify_studio_upload_index(uploads, batch, scheme, prefix))
-
-    import boto3
-    import pyarrow as pa
-    from botocore.config import Config
-
-    # This step already runs DuckDB single-threaded inside a bounded child process.
-    pa.set_cpu_count(1)
-    pa.set_io_thread_count(1)
-    refresher = _refresher()
-    creds = _upload_document(scheme)
-    client = boto3.client("s3", endpoint_url=creds["endpoint_url"], region_name=creds["region"],
-                          aws_access_key_id=creds["access_key_id"], aws_secret_access_key=creds["secret_access_key"],
-                          config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
-    opts = {"AWS_ACCESS_KEY_ID": creds["access_key_id"], "AWS_SECRET_ACCESS_KEY": creds["secret_access_key"],
-            "AWS_ENDPOINT_URL": creds["endpoint_url"], "AWS_REGION": creds["region"],
-            "AWS_S3_ALLOW_UNSAFE_RENAME": "true"}
-    scratch = os.environ.get("TMPDIR")
-    if not scratch:  # the step runner sets it to this call's private scratch on disk; never fall back to tmpfs /tmp
-        raise _error("TMPDIR is not set: run this step through the worker's step runner", ERROR_CONFIGURATION, True)
-    work_db = os.path.join(scratch, "unity_files_refresh.duckdb")
-    try:
-        summary = refresher.refresh(s3_listing(client, batch["bucket"], prefix), opts, prefix=prefix,
-                                    work_db=work_db, log=lambda *args, **kwargs: None, quality_s3=client)
-    except SystemExit as stop:  # the script's own refusals (another writer, a lost commit): retried, nothing hidden
-        raise _error(f"Unity index refresh refused: {stop}", ERROR_FAILED, False) from None
-    with _membership_store() as store:
-        _kit(lambda: UploadStore(store.ws).note(batch_id, unity_index=summary))
-    return summary
+        if scheme not in ACTIVE_STORAGE_SCHEMES:
+            raise _error("The upload batch provider is no longer active", ERROR_CONFIGURATION, True)
+        return _kit(lambda: _verify_studio_upload_index(uploads, batch, scheme, prefix))
 
 
 __all__ = ["container_studio_upload_failed_step", "container_studio_upload_files_step",
-           "container_studio_upload_hashes_step", "container_studio_upload_place_step", "s3_listing",
+           "container_studio_upload_hashes_step", "container_studio_upload_place_step",
            "unity_files_refresh_upload_step"]

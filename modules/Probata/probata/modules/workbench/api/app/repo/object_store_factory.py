@@ -14,6 +14,8 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
+from propria_containerkit.storage_config import is_backblaze_endpoint
+
 
 @dataclass(frozen=True)
 class R2Config:
@@ -39,6 +41,8 @@ def build_store_client(config_path: str, scheme: str):
         raise RuntimeError(f"Platform object store {scheme} configuration is invalid")
     if payload.get("session_token") is not None and not isinstance(payload["session_token"], str):
         raise RuntimeError(f"Platform object store {scheme} configuration is invalid")
+    if scheme == "b2" or is_backblaze_endpoint(payload["endpoint_url"]):
+        raise RuntimeError("Backblaze B2 storage is retired")
     config = R2Config(**payload)
     return boto3.client(
         "s3",

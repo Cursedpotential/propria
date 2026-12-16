@@ -4,10 +4,19 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 STORES_ENV = "OBJECT_STORES_JSON"
 ROOTS_ENV = "SOURCE_ROOTS_JSON"
 _SCHEME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
+ACTIVE_STORAGE_SCHEMES = ("gdrive", "linode")
+
+
+def is_backblaze_endpoint(endpoint: str) -> bool:
+    host = (urlsplit(endpoint).hostname or "").rstrip(".").lower()
+    return "backblazeb2" in host.split(".")
+
+
 _RESERVED_SCHEMES = {"upload", "file", "http", "https", "s3"}
 
 
@@ -89,7 +98,11 @@ def parse_object_stores(raw: str, *, legacy_r2_path: str = "") -> dict[str, str]
 
 def configured_source_roots() -> dict[str, SourceRoot]:
     """Load the same authorized roots for Workbench and Intake."""
-    return parse_source_roots(os.environ.get(ROOTS_ENV, ""))
+    return {
+        root_id: root
+        for root_id, root in parse_source_roots(os.environ.get(ROOTS_ENV, "")).items()
+        if root.scheme in ACTIVE_STORAGE_SCHEMES
+    }
 
 
 def configured_object_stores(*, legacy_r2_path: str = "") -> dict[str, str]:
@@ -100,4 +113,5 @@ def configured_object_stores(*, legacy_r2_path: str = "") -> dict[str, str]:
     Side effects: reads process environment only; requesting the retired fallback raises ValueError.
     When to choose it: use for environment config; choose ``parse_object_stores`` for supplied JSON.
     """
-    return parse_object_stores(os.environ.get(STORES_ENV, ""), legacy_r2_path=legacy_r2_path)
+    stores = parse_object_stores(os.environ.get(STORES_ENV, ""), legacy_r2_path=legacy_r2_path)
+    return {scheme: path for scheme, path in stores.items() if scheme in ACTIVE_STORAGE_SCHEMES}
