@@ -37,3 +37,9 @@ Every stage needs its own Git commit, live readback, Stele update and Engram che
 ## Checkpoints
 
 - Plan recorded before implementation. No host assignments or deployments changed in this phase. Next step is the bounded Hetzner build of current main with rollback images retained on Linode.
+
+### 1 · Live, 16 December 2026
+
+undefined
+
+[Compiler and release guide](../../modules/Probata/probata/deploy/builds/README.md). The original worker image was saved as `platform-proffer-worker:rollback-b1af5a4e12f1` and Workbench as `platform-api:rollback-f5551655daa2`. The new archive SHA-256 values start with `541449e20bb4` and `c6227ba67d9e` respectively. Earlier worker deployment `bfyduvmqq7d81ehf3uizzdeq` detected source drift and `pe04z12luigzdny8rwaxcctv` failed during Compose interpolation. Both left the old container serving traffic. The account and source bodies remain in the original case stores.
