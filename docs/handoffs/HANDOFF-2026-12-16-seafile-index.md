@@ -4,7 +4,7 @@
 Retired bucket reads for active search. No calls made to that store during this check.
 
 ## PIVOTED
-Seafile holds new working documents. Raw sources remain in native storage. See PRP-003 §7 at 913c05999.
+SurrealDB owns working document content and revisions. Seafile holds associated files. The Seafile readback below proves file storage only. Raw sources remain in native storage. See PRP-003 §7 at 913c05999.
 
 ## RULINGS
 One Holdings search, canonical provider versions, no second ingestion of internal blocks or mounted views.

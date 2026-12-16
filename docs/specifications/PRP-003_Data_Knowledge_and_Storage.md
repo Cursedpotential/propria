@@ -69,7 +69,7 @@ A database-native record need not be serialized into a physical file merely to b
 | DuckLake catalog metadata and transaction snapshots; Holdings operational state | Existing PostgreSQL, isolated owner-scoped tables/catalogs | OWNER; production binding to verify |
 | Adopted-source index, metadata, membership references and search projections | Adopted-source tables in SurrealDB `analysis/main`. Cell Studio owns membership decisions. Chats passages and embeddings are a rebuildable projection of the approved chunks and pinned source. | OWNER; verify deployed bindings and the eligible index set |
 | Shared identity, aliases, definitions, reference documents and knowledge base | Reference-owned tables in SurrealDB `analysis/main`; preserve stable IDs and exact revisions | OWNER; TASK-17 and TASK-32; verify deployed bindings |
-| Adopted AI chat originals and derived conversation documents | Original export in its Cell Package, generated working documents in Seafile, linked by exact source and manifest revisions | OWNER; [bulk export contract](../decisions/2026-12-02-bulk-ai-chat-conversation-documents.md) and TASK-22 |
+| Adopted AI chat originals and derived conversation documents | Original export in its Cell Package, one JSONL document per conversation in its Package and application document content in SurrealDB, linked by exact source and manifest revisions | OWNER; [bulk export contract](../decisions/2026-12-02-bulk-ai-chat-conversation-documents.md) and TASK-22 |
 | Selected human messaging, reviewed knowledge, claims/events, typed graph and intermediate products | SurrealDB `analysis/main` | OWNER; retain Analysis namespace; typed publication and live validation pending |
 | Geodata and geographic analysis | Existing Geo scope within Analysis (reported `analysis/geo`, `geo2`); eventual Main/Geo merge deferred | OWNER; TASK-29; no physical move authorization |
 | Evidence layer | Separate future design; no automatic evidence promotion or settled schema | OWNER; TASK-31 |
@@ -102,16 +102,16 @@ An older owner decision allowed dropping redundant full backups when all content
 
 ## 7. Storage tiers and migration direction
 
-**Owner decision, 2026-12-16.** Keep raw originals in their registered native storage outside Seafile. Store newly authored and generated working documents in Seafile libraries. Package manifests, verification receipts and original dependencies remain with their owning workflows. This decision does not migrate existing files or move databases and indexes into a library.
+**Owner decision, 2026-12-16.** Keep raw originals in their registered native storage outside Seafile. Save authored and generated work documents directly in SurrealDB `analysis/main` with content, revision, Cell identity and source links for processing, comparison and graph queries. A Seafile file can represent that revision. A file upload alone cannot complete a document save. Package manifests, verification receipts and original dependencies remain with their owning workflows. This decision does not migrate existing files or move databases and indexes into a library.
 
-Holdings remains the discovery interface. Use Filestash for the Drive-to-S3 gateway. The provider broker retains exact-version authority where a gateway only resolves a path. A new gateway or mounted view of a known file supplies another locator for the same occurrence. Index each Seafile document by library, path and exact revision, linked to the input versions used to create it. Exclude internal blocks, filesystem objects, commits and duplicate mount views from document discovery. A changed document revision must remain distinguishable from its predecessor. Keep typed analysis and its source links in SurrealDB.
+Holdings remains the discovery interface. Use Filestash for the Drive-to-S3 gateway. The provider broker retains exact-version authority where a gateway only resolves a path. A new gateway or mounted view of a known file supplies another locator for the same occurrence. Link each Seafile representation by library, path and exact revision to its owning document revision in SurrealDB. Exclude internal blocks, filesystem objects, commits and duplicate mount views from document discovery. A changed document revision must remain distinguishable from its predecessor. Keep typed analysis and its source links in SurrealDB.
 
 [Drive recovery and active storage policy](../decisions/2026-12-11-google-drive-source-recovery.md) governs existing originals. Backblaze and R2 references in historical receipts identify prior locations only. Verify a new access path against exact bytes before switching a consumer. Existing Drive and Linode reads remain available during verification.
 
 | Tier | Target purpose |
 |---|---|
 | Drive | Bulk originals, ordinary archives, legacy imports, noncritical or redundant historical representations retained as appropriate |
-| Seafile | New working documents, drafts, reports and exported work products with library revision history |
+| Seafile | File representations of drafts, reports and exported work products with library revision history |
 | Linode Object Storage | Configured operational objects and Seafile metadata per the active storage policy |
 | VPS | Active engine database/index volumes, embedded SurrealKV and Tantivy segments, bounded processing/cache; not a permanent bulk archive; scratch is not stored on the server (§10) |
 | Workstation | Canonical source editing/control endpoint and existing local holdings awaiting controlled migration; not a data-transfer or processing hub |
