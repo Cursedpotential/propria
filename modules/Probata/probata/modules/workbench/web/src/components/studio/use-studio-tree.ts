@@ -18,7 +18,7 @@ interface StudioTreeState {
  * It fills the role of Dremio's `ResourceTreeController`;
  * the kit lists a folder in one response, so there is no paging. Choose it once per Intake mode.
  */
-export function useStudioTree(roots: StudioScanRoot[] | undefined) {
+export function useStudioTree(roots: StudioScanRoot[] | undefined, moveRevision = 0) {
   const [state, setState] = useState<StudioTreeState>({
     expanded: new Set(),
     children: {},
@@ -118,6 +118,19 @@ export function useStudioTree(roots: StudioScanRoot[] | undefined) {
     };
     return (roots ?? []).map((root) => attach(rootNode(root)));
   }, [roots, state.children]);
+
+  // A completed placement changes both the source and the destination listings.
+  const lastMove = useRef(moveRevision);
+  useEffect(() => {
+    if (lastMove.current === moveRevision) return;
+    lastMove.current = moveRevision;
+    const refresh = (node: DremioNode) => {
+      if (!node.resources || !stateRef.current.children[node.id]) return;
+      void load(node);
+      node.resources.forEach(refresh);
+    };
+    tree.forEach(refresh);
+  }, [load, moveRevision, tree]);
 
   const isExpanded = useCallback((node: DremioNode) => state.expanded.has(node.id), [state.expanded]);
   return { tree, toggle, reveal, retry, isExpanded, loading: state.loading, truncated: state.truncated };

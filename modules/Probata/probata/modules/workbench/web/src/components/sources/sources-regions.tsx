@@ -59,6 +59,7 @@ export function SourcesScreen() {
   const [visited, setVisited] = useState(() => new Set([mode]));
   if (!visited.has(mode)) setVisited(new Set([...visited, mode]));
   const [target, setTarget] = useState("");
+  const [moveRevision, setMoveRevision] = useState(0);
   const [{ drafts, openKey }, setPackageDrafts] = useState<{ drafts: PackageDraft[]; openKey: string | null }>({
     drafts: [],
     openKey: null,
@@ -176,6 +177,7 @@ export function SourcesScreen() {
         )}
         {visited.has("browse") && (
           <DataBrowse
+            moveRevision={moveRevision}
             active={mode === "browse"}
             actions={actions}
             candidates={candidatePicker}
@@ -215,6 +217,7 @@ export function SourcesScreen() {
             </h2>
           </div>
           <CreateBlocks
+            onPlaced={() => setMoveRevision((value) => value + 1)}
             target={target}
             onTarget={setTarget}
             drafts={drafts}
@@ -633,6 +636,7 @@ function treeItem(node: DremioNode): SelectedItem {
 }
 
 function DataBrowse({
+  moveRevision,
   active,
   actions,
   candidates,
@@ -640,13 +644,14 @@ function DataBrowse({
   revealFolder,
 }: PickerPanels & {
   picks: number;
+  moveRevision: number;
   revealFolder: { root: string; path: string } | null;
 }) {
   const title = useId();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: () => studioApi.roots() });
-  const { tree, toggle, reveal, retry, isExpanded, loading, truncated } = useStudioTree(roots.data);
+  const { tree, toggle, reveal, retry, isExpanded, loading, truncated } = useStudioTree(roots.data, moveRevision);
   const [extension, setExtension] = useState("");
   const [location, setLocation] = useState(() => params.get(INTAKE_PARAMS.root) ?? "");
   const [hidden, setHidden] = useState(false);

@@ -57,6 +57,7 @@ export function PackageMembership({ drafts, onDrafts, openKey, onOpen }: Package
 export function CreateBlocks({
   target,
   onTarget,
+  onPlaced,
   drafts,
   onDrafts,
   onOpen,
@@ -66,6 +67,7 @@ export function CreateBlocks({
 }: Omit<PackageMembershipProps, "openKey"> & {
   target: string;
   onTarget: (id: string) => void;
+  onPlaced: () => void;
   picked: Map<string, StudioCandidateSummary>;
   onPick: (next: Map<string, StudioCandidateSummary>) => void;
   onOpenPackage: (cellId: string, packageId: string) => void;
@@ -92,6 +94,7 @@ export function CreateBlocks({
     cell?: CellCreateRequest;
   } | null>(null);
   const placement = useApplyPlacement((cellId) => {
+    onPlaced();
     void client.invalidateQueries({ queryKey: studioKeys.listing() });
     void client.invalidateQueries({ queryKey: studioKeys.containerView(cellId) });
     void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "membership", cellId] });
@@ -107,6 +110,7 @@ export function CreateBlocks({
   ]);
   const reviewMatches = review?.signature === signature;
   const reviewed = reviewMatches || placement.submitted ? review : null;
+  const createdTarget = reviewed?.cell && createdCells.some((cell) => cell.cell_id === reviewed.target) ? reviewed.target : null;
   const containers = new Map(createdCells.map((cell) => [cell.cell_id, cell.name]));
   for (const cell of listing.data?.containers ?? []) {
     containers.set(cell.container_id, cell.label || cell.container_id);
@@ -203,7 +207,7 @@ export function CreateBlocks({
         selections: selections.map((selection, index) => ({ ...selection, destination: destinations.packages[index] })),
       });
     } catch (e) {
-      setError(proposalErrorText(e));
+      setError(e instanceof Error ? e.message : "Could not review the selected files.");
     } finally {
       setPreparing(false);
     }
@@ -250,7 +254,7 @@ export function CreateBlocks({
         <label>
           Destination Cell
           <select
-            value={!target && newCell ? "new" : target}
+            value={createdTarget ?? (!target && newCell ? "new" : target)}
             disabled={creatingCell || busy || placement.submitted}
             onChange={(event) => {
               const value = event.target.value;
@@ -267,7 +271,7 @@ export function CreateBlocks({
             <option value="new">New Cell…</option>
           </select>
         </label>
-        {!target && newCell && (
+        {!createdTarget && !target && newCell && (
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -352,7 +356,7 @@ export function CreateBlocks({
                   <>
                     <p role="status">
                       {moved
-                        ? `Package and .PACK/ verified in the Cell. Moved ${sourceCount} of ${sourceCount} source files.`
+                        ? `Package and .PACK/ verified in the Cell. Moved ${sourceCount} of ${sourceCount} source ${sourceCount === 1 ? "file" : "files"}.`
                         : "Package and .PACK/ verified in the Cell. Source removal is unconfirmed."}
                     </p>
                     {receipt.receipt_id && (
