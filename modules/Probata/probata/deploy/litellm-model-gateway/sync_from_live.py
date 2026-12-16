@@ -10,17 +10,17 @@ chosen from the provider prefix of the upstream model (or the api_base for OpenA
     python sync_from_live.py --check    # exit 1 if db_models.json differs from the live gateway
 
 The admin key (LITELLM_MASTER_KEY) is read from the running container's environment on ovh-app over
-ssh and is held in memory only. Gateway: http://100.72.169.40:4110.
+ssh and is held in memory only. LITELLM_BASE_URL supplies the gateway endpoint.
 Byline: Claude Code · Sonnet · 2026-11-11; KEPT_PARAMS added by Claude Code · Opus 5.5 · 2026-11-12; Radium carve-out added by Muse · 2026-11-12
 """
 
 import json
+import os
 import subprocess
 import sys
 import urllib.request
 from pathlib import Path
 
-BASE = "http://100.72.169.40:4110"
 CONTAINER = "litellm-rikoni2ph5wcyv4zfedj0yve"
 OUT = Path(__file__).with_name("db_models.json")
 ENV_BY_PROVIDER = {
@@ -51,9 +51,9 @@ def master_key():
     return out
 
 
-def live_models(key):
+def live_models(base_url, key):
     """Return the /model/info rows."""
-    req = urllib.request.Request(BASE + "/model/info", headers={"Authorization": "Bearer " + key})
+    req = urllib.request.Request(base_url.removesuffix("/v1") + "/model/info", headers={"Authorization": "Bearer " + key})
     with urllib.request.urlopen(req, timeout=120) as response:
         return json.load(response)["data"]
 
@@ -90,7 +90,10 @@ def export(rows):
 
 
 def main():
-    text = json.dumps({"model_list": export(live_models(master_key()))}, indent=1, ensure_ascii=False) + "\n"
+    base_url = os.environ.get("LITELLM_BASE_URL", "").strip().rstrip("/")
+    if not base_url:
+        raise SystemExit("LITELLM_BASE_URL is not set")
+    text = json.dumps({"model_list": export(live_models(base_url, master_key()))}, indent=1, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
         sys.exit(0 if OUT.exists() and OUT.read_text(encoding="utf-8") == text else 1)
     OUT.write_bytes(text.encode("utf-8"))

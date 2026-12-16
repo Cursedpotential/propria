@@ -2,7 +2,7 @@
 """Launch an installed coding client through the existing LiteLLM gateway.
 
 Inputs: client name (or claude-litellm/opencode-litellm/codex-litellm symlink),
-remaining native CLI arguments, and the owner's existing private gateway key.
+remaining native CLI arguments, LITELLM_BASE_URL and the owner's existing gateway key.
 Output and exit status belong to the selected CLI. No credential file is created;
 only the child environment receives credentials. Native sign-ins remain intact.
 """
@@ -21,6 +21,9 @@ def main():
         if not args or args[0] not in ('claude', 'opencode', 'codex'):
             raise SystemExit('Usage: litellm-client.py claude|opencode|codex [native arguments]')
         name, args = args[0], args[1:]
+    base_url = os.environ.get('LITELLM_BASE_URL', '').strip().rstrip('/')
+    if not base_url:
+        raise SystemExit('LITELLM_BASE_URL is not set')
     root = Path.home()
     key_path = root / '.codex/litellm-gateway.key'
     if not key_path.is_file():
@@ -31,24 +34,25 @@ def main():
     env = os.environ.copy()
     env['LITELLM_MASTER_KEY'] = key
     model = env.get('PROPRIA_MODEL', 'reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free')
-    base = 'http://100.72.169.40:4110'
     executable = shutil.which(name)
     if name == 'claude':
         env.pop('ANTHROPIC_API_KEY', None)
-        env.update(ANTHROPIC_BASE_URL=base, ANTHROPIC_AUTH_TOKEN=key,
+        env.update(ANTHROPIC_BASE_URL=base_url.removesuffix('/v1'), ANTHROPIC_AUTH_TOKEN=key,
                    ANTHROPIC_MODEL=model, ANTHROPIC_DEFAULT_OPUS_MODEL=model,
                    ANTHROPIC_DEFAULT_SONNET_MODEL=model, ANTHROPIC_DEFAULT_HAIKU_MODEL=model)
     elif name == 'opencode':
         executable = executable or str(root / '.local/share/opencode-worker/program/node_modules/.bin/opencode')
         config = json.loads((root / '.config/propria/opencode-litellm.json').read_text())
         config['model'] = 'propria_litellm/' + model
+        config['provider']['propria_litellm']['options']['baseURL'] = base_url
         # OpenCode merges this opt-in layer with existing user/project settings.
         existing = json.loads(env.get('OPENCODE_CONFIG_CONTENT', '{}'))
         providers = {**existing.get('provider', {}), **config['provider']}
         env['OPENCODE_CONFIG_CONTENT'] = json.dumps({**existing, **config, 'provider': providers})
     else:
         has_model = any(arg in ('-m', '--model') or arg.startswith('--model=') for arg in args)
-        args = ['--profile', 'litellm', *([] if has_model else ['--model', model]), *args]
+        endpoint = 'model_providers.propria_litellm.base_url=' + json.dumps(base_url, ensure_ascii=False)
+        args = ['--profile', 'litellm', '-c', endpoint, *([] if has_model else ['--model', model]), *args]
     if not executable or not Path(executable).is_file():
         raise SystemExit('Installed client executable not found: ' + name)
     os.execvpe(executable, [executable, *args], env)

@@ -5,7 +5,7 @@ Byline: Claude Code · Opus 5.5 · 2026-11-05 (default is LiteLLM's ``default`` 
 
 Google's ``langextract`` (PyPI, pinned in ``requirements-extractors.txt``) runs few-shot extraction over a window of
 messages and aligns every extraction to the exact span it came from. The model is the default extractor's: the same
-``ENTITY_MODEL_*`` environment, the same OpenAI-compatible LiteLLM endpoint (its ``default`` route serves the owner's
+``ENTITY_MODEL_*`` settings and shared ``LITELLM_BASE_URL`` (its ``default`` route serves the owner's
 primary, nvidia/nemotron-3-ultra-550b-a55b on NIM), the same rules:
 
 - ``response_format: json_object``; the reply must parse as one JSON object.
@@ -29,12 +29,12 @@ from server.tools.extractors.entity_events.pages import Message, PageBuilder
 
 EXTRACTOR = "langextract"
 
-ENV_BASE_URL = "ENTITY_MODEL_BASE_URL"
+ENV_BASE_URL = "LITELLM_BASE_URL"
+LEGACY_ENV_BASE_URL = "ENTITY_MODEL_BASE_URL"
 ENV_MODEL_ID = "ENTITY_MODEL_ID"
 ENV_API_KEY_FILE = "ENTITY_MODEL_API_KEY_FILE"
 ENV_MAX_TOKENS = "ENTITY_MODEL_MAX_TOKENS"
 
-DEFAULT_BASE_URL = "http://100.72.169.40:4110/v1"  # LiteLLM's tailnet door on ovh-app
 DEFAULT_MODEL_ID = "default"
 DEFAULT_MAX_TOKENS = 6000
 MIN_MAX_TOKENS = 1500
@@ -99,7 +99,11 @@ def config_from_env() -> Config:
     max_tokens = int(os.environ.get(ENV_MAX_TOKENS, "").strip() or DEFAULT_MAX_TOKENS)
     if max_tokens < MIN_MAX_TOKENS:
         raise ValueError(f"max tokens {max_tokens} is below {MIN_MAX_TOKENS}; a reasoning model returns empty content")
-    base_url = (os.environ.get(ENV_BASE_URL, "").strip() or DEFAULT_BASE_URL).rstrip("/")
+    base_url = os.environ.get(ENV_BASE_URL, "").strip().rstrip("/")
+    if not base_url:
+        base_url = os.environ.get(LEGACY_ENV_BASE_URL, "").strip().rstrip("/")
+    if not base_url:
+        raise ValueError(f"{ENV_BASE_URL} is not set")
     return Config(base_url=base_url, model_id=model_id, api_key=key, max_tokens=max_tokens)
 
 

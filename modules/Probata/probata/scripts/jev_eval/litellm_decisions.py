@@ -11,16 +11,17 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-DEFAULT_BASE_URL = "http://100.72.169.40:4110/v1"
 DEFAULT_KEY_FILE = Path("/data/probata/secrets/jev-eval/litellm.env")
 KEY_VARIABLES = ("LITELLM_API_KEY", "LITELLM_MASTER_KEY")
 
 
 def gateway_url(endpoint: str = "systemone") -> str:
-    """Return the tailnet gateway endpoint; allow a HTTPS service URL via env."""
+    """Return the requested endpoint on the configured LiteLLM gateway."""
     if endpoint not in {"systemone", "decisions"}:
         raise ValueError("unsupported decisions endpoint")
-    base = os.environ.get("LITELLM_BASE_URL", DEFAULT_BASE_URL).strip().rstrip("/")
+    base = os.environ.get("LITELLM_BASE_URL", "").strip().rstrip("/")
+    if not base:
+        raise ValueError("LITELLM_BASE_URL is not set")
     parts = urlsplit(base)
     if parts.scheme not in {"https", "http"} or not parts.hostname or parts.username or parts.password:
         raise ValueError("LITELLM_BASE_URL must be an HTTP(S) URL without credentials")

@@ -142,7 +142,13 @@ def test_reply_problem_names_every_failure_the_default_extractor_retries():
 
 
 def test_config_refuses_glm_and_too_few_tokens_and_skips_without_a_key(tmp_path, monkeypatch):
-    for name in (lx_module.ENV_API_KEY_FILE, lx_module.ENV_MODEL_ID, lx_module.ENV_MAX_TOKENS, lx_module.ENV_BASE_URL):
+    for name in (
+        lx_module.ENV_API_KEY_FILE,
+        lx_module.ENV_MODEL_ID,
+        lx_module.ENV_MAX_TOKENS,
+        lx_module.ENV_BASE_URL,
+        lx_module.LEGACY_ENV_BASE_URL,
+    ):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(lx_module.ExtractorUnavailable):
         lx_module.config_from_env()
@@ -152,10 +158,15 @@ def test_config_refuses_glm_and_too_few_tokens_and_skips_without_a_key(tmp_path,
     with pytest.raises(lx_module.ExtractorUnavailable):
         lx_module.config_from_env()
     monkeypatch.setenv(lx_module.ENV_API_KEY_FILE, str(key))
+    with pytest.raises(ValueError, match="LITELLM_BASE_URL"):
+        lx_module.config_from_env()
+    monkeypatch.setenv(lx_module.LEGACY_ENV_BASE_URL, "https://legacy.example.test/v1")
+    assert lx_module.config_from_env().base_url == "https://legacy.example.test/v1"
+    monkeypatch.setenv(lx_module.ENV_BASE_URL, "https://model.example.test/v1/")
     config = lx_module.config_from_env()
     assert (config.model_id, config.base_url, config.max_tokens, config.api_key) == (
         "default",
-        "http://100.72.169.40:4110/v1",
+        "https://model.example.test/v1",
         6000,
         "nvapi-test-0000000000",
     )
