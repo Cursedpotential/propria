@@ -9,7 +9,7 @@ RUN --mount=type=cache,id=propria-linode-worker-gomod,target=/go/pkg/mod --mount
 RUN --mount=type=cache,id=propria-linode-worker-gomod,target=/go/pkg/mod --mount=type=cache,id=propria-linode-worker-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -tags fts5 -trimpath -ldflags="-s -w" -o /out/context-graph ./cmd/context-graph
 
 # The Linode build host pins the accepted Proffer runtime under this tag.
-FROM platform-proffer-worker:linode-base-8fbe0cdee848
+FROM platform-proffer-worker:linode-base-2171a7078846
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libimage-exiftool-perl && rm -rf /var/lib/apt/lists/*
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
