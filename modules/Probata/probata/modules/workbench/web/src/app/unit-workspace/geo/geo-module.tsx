@@ -11,6 +11,10 @@ import type { GeoCorrectionNotice } from "@/lib/geo-client";
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; URL state and view specs Claude Code · Fable 5.2 · 2026-11-10; redesign rev 3
  * Claude Code · Opus 5.5 · 2026-11-12.
  */
+import { MapTools, LayerOptions } from "./geo-map-tools";
+import { PointReplay } from "./geo-point-replay";
+import type { FeatureGroup } from "./geo-basemap-features";
+import type { Batch } from "./geo-explore-model";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -177,6 +181,31 @@ function MapView({
   const width = usePaneSize("timeline", 37, 22, 68);
   const height = usePaneSize("map", 600, 320, 1500);
   const [layersOpen, setLayersOpen] = useState(false);
+  const batchRef=useRef<Batch>(null);
+  const layout=useRef<HTMLDivElement>(null);
+  const [wide,setWide]=useState(false);
+  const [quiet,setQuiet]=useState(false);
+  const [groups,setGroups]=useState<FeatureGroup[]>([]);
+  const [hiddenBase,setHiddenBase]=useState<string[]>([]);
+  const [opacity,setOpacity]=useState(85);
+  const [tool,setTool]=useState<"area"|"replay"|null>(null);
+  const [preview,setPreview]=useState("");
+  const [toolError,setToolError]=useState("");
+  useEffect(()=>{
+    function changed(){setWide(document.fullscreenElement===layout.current)}
+    document.addEventListener("fullscreenchange",changed);
+    return ()=>document.removeEventListener("fullscreenchange",changed);
+  },[]);
+  function closeTools(){setTool(null);setPreview("");setToolError("");}
+  function openTool(next:"area"|"replay"){
+    closeTools();setLayersOpen(false);
+    if(tool===next)return;
+    setPane("timeline");setFocus(null);setOpened(undefined);
+    if(playback || (next==="replay" && !layers.paths && !layers.points) || (next==="area" && !layers.points && !layers.visits)){
+      set({play:false,layers:{...layers,points:true}});
+    }
+    setTool(next);
+  }
   const [layersRight, setLayersRight] = useState(false);
   const [layersWide, setLayersWide] = useState(false);
   const linkedFix = useBrowserSearchParams().get("g_fix");
@@ -352,10 +381,14 @@ function MapView({
     () => new globalThis.Set(hideNoise ? allPoints.filter((p) => isNoise(p.noise_m, p.noise)).map((p) => p.id) : []),
     [allPoints, hideNoise, isNoise]
   );
-  const cursor =
+  const replaying=tool==="replay" && !playback && pane==="timeline" && (layers.points||layers.paths);
+  const area=tool==="area" && !playback && pane==="timeline" && (layers.points||layers.visits);
+  const previewPoint=replaying && preview ? shownPoints.find(p=>p.id===preview):undefined;
+  const current:GeoSelection=previewPoint?{kind:"point",id:previewPoint.id}:selection;
+  const cursor = previewPoint ?? (
     selection?.kind === "point"
       ? (episode?.points.find((p) => p.id === selection.id) ?? allPoints.find((p) => p.id === selection.id))
-      : undefined;
+      : undefined);
   const listRows = useMemo<GeoListRow[]>(() => {
     if (pane !== "details" && drawn) return [];
     const out: GeoListRow[] = records.rows.map((r) =>
@@ -409,10 +442,18 @@ function MapView({
     return out.filter((item) => !grouped.has(item.key)).sort((x, y) => x.start_et.localeCompare(y.start_et));
   }, [records.rows, short, layers.points, allPaths, shownPoints, pane, drawn]);
   const onSelect = (next: GeoSelection) => {
+    closeTools();
     setFocus(null);
     set({ selection: next });
   };
   const readError = paths.error || points.error || homes.error || activities.error || records.error;
+  const partial=!!(points.data?.truncated||paths.data?.truncated||visitRows?.truncated||loaded.rows.length>=50000||readError);
+  const waiting=records.loading || points.isFetching || paths.isFetching;
+  const windowKey=JSON.stringify([sha,start,end,bounds,basis.location_basis,scope,hideNoise,radius,layers]);
+  const accept:Batch=(kind,ids)=>{
+    if(!batchRef.current)return "Timeline unavailable";
+    return batchRef.current(kind,ids);
+  };
   const count = (label: "activities" | "paths" | "points", w: GeoWindow<unknown> | undefined, shown: number) =>
     w ? (
       <div className="gt-count">
@@ -447,9 +488,11 @@ function MapView({
   return (
     <div
       className="pw-geo-split gt-layout"
+      ref={layout}
+      onKeyDown={e=>{if(e.key==="Escape" && !(e.target as HTMLElement).closest(".gt-popup")){closeTools();setLayersOpen(false)}}}
       style={{ "--gt-width": width.size + "%", "--gt-height": height.size + "px" } as CSSProperties}
     >
-      <div className="pw-geo-mapbox" data-layers-right={layersRight} data-replay={playback && short}>
+      <div className="pw-geo-mapbox gx-host" data-layers-right={layersRight} data-replay={playback && short} data-quiet={quiet} data-area={area} data-player={replaying}>
         <Suspense
           fallback={
             <div className="pw-geo-map">
@@ -472,7 +515,10 @@ function MapView({
             classify={classify}
             layers={layers}
             basemap={basemap}
-            selected={selection}
+            selected={current}
+            box={area ? {key:windowKey,accept,close:closeTools,partial}:undefined}
+            quiet={quiet} opacity={opacity} replaying={replaying}
+            features={groups} disabledFeatures={hiddenBase} onFeatures={setGroups}
             focus={focus}
             onSelect={onSelect}
             playback={playback && short}
@@ -480,7 +526,19 @@ function MapView({
             stadiaKey={stadiaKey}
           />
         </Suspense>
-        <div className="pw-geo-overlay pw-geo-layers" role="group" aria-label="Layers" data-wide={layersWide}>
+        <MapTools open={layersOpen} area={area} replay={replaying} quiet={quiet} wide={wide}
+          canExpand={typeof document!=="undefined" && !!document.fullscreenEnabled}
+          toggleLayers={()=>{closeTools();setLayersOpen(!layersOpen)}}
+          toggleQuiet={()=>setQuiet(!quiet)}
+          toggleWide={()=>{void (wide?document.exitFullscreen():layout.current?.requestFullscreen())?.catch(()=>setToolError("Full screen unavailable in this browser."))}}
+          startArea={()=>openTool("area")} startReplay={()=>openTool("replay")}
+          disabled={!short?"Choose a shorter date range":undefined}/>
+        {toolError && <button className="gx-card gx-result" onClick={()=>setToolError("")}>{toolError} ×</button>}
+        {replaying && (waiting?<div className="gx-card gx-player" role="status">Loading points…</div>:
+          <PointReplay key={windowKey} rows={timeline} hidden={hidden} pause={rules.pause} partial={partial}
+            initial={selection?.kind==="point"?selection.id:selection?.kind==="path"?timeline.find(r=>r.kind==="point" && r.path===selection.id)?.id:undefined}
+            preview={setPreview} finish={id=>onSelect({kind:"point",id})} close={closeTools}/>)}
+        <div className="pw-geo-overlay pw-geo-layers" hidden={!layersOpen} role="group" aria-label="Layers" data-wide={layersWide}>
           <div className="pw-geo-layers-head">
             <button
               type="button"
@@ -488,7 +546,7 @@ function MapView({
               aria-expanded={layersOpen}
               onClick={() => setLayersOpen(!layersOpen)}
             >
-              {layersOpen ? "▾ Layers" : "▸ Layers"}
+              Layers · Close
             </button>
             {layersOpen ? (
               <>
@@ -512,6 +570,9 @@ function MapView({
             ) : null}
           </div>
           <div className="pw-geo-layers-body" hidden={!layersOpen}>
+            <LayerOptions onPreset={patch=>set({layers:{...layers,...patch},play:false})} locked={!!bounds}
+              opacity={opacity} onOpacity={setOpacity} groups={groups} hidden={hiddenBase} change={setHiddenBase}/>
+            <div className="gx-layer-grid">
             {(Object.keys(LAYERS) as Array<keyof Ticks>).map((k) => (
               <label key={k} className="pw-geo-check gt-layer">
                 <input
@@ -523,6 +584,10 @@ function MapView({
                 {LAYERS[k][0]}
               </label>
             ))}
+            <label className="pw-geo-check gt-layer">
+              <input type="checkbox" checked={layers.homes} onChange={()=>set({layers:{...layers,homes:!layers.homes}})}/>
+              <i className="pw-geo-dot pw-geo-dot--home"/>Homes
+            </label></div>
             <hr />
             <button
               type="button"
@@ -536,15 +601,6 @@ function MapView({
             >
               {reviewing ? "Close review" : "Review anomalies"}
             </button>
-            <label className="pw-geo-check">
-              <input
-                type="checkbox"
-                checked={layers.homes}
-                onChange={() => set({ layers: { ...layers, homes: !layers.homes } })}
-              />
-              <i className="pw-geo-dot pw-geo-dot--home" />
-              Home bases
-            </label>
             <label className="pw-geo-check">
               <input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />
               Hide GPS noise{hideNoise && noiseCount ? ` (${noiseCount.toLocaleString()})` : ""}
@@ -658,7 +714,7 @@ function MapView({
           </div>
         </div>
         <div className="pw-geo-overlay pw-geo-maptools">
-          <select aria-label="Basemap" value={basemap} onChange={(e) => set({ basemap: e.target.value as Basemap })}>
+          <select aria-label="Basemap" value={basemap} onChange={(e) => {setHiddenBase([]);set({ basemap: e.target.value as Basemap })}}>
             <option value="carto-dark">Dark</option>
             <option value="carto-light">Light</option>
             <option value="osm">Streets</option>
@@ -747,6 +803,7 @@ function MapView({
         {drawn && (
           <div className="gt-main" hidden={pane !== "timeline"}>
             <TrackTimeline
+              batchRef={batchRef}
               key={sha}
               source={sha}
               lookup={(start, end, signal) => geoGapPoints(sha, start, end, signal)}
@@ -755,11 +812,11 @@ function MapView({
               pairMinutes={rules.minutes}
               hidden={hidden}
               visiblePane={pane === "timeline"}
-              selection={selection}
+              selection={current}
               onSelect={onSelect}
-              onDetails={() => setPane("details")}
-              busy={records.loading || points.isFetching || paths.isFetching}
-              partial={!!(points.data?.truncated || paths.data?.truncated || loaded.rows.length >= 50000 || readError)}
+              onDetails={() => {if(previewPoint)onSelect({kind:"point",id:previewPoint.id});closeTools();setPane("details")}}
+              busy={waiting}
+              partial={partial}
             />
           </div>
         )}
