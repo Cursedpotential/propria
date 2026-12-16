@@ -1463,6 +1463,42 @@ paths:
           $ref: '#/components/responses/E404'
         '502':
           $ref: '#/components/responses/E502'
+  /v1/sms/runs/{run_id}/phone-confirmations:
+    put:
+      operationId: confirmSmsPhone
+      tags: [sms]
+      summary: Confirm a phone on a completed backup
+      x-kind: decision
+      security:
+      - workbenchSession: []
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, person]
+              properties:
+                phone: {type: string}
+                person: {type: string}
+                all_dates:
+                  type: boolean
+                  default: false
+                  description: Explicitly confirm an existing dated attribution for all dates. Keep the earlier evidence.
+      responses:
+        '200':
+          description: Phone confirmed
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          description: Unknown person or unavailable completed backup line
+        '409':
+          description: Conflicting attribution requires review
   /v1/sms/runs/{run_id}/holder:
     put:
       operationId: setSmsHolder

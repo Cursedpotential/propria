@@ -135,6 +135,17 @@ cannot establish redundancy. No permanent purge is authorized by this rule.
 For iMessage HTML without offsets, preserve the printed clock and source
 position in RAW. Leave the instant unresolved until the source zone is
 confirmed. Only resolved instants are eligible for the normalized timeline.
+For an existing completed iMessage import, submit Process again with the same
+Package, version, SHA-256, thread and record count and set `zone` to `UTC`.
+The worker records the owner and time of confirmation, resolves the stored
+wall clocks and normalizes eligible messages from RAW. The receipt reports
+the original import totals and the current normalized count. Repeating that
+confirmation checks for missing eligible messages and returns the receipt.
+A confirmed zone cannot be changed this way.
+This decision applies per export and leaves identifier validity dates intact.
+An owner can separately confirm a dated phone attribution across all dates
+with `PUT /v1/sms/runs/{run_id}/phone-confirmations` and `all_dates: true`.
+Retain the earlier statement and reject conflicts with a different person.
 
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
