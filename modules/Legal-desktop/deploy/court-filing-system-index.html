@@ -167,7 +167,7 @@ function renderCatalog() {
     button.type = 'button';
     button.textContent = item.title;
     const meta = document.createElement('small');
-    meta.textContent = item.kind === 'form' ? item.id + ' · SCAO form' : 'Private template';
+    meta.textContent = item.kind === 'form' ? item.id + ' Â· SCAO form' : 'Private template';
     button.append(meta);
     button.setAttribute('aria-current', String(active && key(active) === key(item) || false));
     button.addEventListener('click', () => {
@@ -208,7 +208,7 @@ async function showPage(page) {
   const item = active;
   const request = ++previewRequest;
   byId('paging').hidden = true;
-  setPreviewStatus('Loading preview…');
+  setPreviewStatus('Loading previewâ€¦');
   try {
     const data = await requestPreview({kind: item.kind, id: item.id, page});
     if (request !== previewRequest) return;
@@ -240,7 +240,7 @@ function openDocument(item) {
   active = item;
   byId('title').textContent = item.title;
   byId('source').textContent = [sourceName(item), item.kind === 'form' && item.id,
-    item.revision && 'Catalog revision ' + item.revision].filter(Boolean).join(' · ');
+    item.revision && 'Catalog revision ' + item.revision].filter(Boolean).join(' Â· ');
   byId('original').href = item.url;
   byId('original').textContent = item.kind === 'form' ? 'Open official PDF' : 'Open private template';
   byId('actions').hidden = false;
@@ -280,7 +280,7 @@ function renderSelection() {
 async function shareSelection() {
   const selected = [...selection.values()];
   const entries = selected.map(item => [item.id, item.title, sourceName(item), item.revision, item.url]
-    .filter(Boolean).join(' · '));
+    .filter(Boolean).join(' Â· '));
   const content = entries.length ? 'Selected court documents:\n' + entries.join('\n') : 'No court documents selected.';
   const status = byId('selectionStatus');
   try {

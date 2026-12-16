@@ -107,9 +107,9 @@ def blank_pdf(form_id, window):
         return path.read_bytes(), receipt["sha256"]
 
 
-@mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app"]}})
+@mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app", "model"]}})
 def browse_documents(kind: str, id: str, page: int = 1) -> dict:
-    """Preview one catalog page for the court picker. A preview never submits or modifies a filing."""
+    """UI helper for page images in the picker. For searches and opening the picker use search_forms. A preview never submits or modifies a filing."""
     if kind == "template" and page == 1 and any(row["id"] == id for row in DOCUMENTS["templates"]):
         parser = TemplateText()
         parser.feed((PACKAGE / "assets" / id).read_text(encoding="utf-8"))
