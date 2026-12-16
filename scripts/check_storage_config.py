@@ -89,6 +89,8 @@ def runtime_source(path: str) -> bool:
 
 def check_source(path: str) -> bool:
     file = PurePosixPath(path)
+    if "deploy" in file.parts and file.suffix in CODE_SUFFIXES:
+        return not (NON_RUNTIME_DIRS - {"deploy"}).intersection(file.parts[:-1])
     if file.suffix in {".yaml", ".yml", ".env"} or file.name.startswith(".env"):
         return "deploy" in file.parts or file.name.startswith("compose") or ".env" in file.name
     return runtime_source(path)
@@ -341,7 +343,7 @@ def violations(path: str, line: str):
     if line.lstrip().startswith(("#", "//", "/*", "* ", "--", '"""', "'''")):
         return
     if re.search(r"\b(?:LITELLM|ENTITY_MODEL|AI_CONTEXT_(?:MODEL|SEGMENT))_BASE_URL\b.*https?://", line, re.I) or re.search(
-        r"https?://litellm(?:[.:/]|\b)", line, re.I
+        r"https?://(?:litellm(?:[.:/]|\b)|[\w.-]+:4110\b)", line, re.I
     ):
         yield "model gateway URL literal: use project.LITELLM_BASE_URL"
     if not runtime_source(path):

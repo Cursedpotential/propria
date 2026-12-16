@@ -1095,6 +1095,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       x-kind: command
+  /v1/sms/tables/{table}/window:
+    get:
+      operationId: readMessageWindow
+      tags: [sms]
+      summary: Read the unified normalized timeline or a bounded message window
+      description: For message, omit both bounds and pass next_cursor as cursor. Otherwise supply both bounds and use offset. The start is inclusive and the end exclusive.
+      security:
+      - workbenchSession: []
+      parameters:
+      - {name: table, in: path, required: true, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date-time}}
+      - {name: to, in: query, schema: {type: string, format: date-time}}
+      - {name: cursor, in: query, schema: {type: string, minLength: 1, maxLength: 8192}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Chronological items with next_cursor for the normalized timeline or next_offset for a window
+        '422':
+          description: Invalid bounds or pagination
   /v1/sms/packages/{package_id}/process:
     post:
       operationId: processNativeMessagePackage

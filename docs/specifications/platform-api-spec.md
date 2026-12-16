@@ -121,6 +121,15 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 
 ### 5. SMS workspace (Codex `sms-workspace.tsx`)
 
+The default Messages view reads one normalized timeline from
+`GET /v1/sms/tables/message/window`. It orders by instant and record ID,
+oldest first, across platforms and lines. Pass the previous page's
+`next_cursor` as `cursor` to continue. Beside each message time, show the
+platform and available line, device or counterpart. Source details retain
+the original file, position and RAW reference where recorded. RAW views
+stay separate. For a bounded window supply both `from` and `to` with
+offsets and use `next_offset` instead of a cursor.
+
 **Consolidation and duplicate disposition (owner decision, December 15).**
 The managed Cell becomes the working copy. A placement receipt must distinguish
 verified destination bytes from confirmed removal of the old active source.
