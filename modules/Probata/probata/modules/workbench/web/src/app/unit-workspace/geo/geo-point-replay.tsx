@@ -103,7 +103,9 @@ export function PointReplay({
           <X size={15} />
         </button>
       </div>
-      {!frame && path && device !== 0 && <small>No readings for this device on this path. Choose All paths or Both devices.</small>}
+      {!frame && path && device !== 0 && (
+        <small>No readings for this device on this path. Choose All paths or Both devices.</small>
+      )}
       {frame && (
         <>
           <div className="gx-line gx-readout">
