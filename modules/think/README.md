@@ -1,6 +1,20 @@
 # Think
 
-One Think plugin and one MCP route for the original thinking methods, Graph of Thoughts and ReAct, source retrieval, and persistent graph memory. The plugin includes **84 selectable methods and six integrated workflows** from Think 2.0.3, their source attribution, and skills that connect them to the graph and corpus operations.
+Unified Thinking separates the method used to answer a question from the structure of a run. The default picker contains 30 methods. It combines the 26 models in the installed Thinking Skills package with Graph Thinking, Fault Tree Analysis, Sensitivity Analysis and Causal Loop Diagrams. The six integrated workflows have their own tab. The full Think 2.0.3 library of 84 models and six workflows remains searchable. Every prior ID still resolves.
+
+## Choosing a method
+
+When the user asks for Unified Thinking without naming a method, load `thinking-model-router`. Choose one primary method and one of the four reasoning modes. Add a supporting method for a specific unresolved question only. Honor explicit choices. Use `think_methods` with no query for the core list, `workflows` for six workflows, `all` for all entries or a phrase for a targeted search. The Methods button opens the picker without creating a run. The server declares global and thread entrypoints for hosts that support them.
+
+## Graph decisions
+
+New runs using `graph-thinking` in `graph-of-thoughts` mode compare alternatives. Use `graph_create` for a manual map. The decision workflow tracks the current step of each option in `process.decision.options`. Record at least two options, perform a check on each, cite a source or identify the hypothetical in each observation, then vary an assumption and review its effect. Merge the current reviews and choose or defer. Revising an option invalidates the comparison. Only that option needs a fresh check. A supporting method applies to its own step. The server checks step structure and links. The agent must still verify the substance of the evidence and act on the result.
+
+Working runs survive interruption in their individual stores. Resume with the original IDs. Completed runs return the recorded conclusion. To revisit a completed decision, start a linked run. Export only on request. No migration of existing runs or retention change is needed.
+
+## Checks
+
+Run `go test ./...` and `python -m unittest -v` with the worker dependencies. In `ui` run `npm ci` and `npm run build`. For the browser check, use Playwright for Python with Chromium and run `python browser_acceptance.py` from the module root. It uses the built app with a simulated MCP host, a temporary embedded store and the actual worker. A separate signed-in host check is needed to verify entrypoint rendering.
 
 ## Use it
 

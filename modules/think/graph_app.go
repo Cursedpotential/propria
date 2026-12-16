@@ -34,9 +34,12 @@ func addGraphApp(server *mcp.Server, html []byte) {
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "graph_open",
-		Description: "Open Think's interactive graph workspace. Optionally open one graph by ID.",
+		Description: "Open Unified Thinking with the method library, comparison, graph and notebook. Call directly after starting a run with its graph ID.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Meta:        mcp.Meta{"ui": map[string]any{"resourceUri": uri}, "ui/resourceUri": uri},
+		Meta: mcp.Meta{
+			"ui": map[string]any{"resourceUri": uri}, "ui/resourceUri": uri,
+			"openai/ui": map[string]any{"entrypoints": []map[string]string{{"type": "global"}, {"type": "thread"}}},
+		},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input struct {
 		Graph string `json:"graph,omitempty" jsonschema:"Graph or reasoning run ID to open"`
 	}) (*mcp.CallToolResult, map[string]any, error) {

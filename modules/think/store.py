@@ -334,6 +334,12 @@ class ThinkStore:
         for step in frontier:
             step["text"] = step["text"][:2000]
         result = {"run": run, "checkpoint": current, "frontier": frontier}
+        if process and process.get("stage") == "complete":
+            rows = self.query(
+                "SELECT id, title, text, source, grounded FROM entry WHERE graph = $graph "
+                "AND run = $run AND kind = 'conclusion' LIMIT 1", graph=graph, run=str(run["id"].id))
+            if rows:
+                result["conclusion"] = rows[0]
         if process:
             result["process"] = process
         return result
@@ -371,7 +377,8 @@ class ThinkStore:
             edge_offset = page_start(values, "edge_offset")
             entries = self.query(
                 "SELECT id, title, kind, family, source, run, created, method, depth, captured_from, "
-                "sequence, branch, assessment, grounded, policy "
+                "sequence, branch, assessment, grounded, policy, "
+                "IF family = 'reason' THEN string::slice(text, 0, 480) ELSE NONE END AS preview "
                 "FROM entry WHERE graph = $graph ORDER BY created DESC, id DESC LIMIT 51 START $offset",
                 graph=graph, offset=offset,
             )
@@ -672,6 +679,10 @@ class ThinkRouter:
         graph = record["id"]
         previous = record["process"]
         values = {**values, "parents": reasoning.parents_for(previous, values)}
+        if "decision" in previous:
+            # A supporting method applies only to its own step.
+            values["method"] = values.get("method") or record["method"]
+            values["depth"] = values.get("depth") or record["depth"]
         if len(values["parents"]) + len(values.get("evidence") or []) > 32:
             raise ValueError("a step accepts up to 32 parent and evidence links")
         parents = [store.entry(graph, item) for item in values["parents"]]

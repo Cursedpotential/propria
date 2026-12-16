@@ -133,7 +133,7 @@ export function GraphCanvas(props: {
 
   const activeNodes = useMemo(() => nodes.map((node) => ({ ...node, selected: node.id === selectedEntry })), [nodes, selectedEntry]);
   const edges = useMemo(() => visible.map((edge): Edge => {
-    const color = edge.relation === "contradicts" ? "#c3645c" : edge.relation === "grounded_in" ? "#338492" : "#8296b2";
+    const color = edge.relation === "contradicts" ? "#c3645c" : edge.relation === "grounded_in" ? "#a7bc82" : "#938674";
     const selected = edge.id === selectedEdge;
     // Reasoning records point back to their parents. Display the direction of progression in the tree.
     const progression = reasoning && edge.relation !== "grounded_in";
@@ -165,6 +165,7 @@ export function GraphCanvas(props: {
 
   return (
     <ReactFlow
+      colorMode="dark"
       aria-label={tree ? "Tree of thoughts" : "Think graph"}
       nodes={activeNodes}
       edges={edges}
@@ -193,7 +194,7 @@ export function GraphCanvas(props: {
     >
       <Background color="var(--dots)" gap={21} size={1.25} variant={BackgroundVariant.Dots} />
       <Controls position="bottom-left" showInteractive={false} />
-      {entries.length > 4 && <MiniMap position="bottom-right" nodeColor="var(--map-node)" maskColor="var(--map-mask)" pannable zoomable />}
+      {entries.length > 12 && <MiniMap position="bottom-right" nodeColor="var(--map-node)" maskColor="var(--map-mask)" pannable zoomable />}
     </ReactFlow>
   );
 }

@@ -10,8 +10,8 @@ export const relations = ["supports", "contradicts", "relates_to", "revises"] as
 export const reasoningMethodDefaults: Record<ReasoningMode, string> = {
   "graph-of-thoughts": "graph-thinking",
   "tree-of-thoughts": "graph-thinking",
-  "sequential-thinking": "plan",
-  react: "verify-claim",
+  "sequential-thinking": "thinking-second-order",
+  react: "thinking-scientific-method",
 };
 
 export type ReasoningMode = keyof typeof reasoningModes;
@@ -78,6 +78,7 @@ export interface Passage {
 }
 
 export interface Method {
+  group?: string;
   id: string;
   family: string;
   description: string;
@@ -97,6 +98,8 @@ export interface RunProcess {
   iteration?: number;
   estimated_steps?: number;
   allowed: string[];
+  decision?: { root: string; next: string; comparison?: string; result?: string;
+    options: { title: string; branch: string; tip: string; stage: string; next: string }[] };
   todos?: Record<string, { title: string; status: string; step: string }>;
   attempts?: { step: string; title: string; outcome: string; retry_of?: string }[];
 }
