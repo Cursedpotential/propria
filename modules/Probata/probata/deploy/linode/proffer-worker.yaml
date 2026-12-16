@@ -6,6 +6,7 @@ services:
     build:
       context: .
       args:
+        PROFFER_WORKER_COMPILED_IMAGE: "${PROFFER_WORKER_COMPILED_IMAGE:?Set PROFFER_WORKER_COMPILED_IMAGE to the verified build output}"
         PROFFER_WORKER_BASE_IMAGE: "${PROFFER_WORKER_BASE_IMAGE:?Set project.PROFFER_WORKER_BASE_IMAGE}"
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
     container_name: propria-proffer-worker
