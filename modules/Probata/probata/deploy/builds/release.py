@@ -1,6 +1,7 @@
 """Run with Python 3 on a Git client. Only the two SSH hosts build or store outputs."""
 import argparse
 import json
+import tarfile
 import os
 from pathlib import Path
 import re
@@ -25,17 +26,39 @@ def git(*args):
     return sp.check_output(["git", *args]).decode().strip()
 
 
+def stream_blobs(rev, paths, destination):
+    """Read Git blobs directly. Archive checkout filters can rewrite bytes on Windows."""
+    listing = sp.check_output(["git", "ls-tree", "-rz", rev, "--", *paths])
+    with sp.Popen(["git", "cat-file", "--batch"], stdin=sp.PIPE, stdout=sp.PIPE) as git_files:
+        with tarfile.open(fileobj=destination, mode="w|gz") as archive:
+            for row in listing.rstrip(b"\0").split(b"\0"):
+                header, filename = row.split(b"\t", 1)
+                mode, kind, oid = header.split()
+                name = filename.decode("utf-8")
+                base = Path(name).name.lower()
+                if kind != b"blob" or mode not in (b"100644", b"100755") or base.startswith(".env") or base.endswith((".key", ".pem", ".p12", ".env")):
+                    raise ValueError("Unexpected input " + name)
+                git_files.stdin.write(oid + b"\n")
+                git_files.stdin.flush()
+                returned, obj_type, size = git_files.stdout.readline().split()
+                if returned != oid or obj_type != kind:
+                    raise ValueError("Unexpected Git object")
+                info = tarfile.TarInfo(name)
+                info.mode = int(mode, 8) & 0o777
+                info.size = int(size)
+                archive.addfile(info, git_files.stdout)
+                if git_files.stdout.read(1) != b"\n":
+                    raise ValueError("Unexpected Git object boundary")
+        git_files.stdin.close()
+        if git_files.wait():
+            raise RuntimeError("Git object stream failed")
+
+
 def compile_image(component, rev, tag):
     recipe = BUILD + component + ".Dockerfile"
     paths = [ROOT + p for p in json.loads(git("show", rev + ":" + BUILD + "inputs.json"))[component]]
     if not paths or any(not p.startswith(ROOT + "modules/") or ".." in Path(p).parts for p in paths):
         raise ValueError("Compiler paths must stay under the module tree")
-    files = git("ls-tree", "-r", rev, "--", *paths).splitlines()
-    for line in files:
-        mode, path = line.split("\t", 1)
-        name = Path(path).name.lower()
-        if not mode.startswith("100") or name.startswith(".env") or name.endswith((".key", ".pem", ".p12", ".env")):
-            raise ValueError("Unexpected input " + path)
     if os.environ["BUILD_HOST"] == os.environ["RUNTIME_HOST"]:
         raise ValueError("Use separate compile and runtime hosts")
     build = ["docker", "buildx", "build", "--builder", os.environ["BUILD_INSTANCE"],
@@ -58,10 +81,13 @@ test "$(df -Pk /var/lib/docker | tail -1 | awk '{{print $4}}')" -ge {int(os.envi
 mv {stem}.part {stem}.tar
 sha256sum {stem}.tar
 """
-    with sp.Popen(["git", "archive", "--format=tar.gz", rev, "--", *paths, recipe], stdout=sp.PIPE) as source:
-        sp.run(ssh("BUILD_HOST") + [script], stdin=source.stdout, check=True)
-        if source.wait():
-            raise RuntimeError("Input archive incomplete")
+    with sp.Popen(ssh("BUILD_HOST") + [script], stdin=sp.PIPE) as builder:
+        try:
+            stream_blobs(rev, [*paths, recipe], builder.stdin)
+        finally:
+            builder.stdin.close()
+        if builder.wait():
+            raise RuntimeError("Remote build failed")
 
 
 def deliver(component, rev, tag):
