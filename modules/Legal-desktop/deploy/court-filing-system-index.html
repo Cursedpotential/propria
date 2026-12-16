@@ -197,11 +197,26 @@ async function requestPreview(args) {
   }
   await hostReady;
   const name = 'court-filing-system-browse-documents';
-  const result = connected
-    ? await call('tools/call', {name, arguments: args})
-    : await window.openai?.callTool?.(name, args);
-  if (result?.isError) throw new Error('Preview request failed');
-  return result?.structuredContent ?? result;
+  async function fragment(part) {
+    const input = {...args, part};
+    const result = connected
+      ? await call('tools/call', {name, arguments: input})
+      : await window.openai?.callTool?.(name, input);
+    if (result?.isError) throw new Error('Preview request failed');
+    const value = result?.content?.[0]?.text ?? result?.text ?? result;
+    const match = /^PAGE\/(\d+)\/([a-z0-9]+)\/([\s\S]*)$/.exec(value);
+    if (!match) throw new Error('Missing preview data');
+    return {parts: Number(match[1]), revision: match[2], data: match[3]};
+  }
+  const first = await fragment(0);
+  let payload = first.data;
+  for (let i = 1; i < first.parts; i++) {
+    const next = await fragment(i);
+    if (next.parts !== first.parts || next.revision !== first.revision)
+      throw new Error('Document changed during preview');
+    payload += next.data;
+  }
+  return JSON.parse(payload);
 }
 
 async function showPage(page) {

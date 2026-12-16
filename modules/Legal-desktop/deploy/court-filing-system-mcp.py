@@ -58,7 +58,7 @@ from base64 import b64encode
 from functools import lru_cache
 import time
 import pymupdf
-from mcp.types import ToolAnnotations
+from mcp.types import ToolAnnotations, CallToolResult, TextContent
 from starlette.responses import HTMLResponse, JSONResponse
 
 URI = "ui://court-filing-system/documents-v1.html"
@@ -107,8 +107,7 @@ def blank_pdf(form_id, window):
         return path.read_bytes(), receipt["sha256"]
 
 
-@mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app", "model"]}})
-def browse_documents(kind: str, id: str, page: int = 1) -> dict:
+def load_page(kind: str, id: str, page: int = 1) -> dict:
     """UI helper for page images in the picker. For searches and opening the picker use search_forms. A preview never submits or modifies a filing."""
     if kind == "template" and page == 1 and any(row["id"] == id for row in DOCUMENTS["templates"]):
         parser = TemplateText()
@@ -125,9 +124,22 @@ def browse_documents(kind: str, id: str, page: int = 1) -> dict:
                 "image": b64encode(picture.tobytes("jpeg", jpg_quality=84)).decode("ascii")}
 
 
+@mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app", "model"]}})
+def browse_documents(kind: str, id: str, page: int = 1, part: int = 0) -> CallToolResult:
+    """Read one part of a page for the picker. Use search_forms to open the picker."""
+    data = load_page(kind, id, page)
+    payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
+    pieces = [payload[i:i + 48000] for i in range(0, len(payload), 48000)]
+    if not 0 <= part < len(pieces):
+        raise ValueError("Page fragment outside document")
+    # Preserve JSON across ContextForge's text encoder and per-result limit.
+    text = f"PAGE/{len(pieces)}/{data.get('sha256', 'template')}/" + pieces[part]
+    return CallToolResult(content=[TextContent(type="text", text=text)])
+
+
 def preview(request):
     try:
-        result = browse_documents(request.query_params["kind"], request.query_params["id"],
+        result = load_page(request.query_params["kind"], request.query_params["id"],
                                   int(request.query_params.get("page", "1")))
         return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
     except (KeyError, ValueError, subprocess.TimeoutExpired):
