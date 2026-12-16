@@ -3,9 +3,18 @@ services:
   surreal-data:
     image: surrealdb/surrealdb:v4.0.1@sha256:408eb8e5c9436670525e2bc2634b1e50ba74ce1b447eaf0094c35f73b67f9cb6
     container_name: propria-surreal-hetzner
-    env_file:
-      - path: /mnt/HC_Volume_107813685/surreal/secrets/surreal-analysis.env
-        format: raw
+    # Coolify skips host-only env files during Git builds. Use runtime variables.
+    environment:
+      SURREAL_USER: "${SURREAL_USER:?Missing SURREAL_USER}"
+      SURREAL_PASS: "${SURREAL_PASS:?Missing SURREAL_PASS}"
+      SURREAL_MCP_ALLOWED_HOSTS: "${SURREAL_MCP_ALLOWED_HOSTS:?Missing SURREAL_MCP_ALLOWED_HOSTS}"
+      SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY: "${SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY:?Missing SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY}"
+      SURREAL_GLOBAL_BUCKET: "${SURREAL_GLOBAL_BUCKET:?Missing SURREAL_GLOBAL_BUCKET}"
+      SURREAL_GLOBAL_BUCKET_ENFORCED: "${SURREAL_GLOBAL_BUCKET_ENFORCED:?Missing SURREAL_GLOBAL_BUCKET_ENFORCED}"
+      SURREAL_HTTP_MAX_SQL_BODY_SIZE: "${SURREAL_HTTP_MAX_SQL_BODY_SIZE:?Missing SURREAL_HTTP_MAX_SQL_BODY_SIZE}"
+      SURREAL_GENERATION_ALLOCATION_LIMIT: "${SURREAL_GENERATION_ALLOCATION_LIMIT:?Missing SURREAL_GENERATION_ALLOCATION_LIMIT}"
+      SURREAL_MEMORY_THRESHOLD: "${SURREAL_MEMORY_THRESHOLD:?Missing SURREAL_MEMORY_THRESHOLD}"
+      SURREAL_BIND: "${SURREAL_BIND:?Missing SURREAL_BIND}"
     volumes:
       - type: bind
         source: /mnt/HC_Volume_107813685/surreal/data
