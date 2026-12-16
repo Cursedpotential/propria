@@ -1,0 +1,392 @@
+package smsraw
+
+import (
+	"archive/zip"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Cursedpotential/probata/engine/acquisition"
+	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/lowcarbdev/sbv/pkg/parseonly"
+	"github.com/lowcarbdev/sbv/pkg/rawcopy"
+	"golang.org/x/sync/semaphore"
+)
+
+// NativeInput describes one approved, directly addressed native thread.
+type NativeInput struct {
+	Format        string `json:"format"`
+	ThreadKey     string `json:"thread_key"`
+	Zone          string `json:"zone"`
+	Actor         string `json:"actor"`
+	ExpectedCount int    `json:"expected_count"`
+	SHA256        string `json:"sha256"`
+}
+
+type NativeReceipt struct {
+	Table          string `json:"table"`
+	Parsed         int    `json:"parsed"`
+	Added          int    `json:"added"`
+	AlreadyPresent int    `json:"already_present"`
+	Normalized     int    `json:"normalized"`
+	RunID          string `json:"run_id"`
+}
+
+var nativeDirectThread = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)
+
+func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	n := *r.Native
+	table := ""
+	switch n.Format {
+	case parseonly.FormatIMessageHTML:
+		table = "imessage_raw"
+	case parseonly.FormatGoogleVoice:
+		table = "google_voice_raw"
+	default:
+		return nil, errors.New("unsupported native SMS source format")
+	}
+	digest, err := hex.DecodeString(n.SHA256)
+	if err != nil || len(digest) != sha256.Size || n.ExpectedCount < 1 || strings.TrimSpace(n.Actor) == "" ||
+		r.BackupHolder != "matt" || !cellName.MatchString(r.CellID) || !nativeDirectThread.MatchString(n.ThreadKey) ||
+		r.SourceSize <= 0 || r.VersionID == "" || r.VersionID == "null" {
+		return nil, errors.New("native import requires an approved Matt Cell source, exact pin, digest, count and direct thread")
+	}
+	n.SHA256 = hex.EncodeToString(digest)
+	keyBytes, err := base64.RawURLEncoding.DecodeString(r.SourceID)
+	key := string(keyBytes)
+	ext := strings.ToLower(path.Ext(key))
+	if err != nil || key == "." || path.IsAbs(key) || path.Clean(key) != key || strings.HasPrefix(key, "../") ||
+		strings.ContainsAny(key, "\\\x00") || (ext != ".html" && ext != ".zip") || (r.ReadKey != "" && r.ReadKey != key) {
+		return nil, ErrNotFound
+	}
+	var zone *time.Location
+	if n.Zone != "" {
+		if n.Zone == "Local" {
+			return nil, errors.New("native import requires a named IANA zone")
+		}
+		zone, err = time.LoadLocation(n.Zone)
+		if err != nil {
+			return nil, fmt.Errorf("load native source zone: %w", err)
+		}
+	}
+	source := s.sourceAddress(key)
+	runHash := sha256.Sum256([]byte(lit([]string{n.Format, r.CellID, source, r.VersionID})))
+	runID := "native_" + hex.EncodeToString(runHash[:])
+	value, _ := s.cacheLocks.LoadOrStore(runID, semaphore.NewWeighted(1))
+	lock := value.(*semaphore.Weighted)
+	if err := lock.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+	defer lock.Release(1)
+	processed := &Processed{SourceID: r.SourceID, CellID: r.CellID, Package: path.Base(path.Dir(key)), Threads: 1, VersionID: r.VersionID}
+	result, err := s.query(ctx, fmt.Sprintf("SELECT status, native_input, native_receipt FROM ONLY type::record('run', %s); SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s;", lit(runID), lit(n.ThreadKey)))
+	if err != nil {
+		return nil, err
+	}
+	if len(result) != 2 || string(result[1]) != `["keep"]` {
+		return nil, errors.New("native import requires the saved Keep decision for this exact thread")
+	}
+	var saved *struct {
+		Status  string         `json:"status"`
+		Input   NativeInput    `json:"native_input"`
+		Receipt *NativeReceipt `json:"native_receipt"`
+	}
+	if err := json.Unmarshal(result[0], &saved); err != nil {
+		return nil, err
+	}
+	if saved != nil {
+		if saved.Input.Format != n.Format || saved.Input.ThreadKey != n.ThreadKey || saved.Input.Zone != n.Zone ||
+			saved.Input.ExpectedCount != n.ExpectedCount || saved.Input.SHA256 != n.SHA256 {
+			return nil, errors.New("native source version already bound to different import inputs")
+		}
+		if saved.Status == "completed" && saved.Receipt != nil {
+			processed.Native = saved.Receipt
+			return processed, nil
+		}
+	}
+
+	// Retain parser output only for this attempt. No RAW write precedes digest,
+	// timestamp and count validation over the complete pinned original.
+	rows, err := os.CreateTemp("", "sms-native-*.ndjson")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(rows.Name())
+	defer rows.Close()
+	if err := s.stageNative(ctx, r, n, key, ext, source, zone, rows); err != nil {
+		return nil, err
+	}
+	if _, err := rows.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	start := map[string]any{
+		"run_id": runID, "status": "running", "format": n.Format, "native_input": n,
+		"source_b2_address": source, "source_b2_version_id": r.VersionID, "source_file_name": path.Base(key),
+		"cell_id": r.CellID, "backup_holder": r.BackupHolder, "tables": []string{table}, "selected_threads": []string{n.ThreadKey},
+	}
+	if _, err := s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE %s RETURN NONE;", lit(runID), lit(start))); err != nil {
+		return nil, err
+	}
+	added, err := s.writeNative(ctx, json.NewDecoder(rows), table, runID, n.ThreadKey)
+	if err != nil {
+		statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_, _ = s.query(statusCtx, fmt.Sprintf("UPDATE type::record('run', %s) SET status = 'failed' WHERE status = 'running' RETURN NONE;", lit(runID)))
+		return nil, err
+	}
+	counts, err := s.query(ctx, fmt.Sprintf("SELECT VALUE count() FROM %s WHERE runs CONTAINS %s GROUP ALL;", table, lit(runID)))
+	if err != nil || len(counts) != 1 || string(counts[0]) != fmt.Sprintf("[%d]", n.ExpectedCount) {
+		s.fail(ctx, runID, errors.New("native RAW count mismatch"))
+		return nil, errors.New("native RAW readback did not match the reviewed count")
+	}
+	normalized, err := s.normalizeNative(ctx, table, runID, n.ThreadKey)
+	if err != nil {
+		s.fail(ctx, runID, errors.New("native RAW verified, normalization incomplete"))
+		return nil, err
+	}
+	receipt := &NativeReceipt{Table: table, Parsed: n.ExpectedCount, Added: added, AlreadyPresent: n.ExpectedCount - added, Normalized: normalized, RunID: runID}
+	complete := map[string]any{
+		"status": "completed", "native_receipt": receipt, "selected_count": receipt.Parsed,
+		"rows_added": receipt.Added, "rows_already_present": receipt.AlreadyPresent,
+	}
+	if _, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) MERGE object::extend(%s, {completed_at: time::now()}) RETURN NONE;", lit(runID), lit(complete))); err != nil {
+		return nil, err
+	}
+	processed.Native = receipt
+	return processed, nil
+}
+
+// archiveRange reuses the pinned object reader and its range cache for ZIP members.
+type archiveRange struct{ rawcopy.RangeOpener }
+
+func (a archiveRange) OpenRange(_ context.Context, _ humancontext.Source, start, end int64) (io.ReadCloser, error) {
+	return a.RangeOpener(start, end-start)
+}
+
+func (s *Service) stageNative(ctx context.Context, r ProcessRequest, n NativeInput, key, ext, source string, zone *time.Location, rows io.Writer) error {
+	original, err := s.open(ctx, key, r.VersionID, r.SourceSize)
+	if err != nil {
+		return err
+	}
+	defer original.Close()
+	hash := sha256.New()
+	var content io.Reader = io.TeeReader(original, hash)
+	memberName := ""
+	if ext == ".zip" {
+		if _, err := io.Copy(hash, original); err != nil {
+			return err
+		}
+		pin := humancontext.Source{ByteLength: r.SourceSize, ProviderVersionID: r.VersionID}
+		reader := acquisition.NewPinnedArchiveReaderAt(ctx, archiveRange{s.openRange(ctx, key, r.VersionID)}, pin)
+		archive, err := acquisition.OpenNativeZIP(ctx, reader, r.SourceSize)
+		if err != nil {
+			return err
+		}
+		var selected *zip.File
+		for _, entry := range archive.File {
+			if !strings.EqualFold(path.Base(entry.Name), "index.html") {
+				continue
+			}
+			if selected != nil || !entry.Mode().IsRegular() || path.IsAbs(entry.Name) || path.Clean(entry.Name) != entry.Name ||
+				strings.ContainsAny(entry.Name, "\\\x00:") || strings.HasPrefix(entry.Name, "../") {
+				return errors.New("native archive requires one canonical index.html")
+			}
+			selected = entry
+		}
+		if selected == nil {
+			return errors.New("native archive is missing index.html")
+		}
+		member, err := selected.Open()
+		if err != nil {
+			return err
+		}
+		defer member.Close()
+		content, memberName = member, selected.Name
+	}
+	importer, err := parseonly.New(n.Format)
+	if err != nil {
+		return err
+	}
+	ordinal := 0
+	encoder := json.NewEncoder(rows)
+	err = importer.Parse(ctx, content, func(_ context.Context, record parseonly.Record) error {
+		ordinal++
+		if ordinal > n.ExpectedCount || record.Status != parseonly.StatusParsed {
+			return fmt.Errorf("native parser produced unexpected record at ordinal %d", ordinal)
+		}
+		row, err := nativeRow(n, r, source, memberName, zone, ordinal, record)
+		if err != nil {
+			return fmt.Errorf("native record %d: %w", ordinal, err)
+		}
+		return encoder.Encode(row)
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(io.Discard, content); err != nil {
+		return err
+	}
+	if ordinal != n.ExpectedCount || hex.EncodeToString(hash.Sum(nil)) != n.SHA256 {
+		return errors.New("native source differs from approved count or whole-file digest")
+	}
+	return nil
+}
+
+func nativeRow(n NativeInput, r ProcessRequest, source, member string, zone *time.Location, ordinal int, rec parseonly.Record) (map[string]any, error) {
+	direction, _ := rec.Metadata["direction"].(string)
+	msgType := ""
+	switch direction {
+	case "inbound":
+		msgType = "1"
+	case "outbound":
+		msgType = "2"
+	default:
+		return nil, errors.New("source does not establish message direction")
+	}
+	if n.Format == parseonly.FormatGoogleVoice && rec.Kind != "message" {
+		return nil, errors.New("source record is outside the selected message thread")
+	}
+	telephone, _ := rec.Metadata["telephone"].(string)
+	if direction == "inbound" && nativeDirectThread.MatchString(telephone) && telephone != n.ThreadKey {
+		return nil, errors.New("source telephone differs from selected thread")
+	}
+	stamp, wall, timeStatus := nativeTime(rec, zone)
+	rawTimestamp, _ := rec.Metadata["raw_timestamp"].(string)
+	row := map[string]any{
+		"record_id": n.SHA256 + "_" + strconv.Itoa(ordinal), "record_hash": fmt.Sprintf("%x", sha256.Sum256(rec.Raw)),
+		"platform": rec.Metadata["platform"], "format": n.Format, "element": "sms", "direction": direction, "type": msgType,
+		"thread_key": n.ThreadKey, "address": n.ThreadKey, "body": rec.Content,
+		"raw_timestamp": rawTimestamp, "time_status": timeStatus,
+		"source_id": r.SourceID, "source_b2_address": source, "source_b2_version_id": r.VersionID,
+		"source_sha256": n.SHA256, "source_position": rec.SourcePos, "ordinal": ordinal, "source_zone": n.Zone,
+		"metadata": rec.Metadata, "native_record": rec, "attachment_references": rec.AttachmentReferences,
+	}
+	if !wall.IsZero() {
+		row["date_local"] = wall.Format("2006-01-02T15:04:05.999999999")
+		row["date_sort"] = wall.UnixMilli()
+	}
+	if !stamp.IsZero() {
+		row["date"] = strconv.FormatInt(stamp.UnixMilli(), 10)
+		row["date_sort"] = stamp.UnixMilli()
+	}
+	if member != "" {
+		row["archive_member"] = member
+	}
+	label, _ := rec.Metadata["contact_label"].(string)
+	if label == "" && direction == "inbound" {
+		label, _ = rec.Metadata["sender_label"].(string)
+	}
+	label = strings.TrimSpace(label)
+	if label != "" && !nativeDirectThread.MatchString(label) && !strings.EqualFold(label, "unknown") &&
+		!strings.EqualFold(label, "me") && !strings.EqualFold(label, "self") {
+		row["contact_name"] = label
+	}
+	return row, nil
+}
+
+func nativeTime(rec parseonly.Record, zone *time.Location) (stamp, wall time.Time, status string) {
+	raw, _ := rec.Metadata["raw_timestamp"].(string)
+	raw = strings.TrimSpace(raw)
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05-0700", "2006-01-02 15:04:05 -0700"} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return t, time.Time{}, "source_offset"
+		}
+	}
+	if _, err := strconv.ParseInt(raw, 10, 64); err == nil && rec.OccurredAt != nil {
+		return *rec.OccurredAt, time.Time{}, "source_epoch"
+	}
+	if rec.OccurredAt == nil {
+		return time.Time{}, time.Time{}, "unparsed"
+	}
+	// SBV retains the displayed wall clock in UTC for offset-less HTML. Convert
+	// that wall clock only when it maps to exactly one instant in the approved zone.
+	wall = rec.OccurredAt.UTC()
+	if zone == nil {
+		return time.Time{}, wall, "local_zone_unconfirmed"
+	}
+	local := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), zone)
+	if local.Format(time.DateTime) != wall.Format(time.DateTime) {
+		return time.Time{}, wall, "local_time_nonexistent"
+	}
+	_, offset := local.Zone()
+	before, after := local.ZoneBounds()
+	for _, adjacent := range []time.Time{before.Add(-time.Nanosecond), after} {
+		_, other := adjacent.In(zone).Zone()
+		if other != offset && local.Add(time.Duration(offset-other)*time.Second).Format(time.DateTime) == wall.Format(time.DateTime) {
+			return time.Time{}, wall, "local_time_ambiguous"
+		}
+	}
+	return local, wall, "local_zone_confirmed"
+}
+
+// writeNative scopes batches by count and serialized size. DB transactions keep
+// each batch idempotent and preserve the first-run identity on existing rows.
+func (s *Service) writeNative(ctx context.Context, rows *json.Decoder, table, runID, thread string) (int, error) {
+	batch := make([]json.RawMessage, 0, 128)
+	size := 0
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		_, err := s.query(ctx, fmt.Sprintf(`
+BEGIN TRANSACTION;
+LET $keep = SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %[1]s;
+IF $keep != ['keep'] { THROW 'Native thread no longer has a saved Keep decision'; };
+FOR $row IN %[2]s {
+	LET $id = type::record(%[3]s, $row.record_id);
+	LET $existing = SELECT thread_key FROM ONLY $id;
+	IF $existing = NONE {
+		CREATE ONLY $id CONTENT object::extend($row, {run: %[4]s, runs: [%[4]s]}) RETURN NONE;
+	} ELSE {
+		IF $existing.thread_key != %[1]s { THROW 'Native record already belongs to a different thread'; };
+		UPDATE ONLY $id SET runs = array::union(runs ?? [], [%[4]s]) RETURN NONE;
+	};
+};
+COMMIT TRANSACTION;`, lit(thread), lit(batch), lit(table), lit(runID)))
+		batch = batch[:0]
+		size = 0
+		return err
+	}
+	for {
+		var row json.RawMessage
+		if err := rows.Decode(&row); err != nil {
+			if err != io.EOF {
+				return 0, err
+			}
+			break
+		}
+		if len(batch) == cap(batch) || size+len(row) > 2<<20 {
+			if err := flush(); err != nil {
+				return 0, err
+			}
+		}
+		batch = append(batch, row)
+		size += len(row)
+	}
+	if err := flush(); err != nil {
+		return 0, err
+	}
+	result, err := s.query(ctx, fmt.Sprintf("RETURN (SELECT VALUE count() FROM %s WHERE run = %s GROUP ALL)[0] ?? 0;", table, lit(runID)))
+	if err != nil {
+		return 0, err
+	}
+	if len(result) != 1 {
+		return 0, errors.New("native run count query returned an unexpected result")
+	}
+	var added int
+	if err := json.Unmarshal(result[0], &added); err != nil {
+		return 0, err
+	}
+	return added, nil
+}

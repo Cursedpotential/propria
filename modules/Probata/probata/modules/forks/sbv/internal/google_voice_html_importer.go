@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -78,7 +77,8 @@ func projectGoogleVoiceHTML(root *html.Node, raw []byte, pos string) (*SourceRec
 	if body == "" && len(audioRefs) == 0 {
 		return nil, fmt.Errorf("Google Voice record has no message, transcript, or audio reference")
 	}
-	direction := googleVoiceDirection(record, allText)
+	senderNode := findNodeClass(record, "sender")
+	direction, selfSender := googleVoiceDirection(record, senderNode, labels)
 	sender := ""
 	recipients := []SourceParty(nil)
 	if direction == "inbound" {
@@ -86,7 +86,7 @@ func projectGoogleVoiceHTML(root *html.Node, raw []byte, pos string) (*SourceRec
 		recipients = []SourceParty{{Identity: "self", Role: "to"}}
 	} else if direction == "outbound" {
 		sender = "self"
-		if contact != "" {
+		if contact != "" && !selfSender {
 			recipients = []SourceParty{{Identity: contact, Role: "to"}}
 		}
 	}
@@ -187,19 +187,34 @@ func collectGoogleVoiceAudioRefs(root *html.Node) ([]map[string]interface{}, []A
 	return out, refs
 }
 
-var googleVoiceDirectionRE = regexp.MustCompile(`(?i)\b(incoming|outgoing|received|placed|sent)\b`)
-
-func googleVoiceDirection(record *html.Node, text string) string {
-	if hasNodeClass(record, "outgoing") || strings.Contains(text, "outgoing") || strings.Contains(text, "placed") || strings.Contains(text, "sent") {
-		return "outbound"
+func googleVoiceDirection(record, sender *html.Node, labels []string) (direction string, selfSender bool) {
+	// Takeout names the exporting account with an abbreviated "Me" in the
+	// sender vCard. A named phone link in the same vCard identifies the peer.
+	if sender != nil && sender.Data == "cite" && hasNodeClass(sender, "vcard") {
+		if name := findNodeClass(sender, "fn"); name != nil {
+			switch {
+			case name.Data == "abbr" && strings.EqualFold(nodeText(name), "Me"):
+				return "outbound", true
+			case name.Data == "span" && firstLinkValue(sender, "tel:") != "":
+				return "inbound", false
+			}
+		}
 	}
-	if hasNodeClass(record, "incoming") || strings.Contains(text, "incoming") || strings.Contains(text, "received") {
-		return "inbound"
+	if hasNodeClass(record, "outgoing") {
+		return "outbound", false
 	}
-	if googleVoiceDirectionRE.MatchString(text) {
-		return "unknown"
+	if hasNodeClass(record, "incoming") {
+		return "inbound", false
 	}
-	return "unknown"
+	for _, label := range labels {
+		switch strings.ToLower(strings.TrimSpace(label)) {
+		case "outgoing", "placed", "sent":
+			return "outbound", false
+		case "incoming", "received":
+			return "inbound", false
+		}
+	}
+	return "unknown", false
 }
 
 func init() { RegisterImporter(googleVoiceHTMLImporter{}) }

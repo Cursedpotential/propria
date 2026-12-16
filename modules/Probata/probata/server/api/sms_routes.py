@@ -25,7 +25,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 from urllib.parse import quote
 
 import httpx
@@ -49,9 +49,14 @@ NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" /
 RAW_TABLE = NAMES["raw_table"]
 RAW_TABLES = {RAW_TABLE, *NAMES["holder_raw_tables"].values()}
 NORMALIZED_MESSAGE_TABLE = "message"
+EXPORT_MESSAGE_TABLES = {
+    "imessage_raw": "iMessage",
+    "google_voice_raw": "Google Voice",
+}
 MESSAGE_TABLES = {
     RAW_TABLE: ("Matt's SMS", "raw"),
     **{table: (f"{holder.capitalize()}'s SMS", "raw") for holder, table in NAMES["holder_raw_tables"].items()},
+    **{table: (label, "raw") for table, label in EXPORT_MESSAGE_TABLES.items()},
     NORMALIZED_MESSAGE_TABLE: ("Normalized messages", "normalized"),
 }
 RAW_MESSAGE_COLUMNS = (
@@ -64,6 +69,7 @@ NORMALIZED_MESSAGE_COLUMNS = (
     "id, date, body, direction, sender.name ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id"
 )
+EXPORT_MESSAGE_COLUMNS = "id, date, date_local, date_sort, body, type, element, thread_key AS address, attachment_references"
 HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
 BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
@@ -78,6 +84,18 @@ class RunRequest(BaseModel):
     use_kept_threads: bool = False
     reviewed_version: str | None = None
     cell_id: str = Field(pattern=r"^ctr_[0-9a-f]+$")
+
+
+class NativeExportRequest(BaseModel):
+    """Bind a reviewed direct conversation to one original Studio Package."""
+
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["imessage_html", "google_voice_html"]
+    thread_key: str = Field(pattern=r"^\+[1-9][0-9]{6,14}$")
+    zone: str = ""
+    expected_count: int = Field(gt=0)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    version: str = Field(min_length=1)
 
 
 class ProcessRequest(BaseModel):
@@ -187,8 +205,9 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
         address: [part.strip() for part in re.split(r"[,~]", address)]
         for address in addresses if re.search(r"[,~]", address)
     }
+    date_field = "date_sort" if table in EXPORT_MESSAGE_TABLES else "<int>date"
     labels, = await _sql(
-        f"SELECT thread_key, contact_name, count() AS uses, math::max(<int>date) AS last_date "
+        f"SELECT thread_key, contact_name, count() AS uses, math::max({date_field}) AS last_date "
         f"FROM {table} WHERE thread_key != NONE AND contact_name != NONE GROUP BY thread_key, contact_name;"
     )
     candidates: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
@@ -291,11 +310,20 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
                 "storage_class": "an unverified storage path",
             }),
         })
+    for index, reference in enumerate(row.get("attachment_references") or [], start=len(parts)):
+        attachments.append({
+            "media_id": f"{key}-{index}",
+            "mime": "application/octet-stream",
+            "original_name": reference.get("display_text") or reference.get("uri_original") or "Attachment",
+            "streamable": False,
+            "storage_class": "a source reference",
+        })
     body, sender = row.get("body"), row.get("sender")
     if normalized:
         date, direction, addresses = row.get("date"), row.get("direction"), row.get("addresses") or []
     else:
-        date = _message_time(row.get("date"), milliseconds=True)
+        date = (row.get("date_local") if row.get("date_local") and row.get("date") is None
+                else _message_time(row.get("date_sort", row.get("date")), milliseconds=True))
         mms = row.get("element") == "mms"
         box = row.get("msg_box" if mms else "type")
         direction = "received" if box == "1" else "sent" if box in ("2", "3", "4", "5", "6") else None
@@ -639,6 +667,46 @@ def register_sms_routes(app: FastAPI) -> None:
 
     register_sms_thread_decisions(app, _sql)
 
+    @app.post("/v1/sms/packages/{package_id}/process", tags=["sms"])
+    async def process_native_export(package_id: str, body: NativeExportRequest, request: Request) -> Any:
+        """Process one owner-reviewed, version-pinned native direct conversation."""
+        from server.api.cell_routes import owner
+
+        actor = owner(request).subject
+        placement = _placement_service(app)
+        status = await placement.placement_status(package_id=package_id, verify="head")
+        files = status.get("files", [])
+        if len(files) != 1 or status.get("next_cursor") or not files[0]["placed"]:
+            raise HTTPException(409, "Select one placed native conversation export")
+        entry = files[0]
+        cell_id = status["container_id"]
+        head = await run_in_threadpool(placement.workspace.get_created_container, cell_id)
+        holder = HOLDER_BY_CELL.get(head["label"]) if head else None
+        if holder != "matt":
+            raise HTTPException(409, "This review applies only to the owner's SMS Cell")
+        location = entry["location"]
+        scheme, bucket = _placed_store(location)
+        verified = entry.get("verified") or {}
+        if ((scheme, bucket) not in _configured_source_stores()
+                or not all(verified.get(k) for k in ("exists", "version_matches", "size_matches"))
+                or location["version"] != body.version
+                or (location.get("sha256") and location["sha256"] != body.sha256)):
+            raise HTTPException(409, "The original does not match the reviewed placement")
+        filename = PurePosixPath(location["key"]).name
+        peer = re.match(r"^\+[0-9]+(?= - |\.)", filename)
+        if peer and peer.group() != body.thread_key:
+            raise HTTPException(409, "The export names a different conversation")
+        decisions, = await _sql("SELECT thread_key, decision FROM sms_thread_decision")
+        if not any(d["thread_key"] == body.thread_key and d["decision"] == "keep" for d in decisions):
+            raise HTTPException(409, "Review this conversation and save Keep before importing")
+        payload = {
+            "cell_id": cell_id, "source_id": _source_item(location)["source_id"],
+            "source_b2_version_id": body.version, "source_size": location["size"],
+            "source_store": {"scheme": scheme, "bucket": bucket}, "backup_holder": holder,
+            "native": {**body.model_dump(exclude={"version"}), "actor": actor},
+        }
+        return await _workflow(NAMES["process_workflow"], payload, timeout=float(NAMES["process_seconds"]))
+
     @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups with a saved Package placement")
     async def list_sources() -> Any:
         """Backups: source_id, file_name, b2_address, size."""
@@ -860,8 +928,9 @@ def register_sms_routes(app: FastAPI) -> None:
             )
             by_id = {thread["id"]: thread for thread in threads}
         else:
+            date_field = "date_sort" if table in EXPORT_MESSAGE_TABLES else "<int>date"
             rows, = await _sql(
-                f"SELECT thread_key AS address, count() AS message_count, math::max(<int>date) AS last_date FROM {table} "
+                f"SELECT thread_key AS address, count() AS message_count, math::max({date_field}) AS last_date FROM {table} "
                 "WHERE thread_key != NONE GROUP BY thread_key ORDER BY last_date DESC;"
             )
             raw_names = await _raw_conversation_names(table, [row["address"] for row in rows])
@@ -892,7 +961,8 @@ def register_sms_routes(app: FastAPI) -> None:
                 raise HTTPException(404, "Conversation not found")
             predicate, columns, order = f"thread = type::record({key})", NORMALIZED_MESSAGE_COLUMNS, "date, id"
         else:
-            predicate, columns, order = f"thread_key = {key}", RAW_MESSAGE_COLUMNS, "date_sort, id"
+            columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
+            predicate, order = f"thread_key = {key}", "date_sort, id"
         rows, count = await _sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
@@ -916,8 +986,13 @@ def register_sms_routes(app: FastAPI) -> None:
             columns, order = f"{NORMALIZED_MESSAGE_COLUMNS}, thread AS window_thread", "date, id"
         else:
             lower_ms, upper_ms = (int(bound.timestamp() * 1000) for bound in (start, end))
-            predicate = f"<int>date >= {lower_ms} AND <int>date < {upper_ms}"
-            columns, order = f"{RAW_MESSAGE_COLUMNS}, thread_key AS window_thread", "date_sort, id"
+            if table in EXPORT_MESSAGE_TABLES:
+                predicate = f"date_sort >= {lower_ms} AND date_sort < {upper_ms}"
+                columns = EXPORT_MESSAGE_COLUMNS
+            else:
+                predicate = f"<int>date >= {lower_ms} AND <int>date < {upper_ms}"
+                columns = RAW_MESSAGE_COLUMNS
+            columns, order = f"{columns}, thread_key AS window_thread", "date_sort, id"
         rows = (await _sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"
         ))[0]
@@ -935,6 +1010,8 @@ def register_sms_routes(app: FastAPI) -> None:
         table: str, record_key: str, part_index: int, request: Request,
     ) -> StreamingResponse:
         normalized = _message_table(table)
+        if table in EXPORT_MESSAGE_TABLES:
+            raise HTTPException(404, "Attachment not found")
         if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
             raise HTTPException(404, "Attachment not found")
         try:

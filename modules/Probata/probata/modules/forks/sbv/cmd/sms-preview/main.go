@@ -13,6 +13,16 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--jsonl" {
+		encoder := json.NewEncoder(os.Stdout)
+		encoder.SetEscapeHTML(false)
+		if err := parse(os.Args[2], func(_ context.Context, record parseonly.Record) error {
+			return encoder.Encode(record)
+		}); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "--format" {
 		if err := summarize(os.Args[2]); err != nil {
 			log.Fatal(err)
@@ -38,18 +48,21 @@ func main() {
 	}
 }
 
-// summarize checks an export with the registered SBV decoder. No message
-// bodies or contact details are written to the terminal.
-func summarize(format string) error {
+func parse(format string, emit func(context.Context, parseonly.Record) error) error {
 	parser, err := parseonly.New(format)
 	if err != nil {
 		return err
 	}
+	return parser.Parse(context.Background(), os.Stdin, emit)
+}
+
+// summarize reports counts only. --jsonl emits complete records, including rejects.
+func summarize(format string) error {
 	var counts struct {
 		Parsed, Rejected, Undated, AttachmentReferences int
 		First, Last                                     *time.Time
 	}
-	err = parser.Parse(context.Background(), os.Stdin, func(_ context.Context, r parseonly.Record) error {
+	err := parse(format, func(_ context.Context, r parseonly.Record) error {
 		if r.Status != parseonly.StatusParsed {
 			counts.Rejected++
 			return nil

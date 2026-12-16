@@ -123,6 +123,7 @@ Matt's rulings on these routes (2026-12-02, 15:41 to 15:43):
 
 | Method | Path | Kind | St | Request → response |
 |---|---|---|---|---|
+| POST | `/v1/sms/packages/{package_id}/process` | A | L | Owner-reviewed direct iMessage ZIP or Google Voice HTML. Verify the Studio placement, saved Keep, version, SHA-256 and expected count. Preserve native records and publish eligible dated messages. Return the RAW and normalized counts. |
 | GET | `/v1/sms/sources` | R | L | → `{items:[SmsSource]}` from committed Studio Package placements on configured stores. |
 | POST | `/v1/sms/sources/{source_id}/process` | A | L | Optional `{own_lines: string[]}` describes the device that produced this backup. Returns the thread-index path, thread count and exact source version. For Matt, returns `pending_review` and starts the saved-decision export if zero. Follow `export.run_id` for the receipt and cache flush. |
 | GET | `/v1/sms/sources/{source_id}/threads` | R | L | → `{items:[SmsThread]}` |

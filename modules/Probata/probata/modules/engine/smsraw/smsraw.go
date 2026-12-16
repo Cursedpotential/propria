@@ -241,17 +241,22 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 
 // Processed is what Process answers: the backup is cached and its thread list is in the package.
 type Processed struct {
-	SourceID    string `json:"source_id"`
-	CellID      string `json:"cell_id"`
-	Package     string `json:"package"`
-	ThreadIndex string `json:"thread_index"` // key inside the cell bucket: <package>/.PACK/threads.json
-	Threads     int    `json:"threads"`
-	VersionID   string `json:"source_b2_version_id"`
+	SourceID    string         `json:"source_id"`
+	CellID      string         `json:"cell_id"`
+	Package     string         `json:"package"`
+	ThreadIndex string         `json:"thread_index"` // key inside the cell bucket: <package>/.PACK/threads.json
+	Threads     int            `json:"threads"`
+	VersionID   string         `json:"source_b2_version_id"`
+	Native      *NativeReceipt `json:"native,omitempty"`
 }
 
 // Process is the SMS package's Process step: SBV reads the backup once into its SQLite cache (pictures left in the file)
-// and the thread list is written to <package>/.PACK/threads.json in the cell's bucket. Nothing is copied to the database.
+// and the thread list is written to <package>/.PACK/threads.json in the cell's bucket.
+// An approved native source uses the same workflow to persist the selected native RAW thread.
 func (s *Service) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	if r.Native != nil {
+		return s.processNative(ctx, r)
+	}
 	key, err := keyOf(r.SourceID)
 	if err != nil {
 		return nil, err

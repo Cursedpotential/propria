@@ -72,13 +72,15 @@ type StartRequest struct {
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
 type ProcessRequest struct {
-	SourceID    string       `json:"source_id"`
-	CellID      string       `json:"cell_id"`
-	VersionID   string       `json:"source_b2_version_id"`
-	SourceSize  int64        `json:"source_size"`
-	OwnLines    []string     `json:"own_lines"`
-	SourceStore *SourceStore `json:"source_store,omitempty"`
-	ReadKey     string       `json:"read_key,omitempty"`
+	SourceID     string       `json:"source_id"`
+	CellID       string       `json:"cell_id"`
+	VersionID    string       `json:"source_b2_version_id"`
+	SourceSize   int64        `json:"source_size"`
+	OwnLines     []string     `json:"own_lines"`
+	SourceStore  *SourceStore `json:"source_store,omitempty"`
+	ReadKey      string       `json:"read_key,omitempty"`
+	BackupHolder string       `json:"backup_holder,omitempty"`
+	Native       *NativeInput `json:"native,omitempty"`
 }
 
 // Activities use the source store recorded by Studio.
