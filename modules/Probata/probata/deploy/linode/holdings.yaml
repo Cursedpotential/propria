@@ -25,10 +25,6 @@ services:
       target: /data/duckdb-elt
       read_only: false
     - type: bind
-      source: /data/probata/secrets/casebible-b2.json
-      target: /run/secrets/duckdb-elt-b2
-      read_only: true
-    - type: bind
       source: /data/probata/secrets/duckdb-elt/token
       target: /run/secrets/duckdb-elt-token
       read_only: true
