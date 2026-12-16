@@ -93,8 +93,9 @@ class B2Root:
 
 
 class DriveRoot:
-    def __init__(self, secret, folder_id):
+    def __init__(self, secret, folder_id, managed_directories=()):
         self.folder_id = folder_id
+        self.managed_directories = frozenset(managed_directories)
         if secret["type"] == "authorized_user":
             self.credentials = credentials.Credentials.from_authorized_user_info(secret)
         else:
@@ -121,7 +122,10 @@ class DriveRoot:
         token = self._access_token()
         while True:
             page = _json(f"{DRIVE_API}?{urlencode(query)}", f"Bearer {token}")
-            yield from page["files"]
+            for row in page["files"]:
+                if folder == self.folder_id and row["name"] in self.managed_directories:
+                    continue
+                yield row
             cursor = page.get("nextPageToken")
             if not cursor:
                 return

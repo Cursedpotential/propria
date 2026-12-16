@@ -1,0 +1,13 @@
+[Unit]
+Description=Propria SeaDrive FUSE client
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+UMask=0077
+ExecStart=/opt/SeaDrive-cli-x86_64-3.0.28.AppImage --appimage-extract-and-run -f -c /var/lib/propria-seadrive/client.conf -d /var/lib/propria-seadrive/data /mnt/seadrive
+ExecStop=/usr/bin/fusermount3 -u /mnt/seadrive
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Filestash Drive storage for Seafile blocks
+Requires=propria-gdrive.service
+After=propria-gdrive.service
+PartOf=propria-gdrive.service
+
+[Service]
+Type=notify
+EnvironmentFile=/data/probata/secrets/filestash/blocks.env
+ExecStart=/usr/bin/rclone mount ${FILESTASH_DRIVE_DIRECTORY} ${FILESTASH_DRIVE_MOUNT} --config /run/propria-gdrive/gdrive.conf --allow-other --uid ${FILESTASH_UID} --gid ${FILESTASH_GID} --umask 077 --vfs-cache-mode off
+ExecStop=/usr/bin/fusermount3 -u ${FILESTASH_DRIVE_MOUNT}
+
+[Install]
+WantedBy=multi-user.target

@@ -57,17 +57,22 @@ def remote_config(root, secrets_dir):
     return remote
 
 
+def configured_mounts(config):
+    """Join each displayed mount to its provider settings once."""
+    def identity(item):
+        return item["provider"], item["account"], item["root"]
+
+    roots = {identity(root): root for root in config["roots"]}
+    for mount in config["unified"]["mounts"]:
+        yield mount["label"], {**roots[identity(mount)], **mount}
+
+
 def unified_remotes(config, secrets_dir):
     """Return (label, rclone remote name, options) for every mount in the tree."""
-    roots = {(r["provider"], r["account"], r["root"]): r for r in config["roots"]}
     unified = config["unified"]
     remotes = [
-        (mount["label"], f"holdings{index}", remote_config(
-            dict(roots[(mount["provider"], mount["account"], mount["root"])],
-                 credential_file=mount["credential_file"]),
-            secrets_dir,
-        ))
-        for index, mount in enumerate(unified["mounts"])
+        (label, f"holdings{index}", remote_config(root, secrets_dir))
+        for index, (label, root) in enumerate(configured_mounts(config))
     ]
     if library := unified.get("seafile"):
         connection = json.loads(credential_path(secrets_dir, library).read_bytes())

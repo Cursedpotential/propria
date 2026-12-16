@@ -67,7 +67,8 @@ class ProviderBroker:
             raise ValueError("Invalid root bindings")
         self.secrets_dir = secrets_dir
         self.drive_roots = {
-            root: DriveRoot(credential(secrets_dir, item), item["folder_id"])
+            root: DriveRoot(credential(secrets_dir, item), item["folder_id"],
+                            item.get("managed_directories", ()))
             for root, item in self.bindings.items() if root.provider == "gdrive"
         }
 

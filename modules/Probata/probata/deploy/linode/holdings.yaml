@@ -78,6 +78,18 @@ services:
       target: /app/provider_dav_auth.py
       read_only: true
     - type: bind
+      source: /data/probata/config/holdings-provider-broker/direct_providers.py
+      target: /app/direct_providers.py
+      read_only: true
+    - type: bind
+      source: /data/probata/config/holdings-provider-broker/holdings_broker.py
+      target: /app/holdings_broker.py
+      read_only: true
+    - type: bind
+      source: /data/probata/config/holdings-provider-broker/run_broker.py
+      target: /app/run_broker.py
+      read_only: true
+    - type: bind
       source: /mnt/holdings-desktop-broker
       target: /holdings-local/desktop
       read_only: false

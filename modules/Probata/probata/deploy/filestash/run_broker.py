@@ -9,7 +9,7 @@ import subprocess
 import sys
 from threading import Event
 
-from provider_dav_auth import DAV_USERS_FILE, LOCAL_MOUNTS, unified_remotes
+from provider_dav_auth import DAV_USERS_FILE, LOCAL_MOUNTS, configured_mounts, unified_remotes
 
 
 # The local-folder front owns the public DAV address and forwards cloud paths here.
@@ -27,6 +27,12 @@ def main():
     for _, remote, options in unified_remotes(config, secrets_dir):
         prefix = f"RCLONE_CONFIG_{remote.upper()}_"
         dav_env.update({prefix + key.upper(): value for key, value in options.items() if key != "_root"})
+
+    # Internal storage is outside the source tree in both the native and DAV views.
+    exclusions = []
+    for label, root in configured_mounts(config):
+        for name in root.get("managed_directories", ()):
+            exclusions.extend(["--exclude", f"/{label}/{name}/**"])
 
     commands = [([sys.executable, "/app/holdings_broker.py"], None)]
     if include_local_mounts:
@@ -47,6 +53,7 @@ def main():
         "--config", "/dev/null",
         "--addr", INTERNAL_DAV_ADDR if include_local_mounts else dav_addr,
         "--auth-proxy", "/app/provider_dav_auth.py",
+        *exclusions,
         "--dir-cache-time", "30s", "--poll-interval", "0",
         "--vfs-cache-mode", "off", "--buffer-size", "0",
         "--vfs-read-chunk-size", "1M", "--vfs-read-chunk-size-limit", "4M",
