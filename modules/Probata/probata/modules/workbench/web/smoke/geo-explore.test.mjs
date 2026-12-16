@@ -62,6 +62,6 @@ test("point replay displays fractions, speed, device, pause reason and partial r
 test("compact tools expose shortcuts without hiding layer or review functions",()=>{
   const html=renderToStaticMarkup(createElement(MapTools,{canExpand:true}));
   for(const s of ["Map layers","Select area","Replay points","Full screen map and timeline","Quiet map"])assert.ok(html.includes(s),s);
-  const options=renderToStaticMarkup(createElement(LayerOptions,{opacity:85,groups:[{name:"Buildings",ids:["a"]}],hidden:[],locked:false}));
+  const options=renderToStaticMarkup(createElement(LayerOptions,{opacity:85,groups:[{name:"Buildings",ids:["a"]}],hidden:[],pathsOn:true}));
   for(const s of ["Stops","Journey","Density","Buildings","Path opacity"])assert.ok(options.includes(s),s);
 });

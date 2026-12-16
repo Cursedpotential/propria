@@ -2210,3 +2210,10 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
   .gx-host .pw-geo-map .maplibregl-ctrl-geocoder {min-width:120px;width:min(180px,60cqw)}
 }
 @media (max-width:830px) { .gt-layout:fullscreen {--gt-height:50dvh!important} }
+
+.gx-next {margin:8px 0;max-width:320px;text-align:center}
+.gx-rings {font-weight:600}
+.gx-rings + small {display:block;font-size:11px;line-height:1.45;color:var(--pw-color-text-secondary);margin-bottom:6px}
+.gx-alert-count {color:var(--pw-color-text-primary)}
+.gx-host .pw-geo-map-canvas {isolation:isolate}
+.gx-host .pw-geo-layers-body > .gx-rings ~ button {display:block;margin-block:4px}

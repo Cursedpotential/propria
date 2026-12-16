@@ -1,5 +1,5 @@
 import { useImperativeHandle, type Ref, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {maxBatch,selectRows,type Batch} from "./geo-explore-model";
+import { maxBatch, selectRows, type Batch } from "./geo-explore-model";
 import { Bookmark, ChevronDown, ChevronUp, Copy, Info, MousePointer2, Route } from "lucide-react";
 import { compactAddress, usStamp, time12, usDate, shortDay, pointText } from "./geo-display.mjs";
 import { PointActions } from "./geo-point-actions";
@@ -159,7 +159,7 @@ export function TrackTimeline({
   tools,
   pairMinutes = 2,
 }: {
-  batchRef?:Ref<Batch>;
+  batchRef?: Ref<Batch>;
   rows: TimelineRow[];
   source?: string;
   lookup?: GapLookup;
@@ -251,21 +251,25 @@ export function TrackTimeline({
     if (!next.size) setEditing(false);
     setChecked(next);
   }
-  useImperativeHandle(batchRef,()=> (kind,ids)=>{
-    if(!tools || busy || tools.save.isPending) return "Wait for the timeline to finish loading.";
-    if(checked.size || editing) return "Finish or clear your current selection first.";
-    if(!ids.length || ids.length>maxBatch)return "Choose between 1 and 1,000 records.";
-    const batch=selectRows(rows,kind,ids);
-    if(batch.size!==ids.length) return "Some records are outside this timeline. Narrow the range and try again.";
-    tools.save.reset();
-    setShowSaved(false);
-    setMessage("");
-    setPath("");
-    setBrowse(null);
-    setChecked(batch);
-    setEditing(true);
-    return undefined;
-  },[tools,busy,checked.size,editing,rows]);
+  useImperativeHandle(
+    batchRef,
+    () => (kind, ids) => {
+      if (!tools || busy || tools.save.isPending) return "Wait for the timeline to finish loading.";
+      if (checked.size || editing) return "Finish or clear your current selection first.";
+      if (!ids.length || ids.length > maxBatch) return "Choose between 1 and 1,000 records.";
+      const batch = selectRows(rows, kind, ids);
+      if (batch.size !== ids.length) return "Some records are outside this timeline. Narrow the range and try again.";
+      tools.save.reset();
+      setShowSaved(false);
+      setMessage("");
+      setPath("");
+      setBrowse(null);
+      setChecked(batch);
+      setEditing(true);
+      return undefined;
+    },
+    [tools, busy, checked.size, editing, rows]
+  );
   const pick = (row: TimelineRow) => {
     if (row.kind === "gap") return;
     setBrowse(null);

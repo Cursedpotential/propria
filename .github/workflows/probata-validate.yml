@@ -54,7 +54,7 @@ jobs:
         run: |
           python - <<'PY'
           import json,difflib,pathlib,subprocess
-          paths={"motion":"src/app/unit-workspace/geo/geo-explore-model.ts","opts":"src/app/unit-workspace/geo/geo-basemap-features.ts","box":"src/app/unit-workspace/geo/geo-area-select.tsx","dock":"src/app/unit-workspace/geo/geo-map-tools.tsx","player":"src/app/unit-workspace/geo/geo-point-replay.tsx","map":"src/app/unit-workspace/geo/geo-map.tsx","track":"src/app/unit-workspace/geo/geo-track-timeline.tsx","mod":"src/app/unit-workspace/geo/geo-module.tsx"}
+          paths={"motion":"src/app/unit-workspace/geo/geo-explore-model.ts","opts":"src/app/unit-workspace/geo/geo-basemap-features.ts","box":"src/app/unit-workspace/geo/geo-area-select.tsx","dock":"src/app/unit-workspace/geo/geo-map-tools.tsx","player":"src/app/unit-workspace/geo/geo-point-replay.tsx","map":"src/app/unit-workspace/geo/geo-map.tsx","track":"src/app/unit-workspace/geo/geo-track-timeline.tsx","mod":"src/app/unit-workspace/geo/geo-module.tsx","bar":"src/app/unit-workspace/geo/geo-device-review-bar.tsx"}
           before={k:pathlib.Path(path).read_text().splitlines() for k,path in paths.items()}
           subprocess.run(["node_modules/.bin/prettier","--config","../../../../../../config/frontend-lint/.prettierrc","--write",*paths.values()],check=True)
           for k,path in paths.items():
@@ -65,6 +65,62 @@ jobs:
           PY
       - name: GPS regression tests
         run: node --test smoke/geo-*.test.mjs
+      - name: Exercise the controls in Chrome with synthetic data
+        if: always()
+        run: |
+          cat > gps-smoke.tsx <<'GPS'
+          import * as React from "react";
+          import {createRoot} from "react-dom/client";
+          import {AreaSelect} from "./src/app/unit-workspace/geo/geo-area-select";
+          import {PointReplay} from "./src/app/unit-workspace/geo/geo-point-replay";
+          import {TrackTimeline} from "./src/app/unit-workspace/geo/geo-track-timeline";
+          import {MapTools,LayerOptions} from "./src/app/unit-workspace/geo/geo-map-tools";
+          const $=(sel)=>document.querySelector(sel);
+          const wait=(n=64)=>new Promise(ok=>setTimeout(ok,n));
+          const check=(v,s)=>{if(!v)throw Error(s)};
+          const rows=[0,1,2,3].map(i=>({id:"p"+i,key:"p"+i,kind:"point",item:"Sample place "+i,label:"GPS point",path:"x",device:1,edge:"point",at:"2032-03-02 01:0"+i+":02",instant:[0,60000,3600000,3660000][i]}));
+          rows.push({id:"v",key:"v0",kind:"visit",edge:"start",label:"Visit starts",at:"2032-03-02 01:00:00",instant:0});
+          const hidden=new Set(), batchRef=React.createRef(),map={project:([x,y])=>({x,y}),stop(){},on(){},off(){},getCenter:()=>({lng:0})};
+          const fixes=[{id:"p0",lng:4,lat:6},{id:"p1",lng:10,lat:12},{id:"p2",lng:23,lat:29}];
+          const tools={list:{data:[]},devices:new Map(),save:{reset(){},isPending:false,mutate:()=>{throw Error("no writes")}}};
+          let current,selected,closed=false,layer=false;
+          const dock=createRoot($("#dock")), area=createRoot($("#area")),player=createRoot($("#player")),timeline=createRoot($("#timeline"));
+          const draw=()=>area.render(<AreaSelect map={map} points={fixes} visits={[{id:"v",lng:21,lat:21}]} accept={(kind,ids)=>batchRef.current(kind,ids)} close={()=>{closed=true;area.render(null)}}/>);
+          async function run(){
+            timeline.render(<TrackTimeline rows={rows} selection={null} hidden={hidden} tools={tools} batchRef={batchRef} onSelect={()=>{}} busy={false} partial={false}/>);
+            dock.render(<MapTools toggleLayers={()=>layer=true} canExpand/>);
+            draw();await wait(180);
+            $('[aria-label="Map layers"]').click();check(layer,"layers");
+            for(const width of [290,450,680]){$(".gx-host").style.width=width+"px";await wait();check($(".gx-tools").offsetWidth+12<width,"tools fit "+width)}
+            const sheet=$(".gx-sheet"),r=sheet.getBoundingClientRect();sheet.setPointerCapture=()=>{};
+            function send(type,n){sheet.dispatchEvent(new PointerEvent(type,{pointerId:1,isPrimary:true,bubbles:true,button:0,clientX:r.left+n,clientY:r.top+n}))}
+            send("pointerdown",19);send("pointermove",5);send("pointerup",1);await wait();
+            const items=document.querySelectorAll(".gx-result .gx-line + .gx-line button");
+            check(items[0].textContent==="Select 2 points"&&items[1].disabled,"separate counts");
+            items[0].click();await wait();
+            check(closed&&!!$(".gt-editor")&&document.querySelectorAll('[data-marked="true"]').length===2,"area into existing reviewer");
+            check(!!$('.gt-editor textarea'),"note ready");
+            draw();await wait();$('.gx-result button').click();await wait();
+            $('.gx-result .gx-line + .gx-line button').click();await wait();
+            check($(".gx-result [role=alert]")?.textContent.includes("current selection"),"do not overwrite");
+            area.render(null);
+            player.render(<PointReplay rows={rows} hidden={hidden} pause={30} preview={id=>current=id} finish={id=>selected=id} close={()=>{}}/>);
+            await wait();check(current==="p0","opens first fix");
+            $('[aria-label="Play points"]').click();await wait(1250);
+            check(current==="p1"&&!!$(".gx-jump"),"stop before gap");await wait(1050);
+            check(current==="p1","no gap leap");
+            $(".gx-jump").click();await wait();check(current==="p2","cross on request");
+            $(".gx-readout button").click();check(selected==="p2","exact selection");
+            document.body.textContent="GPS_CHECK_OK";
+          }
+          window.onerror=(msg)=>document.body.textContent="GPS_CHECK_ERROR "+msg;
+          run().catch(e=>document.body.textContent="GPS_CHECK_ERROR "+e.message);
+          GPS
+          node_modules/.bin/esbuild gps-smoke.tsx --bundle --platform=browser --jsx=automatic --outfile=check-gps.js
+          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gx-host" style="height:400px;position:relative"><div id="dock"></div><div id="area"></div><div id="player"></div></div><div id="timeline"></div><script src="check-gps.js"></script></body>' > gps-ui.html
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=12000 --dump-dom "file://$PWD/gps-ui.html" > "$RUNNER_TEMP/gps-check"
+          grep -oE 'GPS_CHECK_[^<]{1,150}' "$RUNNER_TEMP/gps-check" || true
+          grep -q GPS_CHECK_OK "$RUNNER_TEMP/gps-check"
 
       - name: Type check
         if: always()
