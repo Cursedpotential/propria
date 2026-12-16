@@ -34,7 +34,8 @@ export default function PlatformMessages() {
       setTables(data.items)
       setTablesLoaded(true)
       const requested = new URLSearchParams(window.location.search).get('table')
-      setTableId(data.items.some(item => item.id === requested) ? requested : (data.items[0]?.id ?? ''))
+      const defaultTable = data.items.find(item => item.kind === 'normalized') ?? data.items[0]
+      setTableId(data.items.some(item => item.id === requested) ? requested : (defaultTable?.id ?? ''))
     }).catch(error => {
       if (!axios.isCancel(error)) setTablesError(true)
     })
@@ -61,7 +62,7 @@ export default function PlatformMessages() {
         <span>Message table</span>
         <select value={tableId} disabled={!tables.length} onChange={event => chooseTable(event.target.value)}>
           {!tables.length && <option value="">{tablesError ? 'Tables unavailable' : tablesLoaded ? 'No tables' : 'Loading tables…'}</option>}
-          {[['raw', 'Raw'], ['normalized', 'Normalized']].map(([kind, label]) => {
+          {[['normalized', 'Normalized'], ['raw', 'Raw']].map(([kind, label]) => {
             const group = tables.filter(item => item.kind === kind)
             return group.length > 0 && (
               <optgroup key={kind} label={label}>
@@ -75,7 +76,7 @@ export default function PlatformMessages() {
         <h2>Message tables</h2>
         {tablesError && <p role="alert">Couldn’t load message tables. Reload the page to retry.</p>}
         {!tablesError && !tables.length && <p role="status">{tablesLoaded ? 'No message tables.' : 'Loading message tables…'}</p>}
-        {[['raw', 'Raw'], ['normalized', 'Normalized']].map(([kind, label]) => {
+        {[['normalized', 'Normalized'], ['raw', 'Raw']].map(([kind, label]) => {
           const group = tables.filter(item => item.kind === kind)
           return group.length > 0 && (
             <section className="platform-messages__table-group" key={kind} aria-label={label}>
@@ -94,7 +95,13 @@ export default function PlatformMessages() {
           )
         })}
       </aside>
-      {table && <TableMessages key={table.id} table={table} />}
+      {table?.kind === 'normalized' && (
+        <section aria-label="Normalized message timeline" className="platform-messages__reader platform-messages__timeline">
+          <MessageThread key={table.id} messageLimit={100}
+            timelineUrl={tablesUrl + '/' + encodeURIComponent(table.id) + '/window'} />
+        </section>
+      )}
+      {table?.kind === 'raw' && <TableMessages key={table.id} table={table} />}
     </main>
   )
 }

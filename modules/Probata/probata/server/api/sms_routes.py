@@ -69,6 +69,17 @@ NORMALIZED_MESSAGE_COLUMNS = (
     "id, date, body, direction, sender.name ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id"
 )
+NORMALIZED_TIMELINE_COLUMNS = (
+    "id, date, body, direction, sender.name ?? sender.normalized_value ?? type::string(sender) AS sender, "
+    "thread.counterparts AS addresses, attachments, raw.attachment_references AS attachment_references, "
+    "type::record('run', raw.run).cell_id AS cell_id, "
+    "platform, kind, device.line.normalized_value AS device_line, "
+    "device.model_name ?? raw.device_name ?? device.native_key AS device_name, raw.address AS counterpart, "
+    "raw AS source_record, raw.source_position ?? raw.source.pos ?? raw.ordinal AS source_position, "
+    "raw.archive_member AS source_member, type::record('run', raw.run).source_file_name AS source_name, "
+    "raw.source_b2_address ?? type::record('run', raw.run).source_b2_address AS source_location, "
+    "raw.source_b2_version_id ?? type::record('run', raw.run).source_b2_version_id AS source_version"
+)
 EXPORT_MESSAGE_COLUMNS = "id, date, date_local, date_sort, body, type, element, thread_key AS address, attachment_references"
 HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
@@ -340,6 +351,48 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
         "id": record, "date": date, "body": body, "direction": direction, "sender": sender,
         "addresses": addresses, "attachments": attachments,
     }}
+
+
+def _timeline_continuation(cursor: str) -> str:
+    try:
+        payload = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
+        date, record = json.loads(payload)
+        if not isinstance(date, str) or datetime.fromisoformat(date).utcoffset() is None:
+            raise ValueError
+        if not isinstance(record, str) or not record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Invalid message timeline cursor") from None
+    timestamp = f"<datetime>{json.dumps(date)}"
+    return (
+        f"WHERE date >= {timestamp} "
+        f"AND (date > {timestamp} OR id > type::record({json.dumps(record, ensure_ascii=False)}))"
+    )
+
+
+async def _message_timeline(cursor: str | None, limit: int) -> dict[str, Any]:
+    selection = _timeline_continuation(cursor) if cursor else ""
+    # Sort the small record projection before resolving its linked source and device fields.
+    rows, = await _sql(
+        f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
+        f"(SELECT id, date FROM message {selection} ORDER BY date, id LIMIT {limit + 1}).id ORDER BY date, id;"
+    )
+    next_cursor = None
+    if len(rows) > limit:
+        boundary = rows[limit - 1]
+        payload = json.dumps([boundary["date"], boundary["id"]], ensure_ascii=False).encode()
+        next_cursor = base64.urlsafe_b64encode(payload).decode().rstrip("=")
+    items = []
+    for row in rows[:limit]:
+        message = _message_item(NORMALIZED_MESSAGE_TABLE, "", row, normalized=True)["message"]
+        message.update(platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
+                       device_name=row.get("device_name"), counterpart=row.get("counterpart"))
+        message["source"] = {
+            field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
+            if row.get(f"source_{field}") is not None
+        }
+        items.append(message)
+    return {"items": items, "next_cursor": next_cursor}
 
 
 def _b2() -> Any:
@@ -972,11 +1025,17 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.get("/v1/sms/tables/{table}/window", tags=["sms"], summary="Read saved messages in a time window")
     async def message_table_window(
-        table: str, start: datetime = Query(alias="from"), end: datetime = Query(alias="to"),
+        table: str, start: datetime | None = Query(default=None, alias="from"),
+        end: datetime | None = Query(default=None, alias="to"),
         limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+        cursor: str | None = Query(default=None, min_length=1, max_length=8192, pattern=r"^[A-Za-z0-9_-]+$"),
     ) -> dict:
-        """Read one table in [from, to), keeping raw and normalized source identities separate."""
+        """Read one table in [from, to), or page across the normalized timeline."""
         normalized = _message_table(table)
+        if normalized and start is None and end is None and not offset:
+            return await _message_timeline(cursor, limit)
+        if cursor is not None or start is None or end is None:
+            raise HTTPException(422, "Use both time bounds for a dated window, or a cursor for the normalized timeline.")
         if start.utcoffset() is None or end.utcoffset() is None or start >= end:
             raise HTTPException(422, "Use an increasing window with time zones on both bounds.")
         if normalized:

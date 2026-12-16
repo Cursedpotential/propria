@@ -16,7 +16,42 @@ const easternTime = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 })
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl }) {
+const platformNames = {
+  sms: 'SMS', imessage: 'iMessage', google_voice: 'Google Voice', messenger: 'Messenger',
+}
+
+function MessageSource({ message }) {
+  const { platform, kind, device_line: line, device_name: device, counterpart, source } = message
+  const label = platform === 'sms' && kind === 'mms' ? 'MMS' : platformNames[platform] ?? platform
+  const details = [
+    ['Device', device && device !== line ? device : null],
+    ['Conversation', counterpart],
+    ['File', source?.name],
+    ['Location', source?.location],
+    ['Version', source?.version],
+    ['Archive member', source?.member],
+    ['Position', source?.position],
+    ['Raw record', source?.record],
+  ].filter(([, value]) => value != null && value !== '')
+
+  return (
+    <div className="small message-source-details">
+      <div>{[label, line || device || counterpart].filter(Boolean).join(' · ')}</div>
+      {details.length > 0 && (
+        <details>
+          <summary>Source details</summary>
+          <dl className="mb-1">
+            {details.map(([name, value]) => (
+              <div key={name}><dt>{name}</dt><dd className="mb-1">{String(value)}</dd></div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl }) {
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
@@ -39,8 +74,36 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const scrollContainerRef = useRef(null)
   const suppressAutoScrollRef = useRef(false)
   const scrollToItemIdRef = useRef(null)
+  const [pageCursors, setPageCursors] = useState([null])
+  const [nextCursor, setNextCursor] = useState(null)
+  const timelineCursor = pageCursors.at(-1)
 
   useEffect(() => {
+    if (!timelineUrl) return
+    const controller = new AbortController()
+    setLoading(true)
+    setReadError('')
+    axios.get(timelineUrl, {
+      params: { limit: messageLimit, cursor: timelineCursor },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      setItems(data.items)
+      setNextCursor(data.next_cursor)
+      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
+    }).catch(error => {
+      if (!axios.isCancel(error)) {
+        setReadError('Couldn’t load this page of messages. Reload to retry.')
+        setItems([])
+        setNextCursor(null)
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [timelineUrl, timelineCursor, messageLimit])
+
+  useEffect(() => {
+    if (timelineUrl) return
     setReadError('')
     if (conversation) {
       setOffset(0)
@@ -56,7 +119,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       setTailOffset(0)
       setTotalCount(0)
     }
-  }, [conversation, startDate, endDate, messageLimit, messagesUrl])
+  }, [conversation, startDate, endDate, messageLimit, messagesUrl, timelineUrl])
 
   // After loading older items, scroll to the first new item so the user sees
   // where the new content starts.
@@ -148,6 +211,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
 
   // Automatically scroll to the last message when opening a conversation
   useEffect(() => {
+    if (timelineUrl) return
     if (suppressAutoScrollRef.current) {
       suppressAutoScrollRef.current = false
       return
@@ -233,7 +297,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
         }
       }
     }
-  }, [items, location.search])
+  }, [items, location.search, timelineUrl])
 
   // Handle print: load all media before showing print dialog
   useEffect(() => {
@@ -412,7 +476,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const formatTime = (date) => {
     const parsed = new Date(date)
     if (date == null || Number.isNaN(parsed.getTime())) return 'Time unavailable'
-    return messagesUrl ? easternTime.format(parsed) : format(parsed, 'MMM d, yyyy h:mm a')
+    return messagesUrl || timelineUrl ? easternTime.format(parsed) : format(parsed, 'MMM d, yyyy h:mm a')
   }
 
   const formatDuration = (seconds) => {
@@ -492,7 +556,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     return formatSinglePhoneNumber(senderPhone)
   }
 
-  if (!conversation) {
+  if (!conversation && !timelineUrl) {
     return (
       <div className="d-flex align-items-center justify-content-center h-100 text-body-secondary">
         <div className="text-center">
@@ -506,7 +570,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     )
   }
 
-  if (loading) {
+  if (loading && !timelineUrl) {
     return (
       <div className="d-flex align-items-center justify-content-center h-100">
         <div className="text-center">
@@ -519,7 +583,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     )
   }
 
-  const isCallLog = conversation.type === 'call'
+  const isCallLog = conversation?.type === 'call'
 
   return (
     <div className="d-flex flex-column h-100">
@@ -558,10 +622,10 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
           </div>
           <div className="flex-fill">
             <h2 className="thread-header-title fw-bold mb-1">
-              {getDisplayName(conversation)}
+              {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
             </h2>
             {/* Display phone numbers for conversations with addresses */}
-            {!isCallLog && items.length > 0 && (() => {
+            {!timelineUrl && !isCallLog && items.length > 0 && (() => {
               const firstItem = items[0]
               // Get addresses from either ActivityItem.message or direct Message
               const addresses = (firstItem.type === 'message' && firstItem.message)
@@ -578,7 +642,17 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 </div>
               )
             })()}
-            <div className="d-flex align-items-center gap-2">
+            {timelineUrl ? (
+              <nav className="d-flex flex-wrap align-items-center gap-2 mt-2" aria-label="Message timeline pages">
+                <button type="button" className="btn btn-sm btn-outline-secondary"
+                  disabled={loading || pageCursors.length === 1}
+                  onClick={() => setPageCursors(previous => previous.slice(0, -1))}>Previous page</button>
+                <span className="small text-muted" aria-live="polite">Page {pageCursors.length}</span>
+                <button type="button" className="btn btn-sm btn-outline-secondary"
+                  disabled={loading || !nextCursor}
+                  onClick={() => setPageCursors(previous => [...previous, nextCursor])}>Next page</button>
+              </nav>
+            ) : <div className="d-flex align-items-center gap-2">
               <span className="badge bg-primary" style={{fontSize: '0.7rem'}}>
                 {totalCount > items.length
                   ? (() => {
@@ -589,9 +663,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                   : `${items.length} ${isCallLog ? 'call' : 'message'}${items.length !== 1 ? 's' : ''}`
                 }
               </span>
-            </div>
+            </div>}
           </div>
-          <div className="d-flex gap-2">
+          {!timelineUrl && <div className="d-flex gap-2">
             {!messagesUrl && intakePins && (
               <div className="btn-group btn-group-sm" role="group" aria-label="Copy shown">
                 {[['intake', 'Intake'], ['analysis', 'Analysis']].map(([value, label]) => (
@@ -627,14 +701,16 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               </svg>
               <span className="d-none d-md-inline">Export PDF</span>
             </button>}
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* Content */}
-      <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary">
+      <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary" aria-busy={timelineUrl ? loading : undefined}>
         {readError && <p role="alert" className="alert alert-danger">{readError}</p>}
-        {!messagesUrl && intakePins && copy === 'analysis' ? (
+        {timelineUrl && loading && <p role="status" className="text-muted">Loading messages…</p>}
+        {timelineUrl && !loading && !readError && items.length === 0 && <p>No normalized messages.</p>}
+        {!timelineUrl && !messagesUrl && intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
           <AnalysisCopy key={conversation.address} conversation={conversation} matterId={matterId}
             conversationKeyRule={conversationKeyRule} />
@@ -738,18 +814,19 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               const isSent = message.direction ? message.direction === 'sent' : message.type === 2
               const isHighlighted = highlightedMessageId === String(message.id)
               const isMessenger = conversationKeyRule === 'messenger-adopted-thread-v1'
-              const showSenderLabel = isMessenger || (isGroupConversation && !isSent)
+              const showSenderLabel = timelineUrl ? Boolean(message.sender) : isMessenger || (isGroupConversation && !isSent)
 
               return (
                 <div
                   key={message.id}
                   className={`d-flex ${isSent ? 'justify-content-end' : 'justify-content-start'}`}
                 >
-                  <div style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: '70%' }}>
+                  <div className={timelineUrl ? 'message-timeline-bubble' : undefined}
+                    style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: timelineUrl ? '90%' : '70%' }}>
                     {/* Sender label for received messages in group conversations */}
                     {showSenderLabel && (
                       <div className="small text-muted mb-1 ms-2" style={{ fontSize: '0.7rem' }}>
-                        {isMessenger ? (message.sender || 'Unknown sender') : getSenderDisplayName(message)}
+                        {timelineUrl ? message.sender : isMessenger ? (message.sender || 'Unknown sender') : getSenderDisplayName(message)}
                       </div>
                     )}
                     <div
@@ -816,6 +893,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                           {message.attachment_failures?.length > 0 && <span>· {message.attachment_failures.length} attachment(s) did not decode</span>}
                           {message.status === 'rejected' && <span>· rejected by the parser: {message.status_reason}</span>}
                         </div>
+                        {timelineUrl && <MessageSource message={message} />}
                       </div>
                     </div>
                   </div>

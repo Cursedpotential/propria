@@ -49,6 +49,16 @@
   max-width: 53rem;
   justify-self: center;
 }
+.platform-messages__timeline {
+  grid-column: 2 / -1;
+}
+.platform-messages__timeline .message-source-details {
+  overflow-wrap: anywhere;
+}
+.platform-messages__timeline .message-timeline-bubble {
+  min-width: 0;
+}
+
 .platform-messages__table-select,
 .platform-messages__reader .platform-messages__back { display: none; }
 
@@ -79,6 +89,7 @@
   .platform-messages__reader[data-show-thread="false"],
   .platform-messages__conversations[data-show-thread="true"] { display: none; }
   .platform-messages__conversations { border-right: 0; }
+  .platform-messages__timeline { grid-column: 1; }
   .platform-messages__reader[data-show-thread="true"] {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
