@@ -5,6 +5,8 @@ services:
     pull_policy: never
     build:
       context: .
+      args:
+        PROFFER_WORKER_BASE_IMAGE: "${PROFFER_WORKER_BASE_IMAGE:?Set project.PROFFER_WORKER_BASE_IMAGE}"
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
     container_name: propria-proffer-worker
     env_file:

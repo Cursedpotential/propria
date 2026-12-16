@@ -1,3 +1,4 @@
+ARG PLATFORM_API_BASE_IMAGE
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS sbvpreview
 ENV GOMAXPROCS=2 GOMEMLIMIT=1536MiB GOFLAGS=-p=1
 WORKDIR /src/sbv
@@ -23,7 +24,7 @@ COPY modules/Probata/probata/modules/forks/sbv/frontend/ ./
 RUN npm run build -- --base=/sbv/
 
 # Pin the verified Platform runtime separately from the Compose output tag.
-FROM platform-api:linode-base-8d65a7b7c68d
+FROM ${PLATFORM_API_BASE_IMAGE}
 COPY --from=sbvpreview /out/sms-preview /usr/local/bin/sms-preview
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'

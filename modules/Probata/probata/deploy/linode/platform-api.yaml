@@ -5,6 +5,8 @@ services:
     pull_policy: never
     build:
       context: .
+      args:
+        PLATFORM_API_BASE_IMAGE: "${PLATFORM_API_BASE_IMAGE:?Set project.PLATFORM_API_BASE_IMAGE}"
       dockerfile: modules/Probata/probata/deploy/linode/platform-api.linode.Dockerfile
     container_name: propria-platform-api
     init: true

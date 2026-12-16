@@ -3,6 +3,18 @@
   "environment": "production",
   "variables": [
     {
+      "name": "PLATFORM_API_BASE_IMAGE",
+      "scope": "project",
+      "value": "platform-api:linode-base-c97e3f512128",
+      "description": "Verified platform-api runtime image for the build host"
+    },
+    {
+      "name": "PROFFER_WORKER_BASE_IMAGE",
+      "scope": "project",
+      "value": "platform-proffer-worker:linode-base-c187a5a3e401",
+      "description": "Verified proffer-worker runtime image for the build host"
+    },
+    {
       "name": "AI_CONTENT_MODEL",
       "scope": "project",
       "value": "ai-content",
