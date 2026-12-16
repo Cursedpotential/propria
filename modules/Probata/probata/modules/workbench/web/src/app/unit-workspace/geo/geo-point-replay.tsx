@@ -41,7 +41,7 @@ export function PointReplay({
   const canPlay = !!next && !wait;
 
   useEffect(() => {
-    if (frame) preview(frame.id);
+    preview(frame?.id ?? "");
   }, [frame, preview]);
   useEffect(() => {
     if (!playing || !canPlay || !next) return;
@@ -103,6 +103,7 @@ export function PointReplay({
           <X size={15} />
         </button>
       </div>
+      {!frame && path && device !== 0 && <small>No readings for this device on this path. Choose All paths or Both devices.</small>}
       {frame && (
         <>
           <div className="gx-line gx-readout">

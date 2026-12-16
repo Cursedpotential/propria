@@ -70,6 +70,7 @@ jobs:
         run: |
           cat > gps-smoke.tsx <<'GPS'
           import * as React from "react";
+          import {Map as LibreMap} from "maplibre-gl";
           import {createRoot} from "react-dom/client";
           import {AreaSelect} from "./src/app/unit-workspace/geo/geo-area-select";
           import {PointReplay} from "./src/app/unit-workspace/geo/geo-point-replay";
@@ -80,12 +81,13 @@ jobs:
           const check=(v,s)=>{if(!v)throw Error(s)};
           const rows=[0,1,2,3].map(i=>({id:"p"+i,key:"p"+i,kind:"point",item:"Sample place "+i,label:"GPS point",path:"x",device:1,edge:"point",at:"2032-03-02 01:0"+i+":02",instant:[0,60000,3600000,3660000][i]}));
           rows.push({id:"v",key:"v0",kind:"visit",edge:"start",label:"Visit starts",at:"2032-03-02 01:00:00",instant:0});
-          const hidden=new Set(), batchRef=React.createRef(),map={project:([x,y])=>({x,y}),stop(){},on(){},off(){},getCenter:()=>({lng:0})};
-          const fixes=[{id:"p0",lng:4,lat:6},{id:"p1",lng:10,lat:12},{id:"p2",lng:23,lat:29}];
+          const hidden=new Set(), batchRef=React.createRef(),map=new LibreMap({container:$("#offline"),center:[0,0],zoom:9,style:{version:8,sources:{},layers:[{id:"land",type:"background",paint:{"background-color":"#101923"}}]},attributionControl:false});
+          const fix=(id,x,y)=>({id,...map.unproject([x,y])});
+          const fixes=[fix("p0",4,6),fix("p1",10,12),fix("p2",23,29)];
           const tools={list:{data:[]},devices:new Map(),save:{reset(){},isPending:false,mutate:()=>{throw Error("no writes")}}};
           let current,selected,closed=false,layer=false;
           const dock=createRoot($("#dock")), area=createRoot($("#area")),player=createRoot($("#player")),timeline=createRoot($("#timeline"));
-          const draw=()=>area.render(<AreaSelect map={map} points={fixes} visits={[{id:"v",lng:21,lat:21}]} accept={(kind,ids)=>batchRef.current(kind,ids)} close={()=>{closed=true;area.render(null)}}/>);
+          const draw=()=>area.render(<AreaSelect map={map} points={fixes} visits={[fix("v",21,21)]} accept={(kind,ids)=>batchRef.current(kind,ids)} close={()=>{closed=true;area.render(null)}}/>);
           async function run(){
             timeline.render(<TrackTimeline rows={rows} selection={null} hidden={hidden} tools={tools} batchRef={batchRef} onSelect={()=>{}} busy={false} partial={false}/>);
             dock.render(<MapTools toggleLayers={()=>layer=true} canExpand/>);
@@ -104,6 +106,7 @@ jobs:
             $('.gx-result .gx-line + .gx-line button').click();await wait();
             check($(".gx-result [role=alert]")?.textContent.includes("current selection"),"do not overwrite");
             area.render(null);
+            rows[3]={...rows[3],device:2,path:"y"};
             player.render(<PointReplay rows={rows} hidden={hidden} pause={30} preview={id=>current=id} finish={id=>selected=id} close={()=>{}}/>);
             await wait();check(current==="p0","opens first fix");
             $('[aria-label="Play points"]').click();await wait(1250);
@@ -111,14 +114,20 @@ jobs:
             check(current==="p1","no gap leap");
             $(".gx-jump").click();await wait();check(current==="p2","cross on request");
             $(".gx-readout button").click();check(selected==="p2","exact selection");
+            $('.gx-player [aria-pressed]').click();await wait();
+            const dev=$('[aria-label="Replay device"]');
+            dev.value=2;dev.dispatchEvent(new Event("change",{bubbles:true}));await wait();
+            check(current===""&&$(".gx-player").textContent.includes("No readings for this device"),"empty path clears preview");
+            $('.gx-player [aria-pressed]').click();await wait();check(current==="p3","device 2 across paths");
+            map.remove();
             document.body.textContent="GPS_CHECK_OK";
           }
           window.onerror=(msg)=>document.body.textContent="GPS_CHECK_ERROR "+msg;
           run().catch(e=>document.body.textContent="GPS_CHECK_ERROR "+e.message);
           GPS
           node_modules/.bin/esbuild gps-smoke.tsx --bundle --platform=browser --jsx=automatic --outfile=check-gps.js
-          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gx-host" style="height:400px;position:relative"><div id="dock"></div><div id="area"></div><div id="player"></div></div><div id="timeline"></div><script src="check-gps.js"></script></body>' > gps-ui.html
-          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=12000 --dump-dom "file://$PWD/gps-ui.html" > "$RUNNER_TEMP/gps-check"
+          echo '<!doctype html><link rel="stylesheet" href="src/app/unit-workspace/geo/geo.css"><body class="pw-geo-module"><div class="gx-host" style="height:400px;position:relative"><div id="offline" style="position:absolute;inset:0;width:290px;height:400px"></div><div id="dock"></div><div id="area"></div><div id="player"></div></div><div id="timeline"></div><script src="check-gps.js"></script></body>' > gps-ui.html
+          google-chrome --headless --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --disable-dev-shm-usage --virtual-time-budget=12000 --dump-dom "file://$PWD/gps-ui.html" > "$RUNNER_TEMP/gps-check"
           grep -oE 'GPS_CHECK_[^<]{1,150}' "$RUNNER_TEMP/gps-check" || true
           grep -q GPS_CHECK_OK "$RUNNER_TEMP/gps-check"
 

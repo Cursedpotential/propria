@@ -206,7 +206,7 @@ function MapView({
   function openTool(next: "area" | "replay") {
     closeTools();
     setLayersOpen(false);
-    if (tool === next && pane==="timeline" && !playback) return;
+    if (tool === next && pane === "timeline" && !playback) return;
     setPane("timeline");
     setFocus(null);
     setOpened(undefined);
@@ -215,7 +215,7 @@ function MapView({
       (next === "replay" && !layers.paths && !layers.points) ||
       (next === "area" && !layers.points && !layers.visits)
     ) {
-      set({ play: false, layers: { ...layers, points: true, visits: next==="area" ? true : layers.visits } });
+      set({ play: false, layers: { ...layers, points: true, visits: next === "area" ? true : layers.visits } });
     }
     setTool(next);
   }
@@ -226,7 +226,7 @@ function MapView({
     selection?.kind === "path" && linkedFix?.startsWith(`path:${selection.id}:`) ? "details" : "timeline"
   );
   const reviewing = pane === "review";
-  const [rings,setRings] = useState(false);
+  const [rings, setRings] = useState(false);
   const scan = rings || reviewing;
   const [classify, setClassify] = useState(false);
   const tools = useNotes(
@@ -277,12 +277,12 @@ function MapView({
   );
   const episode = reviewing && opened && review?.episodes.includes(opened) ? opened : undefined;
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && layers.activities);
-  const markers = useMemo(()=>{
-    if(!rings || !review)return;
-    const unique=new Map<string,GeoPoint>();
-    for(const group of review.episodes)for(const p of group.points)unique.set(p.id,p);
+  const markers = useMemo(() => {
+    if (!rings || !review) return;
+    const unique = new Map<string, GeoPoint>();
+    for (const group of review.episodes) for (const p of group.points) unique.set(p.id, p);
     return [...unique.values()];
-  },[rings,review]);
+  }, [rings, review]);
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
   const scopedDays = useMemo(
     () => (hasFilters(scope) ? new Set((a?.days ?? []).map((d) => d.day.slice(0, 10))) : null),
@@ -405,10 +405,10 @@ function MapView({
   const replaying = tool === "replay" && !playback && pane === "timeline" && (layers.points || layers.paths);
   const area = tool === "area" && !playback && pane === "timeline" && (layers.points || layers.visits);
   const previewPoint = replaying && preview ? shownPoints.find((p) => p.id === preview) : undefined;
-  const current: GeoSelection = previewPoint ? { kind: "point", id: previewPoint.id } : selection;
+  const current: GeoSelection = previewPoint ? { kind: "point", id: previewPoint.id } : replaying ? null : selection;
   const cursor =
     previewPoint ??
-    (selection?.kind === "point"
+    (!replaying && selection?.kind === "point"
       ? (episode?.points.find((p) => p.id === selection.id) ?? allPoints.find((p) => p.id === selection.id))
       : undefined);
   const listRows = useMemo<GeoListRow[]>(() => {
@@ -547,9 +547,16 @@ function MapView({
             paths={short ? shownPaths : EMPTY}
             points={short ? shownPoints : EMPTY}
             signals={recorded.error ? undefined : (episode?.points ?? markers)}
-            onSignal={id=>{
-              const match=episode?.points.some(p=>p.id===id)?episode:review?.episodes.find(r=>r.points.some(p=>p.id===id));
-              if(match){setOpened(match);setPane("review");setLayersOpen(false);onSelect({kind:"point",id});}
+            onSignal={(id) => {
+              const match = episode?.points.some((p) => p.id === id)
+                ? episode
+                : review?.episodes.find((r) => r.points.some((p) => p.id === id));
+              if (match) {
+                setOpened(match);
+                setPane("review");
+                setLayersOpen(false);
+                onSelect({ kind: "point", id });
+              }
             }}
             cursorPoint={cursor}
             homes={homes.data ?? EMPTY}
@@ -595,7 +602,11 @@ function MapView({
           startReplay={() => openTool("replay")}
           disabled={!short ? "Choose a shorter date range" : undefined}
         />
-        {area && waiting && <div className="gx-card gx-result" role="status">Waiting for map data… <button onClick={closeTools}>Close</button></div>}
+        {area && waiting && (
+          <div className="gx-card gx-result" role="status">
+            Waiting for map data… <button onClick={closeTools}>Close</button>
+          </div>
+        )}
         {toolError && (
           <button className="gx-card gx-result" onClick={() => setToolError("")}>
             {toolError} ×
@@ -696,10 +707,26 @@ function MapView({
             </div>
             <hr />
             <label className="pw-geo-check gx-rings">
-              <input type="checkbox" checked={rings} disabled={!short} onChange={e=>setRings(e.target.checked)}/>
+              <input type="checkbox" checked={rings} disabled={!short} onChange={(e) => setRings(e.target.checked)} />
               Map anomalies
             </label>
-            {rings && <small role="status">{!short?"Choose a shorter range":recorded.error?"Points unavailable":!review?"Checking recorded points…":(recorded.data?.truncated||review.skipped?"Partial · ":"")+review.episodes.length.toLocaleString()+" episodes · "+(markers?.length??0).toLocaleString()+" points"}<br/>Uses recorded points in these dates, including hidden noise. Open a ring to review.</small>}
+            {rings && (
+              <small role="status">
+                {!short
+                  ? "Choose a shorter range"
+                  : recorded.error
+                    ? "Points unavailable"
+                    : !review
+                      ? "Checking recorded points…"
+                      : (recorded.data?.truncated || review.skipped ? "Partial · " : "") +
+                        review.episodes.length.toLocaleString() +
+                        " episodes · " +
+                        (markers?.length ?? 0).toLocaleString() +
+                        " points"}
+                <br />
+                Uses recorded points in these dates, including hidden noise. Open a ring to review.
+              </small>
+            )}
             <button
               type="button"
               className="pw-geo-btn"
@@ -859,7 +886,19 @@ function MapView({
             {layers.activities ? count("activities", activities.data, allActivities.length) : null}
             {layers.paths || playback ? count("paths", paths.data, allPaths.length) : null}
             {layers.points || layers.heat || reviewing ? count("points", points.data, shownPoints.length) : null}
-            {rings && <div className="gt-count gx-alert-count">Anomalies <strong>{recorded.error?"Unavailable":!review?"…":(recorded.data?.truncated||review.skipped?"≥ ":"")+review.episodes.length.toLocaleString()}</strong></div>}
+            {rings && (
+              <div className="gt-count gx-alert-count">
+                Anomalies{" "}
+                <strong>
+                  {recorded.error
+                    ? "Unavailable"
+                    : !review
+                      ? "…"
+                      : (recorded.data?.truncated || review.skipped ? "≥ " : "") +
+                        review.episodes.length.toLocaleString()}
+                </strong>
+              </div>
+            )}
           </div>
         ) : null}
         {readError ? (
@@ -995,15 +1034,21 @@ function TableDay({
   const dayScope = useMemo(() => defaultScope(addDays(day, -1), addDays(day, 1)), [day]);
   const query = useGeoQuery(sha, toApiScope(dayScope));
   // A table detail starts with all evidence layers; its map settings stay local to this pane.
-  const [detailLayers,setDetailLayers]=useState<GeoView["layers"]>();
+  const [detailLayers, setDetailLayers] = useState<GeoView["layers"]>();
   const shown = useMemo(
-    () => ({ ...view, layers: detailLayers??{ ...view.layers, visits: true, activities: true, paths: true, points: true } }),
-    [view,detailLayers]
+    () => ({
+      ...view,
+      layers: detailLayers ?? { ...view.layers, visits: true, activities: true, paths: true, points: true },
+    }),
+    [view, detailLayers]
   );
-  const changeDetail:Set=useCallback(({layers,...patch},opts)=>{
-    if(layers)setDetailLayers(layers);
-    if(Object.keys(patch).length)set(patch,opts);
-  },[set]);
+  const changeDetail: Set = useCallback(
+    ({ layers, ...patch }, opts) => {
+      if (layers) setDetailLayers(layers);
+      if (Object.keys(patch).length) set(patch, opts);
+    },
+    [set]
+  );
   const noExport = useCallback(() => undefined, []);
   return (
     <MapView

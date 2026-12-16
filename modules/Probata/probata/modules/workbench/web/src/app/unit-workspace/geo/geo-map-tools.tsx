@@ -95,38 +95,40 @@ export function LayerOptions({
 }) {
   return (
     <>
-        <div className="gx-presets" role="group" aria-label="Quick layers">
-          <button
-            title="Visits without paths or points"
-            onClick={() => onPreset({ visits: true, paths: false, points: false, activities: false, heat: false })}
-          >
-            Stops
-          </button>
-          <button
-            title="Visits, paths and GPS points"
-            onClick={() => onPreset({ visits: true, paths: true, points: true, activities: false, heat: false })}
-          >
-            Journey
-          </button>
-          <button
-            title="GPS heatmap without paths or markers"
-            onClick={() => onPreset({ visits: false, paths: false, points: false, activities: false, heat: true })}
-          >
-            Density
-          </button>
-        </div>
-      {pathsOn && <label className="gx-opacity">
-        Path opacity{" "}
-        <input
-          type="range"
-          min="5"
-          max="100"
-          step="5"
-          value={opacity}
-          onChange={(e) => onOpacity(Number(e.target.value))}
-        />
-        <output>{opacity}%</output>
-      </label>}
+      <div className="gx-presets" role="group" aria-label="Quick layers">
+        <button
+          title="Visits without paths or points"
+          onClick={() => onPreset({ visits: true, paths: false, points: false, activities: false, heat: false })}
+        >
+          Stops
+        </button>
+        <button
+          title="Visits, paths and GPS points"
+          onClick={() => onPreset({ visits: true, paths: true, points: true, activities: false, heat: false })}
+        >
+          Journey
+        </button>
+        <button
+          title="GPS heatmap without paths or markers"
+          onClick={() => onPreset({ visits: false, paths: false, points: false, activities: false, heat: true })}
+        >
+          Density
+        </button>
+      </div>
+      {pathsOn && (
+        <label className="gx-opacity">
+          Path opacity{" "}
+          <input
+            type="range"
+            min="5"
+            max="100"
+            step="5"
+            value={opacity}
+            onChange={(e) => onOpacity(Number(e.target.value))}
+          />
+          <output>{opacity}%</output>
+        </label>
+      )}
       <details className="pw-geo-legend-box gx-map-options">
         <summary>Basemap details{hidden.length ? " · " + hidden.length + " hidden" : ""}</summary>
         {groups.length ? (

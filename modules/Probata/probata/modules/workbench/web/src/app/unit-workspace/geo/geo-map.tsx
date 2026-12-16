@@ -520,7 +520,7 @@ export function GeoMap({
   playback: boolean;
   dual?: boolean;
   signals?: GeoPoint[];
-  onSignal?:(id:string)=>void;
+  onSignal?: (id: string) => void;
   cursorPoint?: GeoPoint;
   stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
@@ -547,12 +547,12 @@ export function GeoMap({
   const appliedBasemap = useRef(basemap);
   const appliedKey = useRef(stadiaKey);
   const onSelectRef = useRef(onSelect);
-  const signalRef=useRef(onSignal);
+  const signalRef = useRef(onSignal);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
   useEffect(() => {
     onSelectRef.current = onSelect;
-    signalRef.current=onSignal;
+    signalRef.current = onSignal;
     locationsRef.current = locations;
   });
 
@@ -608,7 +608,10 @@ export function GeoMap({
             const f = event.features?.[0];
             if (!f || handled.has(event.originalEvent)) return;
             handled.add(event.originalEvent);
-            if(layer==="geo-dd-dots" && signalRef.current){signalRef.current(String(f.properties?.id));return;}
+            if (layer === "geo-dd-dots" && signalRef.current) {
+              signalRef.current(String(f.properties?.id));
+              return;
+            }
             onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
           });
           map.on("mouseenter", layer, () => {
@@ -985,7 +988,8 @@ export function GeoMap({
           disabled={
             state !== "ready" ||
             !(
-              signals?.length || visits.length ||
+              signals?.length ||
+              visits.length ||
               paths.some((p) => p.points.length) ||
               points.length ||
               activities.some((a) => a.start || a.end)
