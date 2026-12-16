@@ -66,7 +66,7 @@ export default function PlatformMessages() {
             const group = tables.filter(item => item.kind === kind)
             return group.length > 0 && (
               <optgroup key={kind} label={label}>
-                {group.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                {group.map(item => <option key={item.id} value={item.id}>{item.label}{Number.isFinite(item.total) ? ` · ${item.total.toLocaleString()}` : ""}</option>)}
               </optgroup>
             )
           })}
@@ -86,8 +86,8 @@ export default function PlatformMessages() {
                   aria-pressed={item.id === tableId} className="datasetItemLabel-item">
                   <img src={kind === 'raw' ? datasetTable : datasetView} width="18" height="18" alt="" />
                   <span className="datasetItemLabel-item__content">
-                    <span className="datasetItemLabel-name">{item.label}</span>
-                  <span className="datasetItemLabel-path">{item.id}{Number.isFinite(item.total) ? ` · ${item.total.toLocaleString()} rows` : ''}</span>
+                    <span className="datasetItemLabel-name">{item.kind === "normalized" ? "Timeline" : item.label}</span>
+                    <span className="datasetItemLabel-path" title={item.id}>{Number.isFinite(item.total) ? `${item.total.toLocaleString()} messages` : item.id}</span>
                   </span>
                 </button>
               ))}
