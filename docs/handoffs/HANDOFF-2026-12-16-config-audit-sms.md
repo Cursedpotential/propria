@@ -18,7 +18,7 @@ The shared checkout has unrelated changes and an older local HEAD. Compare expli
 
 ## BLOCKED ON OWNER
 
-The earlier individual iMessage export has no reviewed disposition or confirmed person. Do not infer attribution from the enclosing folder.
+The owner confirmed the earlier iMessage conversation. One image remains absent from both exports. No new attribution is needed.
 
 ## Objective and evidence
 
@@ -26,6 +26,16 @@ TASK-21 and TASK-295. Allow a person to process SMS through Workbench without an
 
 The audit in e9258392b reduced comparable scoped occurrences from 3,196 to 2,708. These are review candidates. The broader scan covered 21,475 tracked entries including non-runtime files. The guard in 5b1a2d1e7 adds shared reader and API base checks. Devbox build of smsraw, targeted SMS TypeScript check, SBV compilation and historical regression checks passed. Hosted CI status unverified.
 
+## Later verified results
+
+TASK-21. Studio hashed the upload. The historical index child failed before adoption. Platform Apply used that same saved occurrence and exact version, published a Package with metadata, and native Process returned 1,918 new rows. Readback found 1,918 distinct RAW references and 1,918 normalized records on the identical placed ZIP version. No holder or unrelated decision was changed. The earlier failed batch is superseded by the placement receipt. Do not repeat adoption.
+
+Worker b1af5a4e1 now checks the saved provider and Studio occurrence index for managed uploads. The worker release finished. A new upload through this specific indexing stage remains unverified. Primary Drive and the Linode browser upload service are distinct settings.
+
+Reader releases 144d2e576, 0afe1e3b1 and a132bc624 added versioned ZIP member reads, compact review and timeline controls, and explicitly indexed Drive companions bound to identical conversation bytes. Both RAW and normalized reads matched 57 of 58 attachment references by SHA-256. The last reference is absent from both exports. Seven older MMS failures returned matching HTTP 206 ranges in both views after the verified 768-path recovery archive was registered. Private receipts and recovery records remain beside the owner's export outside Git.
+
+The live timeline displayed 97,185 messages and 18 source controls in a 1910 by 1075 viewport. First and Next loaded different real pages. The editor opened and the backup picker offered 47 backups. No pending SMS decisions were available to save.
+
 ## Remaining work
 
-Verify combined review on new owner-approved input, read back a real saved note, and recover missing media from verified original bytes. Both RAW and normalized reads failed on a sample legacy part. Two Drive candidates share size and MD5 but the original version could not be read for comparison. Do not substitute by filename. Verify legacy RAW receipt discrepancies against retention history. Continue configuration and duplicate review with the existing scanner. No claim of complete coverage of all programming languages or semantic duplicates.
+Verify a new managed upload, a combined decision save, and an owner-authored annotation write when available. Reconcile historical RAW receipts and continue TASK-295 configuration and duplicate review. Retain the separate source inventories and the recovery index when rotating the Drive deployment.
