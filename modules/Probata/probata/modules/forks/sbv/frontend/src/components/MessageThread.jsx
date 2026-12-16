@@ -53,10 +53,10 @@ function MessageSource({ message }) {
 
   return (
     <div className="small message-source-details">
-      <div>{[label, line || device || counterpart].filter(Boolean).join(' · ')}</div>
+      <span>{[label, line || device || counterpart].filter(Boolean).join(' · ')}</span>
       {details.length > 0 && (
         <details>
-          <summary>Source details</summary>
+          <summary className="sbv-message-action">Source</summary>
           <dl className="mb-1">
             {details.map(([name, value]) => (
               <div key={name}><dt>{name}</dt><dd className="mb-1">{String(value)}</dd></div>
@@ -118,10 +118,10 @@ function NormalizedAnnotation({ message }) {
   }
 
   return (
-    <div className="mt-2">
+    <div className="sbv-annotation">
       {annotation.important && <span className="badge bg-warning text-dark me-1">Important</span>}
       {annotation.disputed && <span className="badge bg-danger me-1">Later contradicted</span>}
-      <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={open} onClick={toggle}>
+      <button type="button" className="sbv-message-action" aria-expanded={open} onClick={toggle}>
         Note / Flag
       </button>
       {open && <form className="border rounded p-2 mt-2" onSubmit={save}>
@@ -687,7 +687,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const isCallLog = conversation?.type === 'call'
 
   return (
-    <div className="d-flex flex-column h-100">
+    <div className={pagedReader ? "d-flex flex-column h-100 sbv-table-thread" : "d-flex flex-column h-100"}>
       {/* Print preparation overlay */}
       {isPreprintingMedia && (
         <div
@@ -708,9 +708,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       )}
 
       {/* Thread Header */}
-      <div className="bg-body-tertiary border-bottom p-2 p-md-4 shadow-sm">
+      <div className={pagedReader ? "sbv-table-toolbar" : "bg-body-tertiary border-bottom p-2 p-md-4 shadow-sm"}>
         <div className="d-flex align-items-center gap-2 gap-md-3">
-          <div className="p-2 p-md-3 rounded-circle bg-primary bg-gradient shadow">
+          {!pagedReader && <div className="p-2 p-md-3 rounded-circle bg-primary bg-gradient shadow">
             {isCallLog ? (
               <svg style={{width: '1.25rem', height: '1.25rem'}} className="text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -720,13 +720,13 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
             )}
-          </div>
-          <div className="flex-fill">
+          </div>}
+          <div className="flex-fill sbv-thread-heading">
             <h2 className="thread-header-title fw-bold mb-1">
               {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
             </h2>
-            {pagedReader && <form className="d-flex flex-wrap align-items-end gap-2 mt-2" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); setTimelineOffset(0) }}>
-              <label className="small">Search<input className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
+            {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); setTimelineOffset(0) }}>
+              <label className="sbv-table-search">Search<input className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
               <label className="small">From (Eastern)<input className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
               <label className="small">To (Eastern)<input className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
               <button className="btn btn-sm btn-primary">Apply</button>
@@ -751,7 +751,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               )
             })()}
             {pagedReader ? (
-              <nav className="d-flex flex-wrap align-items-center gap-2 mt-2" aria-label="Message timeline pages">
+              <nav className="sbv-table-pagination" aria-label="Message pages">
                 <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages total · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(0)}>First</button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(Math.max(0, timelineOffset - messageLimit))}>Previous</button>
@@ -812,7 +812,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       </div>
 
       {/* Content */}
-      <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary" aria-busy={pagedReader ? loading : undefined}>
+      <div ref={scrollContainerRef} className={pagedReader ? "sbv-table-content flex-fill overflow-auto" : "flex-fill overflow-auto p-2 p-md-4 bg-body-secondary"} aria-busy={pagedReader ? loading : undefined}>
         {readError && <p role="alert" className="alert alert-danger">{readError}</p>}
         {pagedReader && loading && <p role="status" className="text-muted">Loading messages…</p>}
         {pagedReader && !loading && !readError && items.length === 0 && <p>No matching messages.</p>}
@@ -927,7 +927,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                   key={message.id}
                   className={`d-flex ${isSent ? 'justify-content-end' : 'justify-content-start'}`}
                 >
-                  <div className={timelineUrl ? 'message-timeline-bubble' : undefined}
+                  <div className={pagedReader ? "sbv-table-message" : undefined}
                     style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: timelineUrl ? '90%' : '70%' }}>
                     {/* Sender label for received messages in group conversations */}
                     {showSenderLabel && (
@@ -937,7 +937,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                     )}
                     <div
                       ref={(el) => (messageRefs.current[message.id] = el)}
-                      className={`card shadow-sm ${
+                      className={`card ${pagedReader ? "sbv-table-bubble" : "shadow-sm"} ${
                         isSent
                           ? 'bg-primary text-white'
                           : isDark
@@ -946,45 +946,53 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                       } ${
                         isHighlighted
                           ? 'border-warning border-3'
-                          : 'border-2'
+                          : pagedReader ? 'border' : 'border-2'
                       }`}
                       style={{
-                        padding: '0.5em',
+                        padding: pagedReader ? 0 : '0.5em',
                         position: 'relative'
                       }}
                     >
-                      <div className="card-body py-1 px-2">
+                      <div className={pagedReader ? "card-body sbv-table-bubble-body" : "card-body py-1 px-2"}>
                         {message.body && (
                           <div style={{whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.875rem', lineHeight: '1.3'}}>
                             {message.body}
                           </div>
                         )}
-                        {message.attachments ? message.attachments.map((attachment) => (
-                          attachment.streamable && attachment.mime !== 'application/smil' ? (
-                            <LazyMedia
-                              key={attachment.media_id}
-                              messageId={attachment.media_id}
-                              sourceUrl={attachment.href}
-                              mediaType={attachment.mime}
-                              className="mt-1"
-                              alt={attachment.original_name || 'MMS attachment'}
-                            />
+                        {message.attachments?.length > 0 ? <div className={pagedReader ? "sbv-table-attachments" : undefined}>{message.attachments.map((attachment) => (
+                          attachment.streamable && attachment.href && attachment.mime !== 'application/smil' ? (
+                            <div key={attachment.media_id}>
+                              {attachment.mime && (
+                                <LazyMedia
+                                  messageId={attachment.media_id}
+                                  sourceUrl={attachment.href}
+                                  mediaType={attachment.mime}
+                                  compact={pagedReader}
+                                  className="mt-1"
+                                  alt={attachment.original_name || 'Attachment'}
+                                />
+                              )}
+                              <a href={attachment.href} download className="sbv-table-download small d-inline-block">
+                                Download {attachment.original_name || 'attachment'}
+                              </a>
+                            </div>
                           ) : (
                             <div key={attachment.media_id} className="small mt-1 opacity-75">
                               {attachment.original_name || 'attachment'} ({attachment.mime || 'unknown type'})
                               {attachment.streamable ? '' : ` is held as ${attachment.storage_class || 'an unknown locator'}; this viewer cannot stream it`}
                             </div>
                           )
-                        )) : message.media_type && (
+                        ))}</div> : !message.attachments && message.media_type && (
                           <LazyMedia
                             messageId={message.id}
                             mediaType={message.media_type}
+                            compact={pagedReader}
                             className="mt-1"
                             alt="MMS attachment"
                           />
                         )}
                         <div
-                          className={`mt-1 d-flex align-items-center gap-1 ${
+                          className={`${pagedReader ? "sbv-table-time" : "mt-1"} d-flex flex-wrap align-items-center gap-1 ${
                             isSent ? 'text-white-50' : 'text-muted'
                           }`}
                           style={{fontSize: '0.75rem'}}
@@ -999,8 +1007,12 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                           {message.attachment_failures?.length > 0 && <span>· {message.attachment_failures.length} attachment(s) did not decode</span>}
                           {message.status === 'rejected' && <span>· rejected by the parser: {message.status_reason}</span>}
                         </div>
-                        {timelineUrl && <MessageSource message={message} />}
-                        {timelineUrl && <NormalizedAnnotation message={message} />}
+                        {timelineUrl && (
+                          <div className="sbv-message-actions">
+                            <MessageSource message={message} />
+                            <NormalizedAnnotation message={message} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

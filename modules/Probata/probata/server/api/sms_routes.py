@@ -43,6 +43,7 @@ from server.analysis.surreal_client import (
     query_sdk_async,
 )
 from server.api.sms_drive_attachments import drive_attachment_response
+from server.api.sms_native_attachments import companion_mime, companion_path, native_zip_attachment
 from server.temporal_bridge import BridgeError, describe, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
@@ -65,9 +66,18 @@ RAW_MESSAGE_COLUMNS = (
     "cl: $part.cl, name: $part.name, fn: $part.fn}) AS parts, "
     "type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir"
 )
+NATIVE_ATTACHMENT_COLUMNS = (
+    "attachment_references, archive_member AS source_member, source_b2_address AS source_location, "
+    "source_b2_version_id AS source_version, type::record('run', run).cell_id AS cell_id"
+)
+NORMALIZED_NATIVE_ATTACHMENT_COLUMNS = (
+    "raw.attachment_references AS attachment_references, raw.archive_member AS source_member, "
+    "raw.source_b2_address AS source_location, raw.source_b2_version_id AS source_version"
+)
 NORMALIZED_MESSAGE_COLUMNS = (
     "id, date, body, direction, sender.name ?? type::string(sender) AS sender, "
-    "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id"
+    "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id, "
+    + NORMALIZED_NATIVE_ATTACHMENT_COLUMNS
 )
 NORMALIZED_TIMELINE_COLUMNS = (
     "id, date, body, direction, sender.name ?? sender.normalized_value ?? type::string(sender) AS sender, "
@@ -80,7 +90,10 @@ NORMALIZED_TIMELINE_COLUMNS = (
     "raw.source_b2_address ?? type::record('run', raw.run).source_b2_address AS source_location, "
     "raw.source_b2_version_id ?? type::record('run', raw.run).source_b2_version_id AS source_version"
 )
-EXPORT_MESSAGE_COLUMNS = "id, date, date_local, date_sort, body, type, element, thread_key AS address, attachment_references"
+EXPORT_MESSAGE_COLUMNS = (
+    "id, date, date_local, date_sort, body, type, element, thread_key AS address, "
+    + NATIVE_ATTACHMENT_COLUMNS
+)
 HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
 BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
@@ -322,12 +335,15 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
             }),
         })
     for index, reference in enumerate(row.get("attachment_references") or [], start=len(parts)):
+        member = companion_path(row, reference)
         attachments.append({
             "media_id": f"{key}-{index}",
-            "mime": "application/octet-stream",
+            "mime": companion_mime(member) if member else "application/octet-stream",
             "original_name": reference.get("display_text") or reference.get("uri_original") or "Attachment",
-            "streamable": False,
-            "storage_class": "a source reference",
+            "streamable": member is not None,
+            **({"href": f"/v1/sms/tables/{table}/attachments/{key}/{index}"} if member else {
+                "storage_class": "a source reference",
+            }),
         })
     body, sender = row.get("body"), row.get("sender")
     if normalized:
@@ -1161,8 +1177,6 @@ def register_sms_routes(app: FastAPI) -> None:
         table: str, record_key: str, part_index: int, request: Request,
     ) -> StreamingResponse:
         normalized = _message_table(table)
-        if table in EXPORT_MESSAGE_TABLES:
-            raise HTTPException(404, "Attachment not found")
         if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
             raise HTTPException(404, "Attachment not found")
         try:
@@ -1176,10 +1190,22 @@ def register_sms_routes(app: FastAPI) -> None:
         columns = ("attachments, raw.parts AS source_parts, type::record('run', raw.run).cell_id AS cell_id, "
                    "type::record('run', raw.run).package_dir AS package_dir" if normalized else
                    "parts, type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir")
+        if normalized:
+            columns += f", {NORMALIZED_NATIVE_ATTACHMENT_COLUMNS}"
+        elif table in EXPORT_MESSAGE_TABLES:
+            columns = NATIVE_ATTACHMENT_COLUMNS
         rows, = await _sql(f"SELECT {columns} FROM type::record({json.dumps(record, ensure_ascii=False)});")
-        parts = (rows[0].get("attachments" if normalized else "parts") or []) if rows else []
-        if part_index >= len(parts):
+        if not rows:
             raise HTTPException(404, "Attachment not found")
+        row = rows[0]
+        parts = row.get("attachments" if normalized else "parts") or []
+        if part_index >= len(parts):
+            references = row.get("attachment_references") or []
+            index = part_index - len(parts)
+            member = companion_path(row, references[index]) if index < len(references) else None
+            if not member:
+                raise HTTPException(404, "Attachment not found")
+            return await native_zip_attachment(_placement_service(app), row, member, request.headers.get("range"))
         part = parts[part_index]
         locator = _attachment_locator(rows[0], part, normalized=normalized)
         if not locator:

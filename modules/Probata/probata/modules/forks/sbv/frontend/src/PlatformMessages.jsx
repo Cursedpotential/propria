@@ -73,7 +73,7 @@ export default function PlatformMessages() {
         </select>
       </label>
       <aside className="dremio-ui platform-messages__datasets" aria-label="Message tables">
-        <h2>Message tables</h2>
+        <h2 className="visually-hidden">Message tables</h2>
         {tablesError && <p role="alert">Couldn’t load message tables. Reload the page to retry.</p>}
         {!tablesError && !tables.length && <p role="status">{tablesLoaded ? 'No message tables.' : 'Loading message tables…'}</p>}
         {[['normalized', 'Normalized'], ['raw', 'Raw']].map(([kind, label]) => {
@@ -141,9 +141,10 @@ function TableMessages({ table }) {
     if (!window.matchMedia('(max-width: 760px)').matches) return
     if (showThread) {
       backButton.current?.focus({ preventScroll: true })
-    } else if (opener.current?.isConnected) {
+    } else if (list.current) {
       list.current.scrollTop = listTop.current
-      opener.current.focus({ preventScroll: true })
+      const target = opener.current?.isConnected ? opener.current : list.current
+      target.focus({ preventScroll: true })
     }
   }, [showThread])
 
@@ -156,7 +157,7 @@ function TableMessages({ table }) {
 
   return (
     <>
-      <section ref={list} aria-label="Conversations" data-show-thread={showThread}
+      <section ref={list} aria-label="Conversations" tabIndex={-1} data-show-thread={showThread}
         className="platform-messages__conversations">
         <h2>Conversations</h2>
         {error ? <p role="alert" className="p-3">Couldn’t load conversations from {table.label}.</p>

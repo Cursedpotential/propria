@@ -3,9 +3,9 @@
   min-height: 100dvh;
   height: 100dvh;
   display: grid;
-  grid-template-columns: 14rem minmax(16rem, 22rem) minmax(0, 1fr);
+  grid-template-columns: minmax(9rem, 11rem) minmax(12rem, 18rem) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  background: #12171c;
+  background: var(--bs-body-bg);
 }
 
 .platform-messages__header {
@@ -14,13 +14,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: .8rem 1rem;
+  padding: .4rem .75rem;
   border-bottom: 1px solid var(--bs-border-color);
 }
 
-.platform-messages__header nav { display: flex; gap: 1rem; }
-.platform-messages__header h1 { font-size: 1.25rem; margin: 0; }
-.platform-messages h2 { font-size: 1rem; margin: 0; padding: .8rem; }
+.platform-messages__header nav { display: flex; gap: .75rem; font-size: .8125rem; }
+.platform-messages__header h1 { font-size: 1rem; margin: 0; }
+.platform-messages h2 { font-size: .875rem; margin: 0; padding: .5rem .625rem; }
 .platform-messages__reader .thread-header-title { padding: 0; font-size: 1.25rem; }
 
 .platform-messages__datasets,
@@ -46,7 +46,6 @@
   min-width: 0;
   min-height: 0;
   width: 100%;
-  max-width: 53rem;
   justify-self: center;
 }
 .platform-messages__timeline {
@@ -54,9 +53,6 @@
 }
 .platform-messages__timeline .message-source-details {
   overflow-wrap: anywhere;
-}
-.platform-messages__timeline .message-timeline-bubble {
-  min-width: 0;
 }
 
 .platform-messages__table-select,
@@ -100,4 +96,132 @@
     justify-self: start;
     margin: .5rem .8rem;
   }
+}
+
+/* The platform reader keeps the donor's thread actions in a compact working view. */
+.sbv-thread-heading { min-width: 0; }
+.sbv-table-thread { min-height: 0; }
+.sbv-table-toolbar {
+  padding: .5rem .75rem;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.platform-messages__reader .sbv-table-toolbar .thread-header-title {
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+.sbv-table-filters,
+.sbv-table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .375rem;
+  margin-top: .375rem;
+}
+.sbv-table-filters label { font-size: .75rem; }
+.sbv-table-search { flex: 1 1 12rem; min-width: 0; }
+.sbv-table-filters input { margin-top: .125rem; }
+.sbv-table-pagination { align-items: center; }
+.sbv-table-pagination > span { flex: 1 1 14rem; }
+.sbv-table-content { min-height: 0; padding: .375rem .75rem; }
+.sbv-table-message { min-width: 0; width: max-content; }
+.sbv-table-message:has(audio) { min-width: min(100%, 17rem); }
+.sbv-table-bubble { border-radius: .375rem; overflow-wrap: anywhere; }
+.sbv-table-bubble.bg-primary {
+  --bs-bg-opacity: 1;
+  background-color: var(--bs-primary-bg-subtle) !important;
+  color: var(--bs-body-color) !important;
+}
+.sbv-table-bubble .text-white-50 { color: var(--bs-secondary-color) !important; }
+.sbv-table-bubble-body { padding: .25rem .5rem; }
+.sbv-table-time { margin-top: .125rem; }
+.sbv-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .125rem .5rem;
+  font-size: .75rem;
+}
+.sbv-message-actions .message-source-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .5rem;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.sbv-message-actions details[open] { flex: 1 0 100%; }
+.sbv-message-actions dd { overflow-wrap: anywhere; }
+.sbv-message-action {
+  border: 0;
+  background: none;
+  color: var(--bs-link-color);
+  padding: .125rem .25rem;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.sbv-annotation form { max-width: 24rem; }
+.sbv-annotation .form-label { display: block; }
+.sbv-table-attachments:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+}
+.sbv-table-attachments > div { min-width: 0; max-width: 100%; }
+.sbv-table-download { overflow-wrap: anywhere; }
+.sbv-table-thread .audio-player { min-width: 0; height: 36px; }
+.sbv-media-preview { min-width: 44px; min-height: 44px; }
+.sbv-media-preview img { width: 112px; height: 72px; object-fit: contain; }
+.sbv-media-compact video { max-width: min(100%, 14rem); max-height: 7rem; }
+.platform-messages :focus-visible {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .platform-messages__header, .platform-messages__table-select { padding-block: .35rem; }
+  .sbv-table-toolbar, .sbv-table-content { padding-inline: .5rem; }
+  .sbv-table-search { flex-basis: 100%; }
+  .sbv-table-filters button,
+  .sbv-table-pagination button,
+  .platform-messages__back { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbv-table-thread * { animation-duration: .01ms !important; }
+}
+
+.platform-messages .datasetItemLabel-item { min-height: 2.125rem; padding-block: .25rem; }
+.platform-messages__conversations .list-group-item {
+  min-height: 44px;
+  padding: .25rem .5rem;
+  border-width: 0 0 1px;
+}
+.platform-messages__conversations .list-group-item:focus-visible { outline-offset: -2px; }
+.platform-messages__conversations .list-group-item h6 { font-size: .8125rem; }
+.platform-messages__conversations .list-group-item .text-nowrap { font-size: .6875rem !important; }
+.platform-messages__conversations .list-group-item .mb-1 { margin-bottom: .125rem !important; }
+.platform-messages__conversations .list-group-item .rounded-circle {
+  padding: .125rem !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+.platform-messages__conversations .list-group-item .rounded-circle svg {
+  width: .875rem !important;
+  height: .875rem !important;
+}
+.platform-messages__conversations .list-group-item.active {
+  background: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+  box-shadow: inset 2px 0 var(--bs-link-color);
+}
+@media (min-width: 1000px) {
+  .sbv-table-toolbar .sbv-thread-heading {
+    display: grid;
+    grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+    align-items: center;
+    column-gap: .75rem;
+  }
+  .sbv-table-filters { margin-top: 0; }
+  .sbv-table-pagination { grid-column: 1 / -1; }
 }

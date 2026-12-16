@@ -5,13 +5,14 @@ import './LazyMedia.css'
 
 import { API_BASE } from '../apiBase'
 
-function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS attachment" }) {
+function LazyMedia({ messageId, mediaType, className, sourceUrl, compact = false, alt = "MMS attachment" }) {
   const [src, setSrc] = useState(null)
   const [vcfData, setVcfData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const imgRef = useRef(null)
+  const closeMediaRef = useRef(null)
   const videoRef = useRef(null)
   const observerRef = useRef(null)
   const hasLoadedRef = useRef(false)
@@ -117,7 +118,9 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
       }
     }
 
+    const trigger = document.activeElement
     if (showModal) {
+      closeMediaRef.current?.focus()
       document.addEventListener('keydown', handleEscape)
       // Prevent body scroll when modal is open
       document.body.style.overflow = 'hidden'
@@ -143,6 +146,7 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
     return () => {
       document.removeEventListener('keydown', handleEscape)
       document.body.style.overflow = 'unset'
+      if (showModal && trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
 
       // Restore visibility of hidden elements
       const datePickers = document.querySelectorAll('.react-datepicker-popper')
@@ -183,9 +187,14 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
 
   return (
     <>
-      <div ref={imgRef} className={className}>
+      <div ref={imgRef} className={compact ? `${className ?? ""} sbv-media-compact` : className}>
       {/* Placeholder shown before loading or while loading */}
-      {!src && !vcfData && !error && (
+      {compact && !src && !vcfData && !error && (
+        <div className="small rounded text-body-secondary bg-body-tertiary px-2 py-1" role={loading ? "status" : undefined}>
+          {loading ? "Loading attachment…" : alt}
+        </div>
+      )}
+      {!compact && !src && !vcfData && !error && (
         <div
           className="bg-body-tertiary rounded d-flex align-items-center justify-content-center position-relative overflow-hidden"
           style={{
@@ -256,7 +265,13 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
 
       {(src || vcfData) && !loading && !error && (
         <>
-          {isImage && src && (
+          {isImage && src && compact && (
+            <button type="button" className="btn btn-sm p-0 sbv-media-preview" onClick={() => setShowModal(true)}
+              aria-label={`Open ${alt} full size`}>
+              <img className="rounded" src={src} alt={alt} loading="lazy" />
+            </button>
+          )}
+          {isImage && src && !compact && (
             <img
               src={src}
               alt={alt}
@@ -279,7 +294,7 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
               controls
               className="img-fluid rounded shadow"
               src={src}
-              onClick={(e) => {
+              onClick={compact ? undefined : (e) => {
                 e.preventDefault()
                 if (videoRef.current) {
                   videoRef.current.pause()
@@ -295,6 +310,11 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
                 cursor: 'pointer'
               }}
             />
+          )}
+          {compact && isVideo && src && (
+            <button type="button" className="sbv-message-action d-block" onClick={() => setShowModal(true)}>
+              Open video
+            </button>
           )}
           {isAudio && src && (
             <div style={{ width: '100%', animation: 'fadeIn 0.3s ease-in' }}>
@@ -318,7 +338,7 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
                 style={{
                   display: 'block',
                   width: '100%',
-                  height: '400px',
+                  height: compact ? '6rem' : '400px',
                   border: 'none'
                 }}
               />
@@ -363,6 +383,8 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
       {showModal && (isImage || isVideo || isPdf) && src && (
         <div
           className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+          role="dialog"
+          aria-label={alt}
           style={{
             backgroundColor: 'rgba(0, 0, 0, 0.9)',
             zIndex: 9999,
@@ -372,6 +394,9 @@ function LazyMedia({ messageId, mediaType, className, sourceUrl, alt = "MMS atta
         >
           {/* Close button */}
           <button
+            ref={closeMediaRef}
+            type="button"
+            aria-label="Close full-size preview"
             className="btn btn-light position-absolute top-0 end-0 m-3"
             onClick={() => setShowModal(false)}
             style={{
