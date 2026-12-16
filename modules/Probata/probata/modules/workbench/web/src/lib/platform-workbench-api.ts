@@ -15,6 +15,7 @@ function operation<Status extends "published" | "planned" | "missing">(
 export const platformWorkbenchApi = {
   smsReview: operation("published", "GET", "/v1/sms/review"),
   smsSources: operation("published", "GET", "/v1/sms/sources"),
+  smsProcess: operation("published", "POST", "/v1/sms/sources/{source_id}/process"),
   smsThreads: operation("published", "GET", "/v1/sms/sources/{source_id}/threads"),
   smsDecisions: operation("published", "PUT", "/v1/sms/thread-decisions"),
   smsStart: operation("published", "POST", "/v1/sms/runs"),
@@ -259,6 +260,9 @@ export async function readCellPackagePlacement(
 }
 
 export type SmsSource = {
+  cell_id?: string;
+  cell_label?: string;
+  holder?: string | null;
   source_id: string;
   file_name: string;
   b2_address: string;
@@ -290,6 +294,8 @@ export type SmsHolderRequest = { backup_holder: string; device_owner?: string };
 export type SmsCounts = { messages?: number; attachments?: number };
 export type SmsRunStarted = { run_id: string; status: "running"; counts: SmsCounts; tables: string[] };
 export type SmsRun = {
+  workflow_status?: "running" | "completed" | "failed" | "unverified";
+  cache_flushed_at?: string;
   rows_added?: number;
   rows_already_present?: number;
   run_id: string;
@@ -320,6 +326,18 @@ export type SmsRunView = {
 };
 
 const smsRunPath = (path: string, runId: string) => path.replace("{run_id}", segment(runId));
+
+export function processSmsBackup(sourceId: string, ownLines: string[]) {
+  const route = platformWorkbenchApi.smsProcess;
+  return apiFetch<{ pending_review?: number; export?: SmsRunStarted }>(
+    route.path.replace("{source_id}", segment(sourceId)), {
+      method: route.method,
+      ...(ownLines.length ? {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ own_lines: ownLines }),
+      } : {}),
+    });
+}
 
 export async function submitSmsReview(
   sourceId: string, cellId: string, version: string, choices: Map<string, SmsChoice>, copy: boolean

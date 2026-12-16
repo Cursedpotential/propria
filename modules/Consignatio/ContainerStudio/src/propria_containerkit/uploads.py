@@ -28,13 +28,13 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+from .locations import upload_storage_bucket, upload_storage_scheme
 from .membership import MembershipError, fingerprint, package_folder
-from .pins import b2_uri
+from .pins import primary_uri
 from .workspace import digest_id, utcnow
 
 BATCH_KIND = "upload_batch"
 FILE_KIND = "upload_file"
-from .locations import upload_storage_bucket  # the one bucket declaration (TASK-263)
 LANDING_ROOT = "uploads/"
 MAX_KEY_LENGTH = 1024
 #: B2's largest object (10 TB); a bigger file is refused before a multipart upload is started.
@@ -152,7 +152,8 @@ class UploadStore:
         now = utcnow()
         row = {"unit_id": bid, "batch_id": bid, "kind": BATCH_KIND, "fingerprint": digest, "state": "open",
                "created_at": now, "created_by": actor, "created_principal": principal or "",
-               "bucket": upload_storage_bucket(), "landing_prefix": landing_prefix(bid, now),
+               "storage_scheme": upload_storage_scheme(), "bucket": upload_storage_bucket(),
+               "landing_prefix": landing_prefix(bid, now),
                "container_id": container_id or None, "container_label": label or None,
                "package_type": chosen, "package_label": name, "attempt": 0,
                "workflow_id": None, "outcome": None, "error": None}
@@ -334,7 +335,8 @@ class UploadStore:
             planned.append((row, digest))
         observations = []
         for row, digest in planned:
-            uri = b2_uri(batch["bucket"], row["key"])
+            # Older batches predate the saved scheme and retain their original URI convention.
+            uri = primary_uri(batch["bucket"], row["key"], scheme=batch.get("storage_scheme"))
             oid = digest_id("upload-observation", batch_id, row["file_id"])
             meta = {"sha256": digest, "hash_basis": "b2_version_stream_sha256", "upload_batch_id": batch_id,
                     "upload_file_id": row["file_id"], "content_type": row.get("content_type"),

@@ -4081,6 +4081,11 @@ components:
     SmsSource:
       type: object
       properties:
+        cell_id: *id001
+        cell_label: *id001
+        holder:
+          type: [string, 'null']
+          description: Device holder resolved from the placed Cell.
         source_id: *id001
         file_name: *id001
         b2_address:
@@ -4166,6 +4171,13 @@ components:
       type: object
       properties:
         run_id: *id001
+        workflow_status:
+          type: string
+          enum: [running, completed, failed, unverified]
+          description: Detail only. Includes cleanup and any eligible normalization after RAW.
+        cache_flushed_at:
+          type: [string, 'null']
+          format: date-time
         status:
           type: string
           enum:

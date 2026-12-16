@@ -13,6 +13,8 @@ export type SmsWorkspaceData = {
 };
 
 type SmsReview = {
+  importControls?: React.ReactNode;
+  processing?: boolean;
   sourceId: string;
   selectSource: (id: string) => void;
   submit: (choices: Map<string, SmsChoice>, copy: boolean) => Promise<void>;
@@ -73,6 +75,10 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
   }
 
   return <section className="mx-auto w-full min-w-0 max-w-3xl px-3 py-2" aria-label="Message review">
+    {live?.importControls && (busy || choices.size > 0
+      ? <p className="text-xs">Save your decisions before opening another backup.</p>
+      : live.importControls)}
+    <fieldset disabled={live?.processing} className="min-w-0">
     <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-pw-canvas py-3">
       <div className="min-w-0 grow">
         <h1 className="text-base font-semibold">{left ? `${left} left to review` : "Ready to export"}</h1>
@@ -129,5 +135,6 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       })}
     </ul>
     {pending.length > 0 && <p className="py-3 text-sm">Keep and Drop apply across backups. Save progress only records choices. Finishing the review clears this backup’s cache after export.</p>}
+    </fieldset>
   </section>;
 }

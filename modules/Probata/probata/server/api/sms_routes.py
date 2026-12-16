@@ -43,7 +43,7 @@ from server.analysis.surreal_client import (
     query_sdk_async,
 )
 from server.api.sms_drive_attachments import drive_attachment_response
-from server.temporal_bridge import BridgeError, execute
+from server.temporal_bridge import BridgeError, describe, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
 RAW_TABLE = NAMES["raw_table"]
@@ -472,12 +472,13 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
     cells = await run_in_threadpool(placement.workspace.list_created_containers)
     items = []
     for cell in cells:
-        if review and HOLDER_BY_CELL.get(cell["label"]) != "matt":
+        holder = HOLDER_BY_CELL.get(cell["label"])
+        if review and holder != "matt":
             continue
         async for _, location in _placed_files(placement, cell["unit_id"]):
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key) and _placed_store(location) in stores:
-                items.append(_source_item(location))
+                items.append(_source_item(location) | {"cell_id": cell["unit_id"], "cell_label": cell["label"], "holder": holder})
     return sorted(items, key=lambda item: item["b2_address"])
 
 
@@ -1118,9 +1119,35 @@ def register_sms_routes(app: FastAPI) -> None:
     async def get_run(run_id: str) -> Any:
         """The run row: status (running, completed, failed), error, source, selected_threads, threads, row_counts, tables."""
         rows = (await _sql(f"SELECT * OMIT id FROM run WHERE run_id = {json.dumps(_run_id(run_id))};"))[0]
-        if not rows:
-            raise HTTPException(404, f"no run {run_id}")
-        return rows[0]
+        # The child workflow has started by the time POST returns, but its first
+        # Activity may still be creating the RAW run row.
+        row = rows[0] if rows else None
+        try:
+            execution = await describe(run_id)
+        except BridgeError as exc:
+            if row is None:
+                if exc.kind == "not_found":
+                    raise HTTPException(404, f"no run {run_id}") from None
+                raise HTTPException(exc.http_status, "Could not verify the SMS copy workflow") from None
+            execution = {}
+        if execution.get("workflow_type") != NAMES["copy_workflow"]:
+            if row is None:
+                raise HTTPException(404, f"no run {run_id}")
+            workflow_status = "unverified"
+        else:
+            state = execution.get("status")
+            if state in {"running", "completed"}:
+                workflow_status = state
+            elif state in {"failed", "canceled", "terminated", "timed_out"}:
+                workflow_status = "failed"
+            else:
+                workflow_status = "unverified"
+        # Preserve the RAW receipt's status. Workflow completion covers the
+        # subsequent cache flush and any eligible normalization.
+        return (row or {"run_id": run_id, "status": "running", "selected_threads": []}) | {
+            "workflow_status": workflow_status,
+            "cache_flushed_at": (row or {}).get("cache_flushed_at"),
+        }
 
     async def run_raw_table(run_id: str) -> str:
         rows = (await _sql(f"SELECT tables FROM type::record('run', {json.dumps(run_id)});"))[0]
