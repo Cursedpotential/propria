@@ -636,7 +636,7 @@ class GoogleDriveStore:
     ) -> dict[str, object]:
         params: dict[str, str] = {
             "q": f"'{_escape_q(folder_id)}' in parents and trashed = false",
-            "fields": f"nextPageToken,files({_FILE_FIELDS})",
+            "fields": f"nextPageToken,files({_FILE_FIELDS},shortcutDetails(targetMimeType))",
             "pageSize": page_size,
             "orderBy": "folder,name",
             "supportsAllDrives": "true",
@@ -699,7 +699,8 @@ class GoogleDriveStore:
                 if name_prefix and not name.startswith(name_prefix):
                     continue
                 item_key = f"{base_prefix}{name}"
-                if item.get("mimeType") == _FOLDER_MIME:
+                if (item.get("mimeType") == _FOLDER_MIME or
+                        (item.get("shortcutDetails") or {}).get("targetMimeType") == _FOLDER_MIME):
                     prefixes.append(f"{item_key}/")
                 else:
                     versions.append(self._to_object_version(item_key, item))

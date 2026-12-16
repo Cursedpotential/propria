@@ -349,26 +349,11 @@ def resolve_scoped(
     return root_id, "/".join(parts), resolved
 
 
-_TREE_CACHE: dict[tuple[str, str], tuple[float, list[dict]]] = {}
-_TREE_TTL = 300.0
-
-
 def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
-    """List one folder (folders first, then files) with sizes, statting entries in parallel.
-
-    The B2 FUSE mount answers each stat with a round trip (about 70 ms) and does not report entry types
-    in its directory listing, so 1,354 entries at the vault root took 99 s one at a time (live, 2026-11-04).
-    Results are cached for five minutes per folder and root-relative subpath, because legacy
-    child-root aliases and their parent root need different entry paths for the same folder. Read-only.
-    """
-    import time
+    """List current mounted children, directories first, without retaining stale placements."""
     from concurrent.futures import ThreadPoolExecutor
     import stat as statmod
 
-    key = (str(folder), sub)
-    hit = _TREE_CACHE.get(key)
-    if hit and time.monotonic() - hit[0] < _TREE_TTL:
-        return hit[1]
     names = os.listdir(folder)
 
     def one(name: str) -> dict:
@@ -390,19 +375,7 @@ def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(names) or 1))) as pool:
         entries = list(pool.map(one, names))
     entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
-    if len(_TREE_CACHE) > 2000:
-        _TREE_CACHE.clear()
-    _TREE_CACHE[key] = (time.monotonic(), entries)
     return entries
-
-
-def _warm(folder: Path) -> None:
-    """Fill the tree cache for one root in the background; failures are left for the request to report."""
-    try:
-        if folder.is_dir():
-            list_folder(folder, "")
-    except OSError:
-        pass
 
 
 def create_app(
@@ -415,6 +388,7 @@ def create_app(
     package_decoder=None,
     placed_preview_reader=None,
     source_resolver=None,
+    folder_readers=None,
     format_registry=None,
     quality_lookup=None,
 ) -> FastAPI:
@@ -467,10 +441,6 @@ def create_app(
                 app.state.database_error = str(exc)
             else:
                 app.state.database_error = None
-            for folder in roots.values():
-                # Warm each root's top-level folder listing (names and sizes only) so the tree opens without waiting
-                # on the mount. This is a directory listing, not detection: no detector runs and nothing is written.
-                asyncio.get_running_loop().run_in_executor(None, _warm, folder)
             yield
         finally:
             # Close on the owning bridge loop, including after request failures.
@@ -606,9 +576,13 @@ def create_app(
         """
         try:
             root_id, sub, folder = resolve_scoped(roots, root, path)
-            if not folder.is_dir():
-                raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
-            entries = list_folder(folder, sub)  # cached unfiltered; the quality filter runs on every request
+            reader = (folder_readers or {}).get(root_id)
+            if reader is not None:
+                entries = reader(sub, limit)
+            else:
+                if not folder.is_dir():
+                    raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
+                entries = list_folder(folder, sub)
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except FileNotFoundError as exc:

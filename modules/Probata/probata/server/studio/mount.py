@@ -34,6 +34,47 @@ RETRY_DELAYS = (2.0, 5.0, 10.0, 30.0, 60.0)
 FORMAT_REGISTRY = str(Path(__file__).resolve().parents[2] / "registry" / "formats.yaml")
 
 
+def source_folder_readers():
+    """Read active Drive listings directly so a move is visible without waiting for mount caches."""
+    import httpx
+    from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
+    from propria_containerkit.locations import primary_source_root, primary_storage_scheme
+
+    if primary_storage_scheme() != "gdrive":
+        return {}
+    root = primary_source_root()
+
+    async def listing(sub: str, limit: int) -> list[dict]:
+        path = sub + "/" if sub else ""
+        prefix = root.key_prefix + path
+        entries = []
+        marker = None
+        async with httpx.AsyncClient(timeout=60) as client:
+            drive = open_object_store(configured_credentials(root.scheme), root.bucket, client)
+            while True:
+                page = await drive.list_versions(prefix, key_marker=marker, max_keys=limit)
+                for key, size in [(p.rstrip("/"), None) for p in page.prefixes] + [
+                    (obj.key, obj.size) for obj in page.versions
+                ]:
+                    name = key.removeprefix(prefix)
+                    if not name or name in (".", "..") or "/" in name or "\\" in name:
+                        continue
+                    entries.append({"name": name, "path": path + name,
+                                    "kind": "dir" if size is None else "file", "size": size})
+                marker = page.next_key_marker
+                if not marker:
+                    break
+        return sorted(entries, key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+
+    def read(sub: str, limit: int) -> list[dict]:
+        try:
+            return asyncio.run(listing(sub, limit))
+        except (ObjectStoreError, httpx.HTTPError) as exc:
+            raise OSError("Cannot list the selected Drive folder") from exc
+
+    return {root.root_id: read}
+
+
 def unavailable_app(error: str) -> FastAPI:
     """Build a stand-in app that answers every /api/studio path with 503 and the reason.
 
@@ -111,6 +152,7 @@ class StudioMount:
             # format_registry (Claude Code · Opus 5.5 · 2026-11-21, task searchpkg): the package types Matt assigns are
             # the IDs of this module's format registry (registry/formats.yaml, in the image at /app/registry).
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
+                             folder_readers=source_folder_readers(),
                              home_writer=home_writer(), volumes=volume_from_environment(env),
                              package_decoder=decode_conversation, source_resolver=selected_source_resolver(env),
                              placed_preview_reader=placed_preview_reader(workspace, primary_storage_bucket(env)),
