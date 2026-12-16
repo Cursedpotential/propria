@@ -1,18 +1,14 @@
 services:
-  seasearch:
-    image: seafileltd/seasearch:1.0-latest@sha256:1d5c3f0bbbae5716be0c4b6222ac80e0310233d31683a7e989b4dfd9976514af
+  elasticsearch:
+    image: elasticsearch:8.19.26@sha256:7c241dfffb830f9603c8734dbc8d93e6e010e28bd75fececdf609736c7daeefe
     restart: unless-stopped
+    mem_limit: ${SEAFILE_SEARCH_MEMORY:?Set the shared search memory budget}
     environment:
-      SS_FIRST_ADMIN_USER: ${SEASEARCH_ADMIN_USER:?Set the SeaSearch initial administrator name}
-      SS_FIRST_ADMIN_PASSWORD: ${SEASEARCH_ADMIN_PASSWORD:?Set the SeaSearch initial administrator password}
-      SS_STORAGE_TYPE: disk
-      SS_LOG_TO_STDOUT: "true"
-      SS_LOG_DIR: /opt/seasearch/data/log
-      SS_LOG_LEVEL: info
+      discovery.type: single-node
+      xpack.security.enabled: "false"
     volumes:
-      - /data/probata/volumes/seasearch/data:/opt/seasearch/data
-    networks:
-      - default
+      - /data/probata/volumes/elasticsearch/data:/usr/share/elasticsearch/data
+    networks: [search]
   db:
     image: mariadb:10.11
     restart: unless-stopped
@@ -58,9 +54,7 @@ services:
       ENABLE_SEAFDAV: "true"
       ENABLE_SEADOC: "false"
       ENABLE_SEARCH: "true"
-      SEARCH_ENGINE: seasearch
-      SEASEARCH_URL: ${SEASEARCH_URL:?Set the shared SeaSearch endpoint}
-      SEASEARCH_TOKEN: ${SEASEARCH_TOKEN:?Set the shared SeaSearch token}
+      SEARCH_ENGINE: elasticsearch
       ENABLE_FULL_TEXT_SEARCH: "true"
     volumes:
       - /data/probata/volumes/seafile/shared:/shared
@@ -78,6 +72,7 @@ services:
           nocopy: true
     networks:
       default: {}
+      search: {}
       probata:
         aliases: [propria-seafile]
     healthcheck:
@@ -88,6 +83,8 @@ services:
       retries: 10
 
 networks:
+  search:
+    internal: true
   probata:
     external: true
     name: probata

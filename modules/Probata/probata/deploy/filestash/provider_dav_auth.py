@@ -69,6 +69,12 @@ def unified_remotes(config, secrets_dir):
         ))
         for index, mount in enumerate(unified["mounts"])
     ]
+    if library := unified.get("seafile"):
+        connection = json.loads(credential_path(secrets_dir, library).read_bytes())
+        remotes.append((library["label"], "holdingsseafile", {
+            "type": "webdav", "vendor": "other", "url": connection["url"],
+            "user": connection["user"], "pass": connection["password"], "_root": "",
+        }))
     if unified.get("include_local_mounts"):
         remotes.extend(
             (label, remote, {"type": "webdav", "vendor": "rclone", "url": endpoint, "_root": ""})
