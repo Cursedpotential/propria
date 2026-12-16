@@ -7,6 +7,7 @@
 !modules/Probata/probata/modules/forks/sbv/pkg/**
 !modules/Probata/probata/modules/forks/sbv/cmd/sms-preview/**
 !modules/Probata/probata/registry/formats.yaml
+!modules/Probata/probata/modules/engine/smsraw/names.json
 !modules/Probata/probata/modules/workbench/web/**
 !modules/Probata/probata/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 !modules/Probata/probata/modules/workbench/api/app/**
