@@ -40,6 +40,6 @@ Every stage needs its own Git commit, live readback, Stele update and Engram che
 
 ### 1 · Live, 16 December 2026
 
-undefined
+Build isolation verified. Main e1232108d. Both final runtime assemblies used compiler inputs 88174f1c4, verified against all 5,168 worker and 905 API paths. The Windows archive changed line endings. The failed build stopped before replacement. The corrected exporter streams raw Git blobs, and both Coolify build and runtime flags are required on the non-secret image pin. Worker a9awuwxxlcwrhqamknamk1ob and API 9dhki2es1bep6zxnk4rougnc finished. Compared all 7 worker files and 279 API files with the running containers. One current Temporal poller plus the retired identity, 11 waiting workflows, zero pending activities. Workbench showed eight previews, the matching 17-message window, persisted reload and original chat. No controller OOM. Next is weighted activity scheduling.
 
 [Compiler and release guide](../../modules/Probata/probata/deploy/builds/README.md). The original worker image was saved as `platform-proffer-worker:rollback-b1af5a4e12f1` and Workbench as `platform-api:rollback-f5551655daa2`. The new archive SHA-256 values start with `541449e20bb4` and `c6227ba67d9e` respectively. Earlier worker deployment `bfyduvmqq7d81ehf3uizzdeq` detected source drift and `pe04z12luigzdny8rwaxcctv` failed during Compose interpolation. Both left the old container serving traffic. The account and source bodies remain in the original case stores.
