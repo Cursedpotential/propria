@@ -1,0 +1,23 @@
+{
+  "worker": [
+    "modules/engine",
+    "modules/forks/sbv/go.mod",
+    "modules/forks/sbv/go.sum",
+    "modules/forks/sbv/internal",
+    "modules/forks/sbv/pkg",
+    "modules/forks/ragflow-backend/go.mod",
+    "modules/forks/ragflow-backend/go.sum",
+    "modules/forks/ragflow-backend/internal",
+    "modules/forks/ragflow-backend/cmd/propria-retrieval"
+  ],
+  "api": [
+    "modules/forks/sbv/go.mod",
+    "modules/forks/sbv/go.sum",
+    "modules/forks/sbv/internal",
+    "modules/forks/sbv/pkg",
+    "modules/forks/sbv/cmd/sms-preview",
+    "modules/forks/sbv/frontend",
+    "modules/workbench/web",
+    "modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts"
+  ]
+}
