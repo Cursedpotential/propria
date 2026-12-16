@@ -57,6 +57,13 @@ DIRECT_ENV = re.compile(
     + r"|\b(?:Getenv|LookupEnv)\s*\(\s*objectstores\.(?:StoresEnv|SourceRootsEnv)\b"
 )
 B2_LITERAL = r"""['"`]b2['"`]"""
+RETIRED_STORAGE_ACCESS = re.compile(
+    r"\bB2_(?:APPLICATION_KEY|KEY_ID|S3_ENDPOINT|REGION)\b"
+    r"|(?:casebible-b2\.json|/run/secrets/duckdb-elt-b2)\b"
+    r"|\b(?:openStore|resolve|stores|object_store|configured_credentials|_source_s3|_s3_source)"
+    r"\(\s*" + B2_LITERAL,
+    re.I,
+)
 B2_DEFAULT = re.compile(
     r"(?i)(?:\b(?:default_?)?(?:primary|upload)(?:_?storage)?_?scheme\b\s*[:=]+\s*"
     + B2_LITERAL
@@ -380,6 +387,8 @@ def violations(path: str, line: str):
         yield "deployment mount or secret path literal"
     if B2_DEFAULT.search(line):
         yield "B2 fallback for primary or upload storage"
+    if RETIRED_STORAGE_ACCESS.search(line):
+        yield "retired storage credential or client requested; use the active storage registry"
     if runtime_source(path) and path not in CONFIG_OWNERS and DIRECT_ENV.search(line):
         yield "direct storage environment read outside the owning configuration module"
 
