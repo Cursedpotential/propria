@@ -15,12 +15,20 @@ COPY modules/Probata/probata/modules/workbench/web/ ./
 COPY modules/Probata/probata/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts /src/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 RUN npm run build
 
+FROM webbuild AS sbvbuild
+WORKDIR /src/modules/forks/sbv/frontend
+COPY modules/Probata/probata/modules/forks/sbv/frontend/package.json modules/Probata/probata/modules/forks/sbv/frontend/package-lock.json ./
+RUN --mount=type=cache,id=propria-linode-web-npm,target=/root/.npm npm ci --no-audit --no-fund
+COPY modules/Probata/probata/modules/forks/sbv/frontend/ ./
+RUN npm run build -- --base=/sbv/
+
 # Pin the verified Platform runtime separately from the Compose output tag.
 FROM platform-api:linode-base-8d65a7b7c68d
 COPY --from=sbvpreview /out/sms-preview /usr/local/bin/sms-preview
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 COPY --from=webbuild /src/modules/workbench/web/dist/ /app/static/
+COPY --from=sbvbuild /src/modules/forks/sbv/frontend/dist/ /app/sbv-static/
 COPY modules/Probata/probata/registry/formats.yaml /app/registry/formats.yaml
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/

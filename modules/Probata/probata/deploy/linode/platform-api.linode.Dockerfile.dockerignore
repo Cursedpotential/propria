@@ -1,6 +1,7 @@
 *
 !modules/Probata/probata/requirements.txt
 !modules/Probata/probata/modules/forks/sbv/go.mod
+!modules/Probata/probata/modules/forks/sbv/frontend/**
 !modules/Probata/probata/modules/forks/sbv/go.sum
 !modules/Probata/probata/modules/forks/sbv/internal/**
 !modules/Probata/probata/modules/forks/sbv/pkg/**
