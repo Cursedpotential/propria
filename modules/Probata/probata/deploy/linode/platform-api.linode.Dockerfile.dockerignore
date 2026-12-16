@@ -13,6 +13,9 @@
 !modules/Probata/probata/server/**
 !modules/Consignatio/ContainerStudio/src/propria_containerkit/**
 !modules/Consignatio/Intake/backend/src/casebible_index/**
+!modules/Probata/probata/deploy/builds/inputs.json
+!modules/Probata/probata/deploy/builds/verify.py
+!modules/Probata/probata/deploy/builds/api.Dockerfile
 **/node_modules
 **/dist
 **/__pycache__

@@ -6,6 +6,7 @@ services:
     build:
       context: .
       args:
+        PLATFORM_API_COMPILED_IMAGE: "${PLATFORM_API_COMPILED_IMAGE:?Set PLATFORM_API_COMPILED_IMAGE to the verified build output}"
         PLATFORM_API_BASE_IMAGE: "${PLATFORM_API_BASE_IMAGE:?Set project.PLATFORM_API_BASE_IMAGE}"
       dockerfile: modules/Probata/probata/deploy/linode/platform-api.linode.Dockerfile
     container_name: propria-platform-api
