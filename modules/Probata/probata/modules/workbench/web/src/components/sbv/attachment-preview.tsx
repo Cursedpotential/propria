@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { getProfferPreviewMediaUrl } from "@/lib/api-client";
 import type { MatterMode, ProfferPreviewAttachment } from "@/lib/shared/types";
 
-function byteLabel(value: number | null | undefined) {
+export function byteLabel(value: number | null | undefined) {
   if (value === null || value === undefined) return "size unavailable";
   if (value < 1024) return `${value} bytes`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;

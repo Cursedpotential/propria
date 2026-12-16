@@ -25,10 +25,12 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import create_engine, text
 
+from server.core.url import lazy_platform_engine
+
 
 SCHEMA = "propria-knowledge-review-proposals/v1"
 SOURCES = ("memsearch", "engram", "cnf", "docstore", "casebible", "superindex", "ccc", "workbench", "propria-search")
-_engine: Any = None
+_db = lazy_platform_engine()
 
 
 class Strict(BaseModel):
@@ -81,16 +83,6 @@ class Decision(Strict):
     decision: Literal["approve_plan", "reject", "defer"]
     rationale: str = Field(min_length=2, max_length=2000)
     reviewer_ref: str = Field(min_length=1, max_length=256)
-
-
-def _db():
-    """Reuse Platform's sole canonical PG URL; no secondary database or table auto-creation."""
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def _decision_db():

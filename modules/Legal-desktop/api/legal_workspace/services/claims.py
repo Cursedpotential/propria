@@ -6,9 +6,7 @@ acceptance receipts are created here. Every mutation and revision is one commit.
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Callable
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -40,6 +38,7 @@ from legal_workspace.contracts.claims import (
     SourceReference,
 )
 from legal_workspace.contracts.source_package import LegalSourcePackage, ReviewState
+from legal_workspace.services.sqlite_store import db_path, document_transaction
 
 
 class ClaimNotFound(KeyError):
@@ -68,8 +67,8 @@ class ClaimService:
         self.investigation_scope_loader = investigation_scope_loader
         self.investigation_exchange = investigation_exchange
         Path(store_dir).mkdir(parents=True, exist_ok=True)
-        self.db_path = Path(store_dir) / "legal.sqlite"
-        with self._connect() as conn:
+        self.db_path = db_path(store_dir)
+        with document_transaction(self.db_path) as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS legal_claim (
                     claim_id TEXT PRIMARY KEY, matter_id TEXT NOT NULL,
@@ -89,18 +88,6 @@ class ClaimService:
             conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS legal_claim_origin
                 ON legal_claim(matter_id, origin_system, origin_kind, origin_id)
                 WHERE origin_id IS NOT NULL""")
-
-    @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA synchronous=FULL")
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
 
     def sources(self) -> SourceOptions:
         package = self.package_loader()
@@ -205,12 +192,12 @@ class ClaimService:
         return ClaimRecord.model_validate_json(row["record_json"])
 
     def get(self, claim_id: UUID | str) -> ClaimRecord:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             return self._project(self._get(conn, claim_id))
 
     def by_origin(self, kind: str, record_id: str) -> ClaimRecord | None:
         """Read the legal overlay for a native ID without creating one."""
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             row = conn.execute(
                 """SELECT record_json FROM legal_claim WHERE matter_id=?
                 AND origin_system='probata' AND origin_kind=? AND origin_id=?""",
@@ -219,7 +206,7 @@ class ClaimService:
         return self._project(ClaimRecord.model_validate_json(row[0])) if row else None
 
     def history(self, claim_id: UUID | str) -> list[ClaimRevision]:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             self._get(conn, claim_id)
             return [
                 ClaimRevision(
@@ -236,7 +223,7 @@ class ClaimService:
             ]
 
     def list(self) -> list[ClaimRecord]:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             records = [
                 self._project(ClaimRecord.model_validate_json(row[0]))
                 for row in conn.execute(
@@ -271,7 +258,7 @@ class ClaimService:
             created_at=stamp,
             updated_at=stamp,
         )
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(
                 "INSERT INTO legal_claim(claim_id,matter_id,revision,record_json) VALUES (?,?,?,?)",
@@ -282,7 +269,7 @@ class ClaimService:
 
     def from_probata(self, body: FromProbataCreate, *, actor: str) -> ClaimRecord:
         current = self._origin_record(body.origin)
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 """SELECT record_json FROM legal_claim WHERE matter_id=?
@@ -334,7 +321,7 @@ class ClaimService:
     def _mutate(
         self, claim_id, expected_revision: int, actor: str, action: str, edit
     ) -> ClaimRecord:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             record = self._get(conn, claim_id)
             if record.revision != expected_revision:
@@ -450,7 +437,7 @@ class ClaimService:
     def _save_investigation(self, claim_id, followup_id, key, actor, result=None, error=None):
         # Merge the acknowledgement into the latest aggregate. Other owner edits
         # during HTTP must neither be overwritten nor discard the remote request.
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             record = self._get(conn, claim_id)
             plan = self._followup(record, followup_id)
@@ -494,7 +481,7 @@ class ClaimService:
         from legal_workspace.services.probata_investigations import exchange
         from legal_workspace.services.probata_records import ProbataUnavailable, list_records
 
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             current = self._get(conn, claim_id)
         plan = self._followup(current, followup_id)
         if plan.kind != "investigate" or plan.status != "open":
@@ -584,7 +571,7 @@ class ClaimService:
         from legal_workspace.services.probata_investigations import exchange
         from legal_workspace.services.probata_records import ProbataUnavailable
 
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             current = self._get(conn, claim_id)
         if current.revision != expected_revision:
             raise ClaimRevisionConflict(current.revision)

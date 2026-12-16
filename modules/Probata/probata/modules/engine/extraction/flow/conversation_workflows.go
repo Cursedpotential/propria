@@ -4,6 +4,7 @@
 package flow
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -96,7 +97,7 @@ func ExtractionRequestWorkflow(ctx workflow.Context, in RequestInput) (Progress,
 			if len(target.Runs) == 0 {
 				skipped++
 				for _, spec := range specs {
-					progress.line(target.Ref.Label(), spec.ID, StepSkipped, firstNonEmpty(target.Skipped, "the conversation has no imported messages yet"), nil)
+					progress.line(target.Ref.Label(), spec.ID, StepSkipped, cmp.Or(target.Skipped, "the conversation has no imported messages yet"), nil)
 				}
 				continue
 			}
@@ -275,15 +276,6 @@ func shortHandle(handle string) string {
 		return handle[:8]
 	}
 	return handle
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 func externalActivityOptions(ctx workflow.Context, spec ExtractorSpec) workflow.Context {

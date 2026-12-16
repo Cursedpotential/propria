@@ -32,8 +32,6 @@ HOME = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or "~").expa
 SECRETS_DIR = HOME / ".secrets"
 COOLIFY_ENV = SECRETS_DIR / "coolify-ionos-api.env"
 
-DEFAULT_BASE_URL = "http://100.98.98.38:8000/api/v1"
-DEFAULT_APP_UUID = "rz41wqhpjfh1rj796ixvjhfs"
 
 # Explicit allowlist: keys safe to print the VALUE of (config/routing, not
 # credentials). Everything else prints name-only.
@@ -66,21 +64,10 @@ NON_SECRET_KEYS = {
 }
 
 
-def load_dotenv(path: Path) -> dict[str, str]:
-    env: dict[str, str] = {}
-    if not path.exists():
-        return env
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$", line)
-        if m:
-            value = m.group(2)
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            env[m.group(1)] = value
-    return env
+if __package__:
+    from ._operator_config import coolify_api, load_dotenv
+else:
+    from _operator_config import coolify_api, load_dotenv
 
 
 def resolve(name: str, dotenv: dict[str, str]) -> Optional[str]:
@@ -89,11 +76,14 @@ def resolve(name: str, dotenv: dict[str, str]) -> Optional[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--uuid", default=DEFAULT_APP_UUID, help="Coolify application UUID")
-    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Coolify API base URL")
+    parser.add_argument("--uuid", default=os.environ.get("COOLIFY_APP_UUID"), help="Coolify application UUID")
+    parser.add_argument("--base-url", default=None, help="Coolify API base URL")
     args = parser.parse_args()
 
+    if not args.uuid:
+        parser.error("set COOLIFY_APP_UUID or pass --uuid")
     dotenv = load_dotenv(COOLIFY_ENV)
+    args.base_url = coolify_api(args.base_url, dotenv)
     token = resolve("COOLIFY_API_TOKEN", dotenv)
     if not token:
         print(f"FAIL: no COOLIFY_API_TOKEN found in env or {COOLIFY_ENV}")

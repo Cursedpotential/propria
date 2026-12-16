@@ -28,16 +28,12 @@ from numpy.typing import NDArray
 import cocoindex as coco
 from cocoindex.connectors import localfs, surrealdb
 from cocoindex.ops.text import RecursiveSplitter
-import httpx
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / "core"))
+import llm  # noqa: E402
 from embedding_model import embedding_settings  # noqa: E402
 
 # Your VPS LiteLLM deployment
-LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "http://100.91.190.107:4000")
-LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
-LITELLM_EMBED_MODEL = embedding_settings().litellm_model
-LITELLM_RERANK_MODEL = os.getenv("LITELLM_RERANK_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 EMBED_DIM = embedding_settings().dimensions
 
 SURREAL_DB: coco.ContextKey[surrealdb.ConnectionFactory] = coco.ContextKey("surreal_db")
@@ -58,20 +54,6 @@ class EpisodeRow:
     embedding: Annotated[NDArray, "array<float, 2048>"]
 
 
-async def litellm_embed(text: str) -> list[float]:
-    """Embed text via your VPS LiteLLM deployment."""
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.post(
-            f"{LITELLM_BASE_URL}/embeddings",
-            headers={
-                "Authorization": f"Bearer {LITELLM_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={"model": LITELLM_EMBED_MODEL, "input": text},
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        return data["data"][0]["embedding"]
 
 
 async def litellm_resolve_pair(entity_a: str, entity_b: str) -> bool:
@@ -82,35 +64,21 @@ async def litellm_resolve_pair(entity_a: str, entity_b: str) -> bool:
 Name A: {entity_a}
 Name B: {entity_b}"""
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.post(
-            f"{LITELLM_BASE_URL}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {LITELLM_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": LITELLM_RERANK_MODEL,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.0,
-                "max_tokens": 10,
-            },
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"].strip().lower()
-        return content.startswith("yes")
+    content = await llm.complete(
+        prompt, os.environ["LITELLM_RERANK_MODEL"], max_tokens=10, timeout=30.0
+    )
+    return content.strip().lower().startswith("yes")
 
 
 @coco.lifespan
 async def coco_lifespan(builder: coco.EnvironmentBuilder) -> AsyncIterator[None]:
     factory = surrealdb.ConnectionFactory(
-        url=os.getenv("SURREAL_URL", "ws://100.91.190.107:8471/rpc"),
-        namespace=os.getenv("SURREAL_NS", "probata"),
-        database=os.getenv("SURREAL_DB", "docs"),
+        url=os.environ["SURREAL_URL"],
+        namespace=os.environ["SURREAL_NS"],
+        database=os.environ["SURREAL_DB"],
         credentials={
-            "username": os.getenv("SURREAL_USER", "root"),
-            "password": os.getenv("SURREAL_PASS", "root"),
+            "username": os.environ["SURREAL_USER"],
+            "password": os.environ["SURREAL_PASS"],
         },
     )
     builder.provide(SURREAL_DB, factory)
@@ -128,7 +96,7 @@ async def index_memory_file(file, table) -> None:
     chunks = _SPLITTER.split(text, chunk_size=1500, overlap_lines=2)
 
     for chunk in chunks:
-        embedding = await litellm_embed(chunk.text)
+        embedding = await llm.embed_one(chunk.text, settings=embedding_settings(), side="passage")
 
         table.declare_record(
             row=EpisodeRow(
@@ -319,7 +287,7 @@ async def app_main(sourcedir: pathlib.Path) -> None:
         for raw_name, canonical in name_map.items():
             if canonical is None:
                 # This name IS canonical — write it as a node
-                embedding = await litellm_embed(raw_name)
+                embedding = await llm.embed_one(raw_name, settings=embedding_settings(), side="passage")
                 entity_table.declare_record(
                     row={
                         "id": f"entity:{entity_type}:{raw_name.lower().replace(' ', '_')}",

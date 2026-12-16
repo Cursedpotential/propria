@@ -44,8 +44,6 @@ PLATFORM_ENV = SECRETS_DIR / "probata.env"
 ANTHROPIC_ENV = SECRETS_DIR / "anthropic.env"
 COOLIFY_ENV = SECRETS_DIR / "coolify-ionos-api.env"
 
-DEFAULT_BASE_URL = "http://100.98.98.38:8000/api/v1"
-DEFAULT_APP_UUID = "rz41wqhpjfh1rj796ixvjhfs"
 
 # Every env var this upsert touches, and where its value comes from. Only
 # the vars server/core/settings.py actually calls getenv() on for the
@@ -70,29 +68,10 @@ PLAN: list[tuple[str, Path, str]] = [
 # asked for and would remove the fallback behavior the chain exists for.
 
 
-def load_dotenv(path: Path) -> dict[str, str]:
-    env: dict[str, str] = {}
-    if not path.exists():
-        return env
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$", line)
-        if m:
-            value = m.group(2)
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            env[m.group(1)] = value
-    return env
-
-
-def mask(secret: Optional[str]) -> str:
-    if not secret:
-        return "<unset>"
-    if len(secret) <= 8:
-        return f"<{len(secret)} chars, masked>"
-    return f"{secret[:4]}...{secret[-4:]} ({len(secret)} chars)"
+if __package__:
+    from ._operator_config import coolify_api, load_dotenv, mask
+else:
+    from _operator_config import coolify_api, load_dotenv, mask
 
 
 def build_payload() -> tuple[list[dict[str, object]], list[tuple[str, str]]]:
@@ -116,8 +95,8 @@ def build_payload() -> tuple[list[dict[str, object]], list[tuple[str, str]]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--uuid", default=DEFAULT_APP_UUID, help="Coolify application UUID")
-    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Coolify API base URL")
+    parser.add_argument("--uuid", default=os.environ.get("COOLIFY_APP_UUID"), help="Coolify application UUID")
+    parser.add_argument("--base-url", default=None, help="Coolify API base URL")
     parser.add_argument("--apply", action="store_true", help="Actually PATCH Coolify (default: dry run only)")
     args = parser.parse_args()
 
@@ -139,7 +118,10 @@ def main() -> int:
         print("\nFAIL: not all planned values resolved — refusing to apply a partial upsert.")
         return 2
 
+    if not args.uuid:
+        parser.error("set COOLIFY_APP_UUID or pass --uuid")
     dotenv = load_dotenv(COOLIFY_ENV)
+    args.base_url = coolify_api(args.base_url, dotenv)
     token = os.environ.get("COOLIFY_API_TOKEN") or dotenv.get("COOLIFY_API_TOKEN")
     if not token:
         print(f"FAIL: no COOLIFY_API_TOKEN found in env or {COOLIFY_ENV}")

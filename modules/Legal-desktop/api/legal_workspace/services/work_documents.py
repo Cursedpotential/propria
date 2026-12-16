@@ -9,10 +9,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import sqlite3
 import time
 import zipfile
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -21,6 +19,7 @@ from docx import Document
 from pydantic import BaseModel
 
 from legal_workspace.db.store import create_tables
+from legal_workspace.services.sqlite_store import db_path, document_transaction
 
 MAX_DOCUMENT_BYTES = 32 * 1024 * 1024
 MEDIA_TYPES = {
@@ -95,8 +94,8 @@ class WorkDocumentService:
         self.store_dir = Path(store_dir)
         self.matter_id = str(matter_id)
         create_tables(store_dir=str(self.store_dir))
-        self.db_path = self.store_dir / "legal.sqlite"
-        with self._connect() as conn:
+        self.db_path = db_path(self.store_dir)
+        with document_transaction(self.db_path) as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS legal_work_document (
                     document_id TEXT PRIMARY KEY, matter_id TEXT NOT NULL,
@@ -111,18 +110,6 @@ class WorkDocumentService:
                     content BLOB NOT NULL, PRIMARY KEY(document_id, revision));
             """)
 
-    @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA synchronous=FULL")
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
-
     def _get(self, conn, document_id: str) -> WorkDocument:
         row = conn.execute(
             "SELECT * FROM legal_work_document WHERE document_id=? AND matter_id=?",
@@ -133,11 +120,11 @@ class WorkDocumentService:
         return WorkDocument(**dict(row))
 
     def get(self, document_id: str) -> WorkDocument:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             return self._get(conn, document_id)
 
     def list(self) -> list[WorkDocument]:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             return [
                 WorkDocument(**dict(row))
                 for row in conn.execute(
@@ -181,7 +168,7 @@ class WorkDocumentService:
             created_at=stamp,
             updated_at=stamp,
         )
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(
                 "INSERT INTO legal_work_document VALUES (?,?,?,?,?,?,?,?,?)",
@@ -227,7 +214,7 @@ class WorkDocumentService:
         )
 
     def read_bytes(self, document_id: str, revision: int | None = None) -> bytes:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             document = self._get(conn, document_id)
             row = conn.execute(
                 "SELECT content FROM legal_work_document_revision WHERE document_id=? AND revision=?",
@@ -238,7 +225,7 @@ class WorkDocumentService:
             return bytes(row["content"])
 
     def history(self, document_id: str) -> list[WorkDocumentRevision]:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             self._get(conn, document_id)
             return [
                 WorkDocumentRevision(**dict(row))
@@ -258,7 +245,7 @@ class WorkDocumentService:
         origin: str = "office",
         office_lock: str | None = None,
     ) -> WorkDocument:
-        with self._connect() as conn:
+        with document_transaction(self.db_path) as conn:
             conn.execute("BEGIN IMMEDIATE")
             document = self._get(conn, document_id)
             lock = None

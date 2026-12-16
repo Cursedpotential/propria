@@ -118,7 +118,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-_engine: Any = None
+from server.core.url import lazy_platform_engine
+
+_get_engine = lazy_platform_engine()
 
 # The six action_types ADR-0047 decision 1 / sql/0020's CHECK constraint name.
 ACTION_TYPES = frozenset({"decision", "write", "read", "tool_call", "approval", "derivation"})
@@ -135,22 +137,6 @@ _HEX_RE = re.compile(r"^[0-9a-f]+$", re.IGNORECASE)
 class AuditChainError(RuntimeError):
     """Raised by verify_chain() the instant a stored entry_hash does not
     match its re-derivation — tamper or corruption, either way LOUD."""
-
-
-def _get_engine() -> Any:
-    """Lazy SQLAlchemy engine, mirroring server/core/session.py /
-    server/evidence/custody.py / server/evidence/store.py / server/agents/
-    factory.py's `_get_write_engine()` — created on first use, not at
-    import, so this module can be imported with no DB available (tests,
-    tool-facade construction)."""
-    global _engine
-    if _engine is None:
-        from sqlalchemy import create_engine
-
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def _check_hex(value: str | None, field: str) -> None:

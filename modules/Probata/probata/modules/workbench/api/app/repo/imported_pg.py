@@ -81,7 +81,7 @@ sv AS (
 def configured() -> bool:
     """Check whether the configured read-only password file exists."""
     path = settings.imported_pg_password_file
-    return bool(path and Path(path).is_file())
+    return bool(settings.imported_pg_host.strip() and path and Path(path).is_file())
 
 
 def _query(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:

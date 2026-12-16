@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/google/uuid"
@@ -51,7 +52,7 @@ func NewFilesystemImmutableAcquisitionResolver(root string) (platformpostgres.Im
 		if err := os.MkdirAll(directory, 0o750); err != nil {
 			return nil, fmt.Errorf("immutable acquisition resolver: create durable directory: %w", err)
 		}
-		if err := requireRealDirectory(directory); err != nil {
+		if err := acquisition.RequireRealDirectory(directory); err != nil {
 			return nil, fmt.Errorf("immutable acquisition resolver: unsafe durable directory: %w", err)
 		}
 	}
@@ -110,7 +111,7 @@ func NewFilesystemImmutableAcquisitionResolver(root string) (platformpostgres.Im
 		if err := os.MkdirAll(objectDirectory, 0o750); err != nil {
 			return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("immutable acquisition resolver: create digest directory: %w", err)
 		}
-		if err := requireRealDirectory(objectDirectory); err != nil {
+		if err := acquisition.RequireRealDirectory(objectDirectory); err != nil {
 			return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("immutable acquisition resolver: unsafe digest directory: %w", err)
 		}
 		objectPath := filepath.Join(objectDirectory, digestHex+".source")
@@ -194,7 +195,7 @@ func openRegularNonAliasFile(path string) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve canonical acquisition path: %w", err)
 	}
-	if !sameCanonicalPath(absolute, resolvedAbsolute) {
+	if !acquisition.SameCanonicalPath(absolute, resolvedAbsolute) {
 		return nil, errors.New("symlink or reparse-point acquisition paths are forbidden")
 	}
 	if !info.Mode().IsRegular() {
@@ -214,40 +215,6 @@ func openRegularNonAliasFile(path string) (*os.File, error) {
 		return nil, errors.New("acquisition file changed while it was being opened")
 	}
 	return file, nil
-}
-
-func requireRealDirectory(path string) error {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("path is not a real directory")
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return err
-	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return err
-	}
-	resolvedAbsolute, err := filepath.Abs(resolved)
-	if err != nil {
-		return err
-	}
-	if !sameCanonicalPath(absolute, resolvedAbsolute) {
-		return errors.New("directory path traverses a symlink or reparse point")
-	}
-	return nil
-}
-
-func sameCanonicalPath(left, right string) bool {
-	left, right = filepath.Clean(left), filepath.Clean(right)
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(left, right)
-	}
-	return left == right
 }
 
 func copyAcquisition(ctx context.Context, destination io.Writer, source io.Reader) (int64, error) {
@@ -319,7 +286,7 @@ func preserveAcquisitionPartial(root, partialPath, reason string) error {
 		return fmt.Errorf("immutable acquisition resolver: inspect staging object: %w", err)
 	}
 	quarantine := filepath.Join(root, "quarantine")
-	if err := requireRealDirectory(quarantine); err != nil {
+	if err := acquisition.RequireRealDirectory(quarantine); err != nil {
 		return fmt.Errorf("immutable acquisition resolver: unsafe quarantine directory: %w", err)
 	}
 	reason = strings.Map(func(character rune) rune {

@@ -7,24 +7,23 @@ services:
   memory-mcp:
     image: local/propria-memory-mcp:1.0.0
     build:
-      context: ./deploy/docker/memory-mcp
-      dockerfile: Dockerfile
+      context: ../../..
+      dockerfile: plugins/memory-mcp/deploy/docker/memory-mcp/Dockerfile
     platform: linux/amd64
     container_name: memory-mcp
     restart: unless-stopped
     ports:
       - "${BIND_IP:-127.0.0.1}:8080:8080"
     environment:
-      SURREAL_URL: ${SURREAL_URL:-ws://100.91.190.107:8471}
-      SURREAL_NS: ${SURREAL_NS:-probata}
-      SURREAL_DB: ${SURREAL_DB:-docs}
-      SURREAL_USER: ${SURREAL_USER:-root}
-      SURREAL_PASS: ${SURREAL_PASS:-root}
+      SURREAL_URL: ${SURREAL_URL:?set SURREAL_URL}
+      SURREAL_NS: ${SURREAL_NS:?set SURREAL_NS}
+      SURREAL_DB: ${SURREAL_DB:?set SURREAL_DB}
+      SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER}
+      SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS}
       # Your VPS LiteLLM deployment for embeddings and reranking
       LITELLM_BASE_URL: ${LITELLM_BASE_URL:?set}
       LITELLM_API_KEY: ${LITELLM_API_KEY}
-      LITELLM_EMBED_MODEL: ${LITELLM_EMBED_MODEL:?set to litellm_model from registry/embedding.yaml}
-      LITELLM_RERANK_MODEL: ${LITELLM_RERANK_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
+      LITELLM_RERANK_MODEL: ${LITELLM_RERANK_MODEL:?set LITELLM_RERANK_MODEL}
     networks:
       - probata
     extra_hosts:

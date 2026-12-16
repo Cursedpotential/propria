@@ -54,7 +54,7 @@ interface RunDetailDialogProps {
   onNavigateToRun?: (runId: string) => void;
 }
 
-function statusBadgeVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
+export function runStatusBadgeVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   switch (status) {
     case "completed":
       return "default";
@@ -206,7 +206,7 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 truncate">
               {run?.source_name ?? runId}
-              {run && <Badge variant={statusBadgeVariant(run.status)}>{run.status}</Badge>}
+              {run && <Badge variant={runStatusBadgeVariant(run.status)}>{run.status}</Badge>}
             </DialogTitle>
             {run && (
               <DialogDescription>

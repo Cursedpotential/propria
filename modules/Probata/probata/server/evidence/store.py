@@ -45,16 +45,17 @@ from collections import defaultdict
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from uuid6 import uuid7
 
+from server.core.url import lazy_platform_engine
 from server.evidence.custody import ArtifactRef
 from server.contracts.records import NormalizedRecord, NormalizedRecordChunk
 
 if TYPE_CHECKING:
     from server.contracts.ingest import IngestRequest
 
-_engine = None
+_get_engine = lazy_platform_engine()
 
 logger = logging.getLogger("evidence.runs")
 
@@ -168,15 +169,6 @@ def _retry_sync(
         if attempts_log is not None:
             attempts_log.append({"n": n, "error": None, "waited_s": delay})
         return result
-
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def store_records(

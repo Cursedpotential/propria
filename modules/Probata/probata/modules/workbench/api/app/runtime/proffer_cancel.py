@@ -11,24 +11,13 @@ from fastapi import APIRouter, HTTPException, Path, Request
 
 from app.service.proffer_cancel import cancel
 from app.service.proffer_errors import ProfferError
-from app.types.proffer import ProfferDecisionActor
+from app.service.actor_headers import decision_actor as _actor
 from app.types.proffer_cancel import ProfferCancelRequest, ProfferCancelResponse
 from app.types.matter_mode import LIVE
 
 router = APIRouter(tags=["proffer"])
 
 PreviewHandle = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{32,128}$")]
-
-
-def _actor(request: Request) -> ProfferDecisionActor:
-    subject_uid = str(getattr(request.state, "subject_uid", "")).strip()
-    username = str(getattr(request.state, "principal", "")).strip()
-    if not subject_uid or not username:
-        raise HTTPException(status_code=401, detail="authenticated subject identity is unavailable")
-    try:
-        return ProfferDecisionActor(subject_uid=subject_uid, username=username)
-    except ValueError:
-        raise HTTPException(status_code=401, detail="authenticated subject identity is invalid") from None
 
 
 @router.post("/previews/{preview_handle}/cancel", response_model=ProfferCancelResponse, status_code=202)

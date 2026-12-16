@@ -1,0 +1,5 @@
+**
+!server/core/llm.py
+!plugins/memory-mcp/server.py
+!server/core/embedding_model.py
+!registry/embedding.yaml

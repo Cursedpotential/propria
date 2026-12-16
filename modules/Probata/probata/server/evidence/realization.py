@@ -43,27 +43,14 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import bindparam, create_engine, text
+from sqlalchemy import bindparam, text
 
-_ENGINE: Any = None  # lazy: created on first write, not at import (tests, tool-facade)
+from server.core.url import lazy_platform_engine
+
+_get_engine = lazy_platform_engine()
 
 _ALLOWED_KINDS = frozenset({"contradiction", "export_read", "told_by_person", "manual"})
 _ALLOWED_PROPOSERS = frozenset({"algorithm", "owner"})
-
-
-def _get_engine() -> Any:
-    """Return (and lazily create) the SQLAlchemy write engine for the working schema.
-
-    Created on first use — not at import time — so this module imports in
-    contexts with no DB (tests, tool-facade). Mirrors
-    ``server/evidence/store.py::_get_engine``.
-    """
-    global _ENGINE
-    if _ENGINE is None:
-        from server.core.url import db_url
-
-        _ENGINE = create_engine(db_url, pool_pre_ping=True)
-    return _ENGINE
 
 
 def _with_conn(connection: Any, fn: Any) -> Any:

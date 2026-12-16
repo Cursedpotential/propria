@@ -21,11 +21,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
+from server.core.url import lazy_platform_engine
 from server.contracts.ingest import IngestLane
 
-_engine = None
+_get_engine = lazy_platform_engine()
 _DB_DOMAIN = {
     IngestLane.platform: "platform_design",
     IngestLane.legal: "legal",
@@ -33,15 +34,6 @@ _DB_DOMAIN = {
     IngestLane.context: "context",
     IngestLane.evidence: "evidence",
 }
-
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def list_items(*, matter_id: str = "primary", lane: IngestLane | None = None, limit: int = 100) -> list[dict[str, Any]]:

@@ -79,6 +79,8 @@ def _request(
     json_body=None,
     timeout: float = _DEFAULT_TIMEOUT_S,
 ) -> dict:
+    if not settings.opencode_url.strip():
+        raise OpenCodeError("OpenCode URL is not configured", 503)
     url = f"{settings.opencode_url}{path}"
     try:
         with httpx.Client(timeout=timeout, auth=_auth()) as client:
@@ -98,6 +100,8 @@ def _request(
 
 def check_liveness(timeout: float = _DEFAULT_TIMEOUT_S) -> bool:
     """GET / — plain liveness probe. Returns False rather than raising."""
+    if not settings.opencode_url.strip():
+        return False
     try:
         with httpx.Client(timeout=timeout, auth=_auth()) as client:
             response = client.get(f"{settings.opencode_url}/")

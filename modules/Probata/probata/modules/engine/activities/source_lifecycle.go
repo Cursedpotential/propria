@@ -119,7 +119,7 @@ func (a SourceLifecycleActivities) RegisterSource(ctx context.Context, req proff
 	if strings.TrimSpace(req.DeclaredFormat) == "" {
 		return proffer.StageResult{}, errors.New("register source requires a declared format")
 	}
-	acquisitionRef, err := requiredSourceRef(req, stagegraph.RegisterSource, "acquisition")
+	acquisitionRef, err := requiredRawRef(req, stagegraph.RegisterSource, "acquisition")
 	if err != nil {
 		return proffer.StageResult{}, err
 	}
@@ -147,7 +147,7 @@ func (a SourceLifecycleActivities) RegisterSource(ctx context.Context, req proff
 	if resultRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("registered source lacks result or activity receipt reference")
 	}
-	return sourceLifecycleSuccess(stagegraph.RegisterSource, resultRef, receiptRef), nil
+	return success(stagegraph.RegisterSource, resultRef, receiptRef), nil
 }
 
 // RetainOriginal binds exactly one immutable retained object to the already
@@ -166,7 +166,7 @@ func (a SourceLifecycleActivities) RetainOriginal(ctx context.Context, req proff
 	if strings.TrimSpace(string(req.SourceVersionRef)) == "" {
 		return proffer.StageResult{}, errors.New("retain original requires a source version reference")
 	}
-	acquisitionRef, err := requiredSourceRef(req, stagegraph.RetainOriginal, "acquisition")
+	acquisitionRef, err := requiredRawRef(req, stagegraph.RetainOriginal, "acquisition")
 	if err != nil {
 		return proffer.StageResult{}, err
 	}
@@ -200,19 +200,7 @@ func (a SourceLifecycleActivities) RetainOriginal(ctx context.Context, req proff
 	if resultRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("retained original lacks result or activity receipt reference")
 	}
-	return sourceLifecycleSuccess(stagegraph.RetainOriginal, resultRef, receiptRef), nil
-}
-
-func requiredSourceRef(req proffer.StageRequest, stage stagegraph.StageID, name string) (proffer.Ref, error) {
-	ref := req.Refs[name]
-	if strings.TrimSpace(string(ref)) == "" {
-		return "", fmt.Errorf("%s requires non-empty %q reference", stage, name)
-	}
-	return ref, nil
-}
-
-func sourceLifecycleSuccess(stage stagegraph.StageID, resultRef, receiptRef proffer.Ref) proffer.StageResult {
-	return proffer.StageResult{Stage: stage, Status: proffer.StatusSuccess, Ref: resultRef, ReceiptRef: receiptRef}
+	return success(stagegraph.RetainOriginal, resultRef, receiptRef), nil
 }
 
 // boundedCleanup gives abort/rollback paths a short cancellation-independent

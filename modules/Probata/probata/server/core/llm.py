@@ -9,6 +9,7 @@ Byline: Claude Code · Opus 5.5 · 2026-10-31 -- replaces the Agno model chain (
 
 from __future__ import annotations
 
+import asyncio
 import os
 import json
 from collections.abc import AsyncIterator
@@ -31,7 +32,7 @@ def _base_url() -> str:
 
 
 def _headers() -> dict[str, str]:
-    """Return JSON headers plus the bearer from LITELLM_API_KEY_FILE when that variable is set."""
+    """Read the mounted credential on every request, or use the configured process key."""
     headers = {"Content-Type": "application/json"}
     key_file = os.environ.get("LITELLM_API_KEY_FILE", "").strip()
     if key_file:
@@ -39,8 +40,10 @@ def _headers() -> dict[str, str]:
             key = Path(key_file).read_text(encoding="utf-8").strip()
         except OSError as error:
             raise LLMError(f"LITELLM_API_KEY_FILE is unreadable: {error}") from None
-        if key:
-            headers["Authorization"] = f"Bearer {key}"
+    else:
+        key = os.environ.get("LITELLM_API_KEY", "").strip()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     return headers
 
 
@@ -87,6 +90,22 @@ def embed(model: str, texts: list[str], *, timeout: float | None = None, **param
     if len(vectors) != len(texts):
         raise LLMError(f"LiteLLM returned {len(vectors)} embeddings for {len(texts)} inputs")
     return vectors
+
+
+async def embed_one(text: str, *, settings, side: str) -> list[float]:
+    """Use the same ordered embedding client from async memory readers and writers."""
+    vectors = await asyncio.to_thread(
+        embed, settings.litellm_model, [text], timeout=60.0, input_type=settings.input_type(side)
+    )
+    return vectors[0]
+
+
+async def complete(prompt: str, model: str, *, max_tokens: int, timeout: float) -> str:
+    """Run a single deterministic prompt without blocking the caller's event loop."""
+    return await asyncio.to_thread(
+        chat, model, [{"role": "user", "content": prompt}],
+        temperature=0.0, max_tokens=max_tokens, timeout=timeout,
+    )
 
 
 async def list_models() -> dict[str, Any]:

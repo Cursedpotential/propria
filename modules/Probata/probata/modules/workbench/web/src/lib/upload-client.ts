@@ -31,7 +31,7 @@ export interface CreateUploadBatchRequest {
 export interface UploadBatch {
   batch_id: string;
   state: UploadBatchState;
-  bucket: "salem-data";
+  bucket: string;
   /** `uploads/<YYYY-MM-DD>/<batch_id>/` */
   landing_prefix: string;
   container_id: string | null;

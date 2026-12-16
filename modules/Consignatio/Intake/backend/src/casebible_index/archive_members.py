@@ -39,26 +39,17 @@ class ArchiveMember:
     modified: tuple[int, int, int, int, int, int]
 
 
-class RangedObjectFile(io.RawIOBase):
-    """A seekable read-only view of one bucket object, served by ranged GETs."""
+class RangedFile(io.RawIOBase):
+    """Seek within a known-size object and fetch each requested range on read."""
 
-    def __init__(
-        self,
-        store: ObjectStore,
-        key: str,
-        size: int,
-        client: httpx.Client,
-        *,
-        version_id: str | None = None,
-    ) -> None:
-        self._version_id = version_id
-        self._store = store
-        self._key = key
+    def __init__(self, size: int) -> None:
+        super().__init__()
         self._size = size
-        self._client = client
         self._position = 0
 
-    # -- io plumbing -------------------------------------------------------------
+    def _get_range(self, start: int, length: int) -> bytes:
+        raise NotImplementedError
+
     def readable(self) -> bool:
         return True
 
@@ -90,6 +81,25 @@ class RangedObjectFile(io.RawIOBase):
         payload = self.read(len(buffer))
         buffer[: len(payload)] = payload
         return len(payload)
+
+
+class RangedObjectFile(RangedFile):
+    """A seekable read-only view of one bucket object, served by ranged GETs."""
+
+    def __init__(
+        self,
+        store: ObjectStore,
+        key: str,
+        size: int,
+        client: httpx.Client,
+        *,
+        version_id: str | None = None,
+    ) -> None:
+        self._version_id = version_id
+        self._store = store
+        self._key = key
+        super().__init__(size)
+        self._client = client
 
     # -- the one network call ----------------------------------------------------
     def _get_range(self, start: int, length: int) -> bytes:

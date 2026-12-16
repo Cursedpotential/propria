@@ -12,6 +12,11 @@ from typing import Any
 
 from .surreal import OperationRunWrite, ProjectionSnapshotWrite, SurrealGraphClient
 
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 CONTRACT = "intake-r2-b2-occurrence-map-v1"
 MAX_ROWS = 10_000
 REQUIRED = {

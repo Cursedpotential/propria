@@ -42,15 +42,15 @@ class Settings(BaseSettings):
     lancedb_path: str = "/data/lancedb"
 
     # --- Existing Platform API (run and knowledge reads) ---
-    platform_api_url: str = "http://100.72.169.40:8000"
+    platform_api_url: str = ""
     # Non-secret location only. The Platform API bearer itself is read
     # from this mounted file for every outbound Platform API request so rotation
     # does not require a Workbench restart or redeployment.
-    platform_api_bearer_secret_file: str = "/run/secrets/platform-api-bearer"
+    platform_api_bearer_secret_file: str = ""
     # Non-secret path to the runtime-read Cloudflare R2 credentials document.
     # Buckets are fixed in the adapter: ``casebible-sorted`` for source reads
     # and ``nexus`` for new Workbench staging writes.
-    casebible_r2_config_path: str = "/run/secrets/casebible-r2.json"
+    casebible_r2_config_path: str = ""
     # Object stores and source roots are configuration: OBJECT_STORES_JSON and
     # SOURCE_ROOTS_JSON, read by app.types.source_roots (shared with the Go engine).
     # Direct-tailnet Proffer starter boundary; blank values fail closed in the adapter.
@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     # keys unauth'd). When opencode_password is empty, no Authorization
     # header is sent — matches the pre-redeploy, still-unauthenticated
     # tailnet state (see app/repo/opencode_client.py).
-    opencode_url: str = "http://100.72.169.40:4096"
+    opencode_url: str = ""
     opencode_username: str = "opencode"
     opencode_password: str | None = None
     # provider/model, e.g. "groq/llama-3.3-70b-versatile" — overridable per request
@@ -167,11 +167,11 @@ class Settings(BaseSettings):
     # --- Imported view (mobile /m): read-only reads of what has been imported ---
     # Its own SELECT-only login (sql/bootstrap/workbench_reader_20261002.sql). Non-secret
     # location only; the password is read from the mounted file on every connection.
-    imported_pg_host: str = "100.91.190.107"
+    imported_pg_host: str = ""
     imported_pg_port: int = 5432
     imported_pg_database: str = "platform"
     imported_pg_user: str = "workbench_reader"
-    imported_pg_password_file: str = "/run/secrets/workbench-pg-reader"
+    imported_pg_password_file: str = ""
 
     # --- App ---
     app_port: int = 8020

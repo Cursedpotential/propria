@@ -9,7 +9,7 @@ import { FileSearch, FileText, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { FileMetadataScreen } from "@/components/metadata/file-metadata-screen";
-import { AttachmentPreview } from "@/components/sbv/attachment-preview";
+import { AttachmentPreview, byteLabel } from "@/components/sbv/attachment-preview";
 import { Button } from "@/components/ui/button";
 import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
 import type { MatterMode, ProfferPackageProjection } from "@/lib/shared/types";
@@ -19,13 +19,6 @@ interface MessageSourcePanelProps {
   packageProjection: ProfferPackageProjection | null;
   previewHandle: string;
   mode: MatterMode;
-}
-
-function byteLabel(value: number | null | undefined) {
-  if (value === null || value === undefined) return "size unavailable";
-  if (value < 1024) return `${value} bytes`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function Field({ label, value }: { label: string; value: string }) {

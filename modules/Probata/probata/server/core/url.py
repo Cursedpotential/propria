@@ -11,6 +11,7 @@ Credential resolution order:
 
 from __future__ import annotations
 
+from functools import cache
 from os import getenv
 from urllib.parse import quote
 
@@ -43,15 +44,30 @@ def build_db_url() -> str:
 _DB_URL: str | None = None
 
 
+def platform_db_url() -> str:
+    global _DB_URL
+    if _DB_URL is None:
+        _DB_URL = build_db_url()
+    return _DB_URL
+
+
+def lazy_platform_engine():
+    """Give the caller its own pool, initialized on the first database operation."""
+    @cache
+    def get_engine():
+        from sqlalchemy import create_engine
+
+        return create_engine(platform_db_url(), pool_pre_ping=True)
+
+    return get_engine
+
+
 def __getattr__(name: str) -> str:
     """Resolve ``db_url`` on first use so importing this module never fails.
 
     Inputs: attribute name (only ``db_url`` exists). Outputs: the cached URL. Effects: the first call reads the
     configured secret file and raises its error to the caller that needs the database.
     """
-    global _DB_URL
     if name == "db_url":
-        if _DB_URL is None:
-            _DB_URL = build_db_url()
-        return _DB_URL
+        return platform_db_url()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -143,16 +143,6 @@ class S3Storage:
         self.client = client
         self.identity = f"s3://{bucket}/{self.prefix}".rstrip("/")
 
-    @classmethod
-    def r2(cls, *, bucket: str, account_id: str, **kwargs) -> "S3Storage":
-        """Use R2's S3 endpoint; environment or profile supplies credentials."""
-        return cls(bucket=bucket, endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com", **kwargs)
-
-    @classmethod
-    def b2(cls, *, bucket: str, region: str, **kwargs) -> "S3Storage":
-        """Use B2's S3 endpoint; never use a bucket key as an API credential."""
-        return cls(bucket=bucket, endpoint_url=f"https://s3.{region}.backblazeb2.com", region_name=region, **kwargs)
-
     def _key(self, key: str) -> str:
         safe_key(key)
         return f"{self.prefix}/{key}" if self.prefix else key

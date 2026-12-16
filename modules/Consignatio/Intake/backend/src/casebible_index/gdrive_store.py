@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import time
 from collections import deque
@@ -13,6 +12,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from .archive_members import RangedFile
 from .object_store import (
     DEFAULT_WINDOW_BYTES,
     ObjectStoreError,
@@ -931,7 +931,7 @@ class GoogleDriveStore:
             )
 
 
-class RangedGDriveFile(io.RawIOBase):
+class RangedGDriveFile(RangedFile):
     """Seekable synchronous read-only view of one pinned Google Drive file version."""
 
     def __init__(
@@ -949,41 +949,8 @@ class RangedGDriveFile(io.RawIOBase):
         self._file_id = file_id
         self._rev_id = rev_id
         self._is_head = is_head
-        self._size = size
+        super().__init__(size)
         self._client = client
-        self._position = 0
-
-    def readable(self) -> bool:
-        return True
-
-    def seekable(self) -> bool:
-        return True
-
-    def writable(self) -> bool:
-        return False
-
-    def tell(self) -> int:
-        return self._position
-
-    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
-        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._position, io.SEEK_END: self._size}[whence]
-        self._position = max(0, min(self._size, base + offset))
-        return self._position
-
-    def read(self, size: int = -1) -> bytes:
-        if size is None or size < 0:
-            size = self._size - self._position
-        size = min(size, self._size - self._position)
-        if size <= 0:
-            return b""
-        payload = self._get_range(self._position, size)
-        self._position += len(payload)
-        return payload
-
-    def readinto(self, buffer) -> int:  # noqa: ANN001 - io protocol
-        payload = self.read(len(buffer))
-        buffer[: len(payload)] = payload
-        return len(payload)
 
     def _get_range(self, start: int, length: int) -> bytes:
         end = start + length - 1

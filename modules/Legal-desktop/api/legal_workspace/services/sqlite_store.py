@@ -8,6 +8,7 @@ to the live Postgres cluster (Type 1 HOLD).
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -39,6 +40,19 @@ def connect(store_dir: Path) -> sqlite3.Connection:
     conn.executescript(_SCHEMA_RESOURCE.read_text(encoding="utf-8"))
     conn.commit()
     return conn
+
+
+@contextmanager
+def document_transaction(path: Path):
+    conn = sqlite3.connect(path, timeout=30)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA synchronous=FULL")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def load_settings(store_dir: Path) -> AppSettingsRow:

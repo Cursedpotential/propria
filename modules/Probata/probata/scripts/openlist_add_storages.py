@@ -31,18 +31,16 @@ def env_all() -> dict[str, str]:
     return out
 
 
-E = env_all()
-URL = E.get("OPENLIST_URL", "http://100.91.190.107:5244").rstrip("/")
+E = {**env_all(), **os.environ}
+URL = E["OPENLIST_URL"].rstrip("/")
 USER = E.get("OPENLIST_ADMIN_USER", "admin")
 PASS = E["OPENLIST_ADMIN_PASSWORD"]
 
-R2_ENDPOINT = E.get("R2_ENDPOINT_URL") or E.get("R2_CASE_BIBLE_ENDPOINT") or f"https://{E.get('R2_ACCOUNT_ID', '')}.r2.cloudflarestorage.com"
 R2_KEY = E.get("R2_ACCESS_KEY_ID") or E.get("R2_CASE_BIBLE_ACCESS_KEY_ID", "")
 R2_SECRET = E.get("R2_SECRET_ACCESS_KEY") or E.get("R2_CASE_BIBLE_SECRET_ACCESS_KEY", "")
-R2_BUCKETS = ["casebible-raw", "casebible-sorted", "casebible-quarantine"]
 B2_KEY = E.get("B2_KEY_ID", ""); B2_SECRET = E.get("B2_APPLICATION_KEY", "")
-B2_BUCKET = E.get("B2_BUCKET_SALEM_DATA", ""); B2_REGION = E.get("B2_REGION", "us-west-004")
-B2_ENDPOINT = f"https://s3.{B2_REGION}.backblazeb2.com"
+B2_BUCKET = E.get("B2_BUCKET_SALEM_DATA", "")
+
 
 
 def s3(mount: str, bucket: str, endpoint: str, region: str, key: str, secret: str) -> dict:
@@ -66,11 +64,15 @@ def local(mount: str, path: str) -> dict:
 
 WANT: list[dict] = [local("/exchange", "/mnt/exchange"), local("/volumes", "/mnt/probata-volumes")]
 if R2_KEY and R2_SECRET:
+    R2_ENDPOINT = E.get("R2_ENDPOINT_URL") or E["R2_CASE_BIBLE_ENDPOINT"]
+    R2_BUCKETS = json.loads(E["R2_BUCKETS_JSON"])
+    if not isinstance(R2_BUCKETS, list) or not all(isinstance(name, str) and name for name in R2_BUCKETS):
+        raise ValueError("R2_BUCKETS_JSON must be a list of bucket names")
     WANT += [s3(f"/r2/{b}", b, R2_ENDPOINT, "auto", R2_KEY, R2_SECRET) for b in R2_BUCKETS]
 else:
     print("R2: no key pair found in ~/.secrets — skipped")
 if B2_KEY and B2_SECRET and B2_BUCKET:
-    WANT.append(s3(f"/b2/{B2_BUCKET}", B2_BUCKET, B2_ENDPOINT, B2_REGION, B2_KEY, B2_SECRET))
+    WANT.append(s3(f"/b2/{B2_BUCKET}", B2_BUCKET, E["B2_ENDPOINT_URL"], E["B2_REGION"], B2_KEY, B2_SECRET))
 else:
     print("B2: key/bucket not found in ~/.secrets — skipped")
 

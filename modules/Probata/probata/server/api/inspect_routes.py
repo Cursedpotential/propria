@@ -53,14 +53,16 @@ from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
+from server.core.url import lazy_platform_engine
 from server.api.uploads import safe_upload_name
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
 from server.case_management.authoritative_case_scope import configured_matter_id
-from server.evidence.custody import blob_root
+from server.evidence.custody import blob_root, sha256_file as _sha256_file
+from server.evidence.run_ledger import decode_jsonb as _jsonb
 
-_engine = None
+_get_engine = lazy_platform_engine()
 
 # workflows.py's build_*_workflow parse_step capability strings — kept in
 # lockstep by hand (same convention WORKFLOW_STAGE_NAMES in workflows.py
@@ -101,36 +103,6 @@ _SAMPLE_RECORD_CHARS = 500
 # writer that produced the batch being verified.
 _H3_GENESIS = ""
 _H3_SEPARATOR = "\n"
-
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
-
-
-def _sha256_file(path: Path) -> str:
-    """Byte-identical to server/evidence/custody.py's private `_sha256_file`
-    (streaming SHA-256) — duplicated rather than imported across the
-    underscore-prefixed boundary so this module doesn't reach into custody.py
-    internals; the two must stay in lockstep (both are literally `hashlib.
-    sha256()` over 1MiB chunks — no room for drift)."""
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _jsonb(value: Any) -> Any:
-    if value is None:
-        return None
-    if isinstance(value, (dict, list)):
-        return value
-    return json.loads(value)
 
 
 def _preview_value(value: Any) -> Any:

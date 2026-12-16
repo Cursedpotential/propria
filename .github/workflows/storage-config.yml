@@ -1,4 +1,4 @@
-name: Storage configuration
+name: Shared settings and duplicate functions
 
 on:
   pull_request:
@@ -19,7 +19,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check new code for deployment storage settings
+      - name: Verify detection against prior repository code
+        run: python scripts/verify_config_checks.py
+      - name: Check the proposed Git range
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BASE: ${{ github.event.before }}
@@ -32,3 +34,16 @@ jobs:
             fi
             python scripts/check_storage_config.py --range "$PUSH_BASE..HEAD"
           fi
+      - name: Inventory existing findings on main
+        if: always() && github.event_name == 'push'
+        run: |
+          python scripts/check_storage_config.py --audit --inventory audit > audit.log || {
+            test "$?" = 1 && test -s audit/coverage.csv && test -s audit/findings.csv || exit 1
+            echo "::warning::Existing configuration and duplicate candidates remain. See the audit artifact."
+          }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push'
+        with:
+          name: configuration-audit
+          path: audit/*.csv
+          if-no-files-found: error

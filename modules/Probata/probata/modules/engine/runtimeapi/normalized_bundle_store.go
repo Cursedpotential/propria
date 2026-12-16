@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
@@ -57,7 +58,7 @@ func NewFilesystemNormalizedBundleFactory(db platformpostgres.DB, root string) (
 		if err := os.MkdirAll(path, 0o750); err != nil {
 			return nil, fmt.Errorf("create normalized bundle %s directory: %w", directory, err)
 		}
-		if err := requireRealDirectory(path); err != nil {
+		if err := acquisition.RequireRealDirectory(path); err != nil {
 			return nil, fmt.Errorf("unsafe normalized bundle %s directory: %w", directory, err)
 		}
 	}
@@ -108,7 +109,7 @@ func (w *filesystemNormalizedBundleWriter) Begin(ctx context.Context, header nor
 		return errors.New("normalized bundle header does not match the normalizer input")
 	}
 	inflight := filepath.Join(w.root, "inflight")
-	if err := requireRealDirectory(inflight); err != nil {
+	if err := acquisition.RequireRealDirectory(inflight); err != nil {
 		return fmt.Errorf("unsafe normalized bundle inflight directory: %w", err)
 	}
 	path := filepath.Join(inflight, uuid.NewString()+".jsonl.partial")
@@ -172,7 +173,7 @@ func (w *filesystemNormalizedBundleWriter) Finalize(ctx context.Context, account
 		return normalize.BundleResult{}, err
 	}
 	objectsDirectory := filepath.Join(w.root, "objects")
-	if err := requireRealDirectory(objectsDirectory); err != nil {
+	if err := acquisition.RequireRealDirectory(objectsDirectory); err != nil {
 		return normalize.BundleResult{}, fmt.Errorf("unsafe normalized bundle objects directory: %w", err)
 	}
 	objectPath := filepath.Join(objectsDirectory, hex.EncodeToString(digest)+".jsonl")
@@ -242,7 +243,7 @@ func (w *filesystemNormalizedBundleWriter) quarantine(directory string) error {
 		return nil
 	}
 	quarantine := filepath.Join(w.root, directory)
-	if err := requireRealDirectory(quarantine); err != nil {
+	if err := acquisition.RequireRealDirectory(quarantine); err != nil {
 		return fmt.Errorf("unsafe normalized bundle quarantine directory: %w", err)
 	}
 	target := filepath.Join(quarantine, uuid.NewString()+filepath.Ext(w.path))

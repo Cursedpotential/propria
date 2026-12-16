@@ -27,7 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StageRail } from "./stage-rail";
-import { RunDetailDialog } from "./run-detail-dialog";
+import { RunDetailDialog, runStatusBadgeVariant } from "./run-detail-dialog";
 import { listRuns } from "@/lib/api-client";
 import { useRefresh } from "@/lib/refresh-context";
 import { useNewRunDialog } from "@/lib/new-run-dialog-context";
@@ -42,19 +42,6 @@ const STATUS_OPTIONS: Array<{ value: RunStatus | "all"; label: string }> = [
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
 ];
-
-function statusVariant(status: RunStatus): "default" | "secondary" | "destructive" | "outline" {
-  switch (status) {
-    case "completed":
-      return "default";
-    case "running":
-      return "secondary";
-    case "failed":
-      return "destructive";
-    default:
-      return "outline";
-  }
-}
 
 function ageFrom(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -219,7 +206,7 @@ export function RunsTable() {
                     <TableCell>{run.domain || "—"}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Badge variant={statusVariant(run.status)}>{run.status}</Badge>
+                        <Badge variant={runStatusBadgeVariant(run.status)}>{run.status}</Badge>
                         {run.status === "paused" && run.gate_state === "waiting" && (
                           <Badge
                             variant="outline"

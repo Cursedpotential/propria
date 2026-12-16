@@ -20,40 +20,26 @@ from typing import Any
 from mcp.server import Server
 from mcp.types import Tool, TextContent
 from surrealdb import Surreal
-import httpx
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server" / "core"))
+import llm  # noqa: E402
+from embedding_model import embedding_settings  # noqa: E402
 
 SERVER_NAME = "memory-mcp"
 
-SURREAL_URL = os.getenv("SURREAL_URL", "ws://100.91.190.107:8471")
-SURREAL_NS = os.getenv("SURREAL_NS", "probata")
-SURREAL_DB = os.getenv("SURREAL_DB", "docs")
-SURREAL_USER = os.getenv("SURREAL_USER", "root")
-SURREAL_PASS = os.getenv("SURREAL_PASS", "root")
+SURREAL_URL = os.environ["SURREAL_URL"]
+SURREAL_NS = os.environ["SURREAL_NS"]
+SURREAL_DB = os.environ["SURREAL_DB"]
+SURREAL_USER = os.environ["SURREAL_USER"]
+SURREAL_PASS = os.environ["SURREAL_PASS"]
 
 # Your VPS LiteLLM deployment
-LITELLM_BASE_URL = os.environ["LITELLM_BASE_URL"].strip().rstrip("/")
-LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
-# The embedding alias has no default: the deploy sets it to `litellm_model` from registry/embedding.yaml.
-LITELLM_EMBED_MODEL = os.environ["LITELLM_EMBED_MODEL"]
-LITELLM_RERANK_MODEL = os.getenv("LITELLM_RERANK_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 
 server = Server(SERVER_NAME)
 
 
-async def litellm_embed(text: str) -> list[float]:
-    """Embed text via your VPS LiteLLM deployment."""
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.post(
-            f"{LITELLM_BASE_URL}/embeddings",
-            headers={
-                "Authorization": f"Bearer {LITELLM_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={"model": LITELLM_EMBED_MODEL, "input": text},
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        return data["data"][0]["embedding"]
 
 
 async def litellm_rerank(query: str, candidates: list[str], model: str) -> list[float]:
@@ -70,29 +56,12 @@ Candidates:
 Return only a JSON array of scores, one per candidate, in the same order.
 Example: [0.9, 0.2, 0.7, 0.1]"""
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.post(
-            f"{LITELLM_BASE_URL}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {LITELLM_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": model,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.0,
-                "max_tokens": 200,
-            },
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-        match = re.search(r"\[[\d.,\s]*\]", content)
-        if match:
-            scores = json.loads(match.group(0))
-            return [float(s) for s in scores]
-        # Fallback: return equal scores
-        return [0.5] * len(candidates)
+    content = await llm.complete(prompt, model, max_tokens=200, timeout=60.0)
+    match = re.search(r"\[[\d.,\s]*\]", content)
+    if match:
+        scores = json.loads(match.group(0))
+        return [float(s) for s in scores]
+    return [0.5] * len(candidates)
 
 
 async def surreal_query(statement: str, params: dict | None = None) -> Any:
@@ -199,7 +168,7 @@ async def list_tools() -> list[Tool]:
                     },
                     "model": {
                         "type": "string",
-                        "default": LITELLM_RERANK_MODEL,
+                        "default": os.environ["LITELLM_RERANK_MODEL"],
                         "description": "LiteLLM model for reranking",
                     },
                 },
@@ -289,7 +258,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     try:
         if name == "memory_remember":
             # Embed the text via LiteLLM
-            embedding = await litellm_embed(arguments["text"])
+            embedding = await llm.embed_one(arguments["text"], settings=embedding_settings(), side="passage")
             payload = {
                 "claim": arguments["text"],
                 "kind": arguments.get("kind", "observation"),
@@ -308,7 +277,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
         if name == "memory_recall":
             # Embed the query via LiteLLM for vector recall
-            query_embedding = await litellm_embed(arguments["query"])
+            query_embedding = await llm.embed_one(arguments["query"], settings=embedding_settings(), side="query")
             result = await surreal_query(
                 "RETURN fn::recall($q, $v, $s, $k);",
                 {
@@ -324,7 +293,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             scores = await litellm_rerank(
                 arguments["query"],
                 arguments["candidates"],
-                arguments.get("model", LITELLM_RERANK_MODEL),
+                arguments.get("model", os.environ["LITELLM_RERANK_MODEL"]),
             )
             # Pair candidates with scores and sort descending
             ranked = sorted(zip(arguments["candidates"], scores), key=lambda x: x[1], reverse=True)
@@ -351,7 +320,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
         if name == "memory_supersede":
             # Embed the new text via LiteLLM
-            embedding = await litellm_embed(arguments["text"])
+            embedding = await llm.embed_one(arguments["text"], settings=embedding_settings(), side="passage")
             result = await surreal_query(
                 "RETURN fn::supersede_memory($old, $new, $reason);",
                 {

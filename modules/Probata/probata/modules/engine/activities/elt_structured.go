@@ -345,7 +345,7 @@ func (a StructuredELTActivities) SelectStructuredELT(ctx context.Context, req pr
 	if selectionRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("persisted structured-ELT selection lacks result or activity receipt reference")
 	}
-	return parserStageSuccess(stagegraph.SelectParser, selectionRef, receiptRef), nil
+	return success(stagegraph.SelectParser, selectionRef, receiptRef), nil
 }
 
 // ExecuteStructuredELT is the DuckDB implementation of the canonical
@@ -493,7 +493,7 @@ func (a StructuredELTActivities) executeStructuredELT(ctx context.Context, req p
 	if resultRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("persisted structured-ELT execution lacks result or activity receipt reference")
 	}
-	return parserStageSuccess(stagegraph.ExecuteParser, resultRef, receiptRef), nil
+	return success(stagegraph.ExecuteParser, resultRef, receiptRef), nil
 }
 
 func tallyStructuredELT(accounting *parser.BundleAccounting, record parser.RawRecordEnvelope) {

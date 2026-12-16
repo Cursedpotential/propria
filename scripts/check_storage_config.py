@@ -2,6 +2,7 @@
 
 import argparse
 import ast
+import csv
 import hashlib
 import io
 import re
@@ -11,7 +12,9 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE_SUFFIXES = {".go", ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".sh", ".ps1", ".rs", ".sql", ".surql"}
+CODE_SUFFIXES = {".go", ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".sh", ".ps1", ".rs", ".sql", ".surql",
+                 ".bash", ".zsh", ".psm1", ".cmd", ".bat", ".mts", ".cts", ".php", ".java", ".kt", ".cs", ".rb"}
+CONFIG_SUFFIXES = {".yaml", ".yml", ".env", ".toml", ".ini", ".conf", ".properties", ".json", ".jsonc", ".tf"}
 NON_RUNTIME_DIRS = {
     "archive", "deploy", "docs", "fixtures", "forks", "migrations", "node_modules",
     "snapshots", "testdata", "tests", "vendor", "vendored", "__tests__",
@@ -89,11 +92,14 @@ def runtime_source(path: str) -> bool:
 
 def check_source(path: str) -> bool:
     file = PurePosixPath(path)
-    if "deploy" in file.parts and file.suffix in CODE_SUFFIXES:
-        return not (NON_RUNTIME_DIRS - {"deploy"}).intersection(file.parts[:-1])
-    if file.suffix in {".yaml", ".yml", ".env"} or file.name.startswith(".env"):
-        return "deploy" in file.parts or file.name.startswith("compose") or ".env" in file.name
-    return runtime_source(path)
+    if (NON_RUNTIME_DIRS - {"deploy"}).intersection(file.parts[:-1]):
+        return False
+    if file.name.endswith(("-lock.json", ".lock", ".generated.json")):
+        return False
+    return (runtime_source(path) or file.suffix.lower() in CONFIG_SUFFIXES
+            or file.name.startswith((".env", "Dockerfile", "Containerfile"))
+            or file.name in {"Makefile", "Caddyfile", "pre-commit", "pre-push"}
+            or ("deploy" in file.parts and file.suffix in CODE_SUFFIXES))
 
 
 def added_lines(comparison: str):
@@ -133,11 +139,11 @@ def tracked_lines():
                     yield path, line_number, line
 
 
-FUNCTION_SUFFIXES = (".py", ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+FUNCTION_SUFFIXES = (".py", ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 FUNCTION_PATHS = tuple("*" + suffix for suffix in FUNCTION_SUFFIXES)
 
 
-def function_files(revision: str | None):
+def function_files(revision: str | None, *, all_paths=False):
     """Read path-to-blob mappings from the index or the requested tree."""
     if revision is None:
         records = git("ls-files", "--stage", "-z", "--", *FUNCTION_PATHS)
@@ -147,7 +153,7 @@ def function_files(revision: str | None):
         if not record:
             continue
         metadata, path = record.split("\t", 1)
-        if not path.endswith(FUNCTION_SUFFIXES) or not runtime_source(path):
+        if not path.endswith(FUNCTION_SUFFIXES) or not (all_paths or check_source(path)):
             continue
         mode, kind_or_oid, oid_or_stage = metadata.split()
         if mode not in {"100644", "100755"}:
@@ -252,12 +258,12 @@ def function_bodies(source: bytes, path: str, identifiers=None):
         yield fingerprint, start["name"].decode("ascii"), 1 + source.count(b"\n", 0, start.start())
 
 
-def duplicate_functions(comparison: str, audit: bool):
+def duplicate_functions(comparison: str, audit: bool, *, all_paths=False):
     occurrences = defaultdict(list)
     candidates = defaultdict(list)
     identifiers = {}
     if audit:
-        files = dict(function_files(None))
+        files = dict(function_files(None, all_paths=all_paths))
         sources = (
             (path, (ROOT / path).read_bytes())
             for path in files
@@ -274,7 +280,7 @@ def duplicate_functions(comparison: str, audit: bool):
                 break
             original = next(statuses)
             path = next(statuses) if status.startswith("R") else original
-            if runtime_source(path):
+            if path.endswith(FUNCTION_SUFFIXES) and check_source(path):
                 original_paths[path] = original
         if not original_paths:
             return
@@ -339,6 +345,18 @@ def duplicate_functions(comparison: str, audit: bool):
             )
 
 
+DEPLOYMENT_HOST = re.compile(
+    r"(?<![\w.])(?:192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))"
+    r"(?:\.\d{1,3}){2}(?![\w.])"
+    r"|(?<![\w.])10(?:\.\d{1,3}){3}(?![\w.])"
+    r"|\.(?:ts\.net|mitechconsult\.com)\b", re.I
+)
+URL_DEFAULT = re.compile(
+    r"""(?:getenv|environ\.get|env\.get)\s*\(\s*['"][\w]+['"]\s*,\s*['"](?:https?|wss?|postgres(?:ql)?|redis|s3)://"""
+    r"""|(?:process\.env\.[\w]+\s*(?:\|\||\?\?)\s*['"`]|\$\{\w+:-)(?:https?|wss?|postgres(?:ql)?|redis|s3)://""", re.I
+)
+
+
 def violations(path: str, line: str):
     if line.lstrip().startswith(("#", "//", "/*", "* ", "--", '"""', "'''")):
         return
@@ -346,7 +364,11 @@ def violations(path: str, line: str):
         r"https?://(?:litellm(?:[.:/]|\b)|[\w.-]+:4110\b)", line, re.I
     ):
         yield "model gateway URL literal: use project.LITELLM_BASE_URL"
-    if not runtime_source(path):
+    if "." in line and path != "config/shared-variables.json" and DEPLOYMENT_HOST.search(line):
+        yield "deployment host literal: use a shared setting"
+    if "://" in line and URL_DEFAULT.search(line):
+        yield "service URL fallback: resolve the configured endpoint"
+    if path == "config/shared-variables.json":
         return
     if re.search(r"""['"](?:google-drive|vault-v1)['"]""", line):
         yield "resolve the mount through the configured source roots"
@@ -358,8 +380,56 @@ def violations(path: str, line: str):
         yield "deployment mount or secret path literal"
     if B2_DEFAULT.search(line):
         yield "B2 fallback for primary or upload storage"
-    if path not in CONFIG_OWNERS and DIRECT_ENV.search(line):
+    if runtime_source(path) and path not in CONFIG_OWNERS and DIRECT_ENV.search(line):
         yield "direct storage environment read outside the owning configuration module"
+
+
+def coverage(path: str) -> str:
+    if not check_source(path):
+        return "outside automated rules"
+    if path.endswith(FUNCTION_SUFFIXES):
+        return "configuration and functions"
+    return "configuration only"
+
+
+def review_tree(scopes):
+    """Inventory non-runtime references too. Never follow symlinks or load modules."""
+    for path in git("ls-files", "-z").split("\0"):
+        if not path:
+            continue
+        file = ROOT / path
+        if file.is_symlink() or not file.is_file():
+            scopes[path] = "not a regular file"
+            continue
+        data = file.read_bytes()
+        if b"\0" in data:
+            scopes[path] = "binary"
+            continue
+        scope = coverage(path)
+        if scope == "outside automated rules":
+            scope = "review only, configuration"
+            if path.endswith(FUNCTION_SUFFIXES):
+                scope += " and functions"
+        scopes[path] = scope
+        for number, line in enumerate(data.decode("utf-8", errors="replace").splitlines(), 1):
+            yield path, number, line
+
+
+def write_inventory(directory: Path, findings, scopes):
+    directory.mkdir(parents=True, exist_ok=True)
+    counts = Counter(path for path, _, _ in findings)
+    with (directory / "coverage.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["path", "scope", "findings"])
+        for path in git("ls-files", "-z").split("\0"):
+            if path:
+                file = ROOT / path
+                scope = coverage(path) if file.is_file() and not file.is_symlink() else "not a regular file"
+                writer.writerow([path, scopes.get(path, scope), counts[path]])
+    with (directory / "findings.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["path", "line", "finding"])
+        writer.writerows(findings)
 
 
 def main() -> int:
@@ -368,21 +438,27 @@ def main() -> int:
     mode.add_argument("--cached", action="store_true", help="check staged additions")
     mode.add_argument("--range", metavar="BASE..HEAD", help="check additions between Git refs")
     mode.add_argument("--audit", action="store_true", help="check all tracked working-tree source")
+    mode.add_argument("--review-tree", action="store_true", help="inventory all tracked text including donor and historical references")
+    parser.add_argument("--inventory", type=Path, help="write audit coverage and findings without source values")
     args = parser.parse_args()
+    if args.inventory and not (args.audit or args.review_tree):
+        parser.error("--inventory requires --audit or --review-tree")
     if args.range and (args.range.startswith("-") or ".." not in args.range):
         parser.error("--range requires a BASE..HEAD or BASE...HEAD range")
 
-    failed = False
+    findings = []
     comparison = args.range or "--cached"
-    lines = tracked_lines() if args.audit else added_lines(comparison)
+    scopes = {}
+    lines = review_tree(scopes) if args.review_tree else tracked_lines() if args.audit else added_lines(comparison)
     for path, line_number, line in lines:
         for message in violations(path, line):
-            print(f"{path}:{line_number}: {message}")
-            failed = True
-    for path, line_number, message in duplicate_functions(comparison, args.audit):
+            findings.append((path, line_number, message))
+    findings.extend(duplicate_functions(comparison, args.audit or args.review_tree, all_paths=args.review_tree))
+    if args.inventory:
+        write_inventory(args.inventory, findings, scopes)
+    for path, line_number, message in findings:
         print(f"{path}:{line_number}: {message}")
-        failed = True
-    return int(failed)
+    return int(bool(findings))
 
 
 if __name__ == "__main__":

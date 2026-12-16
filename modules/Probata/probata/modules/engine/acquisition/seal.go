@@ -54,7 +54,7 @@ func prepareSealRoot(root string) (string, error) {
 		if err := os.MkdirAll(directory, 0o750); err != nil {
 			return "", fmt.Errorf("acquisition: create seal directory: %w", err)
 		}
-		if err := requireRealDirectory(directory); err != nil {
+		if err := RequireRealDirectory(directory); err != nil {
 			return "", fmt.Errorf("acquisition: unsafe seal directory: %w", err)
 		}
 	}
@@ -121,7 +121,7 @@ func sealStream(ctx context.Context, root string, source io.Reader) (platformpos
 	if err := os.MkdirAll(objectDirectory, 0o750); err != nil {
 		return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("acquisition: create digest directory: %w", err)
 	}
-	if err := requireRealDirectory(objectDirectory); err != nil {
+	if err := RequireRealDirectory(objectDirectory); err != nil {
 		return platformpostgres.ImmutableAcquisition{}, fmt.Errorf("acquisition: unsafe digest directory: %w", err)
 	}
 	objectPath := filepath.Join(objectDirectory, digestHex+".source")
@@ -264,7 +264,7 @@ func preservePartial(root, partialPath, reason string) error {
 		return fmt.Errorf("acquisition: inspect staging object: %w", err)
 	}
 	quarantine := filepath.Join(root, "quarantine")
-	if err := requireRealDirectory(quarantine); err != nil {
+	if err := RequireRealDirectory(quarantine); err != nil {
 		return fmt.Errorf("acquisition: unsafe quarantine directory: %w", err)
 	}
 	reason = strings.Map(func(character rune) rune {
@@ -315,7 +315,7 @@ func openRegularNonAliasFile(path string) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve canonical acquisition path: %w", err)
 	}
-	if !sameCanonicalPath(absolute, resolvedAbsolute) {
+	if !SameCanonicalPath(absolute, resolvedAbsolute) {
 		return nil, errors.New("symlink or reparse-point acquisition paths are forbidden")
 	}
 	if !info.Mode().IsRegular() {
@@ -337,7 +337,8 @@ func openRegularNonAliasFile(path string) (*os.File, error) {
 	return file, nil
 }
 
-func requireRealDirectory(path string) error {
+// RequireRealDirectory verifies that a directory and its ancestors resolve without aliases.
+func RequireRealDirectory(path string) error {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return err
@@ -357,13 +358,14 @@ func requireRealDirectory(path string) error {
 	if err != nil {
 		return err
 	}
-	if !sameCanonicalPath(absolute, resolvedAbsolute) {
+	if !SameCanonicalPath(absolute, resolvedAbsolute) {
 		return errors.New("directory path traverses a symlink or reparse point")
 	}
 	return nil
 }
 
-func sameCanonicalPath(left, right string) bool {
+// SameCanonicalPath compares cleaned absolute paths using the host platform rules.
+func SameCanonicalPath(left, right string) bool {
 	left, right = filepath.Clean(left), filepath.Clean(right)
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(left, right)

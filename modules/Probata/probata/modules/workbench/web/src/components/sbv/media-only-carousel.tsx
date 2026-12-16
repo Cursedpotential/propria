@@ -15,16 +15,9 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { attachmentKind } from "@/components/sbv/attachment-preview";
+import { attachmentKind, byteLabel } from "@/components/sbv/attachment-preview";
 import { getProfferPreviewMediaUrl } from "@/lib/api-client";
 import type { MatterMode, ProfferPreviewAttachment } from "@/lib/shared/types";
-
-function byteLabel(value: number | null | undefined) {
-  if (value === null || value === undefined) return "size unavailable";
-  if (value < 1024) return `${value} bytes`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 interface MediaOnlyCarouselProps {
   items: ProfferPreviewAttachment[];

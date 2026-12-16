@@ -48,23 +48,12 @@ import requests
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = REPO_ROOT / ".env"
-DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
-def load_dotenv(path: Path) -> dict[str, str]:
-    """Tolerant KEY=value parse — never `source`d, so `KEY = value` spacing
-    (which breaks a shell source) is harmless here."""
-    env: dict[str, str] = {}
-    if not path.exists():
-        return env
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$", line)
-        if m:
-            env[m.group(1)] = m.group(2)
-    return env
+if __package__:
+    from ._operator_config import load_dotenv
+else:
+    from _operator_config import load_dotenv
 
 
 def resolve(name: str, dotenv: dict[str, str], default: Optional[str] = None) -> Optional[str]:
@@ -136,7 +125,9 @@ def main() -> int:
     args = parser.parse_args()
 
     dotenv = load_dotenv(ENV_PATH)
-    base_url = args.base_url or resolve("NVIDIA_BASE_URL", dotenv, DEFAULT_BASE_URL)
+    base_url = args.base_url or resolve("NVIDIA_BASE_URL", dotenv)
+    if not base_url:
+        parser.error("set NVIDIA_BASE_URL or pass --base-url")
     api_key = resolve(args.api_key_var, dotenv)
 
     print(f"NVIDIA_BASE_URL = {base_url}")

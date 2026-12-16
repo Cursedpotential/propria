@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from server.core.url import lazy_platform_engine
 from server.contracts.case_management import (
     AssertionReadinessGate,
     AuthenticationReadinessGate,
@@ -64,7 +65,7 @@ from server.contracts.case_management import (
     ThirdPartyConversationContext,
 )
 
-_engine: Any = None
+_get_engine = lazy_platform_engine()
 _CONTEXT_WINDOW_MAX = 100
 _ORIGINAL_SOURCE_MAX_BYTES = 8 * 1024 * 1024
 ADVANCED_EVIDENCE_UNAVAILABLE_DETAIL = (
@@ -80,15 +81,6 @@ class CaseRepositoryError(Exception):
         self.detail = detail
         self.status_code = status_code
         super().__init__(detail)
-
-
-def _get_engine() -> Any:
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def get_case_management_capabilities() -> dict[str, object]:

@@ -8,15 +8,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from casebible_index.projections.migration_manifest import CONTRACT, MAX_ROWS
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+from casebible_index.projections.migration_manifest import CONTRACT, MAX_ROWS, file_sha256
 
 
 def verify_index(path: Path) -> dict:
@@ -41,7 +33,7 @@ def verify_index(path: Path) -> dict:
         if type(rows) is not int or not 1 <= rows <= MAX_ROWS:
             raise ValueError("Partition row count is invalid")
         artifact = path.parent / record["artifact"]
-        if _sha256(artifact) != record.get("artifact_sha256"):
+        if file_sha256(artifact) != record.get("artifact_sha256"):
             raise ValueError("Partition artifact SHA-256 mismatch")
         wrapper = json.loads((path.parent / record["wrapper"]).read_bytes())
         expected_partition = {
@@ -66,7 +58,7 @@ def verify_index(path: Path) -> dict:
     if total != value.get("total_rows"):
         raise ValueError("Partition row coverage differs from index total")
     source = Path(value["source_map"])
-    if _sha256(source) != value.get("source_map_sha256"):
+    if file_sha256(source) != value.get("source_map_sha256"):
         raise ValueError("Frozen source map differs from partition index")
     if path.read_bytes() != raw:
         raise ValueError("Partition index changed during verification")
@@ -87,7 +79,7 @@ def partition(
     destination: str,
     declared_at: str,
 ) -> dict:
-    if _sha256(source) != expected_sha256:
+    if file_sha256(source) != expected_sha256:
         raise ValueError("Frozen occurrence-map SHA-256 mismatch")
     timestamp = datetime.fromisoformat(declared_at.replace("Z", "+00:00"))
     if timestamp.tzinfo is None or timestamp.utcoffset() is None:
@@ -114,7 +106,7 @@ def partition(
                 current = []
     if current:
         parts.append((first_row, current))
-    if not parts or _sha256(source) != expected_sha256:
+    if not parts or file_sha256(source) != expected_sha256:
         raise ValueError("Occurrence map is empty or changed during partitioning")
     records = []
     reconstructed = hashlib.sha256()
@@ -125,7 +117,7 @@ def partition(
             for line in lines:
                 target.write(line)
                 reconstructed.update(line)
-        digest = _sha256(part_path)
+        digest = file_sha256(part_path)
         wrapper_name = f"intake-projection.part-{index:06d}.json"
         records.append(
             {
@@ -158,7 +150,7 @@ def partition(
         }
         with (output / record["wrapper"]).open("x", encoding="utf-8") as target:
             json.dump(wrapper, target, indent=2)
-    if reconstructed.hexdigest() != expected_sha256 or _sha256(source) != expected_sha256:
+    if reconstructed.hexdigest() != expected_sha256 or file_sha256(source) != expected_sha256:
         raise ValueError("Partition reconstruction differs from frozen source")
     index_doc = {
         "schema": "intake-r2-b2-occurrence-map-partitions-v1",

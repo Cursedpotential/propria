@@ -18,7 +18,7 @@ import (
 const (
 	ToolkitPackageConditionalWriteProbeActivityName = "toolkit_package_conditional_write_probe_activity"
 	ToolkitPackageConditionalWriteProbeWorkflowName = "ToolkitPackageConditionalWriteProbeWorkflow"
-	toolkitPackageProbeRoot                         = "b2://salem-data/archive/casevault/recovery/library-sources/_provider-probes/"
+	toolkitPackageProbeRoot                         = toolkitPreservationDestination + "_provider-probes/"
 	toolkitPackageProbePayloadBytes                 = 16
 	toolkitPackageProbeMaxNamespaceBytes            = 64
 	toolkitPackageProbeMinNamespaceBytes            = 16

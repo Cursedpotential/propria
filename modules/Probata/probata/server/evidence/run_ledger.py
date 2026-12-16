@@ -20,18 +20,11 @@ import hashlib
 import json
 from typing import Any
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
-_engine = None
+from server.core.url import lazy_platform_engine
 
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
+_get_engine = lazy_platform_engine()
 
 
 def ping() -> None:
@@ -43,7 +36,7 @@ def ping() -> None:
         conn.execute(text("SELECT 1"))
 
 
-def _jsonb(value: Any) -> Any:
+def decode_jsonb(value: Any) -> Any:
     """Round-trip a jsonb column value to a plain Python object.
 
     Some driver/SQLAlchemy combinations already deserialize jsonb to
@@ -296,7 +289,7 @@ def record_review_action(
         action = dict(row)
         action["action_id"] = str(action["action_id"])
         action["run_id"] = str(action["run_id"])
-        action["replacement"] = _jsonb(action.get("replacement"))
+        action["replacement"] = decode_jsonb(action.get("replacement"))
 
         from server.core.audit import record
 
@@ -346,7 +339,7 @@ def list_review_actions(run_id: str) -> list[dict[str, Any]]:
         action = dict(row)
         action["action_id"] = str(action["action_id"])
         action["run_id"] = str(action["run_id"])
-        action["replacement"] = _jsonb(action.get("replacement"))
+        action["replacement"] = decode_jsonb(action.get("replacement"))
         actions.append(action)
     return actions
 
@@ -411,14 +404,14 @@ def get_run(run_id: str) -> dict[str, Any] | None:
     run["run_id"] = str(run["run_id"])
     if run.get("parent_run_id") is not None:
         run["parent_run_id"] = str(run["parent_run_id"])
-    run["summary"] = _jsonb(run.get("summary"))
-    run["source_context"] = _jsonb(run.get("source_context")) or {}
+    run["summary"] = decode_jsonb(run.get("summary"))
+    run["source_context"] = decode_jsonb(run.get("source_context")) or {}
 
     stages = []
     for row in stage_rows:
         stage = dict(row)
         stage["run_id"] = str(stage["run_id"])
-        stage["output"] = _jsonb(stage.get("output"))
+        stage["output"] = decode_jsonb(stage.get("output"))
         stages.append(stage)
     run["stages"] = stages
     return run
@@ -477,8 +470,8 @@ def list_runs(limit: int = 50, status: str | None = None) -> list[dict[str, Any]
                 "gate_state": row.get("gate_state"),
                 "parent_run_id": str(parent_run_id) if parent_run_id is not None else None,
                 "custody_tier": row.get("custody_tier", "full"),
-                "source_context": _jsonb(row.get("source_context")) or {},
-                "summary": _jsonb(row["summary"]),
+                "source_context": decode_jsonb(row.get("source_context")) or {},
+                "summary": decode_jsonb(row["summary"]),
                 "error": row["error"],
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],

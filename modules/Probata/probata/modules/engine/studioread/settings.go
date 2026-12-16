@@ -1,6 +1,7 @@
 package studioread
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -51,7 +52,7 @@ func NewListingFromEnvironment() (*Listing, error) {
 	file.Database.Name = "main"
 	file.Database.AuthLevel = "database"
 	file.Database.EngineSeries = "3"
-	if path := firstSetting(os.Getenv("CS_CONFIG"), os.Getenv("CONTAINER_STUDIO_CONFIG")); path != "" {
+	if path := cmp.Or(os.Getenv("CS_CONFIG"), os.Getenv("CONTAINER_STUDIO_CONFIG")); path != "" {
 		if strings.HasPrefix(path, "~/") {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -67,7 +68,7 @@ func NewListingFromEnvironment() (*Listing, error) {
 			return invalid("CS_CONFIG must contain a valid [database] section")
 		}
 	}
-	endpoint := firstSetting(os.Getenv("CS_DB_URL"), os.Getenv("CONTAINER_STUDIO_DB_URL"), file.Database.URL)
+	endpoint := cmp.Or(os.Getenv("CS_DB_URL"), os.Getenv("CONTAINER_STUDIO_DB_URL"), file.Database.URL)
 	if endpoint == "" {
 		return invalid("Hosted mode requires CS_DB_URL. No implicit server fallback")
 	}
@@ -91,12 +92,12 @@ func NewListingFromEnvironment() (*Listing, error) {
 		!strings.EqualFold(os.Getenv("CS_DB_INSECURE_REMOTE_OK"), "true") {
 		return invalid("Remote hosted SurrealDB requires TLS; explicitly opt in for trusted HTTP")
 	}
-	namespace := firstSetting(os.Getenv("CS_DB_NAMESPACE"), file.Database.Namespace)
-	database := firstSetting(os.Getenv("CS_DB_DATABASE"), file.Database.Name)
+	namespace := cmp.Or(os.Getenv("CS_DB_NAMESPACE"), file.Database.Namespace)
+	database := cmp.Or(os.Getenv("CS_DB_DATABASE"), file.Database.Name)
 	if !workspaceIdentifier.MatchString(namespace) || !workspaceIdentifier.MatchString(database) {
 		return invalid("SurrealDB namespace and database must use safe identifiers")
 	}
-	if !engineSeries.MatchString(firstSetting(os.Getenv("CS_DB_ENGINE_SERIES"), fmt.Sprint(file.Database.EngineSeries))) {
+	if !engineSeries.MatchString(cmp.Or(os.Getenv("CS_DB_ENGINE_SERIES"), fmt.Sprint(file.Database.EngineSeries))) {
 		return invalid("CS_DB_ENGINE_SERIES must be 3 or 4, or a minor series such as 3.0 or 4.0")
 	}
 	auth := surrealdb.Auth{Username: os.Getenv("CS_DB_USERNAME"), Password: os.Getenv("CS_DB_PASSWORD")}
@@ -110,7 +111,7 @@ func NewListingFromEnvironment() (*Listing, error) {
 	if (auth.Username == "") != (auth.Password == "") {
 		return invalid("Hosted username and password must be supplied together")
 	}
-	switch strings.ToLower(firstSetting(os.Getenv("CS_DB_AUTH_LEVEL"), file.Database.AuthLevel)) {
+	switch strings.ToLower(cmp.Or(os.Getenv("CS_DB_AUTH_LEVEL"), file.Database.AuthLevel)) {
 	case "database":
 		auth.Namespace, auth.Database = namespace, database
 	case "namespace":
@@ -132,15 +133,6 @@ func NewListingFromEnvironment() (*Listing, error) {
 		bucket:   bucket,
 		homeRoot: homeRoot,
 	}, nil
-}
-
-func firstSetting(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 func (l *Listing) open(ctx context.Context) (*surrealdb.DB, error) {

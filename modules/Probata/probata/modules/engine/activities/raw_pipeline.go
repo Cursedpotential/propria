@@ -265,7 +265,7 @@ func (a RawPipelineActivities) PersistRawGeneration(ctx context.Context, req pro
 	if resultRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("persisted raw generation lacks result or activity receipt reference")
 	}
-	return rawPipelineSuccess(stagegraph.PersistRawGeneration, resultRef, receiptRef), nil
+	return success(stagegraph.PersistRawGeneration, resultRef, receiptRef), nil
 }
 
 // tallyRawAccounting mirrors parser.validatingSink's counting rule: emitted
@@ -403,10 +403,6 @@ func requiredRawRef(req proffer.StageRequest, stage stagegraph.StageID, name str
 		return "", fmt.Errorf("%s requires non-empty %q reference", stage, name)
 	}
 	return ref, nil
-}
-
-func rawPipelineSuccess(stage stagegraph.StageID, resultRef, receiptRef proffer.Ref) proffer.StageResult {
-	return proffer.StageResult{Stage: stage, Status: proffer.StatusSuccess, Ref: resultRef, ReceiptRef: receiptRef}
 }
 
 func rawPipelineOutcome(stage stagegraph.StageID, outcome ReconciliationOutcome) proffer.StageResult {

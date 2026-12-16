@@ -71,6 +71,8 @@ async def open_run_event_stream(
     except PlatformAPIAuthError as error:
         raise RunEventsError(str(error), 503) from None
 
+    if not settings.platform_api_url.strip():
+        raise RunEventsError("Platform API URL is not configured", 503)
     owned_client = client is None
     active_client = client or httpx.AsyncClient(
         timeout=httpx.Timeout(connect=15.0, read=None, write=15.0, pool=15.0)

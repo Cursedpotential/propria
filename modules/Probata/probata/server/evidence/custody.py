@@ -38,9 +38,11 @@ from datetime import datetime, timezone
 from os import getenv
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
-_engine = None
+from server.core.url import lazy_platform_engine
+
+_get_engine = lazy_platform_engine()
 
 # evidence.source.source_type CHECK set (migration 0005). Anything unmapped
 # falls back to 'other' so the source INSERT never aborts on a bad enum.
@@ -186,15 +188,6 @@ def _looks_like_ai_chat_export(path: Path) -> str | None:
     return None
 
 
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
-
-
 def blob_root() -> Path:
     """Where write-once blobs land. R2 rclone mount in the container (/r2),
     overridable for local runs/tests via EVIDENCE_BLOB_ROOT."""
@@ -225,12 +218,15 @@ class ArtifactRef:
     custody_tier: str = "full"
 
 
-def _sha256_file(path: Path) -> str:
+def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+_sha256_file = sha256_file
 
 
 def _insert_acquisition(conn, acquisition: dict | None) -> str | None:

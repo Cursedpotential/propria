@@ -14,6 +14,7 @@ import pyarrow.parquet as pq
 
 from ..fingerprints import FINGERPRINT_SCHEMA_VERSION
 from ..inventory import INVENTORY_SCHEMA_VERSION
+from .migration_manifest import file_sha256
 from .surreal import (
     OperationRunWrite,
     ProjectionSnapshotWrite,
@@ -39,14 +40,6 @@ class InventoryProjection:
         return f"{CONTRACT}:{self.manifest_sha256}"
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def _artifact(manifest: Path, spec: dict, schema: str) -> list[dict]:
     path = Path(spec["path"])
     if not path.is_absolute():
@@ -56,7 +49,7 @@ def _artifact(manifest: Path, spec: dict, schema: str) -> list[dict]:
     expected = spec["sha256"]
     if not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise ValueError("Artifact SHA-256 must be lowercase hexadecimal")
-    if _sha256(path) != expected:
+    if file_sha256(path) != expected:
         raise ValueError("Artifact SHA-256 mismatch")
     parquet = pq.ParquetFile(path)
     if parquet.metadata.num_rows > MAX_ROWS:
@@ -73,7 +66,7 @@ def _artifact(manifest: Path, spec: dict, schema: str) -> list[dict]:
     if actual_schema != schema:
         raise ValueError("Unsupported inventory or fingerprint schema")
     rows = parquet.read().to_pylist()
-    if _sha256(path) != expected:
+    if file_sha256(path) != expected:
         raise ValueError("Artifact changed while reading")
     return rows
 

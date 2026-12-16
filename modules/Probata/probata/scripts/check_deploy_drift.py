@@ -59,7 +59,6 @@ from typing import Any, Optional
 
 HOME = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or "~").expanduser()
 DEFAULT_COOLIFY_ENV = HOME / ".secrets" / "coolify-ionos-api.env"
-DEFAULT_BASE_URL = "http://100.98.98.38:8000/api/v1"
 THIS_REPO_DEFAULT = "Cursedpotential/probata"
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -67,22 +66,10 @@ _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _ROOT_COMPOSE_RE = re.compile(r"^(compose\.[A-Za-z0-9_.-]+\.yaml|docker-compose\.yaml)$")
 
 
-def load_dotenv(path: Path) -> dict[str, str]:
-    """Tolerant KEY=VALUE parse — never `source`d (CLAUDE.md ~/.secrets rule)."""
-    env: dict[str, str] = {}
-    if not path.exists():
-        return env
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$", line)
-        if m:
-            value = m.group(2)
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            env[m.group(1)] = value
-    return env
+if __package__:
+    from ._operator_config import coolify_api, load_dotenv
+else:
+    from _operator_config import coolify_api, load_dotenv
 
 
 @dataclass
@@ -383,7 +370,7 @@ def _load_fixture(path: Path) -> tuple[list[dict[str, Any]], dict[str, list[dict
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
-        "--base-url", default=None, help="Coolify API base URL (default: env/secrets file, else built-in default)"
+        "--base-url", default=None, help="Coolify API base URL (default: environment or credentials file)"
     )
     parser.add_argument("--token-env-file", type=Path, default=DEFAULT_COOLIFY_ENV)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -415,14 +402,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not token:
             print(f"FAIL: no COOLIFY_API_TOKEN found in env or {args.token_env_file}", file=sys.stderr)
             return 2
-        base_url = (
-            args.base_url
-            or os.environ.get("COOLIFY_API")
-            or dotenv.get("COOLIFY_API")
-            or dotenv.get("COOLIFY_API_URL")
-            or dotenv.get("COOLIFY_BASE_URL")
-            or DEFAULT_BASE_URL
-        )
+        base_url = coolify_api(args.base_url, dotenv)
         client = CoolifyClient(base_url, token)
         try:
             applications = client.list_applications()

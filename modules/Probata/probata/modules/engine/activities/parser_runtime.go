@@ -127,7 +127,7 @@ func (a ParserActivities) SelectParser(ctx context.Context, req proffer.StageReq
 	if selectionRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("persisted parser selection lacks result or activity receipt reference")
 	}
-	return parserStageSuccess(stagegraph.SelectParser, selectionRef, receiptRef), nil
+	return success(stagegraph.SelectParser, selectionRef, receiptRef), nil
 }
 
 // ExecuteParser loads the exact prior selection and executes that parser only.
@@ -199,7 +199,7 @@ func (a ParserActivities) ExecuteParser(ctx context.Context, req proffer.StageRe
 	if resultRef == "" || receiptRef == "" {
 		return proffer.StageResult{}, errors.New("persisted parser execution lacks result or activity receipt reference")
 	}
-	return parserStageSuccess(stagegraph.ExecuteParser, resultRef, receiptRef), nil
+	return success(stagegraph.ExecuteParser, resultRef, receiptRef), nil
 }
 
 func (a ParserActivities) capabilityForSelection(ctx context.Context, req proffer.StageRequest, format parser.FormatID) (parser.Capability, error) {
@@ -283,10 +283,6 @@ func capabilityDeclaresFormat(capability parser.Capability, format parser.Format
 		}
 	}
 	return false
-}
-
-func parserStageSuccess(stage stagegraph.StageID, resultRef, receiptRef proffer.Ref) proffer.StageResult {
-	return proffer.StageResult{Stage: stage, Status: proffer.StatusSuccess, Ref: resultRef, ReceiptRef: receiptRef}
 }
 
 func requiredParserRef(req proffer.StageRequest, name string) (proffer.Ref, error) {

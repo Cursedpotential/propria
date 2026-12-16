@@ -36,16 +36,13 @@ from typing import Any, Optional
 
 import requests
 
-PRIMARY_NIM_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"  # owner primary, 2026-11-05
+PRIMARY_NIM_MODEL = os.getenv("NVIDIA_MODEL_ID")
 
 HOME = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or "~").expanduser()
 SECRETS_DIR = HOME / ".secrets"
 PLATFORM_ENV = SECRETS_DIR / "probata.env"
 ANTHROPIC_ENV = SECRETS_DIR / "anthropic.env"
 
-NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
-OLLAMA_CLOUD_HOST = "https://ollama.com"
-ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 ANTHROPIC_VERSION = "2023-06-01"
 
 # Substrings used to bucket NVIDIA NIM's flat model list into chat / embedding /
@@ -56,27 +53,10 @@ EMBED_MARKERS = ("embed",)
 RERANK_MARKERS = ("rerank",)
 
 
-def load_dotenv(path: Path) -> dict[str, str]:
-    """Tolerant KEY=value parse. Never `source`d — CLAUDE.md ~/.secrets rule."""
-    env: dict[str, str] = {}
-    if not path.exists():
-        return env
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$", line)
-        if m:
-            value = m.group(2)
-            # Strip one matching pair of wrapping quotes — some .env files quote
-            # values literally (e.g. anthropic.env: KEY="sk-ant-..."), and a
-            # naive parse folds the quote chars into the secret, corrupting any
-            # Bearer header built from it (401 "Invalid bearer token", caught
-            # live 2026-08-01 diagnosing why a known-valid OAuth token failed).
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            env[m.group(1)] = value
-    return env
+if __package__:
+    from ._operator_config import load_dotenv, mask, endpoint
+else:
+    from _operator_config import load_dotenv, mask, endpoint
 
 
 def resolve(name: str, *dotenvs: dict[str, str]) -> Optional[str]:
@@ -89,14 +69,6 @@ def resolve(name: str, *dotenvs: dict[str, str]) -> Optional[str]:
     return None
 
 
-def mask(secret: Optional[str]) -> str:
-    if not secret:
-        return "<unset>"
-    if len(secret) <= 8:
-        return f"<{len(secret)} chars, masked>"
-    return f"{secret[:4]}...{secret[-4:]} ({len(secret)} chars)"
-
-
 # ---------------------------------------------------------------------------
 # Ollama Cloud
 # ---------------------------------------------------------------------------
@@ -105,7 +77,7 @@ def mask(secret: Optional[str]) -> str:
 def check_ollama(api_key: str) -> dict[str, Any]:
     result: dict[str, Any] = {"provider": "ollama"}
     headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
-    resp = requests.get(f"{OLLAMA_CLOUD_HOST}/api/tags", headers=headers, timeout=30)
+    resp = requests.get(f"{endpoint('OLLAMA_CLOUD_HOST')}/api/tags", headers=headers, timeout=30)
     result["list_http_status"] = resp.status_code
     if resp.status_code != 200:
         result["ok"] = False
@@ -126,7 +98,7 @@ def ollama_chat_probe(api_key: str, model_id: str) -> dict[str, Any]:
         "messages": [{"role": "user", "content": "Reply with exactly one word: OK"}],
         "stream": False,
     }
-    resp = requests.post(f"{OLLAMA_CLOUD_HOST}/api/chat", headers=headers, json=payload, timeout=60)
+    resp = requests.post(f"{endpoint('OLLAMA_CLOUD_HOST')}/api/chat", headers=headers, json=payload, timeout=60)
     out: dict[str, Any] = {"http_status": resp.status_code, "ok": resp.status_code == 200}
     if out["ok"]:
         body = resp.json()
@@ -142,10 +114,10 @@ def ollama_chat_probe(api_key: str, model_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def check_nvidia(api_key: str, base_url: str = NVIDIA_BASE_URL) -> dict[str, Any]:
+def check_nvidia(api_key: str, base_url: Optional[str] = None) -> dict[str, Any]:
     result: dict[str, Any] = {"provider": "nvidia"}
     headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
-    resp = requests.get(f"{base_url}/models", headers=headers, timeout=30)
+    resp = requests.get(f"{base_url or endpoint('NVIDIA_BASE_URL')}/models", headers=headers, timeout=30)
     result["list_http_status"] = resp.status_code
     if resp.status_code != 200:
         result["ok"] = False
@@ -165,7 +137,7 @@ def check_nvidia(api_key: str, base_url: str = NVIDIA_BASE_URL) -> dict[str, Any
     return result
 
 
-def nvidia_chat_probe(api_key: str, model_id: str, base_url: str = NVIDIA_BASE_URL) -> dict[str, Any]:
+def nvidia_chat_probe(api_key: str, model_id: str, base_url: Optional[str] = None) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     payload = {
         "model": model_id,
@@ -176,7 +148,7 @@ def nvidia_chat_probe(api_key: str, model_id: str, base_url: str = NVIDIA_BASE_U
     if model_id == PRIMARY_NIM_MODEL:
         # Reasoning off: with it on, an 8-token cap is spent on reasoning and the content comes back empty.
         payload["chat_template_kwargs"] = {"enable_thinking": False}
-    resp = requests.post(f"{base_url}/chat/completions", headers=headers, json=payload, timeout=60)
+    resp = requests.post(f"{base_url or endpoint('NVIDIA_BASE_URL')}/chat/completions", headers=headers, json=payload, timeout=60)
     out: dict[str, Any] = {"http_status": resp.status_code, "ok": resp.status_code == 200}
     if out["ok"]:
         body = resp.json()
@@ -206,7 +178,7 @@ def check_anthropic_oauth(oauth_token: str) -> dict[str, Any]:
         "anthropic-beta": "oauth-2025-04-20",
         "Accept": "application/json",
     }
-    resp = requests.get(f"{ANTHROPIC_BASE_URL}/v1/models", headers=headers, timeout=30)
+    resp = requests.get(f"{endpoint('ANTHROPIC_BASE_URL')}/v1/models", headers=headers, timeout=30)
     result["list_http_status"] = resp.status_code
     if resp.status_code != 200:
         result["ok"] = False
@@ -231,7 +203,7 @@ def anthropic_oauth_chat_probe(oauth_token: str, model_id: str) -> dict[str, Any
         "max_tokens": 8,
         "messages": [{"role": "user", "content": "Reply with exactly one word: OK"}],
     }
-    resp = requests.post(f"{ANTHROPIC_BASE_URL}/v1/messages", headers=headers, json=payload, timeout=60)
+    resp = requests.post(f"{endpoint('ANTHROPIC_BASE_URL')}/v1/messages", headers=headers, json=payload, timeout=60)
     out: dict[str, Any] = {"http_status": resp.status_code, "ok": resp.status_code == 200}
     if out["ok"]:
         body = resp.json()
@@ -254,7 +226,7 @@ def check_anthropic_api_key(api_key: str) -> dict[str, Any]:
         "anthropic-version": ANTHROPIC_VERSION,
         "Accept": "application/json",
     }
-    resp = requests.get(f"{ANTHROPIC_BASE_URL}/v1/models", headers=headers, timeout=30)
+    resp = requests.get(f"{endpoint('ANTHROPIC_BASE_URL')}/v1/models", headers=headers, timeout=30)
     result["list_http_status"] = resp.status_code
     if resp.status_code != 200:
         result["ok"] = False

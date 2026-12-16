@@ -1,7 +1,6 @@
 """Read-only inventory of the live SurrealDB: namespaces, databases, tables, counts.
 
-Runs inside the agentos-api container (which already has the surrealdb client and
-the credentials in env). Never prints secret values.
+Reads the configured SurrealDB connection from the process environment.
 
 Byline: Claude Code - Opus 5 - 2026-08-01
 """
@@ -13,16 +12,16 @@ from surrealdb import AsyncSurreal
 
 
 async def main() -> None:
-    url = os.getenv("SURREALDB_URL", "ws://100.119.96.29:8000/rpc")
-    ns = os.getenv("SURREALDB_NS", "agno")
-    dbname = os.getenv("SURREALDB_DB", "platform")
-    print(f"url={url} ns={ns} db={dbname}")
+    url = os.environ["SURREALDB_URL"]
+    ns = os.environ["SURREALDB_NS"]
+    dbname = os.environ["SURREALDB_DB"]
+    print(f"ns={ns} db={dbname}")
 
     async with AsyncSurreal(url) as db:
         await db.signin(
             {
-                "username": os.getenv("SURREALDB_USER", "root"),
-                "password": os.getenv("SURREALDB_PASS", "root"),
+                "username": os.environ["SURREALDB_USER"],
+                "password": os.environ["SURREALDB_PASS"],
             }
         )
         root = await db.query("INFO FOR ROOT;")

@@ -28,7 +28,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
 
 from app.service import case_identity as service
 from app.service.proffer_errors import ProfferError
-from app.types.proffer import ProfferDecisionActor
+from app.service.actor_headers import decision_actor as _actor
 from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/api/case-identity", tags=["case identity"])
@@ -39,17 +39,6 @@ JsonObject = Annotated[dict[str, Any], Body()]
 
 def _translate(error: ProfferError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.detail)
-
-
-def _actor(request: Request) -> ProfferDecisionActor:
-    subject_uid = str(getattr(request.state, "subject_uid", "")).strip()
-    username = str(getattr(request.state, "principal", "")).strip()
-    if not subject_uid or not username:
-        raise HTTPException(status_code=401, detail="authenticated subject identity is unavailable")
-    try:
-        return ProfferDecisionActor(subject_uid=subject_uid, username=username)
-    except ValueError:
-        raise HTTPException(status_code=401, detail="authenticated subject identity is invalid") from None
 
 
 @router.get("")

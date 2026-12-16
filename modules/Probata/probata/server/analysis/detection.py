@@ -44,6 +44,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator, Optional
 
+from server.core.url import lazy_platform_engine
+
 # ---------------------------------------------------------------------------
 # Tunables
 # ---------------------------------------------------------------------------
@@ -197,7 +199,7 @@ def subject_type_for(record_type: Optional[str]) -> str:
 # ---------------------------------------------------------------------------
 # DB orchestration (SQLAlchemy engine, same convention as store.py / custody.py)
 # ---------------------------------------------------------------------------
-_engine = None
+_get_engine = lazy_platform_engine()
 
 
 def _code_ref() -> str:
@@ -215,16 +217,6 @@ def _code_ref() -> str:
     except Exception:
         sha = ""
     return f"evidence/detection.py@{sha or 'unknown'}"
-
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from sqlalchemy import create_engine
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 _LOAD_PATTERNS_SQL = """

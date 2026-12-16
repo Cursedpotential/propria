@@ -42,11 +42,6 @@ import urllib.request
 import uuid
 from typing import Any
 
-# Defaults match the deployed container (SBV listens on :8085 inside
-# tool-runtime). Override via env for local/proxy use.
-SBV_BASE_URL = os.getenv("SBV_BASE_URL", "http://localhost:8085").rstrip("/")
-SBV_API = f"{SBV_BASE_URL}/api"
-
 # Service-account credentials. The integration registers/logs-in this account
 # to obtain a session cookie. Override in the tool-runtime env at cutover.
 SBV_SERVICE_USER = os.getenv("SBV_SERVICE_USER", "mcp_service")
@@ -102,7 +97,9 @@ class SBVClient:
         password: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
-        self.base = (base_url or SBV_BASE_URL).rstrip("/")
+        self.base = (base_url or os.getenv("SBV_BASE_URL", "")).strip().rstrip("/")
+        if not self.base:
+            raise SBVError("SBV_BASE_URL is not configured")
         self.api = f"{self.base}/api"
         self.username = username or SBV_SERVICE_USER
         self.password = password or SBV_SERVICE_PASS

@@ -8,10 +8,7 @@ package profferworker
 
 import (
 	"context"
-	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,13 +18,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 )
-
-func envOr(name, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
-		return value
-	}
-	return fallback
-}
 
 func buildContacts(ctx context.Context, pool *pgxpool.Pool, stores objectstores.Stores, cfg Config) (activities.ContactsActivities, error) {
 	identity, err := platformpostgres.NewCaseIdentityStore(pool)
@@ -41,21 +31,16 @@ func buildContacts(ctx context.Context, pool *pgxpool.Pool, stores objectstores.
 	// The catalog is read with the same read-only login the Workbench uses for Sources (metabase_ro):
 	// INTAKE_DISCOVERY_PG_* name the host, database and user; the password is read from its mounted file.
 	var catalog activities.ContactsCatalog
-	if file := strings.TrimSpace(os.Getenv("INTAKE_DISCOVERY_PG_PASSWORD_FILE")); file != "" {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			return activities.ContactsActivities{}, err
-		}
+	if cfg.Catalog.Enabled {
 		catalogCfg, err := pgxpool.ParseConfig("postgres://")
 		if err != nil {
 			return activities.ContactsActivities{}, err
 		}
-		catalogCfg.ConnConfig.Host = envOr("INTAKE_DISCOVERY_PG_HOST", "100.91.190.107")
-		port, _ := strconv.Atoi(envOr("INTAKE_DISCOVERY_PG_PORT", "5433"))
-		catalogCfg.ConnConfig.Port = uint16(port)
-		catalogCfg.ConnConfig.Database = envOr("INTAKE_DISCOVERY_PG_DATABASE", "casebible")
-		catalogCfg.ConnConfig.User = envOr("INTAKE_DISCOVERY_PG_USER", "metabase_ro")
-		catalogCfg.ConnConfig.Password = strings.TrimSpace(string(raw))
+		catalogCfg.ConnConfig.Host = cfg.Catalog.Host
+		catalogCfg.ConnConfig.Port = uint16(cfg.Catalog.Port)
+		catalogCfg.ConnConfig.Database = cfg.Catalog.Database
+		catalogCfg.ConnConfig.User = cfg.Catalog.User
+		catalogCfg.ConnConfig.Password = cfg.Catalog.Password
 		catalogCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 		catalogCfg.ConnConfig.RuntimeParams["statement_timeout"] = "60000"
 		catalogPool, err := pgxpool.NewWithConfig(ctx, catalogCfg)

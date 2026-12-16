@@ -9,10 +9,12 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from typing_extensions import Annotated
 
-_engine = None
+from server.core.url import lazy_platform_engine
+
+_get_engine = lazy_platform_engine()
 EntityType = Literal[
     "person",
     "org",
@@ -43,15 +45,6 @@ class EntityCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     entity_type: EntityType = "person"
-
-
-def _get_engine():
-    global _engine
-    if _engine is None:
-        from server.core.url import db_url
-
-        _engine = create_engine(db_url, pool_pre_ping=True)
-    return _engine
 
 
 def _entity_dict(row: Any) -> dict[str, Any]:
