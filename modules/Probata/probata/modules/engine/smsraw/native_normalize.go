@@ -10,6 +10,10 @@ import (
 // normalizeNative projects eligible messages from an approved native run. The
 // count includes existing projections so a retry returns the same receipt.
 func (s *Service) normalizeNative(ctx context.Context, table, runID, thread string) (int, error) {
+	return s.projectNative(ctx, table, runID, thread, nil)
+}
+
+func (s *Service) projectNative(ctx context.Context, table, runID, thread string, review *NativeInput) (int, error) {
 	var platform, kind string
 	switch table {
 	case "imessage_raw":
@@ -22,7 +26,33 @@ func (s *Service) normalizeNative(ctx context.Context, table, runID, thread stri
 	if !nativeDirectThread.MatchString(thread) {
 		return 0, errors.New("native normalization requires an exact direct thread")
 	}
-	result, err := s.query(ctx, fmt.Sprintf(`
+	// The offset-less importer keeps the original wall clock in date_sort
+	// as UTC milliseconds. A UTC confirmation needs no second conversion.
+	source, resolve := table, ""
+	for first := 1; ; {
+		if review != nil {
+			if first > review.ExpectedCount {
+				break
+			}
+			last := min(first+511, review.ExpectedCount)
+			ordinals := make([]int, last-first+1)
+			for i := range ordinals {
+				ordinals[i] = first + i
+			}
+			source = "$ids"
+			resolve = fmt.Sprintf(`
+LET $ids = %s.map(|$n| type::record('imessage_raw', %s + <string>$n));
+LET $valid = SELECT VALUE id FROM $ids WHERE runs CONTAINS $runID
+    AND thread_key = $key AND source_sha256 = $run.native_input.sha256
+    AND date_sort != NONE AND (time_status = 'local_zone_unconfirmed'
+        OR (time_status = 'local_zone_confirmed' AND source_zone = 'UTC'));
+IF array::len($valid) != array::len($ids) { THROW 'Incomplete or inconsistent UTC review batch'; };
+UPDATE $ids SET date = <string>date_sort, time_status = 'local_zone_confirmed',
+    source_zone = 'UTC' WHERE time_status = 'local_zone_unconfirmed' RETURN NONE;
+`, lit(ordinals), lit(review.SHA256+"_"))
+			first = last + 1
+		}
+		_, err := s.query(ctx, fmt.Sprintf(`
 BEGIN TRANSACTION;
 LET $key = %[1]s;
 LET $runID = %[2]s;
@@ -33,6 +63,7 @@ IF $run.backup_holder != 'matt' OR $run.selected_threads != [$key]
     OR $run.tables != [%[4]s] OR $keep != ['keep'] {
     THROW 'Native normalization requires the approved Matt run and saved Keep decision';
 };
+%[7]s
 LET $owners = array::distinct(SELECT VALUE in FROM holder_of
     WHERE out.third_party_device = false AND in.retired != true);
 LET $tracked = SELECT conversation_key, counterparts FROM thread
@@ -67,9 +98,18 @@ IF array::len($owners) = 1 AND array::len($known) = 1 {
     };
 };
 COMMIT TRANSACTION;
-RETURN (SELECT VALUE count() FROM message WHERE thread = type::record('thread', [%[3]s, %[1]s])
-    AND raw.runs CONTAINS %[2]s GROUP ALL)[0] ?? 0;
-`, lit(thread), lit(runID), lit(platform), lit(table), table, lit(kind)))
+`, lit(thread), lit(runID), lit(platform), lit(table), source, lit(kind), resolve))
+		if err != nil {
+			return 0, fmt.Errorf("normalize native SMS run: %w", err)
+		}
+		if review == nil {
+			break
+		}
+	}
+	result, err := s.query(ctx, fmt.Sprintf(`
+RETURN (SELECT VALUE count() FROM message WHERE thread = type::record('thread', [%s, %s])
+    AND raw.runs CONTAINS %s GROUP ALL)[0] ?? 0;
+`, lit(platform), lit(thread), lit(runID)))
 	if err != nil {
 		return 0, fmt.Errorf("normalize native SMS run: %w", err)
 	}
