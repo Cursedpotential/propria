@@ -73,11 +73,6 @@ def create_app() -> FastAPI:
     register_error_shape(app)
     register_activity_routes(app)
     register_sms_routes(app)
-    sbv_static = Path(__file__).resolve().parents[2] / "sbv-static"
-    if sbv_static.is_dir():
-        from starlette.staticfiles import StaticFiles
-
-        app.mount("/sbv", StaticFiles(directory=sbv_static, html=True), name="sbv")
     register_case_management_routes(app)
     register_knowledge_reconcile_routes(app)
     app.include_router(repair_router)
@@ -159,7 +154,11 @@ def create_app() -> FastAPI:
     from server.proffer.query import get_item, list_items
 
     register_search_routes(app)
-    from app.assembly import register_workbench
+    from app.assembly import WorkbenchStaticFiles, register_workbench
+
+    sbv_static = Path(__file__).resolve().parents[2] / "sbv-static"
+    if sbv_static.is_dir():
+        app.mount("/sbv", WorkbenchStaticFiles(directory=sbv_static, html=True), name="sbv")
 
     app.state.run_list_reader = list_runs
     app.state.run_detail_reader = get_run
