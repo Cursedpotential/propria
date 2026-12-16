@@ -1,5 +1,5 @@
-import { apiFetch } from "@/lib/api-client";
-import type { MatterMode } from "@/lib/shared/types";
+import { apiFetch, storageRootFor } from "@/lib/api-client";
+import type { MatterMode, ProfferSourceRoot } from "@/lib/shared/types";
 
 export const SOURCE_CATEGORIES = [
   "social",
@@ -132,14 +132,24 @@ export function placementCall<T>(path: string, method = "GET", body?: unknown, m
 }
 
 /** Build the receipt-pinned processing locator for one completed member.
- * Input: verified member result. Output: exact B2 version URI. Effects: none.
+ * Input: verified member result. Output: exact storage version URI. Effects: none.
  * Choose after backend admission; never use an upload or unversioned listing reference to process.
  */
-export function placedSourceRef(member: PlacementMemberResult): string {
+export function placedSourceRef(member: PlacementMemberResult, roots: readonly ProfferSourceRoot[]): string {
   const location = member.location;
-  if (!member.verified || location.provider !== "b2" || !location.bucket || !location.key || !location.version_id)
-    throw new Error("The receipt lacks a verified exact B2 member version.");
-  return `b2://${location.bucket}/${location.key.split("/").map(encodeURIComponent).join("/")}?versionId=${encodeURIComponent(location.version_id)}`;
+  if (
+    !member.verified ||
+    !/^[a-z][a-z0-9]{0,15}$/.test(location.provider) ||
+    !storageRootFor(roots, `${location.provider}://${location.bucket}/${location.key}`) ||
+    !location.bucket ||
+    /[/\\?#@:\s]/.test(location.bucket) ||
+    !location.key ||
+    location.key.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
+    !location.version_id ||
+    location.version_id === "null"
+  )
+    throw new Error("Verified storage version required.");
+  return `${location.provider}://${location.bucket}/${location.key.split("/").map(encodeURIComponent).join("/")}?versionId=${encodeURIComponent(location.version_id)}`;
 }
 
 /** Bind a selected member set to completed unit/content/membership proof.

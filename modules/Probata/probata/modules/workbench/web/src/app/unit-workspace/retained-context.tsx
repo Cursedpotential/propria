@@ -105,7 +105,6 @@ function RetainedContainerBody({ containerId, section, params, expanded = false 
         <SummaryFields
           fields={[
             ["Membership", `Current Studio revision ${data.membership_revision}`],
-            ["Originals", "Retained in B2"],
             [
               "Context verification",
               generations.length ? `${generations.length} generation count/digest verified` : "No retained generation",

@@ -130,7 +130,7 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
     <section className="studio-panel" aria-label="Cell vault">
       <h3>Cell vault</h3>
       <p className="studio-muted">
-        Bring the selected packages into this cell’s clean B2 home. Processing and closing are not required.
+        Move selected Packages into this Cell.
       </p>
       {internalPackages.length > 0 && (
         <div>

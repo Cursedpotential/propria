@@ -83,7 +83,7 @@ export function PackageProcessMembers({
             <th scope="col">Detected format</th>
             <th scope="col">Route</th>
             <th scope="col">Records</th>
-            <th scope="col">B2 version</th>
+            <th scope="col">File version</th>
           </tr>
         </thead>
         <tbody>
@@ -175,7 +175,7 @@ export function PackageProcessMembers({
                   )}
                 </td>
                 <td>
-                  <ShortId id={member.b2_version} label="B2 version" />
+                  <ShortId id={member.b2_version} label="File version" />
                 </td>
               </tr>
             );

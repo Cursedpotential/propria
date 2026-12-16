@@ -797,6 +797,21 @@ export function acquireStagedProfferSource(stagedId: string, mode: MatterMode) {
   });
 }
 
+/** Resolve only one authorized, fully qualified storage location. */
+export function storageRootFor(
+  roots: ReadonlyArray<components["schemas"]["ProfferSourceRoot"]>,
+  ref: string
+) {
+  const matches = roots.filter(
+    (root) =>
+      root.root_ref.startsWith(`${root.source_location}://${root.bucket}/`) &&
+      root.root_ref.endsWith("/") &&
+      ref.startsWith(root.root_ref) &&
+      ref.length > root.root_ref.length
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function listProfferSources(params: {
   mode: MatterMode;
   rootId?: string;
@@ -921,7 +936,7 @@ export function inspectProfferSource(
 
 /** Read an exact provider version for one selected remote object.
  * Inputs: listed source and root ID. Output: source/version/size/ETag metadata.
- * Effect: one B2 HEAD through the BFF, no body read; use before AI context start.
+ * Effect: one metadata request through the BFF, no body read; use before AI context start.
  */
 export function getProfferSourceVersion(
   source: Pick<ProfferSourceObject, "source_ref" | "key" | "etag" | "byte_length">,
@@ -951,7 +966,7 @@ export function getProfferSourceVersion(
       !response.provider_version_id ||
       (expectedVersion && response.provider_version_id !== expectedVersion)
     ) {
-      throw new ApiError("The source version did not confirm the selected B2 object", 502);
+      throw new ApiError("The selected file version could not be verified", 502);
     }
     return response;
   });

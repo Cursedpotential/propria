@@ -2,8 +2,8 @@
  * Matt, 2026-11-23 10:03: "I also need an upload button.  That will handle large file and directories and zips"; 10:24: no detection,
  * no candidate: he places the upload straight into a cell as a package of the type he picks.
  * Flow: createBatch (placement chosen now) -> addFile per file (folder paths kept; a ZIP is one file) -> PUT each part to its presigned
- * B2 URL, keeping the ETag response header -> completeFile -> completeBatch (starts ContainerStudioUploadPlaceWorkflow, which hashes
- * every file from B2 and places the package) -> readBatch for progress. Resume: listParts, then partUrls for the missing parts.
+ * storage URL, keeping the ETag response header -> completeFile -> completeBatch (starts ContainerStudioUploadPlaceWorkflow, which hashes
+ * every uploaded file and places the package) -> readBatch for progress. Resume: listParts, then partUrls for the missing parts.
  * Every error answer is `{ error: { code, message }, retryable }`. No React here; the UI session owns the screens.
  * Byline: Claude Code · Opus 5.5 · 2026-11-23 (task upload).
  */
@@ -170,11 +170,11 @@ export const completeBatch = (batchId: string) =>
     `/batches/${batchId}/complete`
   );
 
-/** PUT one part straight to B2 and return its ETag (the bucket's CORS rule exposes it). Throws on a non-2xx answer. */
+/** PUT one part to the signed URL and return its ETag (the bucket's CORS rule exposes it). Throws on a non-2xx answer. */
 export async function putPart(url: string, body: Blob, signal?: AbortSignal): Promise<string> {
   const response = await fetch(url, { method: "PUT", body, signal });
   const etag = response.headers.get("ETag");
   if (!response.ok || !etag)
-    throw new Error(`B2 part upload answered ${response.status}${etag ? "" : " without an ETag"}`);
+    throw new Error(`Part upload returned ${response.status}${etag ? "" : " without an ETag"}`);
   return etag;
 }

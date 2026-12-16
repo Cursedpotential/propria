@@ -46,9 +46,6 @@ export interface MeaningGroup {
   chunks: number;
 }
 
-export const B2_PREFIX = "b2:salem-data/";
-export const B2_ROOT_ID = "b2-salem-data";
-
 /** Collapse meaning rows that share a sha1 (or, with no sha1, the same path), keeping the closest row and counting chunks.
  * A row with no hash is only ever grouped with rows of the identical path, never with other hashless rows. */
 export function groupMeaningRows(rows: SearchRow[]): MeaningGroup[] {
@@ -66,23 +63,13 @@ export function groupMeaningRows(rows: SearchRow[]): MeaningGroup[] {
   return [...groups.values()];
 }
 
-export type Locator =
-  | { kind: "b2"; key: string }
-  | { kind: "r2"; location: string }
-  | { kind: "other"; provider: string; location: string };
-
-/** Decide how a path can be read. A name-row or copy path reads `provider:bucket/key`; a meaning-row path is the bare key inside b2:salem-data. */
-export function locatePath(path: string, meaning: boolean): Locator {
-  if (path.startsWith(B2_PREFIX)) return { kind: "b2", key: path.slice(B2_PREFIX.length) };
-  const provider = /^([a-z0-9]+):/.exec(path)?.[1];
-  if (provider === "r2") return { kind: "r2", location: path };
-  if (provider && !meaning) return { kind: "other", provider, location: path };
-  return { kind: "b2", key: path };
-}
-
-/** The reader's locator for a B2 key (`b2://salem-data/<key>`), the form the source reader validates. */
-export function b2SourceRef(key: string): string {
-  return `b2://salem-data/${key}`;
+/** Only an explicit provider, bucket and key can identify a source. */
+export function locatePath(path: string) {
+  const match = /^([a-z][a-z0-9]{0,15}):(?:\/\/)?([^/?#@:\s]+)\/(.+)$/.exec(path);
+  if (!match) return null;
+  const [, provider, bucket, key] = match;
+  if (key.split("/").some((part) => !part || part === "." || part === "..")) return null;
+  return { provider, bucket, key, ref: `${provider}://${bucket}/${key}` };
 }
 
 export function formatSize(value: number | null | undefined): string {

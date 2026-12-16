@@ -8,7 +8,7 @@ export const S = {
   retry: "Retry",
   retryWrite: "Retry write",
   manifestPending: "Writing manifest…",
-  manifestCredentialMissing: "Mark saved in catalog. Manifest not written: B2 write credential missing.",
+  manifestCredentialMissing: "Mark saved. Manifest needs storage access.",
   processNever: "Not processed",
   process: "Process",
   processAgain: "Process again",
@@ -16,11 +16,11 @@ export const S = {
   openInReader: "Open in reader",
   memberOk: "ok",
   memberChanged: "changed since mark",
-  memberMissing: "missing from B2",
+  memberMissing: "original unavailable",
   searchLabel: "Search intake catalog",
-  hitOutsideRoots: "Not selectable: this catalog key is not under any configured B2 root, so it cannot be marked.",
+  hitOutsideRoots: "Outside configured storage",
   catalogEntry:
-    "Not selectable here: catalog entries are bucket keys. Open the same folder under a B2 root to select it.",
+    "Open the source folder to select files.",
 } as const;
 
 /** Text for a manifest status exactly as the spec words it. `reason` and `revision` come from the API. */

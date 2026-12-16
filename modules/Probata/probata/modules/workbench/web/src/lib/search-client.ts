@@ -3,17 +3,14 @@
  * Effects: read-only GETs. The two lanes are always separate requests so one failing never hides the other.
  * Byline: Claude Code · Sonnet 5.5 · 2026-11-10 (Find-7).
  */
-import { ApiError, apiFetch, previewProfferSource } from "@/lib/api-client";
+import { ApiError, apiFetch, listProfferSources, previewProfferSource, storageRootFor } from "@/lib/api-client";
 import type { ProfferSourceObject } from "@/lib/shared/types";
 import {
-  B2_ROOT_ID,
-  b2SourceRef,
   locatePath,
   type CopiesResponse,
   type LaneKind,
   type QualityView,
   type SearchResponse,
-  type SearchRow,
 } from "@/lib/search-model";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -51,42 +48,34 @@ export function lookupCopies(
  * file's other recorded copies, and the open is refused in plain words when no size can be found. */
 export async function resolveReaderUrl(
   path: string,
-  meaning: boolean,
   size: number | null,
   hashes: { sha1?: string | null; md5?: string | null },
   download: boolean
 ): Promise<string> {
-  const target = locatePath(path, meaning);
-  if (target.kind !== "b2") throw new ApiError("This copy has no reader here yet.", 0);
+  const target = locatePath(path);
+  if (!target) throw new ApiError("Source location required", 0);
+  const { available_roots } = await listProfferSources({ mode: "LIVE", pageSize: 1 });
+  const root = storageRootFor(available_roots, target.ref);
+  if (!root) throw new ApiError("No unique storage root for this file", 0);
   let length = size;
   if (length === null && (hashes.sha1 || hashes.md5)) {
-    const copies = await lookupCopies(hashes, undefined, true); // the size of this exact file, whatever its quality
-    const same = copies.items.find(
-      (row: SearchRow) =>
-        row.size !== null &&
-        locatePath(row.path, false).kind === "b2" &&
-        (locatePath(row.path, false) as { key: string }).key === target.key
-    );
-    length = same?.size ?? copies.items.find((row) => row.size !== null)?.size ?? null;
+    const copies = await lookupCopies(hashes, undefined, true);
+    length = copies.items.find((row) => row.size !== null && locatePath(row.path)?.ref === target.ref)?.size ?? null;
   }
-  if (length === null)
-    throw new ApiError(
-      "The recorded size of this file is missing, and the reader needs it to open the exact bytes.",
-      0
-    );
+  if (length === null) throw new ApiError("File size unavailable", 0);
   const source: ProfferSourceObject = {
     kind: "object",
     key: target.key,
     name: target.key.split("/").at(-1) ?? target.key,
     byte_length: length,
-    source_ref: b2SourceRef(target.key),
-    source_location: "b2",
-    bucket: "salem-data",
+    source_ref: target.ref,
+    source_location: root.source_location,
+    bucket: root.bucket,
     relative_parent: "",
     extension: "",
     file_kind: "file",
   };
-  const preview = await previewProfferSource(source, "LIVE", B2_ROOT_ID);
+  const preview = await previewProfferSource(source, "LIVE", root.root_id);
   if (!preview.preview_url) throw new ApiError("The reader gave no content address for this file.", 502);
   return `${API_BASE}${preview.preview_url}${download ? "&download=true" : ""}`;
 }

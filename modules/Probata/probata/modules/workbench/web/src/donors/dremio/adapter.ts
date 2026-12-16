@@ -220,7 +220,7 @@ export function manifestStatusText(status: ManifestStatus): string {
     case "written":
       return "Manifest written";
     case "credential_missing":
-      return "Manifest not written: B2 credential missing";
+      return "Manifest needs storage access";
     case "failed":
       return "Manifest write failed";
   }

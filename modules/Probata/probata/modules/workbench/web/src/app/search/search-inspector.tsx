@@ -26,24 +26,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** Open or download one path through the existing source reader; a failure shows in words beside the buttons. */
-function OpenActions({ path, lane, row }: { path: string; lane: LaneKind; row: SearchRow }) {
-  const meaning = lane === "vectors";
-  const target = locatePath(path, meaning);
+function OpenActions({ path, row }: { path: string; row: SearchRow }) {
+  const target = locatePath(path);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (target.kind === "r2")
-    return <p className="text-xs text-pw-text-muted">This copy lives in r2 and has no reader here yet.</p>;
-  if (target.kind === "other")
-    return (
-      <p className="text-xs text-pw-text-muted">This copy lives in {target.provider} and has no reader here yet.</p>
-    );
+  if (!target) return <p className="text-xs text-pw-text-muted">Source location required</p>;
   const go = async (download: boolean) => {
     setBusy(true);
     setError(null);
     // Open the tab inside the click so the browser allows it, then point it at the reader address.
     const tab = download ? null : window.open("", "_blank");
     try {
-      const url = await resolveReaderUrl(path, meaning, row.size, row, download);
+      const url = await resolveReaderUrl(path, row.size, row, download);
       if (download) window.location.assign(url);
       else if (tab) tab.location.href = url;
     } catch (failure) {
@@ -106,7 +100,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
           </Field>
         )}
       </dl>
-      <OpenActions path={row.path} lane={lane} row={row} />
+      <OpenActions path={row.path} row={row} />
       <AppLink
         className="inline-block text-sm text-pw-accent underline underline-offset-4"
         href={CONTAINER_STUDIO_HREF}
@@ -149,7 +143,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
                       Copy quality: {copy.copy_quality.replace("_", " ")}
                     </div>
                   )}
-                  <OpenActions path={copy.path} lane="names" row={copy} />
+                  <OpenActions path={copy.path} row={copy} />
                 </li>
               ))}
             </ul>
