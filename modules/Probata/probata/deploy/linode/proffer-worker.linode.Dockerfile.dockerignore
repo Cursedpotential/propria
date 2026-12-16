@@ -6,5 +6,6 @@
 !modules/Probata/probata/server/**
 !modules/Consignatio/ContainerStudio/src/propria_containerkit/**
 !modules/Consignatio/Intake/backend/src/casebible_index/**
+!modules/Probata/probata/modules/forks/ragflow-backend/**
 **/node_modules
 **/__pycache__

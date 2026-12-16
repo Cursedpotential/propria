@@ -79,6 +79,11 @@ func (e *Executor) Run(ctx context.Context, instruction string) (Answer, error) 
 		return Answer{}, errors.New("instruction required")
 	}
 	agent := agents.NewOpenAIFunctionsAgent(e.llm, e.tools, agents.NewOpenAIOption().WithSystemMessage(systemMessage))
+	return e.execute(ctx, agent, instruction)
+}
+
+// execute shares the LangChainGo executor with the fixed, model-free claim pass.
+func (e *Executor) execute(ctx context.Context, agent agents.Agent, instruction string) (Answer, error) {
 	executor := agents.NewExecutor(agent, agents.WithMaxIterations(e.maxIterations), agents.WithReturnIntermediateSteps())
 	result, err := executor.Call(ctx, map[string]any{"input": instruction})
 	if err != nil {

@@ -22,9 +22,11 @@ import (
 	"fmt"
 	"ragflow/internal/common"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/pkoukk/tiktoken-go"
@@ -559,6 +561,13 @@ func Tokenize(text string) (string, error) {
 
 // Tokenize tokenizes the text using the tokenizer's request-scoped language.
 func (t Tokenizer) Tokenize(text string) (string, error) {
+	if engineType == "surreal" {
+		// The indexed field's case_text analyzer owns the database lookup.
+		// Match Unicode word boundaries for the lexical reranker on both inputs.
+		return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+		}), " "), nil
+	}
 	if engineType == "infinity" {
 		return text, nil
 	}
@@ -613,7 +622,7 @@ func FineGrainedTokenize(tokens string) (string, error) {
 // FineGrainedTokenize performs fine-grained tokenization using the tokenizer's
 // request-scoped language.
 func (t Tokenizer) FineGrainedTokenize(tokens string) (string, error) {
-	if engineType == "infinity" {
+	if engineType == "infinity" || engineType == "surreal" {
 		return tokens, nil
 	}
 	return withAnalyzerResult(t.lang, func(a *rag.Analyzer) (string, error) {

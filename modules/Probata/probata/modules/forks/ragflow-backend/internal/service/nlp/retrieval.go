@@ -53,6 +53,7 @@ var (
 
 // RetrievalService provides retrieval search functionality
 type RetrievalService struct {
+	live        *LiveTextSource
 	docEngine   engine.DocEngine
 	documentDAO *dao.DocumentDAO
 }
@@ -190,6 +191,12 @@ func (s *RetrievalService) Retrieval(ctx context.Context, req *RetrievalRequest)
 		}
 	}
 
+	if s.live != nil && (!req.DocumentPermissionsChecked || len(req.KbIDs) != 1 || len(req.TenantIDs) != 1 ||
+		req.KbIDs[0] != s.live.Dataset || req.TenantIDs[0] != s.live.Tenant ||
+		len(req.DocIDs) != 0 || len(req.Filter) != 0 || req.EmbeddingModel != nil || req.RerankModel != nil || req.VectorOnly ||
+		req.VectorSimilarityWeight == nil || *req.VectorSimilarityWeight != 0) {
+		return nil, fmt.Errorf("request outside bound full-text dataset")
+	}
 	// Apply default values
 	if req.KNNTopK == nil {
 		req.KNNTopK = func() *int { v := 1024; return &v }()
@@ -568,6 +575,11 @@ func (s *RetrievalService) scoreSearchResult(ctx context.Context, req *Retrieval
 	vtWeight := *req.VectorSimilarityWeight
 	tkWeight := 1.0 - vtWeight
 	qb := GetQueryBuilder()
+	if s.live != nil {
+		sim, terms, vectors := RerankStandard(searchResult.Chunks, searchResult.Keywords, nil, req.Question,
+			tkWeight, vtWeight, "content_ltks", qb, *req.RankFeature, req.Language)
+		return sim, terms, vectors, nil
+	}
 	useInfinity := s.docEngine.GetType() == string(engine.EngineInfinity)
 	useOceanBase := engine.IsOceanBaseFamily(s.docEngine.GetType())
 	// Vastbase fusion returns a single fused score per chunk, so the
@@ -859,6 +871,13 @@ func (s *RetrievalService) Search(ctx context.Context, req *RetrievalSearchReque
 	}
 	limit := pageSize
 
+	if s.live != nil {
+		if req.Page != 1 || len(req.KbIDs) != 1 || req.KbIDs[0] != s.live.Dataset || len(req.TenantIDs) != 1 || req.TenantIDs[0] != s.live.Tenant || req.Question == "" || len(req.Filter) != 0 || len(req.DocIDs) != 0 || req.EmbeddingModel != nil || req.VectorOnly {
+			return nil, fmt.Errorf("unsupported live search scope")
+		}
+		_, terms := GetQueryBuilder().Question(req.Question, "", minMatch(req.VectorSimilarityWeight, 0.3), req.Language)
+		return s.live.search(ctx, terms, limit)
+	}
 	// Build Source field list
 	src := []string{
 		"docnm_kwd", "content_ltks", "kb_id", "img_id", "title_tks", "important_kwd", "position_int",
@@ -1412,6 +1431,11 @@ func openGaussParentVector(parent map[string]any, childVector any) []float64 {
 
 // PruneDeletedChunks keeps source-backed chunks and dataset compilation chunks.
 func (s *RetrievalService) PruneDeletedChunks(ctx context.Context, result *RetrievalSearchResult) (*RetrievalSearchResult, error) {
+	if s.live != nil {
+		// These chunks were just opened by exact native ID in the caller's authorized view.
+		// No detached document catalogue or unscoped document-DAO lookup is involved.
+		return result, nil
+	}
 	if s.documentDAO == nil {
 		return nil, fmt.Errorf("documentDAO is not initialized")
 	}

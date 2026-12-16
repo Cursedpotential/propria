@@ -5,28 +5,25 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.analysis.chat_claim_runs import PUBLISH_DECISION, RUN_PREFIX, WORKFLOW, analysis_connection, publication, run_key
+from server.analysis.chat_claim_runs import RUN_PREFIX, WORKFLOW, analysis_connection, run_key
+from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
 from server.decider import Decider, require_decider
 from server.studio.chat_passage_routes import ChatPlanPin, OpenedPiece, OpenedTurn, PassageCitation
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
-from server.temporal.package_analysis_projection import _checked_query, datetime_value, record_id
+from server.temporal.package_analysis_projection import record_id
 
 Owner = Annotated[Decider, Depends(require_decider)]
 CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Status = Literal["pending", "accepted", "edited", "deferred", "rejected"]
-ACTION_STATUS = {"accept": "accepted", "edit": "edited", "defer": "deferred", "reject": "rejected"}
-ACTION_VERDICT = {"accept": ("keep", "keep"), "edit": ("correct", "modify_to_keep"),
-                  "defer": ("tick", "not_now"), "reject": ("reject", "drop")}
 PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statement, exact_text, "
               "payload.citation AS citation, published_target")
 
@@ -63,20 +60,6 @@ class CandidatePage(BaseModel):
 class CandidateDetail(ChatCandidate):
     pieces: list[OpenedPiece]
     neighbors: list[OpenedTurn]
-
-
-class DecisionInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    request_key: UUID
-    action: Literal["accept", "edit", "defer", "reject"]
-    edited: str | None = Field(default=None, min_length=1, max_length=1200, pattern=r"\S")
-    note: str | None = Field(default=None, max_length=2000)
-
-    @model_validator(mode="after")
-    def edit_matches_action(self):
-        if (self.action == "edit") != (self.edited is not None):
-            raise ValueError("Edit requires a replacement proposition")
-        return self
 
 
 class DecisionReceipt(BaseModel):
@@ -116,48 +99,89 @@ def _list(extraction_run_id: str, status: Status | None, kind: str, limit: int) 
     return CandidatePage(items=[_candidate(row) for row in rows])
 
 
-def _decision_for_key(db, key: str):
-    return next(iter(db.query("SELECT * FROM review_decision WHERE request_key = $key LIMIT 1", {"key": key}).first()), None)
+class ClaimTime(BaseModel):
+    precision: Literal["exact", "day", "month", "year", "season", "range", "relative", "unknown"]
+    start: datetime | None = None
+    end: datetime | None = None
+    basis: str | None = None
+    relative_anchor: str | None = None
+    relative_offset: str | None = None
+    stated_words: str | None = None
+    tz_name: str | None = None
+    tz_offset_min: int | None = None
+    tz_source: str | None = None
 
 
-def _decide(candidate_id: str, body: DecisionInput, actor: Decider) -> DecisionReceipt:
-    candidate_ref = _checked_id(candidate_id)
-    key = str(body.request_key)
-    stamped = datetime.now(UTC)
-    request_value = body.model_dump(mode="json", exclude={"request_key"}, exclude_none=True)
-    with analysis_connection() as db:
-        candidate = db.query("SELECT * FROM ONLY $candidate", {"candidate": candidate_ref}).first()
-        if not candidate or candidate["source_kind"] != "ai_conversation" or candidate["candidate_type"] != "assertion":
-            raise HTTPException(404, "Claim candidate not found")
-        previous = _decision_for_key(db, key)
-        status = ACTION_STATUS[body.action]
-        verdict, disposition = ACTION_VERDICT[body.action]
-        decision = record_id("review_decision", [candidate_ref, "disposition", datetime_value(stamped)])
-        if not previous:
-            if candidate["status"] not in {"pending", "deferred"}:
-                raise HTTPException(409, "This candidate already has a final decision")
-            action = {"target": candidate_ref, "target_field": "disposition", "verdict": verdict,
-                      "candidate_disposition": disposition, "surface": "P3", "request_key": key,
-                      "reason": body.note, "decided_value": {"v": request_value},
-                      "decided_by": actor.principal or actor.subject, "decided_at": datetime_value(stamped)}
-            target = {"claim": None, "revision": None, "snapshot": None, "claim_content": None,
-                      "snapshot_content": None, "prior_revision": None, "prior_content": None}
-            if body.action in {"accept", "edit"}:
-                target = publication(candidate, candidate_id, stamped, decision, body.edited)
-            _checked_query(db, PUBLISH_DECISION, {
-                "candidate": candidate_ref, "decision": decision, "action": action, "status": status,
-                "edit": {"statement": body.edited} if body.edited is not None else None,
-                "revision_cause": "correction" if body.action == "edit" else "review", **target,
-            })
-            previous = _decision_for_key(db, key)
-            candidate = db.query("SELECT * FROM ONLY $candidate", {"candidate": candidate_ref}).first()
-        if (not previous or str(previous["target"]) != str(candidate_ref)
-                or previous.get("decided_by") != (actor.principal or actor.subject)
-                or (previous.get("decided_value") or {}).get("v") != request_value):
-            raise HTTPException(409, "This request key belongs to a different decision")
-        return DecisionReceipt(candidate_id=candidate_id, status=status, decision_id=str(previous["id"]),
-                               published_target=str(candidate["published_target"])
-                               if status in {"accepted", "edited"} and candidate.get("published_target") else None)
+class ContextMessage(BaseModel):
+    source_id: str
+    body: str
+    date: datetime
+    direction: str | None = None
+    speaker: str | None = None
+    thread_id: str
+    raw_id: str
+    revision: str
+
+
+class ClaimAssessment(BaseModel):
+    workflow_id: str
+    state: Literal["available", "running", "failed", "ready"]
+    stage: str
+    attempt: int | None = None
+    card_id: str | None = None
+    rev: int | None = None
+    proposition: str | None = None
+    assessment: str | None = None
+    reasoning: str | None = None
+    said_at: datetime | None = None
+    occurred: ClaimTime | None = None
+    occurred_stated: ClaimTime | None = None
+    knowledge_as_of: datetime | None = None
+    discovered_at: datetime | None = None
+    missing: list[str] = Field(default_factory=list)
+    limits: list[str] = Field(default_factory=list)
+    messages: list[ContextMessage] = Field(default_factory=list)
+    scanned: int | None = None
+    recipe: str | None = None
+    model_calls: Literal[0] = 0
+
+
+async def _start_review(candidate_id: str, wake: str | None = None):
+    workflow_id = "claim-review-" + candidate_id
+    client = await temporal_bridge.connect()
+    try:
+        handle = await client.start_workflow(
+            "ReviewClaimAndAssess", candidate_id, id=workflow_id,
+            task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+        )
+    except WorkflowAlreadyStartedError:
+        return
+    if wake:
+        try:
+            await handle.signal("decision", wake)
+        except Exception:
+            # The worker may already have committed the command and closed.
+            if (await temporal_bridge.describe(workflow_id))["status"] != "completed":
+                raise
+
+
+def _saved(candidate_id: str):
+    _checked_id(candidate_id)
+    try:
+        with analysis_connection() as db:
+            return read_assessment(db, candidate_id)
+    except ValueError:
+        raise HTTPException(409, "Source or review changed. Reopen the reviewed revision.") from None
+
+
+def _review_command(candidate_id, body, actor, stage):
+    _checked_id(candidate_id)
+    try:
+        return review_command(candidate_id, body, actor.principal or actor.subject, stage=stage)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
 
 
 def chat_claim_router(studio) -> APIRouter:
@@ -235,6 +259,50 @@ def chat_claim_router(studio) -> APIRouter:
             raise HTTPException(403, "The test caller cannot decide real chat claims")
         if body.action in {"accept", "edit"}:
             await candidate(candidate_id, actor)
-        return await asyncio.to_thread(_decide, candidate_id, body, actor)
+        receipt = await asyncio.to_thread(_review_command, candidate_id, body, actor, True)
+        if receipt:
+            return DecisionReceipt(**receipt)
+        await _start_review(candidate_id, str(body.request_key))
+        for delay in (0.2, 0.5, 1, 1, 2, 3, 4, 5):
+            await asyncio.sleep(delay)
+            receipt = await asyncio.to_thread(_review_command, candidate_id, body, actor, False)
+            if receipt:
+                return DecisionReceipt(**receipt)
+        raise HTTPException(503, "Decision queued. Reopen the claim to check its status or retry the same decision.")
+
+    @router.get("/review/candidates/{candidate_id}/assessment", operation_id="readClaimAssessment")
+    async def assessment(candidate_id: str, _actor: Owner) -> ClaimAssessment:
+        workflow_id = "claim-review-" + candidate_id
+        saved = await asyncio.to_thread(_saved, candidate_id)
+        if saved:
+            return ClaimAssessment(workflow_id=workflow_id, **saved)
+        try:
+            run = await temporal_bridge.describe(workflow_id)
+        except temporal_bridge.BridgeError as error:
+            if error.kind == "not_found":
+                return ClaimAssessment(workflow_id=workflow_id, state="available", stage="Ready")
+            raise HTTPException(503, "Assessment status unavailable") from None
+        if run["status"] == "running":
+            pending = run.get("pending_activities") or [{}]
+            try:
+                stage = await temporal_bridge.query(workflow_id, "stage", timeout=3)
+            except temporal_bridge.BridgeError:
+                stage = "Waiting for worker"
+            return ClaimAssessment(workflow_id=workflow_id, state="running", stage=stage,
+                                   attempt=pending[0].get("attempt"))
+        saved = await asyncio.to_thread(_saved, candidate_id)
+        if saved:
+            return ClaimAssessment(workflow_id=workflow_id, **saved)
+        return ClaimAssessment(workflow_id=workflow_id, state="failed", stage="Assessment interrupted")
+
+    @router.post("/review/candidates/{candidate_id}/assessment", operation_id="startClaimAssessment", status_code=202)
+    async def assess(candidate_id: str, actor: Owner) -> ClaimAssessment:
+        if actor.is_test:
+            raise HTTPException(403, "The test caller cannot assess real chat claims")
+        current = await assessment(candidate_id, actor)
+        if current.state in {"running", "ready"}:
+            return current
+        await _start_review(candidate_id)
+        return ClaimAssessment(workflow_id=current.workflow_id, state="running", stage="Checking review")
 
     return router

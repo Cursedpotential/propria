@@ -1,8 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AssessmentCard } from "./claim-assessment-card";
 import { useRef, useState } from "react";
 import { AppLink } from "@/lib/router-compat";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
-import { chatClaimApi, chatClaimQueueKey, chatClaimReviewHref, type ClaimAction, type ClaimCitation } from "@/lib/chat-claim-review";
+import {
+  chatClaimApi,
+  chatClaimQueueKey,
+  chatClaimReviewHref,
+  type ClaimAction,
+  type ClaimCitation,
+} from "@/lib/chat-claim-review";
 
 export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const client = useQueryClient();
@@ -12,7 +19,7 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
     queryKey: ["chat-claim-run", runId],
     queryFn: ({ signal }) => chatClaimApi.run(runId!, signal),
     enabled: !!runId,
-    refetchInterval: ({ state }) => state.data?.state === "running" ? 1500 : false,
+    refetchInterval: ({ state }) => (state.data?.state === "running" ? 1500 : false),
   });
   const status = run.data?.state ?? start.data?.state;
   const candidates = useQuery({
@@ -24,15 +31,24 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const error = start.error?.message || run.error?.message || run.data?.error || candidates.error?.message;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className="pw-button" disabled={start.isPending || status === "running"} onClick={() => {
-        if (runId) void client.invalidateQueries({ queryKey: ["chat-claim-run", runId] });
-        start.mutate();
-      }}>
+      <button
+        type="button"
+        className="pw-button"
+        disabled={start.isPending || status === "running"}
+        onClick={() => {
+          if (runId) void client.invalidateQueries({ queryKey: ["chat-claim-run", runId] });
+          start.mutate();
+        }}
+      >
         {start.isPending || status === "running" ? "Extracting claims…" : "Extract claims"}
       </button>
       {error && <span role="alert">{error}</span>}
       {status === "completed" && <span role="status">{run.data?.candidates ?? 0} candidates · zero model calls</span>}
-      {ready && <AppLink className="pw-button" href={chatClaimReviewHref(ready.id)}>Review extracted claims</AppLink>}
+      {ready && (
+        <AppLink className="pw-button" href={chatClaimReviewHref(ready.id)}>
+          Review extracted claims
+        </AppLink>
+      )}
     </div>
   );
 }
@@ -48,7 +64,8 @@ export function ChatClaimReview({ id }: { id: string }) {
     retry: false,
   });
   const decide = useMutation({
-    mutationFn: ({ action, key, draft }: NonNullable<typeof request.current>) => chatClaimApi.decide(id, action, key, draft),
+    mutationFn: ({ action, key, draft }: NonNullable<typeof request.current>) =>
+      chatClaimApi.decide(id, action, key, draft),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: chatClaimQueueKey }),
@@ -58,9 +75,8 @@ export function ChatClaimReview({ id }: { id: string }) {
       ]);
     },
   });
-  if (!candidate.data) return (
-    <p role={candidate.isError ? "alert" : "status"}>{candidate.error?.message ?? "Opening exact source…"}</p>
-  );
+  if (candidate.isError || !candidate.data)
+    return <p role={candidate.isError ? "alert" : "status"}>{candidate.error?.message ?? "Opening exact source…"}</p>;
   const row = candidate.data;
   const status = decide.data?.status ?? row.status;
   const published = status === "accepted" || status === "edited";
@@ -77,31 +93,56 @@ export function ChatClaimReview({ id }: { id: string }) {
     <section aria-label="Chat claim review" className="pw-record-card m-4 space-y-3">
       <h2>Review chat claim</h2>
       <blockquote className="whitespace-pre-wrap break-words">{row.exact_text}</blockquote>
-      <AppLink className="pw-button" href={source}>Open exact chat passage</AppLink>
+      <AppLink className="pw-button" href={source}>
+        Open exact chat passage
+      </AppLink>
       {row.neighbors.length > 0 && (
         <details>
           <summary>Surrounding conversation</summary>
-          {row.neighbors.map((turn) => <p key={turn.turn_id}>{turn.role} · {turn.text}</p>)}
+          {row.neighbors.map((turn) => (
+            <p key={turn.turn_id}>
+              {turn.role} · {turn.text}
+            </p>
+          ))}
         </details>
       )}
       {editable && (
         <>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={editing} onChange={(event) => {
-              setEditing(event.target.checked);
-              setDraft(row.statement);
-            }} />
+            <input
+              type="checkbox"
+              checked={editing}
+              onChange={(event) => {
+                setEditing(event.target.checked);
+                setDraft(row.statement);
+              }}
+            />
             Edit proposition
           </label>
           {editing && (
-            <textarea aria-label="Proposition" className="w-full" value={draft} maxLength={1200}
-              onChange={(event) => setDraft(event.target.value)} />
+            <textarea
+              aria-label="Proposition"
+              className="w-full"
+              value={draft}
+              maxLength={1200}
+              onChange={(event) => setDraft(event.target.value)}
+            />
           )}
           <div className="flex flex-wrap gap-2">
-            <button className="pw-button" type="button" disabled={decide.isPending || (editing && !draft.trim())}
-              onClick={() => submit(editing ? "edit" : "accept")}>Keep claim</button>
-            <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("defer")}>Not now</button>
-            <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("reject")}>Drop</button>
+            <button
+              className="pw-button"
+              type="button"
+              disabled={decide.isPending || (editing && !draft.trim())}
+              onClick={() => submit(editing ? "edit" : "accept")}
+            >
+              Keep claim
+            </button>
+            <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("defer")}>
+              Not now
+            </button>
+            <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("reject")}>
+              Drop
+            </button>
           </div>
         </>
       )}
@@ -109,10 +150,15 @@ export function ChatClaimReview({ id }: { id: string }) {
       {published && (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status">Claim published</span>
-          <AppLink className="pw-button" href="/workspace?view=timeline&tl_kind=claim&tl_axis=said">Open Timeline</AppLink>
-          <AppLink className="pw-button" href="/workspace?view=graph&tl_axis=said">Open Graph</AppLink>
+          <AppLink className="pw-button" href="/workspace?view=timeline&tl_kind=claim&tl_axis=said">
+            Open Timeline
+          </AppLink>
+          <AppLink className="pw-button" href="/workspace?view=graph&tl_axis=said">
+            Open Graph
+          </AppLink>
         </div>
       )}
+      {published && <AssessmentCard key={id} id={id} original={row.exact_text} />}
       {status === "rejected" && <p role="status">Claim dropped</p>}
       {status === "deferred" && <p role="status">Review deferred</p>}
     </section>

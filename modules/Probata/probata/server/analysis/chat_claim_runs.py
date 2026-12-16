@@ -101,12 +101,8 @@ COMMIT TRANSACTION;
 """
 
 
-def extract_approved_chat_claims(params: dict) -> dict:
-    """Normal Temporal activity entry point. History receives the pin and counts, never the text."""
-    citation, run_id = params["citation"], params["run_id"]
-    if run_id != run_key(citation):
-        raise ValueError("Extraction run does not match its approved source pin")
-    stamp = datetime.now(UTC)
+def reopen_source(citation: dict) -> dict:
+    """Read the approved package version through the same registered adapter as extraction."""
     package_id = citation["package_id"]
     if not re.fullmatch(r"pkg_[a-z0-9]+", package_id):
         raise ValueError("Invalid chat Package identity")
@@ -120,6 +116,16 @@ def extract_approved_chat_claims(params: dict) -> dict:
         opened = response.json()
     if any(citation.get(field) != value for field, value in opened["source"].items()):
         raise ValueError("The reopened chat does not match the extraction pin")
+    return opened
+
+
+def extract_approved_chat_claims(params: dict) -> dict:
+    """Normal Temporal activity entry point. History receives the pin and counts, never the text."""
+    citation, run_id = params["citation"], params["run_id"]
+    if run_id != run_key(citation):
+        raise ValueError("Extraction run does not match its approved source pin")
+    stamp = datetime.now(UTC)
+    opened = reopen_source(citation)
     candidates = source_candidates(opened, citation, run_id)
     source = ref("analysis/main", citation["occurrence_id"], citation["version_id"])
     receipt = {
@@ -138,7 +144,12 @@ def extract_approved_chat_claims(params: dict) -> dict:
             "SELECT count() AS total FROM analysis_candidate WHERE extraction_run_id = $run GROUP ALL",
             {"run": run_id},
         ).first()
-    return {"extraction_run_id": run_id, "candidates": counts[0]["total"] if counts else 0, "model_calls": 0}
+        pending = db.query(
+            "SELECT id FROM analysis_candidate WHERE extraction_run_id = $run "
+            "AND status IN ['pending','deferred'] ORDER BY id", {"run": run_id},
+        ).first()
+    return {"extraction_run_id": run_id, "candidates": counts[0]["total"] if counts else 0,
+            "pending": [str(row["id"].id) for row in pending], "model_calls": 0}
 
 
 PUBLISH_DECISION = """
@@ -160,7 +171,7 @@ IF $replayed = NONE {
     };
     UPDATE ONLY $candidate SET status = $status, decision = $decision, decided_by = $action.decided_by,
         decided_at = $action.decided_at, updated_at = $action.decided_at, note = $action.reason,
-        published_target = $claim, edited_payload = $edit;
+        published_target = $claim, edited_payload = $edit, payload.review_request = NONE;
 };
 COMMIT TRANSACTION;
 """

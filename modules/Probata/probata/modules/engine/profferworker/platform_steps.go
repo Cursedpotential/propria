@@ -81,6 +81,11 @@ var neuralThreads = map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS":
 // none of these steps was run under a cap on real data when it moved. Parallelism is the old worker's thread count
 // (TEMPORAL_ACTIVITY_THREADS=4) cut to what each step can usefully share.
 func platformSteps() []steprunner.Step {
+	claimEnv := []steprunner.EnvBinding{
+		{Child: "PLATFORM_API_URL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_URL"},
+		{Child: "PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_USER_FILE"},
+		{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
+	}
 	return []steprunner.Step{
 		// AI content (historical ai-content-v1 requests; prepare cuts Neural topic chunks).
 		{Name: "ai_prepare_content_activity", MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
@@ -117,11 +122,10 @@ func platformSteps() []steprunner.Step {
 		{Name: "extract_entities_events_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv)},
 		{Name: "extract_entities_events_langextract_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv)},
 		{Name: "extract_retained_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, retainedEnv)},
-		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: []steprunner.EnvBinding{
-			{Child: "PLATFORM_API_URL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_URL"},
-			{Child: "PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_USER_FILE"},
-			{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
-		}},
+		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
+		{Name: "resolve_claim_review", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
+		{Name: "verify_claim_source", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
+		{Name: "save_claim_assessment", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "build_timeline_generation_activity", MemoryMB: 512, MaxParallel: 1, Env: joinEnv(platformDatabaseEnv)},
 		// Optional adaptive discovery scoring (its Go workflow registers only with ADAPTIVE_DISCOVERY_ENABLED); one
 		// local CPU model per call, as the old worker's single CPU slot.

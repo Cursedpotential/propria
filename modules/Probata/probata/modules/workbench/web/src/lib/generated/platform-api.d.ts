@@ -1759,6 +1759,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/review/candidates/{candidate_id}/assessment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Assessment */
+    get: operations["readClaimAssessment"];
+    put?: never;
+    /** Assess */
+    post: operations["startClaimAssessment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/analysis/timeline": {
     parameters: {
       query?: never;
@@ -11278,6 +11296,80 @@ export interface components {
     } & {
       [key: string]: unknown;
     };
+    /** ClaimAssessment */
+    ClaimAssessment: {
+      /** Workflow Id */
+      workflow_id: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "available" | "running" | "failed" | "ready";
+      /** Stage */
+      stage: string;
+      /** Attempt */
+      attempt?: number | null;
+      /** Card Id */
+      card_id?: string | null;
+      /** Rev */
+      rev?: number | null;
+      /** Proposition */
+      proposition?: string | null;
+      /** Assessment */
+      assessment?: string | null;
+      /** Reasoning */
+      reasoning?: string | null;
+      /** Said At */
+      said_at?: string | null;
+      occurred?: components["schemas"]["ClaimTime"] | null;
+      occurred_stated?: components["schemas"]["ClaimTime"] | null;
+      /** Knowledge As Of */
+      knowledge_as_of?: string | null;
+      /** Discovered At */
+      discovered_at?: string | null;
+      /** Missing */
+      missing?: string[];
+      /** Limits */
+      limits?: string[];
+      /** Messages */
+      messages?: components["schemas"]["ContextMessage"][];
+      /** Scanned */
+      scanned?: number | null;
+      /** Recipe */
+      recipe?: string | null;
+      /**
+       * Model Calls
+       * @default 0
+       * @constant
+       */
+      model_calls: 0;
+    };
+    /** ClaimTime */
+    ClaimTime: {
+      /**
+       * Precision
+       * @enum {string}
+       */
+      precision: "exact" | "day" | "month" | "year" | "season" | "range" | "relative" | "unknown";
+      /** Start */
+      start?: string | null;
+      /** End */
+      end?: string | null;
+      /** Basis */
+      basis?: string | null;
+      /** Relative Anchor */
+      relative_anchor?: string | null;
+      /** Relative Offset */
+      relative_offset?: string | null;
+      /** Stated Words */
+      stated_words?: string | null;
+      /** Tz Name */
+      tz_name?: string | null;
+      /** Tz Offset Min */
+      tz_offset_min?: number | null;
+      /** Tz Source */
+      tz_source?: string | null;
+    };
     /**
      * ClassificationRequest
      * @description Request for single text classification.
@@ -11622,6 +11714,28 @@ export interface components {
       generation: components["schemas"]["Generation"];
       /** Records */
       records: components["schemas"]["ContextRecord"][];
+    };
+    /** ContextMessage */
+    ContextMessage: {
+      /** Source Id */
+      source_id: string;
+      /** Body */
+      body: string;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Direction */
+      direction?: string | null;
+      /** Speaker */
+      speaker?: string | null;
+      /** Thread Id */
+      thread_id: string;
+      /** Raw Id */
+      raw_id: string;
+      /** Revision */
+      revision: string;
     };
     /**
      * ContextProductsRequest
@@ -25237,6 +25351,68 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DecisionReceipt"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readClaimAssessment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClaimAssessment"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  startClaimAssessment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClaimAssessment"];
         };
       };
       /** @description Validation Error */

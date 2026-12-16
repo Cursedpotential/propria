@@ -1,4 +1,10 @@
 ARG PROFFER_WORKER_BASE_IMAGE
+FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS retrieval
+ENV GOMAXPROCS=2 GOMEMLIMIT=750MiB GOFLAGS=-p=1 GOTOOLCHAIN=go1.27.4
+WORKDIR /build
+COPY modules/Probata/probata/modules/forks/ragflow-backend/ ./
+RUN --mount=type=cache,id=propria-linode-worker-gomod,target=/go/pkg/mod --mount=type=cache,id=propria-linode-worker-go,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/propria-ragflow ./cmd/propria-retrieval
+
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS builder
 ENV GOMAXPROCS=2 GOMEMLIMIT=1536MiB GOFLAGS=-p=1
 WORKDIR /src/modules/Probata/probata/modules/engine
@@ -15,6 +21,8 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libimage-exiftool-perl && rm -rf /var/lib/apt/lists/*
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
 RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
+COPY --from=retrieval /out/propria-ragflow /usr/local/bin/
+COPY --from=retrieval /build/internal/rag/res/ /internal/rag/res/
 COPY --from=builder /out/proffer-worker /out/derive-sms /out/toolkit-currency-review /out/context-graph /usr/local/bin/
 COPY modules/Probata/probata/registry/formats.yaml /opt/propria/registry/formats.yaml
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/

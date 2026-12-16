@@ -20,6 +20,32 @@ func readSettingFile(name string) (string, error) {
 // OpenRuntime uses the Platform reader or the existing P2 worker writer. Each
 // caller authenticates as its own database user against Analysis.
 func OpenRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
+	key, err := readSettingFile("LITELLM_API_KEY_FILE")
+	if err != nil {
+		return nil, nil, err
+	}
+	registry := os.Getenv("EMBEDDING_REGISTRY_FILE")
+	if registry == "" {
+		registry = "/app/registry/embedding.yaml"
+	}
+	embedder, err := LoadEmbedder(registry, os.Getenv("LITELLM_BASE_URL"), key, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	db, closeDB, err := OpenAnalysis(ctx, writer)
+	if err != nil {
+		return nil, nil, err
+	}
+	s, err := NewStore(db, embedder)
+	if err != nil {
+		closeDB()
+		return nil, nil, err
+	}
+	return s, closeDB, nil
+}
+
+// OpenAnalysis shares the database login. Text-only reads need no model client.
+func OpenAnalysis(ctx context.Context, writer bool) (*surrealdb.DB, func(), error) {
 	prefix := "ANALYSIS_SURREAL_"
 	if writer {
 		prefix = "PACKAGE_ANALYSIS_SURREAL_"
@@ -36,18 +62,6 @@ func OpenRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	key, err := readSettingFile("LITELLM_API_KEY_FILE")
-	if err != nil {
-		return nil, nil, err
-	}
-	registry := os.Getenv("EMBEDDING_REGISTRY_FILE")
-	if registry == "" {
-		registry = "/app/registry/embedding.yaml"
-	}
-	embedder, err := LoadEmbedder(registry, os.Getenv("LITELLM_BASE_URL"), key, nil)
-	if err != nil {
-		return nil, nil, err
-	}
 	db, err := surrealdb.FromEndpointURLString(ctx, os.Getenv(prefix+"URL"))
 	if err != nil {
 		return nil, nil, err
@@ -61,12 +75,7 @@ func OpenRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
 		closeDB()
 		return nil, nil, errors.New("Analysis database login failed")
 	}
-	s, err := NewStore(db, embedder)
-	if err != nil {
-		closeDB()
-		return nil, nil, err
-	}
-	return s, closeDB, nil
+	return db, closeDB, nil
 }
 
 type SourceSelector struct {
