@@ -1,0 +1,11 @@
+tcp:
+  routers:
+    surreal:
+      entryPoints: [database]
+      rule: "HostSNI(`*`)"
+      service: surreal
+  services:
+    surreal:
+      loadBalancer:
+        servers:
+          - address: '{{ env "SURREAL_UPSTREAM_IP" }}:18471'

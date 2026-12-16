@@ -1,0 +1,31 @@
+name: propria-surreal-hetzner
+services:
+  surreal-data:
+    image: surrealdb/surrealdb:v4.0.1@sha256:408eb8e5c9436670525e2bc2634b1e50ba74ce1b447eaf0094c35f73b67f9cb6
+    container_name: propria-surreal-hetzner
+    env_file:
+      - path: /mnt/HC_Volume_107813685/surreal/secrets/surreal-analysis.env
+        format: raw
+    volumes:
+      - type: bind
+        source: /mnt/HC_Volume_107813685/surreal/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/HC_Volume_107813685/surreal/exchange
+        target: /exchange
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/HC_Volume_107813685/surreal/logs
+        target: /logs
+        bind:
+          create_host_path: false
+    entrypoint: ["/surreal"]
+    command: ["start", "--bind", "0.0.0.0:8000", "--log", "info", "surrealkv:/data/analysis.db"]
+    ports:
+      - "${HETZNER_CONTROL_TAILNET_IP:?Missing private bind address}:18471:8000"
+    user: root
+    mem_limit: 2g
+    restart: unless-stopped
