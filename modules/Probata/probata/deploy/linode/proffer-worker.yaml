@@ -217,15 +217,7 @@ services:
     cpus: 2
     user: "10001:10001"
     working_dir: /
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        umask 077
-        printf '{"endpoint_url":"%s","region":"%s","access_key_id":"%s","secret_access_key":"%s"}' "$${PRIMARY_STORAGE_ENDPOINT:-$$B2_S3_ENDPOINT}" "$${PRIMARY_STORAGE_REGION:-$$B2_REGION}" "$${PRIMARY_STORAGE_ACCESS_KEY_ID:-$$B2_KEY_ID}" "$${PRIMARY_STORAGE_SECRET_ACCESS_KEY:-$$B2_APPLICATION_KEY}" > /run/b2/casebible-b2.json
-        exec /usr/local/bin/proffer-worker
-    tmpfs:
-      - "/run/b2:uid=10001,gid=10001,mode=0700,size=1m"
+    entrypoint: ["/usr/local/bin/proffer-worker"]
 networks:
   probata:
     external: true

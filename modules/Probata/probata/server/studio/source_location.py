@@ -99,7 +99,8 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
         result[oid] = ({"error": f"Selected file is unavailable at {key}"} if head is None else
                        {"bucket": bucket, "key": key, "object_version_id": head["version"], "size": head["size"],
                         "resolution_basis": SELECTED_SOURCE,
-                        **({"storage_scheme": "gdrive", "sha256": head["sha256"]} if primary_scheme == "gdrive" else {})})
+                        "storage_scheme": primary_scheme,
+                        **({"sha256": head["sha256"]} if primary_scheme == "gdrive" else {})})
     if uploads:
         heads = asyncio.run(_heads(uploads, env, scheme=upload_scheme, bucket=upload_bucket))
         for oid, key in uploads.items():

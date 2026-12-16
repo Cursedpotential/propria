@@ -27,6 +27,7 @@ var namesJSON []byte
 
 // NameSet is names.json: the workflow and Activity names, the not-found error type and the fixed bounds in seconds.
 type NameSet struct {
+	BackupPattern    string            `json:"backup_pattern"`
 	StartWorkflow    string            `json:"start_workflow"`
 	CopyWorkflow     string            `json:"copy_workflow"`
 	ProcessWorkflow  string            `json:"process_workflow"`

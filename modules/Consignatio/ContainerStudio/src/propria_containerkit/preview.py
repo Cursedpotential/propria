@@ -19,6 +19,8 @@ from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 from typing import IO, Iterator, Literal, Mapping
 from urllib.request import url2pathname
+
+from .storage_config import ACTIVE_STORAGE_SCHEMES
 from urllib.parse import unquote, urlparse
 
 from .handlers import (archive_type, docx_text, email_preview, entry_size, iter_chunks, list_archive,
@@ -112,37 +114,32 @@ def aliased(path: str, aliases: Mapping[str, str] | None = None) -> str:
 
 
 def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> Path:
-    """Map a member URI (file:// on the vault mount, or b2://bucket/<si key>) to a path under an authorized root.
-
-    A file:// URI under a retired mount is read through its alias (``CS_MOUNT_ALIASES_JSON``); a b2:// key under a
-    retired prefix is read through its current prefix (``CS_RETIRED_KEY_PREFIXES_JSON``, ``locations.py``; Claude
-    Code · Opus 5.5 · 2026-11-16, task S5). Raises PermissionError when the URI is of another kind or resolves outside
-    every root.
-    """
-    from .locations import current_key, retired_key_prefixes, upload_storage_bucket, upload_storage_scheme
+    """Map an active storage reference or a scoped file URI to its authorized mount."""
+    from .storage_config import configured_source_roots
 
     parsed = urlparse(uri)
     path: Path | None = None
     bases = list(roots.values())
     if parsed.scheme == "file":
         # url2pathname drops the leading slash of a Windows drive path (/C:/x -> C:\x); on POSIX it only unquotes.
-        path = Path(url2pathname(aliased(parsed.path)))
-    elif parsed.scheme == "b2":
-        key = current_key(unquote(parsed.path).lstrip("/"), retired_key_prefixes())
-        for root_id, prefix in prefixes.items():
-            base = prefix_base(roots, root_id) if key.startswith(prefix) else None
-            if base is not None:
-                path = base.joinpath(*key[len(prefix):].split("/"))
-                bases.append(base)
-                break
-    elif (parsed.scheme == "linode" == upload_storage_scheme() and "linode" in roots
-          and parsed.netloc == upload_storage_bucket() and not parsed.query and not parsed.fragment):
-        parts = unquote(parsed.path.removeprefix("/")).split("/")
-        if any(part in ("", ".", "..") for part in parts):
-            raise PermissionError("The Linode key has an unsafe path")
-        base = roots["linode"]
-        path = base.joinpath(*parts)
-        bases = [base]
+        path = Path(url2pathname(parsed.path))
+    elif not parsed.query and not parsed.fragment:
+        key = unquote(parsed.path.removeprefix("/"))
+        if any(part in ("", ".", "..") for part in key.split("/")):
+            raise PermissionError("The object key has an unsafe path")
+        matches = [
+            (root, roots.get(root.root_id) or roots.get(root.scheme))
+            for root in configured_source_roots().values()
+            if root.scheme == parsed.scheme and root.bucket == parsed.netloc
+            and key.startswith(root.key_prefix)
+        ]
+        mounted = [(root, base) for root, base in matches if base is not None]
+        if mounted:
+            root, base = max(mounted, key=lambda item: len(item[0].key_prefix))
+            relative = key.removeprefix(root.key_prefix)
+            if relative:
+                path = base.joinpath(*relative.split("/"))
+                bases = [base]
     if path is None:
         raise PermissionError("This file is not on an authorized vault mount: " + uri)
     resolved = path.resolve()
@@ -219,14 +216,16 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
         if (member, "") in seen:
             continue
         seen.add((member, ""))
+        uri = m.get("uri") or ""
+        object_ref = urlparse(uri).scheme in ACTIVE_STORAGE_SCHEMES
         row = {"path": member, "member": member, "entry": "", "kind": kind_of(member), "size": meta.get("size"),
-               "version": meta.get("version_id") if m.get("uri", "").startswith("b2://") else None}
+               "version": meta.get("version_id") if object_ref else None}
         # The member's role and its own B2 address, so the viewer can open an SMS Backup & Restore file through SBV
         # (Matt 2026-11-25 00:04 "yea use sbv"; 2026-11-23 08:22 SBV is the preview engine) instead of raw text.
         if m.get("role"):
             row["role"] = m["role"]
-        if m.get("uri", "").startswith("b2://"):
-            row["source_ref"] = m["uri"]
+        if object_ref:
+            row["source_ref"] = uri
         entries.append(row)
         if is_placed(m, placed_reader) or row["size"] is None or row["kind"] == "archive":
             need_local.append((m, row))

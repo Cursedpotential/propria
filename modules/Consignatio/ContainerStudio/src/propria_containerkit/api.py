@@ -258,6 +258,12 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
     existing deep links valid. Links outside that configured base are never authorized.
     """
     env = environ if environ is not None else os.environ
+    from .storage_config import ACTIVE_STORAGE_SCHEMES, ROOTS_ENV, parse_source_roots
+
+    registered = parse_source_roots(env[ROOTS_ENV]) if env.get(ROOTS_ENV) else {}
+    active = set(ACTIVE_STORAGE_SCHEMES) | {
+        root_id for root_id, root in registered.items() if root.scheme in ACTIVE_STORAGE_SCHEMES
+    }
     raw = env.get("CS_SCAN_ROOTS_JSON") or "{}"
     try:
         obj = json.loads(raw)
@@ -269,7 +275,9 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
         raise ValueError("CS_SCAN_ROOTS_JSON must be an object")
     roots: dict[str, Path] = {}
     for name, value in obj.items():
-        if not isinstance(name, str) or not isinstance(value, str) or not name.strip():
+        if name not in active:
+            continue
+        if not isinstance(value, str):
             raise ValueError("Invalid scan root name/path")
         # Wildcard child aliases preserve existing deep links; the base also exposes loose
         # files (Sources workflow plan, owner 2026-11-05).

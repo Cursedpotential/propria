@@ -63,10 +63,6 @@ services:
         target: /run/secrets/brain-review-key
         read_only: true
       - type: bind
-        source: /data/probata/secrets/casebible-b2.json
-        target: /run/secrets/casebible-b2.json
-        read_only: true
-      - type: bind
         source: /data/probata/secrets/gdrive
         target: /run/secrets/gdrive
         read_only: true

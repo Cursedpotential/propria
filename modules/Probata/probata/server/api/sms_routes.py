@@ -11,7 +11,7 @@ Contract: modules/Probata/probata/docs/contracts/sms-raw-copy.md. Errors come ba
 
 Settings (Coolify shared variables): SURREAL_ANALYSIS_URL, SURREAL_ANALYSIS_USER, SURREAL_ANALYSIS_PASSWORD,
 SURREAL_ANALYSIS_NS, SURREAL_ANALYSIS_DB; SOURCE_BUCKET,
-SMSRAW_SOURCE_PREFIX, B2_S3_ENDPOINT, B2_REGION, B2_KEY_ID, B2_APPLICATION_KEY; SMSRAW_COPY_SECONDS.
+SMSRAW_SOURCE_PREFIX; SMSRAW_COPY_SECONDS.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ EXPORT_MESSAGE_COLUMNS = (
 )
 HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
-BACKUP_NAME = re.compile(r"(^|/)sms-[0-9]+\.xml$")
+BACKUP_NAME = re.compile(NAMES["backup_pattern"])
 
 
 class RunRequest(BaseModel):
@@ -446,16 +446,9 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     return {"items": items, "next_cursor": next_cursor}
 
 
-def _b2() -> Any:
-    import boto3
-
-    return boto3.client("s3", endpoint_url=_setting("B2_S3_ENDPOINT"), region_name=_setting("B2_REGION"),
-                        aws_access_key_id=_setting("B2_KEY_ID"), aws_secret_access_key=_setting("B2_APPLICATION_KEY"))
-
-
 def _s3_source(scheme: str) -> Any:
-    if scheme == "b2":
-        return _b2()
+    if scheme != "linode":
+        raise HTTPException(409, "SMS S3 reads require the configured Linode source")
     import boto3
     from casebible_index.object_store import configured_credentials
 
@@ -617,30 +610,28 @@ async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
     inside = key.removeprefix(home_prefix)
     # Studio continues to name the original. Processing follows the repair receipt for that exact original version.
     read_key = key
-    record = await _pack_json(cell_id, _pack_key(inside, "repair.json")) if scheme in ("b2", "linode") else None
-    if (scheme in ("b2", "linode") and record and record.get("bucket") == bucket
-            and record.get("storage_scheme", "b2") == scheme
+    record = await _pack_json(cell_id, _pack_key(inside, "repair.json")) if scheme == "linode" else None
+    if (scheme == "linode" and record and record.get("bucket") == bucket
+            and record.get("storage_scheme") == scheme
             and record["original"] == {"key": key, "version": version, "size": size}):
         from server.tools.repair.sms_backup import repaired_sibling
 
         read_key = record["repaired"]["key"]
-        valid_keys = (key, repaired_sibling(key)) if scheme == "linode" else (key,)
-        if read_key not in valid_keys:
+        if read_key not in (key, repaired_sibling(key)):
             raise HTTPException(409, "The repair receipt names a different file")
         version, size = record["repaired"]["version"], record["repaired"]["size"]
-    if scheme != "b2":
-        if scheme == "gdrive" and not location.get("sha256"):
-            raise HTTPException(409, "The backup needs a verified Google Drive placement")
-        try:
-            async with httpx.AsyncClient(timeout=60) as client:
-                store = open_object_store(configured_credentials(scheme), bucket, client, vault=True)
-                head = await store.head_optional(read_key, version if scheme == "linode" else None)
-        except (ObjectStoreError, httpx.HTTPError) as exc:
-            raise HTTPException(502, "The configured source store could not verify the pinned SMS backup") from exc
-        if head is None or head["version"] != version or head["size"] != size:
-            raise HTTPException(409, "The pinned SMS version and size are unavailable in the configured source store")
-        if scheme == "gdrive" and head["sha256"] != location["sha256"]:
-            raise HTTPException(409, "The placed SMS backup does not match its Drive checksum")
+    if scheme == "gdrive" and not location.get("sha256"):
+        raise HTTPException(409, "The backup needs a verified Google Drive placement")
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            store = open_object_store(configured_credentials(scheme), bucket, client, vault=True)
+            head = await store.head_optional(read_key, version if scheme == "linode" else None)
+    except (ObjectStoreError, httpx.HTTPError) as exc:
+        raise HTTPException(502, "The configured source store could not verify the pinned SMS backup") from exc
+    if head is None or head["version"] != version or head["size"] != size:
+        raise HTTPException(409, "The pinned SMS version and size are unavailable in the configured source store")
+    if scheme == "gdrive" and head["sha256"] != location["sha256"]:
+        raise HTTPException(409, "The placed SMS backup does not match its Drive checksum")
     return PinnedBackup(cell_id, inside, version, size, key, scheme, bucket, read_key)
 
 
@@ -912,12 +903,12 @@ def register_sms_routes(app: FastAPI) -> None:
         from botocore.exceptions import BotoCoreError, ClientError
 
         from server.tools.repair.sms_backup import (
-            RepairCollision, RepairFailure, publish_root_repair, repair_beside, repair_in_place,
+            RepairCollision, RepairFailure, publish_root_repair, repair_beside,
         )
 
         selected = await _pinned(app, source_id)
-        if selected.scheme not in ("b2", "linode"):
-            raise HTTPException(409, "SMS repair requires an S3-backed source")
+        if selected.scheme != "linode":
+            raise HTTPException(409, "SMS repair requires a Linode source")
 
         async def repair() -> dict:
             pin = await _pinned(app, source_id)
@@ -934,14 +925,10 @@ def register_sms_routes(app: FastAPI) -> None:
                                 raise HTTPException(409, "This backup passed its lint; there is nothing to repair")
                             original = {"bucket": pin.bucket, "key": pin.key, "version": pin.version, "size": pin.size,
                                         "auth": cfg.basic_auth, "auth_headers": cfg.auth_headers}
-                            if pin.scheme == "linode":
-                                relative_stage = _pack_key(pin.inside, "repairs/" + PurePosixPath(pin.inside).name)
-                                stage = pin.key.removesuffix(pin.inside) + relative_stage
-                                result = await repair_beside(store, **original, destination=stage,
-                                                            upload_url=cfg.bucket_url(pin.cell_id, relative_stage))
-                            else:
-                                result = await repair_in_place(store, **original,
-                                                               upload_url=cfg.bucket_url(pin.cell_id, pin.inside))
+                            relative_stage = _pack_key(pin.inside, "repairs/" + PurePosixPath(pin.inside).name)
+                            stage = pin.key.removesuffix(pin.inside) + relative_stage
+                            result = await repair_beside(store, **original, destination=stage,
+                                                        upload_url=cfg.bucket_url(pin.cell_id, relative_stage))
                             problems = result["problems"]
                             record = {"schema": "propria.repair/v1", "file": PurePosixPath(pin.inside).name,
                                       "bucket": pin.bucket, "storage_scheme": pin.scheme,
@@ -949,33 +936,28 @@ def register_sms_routes(app: FastAPI) -> None:
                                       "lint_before": {key: lint[key] for key in ("error", "records_before_error", "checked_at")
                                                       if key in lint},
                                       "problem_count": len(problems) if problems is not None else None} | result
-                        if pin.scheme == "linode":
-                            published = await run_in_threadpool(publish_root_repair, store, pin.bucket,
-                                                                record["original"], record["repaired"])
-                            stage_lint = published.pop("lint")
-                            record.update(published)
-                            recovered = record["repaired"]
-                            record["lint_after"] = {"schema": "propria.lint/v1", "file": record["file"],
-                                                    "format": "smsbackuprestore-xml", "b2_address": pin.address,
-                                                    "size": recovered["size"], "b2_version_id": recovered["version"],
-                                                    "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                                    "checker": "lxml strict parse (libxml2), exact repaired bytes"} | stage_lint
+                        published = await run_in_threadpool(publish_root_repair, store, pin.bucket,
+                                                            record["original"], record["repaired"])
+                        stage_lint = published.pop("lint")
+                        record.update(published)
+                        recovered = record["repaired"]
+                        record["lint_after"] = {"schema": "propria.lint/v1", "file": record["file"],
+                                                "format": "smsbackuprestore-xml", "b2_address": pin.address,
+                                                "size": recovered["size"], "b2_version_id": recovered["version"],
+                                                "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                                "checker": "lxml strict parse (libxml2), exact repaired bytes"} | stage_lint
                 except RepairCollision as exc:
                     raise HTTPException(409, str(exc)) from exc
                 except (RepairFailure, BotoCoreError, ClientError, httpx.HTTPError) as exc:
                     raise HTTPException(502, f"The repair did not finish: {exc}") from exc
                 await _pack_json(pin.cell_id, record_key, record)
-            if pin.scheme == "linode":
-                if record["lint_after"]["ok"]:
-                    await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), record["lint_after"])
-                    index_key = _pack_key(pin.inside, "threads.json")
-                    index = await _pack_json(pin.cell_id, index_key)
-                    if index and index.get("source") == f"{pin.address}@{record['recovery_stage']['version']}":
-                        index["source"] = f"{pin.address}@{record['repaired']['version']}"
-                        await _pack_json(pin.cell_id, index_key, index)
-            elif "lint_after" not in record:
-                record["lint_after"] = await _lint(app, source_id)
-                await _pack_json(pin.cell_id, record_key, record)
+            if record["lint_after"]["ok"]:
+                await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), record["lint_after"])
+                index_key = _pack_key(pin.inside, "threads.json")
+                index = await _pack_json(pin.cell_id, index_key)
+                if index and index.get("source") == f"{pin.address}@{record['recovery_stage']['version']}":
+                    index["source"] = f"{pin.address}@{record['repaired']['version']}"
+                    await _pack_json(pin.cell_id, index_key, index)
             return record
 
         return await _placement_service(app)._locked("sms-repair:" + selected.address, repair)
@@ -1227,7 +1209,7 @@ def register_sms_routes(app: FastAPI) -> None:
         where = ""
         if source_id:
             key = _source_key(source_id)
-            stores = _configured_source_stores() | {("b2", _setting("SOURCE_BUCKET"))}
+            stores = _configured_source_stores()
             addresses = [_source_address(key, scheme, bucket) for scheme, bucket in sorted(stores)]
             where = f" WHERE source_b2_address IN {json.dumps(addresses)}"
         return {"items": (await _sql(f"SELECT * OMIT id FROM run{where} ORDER BY created_at DESC;"))[0]}

@@ -84,7 +84,13 @@ class PlacementService:
         """
         from propria_containerkit.locations import primary_storage_volume_name, primary_storage_volume_root
 
-        if storage and storage["storage_scheme"] == "gdrive":
+        if storage is None:
+            from propria_containerkit.locations import primary_storage_scheme
+
+            storage = {"storage_scheme": primary_storage_scheme(self.env),
+                       "volume_name": primary_storage_volume_name(self.env),
+                       "volume_root": primary_storage_volume_root(self.env)}
+        if storage["storage_scheme"] == "gdrive":
             from casebible_index.gdrive_store import GDriveCredentials
             from casebible_index.object_store import configured_credentials
 
@@ -125,17 +131,17 @@ class PlacementService:
 
         from server.studio.placement_locations import active_stores
 
-        if scheme == "b2" and not any(provider == scheme for provider, _ in active_stores(self.env)):
+        if scheme is not None and (scheme, bucket) not in active_stores(self.env):
             raise HTTPException(409, "This placement uses retired storage and needs a verified active copy.")
         credentials = configured_credentials(scheme) if scheme else configured_credentials()
         async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=20)) as client:
             yield open_object_store(credentials, bucket or primary_storage_bucket(self.env), client, vault=True)
 
-    def plan_storage(self, plan: dict) -> dict | None:
+    def plan_storage(self, plan: dict) -> dict:
         from propria_containerkit.placement import placement_storage
 
         if not (scheme := plan.get("storage_scheme")):
-            return None
+            raise HTTPException(409, "The saved placement uses retired storage and requires a new plan")
         storage = placement_storage(
             (member | {"storage_scheme": scheme} for member in plan["members"]), self.env)
         if storage is None:
@@ -397,17 +403,17 @@ class PlacementService:
             if row:
                 resolved[item["source"]["observation_id"]] = {
                     "bucket": row["bucket"], "key": row["key"], "object_version_id": row["object_version_id"],
-                    "size": row["size"], "resolution_basis": PLACEMENT_MOVE, "moved_from": row.get("moved_from")}
+                    "size": row["size"], "resolution_basis": PLACEMENT_MOVE, "moved_from": row.get("moved_from"),
+                    "storage_scheme": row.get("storage_scheme")}
         storage = placement_storage(resolved.values(), self.env)
-        args = (storage["storage_scheme"], storage["bucket"]) if storage else ()
-        async with self.object_store(*args) as objects:
+        if storage is None:
+            raise HTTPException(409, "Select exact files in an active Google Drive or Linode account")
+        async with self.object_store(storage["storage_scheme"], storage["bucket"]) as objects:
             for row in resolved.values():
                 pin = await objects.head_optional(row["key"], row["object_version_id"])
-                current = await objects.head_optional(row["key"]) if not storage else None
-                if (not pin or pin["size"] != row["size"] or row["object_version_id"] == "null"
-                        or (not storage and (not current or current["version"] != row["object_version_id"]))):
+                if not pin or pin["size"] != row["size"] or row["object_version_id"] == "null":
                     raise HTTPException(409, "A selected file changed after it was checked; review the selection")
-        volume = await self.volume(storage) if storage else await self.volume()
+        volume = await self.volume(storage)
         return await asyncio.to_thread(store.plan, container_id, request, volume, actor=actor,
                                        resolved_sources=resolved, storage=storage)
 
@@ -437,7 +443,7 @@ class PlacementService:
         """
         plan = await asyncio.to_thread(self.store().get, plan_id, digest)
         storage = self.plan_storage(plan)
-        volume = await self.volume(storage) if storage else await self.volume()
+        volume = await self.volume(storage)
         if volume != plan["volume"]:
             raise HTTPException(409, "Destination registration changed; create a new placement plan")
         return await asyncio.to_thread(self.store().reserve, plan_id, digest, actor=actor)
@@ -585,7 +591,7 @@ class PlacementService:
         (source missing, size differs, a newer source version) answers 409 in plain words, so the run stops at once;
         a B2 or network error answers 503 and the step is retried. The failure is also kept on the plan's status.
         """
-        from casebible_index.investigation.container_move import MoveFailed, move_file
+        from casebible_index.investigation.container_move import MoveFailed
         from casebible_index.object_store import ObjectStoreError
         from propria_containerkit.membership import MembershipError
 
@@ -601,21 +607,17 @@ class PlacementService:
                 raise HTTPException(422, "Move takes the index of a file in the saved plan")
             storage = self.plan_storage(plan)
             member = plan["members"][index]
-            if storage:
-                async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
-                    if storage["storage_scheme"] == "gdrive":
-                        if await store.head_optional(member["destination"]) is None:
-                            await store.copy_object(member["key"], member["b2_version"], member["size"],
-                                                    member["destination"], {})
-                        current = await store.verified_placement(
-                            member["key"], member["b2_version"], member["size"], member["destination"],
-                        )
-                        moved = {"destination_version": current["version"], "hidden": None}
-                    else:
-                        moved = await self._linode_copy(store, member)
-            else:
-                async with self.object_store("b2", member["bucket"]) as store:
-                    moved = await move_file(store, member)
+            async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
+                if storage["storage_scheme"] == "gdrive":
+                    if await store.head_optional(member["destination"]) is None:
+                        await store.copy_object(member["key"], member["b2_version"], member["size"],
+                                                member["destination"], {})
+                    current = await store.verified_placement(
+                        member["key"], member["b2_version"], member["size"], member["destination"],
+                    )
+                    moved = {"destination_version": current["version"], "hidden": None}
+                else:
+                    moved = await self._linode_copy(store, member)
             if moved["hidden"]:
                 await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
                                         moved["hidden"] | {"destination_version": moved["destination_version"]})
@@ -628,7 +630,7 @@ class PlacementService:
         except (MoveFailed, MembershipError, ObjectStoreError, httpx.HTTPError) as exc:
             status = (409 if isinstance(exc, MoveFailed) else exc.status if isinstance(exc, MembershipError)
                       else 503)
-            detail = str(exc) if not isinstance(exc, httpx.HTTPError) else "B2 could not be reached; the move retries"
+            detail = str(exc) if not isinstance(exc, httpx.HTTPError) else "The object store could not be reached; the move retries"
             with suppress(Exception):
                 await self._progress(plan_id, body.plan_digest, "failed" if status == 409 else "retrying", error=detail)
             raise HTTPException(status, detail) from None
@@ -674,10 +676,7 @@ class PlacementService:
 
         rows = []
         storage = self.plan_storage(plan)
-        first = next(iter(plan["members"]), None)
-        args = ((storage["storage_scheme"], storage["bucket"]) if storage else
-                ("b2", first["bucket"]) if first else ())
-        async with self.object_store(*args) as store:
+        async with self.object_store(storage["storage_scheme"], storage["bucket"]) as store:
             for member in plan["members"]:
                 if isinstance(store, GoogleDriveStore):
                     current = await store.verified_placement(member["key"], member["b2_version"],
@@ -688,24 +687,21 @@ class PlacementService:
                 current = await store.head_optional(member["destination"])
                 if current is None or current["size"] != member["size"]:
                     raise MoveFailed(f"{member['path']}: destination does not have the expected {member['size']} bytes")
-                if storage:
-                    if current["version"] == "null":
-                        raise MoveFailed(f"{member['path']}: Linode did not return an exact destination version")
-                    expected = await self._linode_sha256(store, member["key"], member["b2_version"], member["size"])
-                    actual = await self._linode_sha256(store, member["destination"], current["version"], member["size"])
-                    if expected != actual:
-                        raise MoveFailed(f"{member['path']}: Linode destination SHA-256 differs from the pinned source")
-                    rows.append(member | {"destination_version": current["version"], "destination_sha256": actual,
-                                          "storage_scheme": storage["storage_scheme"]})
-                    continue
-                rows.append(member | {"destination_version": current["version"]})
+                if current["version"] == "null":
+                    raise MoveFailed(f"{member['path']}: Linode did not return an exact destination version")
+                expected = await self._linode_sha256(store, member["key"], member["b2_version"], member["size"])
+                actual = await self._linode_sha256(store, member["destination"], current["version"], member["size"])
+                if expected != actual:
+                    raise MoveFailed(f"{member['path']}: Linode destination SHA-256 differs from the pinned source")
+                rows.append(member | {"destination_version": current["version"], "destination_sha256": actual,
+                                      "storage_scheme": storage["storage_scheme"]})
         record = {key: plan[key] for key in ("plan_id", "plan_digest", "container_id", "membership_revision_id",
                                               "membership_revision", "manifest_digest", "volume", "home",
                                               "exclusions", "exclusions_ref")}
         record |= {"contract": "container-studio.placement-publication/v1", "members": rows}
         await asyncio.to_thread(self.store().publish, plan["plan_id"], plan["plan_digest"], record)
         relocation = await self._relocate(plan)
-        if storage and storage["storage_scheme"] == "gdrive":
+        if storage["storage_scheme"] == "gdrive":
             from propria_containerkit.home import write_home
 
             from server.studio.cell_bucket import DriveHomeWriter

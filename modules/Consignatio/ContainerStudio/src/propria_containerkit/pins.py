@@ -85,6 +85,7 @@ def placed_pins(publications: list[dict], removals: list[dict] | None = None) ->
         for member in receipt.get("members") or []:
             indexed = dict(member.get("indexed_source") or {})
             row = {"bucket": indexed.get("bucket") or member.get("bucket"),
+                   "storage_scheme": member.get("storage_scheme") or "b2",
                    "key": indexed.get("key") or member.get("key"),
                    "object_version_id": indexed.get("object_version_id") or member.get("b2_version"),
                    "size": indexed.get("size") if indexed.get("size") is not None else member.get("size"),
@@ -138,7 +139,8 @@ def resolve_pins(sources: list[dict], *, placed: dict[str, dict] | None = None, 
         oid = source["observation_id"]
         row = placed.get(oid)
         if row and row.get("key") and row.get("object_version_id"):
-            queries.append(source | {"source_locator": primary_uri(row["bucket"] or primary_storage_bucket(), row["key"]),
+            queries.append(source | {"source_locator": primary_uri(row["bucket"] or primary_storage_bucket(), row["key"],
+                                                                          scheme=row["storage_scheme"]),
                                      "provider_version": row["object_version_id"],
                                      "source_occurrence_id": row.get("file_id") or source.get("source_occurrence_id")})
         else:

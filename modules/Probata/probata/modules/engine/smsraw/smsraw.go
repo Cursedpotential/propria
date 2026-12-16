@@ -42,7 +42,7 @@ import (
 	"golang.org/x/sync/semaphore"
 )
 
-var backupName = regexp.MustCompile(`(^|/)sms-[0-9]+\.xml$`)
+var backupName = regexp.MustCompile(Names.BackupPattern)
 
 // cellName is a cell id, which is also the name of its Surreal bucket.
 var cellName = regexp.MustCompile(`^ctr_[0-9a-f]+$`)
