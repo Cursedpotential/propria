@@ -155,7 +155,7 @@
     {
       "name": "LITELLM_BASE_URL",
       "scope": "project",
-      "value": "http://100.72.169.40:4110/v1",
+      "value": "https://litellm.tilapia-skilift.ts.net/v1",
       "description": "LiteLLM gateway tailnet door, OpenAI-compatible base URL"
     },
     {

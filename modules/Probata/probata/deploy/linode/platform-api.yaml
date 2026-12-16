@@ -127,6 +127,7 @@ services:
     restart: unless-stopped
     environment:
       SMSRAW_CACHE_ROOT: *sms_cache_root
+      LITELLM_BASE_URL: "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
       OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"
       CS_SCAN_ROOTS_JSON: "${CS_SCAN_ROOTS_JSON:?Set project.CS_SCAN_ROOTS_JSON}"
       SOURCE_ROOTS_JSON: "${SOURCE_ROOTS_JSON:?Set project.SOURCE_ROOTS_JSON}"
