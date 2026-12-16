@@ -1,25 +1,347 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Court Filing System</title>
-  <style>
-    body { font: 1rem/1.6 system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 0 1rem; }
-    a { color: #194e70; }
-    li { margin: .5rem 0; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Michigan Court Documents</title>
+<style>
+:root { color-scheme: dark; font: 15px/1.5 system-ui,sans-serif; --bg:#111721; --panel:#192331; --ink:#f2f5fa; --muted:#b0c0d2; --edge:#3c4d62; --accent:#acd1ff; }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; background:var(--bg); color:var(--ink) }
+main { max-width:1240px; margin:auto; padding:clamp(.75rem,3vw,2rem) }
+h1,h2,p { margin:0 }
+h1 { font:600 clamp(1.5rem,4vw,2.5rem)/1.15 Georgia,serif; margin-bottom:.4rem }
+h2 { font-size:1.12rem; line-height:1.35 }
+small,.muted { color:var(--muted) }
+a { color:var(--accent) }
+button,input,select { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--edge); border-radius:.45rem; min-height:2.65rem; padding:.4rem .7rem }
+button { cursor:pointer }
+button:hover:not(:disabled),button[aria-current="true"] { border-color:var(--accent); background:#263a53 }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.layout { display:grid; grid-template-columns:minmax(240px, 1fr) minmax(0,1.55fr); gap:1rem; margin-top:1rem; align-items:start }
+.panel { background:var(--panel); border:1px solid var(--edge); border-radius:.75rem; min-width:0 }
+.controls,.details,.selection { padding:1rem }
+.controls { display:grid; gap:.55rem }
+.controls label,.details label { font-weight:600 }
+#results { list-style:none; padding:0 .65rem .7rem; margin:0; max-height:31rem; overflow:auto }
+#results button { width:100%; text-align:left; margin-bottom:.25rem; overflow-wrap:anywhere }
+#results small { display:block }
+#results [aria-current="true"] { box-shadow:inset 3px 0 var(--accent) }
+#preview { background:var(--bg); padding:1rem; min-height:10rem; max-height:38rem; overflow:auto; border-top:1px solid var(--edge); border-bottom:1px solid var(--edge) }
+#preview img { display:block; width:100%; height:auto; margin:auto; max-width:52rem }
+#preview pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:0 }
+.row { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap }
+.details .row { margin-top:.55rem }
+.selection { margin-top:1rem }
+.selection ul { padding-left:1.3rem }
+.selection li { margin:.35rem 0; overflow-wrap:anywhere }
+.selection li button { min-height:2rem; margin-left:.55rem }
+#copyText { width:100%; margin-top:.6rem; min-height:6rem; font:inherit; background:var(--bg); color:var(--ink) }
+@media (max-width:670px) { .layout { grid-template-columns:1fr } #results { max-height:13rem } }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Court Filing System</h1>
-    <ul>
-      <li><a href="https://chatgpt.com/plugins/plugins_6b2185db18b08191bd67c3fcb76cb9d3">Open the private plugin</a> to find forms, inspect PDF fields, and create drafts.</li>
-      <li><a href="court-filing-system-1.1.0/plugins/court-filing-system/START-HERE.html">Start here</a></li>
-      <li><a href="court-filing-system-1.1.0/plugins/court-filing-system/references/form-catalog.html">SCAO form catalog</a></li>
-      <li><a href="court-filing-system-1.1.0/plugins/court-filing-system/references/template-catalog.md">Editable template catalog</a></li>
-      <li><a href="court-filing-system-1.1.0.zip" download>Download plugin ZIP</a> · <a href="court-filing-system-1.1.0.zip.sha256">SHA-256</a></li>
-    </ul>
-  </main>
+<main>
+<header>
+<h1>Michigan Court Documents</h1>
+<p class="muted">Browse official SCAO forms and private editable templates.</p>
+</header>
+<div class="layout">
+<section class="panel" aria-label="Search court documents">
+<div class="controls">
+<label for="search">Find a document</label>
+<input id="search" type="search" placeholder="Form number or title" autocomplete="off">
+<select id="kind" aria-label="Document type">
+<option value="">All documents</option>
+<option value="form">Official SCAO forms</option>
+<option value="template">Private templates</option>
+</select>
+<p id="count" class="muted" role="status"></p>
+</div>
+<ul id="results" aria-label="Search results"></ul>
+</section>
+<section class="panel" aria-labelledby="title">
+<div class="details">
+<h2 id="title" tabindex="-1">Document preview</h2>
+<p id="source" class="muted"></p>
+<div id="actions" class="row" hidden>
+<button id="select" type="button" aria-pressed="false">Select document</button>
+<a id="original" target="_blank" rel="noopener noreferrer">Open source</a>
+</div>
+</div>
+<div id="preview" tabindex="0" aria-label="Preview"><p class="muted">Choose a search result to open its preview.</p></div>
+<div id="paging" class="details row" hidden>
+<button id="prev" type="button">Previous page</button>
+<span id="page" role="status"></span>
+<button id="next" type="button">Next page</button>
+</div>
+</section>
+</div>
+<section class="panel selection" aria-labelledby="selectionTitle">
+<div class="row">
+<h2 id="selectionTitle">Selected documents</h2>
+<button id="share" type="button" disabled>Copy selection</button>
+</div>
+<p id="selectionStatus" role="status" class="muted"></p>
+<ul id="selected" hidden></ul>
+<textarea id="copyText" aria-label="Selection to copy" readonly hidden></textarea>
+</section>
+</main>
+<script>
+const catalog=__COURT_DATA__;
+const embedded = window.parent !== window;
+const byId = id => document.getElementById(id);
+const search = byId('search');
+const resultList = byId('results');
+const preview = byId('preview');
+const documents = [
+  ...catalog.forms.map(item => ({...item, kind: 'form'})),
+  ...catalog.templates.map(item => ({...item, kind: 'template'})),
+];
+const selection = new Map();
+const pending = new Map();
+let sequence = 0;
+let active;
+let currentPage = 1;
+let previewRequest = 0;
+let connected = false;
+let initialSearchApplied = false;
+let userSearched = false;
+const key = item => item.kind + ':' + item.id;
+const sourceName = item => item.kind === 'form' ? 'Official SCAO form' : 'Private editable template';
+
+function notify(method, params) {
+  window.parent.postMessage({jsonrpc: '2.0', method, params}, '*');
+}
+
+function call(method, params, timeout = 45000) {
+  return new Promise((resolve, reject) => {
+    const id = ++sequence;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('The host did not respond.'));
+    }, timeout);
+    pending.set(id, {resolve, reject, timer});
+    window.parent.postMessage({jsonrpc: '2.0', id, method, params}, '*');
+  });
+}
+
+function applyInput(input) {
+  if (initialSearchApplied || userSearched || typeof input?.query !== 'string') return;
+  initialSearchApplied = true;
+  search.value = input.query;
+  renderCatalog();
+}
+
+window.addEventListener('message', event => {
+  if (!embedded || event.source !== window.parent || event.data?.jsonrpc !== '2.0') return;
+  const message = event.data;
+  const request = pending.get(message.id);
+  if (request && !message.method) {
+    clearTimeout(request.timer);
+    pending.delete(message.id);
+    if (message.error) request.reject(new Error(message.error.message));
+    else request.resolve(message.result);
+  }
+  if (message.method === 'ui/notifications/tool-input') applyInput(message.params?.arguments);
+});
+
+function renderCatalog() {
+  const query = search.value.toLowerCase().trim();
+  const terms = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const compact = terms.join('');
+  const kind = byId('kind').value;
+  const matches = documents.filter(item => {
+    if (kind && kind !== item.kind) return false;
+    const searchable = (item.id + ' ' + item.title).toLowerCase();
+    return item.id.toLowerCase().replace(/\W/g, '') === compact ||
+      terms.every(term => searchable.includes(term));
+  });
+  byId('count').textContent = matches.length ? matches.length + ' documents' : 'No matching documents';
+  resultList.replaceChildren();
+  for (const item of matches) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = item.title;
+    const meta = document.createElement('small');
+    meta.textContent = item.kind === 'form' ? item.id + ' · SCAO form' : 'Private template';
+    button.append(meta);
+    button.setAttribute('aria-current', String(active && key(active) === key(item) || false));
+    button.addEventListener('click', () => {
+      resultList.querySelector('[aria-current="true"]')?.setAttribute('aria-current', 'false');
+      button.setAttribute('aria-current', 'true');
+      openDocument(item);
+      byId('title').focus();
+    });
+    row.append(button);
+    resultList.append(row);
+  }
+}
+
+function setPreviewStatus(text) {
+  const status = document.createElement('p');
+  status.className = 'muted';
+  status.setAttribute('role', 'status');
+  status.textContent = text;
+  preview.replaceChildren(status);
+}
+
+async function requestPreview(args) {
+  if (!embedded) {
+    const response = await fetch('/preview?' + new URLSearchParams(args));
+    if (!response.ok) throw new Error('Preview request failed');
+    return response.json();
+  }
+  await hostReady;
+  const name = 'court-filing-system-browse-documents';
+  const result = connected
+    ? await call('tools/call', {name, arguments: args})
+    : await window.openai?.callTool?.(name, args);
+  if (result?.isError) throw new Error('Preview request failed');
+  return result?.structuredContent ?? result;
+}
+
+async function showPage(page) {
+  const item = active;
+  const request = ++previewRequest;
+  byId('paging').hidden = true;
+  setPreviewStatus('Loading preview…');
+  try {
+    const data = await requestPreview({kind: item.kind, id: item.id, page});
+    if (request !== previewRequest) return;
+    if (typeof data?.image === 'string' && data.image.length) {
+      const image = document.createElement('img');
+      image.alt = item.title + ', page ' + page;
+      image.src = 'data:image/jpeg;base64,' + data.image;
+      preview.replaceChildren(image);
+    } else if (typeof data?.text === 'string' && data.text.length) {
+      const template = document.createElement('pre');
+      template.textContent = data.text;
+      preview.replaceChildren(template);
+    } else {
+      throw new Error('Empty preview');
+    }
+    preview.scrollTop = 0;
+    currentPage = page;
+    const pages = data.pages || 1;
+    byId('paging').hidden = pages <= 1;
+    byId('prev').disabled = page <= 1;
+    byId('next').disabled = page >= pages;
+    byId('page').textContent = 'Page ' + page + ' of ' + pages;
+  } catch {
+    if (request === previewRequest) setPreviewStatus('Preview unavailable. Open the source to view this document.');
+  }
+}
+
+function openDocument(item) {
+  active = item;
+  byId('title').textContent = item.title;
+  byId('source').textContent = [sourceName(item), item.kind === 'form' && item.id,
+    item.revision && 'Catalog revision ' + item.revision].filter(Boolean).join(' · ');
+  byId('original').href = item.url;
+  byId('original').textContent = item.kind === 'form' ? 'Open official PDF' : 'Open private template';
+  byId('actions').hidden = false;
+  renderSelection();
+  showPage(1);
+}
+
+function renderSelection() {
+  const list = byId('selected');
+  list.replaceChildren();
+  list.hidden = !selection.size;
+  byId('share').disabled = !selection.size && !embedded;
+  byId('selectionStatus').textContent = selection.size ? selection.size + ' selected' : 'No documents selected';
+  byId('copyText').hidden = true;
+  if (active) {
+    const selected = selection.has(key(active));
+    byId('select').setAttribute('aria-pressed', String(selected));
+    byId('select').textContent = selected ? 'Remove from selection' : 'Select document';
+  }
+  for (const item of selection.values()) {
+    const entry = document.createElement('li');
+    entry.textContent = item.title;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + item.title + ' from selection');
+    remove.addEventListener('click', () => {
+      selection.delete(key(item));
+      renderSelection();
+      byId('select').focus();
+    });
+    entry.append(remove);
+    list.append(entry);
+  }
+}
+
+async function shareSelection() {
+  const selected = [...selection.values()];
+  const entries = selected.map(item => [item.id, item.title, sourceName(item), item.revision, item.url]
+    .filter(Boolean).join(' · '));
+  const content = entries.length ? 'Selected court documents:\n' + entries.join('\n') : 'No court documents selected.';
+  const status = byId('selectionStatus');
+  try {
+    if (embedded) {
+      await hostReady;
+      if (connected) {
+        await call('ui/update-model-context', {
+          content: [{type: 'text', text: content}],
+          structuredContent: {selectedDocuments: selected},
+        });
+      } else if (window.openai?.setWidgetState) {
+        await window.openai.setWidgetState({modelContent: {selectedDocuments: selected}, privateContent: {}});
+      } else {
+        throw new Error('Chat host unavailable');
+      }
+      status.textContent = selected.length ? 'Selection shared with chat.' : 'Chat selection cleared.';
+    } else {
+      await navigator.clipboard.writeText(content);
+      status.textContent = 'Selection copied.';
+    }
+  } catch {
+    const copyBox = byId('copyText');
+    copyBox.value = content;
+    copyBox.hidden = false;
+    copyBox.focus();
+    copyBox.select();
+    status.textContent = 'Copy the selected text to use it elsewhere.';
+  }
+}
+
+search.addEventListener('input', () => {
+  userSearched = true;
+  renderCatalog();
+});
+byId('kind').addEventListener('change', renderCatalog);
+byId('prev').addEventListener('click', () => showPage(currentPage - 1));
+byId('next').addEventListener('click', () => showPage(currentPage + 1));
+byId('select').addEventListener('click', () => {
+  if (selection.has(key(active))) selection.delete(key(active));
+  else selection.set(key(active), active);
+  renderSelection();
+});
+byId('share').addEventListener('click', shareSelection);
+const hostReady = embedded ? call('ui/initialize', {
+  appInfo: {name: 'Michigan Court Documents', version: '1.0.0'},
+  appCapabilities: {},
+  protocolVersion: '2026-01-26',
+}, 4000).then(() => {
+  connected = true;
+  notify('ui/notifications/initialized');
+  new ResizeObserver(() => notify('ui/notifications/size-changed', {
+    height: Math.ceil(document.body.getBoundingClientRect().height),
+  })).observe(document.body);
+}).catch(() => {
+  applyInput(window.openai?.toolInput);
+}) : Promise.resolve();
+if (embedded) byId('share').textContent = 'Update chat selection';
+window.addEventListener('openai:set_globals', event => applyInput(event.detail?.globals?.toolInput));
+applyInput(window.openai?.toolInput);
+renderCatalog();
+renderSelection();
+</script>
 </body>
 </html>
