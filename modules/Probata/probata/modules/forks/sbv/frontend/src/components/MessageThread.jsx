@@ -930,7 +930,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                   <div className={pagedReader ? "sbv-table-message" : undefined}
                     style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: timelineUrl ? '90%' : '70%' }}>
                     {/* Sender label for received messages in group conversations */}
-                    {showSenderLabel && (
+                    {showSenderLabel && !timelineUrl && (
                       <div className="small text-muted mb-1 ms-2" style={{ fontSize: '0.7rem' }}>
                         {timelineUrl ? message.sender : isMessenger ? (message.sender || 'Unknown sender') : getSenderDisplayName(message)}
                       </div>
@@ -954,6 +954,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                       }}
                     >
                       <div className={pagedReader ? "card-body sbv-table-bubble-body" : "card-body py-1 px-2"}>
+                        {timelineUrl && <strong className="sbv-row-sender">{message.sender || (isSent ? "Sent" : "Received")}</strong>}
+                        <div className={timelineUrl ? "sbv-row-content" : undefined}>
                         {message.body && (
                           <div style={{whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.875rem', lineHeight: '1.3'}}>
                             {message.body}
@@ -991,6 +993,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                             alt="MMS attachment"
                           />
                         )}
+                        </div>
                         <div
                           className={`${pagedReader ? "sbv-table-time" : "mt-1"} d-flex flex-wrap align-items-center gap-1 ${
                             isSent ? 'text-white-50' : 'text-muted'

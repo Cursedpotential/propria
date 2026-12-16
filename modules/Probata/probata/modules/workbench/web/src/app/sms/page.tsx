@@ -55,15 +55,15 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
       setBusy(false);
     }
   }
-  return <div className="mx-auto w-full max-w-3xl px-3 py-3 text-sm">
-    <div className="flex flex-wrap items-center gap-4">
+  return <section aria-label="Backup import" className="text-sm">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-pw-border-subtle py-1">
+      <Button type="button" size="sm" variant="outline" disabled={busy} aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>{expanded ? "Close backup picker" : "Process a placed backup"}</Button>
       <a className="underline" href="/workspace?view=units&src_data=browse">Browse files</a>
-      <button type="button" className="underline" disabled={busy} aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}>{expanded ? "Close backup picker" : "Process a placed backup"}</button>
       <a className="underline" href="/sbv/">Messages</a>
     </div>
-    {expanded && <div className="mt-3 grid gap-3 rounded-pw-control border border-pw-border-subtle p-3">
-      <p>For a new XML, browse files and apply its Package to your SMS Cell first. Only your placed backups appear here. Backups awaiting decisions are below.</p>
+    {expanded && <div className="mt-2 grid gap-2 rounded-pw-control border border-pw-border-subtle p-2 sm:p-3">
+      <p className="text-xs text-pw-text-muted">Apply a new XML’s Package to your SMS Cell in Browse files to add it here.</p>
       {placed.isPending ? <p role="status">Reading placed backups…</p> :
         placed.isError ? <p role="alert">{placed.error.message}</p> :
         !available.length ? <p>No other placed SMS backups found.</p> :
@@ -77,18 +77,20 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
         {past.isError && <p role="alert">{past.error.message}</p>}
         {last && <button className="text-left underline" disabled={busy}
           onClick={() => showExport(last.run_id, chosen)}>View last export · {last.status} · {new Date(last.created_at).toLocaleString()}</button>}
-        <label>Your number on this device, if known
+        <label className="min-w-0 text-xs">Your number on this device, if known
           <input className="mt-1 block w-full rounded bg-pw-surface-raised p-2" type="tel" disabled={busy}
             value={lines} onChange={e => setLines(e.target.value)} placeholder="Leave blank to reuse saved lines, or separate numbers with commas" />
         </label>
-        <p>Processing checks saved Keep and Drop choices. If everything is decided, export starts automatically. Otherwise, review the remaining conversations.</p>
-        <Button disabled={busy || past.isPending || past.isError || last?.status === "running"} onClick={process}>
-          {busy ? "Reading backup…" : last ? "Process again" : "Process backup"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button size="sm" disabled={busy || past.isPending || past.isError || last?.status === "running"} onClick={process}>
+            {busy ? "Reading backup…" : last ? "Process again" : "Process backup"}
+          </Button>
+          <p className="text-xs text-pw-text-muted">Saved choices are reused. Fully decided backups export automatically.</p>
+        </div>
       </>}
       {error && <p role="alert">{error} Check the review queue and last export before starting again.</p>}
     </div>}
-  </div>;
+  </section>;
 }
 
 type Job = { run: string; source: string; name: string };
@@ -165,16 +167,18 @@ function SmsReview() {
             if (choices.size) await Promise.all(reviews.map((q,i) =>
               !ready.includes(items[i].source_id) && q.data && q.refetch({ throwOnError: true })));
           },
-        }} /> : <>{picker}{!sources.error && !items.length && <p className="p-4">No backups waiting for review.</p>}</>)}
+        }} /> : <section className="mx-auto w-full max-w-5xl px-3 py-2">{picker}{!sources.error && !items.length && <p className="py-3 text-sm text-pw-text-muted">No backups waiting for review.</p>}</section>)}
     </div>
-    {job && <footer className="sticky bottom-0 z-20 flex min-w-0 items-center gap-2 border-t bg-pw-canvas px-2 py-2 text-xs">
+    {job && <footer className="sticky bottom-0 z-20 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-pw-border-subtle bg-pw-canvas px-3 py-1.5 text-xs">
       {jobs.length > 1 ? <select className="max-w-[32%] bg-pw-surface-raised" aria-label="Export receipt" value={job.run}
         onChange={e => setFocus(e.target.value)}>{jobs.map((j,i) => <option key={j.run} value={j.run}>{j.name} · {progress[i]?.data?.workflow_status ?? "Checking"}</option>)}</select>
-        : <span className="max-w-[32%] truncate">{result?.source_file_name || job.name}</span>}
-      <span className="min-w-0 grow" role="status">{[running > 1 && `${running} active`,receipt,state].filter(Boolean).join(" · ")}</span>
-      <a className="underline" href="/sbv/?table=sms_raw">RAW</a>
-      <a className="underline" href="/activity">Activity</a>
-      <button className="underline" aria-label="Refresh status" onClick={() => void check.refetch()}>Refresh</button>
+        : <span className="max-w-[42%] truncate" title={result?.source_file_name || job.name}>{result?.source_file_name || job.name}</span>}
+      <span className="min-w-0 flex-1 break-words" role="status">{[running > 1 && `${running} active`,receipt,state].filter(Boolean).join(" · ")}</span>
+      <nav aria-label="Export receipt actions" className="flex flex-wrap items-center gap-x-3">
+        <a className="underline" href="/sbv/?table=sms_raw">RAW</a>
+        <a className="underline" href="/activity">Activity</a>
+        <button type="button" className="underline" aria-label="Refresh status" onClick={() => void check.refetch()}>Refresh</button>
+      </nav>
     </footer>}
   </div>;
 }

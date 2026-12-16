@@ -23,18 +23,21 @@ function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
   const [expanded, setExpanded] = useState(false);
   if (!messages?.length) return <p role="alert">Messages unavailable. Reopen this backup before deciding.</p>;
   return <>
-    <ol className="mt-2 space-y-2">
+    <ol aria-label={`Message preview for ${label}`} className="mt-1.5 grid gap-1">
       {(expanded ? messages : messages.slice(0, 4)).map((message, i) => {
         const sent = message.type === 2;
-        return <li key={i} className={sent ? "ml-auto w-fit max-w-[92%] rounded-lg bg-pw-surface-selected px-3 py-2" : "w-fit max-w-[92%] rounded-lg bg-pw-surface-raised px-3 py-2"}>
-          <div className="mb-1 text-xs text-pw-text-muted">
-            {sent ? "You" : message.sender || label} · {message.date ? new Date(message.date * 1000).toLocaleString() : "Date unknown"}
+        const timestamp = message.date ? new Date(message.date * 1000) : null;
+        const knownDate = timestamp && Number.isFinite(timestamp.getTime()) ? timestamp : null;
+        return <li key={i} className={`min-w-0 rounded-pw-control px-2 py-1 sm:grid sm:grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)] sm:items-baseline sm:gap-2 ${sent ? "bg-pw-surface-selected" : "bg-pw-surface-raised"}`}>
+          <div className="min-w-0 break-words text-xs leading-relaxed text-pw-text-muted">
+            <span className="font-medium">{sent ? "You" : message.sender || label}</span>
+            {knownDate ? <> · <time dateTime={knownDate.toISOString()}>{knownDate.toLocaleString()}</time></> : " · Date unknown"}
           </div>
-          <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{message.body || (message.record_type === 2 ? "MMS without text" : "SMS without text")}</p>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{message.body || (message.record_type === 2 ? "MMS without text" : "SMS without text")}</p>
         </li>;
       })}
     </ol>
-    {messages.length > 4 && <button type="button" aria-expanded={expanded} className="mt-2 text-sm underline"
+    {messages.length > 4 && <button type="button" aria-expanded={expanded} className="mt-1 text-xs underline"
       onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer" : `Show ${messages.length - 4} more messages`}</button>}
   </>;
 }
@@ -83,26 +86,26 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
     }
   }
 
-  return <section className="mx-auto w-full min-w-0 max-w-3xl px-3 py-2" aria-label="Message review">
+  return <section className="mx-auto w-full min-w-0 max-w-5xl px-3 py-2" aria-label="Message review">
     {live?.importControls && (busy || choices.size > 0
-      ? <p className="text-xs">Save your decisions before opening another backup.</p>
+      ? <p className="border-b border-pw-border-subtle py-1.5 text-xs text-pw-text-muted">Save your decisions before opening another backup.</p>
       : live.importControls)}
     <fieldset disabled={live?.processing} className="min-w-0">
-    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-pw-canvas py-3">
-      <div className="min-w-0 grow">
-        <h1 className="text-base font-semibold">{left ? `${left} left to review` : "Ready to export"}</h1>
-        <p className="text-xs">{backups.length} backups · {ready.length} ready</p>
+    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-pw-border-subtle bg-pw-canvas py-1.5">
+      <div className="flex min-w-0 grow flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h1 className="text-sm font-semibold">{left ? `${left} left to review` : ready.length ? "Ready to export" : "Review decisions"}</h1>
+        <p className="text-xs text-pw-text-muted">{backups.length} backups · {ready.length} ready</p>
       </div>
-      <Button disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
+      <Button size="sm" disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
         {busy ? "Saving…" : !ready.length ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
       </Button>
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
     </header>
-    <details className="py-2 text-sm">
-      <summary className="cursor-pointer">Check new messages by backup · counts may overlap</summary>
+    <details className="border-b border-pw-border-subtle py-1.5 text-xs">
+      <summary className="cursor-pointer">New messages by backup · counts may overlap</summary>
       {summaries.map(({ source_id, file_name, page, selected, checked, fresh, present }) =>
         <details key={source_id} className="py-1">
-          <summary>{file_name} · {checked ? `${fresh.toLocaleString()} new · ${present.toLocaleString()} already in RAW` : "Comparison unavailable"}</summary>
+          <summary className="cursor-pointer break-words">{file_name} · {checked ? `${fresh.toLocaleString()} new · ${present.toLocaleString()} already in RAW` : "Comparison unavailable"}</summary>
           {selected.map(t => <p key={t.thread_key}>{t.names?.join(", ")} {t.thread_key} · {t.new_messages} new</p>)}
         </details>)}
     </details>
@@ -116,14 +119,19 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       {[...pending.values()].map(({thread, files}) => {
         const label = smsParticipants(thread).map(p => p.name).join(", ") || thread.thread_key;
         const choice = choices.get(thread.thread_key);
-        return <li key={thread.thread_key} className="py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 break-words">
-              <h2 className="font-semibold">{label}</h2>
-              <p className="text-xs text-pw-text-muted">{files.join(" · ")}</p>
+        return <li key={thread.thread_key} className="py-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0 flex-1 break-words">
+              <h2 className="text-sm font-semibold">{label}</h2>
               {label !== thread.thread_key && <p className="break-all text-xs text-pw-text-muted">{thread.thread_key}</p>}
+              <details className="mt-0.5 text-xs text-pw-text-muted">
+                <summary className="cursor-pointer">Source {files.length === 1 ? "backup" : `backups (${files.length})`}</summary>
+                <ul className="break-all pl-4">
+                  {files.map((file, index) => <li className="list-disc" key={`${file}:${index}`}>{file}</li>)}
+                </ul>
+              </details>
             </div>
-            <div role="group" aria-label={`Decision for ${label}`} className="flex gap-2">
+            <div role="group" aria-label={`Decision for ${label}`} className="flex shrink-0 gap-1">
               {(["keep", "always_remove"] as const).map(value =>
                 <Button key={value} size="sm" variant={choice === value ? "default" : "outline"}
                   disabled={!live || busy || !thread.preview?.length} aria-pressed={choice === value}
@@ -140,7 +148,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
         </li>;
       })}
     </ul>
-    {pending.size > 0 && <p className="py-3 text-sm">Keep and Drop apply across backups. Saving starts only fully decided backups. The rest stay here.</p>}
+    {pending.size > 0 && <p className="py-1.5 text-xs text-pw-text-muted">Keep and Drop apply across backups. Saving exports fully decided backups and keeps the rest in review.</p>}
     </fieldset>
   </section>;
 }
