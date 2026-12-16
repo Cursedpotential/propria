@@ -27,6 +27,7 @@ services:
       SEAFILE_SERVER_PROTOCOL: https
       CSRF_TRUSTED_ORIGINS: https://seafile.int.mitechconsult.com
       SEAFILE_MYSQL_DB_HOST: db
+      SEAFILE_MYSQL_DB_PORT: ${SEAFILE_MYSQL_DB_PORT:?Set the shared MariaDB port in Coolify}
       SEAFILE_MYSQL_DB_USER: seafile
       SEAFILE_MYSQL_DB_CCNET_DB_NAME: ccnet_db
       SEAFILE_MYSQL_DB_SEAFILE_DB_NAME: seafile_db
