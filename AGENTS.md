@@ -24,6 +24,7 @@ Owner, 2026-11-29 18:21 EST: project-wide, for the duration of the project.
 5. **No extra guardrails in the application code** unless they are absolutely necessary. (This is about what we build. The hooks and rules that govern agent sessions are separate; owner 2026-12-02.)
 6. **No extra complications.** Keep it as simple as possible.
 7. **Check everything against everything before acting.** Owner, 2026-12-02 12:10: "EVERYTHING GETS CHECKED AGAINST EVERYTHING BEFORE, THATS HOW FUCKING SYSTEMS WORK". Applies to every agent.
+8. **Log every file move and consolidation.** Owner, 2026-12-15. Before changing files, persist the operation ID, time, actor, exact source and intended destination, source version or digest, and size in a durable owner-readable ledger outside the affected folders. Record the verified destination identity and size, the observed source disposition and the receipt or failure. Record folder removals too. Preserve incomplete entries across interruption. Mark reconstructed history and unknowns explicitly. Keep private paths and evidence out of Git. A copy with the source still present is not a completed move.
 
 ## Progressive discovery
 
