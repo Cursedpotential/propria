@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import mimetypes
 import stat
 import zipfile
@@ -14,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from server.api.sms_drive_attachments import CHUNK_SIZE, _byte_range
+from server.api.sms_drive_attachments import CHUNK_SIZE, _byte_range, _recovery_index
 
 
 def _canonical_path(path: str) -> bool:
@@ -57,6 +58,32 @@ async def native_zip_attachment(placement, row: dict, member: str, range_header:
             raise HTTPException(404, "The native attachment's exact ZIP placement was not found")
 
 
+def _recovered_member(resources, archive, entry, member):
+    """An explicitly indexed companion must belong to the identical exported conversation."""
+    import httpx
+    from casebible_index.gdrive_store import open_gdrive_pinned_file
+    from casebible_index.object_store import configured_credentials
+    from propria_containerkit.preview import MAX_ZIP_ENTRY
+
+    binding = _recovery_index().get("native", {}).get(entry["package_id"], {})
+    if binding.get("placed_version") != entry["location"]["version"] or member not in binding.get("members", []):
+        raise HTTPException(404, "Attachment absent from the source export")
+    client = resources.enter_context(httpx.Client(timeout=60))
+    source = resources.enter_context(open_gdrive_pinned_file(
+        configured_credentials("gdrive"), binding["version"], binding["size"], client
+    ))
+    original = resources.enter_context(zipfile.ZipFile(source))
+    index = str(PurePosixPath(member).parent.parent / "index.html")
+    for candidate in (archive, original):
+        indexes = [f for f in candidate.infolist() if f.filename == index]
+        if len(indexes) != 1 or indexes[0].file_size > MAX_ZIP_ENTRY:
+            raise HTTPException(409, "Cannot verify the exported conversation")
+        with candidate.open(indexes[0]) as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != binding["index_sha256"]:
+                raise HTTPException(409, "The recovery conversation differs from the placed export")
+    return original, binding["version"]
+
+
 def _open_companion(workspace, entry: dict, member: str, range_header: str | None) -> StreamingResponse:
     from propria_containerkit.pins import primary_uri
     from propria_containerkit.preview import MAX_ZIP_ENTRY, PinnedPreviewUnavailable
@@ -83,6 +110,8 @@ def _open_companion(workspace, entry: dict, member: str, range_header: str | Non
                                           scheme=location.get("storage_scheme") or "b2")):
                 raise HTTPException(409, "The native attachment's ZIP placement changed")
             archive = resources.enter_context(zipfile.ZipFile(source))
+            if member not in archive.namelist():
+                archive, version = _recovered_member(resources, archive, entry, member)
             entries = [item for item in archive.infolist() if item.filename == member]
             if len(entries) != 1:
                 raise HTTPException(404, "The native attachment was not found as a unique ZIP member")
