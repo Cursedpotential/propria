@@ -110,9 +110,12 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 			saved.Input.ExpectedCount != n.ExpectedCount || saved.Input.SHA256 != n.SHA256 {
 			return nil, errors.New("native source version already bound to different import inputs")
 		}
-		if saved.Input.Zone != n.Zone {
+		// Revisit missing projections after a reviewed identifier correction.
+		recheck := saved.Status == "completed" && saved.Receipt != nil && table == "imessage_raw" &&
+			n.Zone == "UTC" && saved.Input.Zone == n.Zone && saved.Receipt.Normalized < saved.Receipt.Parsed
+		if saved.Input.Zone != n.Zone || recheck {
 			if saved.Status != "completed" || saved.Receipt == nil || saved.Receipt.Parsed != n.ExpectedCount ||
-				table != "imessage_raw" || saved.Input.Zone != "" || n.Zone != "UTC" {
+				table != "imessage_raw" || (saved.Input.Zone != "" && !recheck) || n.Zone != "UTC" {
 				return nil, errors.New("only an unresolved completed iMessage export can be confirmed as UTC")
 			}
 			count, err := s.projectNative(ctx, table, runID, n.ThreadKey, &n)
@@ -122,7 +125,7 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 			saved.Receipt.Normalized = count
 			if _, err := s.query(ctx, fmt.Sprintf(`UPDATE type::record('run', %s)
 				SET native_input.zone = %s, native_receipt.normalized = %d,
-				zone_review = {actor: %s, zone: %s, confirmed_at: time::now()} RETURN NONE;`,
+				zone_review = zone_review ?? {actor: %s, zone: %s, confirmed_at: time::now()} RETURN NONE;`,
 				lit(runID), lit(n.Zone), count, lit(n.Actor), lit(n.Zone))); err != nil {
 				return nil, err
 			}

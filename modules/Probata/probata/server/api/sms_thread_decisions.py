@@ -22,6 +22,7 @@ class ReviewedThreads(BaseModel):
 class PhoneConfirmation(BaseModel):
     phone: str = Field(pattern=r"^\+[1-9][0-9]{6,14}$")
     person: str = Field(pattern=r"^person:.+$")
+    all_dates: bool = False
 
 
 def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[list[Any]]]) -> None:
@@ -39,12 +40,18 @@ def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[l
             "{ {status:'missing'} } ELSE { "
             "LET $id = fn::sbr_identifier($phone); "
             "LET $prior = fn::resolve_identifier($id, NONE); "
-            "IF $prior.persons = [$person] { {status:'confirmed'} } ELSE IF "
-            "$prior.status NOTINSIDE ['unknown','unlinked'] { {status:'conflict'} } ELSE { "
+            f"LET $all = {json.dumps(body.all_dates)}; "
+            "LET $open = SELECT VALUE id FROM identifies WHERE in = $id AND out = $person "
+            "AND state = 'confirmed' AND valid_from = NONE AND valid_to = NONE; "
+            "IF $prior.persons = [$person] AND (!$all OR array::len($open) > 0) "
+            "{ {status:'confirmed'} } ELSE IF "
+            "$prior.persons != [$person] AND $prior.status NOTINSIDE ['unknown','unlinked'] "
+            "{ {status:'conflict'} } ELSE { "
             "IF !record::exists($id) { CREATE $id SET kind='phone', normalized_value=$phone, "
             "class='person_line', created_by='matt' }; "
             "RELATE $id->identifies->$person SET state='confirmed', source=$run, "
-            "source_kind='owner_confirmation', basis='Owner confirmed the phone on this SMS backup', "
+            "source_kind='owner_confirmation', basis=IF $all { 'Owner confirmed the phone across all dates' } "
+            "ELSE { 'Owner confirmed the phone on this SMS backup' }, "
             f"asserted_by={json.dumps(actor.subject)}, asserted_at=time::now(), recorded_at=time::now(); "
             "{status:fn::resolve_identifier($id,NONE).status} } } }"
         )

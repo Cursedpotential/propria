@@ -77,6 +77,7 @@ IF array::len($owners) = 1 AND array::len($known) = 1 {
         WHERE runs CONTAINS $runID AND thread_key = $key AND platform = $platform
         AND native_record.Status = 'parsed' AND native_record.Kind = 'message'
         AND direction IN ['inbound', 'outbound'] AND date != NONE
+        AND !record::exists(type::record('message', [$platform, record::id(id)]))
         AND (time_status IN ['source_offset', 'source_epoch']
             OR (time_status = 'local_zone_confirmed' AND string::matches(raw_timestamp, /[0-9]:[0-9]{2}/)))) {
         LET $date = time::from_millis(<int>$row.date);
