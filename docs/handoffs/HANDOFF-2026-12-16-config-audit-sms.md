@@ -39,3 +39,9 @@ The live timeline displayed 97,185 messages and 18 source controls in a 1910 by 
 ## Remaining work
 
 Verify a new managed upload, a combined decision save, and an owner-authored annotation write when available. Reconcile historical RAW receipts and continue TASK-295 configuration and duplicate review. Retain the separate source inventories and the recovery index when rotating the Drive deployment.
+
+## Workbench self-service readback, December 16
+
+TASK-21. The owner’s already placed Google Drive XML completed through SMS review using Process again. Workbench returned to review automatically. View last export reopened the current receipt. Of 217 encountered XML entries, 211 distinct message identities were already in RAW and zero were added. The run recorded cache clearance. Read-only verification found 211 RAW rows linked to this run and 211 corresponding normalized rows. No saved choices changed. This verifies the previously decided duplicate path.
+
+The remaining standard-named candidate without a matching run has an existing historical Package that fails active bucket readback. Its Drive parent did not appear under the mounted Studio root. Reconcile that placement through supported recovery before attempting another adoption. Fresh placement, new unique rows, and a pending choice remain unverified by this run. The private receipt is stored beside the owner's prior SBV JSONL receipts.
