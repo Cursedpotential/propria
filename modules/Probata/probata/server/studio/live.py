@@ -1,9 +1,8 @@
 """One live-query channel from SurrealDB to the browser (plan D10).
 
-The backend holds one persistent WebSocket per SurrealDB endpoint. Each source (Container Studio's working tables
-in container_studio/workspace, the platform catalog in intake/context) gets its own session on that socket, signed
-in with its own scoped login, and subscribes with LIVE SELECT to each of its tables. Every change is fanned out to
-browsers on GET /api/live as Server-Sent Events. Writes never go through here; they stay on the kit's API.
+The backend holds one persistent WebSocket per SurrealDB endpoint. Studio and the platform catalog
+subscribe through separate sessions using Studio's scoped login. The catalog must match PLATFORM_STORE.
+Browsers receive changes on GET /api/live as Server-Sent Events. Writes stay on the kit's API.
 
 Event contract (proposed to propria-5c, 2026-11-04):
 
@@ -128,29 +127,21 @@ def studio_source(env: Mapping[str, str]) -> LiveSource | str:
     return LiveSource("studio", url, namespace, database, signin, STUDIO_TABLES)
 
 
-def catalog_source(env: Mapping[str, str]) -> LiveSource | str:
-    """Build the platform catalog source (intake/context) from PROPRIA_CONTEXT_SURREAL_* settings.
+def catalog_source(env: Mapping[str, str], studio: LiveSource | str) -> LiveSource | str:
+    """Use Studio's database-scoped session credentials only where the Platform catalog lives."""
+    if isinstance(studio, str):
+        return studio
+    try:
+        from casebible_index.platform_connection import configured_platform_store
 
-    Inputs: environment. Output: a LiveSource or an error string. Side effects: reads the password file named by
-    PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE when no PROPRIA_CONTEXT_SURREAL_PASSWORD is set. Same names the
-    Superindex used for intake/context, so one secret serves the catalog routes and this channel.
-    """
-    url = (env.get("PROPRIA_CONTEXT_SURREAL_URL") or "").strip()
-    database = (env.get("PROPRIA_CONTEXT_SURREAL_DATABASE") or "context").strip()
-    user = (env.get("PROPRIA_CONTEXT_SURREAL_USER") or "").strip()
-    password = env.get("PROPRIA_CONTEXT_SURREAL_PASSWORD") or ""
-    password_file = env.get("PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE") or ""
-    if not url or not user:
-        return "not configured: set PROPRIA_CONTEXT_SURREAL_URL and PROPRIA_CONTEXT_SURREAL_USER"
-    if not password and password_file:
-        try:
-            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
-        except OSError as exc:
-            return f"PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE is unreadable: {exc}"
-    if not password:
-        return "not configured: set PROPRIA_CONTEXT_SURREAL_PASSWORD or PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE"
-    signin = {"namespace": "intake", "database": database, "username": user, "password": password}
-    return LiveSource("catalog", url, "intake", database, signin, CATALOG_TABLES)
+        store = configured_platform_store(env)
+    except (ImportError, RuntimeError):
+        return "Platform catalog unavailable. Check PLATFORM_STORE and the Intake runtime."
+    if store != f"{studio.namespace}/{studio.database}":
+        return "Studio and PLATFORM_STORE disagree. Catalog notifications paused."
+    if studio.signin.get("namespace") != studio.namespace or studio.signin.get("database") != studio.database:
+        return "Catalog notifications require database-scoped Studio credentials."
+    return LiveSource("catalog", studio.url, studio.namespace, studio.database, dict(studio.signin), CATALOG_TABLES)
 
 
 @dataclass(eq=False)
@@ -178,11 +169,12 @@ class LiveHub:
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> LiveHub:
-        """Build the hub from CS_DB_* (studio) and PROPRIA_CONTEXT_SURREAL_* (catalog) settings. Never connects."""
+        """Bind the live subscriptions to Studio and the configured Platform Store without connecting."""
         env = os.environ if environ is None else environ
         sources: list[LiveSource] = []
         unconfigured: dict[str, str] = {}
-        for name, built in (("studio", studio_source(env)), ("catalog", catalog_source(env))):
+        studio = studio_source(env)
+        for name, built in (("studio", studio), ("catalog", catalog_source(env, studio))):
             if isinstance(built, LiveSource):
                 sources.append(built)
             else:
@@ -333,6 +325,7 @@ class LiveHub:
         previous = self.status.get(src.name)
         current = {
             "state": state,
+            "store": f"{src.namespace}/{src.database}",
             "error": error,
             "tables": tables if tables is not None else {t: "down" for t in src.tables},
         }

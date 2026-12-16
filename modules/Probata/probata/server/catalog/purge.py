@@ -1,4 +1,4 @@
-"""Purge one unit from the platform catalog, so a live test can remove the unit it registered.
+"""Purge one unit from the legacy catalog, using its dedicated database credentials.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-04. Owner rule: purge test data after live tests. Plan D7: the platform
 backend talks to SurrealDB intake/context directly, so this route runs in the Platform API, not as a relay to the
@@ -21,7 +21,7 @@ POST /api/unit-catalog/commands/purge {unit_id, expected_revision, reason}
 - Writes one receipt row to ``intake.unit_purge_receipt`` in the PostgreSQL process journal after the SurrealDB
   commit. The two stores share no transaction: if the receipt insert fails, the delete stands and the route
   answers 500 naming the missing receipt.
-- The delete reaches the /api/live channel (D10), which LIVE SELECTs both tables, as two ``delete`` events.
+- This legacy command stays on its original target. The live feed follows the configured Platform Store.
 
 The catalog key mirrors Intake's ``investigation/unit_catalog.py``: sha256 of canonical JSON
 ``[SCOPE, matter_id, unit_id]``. The matter is the server's configured matter, never the request body.
@@ -33,7 +33,7 @@ import hashlib
 import json
 import logging
 import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -358,23 +358,38 @@ class PostgresJournal:
         return {"receipt_id": int(row[0]), "purged_at": row[1].isoformat()}
 
 
+def _legacy_purge_connection(env: Mapping[str, str]) -> tuple[str, dict[str, str]] | str:
+    """Keep the old purge authority scoped to its original database, independent of live subscriptions."""
+    url = (env.get("PROPRIA_CONTEXT_SURREAL_URL") or "").strip()
+    database = (env.get("PROPRIA_CONTEXT_SURREAL_DATABASE") or "context").strip()
+    user = (env.get("PROPRIA_CONTEXT_SURREAL_USER") or "").strip()
+    password = env.get("PROPRIA_CONTEXT_SURREAL_PASSWORD") or ""
+    password_file = env.get("PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE") or ""
+    if not url or not user:
+        return "not configured: set PROPRIA_CONTEXT_SURREAL_URL and PROPRIA_CONTEXT_SURREAL_USER"
+    if not password and password_file:
+        try:
+            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+        except OSError as exc:
+            return f"PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE is unreadable: {exc}"
+    if not password:
+        return "not configured: set PROPRIA_CONTEXT_SURREAL_PASSWORD or PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE"
+    signin = {"namespace": "intake", "database": database, "username": user, "password": password}
+    return url, signin
+
+
 @asynccontextmanager
 async def context_client(env: dict[str, str] | None = None) -> AsyncIterator[Any]:
-    """Open one SDK client signed in to intake/context with the PROPRIA_CONTEXT_SURREAL_* settings.
-
-    Uses the same settings and password file as the /api/live catalog source. Raises PurgeRefused(503) naming the
-    missing setting.
-    """
-    from server.studio.live import catalog_source
+    """Open only the legacy purge target. Missing credentials disable this command."""
     from surrealdb import AsyncSurreal
 
-    source = catalog_source(dict(os.environ) if env is None else env)
+    source = _legacy_purge_connection(os.environ if env is None else env)
     if isinstance(source, str):
-        raise PurgeRefused(503, f"Platform catalog (intake/context) is {source}")
-    async with AsyncSurreal(source.url) as db:
-        signin: dict[str, Any] = dict(source.signin)
-        await db.signin(signin)
-        await db.use(source.namespace, source.database)
+        raise PurgeRefused(503, f"Legacy catalog is {source}")
+    url, signin = source
+    async with AsyncSurreal(url) as db:
+        await db.signin(dict(signin))
+        await db.use(signin["namespace"], signin["database"])
         yield db
 
 
