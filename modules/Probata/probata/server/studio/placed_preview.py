@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
+from functools import partial
 from pathlib import PurePosixPath
+from threading import Lock
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -16,28 +18,50 @@ from propria_containerkit.pins import primary_uri
 from propria_containerkit.placement import PlacementStore
 from propria_containerkit.preview import PinnedPreviewUnavailable
 
+from server.studio.placement_locations import active_stores, recovered_locations, working_location
+
+
+class _PlacementReads:
+    """Share immutable receipt reads across the file visitors in one listing only."""
+
+    def __init__(self, workspace):
+        self.store = PlacementStore(workspace)
+        self.plans = {}
+        self.recoveries = {}
+        self.lock = Lock()
+
+    def load(self, plan_id):
+        with self.lock:
+            if plan_id not in self.plans:
+                self.plans[plan_id] = self.store.get(plan_id), self.store.relocation(plan_id)
+            plan, relocation = self.plans[plan_id]
+            cell = plan["container_id"]
+            if cell not in self.recoveries:
+                self.recoveries[cell] = recovered_locations(self.store.membership, cell)
+            return plan, relocation, self.recoveries[cell]
+
 
 def placed_preview_reader(workspace, bucket_name: str):
     """Bind the host's existing placement workspace and configured source/upload buckets."""
 
     @contextmanager
-    def open_placed_file(package: dict, member: dict):
+    def open_placed_file(package: dict, member: dict, *, reads=None):
         uri = member["uri"]
         location = urlsplit(uri)
         key = unquote(location.path.removeprefix("/"))
         version = member.get("version_id")
-        if (location.scheme not in accepted_storage_schemes()
+        # The original URI identifies a saved placement. Only the resolved
+        # location below is authorized for a storage read.
+        if (not location.scheme or not location.netloc or "@" in location.netloc
                 or location.query or location.fragment or not key
                 or any(part in ("", ".", "..") for part in key.split("/"))):
             raise PinnedPreviewUnavailable("The placed file is outside the configured source bucket", 403)
         if not isinstance(version, str) or not version.strip() or version == "null":
             raise PinnedPreviewUnavailable("The placed file has no exact provider version", 409)
 
-        store = PlacementStore(workspace)
         plan_id = member["moved_from"]["plan_id"]
         try:
-            plan = store.get(plan_id)
-            relocation = store.relocation(plan_id)
+            plan, relocation, recoveries = (reads or _PlacementReads(workspace)).load(plan_id)
         except MembershipError as exc:
             raise PinnedPreviewUnavailable("The placed file's saved placement is unavailable", 409) from exc
         matches = [row for row in (relocation or {}).get("members", [])
@@ -48,19 +72,27 @@ def placed_preview_reader(workspace, bucket_name: str):
             raise PinnedPreviewUnavailable("The placed file does not match its saved relocation", 409)
         receipt = published[matches[0]["member_index"]]
         size = receipt.get("size")
-        if ((receipt["bucket"], receipt["destination"], receipt["destination_version"])
+        if (receipt.get("storage_scheme", location.scheme) != location.scheme
+                or (receipt["bucket"], receipt["destination"], receipt["destination_version"])
                 != (location.netloc, key, version) or type(size) is not int or size < 0):
             raise PinnedPreviewUnavailable("The placed file does not match its saved publication", 409)
 
-        from server.studio.placement_locations import active_stores, recovered_locations, working_location
-
-        recoveries = recovered_locations(store.membership, plan["container_id"])
         stores = active_stores()
         active = [working_location(receipt, association_id, recoveries, stores) for association_id in receipt["association_ids"]]
         if not active or active[0] is None or any(item != active[0] for item in active):
-            raise PinnedPreviewUnavailable("Recover the placed original to its active storage before previewing it", 409)
+            raise PinnedPreviewUnavailable("Original needs recovery", 409)
         provider, expected_bucket = active[0]["storage_scheme"], active[0]["bucket"]
+        recovered = (provider, expected_bucket, active[0]["key"], active[0]["version"]) != (
+            location.scheme, location.netloc, key, version
+        )
         key, version = active[0]["key"], active[0]["version"]
+        if provider not in accepted_storage_schemes() or (provider, expected_bucket) not in stores:
+            raise PinnedPreviewUnavailable("Storage unavailable", 403)
+        if (not isinstance(version, str) or not version.strip() or version == "null"
+                or not isinstance(key, str) or any(part in ("", ".", "..") for part in key.split("/"))
+                or (recovered and not re.fullmatch(r"[a-f0-9]{64}", str(active[0].get("sha256", ""))))
+                or (receipt.get("destination_sha256") and active[0].get("sha256") != receipt["destination_sha256"])):
+            raise PinnedPreviewUnavailable("Invalid recovery receipt", 409)
         try:
             with httpx.Client(timeout=httpx.Timeout(60, connect=20), follow_redirects=False) as client:
                 creds = configured_credentials(provider)
@@ -112,4 +144,5 @@ def placed_preview_reader(workspace, bucket_name: str):
         except (httpx.HTTPError, ObjectStoreError) as exc:
             raise PinnedPreviewUnavailable("Could not read the placed file version", 502) from exc
 
+    open_placed_file.for_tree = lambda: partial(open_placed_file, reads=_PlacementReads(workspace))
     return open_placed_file

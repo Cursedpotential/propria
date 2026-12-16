@@ -1335,7 +1335,10 @@ def create_app(
         of ``conversations.json``), so the whole ZIP can be reviewed before adoption (Claude Code · Opus 5.5 ·
         2026-11-12).
         """
-        return tree_of(_package_or_404(package_id), list_archives=archives, placed_reader=placed_preview_reader)
+        reader = placed_preview_reader
+        if hasattr(reader, "for_tree"):
+            reader = reader.for_tree()
+        return tree_of(_package_or_404(package_id), list_archives=archives, placed_reader=reader)
 
     def archive_page(unit: dict, member: str, offset: int, *, placed_reader=None):
         from .preview import PinnedPreviewUnavailable, package_archive_page

@@ -6,7 +6,7 @@
 
 | Owner | Responsibility |
 |---|---|
-| Holdings | External inventory, native storage access, file discovery/search, deduplication candidates, quality/recovery and historical locators. Reuse existing DuckLake/PostgreSQL metadata, B2 Parquet, DuckDB, Tantivy, embedded SurrealKV and approved filesystem/provider integrations. Use one Holdings interface, not another catalog. |
+| Holdings | Studio’s pre-intake search scope. Use the shared storage layer for inventory, browsing, versioned access, quality checks and historical locations. Preserve the existing catalog metadata for recovery. |
 | Container Studio | Bounded candidate detection/preview, grouping and package definition, owner-approved container identity and revisioned membership, approved placement and manifest/readback. |
 | Intake / source processing | The functional transition between Studio adoption and Probata: existing context/reader and source-version/generation interfaces, package processing, native ChatGPT/SBV/attachment adapters and workspace/DAV. RAGFlow supplies comprehensive relevant parsing/chunk/retrieval inspection, configuration, results and diagnostics; Retab/Extend shared document capabilities. Reuse the existing Platform API and workflow; do not create an independent RAG runtime or catalog. |
 | Platform index | Adopted source and container/package metadata, membership references and source locations; not an independent membership decision-maker or canonical analytical graph. |
@@ -14,7 +14,7 @@
 | Probata / Brain / Analysis | Consume and reopen source-pinned Intake results and appropriate native source data. Brain extracts approved AI chunks and holds reviewed candidates; selected human native messages bypass mandatory Brain; reviewed Analysis records preserve exact source identity. Shared RAGFlow inspection/retrieval operations remain accessible in Probata. |
 | Reference | Shared identities, definitions and reference knowledge. |
 
-Google Drive is the permanent deduplicated bulk library. B2 is platform operational object storage and protected Vault, including DuckLake Parquet and critical backup objects. Keep actual provider/version locators and original occurrences even where verified duplicate content reuses bytes. A catalog entry is not a claim of local availability or evidence admission. Do not treat a migration source as the target architecture.
+Google Drive holds the permanent bulk library. The Platform API and worker resolve the primary store and upload store through shared storage configuration. Seafile library blocks use the Filestash gateway to Drive. Existing Studio Packages require their own verified placement or recovery receipts. Keep live databases on mounted block storage and use Linode Object Storage for configured operational objects. Historical B2 references preserve provenance only. A saved catalog row does not establish current availability or evidence admission.
 
 ## Source and organizational rules
 
