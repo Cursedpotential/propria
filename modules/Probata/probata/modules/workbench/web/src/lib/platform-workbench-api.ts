@@ -339,9 +339,7 @@ export function processSmsBackup(sourceId: string, ownLines: string[]) {
     });
 }
 
-export async function submitSmsReview(
-  sourceId: string, cellId: string, version: string, choices: Map<string, SmsChoice>, copy: boolean
-) {
+export async function saveSmsChoices(choices: Map<string, SmsChoice>) {
   const headers = { "Content-Type": "application/json" };
   if (choices.size) {
     const keys = (kind: SmsChoice) => Array.from(choices, ([thread_key, choice]) =>
@@ -351,12 +349,13 @@ export async function submitSmsReview(
       method: "PUT", headers, body: JSON.stringify({ keep: keys("keep"), always_remove: keys("always_remove") }),
     });
   }
-  if (copy) {
-    return apiFetch<SmsRunStarted>(platformWorkbenchApi.smsStart.path, {
-      method: "POST", headers,
-      body: JSON.stringify({ source_id: sourceId, cell_id: cellId, reviewed_version: version, use_kept_threads: true }),
-    });
-  }
+}
+
+export function finishSmsReview(sourceId: string, cellId: string, version: string) {
+  return apiFetch<SmsRunStarted>(platformWorkbenchApi.smsStart.path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_id: sourceId, cell_id: cellId, reviewed_version: version, use_kept_threads: true }),
+  });
 }
 
 export const smsReads = {

@@ -68,15 +68,17 @@ type SurrealRunOptions struct {
 
 // SurrealRunSummary is what the run row holds, returned to the caller.
 type SurrealRunSummary struct {
-	RunID       string         `json:"run_id"`
-	Format      string         `json:"format"`
-	Claimed     *int           `json:"claimed_count"`
-	Encountered int            `json:"encountered_count"`
-	Selected    int            `json:"selected_count"`
-	RowCounts   map[string]int `json:"row_counts"`
-	Started     time.Time      `json:"parse_started_at"`
-	Finished    time.Time      `json:"parse_finished_at"`
-	Error       string         `json:"error,omitempty"`
+	RunID          string         `json:"run_id"`
+	Format         string         `json:"format"`
+	Claimed        *int           `json:"claimed_count"`
+	Encountered    int            `json:"encountered_count"`
+	Selected       int            `json:"selected_count"`
+	RowsAdded      int            `json:"rows_added"`
+	AlreadyPresent int            `json:"rows_already_present"`
+	RowCounts      map[string]int `json:"row_counts"`
+	Started        time.Time      `json:"parse_started_at"`
+	Finished       time.Time      `json:"parse_finished_at"`
+	Error          string         `json:"error,omitempty"`
 }
 
 type surrealWriter struct {

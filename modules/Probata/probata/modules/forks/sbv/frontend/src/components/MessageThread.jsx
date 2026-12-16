@@ -9,12 +9,29 @@ import MediaGrid from './MediaGrid'
 import AnalysisCopy from './AnalysisCopy'
 import { intakePins } from '../intake'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from '../apiBase'
 
 const easternTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric',
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 })
+function easternMidnight(date) {
+  if (!date) return undefined
+  const [year, month, day] = date.split('-').map(Number)
+  const utcMidnight = Date.UTC(year, month - 1, day)
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: easternTime.resolvedOptions().timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(utcMidnight)).map(part => [part.type, part.value]))
+  const representedUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second)
+  return new Date(utcMidnight + (utcMidnight - representedUtc)).toISOString()
+}
+function nextCalendarDate(date) {
+  if (!date) return ''
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
 
 const platformNames = {
   sms: 'SMS', imessage: 'iMessage', google_voice: 'Google Voice', messenger: 'Messenger',
@@ -51,7 +68,79 @@ function MessageSource({ message }) {
   )
 }
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl }) {
+function NormalizedAnnotation({ message }) {
+  const [open, setOpen] = useState(false)
+  const [annotation, setAnnotation] = useState(message.annotation || { revision: 0, important: false, sentiment: '', disputed: false, notes: '' })
+  const [loaded, setLoaded] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  async function toggle() {
+    const next = !open
+    setOpen(next)
+    if (!next || loaded) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await axios.get('/v1/sms/annotation', { params: { message_id: message.id } })
+      setAnnotation(data)
+      setLoaded(true)
+      setSaved(false)
+    } catch {
+      setError('Could not load annotation. Retry by closing and reopening this control.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await axios.patch('/v1/sms/annotation', {
+        message_id: message.id,
+        expected_revision: annotation.revision,
+        important: annotation.important,
+        sentiment: annotation.sentiment,
+        disputed: annotation.disputed,
+        notes: annotation.notes,
+      })
+      setAnnotation(data)
+      setLoaded(true)
+      setSaved(true)
+    } catch {
+      setError('Could not save annotation. Your edits are still here; retry Save.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      {annotation.important && <span className="badge bg-warning text-dark me-1">Important</span>}
+      {annotation.disputed && <span className="badge bg-danger me-1">Later contradicted</span>}
+      <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={open} onClick={toggle}>
+        Note / Flag
+      </button>
+      {open && <form className="border rounded p-2 mt-2" onSubmit={save}>
+        {busy && <span role="status" className="small">Loading or saving…</span>}
+        {error && <p role="alert" className="small text-danger mb-2">{error}</p>}
+        {loaded && <>
+          <label className="form-check"><input className="form-check-input" type="checkbox" checked={annotation.important} onChange={e => setAnnotation(a => ({ ...a, important: e.target.checked }))} /> <span className="form-check-label">Important</span></label>
+          <label className="form-label small mb-1">Sentiment<select className="form-select form-select-sm" value={annotation.sentiment} onChange={e => setAnnotation(a => ({ ...a, sentiment: e.target.value }))}><option value="">None</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select></label>
+          <label className="form-check"><input className="form-check-input" type="checkbox" checked={annotation.disputed} onChange={e => setAnnotation(a => ({ ...a, disputed: e.target.checked }))} /> <span className="form-check-label">Later contradicted</span></label>
+          <label className="form-label small mb-1">Notes<textarea className="form-control form-control-sm" rows="2" value={annotation.notes} onChange={e => setAnnotation(a => ({ ...a, notes: e.target.value }))} /></label>
+          <button className="btn btn-sm btn-primary" disabled={busy}>Save annotation</button>
+          {saved && <span role="status" className="small text-success ms-2">Saved</span>}
+        </>}
+      </form>}
+    </div>
+  )
+}
+
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal }) {
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
@@ -74,36 +163,47 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const scrollContainerRef = useRef(null)
   const suppressAutoScrollRef = useRef(false)
   const scrollToItemIdRef = useRef(null)
-  const [pageCursors, setPageCursors] = useState([null])
-  const [nextCursor, setNextCursor] = useState(null)
-  const timelineCursor = pageCursors.at(-1)
+  const [timelineOffset, setTimelineOffset] = useState(0)
+  const [timelineCount, setTimelineCount] = useState(timelineTotal || 0)
+  const [draftFrom, setDraftFrom] = useState('')
+  const [draftTo, setDraftTo] = useState('')
+  const [draftQuery, setDraftQuery] = useState('')
+  const [filter, setFilter] = useState({ from: '', to: '', q: '' })
+  const pagedReader = Boolean(timelineUrl || messagesUrl)
 
   useEffect(() => {
-    if (!timelineUrl) return
+    if (!pagedReader || (messagesUrl && !conversation)) return
     const controller = new AbortController()
     setLoading(true)
     setReadError('')
-    axios.get(timelineUrl, {
-      params: { limit: messageLimit, cursor: timelineCursor },
+    axios.get(timelineUrl || messagesUrl, {
+      params: {
+        limit: messageLimit, offset: timelineOffset,
+        from: easternMidnight(filter.from), to: easternMidnight(nextCalendarDate(filter.to)), q: filter.q || undefined,
+        ...(messagesUrl && conversation ? { address: conversation.address, type: conversation.type } : {}),
+      },
       signal: controller.signal,
     }).then(({ data }) => {
-      setItems(data.items)
-      setNextCursor(data.next_cursor)
+      setItems(timelineUrl ? data.items.map(message => ({ type: 'message', message })) : data.items)
+      setTimelineCount(data.total ?? timelineTotal ?? 0)
+      if (messagesUrl) setOffset(timelineOffset)
       if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
     }).catch(error => {
       if (!axios.isCancel(error)) {
         setReadError('Couldn’t load this page of messages. Reload to retry.')
         setItems([])
-        setNextCursor(null)
+        setTimelineCount(0)
       }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
     })
     return () => controller.abort()
-  }, [timelineUrl, timelineCursor, messageLimit])
+  }, [pagedReader, timelineUrl, messagesUrl, conversation, timelineOffset, messageLimit, filter, timelineTotal])
+
+  useEffect(() => { setTimelineOffset(0) }, [timelineUrl, filter, conversation])
 
   useEffect(() => {
-    if (timelineUrl) return
+    if (pagedReader) return
     setReadError('')
     if (conversation) {
       setOffset(0)
@@ -119,7 +219,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       setTailOffset(0)
       setTotalCount(0)
     }
-  }, [conversation, startDate, endDate, messageLimit, messagesUrl, timelineUrl])
+  }, [conversation, startDate, endDate, messageLimit, messagesUrl, timelineUrl, pagedReader])
 
   // After loading older items, scroll to the first new item so the user sees
   // where the new content starts.
@@ -135,6 +235,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
 
   // Scroll to specific message if messageId is in URL
   useEffect(() => {
+    if (pagedReader) return
     if (items.length > 0) {
       const params = new URLSearchParams(location.search)
       const messageId = params.get('messageId')
@@ -207,11 +308,11 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
         setHighlightedMessageId(null)
       }
     }
-  }, [items, location.search])
+  }, [items, location.search, pagedReader])
 
   // Automatically scroll to the last message when opening a conversation
   useEffect(() => {
-    if (timelineUrl) return
+    if (pagedReader) return
     if (suppressAutoScrollRef.current) {
       suppressAutoScrollRef.current = false
       return
@@ -570,7 +671,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     )
   }
 
-  if (loading && !timelineUrl) {
+  if (loading && !pagedReader) {
     return (
       <div className="d-flex align-items-center justify-content-center h-100">
         <div className="text-center">
@@ -624,6 +725,13 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             <h2 className="thread-header-title fw-bold mb-1">
               {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
             </h2>
+            {pagedReader && <form className="d-flex flex-wrap align-items-end gap-2 mt-2" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); setTimelineOffset(0) }}>
+              <label className="small">Search<input className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
+              <label className="small">From (Eastern)<input className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
+              <label className="small">To (Eastern)<input className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
+              <button className="btn btn-sm btn-primary">Apply</button>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setDraftTo(''); setDraftQuery(''); setFilter({ from: '', to: '', q: '' }); setTimelineOffset(0) }}>Clear</button>
+            </form>}
             {/* Display phone numbers for conversations with addresses */}
             {!timelineUrl && !isCallLog && items.length > 0 && (() => {
               const firstItem = items[0]
@@ -642,15 +750,13 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 </div>
               )
             })()}
-            {timelineUrl ? (
+            {pagedReader ? (
               <nav className="d-flex flex-wrap align-items-center gap-2 mt-2" aria-label="Message timeline pages">
-                <button type="button" className="btn btn-sm btn-outline-secondary"
-                  disabled={loading || pageCursors.length === 1}
-                  onClick={() => setPageCursors(previous => previous.slice(0, -1))}>Previous page</button>
-                <span className="small text-muted" aria-live="polite">Page {pageCursors.length}</span>
-                <button type="button" className="btn btn-sm btn-outline-secondary"
-                  disabled={loading || !nextCursor}
-                  onClick={() => setPageCursors(previous => [...previous, nextCursor])}>Next page</button>
+                <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages total · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(0)}>First</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(Math.max(0, timelineOffset - messageLimit))}>Previous</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset + items.length >= timelineCount} onClick={() => setTimelineOffset(timelineOffset + messageLimit)}>Next</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset + items.length >= timelineCount} onClick={() => setTimelineOffset(Math.floor(Math.max(0, timelineCount - 1) / messageLimit) * messageLimit)}>Last</button>
               </nav>
             ) : <div className="d-flex align-items-center gap-2">
               <span className="badge bg-primary" style={{fontSize: '0.7rem'}}>
@@ -706,10 +812,10 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       </div>
 
       {/* Content */}
-      <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary" aria-busy={timelineUrl ? loading : undefined}>
+      <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary" aria-busy={pagedReader ? loading : undefined}>
         {readError && <p role="alert" className="alert alert-danger">{readError}</p>}
-        {timelineUrl && loading && <p role="status" className="text-muted">Loading messages…</p>}
-        {timelineUrl && !loading && !readError && items.length === 0 && <p>No normalized messages.</p>}
+        {pagedReader && loading && <p role="status" className="text-muted">Loading messages…</p>}
+        {pagedReader && !loading && !readError && items.length === 0 && <p>No matching messages.</p>}
         {!timelineUrl && !messagesUrl && intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
           <AnalysisCopy key={conversation.address} conversation={conversation} matterId={matterId}
@@ -762,7 +868,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
           // Unified Message and Call View
           <div className="d-flex flex-column gap-1">
             {/* Load older messages button */}
-            {offset > 0 && (
+            {!pagedReader && offset > 0 && (
               <div className="d-flex justify-content-center mb-2">
                 <button
                   className="btn btn-sm btn-outline-secondary"
@@ -894,6 +1000,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                           {message.status === 'rejected' && <span>· rejected by the parser: {message.status_reason}</span>}
                         </div>
                         {timelineUrl && <MessageSource message={message} />}
+                        {timelineUrl && <NormalizedAnnotation message={message} />}
                       </div>
                     </div>
                   </div>
@@ -901,7 +1008,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               )
             })}
             {/* Load newer messages button */}
-            {tailOffset > 0 && (
+            {!pagedReader && tailOffset > 0 && (
               <div className="d-flex justify-content-center mt-2">
                 <button
                   className="btn btn-sm btn-outline-secondary"

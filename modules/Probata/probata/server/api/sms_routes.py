@@ -370,13 +370,40 @@ def _timeline_continuation(cursor: str) -> str:
     )
 
 
-async def _message_timeline(cursor: str | None, limit: int) -> dict[str, Any]:
+def _message_filters(table: str, start: datetime | None, end: datetime | None, q: str) -> list[str]:
+    if any(t is not None and t.utcoffset() is None for t in (start, end)) or (start and end and start >= end):
+        raise HTTPException(422, "Use increasing dates with time zones.")
+    filters = []
+    for bound, op in ((start, ">="), (end, "<")):
+        if bound is None:
+            continue
+        if table == NORMALIZED_MESSAGE_TABLE:
+            filters.append(f"date {op} <datetime>{json.dumps(bound.astimezone(UTC).isoformat())}")
+        else:
+            field = "date_sort" if table in EXPORT_MESSAGE_TABLES else "<int>date"
+            filters.append(f"{field} {op} {int(bound.timestamp() * 1000)}")
+    if q.strip():
+        word = json.dumps(q.strip(), ensure_ascii=False)
+        if table == NORMALIZED_MESSAGE_TABLE:
+            filters.append(f"body @1@ {word}")
+        else:
+            filters.append(f"string::contains(string::lowercase(body ?? ''), string::lowercase({word}))")
+    return filters
+
+
+async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None) -> dict[str, Any]:
     selection = _timeline_continuation(cursor) if cursor else ""
     # Sort the small record projection before resolving its linked source and device fields.
-    rows, = await _sql(
+    if filters:
+        selection = "WHERE " + " AND ".join(filters)
+    numbered = offset is not None or bool(filters)
+    statements = [
         f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
-        f"(SELECT id, date FROM message {selection} ORDER BY date, id LIMIT {limit + 1}).id ORDER BY date, id;"
-    )
+        f"(SELECT id, date FROM message {selection} ORDER BY date, id LIMIT {limit + 1} START {offset or 0}).id ORDER BY date, id;"
+    ]
+    if numbered:
+        statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
+    rows, *counts = await _sql(*statements)
     next_cursor = None
     if len(rows) > limit:
         boundary = rows[limit - 1]
@@ -392,6 +419,14 @@ async def _message_timeline(cursor: str | None, limit: int) -> dict[str, Any]:
             if row.get(f"source_{field}") is not None
         }
         items.append(message)
+    if items:
+        marks = await _message_notes([m["id"] for m in items])
+        for message in items:
+            if message["id"] in marks:
+                message["annotation"] = marks[message["id"]]
+    if numbered:
+        return {"items": items, "total": counts[0][0] if counts[0] else 0,
+                "next_offset": (offset or 0) + limit if next_cursor else None}
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -715,6 +750,34 @@ async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> An
     return json.loads(answer) if isinstance(answer, str) else answer
 
 
+class MessageNote(BaseModel):
+    message_id: str
+    expected_revision: int = Field(ge=0)
+    important: bool
+    sentiment: Literal["", "positive", "negative", "neutral"]
+    disputed: bool
+    notes: str
+
+
+async def _message_notes(ids: list[str]) -> dict[str, dict]:
+    rows, = await _sql(
+        "SELECT source_key, revision, important, sentiment, disputed, notes FROM context_source_annotation "
+        f"WHERE source_key IN {json.dumps(ids, ensure_ascii=False)} ORDER BY revision;"
+    )
+    return {row.pop("source_key"): row for row in rows}
+
+
+async def _message_note(message_id: str) -> dict:
+    if not message_id.startswith("message:"):
+        raise HTTPException(422, "Select a normalized message")
+    rows, = await _sql(f"SELECT VALUE id FROM type::record({json.dumps(message_id, ensure_ascii=False)});")
+    if rows != [message_id]:
+        raise HTTPException(404, "Message not found")
+    return (await _message_notes([message_id])).get(message_id, {
+        "revision": 0, "important": False, "sentiment": "", "disputed": False, "notes": "",
+    })
+
+
 def register_sms_routes(app: FastAPI) -> None:
     """Mount /v1/sms/*; errors take the /v1 {error, detail} shape (server/api/errors.py)."""
     from server.api.sms_thread_decisions import register_sms_thread_decisions
@@ -965,11 +1028,45 @@ def register_sms_routes(app: FastAPI) -> None:
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
                                timeout=float(NAMES["prepare_seconds"]))
 
+    @app.get("/v1/sms/annotation", tags=["sms"])
+    async def read_note(request: Request, message_id: str) -> dict:
+        from server.api.cell_routes import owner
+        owner(request)
+        return await _message_note(message_id)
+
+    @app.patch("/v1/sms/annotation", tags=["sms"])
+    async def save_note(request: Request, body: MessageNote) -> dict:
+        from server.api.cell_routes import owner
+        actor = owner(request)
+        current = await _message_note(body.message_id)
+        if current["revision"] != body.expected_revision:
+            raise HTTPException(409, "This note changed. Reopen the message.")
+        record = body.model_dump(exclude={"message_id", "expected_revision"})
+        record.update(source_key=body.message_id, revision=body.expected_revision + 1, edited_by=actor.subject)
+        try:
+            await _sql("CREATE context_source_annotation CONTENT object::extend("
+                       + json.dumps(record, ensure_ascii=False) + ", {edited_at: time::now()});")
+        except HTTPException:
+            if (await _message_note(body.message_id))["revision"] != body.expected_revision:
+                raise HTTPException(409, "This note changed. Reopen the message.") from None
+            raise
+        return await _message_note(body.message_id)
+
     @app.get("/v1/sms/tables", tags=["sms"], summary="Available raw and normalized message tables")
     async def message_tables() -> dict:
         tables = (await _sql("INFO FOR DB;"))[0]["tables"]
-        return {"items": [{"id": table, "label": label, "kind": kind}
-                          for table, (label, kind) in MESSAGE_TABLES.items() if table in tables]}
+        available = [
+            (table, label, kind)
+            for table, (label, kind) in MESSAGE_TABLES.items()
+            if table in tables
+        ]
+        if not available:
+            return {"items": []}
+        counts = await _sql(*(f"SELECT VALUE count() FROM {table} GROUP ALL;" for table, _, _ in available))
+        return {"items": [
+            {"id": table, "label": label, "kind": kind, "total": count[0] if count else 0}
+            for (table, label, kind), count in zip(available, counts, strict=True)
+        ]}
 
     @app.get("/v1/sms/tables/{table}/conversations", tags=["sms"], summary="Conversations in one message table")
     async def message_table_conversations(table: str) -> dict:
@@ -1006,6 +1103,8 @@ def register_sms_routes(app: FastAPI) -> None:
     @app.get("/v1/sms/tables/{table}/messages", tags=["sms"], summary="Page of messages in one conversation")
     async def message_table_messages(
         table: str, address: str = Query(min_length=1, max_length=768),
+        start: datetime | None = Query(default=None, alias="from"),
+        end: datetime | None = Query(default=None, alias="to"), q: str = "",
         limit: int = Query(default=100, ge=1, le=400), offset: int = Query(default=0, ge=0),
     ) -> dict:
         normalized = _message_table(table)
@@ -1017,6 +1116,7 @@ def register_sms_routes(app: FastAPI) -> None:
         else:
             columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
             predicate, order = f"thread_key = {key}", "date_sort, id"
+        predicate = " AND ".join([predicate, *_message_filters(table, start, end, q)])
         rows, count = await _sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
@@ -1028,31 +1128,22 @@ def register_sms_routes(app: FastAPI) -> None:
     async def message_table_window(
         table: str, start: datetime | None = Query(default=None, alias="from"),
         end: datetime | None = Query(default=None, alias="to"),
-        limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=50, ge=1, le=200), offset: int | None = Query(default=None, ge=0), q: str = "",
         cursor: str | None = Query(default=None, min_length=1, max_length=8192, pattern=r"^[A-Za-z0-9_-]+$"),
     ) -> dict:
         """Read one table in [from, to), or page across the normalized timeline."""
         normalized = _message_table(table)
-        if normalized and start is None and end is None and not offset:
-            return await _message_timeline(cursor, limit)
-        if cursor is not None or start is None or end is None:
-            raise HTTPException(422, "Use both time bounds for a dated window, or a cursor for the normalized timeline.")
-        if start.utcoffset() is None or end.utcoffset() is None or start >= end:
-            raise HTTPException(422, "Use an increasing window with time zones on both bounds.")
+        filters = _message_filters(table, start, end, q)
+        if cursor and (filters or offset is not None or not normalized):
+            raise HTTPException(422, "Use a cursor only for the unfiltered timeline.")
         if normalized:
-            lower = json.dumps(start.astimezone(UTC).isoformat())
-            upper = json.dumps(end.astimezone(UTC).isoformat())
-            predicate = f"date >= <datetime>{lower} AND date < <datetime>{upper}"
-            columns, order = f"{NORMALIZED_MESSAGE_COLUMNS}, thread AS window_thread", "date, id"
-        else:
-            lower_ms, upper_ms = (int(bound.timestamp() * 1000) for bound in (start, end))
-            if table in EXPORT_MESSAGE_TABLES:
-                predicate = f"date_sort >= {lower_ms} AND date_sort < {upper_ms}"
-                columns = EXPORT_MESSAGE_COLUMNS
-            else:
-                predicate = f"<int>date >= {lower_ms} AND <int>date < {upper_ms}"
-                columns = RAW_MESSAGE_COLUMNS
-            columns, order = f"{columns}, thread_key AS window_thread", "date_sort, id"
+            return await _message_timeline(cursor, limit, filters=filters, offset=offset)
+        if start is None or end is None:
+            raise HTTPException(422, "Use both time bounds for a RAW window.")
+        offset = offset or 0
+        predicate = " AND ".join(filters)
+        columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
+        columns, order = f"{columns}, thread_key AS window_thread", "date_sort, id"
         rows = (await _sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"
         ))[0]

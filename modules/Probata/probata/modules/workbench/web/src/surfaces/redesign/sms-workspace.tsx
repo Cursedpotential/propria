@@ -15,9 +15,7 @@ export type SmsWorkspaceData = {
 type SmsReview = {
   importControls?: React.ReactNode;
   processing?: boolean;
-  sourceId: string;
-  selectSource: (id: string) => void;
-  submit: (choices: Map<string, SmsChoice>, copy: boolean) => Promise<void>;
+  submit: (choices: Map<string, SmsChoice>, ready: string[]) => Promise<void>;
 };
 
 function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
@@ -42,31 +40,42 @@ function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
 }
 
 export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: SmsReview }) {
-  const sourceId = live?.sourceId ?? data?.sources.items[0]?.source_id ?? "";
-  const page = data?.threads[sourceId];
-  const threads = page?.items ?? [];
-  const claimed = Number(page?.claimed_count);
-  const read = Number(page?.encountered_count);
-  const pending = threads.filter(t => t.decision === "review" || !live);
+  const backups = (data?.sources.items ?? []).map(s => ({ ...s, page: data!.threads[s.source_id] }));
+  const pending = new Map<string, { thread: SmsThread; files: string[] }>();
+  for (const { file_name, page } of backups) {
+    for (const thread of page.items) {
+      if (live && thread.decision !== "review") continue;
+      const previous = pending.get(thread.thread_key);
+      if (!previous) pending.set(thread.thread_key, { thread, files: [file_name] });
+      else {
+        previous.files.push(file_name);
+        if (!previous.thread.preview?.length && thread.preview?.length) previous.thread = thread;
+      }
+    }
+  }
   const [choices, setChoices] = useState(new Map<string, SmsChoice>());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const left = pending.length - choices.size;
-  const selected = threads.filter(t => t.decision === "keep" || choices.get(t.thread_key) === "keep");
-  const keeps = selected.length;
-  const checked = threads.every(t => t.decision === "always_remove" ||
-    (t.new_messages != null && t.already_present != null));
-  const fresh = selected.reduce((n, t) => n + (t.new_messages ?? 0), 0);
-  const present = selected.reduce((n, t) => n + (t.already_present ?? 0), 0);
-
+  const left = [...pending.keys()].filter(key => !choices.has(key)).length;
+  const summaries = backups.map(({ source_id, file_name, page }) => {
+    const selected = page.items.filter(t => t.decision === "keep" || choices.get(t.thread_key) === "keep");
+    const checked = selected.every(t => t.new_messages != null && t.already_present != null);
+    const ready = checked && page.items.length > 0 && page.items.every(t =>
+      t.decision === "keep" || t.decision === "always_remove" || choices.has(t.thread_key));
+    return { source_id, file_name, page, selected, checked, ready,
+      fresh: selected.reduce((n,t) => n + (t.new_messages ?? 0), 0),
+      present: selected.reduce((n,t) => n + (t.already_present ?? 0), 0) };
+  });
+  const ready = summaries.filter(s => s.ready);
+  const fresh = ready.some(s => s.fresh > 0);
   async function save() {
     if (!live || busy) return;
     setBusy(true);
     setNotice("");
     try {
-      await live.submit(choices, left === 0);
+      await live.submit(choices, ready.map(s => s.source_id));
       setChoices(new Map());
-      if (left) setNotice("Choices saved.");
+      if (left) setNotice("Choices saved. Undecided conversations stay here.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save decisions.");
     } finally {
@@ -82,39 +91,36 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
     <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-pw-canvas py-3">
       <div className="min-w-0 grow">
         <h1 className="text-base font-semibold">{left ? `${left} left to review` : "Ready to export"}</h1>
-        <select aria-label="SMS backup" className="mt-1 max-w-full rounded bg-pw-surface-raised px-1 py-1 text-xs"
-          value={sourceId} disabled={!live || busy || choices.size > 0} onChange={event => live?.selectSource(event.target.value)}>
-          {data?.sources.items.map(s => <option key={s.source_id} value={s.source_id}>{s.file_name}</option>)}
-        </select>
+        <p className="text-xs">{backups.length} backups · {ready.length} ready</p>
       </div>
-      <Button disabled={!live || busy || !checked || !threads.length || (left > 0 && !choices.size)} onClick={save}>
-        {busy ? "Saving…" : left && choices.size ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
+      <Button disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
+        {busy ? "Saving…" : !ready.length ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
       </Button>
-      {live && <p className="w-full text-sm" role="status">
-        {!checked ? "Backup comparison unavailable. Reopen the processed backup before exporting." :
-          `${keeps} selected · ${fresh.toLocaleString()} new ${fresh === 1 ? "message" : "messages"} · ${present.toLocaleString()} already in RAW`}
-      </p>}
-      {claimed > read && <p className="w-full text-sm" role="status">
-        Incomplete backup. Read {read.toLocaleString()} of {claimed.toLocaleString()} declared records. Counts cover only readable messages.
-      </p>}
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
     </header>
-    {live && checked && keeps > 0 && <details className="py-2">
-      <summary className="cursor-pointer">Kept conversations ({keeps})</summary>
-      {selected.map(t => <div className="flex flex-wrap justify-between gap-2 py-1 text-sm" key={t.thread_key}>
-        <span>{t.names?.join(", ")} {t.thread_key}</span>
-        <span>{t.new_messages?.toLocaleString()} new · {t.already_present?.toLocaleString()} already in RAW</span>
+    <details className="py-2 text-sm">
+      <summary className="cursor-pointer">Check new messages by backup · counts may overlap</summary>
+      {summaries.map(({ source_id, file_name, page, selected, checked, fresh, present }) =>
+        <details key={source_id} className="py-1">
+          <summary>{file_name} · {checked ? `${fresh.toLocaleString()} new · ${present.toLocaleString()} already in RAW` : "Comparison unavailable"}</summary>
+          {selected.map(t => <p key={t.thread_key}>{t.names?.join(", ")} {t.thread_key} · {t.new_messages} new</p>)}
+        </details>)}
+    </details>
+    {summaries.map(({source_id, file_name, page, checked}) =>
+      <div key={source_id} className="text-sm">
+        {!checked && <p role="alert">{file_name} comparison unavailable. Cache retained.</p>}
+        {Number(page.claimed_count) > Number(page.encountered_count) &&
+          <p role="alert">{file_name} incomplete. Read {page.encountered_count} of {page.claimed_count} declared records.</p>}
       </div>)}
-    </details>}
     <ul className="divide-y">
-      {pending.map(thread => {
+      {[...pending.values()].map(({thread, files}) => {
         const label = smsParticipants(thread).map(p => p.name).join(", ") || thread.thread_key;
         const choice = choices.get(thread.thread_key);
         return <li key={thread.thread_key} className="py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 break-words">
               <h2 className="font-semibold">{label}</h2>
-              {checked && <p className="text-sm">{thread.new_messages?.toLocaleString()} new · {thread.already_present?.toLocaleString()} already in RAW</p>}
+              <p className="text-xs text-pw-text-muted">{files.join(" · ")}</p>
               {label !== thread.thread_key && <p className="break-all text-xs text-pw-text-muted">{thread.thread_key}</p>}
             </div>
             <div role="group" aria-label={`Decision for ${label}`} className="flex gap-2">
@@ -134,7 +140,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
         </li>;
       })}
     </ul>
-    {pending.length > 0 && <p className="py-3 text-sm">Keep and Drop apply across backups. Save progress only records choices. Finishing the review clears this backup’s cache after export.</p>}
+    {pending.size > 0 && <p className="py-3 text-sm">Keep and Drop apply across backups. Saving starts only fully decided backups. The rest stay here.</p>}
     </fieldset>
   </section>;
 }

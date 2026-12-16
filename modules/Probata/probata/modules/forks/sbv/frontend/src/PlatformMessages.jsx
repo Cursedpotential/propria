@@ -87,7 +87,7 @@ export default function PlatformMessages() {
                   <img src={kind === 'raw' ? datasetTable : datasetView} width="18" height="18" alt="" />
                   <span className="datasetItemLabel-item__content">
                     <span className="datasetItemLabel-name">{item.label}</span>
-                    <span className="datasetItemLabel-path">{item.id}</span>
+                  <span className="datasetItemLabel-path">{item.id}{Number.isFinite(item.total) ? ` · ${item.total.toLocaleString()} rows` : ''}</span>
                   </span>
                 </button>
               ))}
@@ -97,8 +97,9 @@ export default function PlatformMessages() {
       </aside>
       {table?.kind === 'normalized' && (
         <section aria-label="Normalized message timeline" className="platform-messages__reader platform-messages__timeline">
-          <MessageThread key={table.id} messageLimit={100}
-            timelineUrl={tablesUrl + '/' + encodeURIComponent(table.id) + '/window'} />
+          <MessageThread key={table.id} messageLimit={100} timelineTotal={table.total}
+            timelineUrl={tablesUrl + '/' + encodeURIComponent(table.id) + '/window'}
+            />
         </section>
       )}
       {table?.kind === 'raw' && <TableMessages key={table.id} table={table} />}

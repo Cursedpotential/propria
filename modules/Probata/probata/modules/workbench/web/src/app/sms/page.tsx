@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import "@/app/unit-workspace/workspace.css";
-import { processSmsBackup, smsReads, submitSmsReview, type SmsSource } from "@/lib/platform-workbench-api";
+import { processSmsBackup, smsReads, saveSmsChoices, finishSmsReview, type SmsSource } from "@/lib/platform-workbench-api";
 import { Button } from "@/components/ui/button";
 import { SmsWorkspace } from "@/surfaces/redesign/sms-workspace";
 
@@ -15,7 +15,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
   setBusy: (busy: boolean) => void;
   queue: SmsSource[];
   openReview: (id: string) => Promise<void>;
-  showExport: (id: string) => void;
+  showExport: (id: string, source: SmsSource) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [id, setId] = useState("");
@@ -42,7 +42,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
     setError("");
     try {
       const result = await processSmsBackup(chosen.source_id, lines.split(/[,\n]/).map(s => s.trim()).filter(Boolean));
-      if (result.export) showExport(result.export.run_id);
+      if (result.export) { showExport(result.export.run_id, chosen); setExpanded(false); }
       else {
         await openReview(chosen.source_id);
         setExpanded(false);
@@ -76,7 +76,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
         <p className="break-all text-xs text-pw-text-muted">{chosen.b2_address}</p>
         {past.isError && <p role="alert">{past.error.message}</p>}
         {last && <button className="text-left underline" disabled={busy}
-          onClick={() => showExport(last.run_id)}>View last export · {last.status} · {new Date(last.created_at).toLocaleString()}</button>}
+          onClick={() => showExport(last.run_id, chosen)}>View last export · {last.status} · {new Date(last.created_at).toLocaleString()}</button>}
         <label>Your number on this device, if known
           <input className="mt-1 block w-full rounded bg-pw-surface-raised p-2" type="tel" disabled={busy}
             value={lines} onChange={e => setLines(e.target.value)} placeholder="Leave blank to reuse saved lines, or separate numbers with commas" />
@@ -91,90 +91,90 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
   </div>;
 }
 
+type Job = { run: string; source: string; name: string };
+
 function SmsReview() {
   const [processing, setProcessing] = useState(false);
-  const [selected, setSelected] = useState("");
-  const [runId, setRunId] = useState(() => new URLSearchParams(location.search).get("export") ?? "");
-  function showExport(id: string) {
-    const url = new URL(location.href);
-    if (id) url.searchParams.set("export", id);
-    else url.searchParams.delete("export");
-    history.replaceState(history.state, "", url);
-    setRunId(id);
+  const [jobs, setJobs] = useState<Job[]>(() => {
+    const run = new URLSearchParams(location.search).get("export");
+    return run ? [{ run, source: "", name: "SMS" }] : [];
+  });
+  const [focus, setFocus] = useState("");
+  function showExport(run: string, source: SmsSource) {
+    setJobs(prev => [{ run, source: source.source_id, name: source.file_name }, ...prev.filter(j => j.run !== run)]);
+    setFocus(run);
   }
   const sources = useQuery({
     queryKey: ["platform-sms", "review"],
     queryFn: ({ signal }) => smsReads.review(signal),
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
-  const items = sources.data?.items ?? [];
-  const sourceId = selected || items[0]?.source_id || "";
-  const threads = useQuery({
-    queryKey: ["platform-sms", "threads", sourceId],
-    queryFn: ({ signal }) => smsReads.threads(sourceId, signal),
-    enabled: Boolean(sourceId) && !runId,
-    gcTime: 0,
+  const progress = useQueries({ queries: jobs.map(job => ({
+    queryKey: ["platform-sms", "run", job.run],
+    queryFn: ({ signal }: { signal: AbortSignal }) => smsReads.run(job.run, signal),
+    refetchInterval: (query: { state: { data?: { workflow_status?: string } } }) =>
+      query.state.data?.workflow_status === "running" ? 3000 : false as const,
     retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const progress = useQuery({
-    queryKey: ["platform-sms", "run", runId],
-    queryFn: ({ signal }) => smsReads.run(runId, signal),
-    enabled: Boolean(runId),
-    refetchInterval: query => query.state.data?.workflow_status === "running" ? 3000 : false,
-  });
-  if (runId) {
-    const result = progress.data;
-    const state = result?.workflow_status;
-    return <div className="p-5" role="status">
-      {progress.error && <p role="alert">{progress.error.message}</p>}
-      {result?.status === "completed" ? <>
-        <h1 className="font-semibold">{result.rows_added === 0 ? "No new messages added" :
-          result.rows_added == null ? "RAW copy recorded" : `${result.rows_added.toLocaleString()} new messages added to RAW`}</h1>
-        <p>{result.source_file_name}</p>
-        <p>{result.selected_threads.length} conversations selected
-          {result.rows_already_present != null && ` · ${result.rows_already_present.toLocaleString()} messages already in RAW`}</p>
-      </> :
-        result?.status === "failed" ? result.error || "Export failed." : state === "running" ? "Exporting saved conversations…" : null}
-      {result?.cache_flushed_at && <p>Temporary cache cleared.</p>}
-      {result?.status === "completed" && state === "running" && <p>Finishing cleanup and eligible normalization…</p>}
-      {state === "completed" && result?.status === "completed" && <p>Workflow finished. Only tracked direct conversations qualify for the timeline.</p>}
-      {state === "failed" && <p role="alert">Workflow failed. Check Activity before starting another export.</p>}
-      {result && (!state || state === "unverified") && <p>Could not verify the final workflow status.</p>}
-      <div className="mt-4 flex flex-wrap gap-4 underline">
-      {result?.tables?.length === 1 && <a href={`/sbv/?table=${encodeURIComponent(result.tables[0])}`}>View RAW</a>}
-      <a href="/sbv/">Message timeline</a>
-      <a href="/activity">Activity</a>
-      <button onClick={() => void progress.refetch()}>Refresh status</button>
-      <button onClick={async () => {
-        await sources.refetch();
-        setSelected("");
-        showExport("");
-      }}>Continue review</button>
-      </div>
-    </div>;
-  }
-  if (sources.isPending || threads.isLoading) return <p className="p-4" role="status">Opening messages…</p>;
-  const picker = <ImportBackup queue={items} busy={processing} setBusy={setProcessing} showExport={showExport} openReview={async id => {
+  })) });
+  const queue = sources.data?.items ?? [];
+  const items = queue.filter(s => !jobs.some((job,i) =>
+    job.source === s.source_id && progress[i]?.data?.workflow_status !== "failed"));
+  const reviews = useQueries({ queries: items.map(s => ({
+    queryKey: ["platform-sms", "threads", s.source_id],
+    queryFn: ({ signal }: { signal: AbortSignal }) => smsReads.threads(s.source_id, signal),
+    gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  })) });
+  const pages = Object.fromEntries(items.flatMap((s,i) => {
+    const page = reviews[i]?.data;
+    return page ? [[s.source_id, page] as const] : [];
+  }));
+  const picker = <ImportBackup queue={queue} busy={processing} setBusy={setProcessing} showExport={showExport} openReview={async id => {
     const refreshed = await sources.refetch({ throwOnError: true });
     if (!refreshed.data?.items.some(s => s.source_id === id)) throw new Error("This backup has no open review.");
-    setSelected(id);
+    setJobs(prev => prev.filter(job => job.source !== id));
   }} />;
-  const error = sources.error ?? threads.error;
-  if (error) return <><p role="alert" className="p-4">{error.message}</p><button className="p-4 underline" onClick={() => location.reload()}>Reload review</button></>;
-  if (!sourceId || !threads.data) return <div>{picker}<p className="p-4">No backups waiting for review.</p></div>;
-  const page = threads.data;
-  return <SmsWorkspace key={sourceId} data={{ sources: { items }, threads: { [sourceId]: page } }}
-    live={{
-      importControls: picker,
-      processing,
-      sourceId, selectSource: setSelected,
-      submit: async (choices, copy) => {
-        const result = await submitSmsReview(sourceId, page.cell_id, page.version, choices, copy);
-        if (result) showExport(result.run_id);
-        else await threads.refetch({ throwOnError: true });
-      },
-    }} />;
+  const current = Math.max(0, jobs.findIndex(job => job.run === focus));
+  const job = jobs[current];
+  const check = progress[current];
+  const result = check?.data;
+  const running = progress.filter(p => p.isPending || p.data?.workflow_status === "running").length;
+  const receipt = result?.status === "completed" ?
+    [result.rows_added == null ? "RAW recorded" : `${result.rows_added.toLocaleString()} new in RAW`,
+      result.rows_already_present != null && `${result.rows_already_present.toLocaleString()} already saved`,
+      result.cache_flushed_at && "cache cleared"].filter(Boolean).join(" · ") : "";
+  const state = check?.error ? check.error.message :
+    result?.status === "failed" || result?.workflow_status === "failed" ? result.error || "Workflow failed. Check Activity." :
+    check?.isPending ? "Checking…" : result?.workflow_status === "running" ? (receipt ? "Finishing…" : "Checking and saving…") :
+    result?.workflow_status === "completed" ? "Finished" : "Completion unverified";
+  const loaded = items.filter(s => pages[s.source_id]);
+  const loading = sources.isPending || reviews.some(r => r.isPending);
+  return <div className="flex min-h-full flex-col">
+    <div className="grow">
+      {sources.error && <p role="alert">{sources.error.message}</p>}
+      {reviews.map((q,i) => q.error && <p key={items[i].source_id} role="alert">{items[i].file_name} · {q.error.message}</p>)}
+      {loading && <p role="status">Opening messages… {loaded.length} of {items.length}</p>}
+      {!loading && (loaded.length ? <SmsWorkspace data={{ sources: { items: loaded }, threads: pages }}
+        live={{ importControls: picker, processing,
+          submit: async (choices, ready) => {
+            await saveSmsChoices(choices);
+            for (const id of ready) {
+              const page = pages[id];
+              const result = await finishSmsReview(id, page.cell_id, page.version);
+              showExport(result.run_id, loaded.find(s => s.source_id === id)!);
+            }
+            if (choices.size) await Promise.all(reviews.map((q,i) =>
+              !ready.includes(items[i].source_id) && q.data && q.refetch({ throwOnError: true })));
+          },
+        }} /> : <>{picker}{!sources.error && !items.length && <p className="p-4">No backups waiting for review.</p>}</>)}
+    </div>
+    {job && <footer className="sticky bottom-0 z-20 flex min-w-0 items-center gap-2 border-t bg-pw-canvas px-2 py-2 text-xs">
+      {jobs.length > 1 ? <select className="max-w-[32%] bg-pw-surface-raised" aria-label="Export receipt" value={job.run}
+        onChange={e => setFocus(e.target.value)}>{jobs.map((j,i) => <option key={j.run} value={j.run}>{j.name} · {progress[i]?.data?.workflow_status ?? "Checking"}</option>)}</select>
+        : <span className="max-w-[32%] truncate">{result?.source_file_name || job.name}</span>}
+      <span className="min-w-0 grow" role="status">{[running > 1 && `${running} active`,receipt,state].filter(Boolean).join(" · ")}</span>
+      <a className="underline" href="/sbv/?table=sms_raw">RAW</a>
+      <a className="underline" href="/activity">Activity</a>
+      <button className="underline" aria-label="Refresh status" onClick={() => void check.refetch()}>Refresh</button>
+    </footer>}
+  </div>;
 }

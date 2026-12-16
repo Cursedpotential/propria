@@ -116,6 +116,7 @@ export const contextSection: WorkspaceCard = {
 export const allSections = [...sections, documentSection, contextSection];
 /* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
 export const navLabels: Partial<Record<WorkspaceSection, string>> = {
+  viewer: "Message tables",
   context: "Context",
   chunks: "Knowledge",
   graph: "Graph",
@@ -126,8 +127,9 @@ export const navLabels: Partial<Record<WorkspaceSection, string>> = {
 export const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
 
 /** Visual groups for the left rail (preserving settled section labels per the Dec 10 delivery plan). */
-export const railGroups: Array<{ label: string; ids: WorkspaceSection[] }> = [
-  { label: "Sources & Readers", ids: ["package", "viewer", "context", "media"] },
+export const railGroups: Array<{ label: string; ids: (WorkspaceSection | "sms" | "proposals" | "search")[] }> = [
+  { label: "Messages", ids: ["sms", "viewer", "proposals"] },
+  { label: "Sources & Readers", ids: ["package", "context", "media"] },
   { label: "Analysis", ids: ["chunks", "timeline", "geo", "graph", "claims", "chat"] },
-  { label: "Operations", ids: ["workflow"] },
+  { label: "Operations", ids: ["workflow", "search"] },
 ];

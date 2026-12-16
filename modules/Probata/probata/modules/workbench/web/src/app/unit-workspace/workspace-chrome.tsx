@@ -187,6 +187,9 @@ export function WorkspaceRail({
         <div key={group.label} className="pw-sidebar-group" role="group" aria-label={group.label}>
           <span className="pw-sidebar-group-label">{group.label}</span>
           {group.ids.map((id) => {
+            if (id === "sms") return entry(id, MessagesSquare, "SMS review", "Review threads before export");
+            if (id === "proposals") return entry(id, Inbox, "Proposals", "Review and approve what agents propose");
+            if (id === "search") return entry(id, Search, "Search", "Search");
             const section = byId.get(id);
             if (!section) return null;
             return entry(
@@ -196,13 +199,6 @@ export function WorkspaceRail({
               section.title
             );
           })}
-          {group.label === "Operations" && (
-            <>
-              {entry("search", Search, "Search", "Search")}
-              {entry("sms", MessagesSquare, "SMS review", "Review threads before export")}
-              {entry("proposals", Inbox, "Proposals", "Review and approve what agents propose")}
-            </>
-          )}
         </div>
       ))}
       <div className="pw-sidebar-bottom">

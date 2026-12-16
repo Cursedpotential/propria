@@ -1,5 +1,13 @@
 # Urgent Propria follow-ups
 
+- [ ] TASK-21. Verify one reader and pager, Eastern dates, text search, totals, owner annotations, media and backup coverage across the actual import and reading workflow.
+
+- [ ] TASK-21. One queue by thread across backups. Flush verified zero-new selections with a receipt. Restore totals and normalized attachments. Locate the earlier backup and the 869 line.
+
+- [ ] TASK-21. Group SMS review, Message tables and Proposals at the top. After export starts, advance automatically and show progress and receipt in a single bottom line.
+
+- [ ] TASK-21, December 16. [Self-service SMS import](SMS-IMPORT.md) through placed backup, review, RAW, cache clearance and eligible normalization. Record a fresh end-to-end receipt on an owner-approved backup.
+
 - [x] TASK-21, December 16. Show one chronological normalized timeline with platform and number beside the timestamp on each message. Keep original source records accessible.
 
 - [ ] Seafile and storage mounts (December 14 owner direction). Resolve the provider and mounting decision before extending Studio, Workbench or Intake mount integrations. If Seafile is selected, identify which libraries it would own and verify that Studio can reopen the saved version of a real Package file and its manifest through the shared storage settings. Keep the existing Drive and Linode workflows available during the decision. [Existing Seafile work](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-327)

@@ -1095,12 +1095,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
       x-kind: command
+  /v1/sms/annotation:
+    get:
+      operationId: readMessageAnnotation
+      tags: [sms]
+      security: [{workbenchSession: []}]
+      parameters:
+      - {name: message_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Latest owner annotation or empty revision zero}
+    patch:
+      operationId: saveMessageAnnotation
+      tags: [sms]
+      security: [{workbenchSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, expected_revision, important, sentiment, disputed, notes]
+              properties:
+                message_id: {type: string}
+                expected_revision: {type: integer, minimum: 0}
+                important: {type: boolean}
+                disputed: {type: boolean}
+                sentiment: {enum: ['', positive, neutral, negative]}
+                notes: {type: string}
+      responses:
+        '200': {description: Saved owner annotation revision}
+        '409': {description: Annotation changed during editing}
   /v1/sms/tables/{table}/window:
     get:
       operationId: readMessageWindow
       tags: [sms]
       summary: Read the unified normalized timeline or a bounded message window
-      description: For message, omit both bounds and pass next_cursor as cursor. Otherwise supply both bounds and use offset. The start is inclusive and the end exclusive.
+      description: For normalized messages use explicit offset for numbered pages with total and optional search or dates. Unfiltered cursor reads remain available. RAW windows require both dates. Start is inclusive and end exclusive.
       security:
       - workbenchSession: []
       parameters:
@@ -1108,6 +1138,7 @@ paths:
       - {name: from, in: query, schema: {type: string, format: date-time}}
       - {name: to, in: query, schema: {type: string, format: date-time}}
       - {name: cursor, in: query, schema: {type: string, minLength: 1, maxLength: 8192}}
+      - {name: q, in: query, schema: {type: string}}
       - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:

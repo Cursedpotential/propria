@@ -19,7 +19,7 @@ import './App.css'
 import { intakePins, intakePinsError, intakeSearch, intakeError } from './intake'
 import { requestSelectionReview, reviewRequestId } from './utils/analysisReview'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from './apiBase'
 
 function App() {
   const navigate = useNavigate()

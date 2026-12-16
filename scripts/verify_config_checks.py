@@ -1,6 +1,7 @@
 """Regression checks from real Git history. Never execute the historical sources."""
 
 from check_storage_config import check_source, function_bodies, git, violations
+from pathlib import Path
 
 
 # Last deployed tree before the launcher addresses were removed.
@@ -14,6 +15,16 @@ def historical(path):
 
 
 def main():
+    viewer = Path("modules/Probata/probata/modules/forks/sbv/frontend/src")
+    reader = (viewer / "components/MessageThread.jsx").read_text(encoding="utf-8")
+    tables = (viewer / "PlatformMessages.jsx").read_text(encoding="utf-8")
+    if (tables.count("<MessageThread ") != 2 or "messagesUrl=" not in tables or "timelineUrl=" not in tables
+            or reader.count("axios.get(timelineUrl || messagesUrl,") != 1
+            or any(reader.count(f">{label}</button>") != 1 for label in ("First", "Previous", "Next", "Last"))):
+        raise SystemExit("RAW and normalized messages must use one page request and one pager")
+    for source in viewer.rglob("*.jsx"):
+        if "import.meta.env.VITE_API_URL" in source.read_text(encoding="utf-8"):
+            raise SystemExit(f"{source}: use the shared SBV API base")
     cases = {
         "modules/Probata/probata/deploy/devbox/litellm-client.py": "model gateway URL literal",
         "scripts/surreal_inventory.py": "service URL fallback",

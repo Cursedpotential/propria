@@ -1,3 +1,4 @@
+import { API_BASE } from './apiBase'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -19,7 +20,7 @@ if (platformReader) document.documentElement.setAttribute('data-bs-theme', 'dark
 // Configure axios to include credentials with all requests
 axios.defaults.withCredentials = true
 // A page opened with Intake pins reads the stored generation they name (see intake.js)
-installIntakePins(axios, import.meta.env.VITE_API_URL || 'http://localhost:8085/api')
+installIntakePins(axios, API_BASE)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -371,7 +371,8 @@ func PublishSMSThreads(cachePath string, t SurrealTarget, opts SurrealRunOptions
 	encountered, _ := strconv.Atoi(meta["encountered_count"])
 	selected := counts[opts.RawTable]
 	sum := &SurrealRunSummary{RunID: opts.RunID, Format: format, Claimed: claimed, Encountered: encountered,
-		Selected: selected, RowCounts: counts, Started: started, Finished: finished}
+		Selected: selected, RowsAdded: counts["added"], AlreadyPresent: counts["already_present"],
+		RowCounts: counts, Started: started, Finished: finished}
 	run := map[string]interface{}{
 		"id": opts.RunID, "run_id": opts.RunID, "format": format, "source_file_name": opts.Filename,
 		"source_b2_address": opts.B2Address, "source_file_size": opts.FileSize,
@@ -680,6 +681,11 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	}
 	counts[table] = len(messages)
 	counts["already_present"] = len(present)
+	// The exact selected identities are already stored and notePresentRows
+	// recorded their provenance. Preserve the original Package media manifests.
+	if len(present) == len(messages) {
+		return verifyRunRows(w, table, opts.RunID, len(messages))
+	}
 	addRow := func(m *cachedMessage) error {
 		b, err := json.Marshal(m.row)
 		if err != nil {
@@ -741,9 +747,7 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 	if err := w.flushAll(); err != nil {
 		return err
 	}
-	q := fmt.Sprintf("IF ((SELECT VALUE count() FROM %s WHERE runs CONTAINS %q GROUP ALL)[0] ?? 0) != %d { THROW %q };",
-		table, opts.RunID, counts[table], "Rows of this run in "+table+" differ from the SMS cache")
-	if err := w.exec(q); err != nil {
+	if err := verifyRunRows(w, table, opts.RunID, counts[table]); err != nil {
 		return err
 	}
 	if opts.AttachmentBucket == "" {
@@ -777,6 +781,11 @@ func publishCachedThreads(db *sql.DB, w *surrealWriter, opts SurrealRunOptions, 
 }
 
 // putCachedPicture decodes one payload from its source range into a temporary file and puts it in the bucket.
+func verifyRunRows(w *surrealWriter, table, run string, count int) error {
+	return w.exec(fmt.Sprintf("IF ((SELECT VALUE count() FROM %s WHERE runs CONTAINS %q GROUP ALL)[0] ?? 0) != %d { THROW %q };",
+		table, run, count, "Rows of this run in "+table+" differ from the SMS cache"))
+}
+
 func putCachedPicture(w *surrealWriter, opts SurrealRunOptions, p cachedPicture, open RangeOpener) (int64, string, string, error) {
 	src, err := open(p.offset, p.length)
 	if err != nil {

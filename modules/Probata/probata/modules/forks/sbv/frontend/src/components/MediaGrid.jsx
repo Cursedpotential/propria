@@ -4,7 +4,7 @@ import MediaCarousel from './MediaCarousel'
 import './MediaGrid.css'
 import { intakeQuery } from '../intake'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from '../apiBase'
 
 function MediaGrid({ conversation, startDate, endDate }) {
   const [mediaItems, setMediaItems] = useState([])

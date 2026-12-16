@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import './MediaCarousel.css'
 import { intakeQuery } from '../intake'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from '../apiBase'
 
 function MediaCarousel({ mediaItems, initialIndex, onClose, transcodeVideos = new Set() }) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex)

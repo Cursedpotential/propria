@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useNavigate, useLocation } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from '../apiBase'
 
 function Login() {
   const [isLogin, setIsLogin] = useState(true)

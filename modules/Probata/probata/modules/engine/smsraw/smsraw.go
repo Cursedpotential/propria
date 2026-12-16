@@ -396,7 +396,13 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	if p.Options.ArtifactWriter != nil {
 		p.Options.DrivePrefix = path.Dir(p.Key)
 	}
-	if _, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, readKey, p.VersionID)); err != nil {
+	summary, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, readKey, p.VersionID))
+	if err != nil {
+		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
+		return err
+	}
+	if summary == nil {
+		err := errors.New("SMS raw publish returned no receipt")
 		s.fail(context.WithoutCancel(ctx), p.Started.RunID, err)
 		return err
 	}
@@ -406,6 +412,9 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	_, err = s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
 	if err != nil || p.Options.RawTable != Names.RawTable {
 		return err
+	}
+	if p.UseKeptThreads && summary.RowsAdded == 0 {
+		return nil
 	}
 	return s.normalizeKeptThreads(ctx, p.Started.RunID)
 }

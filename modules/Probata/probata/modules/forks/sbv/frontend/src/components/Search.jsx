@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import axios from 'axios'
 import { format } from 'date-fns'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
+import { API_BASE } from '../apiBase'
 
 function Search({ searchQuery, setSearchQuery, results, setResults, loading, setLoading, searched, setSearched, scrollPosition, setScrollPosition }) {
   const navigate = useNavigate()
