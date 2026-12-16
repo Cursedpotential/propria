@@ -31,7 +31,7 @@ SURREAL_USER = os.getenv("SURREAL_USER", "root")
 SURREAL_PASS = os.getenv("SURREAL_PASS", "root")
 
 # Your VPS LiteLLM deployment
-LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "http://100.91.190.107:4000")
+LITELLM_BASE_URL = os.environ["LITELLM_BASE_URL"].strip().rstrip("/")
 LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
 # The embedding alias has no default: the deploy sets it to `litellm_model` from registry/embedding.yaml.
 LITELLM_EMBED_MODEL = os.environ["LITELLM_EMBED_MODEL"]

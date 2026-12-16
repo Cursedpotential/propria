@@ -4,7 +4,7 @@ Every Workbench model feature (classification, sentiment, comparison, the model 
 streaming chat) goes through this module and nothing else. LiteLLM owns provider routing,
 credentials, fallbacks and audit; the Workbench only names a model.
 
-Settings: ``LITELLM_BASE_URL`` (for example ``http://litellm:4000/v1``) and the optional
+Settings: ``LITELLM_BASE_URL`` and the optional
 ``LITELLM_API_KEY_FILE`` (a mounted file, re-read on every call so rotation needs no restart).
 Every failure carries the real status and text so the screen can show what to fix.
 
@@ -43,7 +43,7 @@ def base_url() -> str:
     """Return the LiteLLM proxy base URL, or raise an LlmError that says which setting is missing."""
     url = settings.litellm_base_url.strip().rstrip("/")
     if not url:
-        raise LlmError("LITELLM_BASE_URL is not set; set it to the LiteLLM proxy URL, for example http://litellm:4000/v1", 503)
+        raise LlmError("LITELLM_BASE_URL is not set", 503)
     return url
 
 

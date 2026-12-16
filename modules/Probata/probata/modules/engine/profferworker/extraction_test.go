@@ -47,14 +47,20 @@ func TestBuildExtractionModelConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(model.EnvAPIKeyFile, keyFile)
+	const configuredURL = "https://model.example.test/v1"
+	t.Setenv(model.EnvBaseURL, configuredURL+"/")
 	t.Setenv(model.EnvModelID, "z-ai/glm-5.1")
 	if _, err := model.ConfigFromEnv(); err == nil || !strings.Contains(err.Error(), "GLM") {
 		t.Fatalf("a GLM model must fail the worker's boot: %v", err)
 	}
 	t.Setenv(model.EnvModelID, "")
 	cfg, err := model.ConfigFromEnv()
-	if err != nil || cfg.ModelID != model.DefaultModelID || cfg.BaseURL != model.DefaultBaseURL {
-		t.Fatalf("defaults: %+v %v", cfg, err)
+	if err != nil || cfg.ModelID != model.DefaultModelID || cfg.BaseURL != configuredURL {
+		t.Fatalf("expected the configured URL and default alias: %v", err)
+	}
+	t.Setenv(model.EnvBaseURL, "")
+	if _, err := model.ConfigFromEnv(); err == nil || !strings.Contains(err.Error(), model.EnvBaseURL) {
+		t.Fatalf("missing shared URL must identify the configuration setting: %v", err)
 	}
 	t.Setenv(model.EnvAPIKeyFile, filepath.Join(dir, "absent"))
 	if _, err := model.ConfigFromEnv(); err != model.ErrDisabled {

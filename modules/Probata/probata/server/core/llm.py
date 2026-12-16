@@ -1,6 +1,6 @@
 """One OpenAI-compatible client for the LiteLLM proxy; the only way this API calls a model.
 
-Configuration: ``LITELLM_BASE_URL`` (required, e.g. ``http://litellm:4000/v1``) and optional
+Configuration: ``LITELLM_BASE_URL`` (required) and optional
 ``LITELLM_API_KEY_FILE`` (a file holding the proxy key; read on every call so rotation needs no restart).
 Failures raise ``LLMError`` carrying the proxy's status and body; nothing is retried or swallowed.
 

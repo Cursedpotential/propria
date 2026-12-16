@@ -190,7 +190,7 @@ func propose(args []string) error {
 		if err != nil {
 			return err
 		}
-		cfg := model.Config{BaseURL: envOr(model.EnvBaseURL, model.DefaultBaseURL), ModelID: envOr(model.EnvModelID, model.DefaultModelID), APIKey: key, MaxTokens: model.DefaultMaxTokens}
+		cfg := model.Config{BaseURL: strings.TrimRight(envOr(model.EnvBaseURL, ""), "/"), ModelID: envOr(model.EnvModelID, model.DefaultModelID), APIKey: key, MaxTokens: model.DefaultMaxTokens}
 		client, err := model.NewClient(cfg)
 		if err != nil {
 			return err
@@ -266,7 +266,7 @@ func probe(args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg := model.Config{BaseURL: envOr(model.EnvBaseURL, model.DefaultBaseURL), ModelID: envOr(model.EnvModelID, model.DefaultModelID), APIKey: key, MaxTokens: model.DefaultMaxTokens}
+	cfg := model.Config{BaseURL: strings.TrimRight(envOr(model.EnvBaseURL, ""), "/"), ModelID: envOr(model.EnvModelID, model.DefaultModelID), APIKey: key, MaxTokens: model.DefaultMaxTokens}
 	client, err := model.NewClient(cfg)
 	if err != nil {
 		return err

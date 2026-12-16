@@ -27,15 +27,14 @@ import (
 
 // Environment names read once at worker boot.
 const (
-	EnvBaseURL    = "ENTITY_MODEL_BASE_URL"
+	EnvBaseURL    = "LITELLM_BASE_URL"
 	EnvModelID    = "ENTITY_MODEL_ID"
 	EnvAPIKeyFile = "ENTITY_MODEL_API_KEY_FILE"
 	EnvMaxTokens  = "ENTITY_MODEL_MAX_TOKENS"
 )
 
-// Defaults: the shared local LiteLLM gateway and its `default` route.
+// Defaults for the configured LiteLLM gateway.
 const (
-	DefaultBaseURL   = "http://litellm:4000/v1"
 	DefaultModelID   = "default"
 	DefaultMaxTokens = 6000
 	// MinMaxTokens: the primary is a reasoning model; below ~1500 the answer
@@ -67,9 +66,6 @@ func ConfigFromEnv() (Config, error) {
 		ModelID:   strings.TrimSpace(os.Getenv(EnvModelID)),
 		MaxTokens: DefaultMaxTokens,
 	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = DefaultBaseURL
-	}
 	if cfg.ModelID == "" {
 		cfg.ModelID = DefaultModelID
 	}
@@ -96,7 +92,10 @@ func (c Config) Validate() error {
 	if strings.Contains(strings.ToLower(c.ModelID), "glm") {
 		return fmt.Errorf("model %q refused: GLM models are not used (owner rule 2026-09-25)", c.ModelID)
 	}
-	if c.ModelID == "" || c.BaseURL == "" || c.APIKey == "" {
+	if c.BaseURL == "" {
+		return fmt.Errorf("%s is not set", EnvBaseURL)
+	}
+	if c.ModelID == "" || c.APIKey == "" {
 		return errors.New("entity model configuration is incomplete")
 	}
 	if !strings.HasPrefix(c.BaseURL, "https://") && !strings.HasPrefix(c.BaseURL, "http://") {

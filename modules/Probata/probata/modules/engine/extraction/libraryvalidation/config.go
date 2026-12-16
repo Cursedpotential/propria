@@ -72,7 +72,7 @@ func ReadCredentialFile(file string, names ...string) (string, error) {
 	return value, nil
 }
 
-// NewServiceFromEnv builds the validation dependencies from existing NIM/B2/shared-case contracts and mounted server files.
+// NewServiceFromEnv builds the validation dependencies from existing LiteLLM/B2/shared-case contracts and mounted server files.
 // Inputs: parent-constructed existing versioned B2 store, named *_FILE paths and extractor configuration.
 // Outputs: ready Service or visible configuration error; parent loads EnvB2ConfigFile with acquisition.LoadObjectStorageConfigFile.
 // Effects: credential reads and bounded existing parser import preflight; no network calls, DB writes or deployment.
@@ -128,14 +128,14 @@ func NewServiceFromEnv(store VersionStore) (*Service, error) {
 	}
 	modelConfig, err := model.ConfigFromEnv()
 	if err != nil {
-		return nil, errors.New("existing ENTITY_MODEL_* NIM configuration is missing or invalid")
+		return nil, errors.New("shared LITELLM_BASE_URL or ENTITY_MODEL_* configuration is missing or invalid")
 	}
-	if modelConfig.ModelID != model.DefaultModelID || strings.TrimRight(modelConfig.BaseURL, "/") != model.DefaultBaseURL {
-		return nil, errors.New("library validation requires the owner's existing NIM kimi-k3 configuration")
+	if modelConfig.ModelID != model.DefaultModelID {
+		return nil, errors.New("library validation requires the default LiteLLM model alias")
 	}
 	modelClient, err := model.NewClient(modelConfig)
 	if err != nil {
-		return nil, errors.New("existing NIM model client is invalid")
+		return nil, errors.New("configured LiteLLM client is invalid")
 	}
 	rejectRedirect := func(_ *http.Request, _ []*http.Request) error {
 		return errors.New("service credential redirect refused")

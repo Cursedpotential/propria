@@ -21,7 +21,7 @@ services:
       SURREAL_USER: ${SURREAL_USER:-root}
       SURREAL_PASS: ${SURREAL_PASS:-root}
       # Your VPS LiteLLM deployment for embeddings and reranking
-      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-http://100.91.190.107:4000}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:?set}
       LITELLM_API_KEY: ${LITELLM_API_KEY}
       LITELLM_EMBED_MODEL: ${LITELLM_EMBED_MODEL:?set to litellm_model from registry/embedding.yaml}
       LITELLM_RERANK_MODEL: ${LITELLM_RERANK_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}

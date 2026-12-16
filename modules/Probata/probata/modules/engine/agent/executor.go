@@ -31,7 +31,7 @@ type Executor struct {
 }
 
 // NewExecutor builds the agent from the engine's one model configuration and the tool set.
-// Inputs: the model config (extraction/model.ConfigFromEnv: ENTITY_MODEL_BASE_URL, ENTITY_MODEL_ID default
+// Inputs: the model config (extraction/model.ConfigFromEnv: LITELLM_BASE_URL, ENTITY_MODEL_ID default
 // "default", ENTITY_MODEL_API_KEY_FILE holding the LiteLLM virtual key) and the tools. Outputs: the executor.
 // Effects: none; no model call until Run.
 func NewExecutor(config model.Config, toolList []Tool, maxIterations int) (*Executor, error) {
