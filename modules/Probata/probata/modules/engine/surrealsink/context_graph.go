@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// AnalysisConfigFromEnv loads explicit propria/platform DATABASE credentials from mounted files.
+// AnalysisConfigFromEnv loads explicit analytical DATABASE credentials from mounted files.
 // Inputs are ANALYSIS_SURREAL_URL/NAMESPACE/DATABASE/AUTH_LEVEL/USER_FILE/PASSWORD_FILE.
 // Output is existing Client configuration; effects only read mounted secret files.
 // Pick for analytical projection; no case defaults, root login or ambient identity is accepted.
@@ -33,9 +33,10 @@ func AnalysisConfigFromEnv() (Config, error) {
 }
 
 func validateAnalysisConfig(c Config) error {
-	// propria/platform per the owner's 2026-11-09 layout; fct retired 2026-11-10.
-	if c.Validate() != nil || c.Namespace != "propria" || c.Database != "platform" || c.AuthLevel != "database" {
-		return errors.New("explicit propria/platform DATABASE identity required")
+	// The graph writer and the platform reader must agree on the registered analysis database.
+	ns, db := strings.TrimSpace(os.Getenv("SURREAL_ANALYSIS_NS")), strings.TrimSpace(os.Getenv("SURREAL_ANALYSIS_DB"))
+	if c.Validate() != nil || ns == "" || db == "" || c.Namespace != ns || c.Database != db || c.AuthLevel != "database" {
+		return errors.New("graph writer must match the configured analysis database and use database authentication")
 	}
 	u, e := url.Parse(c.URL)
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {

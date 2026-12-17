@@ -14,6 +14,7 @@ services:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
+      TOOLKIT_VALIDATION_PREFIX: "${TOOLKIT_VALIDATION_PREFIX:?Set TOOLKIT_VALIDATION_PREFIX for retained validation artifacts}"
       BRAIN_BASE_URL: ""
       BRAIN_REVIEW_KEY_FILE: ""
       BRAIN_API_KEY_FILE: ""
