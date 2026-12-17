@@ -24,11 +24,13 @@ import (
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 )
 
-// Source is one place the same content can be read from: a provider ("b2" or "r2"), a bucket and a key.
+// Source identifies one cataloged object and any available native version and ETag pins.
 type Source struct {
-	Provider string `json:"provider"`
-	Bucket   string `json:"bucket"`
-	Key      string `json:"key"`
+	Provider  string `json:"provider"`
+	Bucket    string `json:"bucket"`
+	Key       string `json:"key"`
+	VersionID string `json:"version_id,omitempty"`
+	ETag      string `json:"etag,omitempty"`
 }
 
 // File is one contact export in the catalog (si.si_bucket_objects_current) and, once fetched, where it is.
@@ -36,11 +38,13 @@ type Source struct {
 // of Alternates (the catalog lists the same name and size, or the same SHA-1, in other places). A ZIP member
 // (Member set) is read out of the archive at Provider/Bucket/Key with ranged reads.
 type File struct {
-	// Provider is "b2" or "r2"; the catalog lists both.
+	// Provider is the cataloged storage scheme.
 	Provider string `json:"provider,omitempty"`
 	// Bucket is the bucket the object lives in; the catalog lists several.
 	Bucket string `json:"bucket,omitempty"`
-	Key    string `json:"key"`
+	Key       string `json:"key"`
+	VersionID string `json:"version_id,omitempty"`
+	ETag      string `json:"etag,omitempty"`
 	// Member is the path of the file inside the ZIP at Key ("" for a loose file).
 	Member   string `json:"member,omitempty"`
 	Size     int64  `json:"size"`
@@ -52,6 +56,11 @@ type File struct {
 	ArchiveSize int64 `json:"archive_size,omitempty"`
 	// Alternates are other places holding the same content, best first.
 	Alternates []Source `json:"alternates,omitempty"`
+}
+
+// Source returns the exact location recorded for the file or its ZIP archive.
+func (f File) Source() Source {
+	return Source{Provider: f.Provider, Bucket: f.Bucket, Key: f.Key, VersionID: f.VersionID, ETag: f.ETag}
 }
 
 // DisplayKey names the file in receipts and in the "from contacts" mark: the key, or key!member for a ZIP member.

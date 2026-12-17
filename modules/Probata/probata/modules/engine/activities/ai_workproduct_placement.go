@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6.1 · 2026-10-05; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6.1 · 2026-10-05; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"net/url"
 	"os"
@@ -89,7 +90,7 @@ type AIWorkproductReceipt struct {
 	CatalogStatus   string                          `json:"catalog_status"`
 }
 
-// AIWorkproductPlacementActivities reuses the worker's mounted scratch root and configured B2 adapter.
+// AIWorkproductPlacementActivities reuses the worker's mounted scratch root and configured storage adapter.
 // Inputs: allowed root, existing resolver and optional heartbeat; outputs: independent inspection/copy/readback Activities. Effects: retained remote versions and exclusive scratch receipts only; choose beside toolkit placement without broadening its legal destinations.
 type AIWorkproductPlacementActivities struct {
 	AllowedRoot string
@@ -142,7 +143,7 @@ func (a *AIWorkproductPlacementActivities) ReadbackAIWorkproduct(ctx context.Con
 	return a.runAIWorkproductStage(ctx, "readback", in)
 }
 
-// aiWorkproductManifestValid applies fixed limits and rejects ambiguous names before any source or B2 reads.
+// aiWorkproductManifestValid applies fixed limits and rejects ambiguous names before any source or storage reads.
 // Inputs: reviewed manifest; outputs: error unless at most 16 files, 1 MiB each and 16 MiB total. Effects: none; choose strict validation instead of normalizing paths or guessing completeness.
 func aiWorkproductManifestValid(m AIWorkproductManifest) error {
 	if !toolkitPlacementPath(m.SourceUnit) || strings.Contains(m.SourceUnit, "/") || len(m.SourceUnit) > 128 || len(m.Provider) < 1 || len(m.Provider) > 64 || strings.TrimSpace(m.Provider) != m.Provider || strings.ContainsAny(m.Provider, "\r\n\x00") || !validSHA256(m.ProvenanceSHA256) || len(m.ProvenanceRef) < 1 || len(m.ProvenanceRef) > 4096 || len(m.SourceRef) < 1 || len(m.SourceRef) > 4096 || len(m.Files) < 1 || len(m.Files) > 16 {
@@ -257,13 +258,13 @@ func aiWorkproductSource(ctx context.Context, root string, f AIWorkproductFile, 
 	return b, nil
 }
 
-// aiWorkproductStore selects retained-version capabilities from the worker's existing B2 resolver.
+// aiWorkproductStore selects retained-version capabilities from the worker's existing storage resolver.
 // Inputs: existing configured resolver; outputs: bounded placement adapter. Effects: resolver construction only; choose the concrete S3 sibling over unsafe ordinary Put fallback.
 func (a *AIWorkproductPlacementActivities) aiWorkproductStore() (toolkitPlacementStore, error) {
 	if a.Stores == nil {
-		return nil, errors.New("existing B2 resolver required")
+		return nil, errors.New("existing storage resolver required")
 	}
-	base, err := a.Stores("b2")
+	base, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +276,7 @@ func (a *AIWorkproductPlacementActivities) aiWorkproductStore() (toolkitPlacemen
 	}
 	s, ok := base.(toolkitPlacementStore)
 	if !ok {
-		return nil, errors.New("B2 resolver lacks retained-version placement capabilities")
+		return nil, errors.New("storage resolver lacks retained-version placement capabilities")
 	}
 	return s, nil
 }
@@ -491,7 +492,7 @@ func (a *AIWorkproductPlacementActivities) runAIWorkproductStage(ctx context.Con
 }
 
 // aiWorkproductCopy records a fresh retained PUT response and bounded before/after versions.
-// Inputs: authenticated source bytes, fixed mapping and exclusive response checkpoint; outputs: returned provider version in the mapping. Effects: one retained B2 PUT only after absence observations plus durable returned-version checkpoint; choose no lost-response recovery and leave byte readback to its sibling Activity.
+// Inputs: authenticated source bytes, fixed mapping and exclusive response checkpoint; outputs: returned provider version in the mapping. Effects: one retained storage PUT only after absence observations plus durable returned-version checkpoint; choose no lost-response recovery and leave byte readback to its sibling Activity.
 func aiWorkproductCopy(ctx context.Context, s toolkitPlacementStore, b []byte, obj *ToolkitContentPlacementObject, pulse func() error, checkpoint func() error) error {
 	return aiWorkproductCopyMedia(ctx, s, b, obj, pulse, checkpoint, "text/markdown; charset=utf-8")
 }
@@ -501,7 +502,7 @@ func aiWorkproductCopy(ctx context.Context, s toolkitPlacementStore, b []byte, o
 // Effects: the same bounded absence/race checks and fresh retained PUT; choose for native JSON/text packages.
 func aiWorkproductCopyMedia(ctx context.Context, s toolkitPlacementStore, b []byte, obj *ToolkitContentPlacementObject, pulse func() error, checkpoint func() error, media string) error {
 	var err error
-	obj.BeforeVersions, err = s.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
+	obj.BeforeVersions, err = s.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
@@ -511,7 +512,7 @@ func aiWorkproductCopyMedia(ctx context.Context, s toolkitPlacementStore, b []by
 	if len(obj.BeforeVersions) != 0 {
 		return errors.New("prior target versions exist; refusing overwrite")
 	}
-	_, err = s.HeadVersion(ctx, "salem-data", obj.ObjectKey)
+	_, err = s.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if !errors.Is(err, smsthreads.ErrRecoveredVersionNotFound) {
 		if err == nil {
 			return errors.New("target appeared during precheck")
@@ -521,9 +522,9 @@ func aiWorkproductCopyMedia(ctx context.Context, s toolkitPlacementStore, b []by
 	if err = pulse(); err != nil {
 		return err
 	}
-	obj.VersionID, err = s.PutRecoveredVersion(ctx, "salem-data", obj.ObjectKey, bytes.NewReader(b), obj.Bytes, media, obj.SHA256, nil)
+	obj.VersionID, err = s.PutRecoveredVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey, bytes.NewReader(b), obj.Bytes, media, obj.SHA256, nil)
 	if validToolkitVersionID(obj.VersionID) {
-		u := url.URL{Scheme: "b2", Host: "salem-data", Path: "/" + obj.ObjectKey, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
+		u := url.URL{Scheme: objectstores.PrimaryScheme(), Host: objectstores.PrimaryBucket(), Path: "/" + obj.ObjectKey, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
 		obj.ObjectRef = proffer.Ref(u.String())
 		obj.Status = "copied-awaiting-version-observations"
 		if checkpoint != nil {
@@ -532,8 +533,8 @@ func aiWorkproductCopyMedia(ctx context.Context, s toolkitPlacementStore, b []by
 	}
 	// Retain available conflict evidence even after an uncertain response; never choose an observed latest version as our own.
 	var observeErr error
-	obj.AfterVersions, observeErr = s.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
-	if head, e := s.HeadVersion(ctx, "salem-data", obj.ObjectKey); e == nil {
+	obj.AfterVersions, observeErr = s.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
+	if head, e := s.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey); e == nil {
 		obj.LatestVersionID = head.VersionID
 	} else {
 		observeErr = errors.Join(observeErr, e)
@@ -555,11 +556,11 @@ func aiWorkproductCopyMedia(ctx context.Context, s toolkitPlacementStore, b []by
 // Inputs: reviewed file, source unit and copy mapping; outputs: verified mapping or specific conflict. Effects: exact-version remote GET plus version observations; choose instead of current-key readback or accepting matching unrelated versions.
 func aiWorkproductVerify(ctx context.Context, s toolkitPlacementStore, f AIWorkproductFile, unit, source string, obj *ToolkitContentPlacementObject, pulse func() error) error {
 	key := aiWorkproductPrefix + unit + "/" + f.Name
-	u := url.URL{Scheme: "b2", Host: "salem-data", Path: "/" + key, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
+	u := url.URL{Scheme: objectstores.PrimaryScheme(), Host: objectstores.PrimaryBucket(), Path: "/" + key, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
 	if obj.UnitID != unit || obj.SourceRef != toolkitFileRef(filepath.Join(source, filepath.FromSlash(f.SourcePath))) || obj.Path != f.Name || obj.ObjectKey != key || obj.SHA256 != f.SHA256 || obj.Bytes != f.Bytes || !validToolkitVersionID(obj.VersionID) || obj.ObjectRef != proffer.Ref(u.String()) || len(obj.BeforeVersions) != 0 {
 		return errors.New("copy receipt mapping/version differs from reviewed manifest")
 	}
-	r, err := s.OpenVersion(ctx, "salem-data", key, obj.VersionID)
+	r, err := s.OpenVersion(ctx, objectstores.PrimaryBucket(), key, obj.VersionID)
 	if err != nil {
 		return err
 	}
@@ -571,11 +572,11 @@ func aiWorkproductVerify(ctx context.Context, s toolkitPlacementStore, f AIWorkp
 	if int64(len(b)) != f.Bytes || digestBytes(b) != f.SHA256 || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 		return errors.New("independent pinned readback SHA-256/size/UTF-8 mismatch")
 	}
-	obj.AfterVersions, err = s.PlacementVersions(ctx, "salem-data", key)
+	obj.AfterVersions, err = s.PlacementVersions(ctx, objectstores.PrimaryBucket(), key)
 	if err != nil {
 		return err
 	}
-	head, err := s.HeadVersion(ctx, "salem-data", key)
+	head, err := s.HeadVersion(ctx, objectstores.PrimaryBucket(), key)
 	if err != nil {
 		return err
 	}

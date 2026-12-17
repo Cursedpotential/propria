@@ -7,8 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -150,41 +148,13 @@ func TestHTTPBackendRejectsRedirectExtraFieldsBudgetsAndPayloadMismatch(t *testi
 	}
 }
 
-func TestEnvReusesExistingApprovedB2MountWithoutProvisioning(t *testing.T) {
-	// Preserve fixture files; deliberately avoid TempDir/Cleanup deletion under the owner's retention rule.
-	root := filepath.Join(os.TempDir(), "toolkit-librarysync-retained-fixtures")
-	requireNoError(t, os.MkdirAll(root, 0700))
-	dir, err := os.MkdirTemp(root, "config-")
-	requireNoError(t, err)
-	tokenFile := filepath.Join(dir, "service-token")
-	cfgFile := filepath.Join(dir, "existing-b2.json")
-	requireNoError(t, os.WriteFile(tokenFile, []byte("TOOLKIT_LIBRARY_SYNC_TOKEN='"+strings.Repeat("synthetic", 5)+"'\n"), 0600))
-	cfg := B2Config{Endpoint: "https://s3.us-west-004.backblazeb2.com", Region: "us-west-004", AccessKeyID: "synthetic-existing-key", SecretAccessKey: "synthetic-existing-secret"}
-	raw, _ := json.Marshal(cfg)
-	requireNoError(t, os.WriteFile(cfgFile, raw, 0600))
-	t.Setenv(EnvTokenFile, tokenFile)
-	t.Setenv(EnvB2ConfigFile, cfgFile)
-	t.Setenv(EnvBackendURL, "https://synthetic-familycourt.example")
-	t.Setenv(EnvB2Bucket, fixtureScope.Bucket)
-	t.Setenv(EnvAccountScope, fixtureScope.AccountScope)
-	t.Setenv(EnvLegalRoot, fixtureScope.LegalRoot)
-	reader, err := NewOriginalReaderFromEnv()
-	requireNoError(t, err)
-	if reader.Scope != fixtureScope || reader.Storage == nil || reader.Backend == nil {
-		t.Fatal("read-only starter dependencies absent")
-	}
+func TestRejectInactiveStorageAndInvalidOrigins(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "b2")
 	s, _, _ := fixtureService(t)
-	ready, err := NewServiceFromEnv(s.Artifacts, s.Extractor, s.SigningKey)
-	requireNoError(t, err)
-	if ready.Scope != fixtureScope {
-		t.Fatal("scope changed")
+	if _, err := NewServiceFromEnv(s.Artifacts, s.Extractor, s.SigningKey); err == nil {
+		t.Fatal("inactive registry accepted")
 	}
-	cfg.Endpoint = "https://retired.r2.cloudflarestorage.com"
-	raw, _ = json.Marshal(cfg)
-	requireNoError(t, os.WriteFile(cfgFile, raw, 0600))
-	if _, err = NewServiceFromEnv(s.Artifacts, s.Extractor, s.SigningKey); err == nil {
-		t.Fatal("retired provider accepted")
-	}
+	var err error
 	for _, origin := range []string{"http://host", "https://user:secret@host", "https://host/path", "https://host?token=x"} {
 		if _, err = NewHTTPBackend(origin, strings.Repeat("s", 32), nil); err == nil {
 			t.Fatalf("unsafe origin %s", origin)

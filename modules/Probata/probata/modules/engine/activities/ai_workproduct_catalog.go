@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"net/url"
 	"path/filepath"
 	"reflect"
@@ -176,7 +177,7 @@ func AIWorkproductCatalogCanonical(batch AIWorkproductCatalogBatch) ([]byte, str
 				return nil, "", errors.New("catalog requires bounded mounted provenance references")
 			}
 		}
-		pinned := url.URL{Scheme: "b2", Host: "salem-data", Path: "/" + r.B2Key, RawQuery: url.Values{"versionId": []string{m.VersionID}}.Encode()}
+		pinned := url.URL{Scheme: objectstores.PrimaryScheme(), Host: objectstores.PrimaryBucket(), Path: "/" + r.B2Key, RawQuery: url.Values{"versionId": []string{m.VersionID}}.Encode()}
 		if m.ObjectRef != proffer.Ref(pinned.String()) || len(m.TransportServerPath) < 1 || len(m.TransportServerPath) > 4096 {
 			return nil, "", errors.New("exact retained object or transport locator differs")
 		}
@@ -281,9 +282,9 @@ func (a *AIWorkproductCatalogActivities) AuthenticateAIWorkproductCatalog(ctx co
 		byName[s.OriginalName] = i
 	}
 	if a.Stores == nil {
-		return out, errors.New("existing B2 resolver required")
+		return out, errors.New("existing storage resolver required")
 	}
-	base, err := a.Stores("b2")
+	base, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
 		return out, err
 	}
@@ -307,7 +308,7 @@ func (a *AIWorkproductCatalogActivities) AuthenticateAIWorkproductCatalog(ctx co
 		if s.Bytes != f.Bytes || s.OriginalName != f.Name || !s.Unchanged || len(serverBase) == 0 || serverBase[len(serverBase)-1] != sourceBase[len(sourceBase)-1] || obj.Status != "verified" || obj.Error != "" || obj.UnitID != manifest.SourceUnit || obj.Path != f.Name || obj.Bytes != f.Bytes || obj.SHA256 != f.SHA256 || obj.SourceRef != toolkitFileRef(filepath.Join(sourceRoot, filepath.FromSlash(f.SourcePath))) || obj.ObjectKey != aiWorkproductPrefix+manifest.SourceUnit+"/"+f.Name || len(obj.BeforeVersions) != 0 || toolkitPlacementConflictChecks(obj.BeforeVersions, obj.AfterVersions, obj.VersionID, obj.LatestVersionID) != nil || copyObj.VersionID != obj.VersionID || copyObj.ObjectRef != obj.ObjectRef || copyObj.SHA256 != obj.SHA256 || copyObj.Bytes != obj.Bytes || copyObj.Status != "copied-awaiting-independent-readback" || copyObj.Error != "" {
 			return out, errors.New("transport/copy/readback identity or version evidence mismatch")
 		}
-		stream, e := store.OpenVersion(ctx, "salem-data", obj.ObjectKey, obj.VersionID)
+		stream, e := store.OpenVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey, obj.VersionID)
 		if e != nil {
 			return out, errors.New("retained placed version unavailable")
 		}

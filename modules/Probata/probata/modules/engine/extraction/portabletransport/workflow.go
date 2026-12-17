@@ -132,6 +132,9 @@ func Start(ctx context.Context, c WorkflowClient, queue string, in TransportInpu
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
+	if in.Source.Provider == "" {
+		return nil, errors.New("portable transport source provider required")
+	}
 	if c == nil || strings.TrimSpace(queue) == "" || len(queue) > 255 {
 		return nil, errors.New("portable transport client and queue required")
 	}

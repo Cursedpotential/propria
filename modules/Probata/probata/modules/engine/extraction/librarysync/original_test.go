@@ -9,8 +9,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-
-	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 )
 
 func originalFixture(t *testing.T) (*Service, *memoryStorage, *memoryBackend, string) {
@@ -149,7 +147,5 @@ func TestScopeAndBindingIdentityCannotEscapeLegalPrefix(t *testing.T) {
 	if id != again || !rawHash.MatchString(strings.TrimPrefix(id, "library_file:")) {
 		t.Fatal("unstable exact-key identity")
 	}
-	if err := libraryvalidation.ValidateB2StorageEndpoint("https://x.r2.cloudflarestorage.com"); err == nil {
-		t.Fatal("active R2 endpoint accepted")
-	}
+
 }

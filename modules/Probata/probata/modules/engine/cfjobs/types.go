@@ -46,9 +46,7 @@ const (
 
 // Defaults and limits. The Worker caps are the ones enforced in cf_workers/*/src/index.js.
 const (
-	DefaultProvider = "b2"
-	DefaultBucket   = "salem-data"
-	DefaultRuleset  = "proffer-v1"
+	DefaultRuleset = "proffer-v1"
 
 	SniffBatchDefault = 100
 	SniffBatchMax     = 200
@@ -72,9 +70,9 @@ type WorkItem struct {
 
 // Scope names the objects a job looks at.
 type Scope struct {
-	// Provider is "b2" or "r2". Empty means DefaultProvider.
+	// An empty provider resolves in the Activity against configured primary storage.
 	Provider string `json:"provider,omitempty"`
-	// Bucket is empty for DefaultBucket.
+	// The Activity resolves an empty bucket.
 	Bucket string `json:"bucket,omitempty"`
 	// Keys limits the job to these object keys; empty means the job's whole catalog work list.
 	Keys []string `json:"keys,omitempty"`
@@ -82,10 +80,10 @@ type Scope struct {
 
 func (s Scope) withDefaults() Scope {
 	if s.Provider == "" {
-		s.Provider = DefaultProvider
+		s.Provider = objectstores.PrimaryScheme()
 	}
 	if s.Bucket == "" {
-		s.Bucket = DefaultBucket
+		s.Bucket = objectstores.PrimaryBucket()
 	}
 	return s
 }

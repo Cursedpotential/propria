@@ -18,25 +18,27 @@ import (
 	"github.com/Cursedpotential/probata/engine/contacts"
 )
 
-// ContactsCatalog reads the contact exports out of si.si_b2_objects.
-type ContactsCatalog struct{ db DB }
+// ContactsCatalog reads contact export locations from the existing inventory.
+type ContactsCatalog struct {
+	db      DB
+	schemes []string
+}
 
 // NewContactsCatalog requires a database (the Case Bible catalog, not the platform database).
-func NewContactsCatalog(db DB) (*ContactsCatalog, error) {
+func NewContactsCatalog(db DB, schemes []string) (*ContactsCatalog, error) {
 	if db == nil {
 		return nil, errors.New("contacts catalog requires a database")
 	}
-	return &ContactsCatalog{db: db}, nil
+	return &ContactsCatalog{db: db, schemes: append([]string(nil), schemes...)}, nil
 }
 
 // catalogSQL builds the one query both file kinds use, over the catalog's current listing of every provider
 // and bucket (si.si_bucket_objects_current: provider, bucket, key, size, sha1, md5, modtime, listed_at).
 // predicate selects the objects. Objects are grouped into one entry per distinct content:
-//   - the content id is the SHA-1 when the row has one (Backblaze rows do; Cloudflare R2 rows carry none), else
+//   - the content id is the SHA-1 when the row has one, else
 //     the SHA-1 of a row with the same name and size, else the name and size themselves, so the same export
-//     listed in several buckets and in both providers becomes ONE file;
-//   - the first location is Backblaze, then casebible-raw, then casebible-sorted, then anything else; the rest
-//     are its alternates, tried when the first object is gone (the catalog lists objects that have since moved);
+//     listed in several configured locations becomes one file;
+//   - the newest matching location comes first, then other cataloged copies;
 //   - quarantined zero-filled copies are never offered, because their bytes are not the content.
 //
 // The recency the grouping reports is the newest object modification time, not the listing time (every row
@@ -44,21 +46,20 @@ func NewContactsCatalog(db DB) (*ContactsCatalog, error) {
 func catalogSQL(predicate string) string {
 	return `
 WITH c AS (
-  SELECT provider, bucket, key, size, nullif(lower(sha1), '') AS sha1, coalesce(modtime, listed_at) AS stamp,
+  SELECT provider, bucket, key, size, object_version_id, nullif(lower(sha1), '') AS sha1, coalesce(modtime, listed_at) AS stamp,
          lower(regexp_replace(key, '^.*/', '')) AS base
   FROM si.si_bucket_objects_current
-  WHERE (` + predicate + `)
+  WHERE provider = ANY($1::text[]) AND (` + predicate + `)
     AND key NOT ILIKE '%/_quarantine/%' AND key NOT ILIKE '%zero-filled%'
 ), h AS (
   SELECT c.*, coalesce(c.sha1, (SELECT x.sha1 FROM c x WHERE x.sha1 IS NOT NULL AND x.size = c.size AND x.base = c.base LIMIT 1)) AS known_sha1
   FROM c
 ), g AS (
-  SELECT h.*, coalesce(known_sha1, 'size:' || size::text || ':' || base) AS cid,
-         CASE WHEN provider = 'b2' THEN 0 WHEN bucket = 'casebible-raw' THEN 1 WHEN bucket = 'casebible-sorted' THEN 2 ELSE 3 END AS pref
+  SELECT h.*, coalesce(known_sha1, 'size:' || size::text || ':' || base) AS cid
   FROM h
 )
 SELECT coalesce(max(known_sha1), ''), max(size)::bigint, coalesce(to_char(max(stamp) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), ''),
-       (jsonb_agg(jsonb_build_object('provider', provider, 'bucket', bucket, 'key', key) ORDER BY pref, stamp DESC NULLS LAST, key))::text
+       (jsonb_agg(jsonb_build_object('provider', provider, 'bucket', bucket, 'key', key, 'version_id', object_version_id) ORDER BY stamp DESC NULLS LAST, provider, bucket, key))::text
 FROM g GROUP BY cid ORDER BY max(stamp) DESC NULLS LAST, cid`
 }
 
@@ -78,7 +79,7 @@ const (
 
 // scanCatalogFiles runs catalogSQL and turns each row into a contacts.File with its fallback locations.
 func (c *ContactsCatalog) scanCatalogFiles(ctx context.Context, predicate string) ([]contacts.File, error) {
-	rows, err := c.db.Query(ctx, catalogSQL(predicate))
+	rows, err := c.db.Query(ctx, catalogSQL(predicate), c.schemes)
 	if err != nil {
 		return nil, errors.New("contacts catalog: query unavailable")
 	}
@@ -94,7 +95,7 @@ func (c *ContactsCatalog) scanCatalogFiles(ctx context.Context, predicate string
 		if err := json.Unmarshal([]byte(sources), &places); err != nil || len(places) == 0 {
 			return nil, errors.New("contacts catalog: unreadable locations")
 		}
-		file.Provider, file.Bucket, file.Key = places[0].Provider, places[0].Bucket, places[0].Key
+		file.Provider, file.Bucket, file.Key, file.VersionID = places[0].Provider, places[0].Bucket, places[0].Key, places[0].VersionID
 		file.SHA1, file.ListedAt = sum, stamp
 		if len(places) > 1 {
 			file.Alternates = places[1:min(len(places), 7)]

@@ -14,6 +14,11 @@ import (
 
 // PutObject sends a bounded derived file to Drive and returns its retained revision.
 func (c *GDriveClient) PutObject(ctx context.Context, key, mime string, body io.Reader, size int64) (string, error) {
+	return c.writeObject(ctx, key, mime, body, size, false)
+}
+
+// Recovery is create-only even if another client creates the name after preflight.
+func (c *GDriveClient) writeObject(ctx context.Context, key, mime string, body io.Reader, size int64, createOnly bool) (string, error) {
 	segments, err := splitDriveKey(key)
 	if err != nil {
 		return "", err
@@ -36,6 +41,9 @@ func (c *GDriveClient) PutObject(ctx context.Context, key, mime string, body io.
 	current, err := c.lookupChild(ctx, parent, name, false)
 	switch {
 	case err == nil:
+		if createOnly {
+			return "", errors.New("recovery target already exists")
+		}
 		method = http.MethodPatch
 		resource += "/" + url.PathEscape(current.ID)
 		delete(metadata, "name")

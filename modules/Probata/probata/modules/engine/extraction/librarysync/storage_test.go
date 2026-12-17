@@ -51,7 +51,7 @@ func TestPinnedStorageChecksVersionLengthAndCompleteHash(t *testing.T) {
 			raw := "%PDF-1.7 synthetic"
 			obj := Object{Bucket: fixtureScope.Bucket, Key: fixtureScope.LegalRoot + "case-law/a.pdf", VersionID: "exact-version", Size: int64(len(raw))}
 			calls := 0
-			b := B2Storage{Scope: fixtureScope, Client: sdkFixture{get: func(in *s3.GetObjectInput) (*s3.GetObjectOutput, error) {
+			b := VersionStorage{Scope: fixtureScope, Client: sdkFixture{get: func(in *s3.GetObjectInput) (*s3.GetObjectOutput, error) {
 				calls++
 				if aws.ToString(in.VersionId) != obj.VersionID {
 					t.Fatal("unpinned GET")
@@ -100,7 +100,7 @@ func TestHistoryDetectsNonAdjacentCursorCyclesAndNeighborBudget(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			key := fixtureScope.LegalRoot + "reference-data/a.md"
 			calls := 0
-			b := B2Storage{Scope: fixtureScope, Client: sdkFixture{list: func(in *s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
+			b := VersionStorage{Scope: fixtureScope, Client: sdkFixture{list: func(in *s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
 				calls++
 				if aws.ToInt32(in.MaxKeys) != MaxPage || aws.ToString(in.Prefix) != key {
 					t.Fatal("unbounded history query")
@@ -137,7 +137,7 @@ func TestHistoryDetectsNonAdjacentCursorCyclesAndNeighborBudget(t *testing.T) {
 
 func TestListRetainsHideMarkersAndRejectsBadPagination(t *testing.T) {
 	key := fixtureScope.LegalRoot + "benchbooks/a.pdf"
-	b := B2Storage{Scope: fixtureScope, Client: sdkFixture{list: func(*s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
+	b := VersionStorage{Scope: fixtureScope, Client: sdkFixture{list: func(*s3.ListObjectVersionsInput) (*s3.ListObjectVersionsOutput, error) {
 		return &s3.ListObjectVersionsOutput{Versions: []s3types.ObjectVersion{{Key: aws.String(key), VersionId: aws.String("original"), Size: aws.Int64(12), LastModified: &fixtureNow}}, DeleteMarkers: []s3types.DeleteMarkerEntry{{Key: aws.String(key), VersionId: aws.String("hide"), IsLatest: aws.Bool(true), LastModified: &fixtureNow}}}, nil
 	}}}
 	p, err := b.List(context.Background(), "benchbooks", Cursor{})
@@ -159,7 +159,7 @@ func TestListRetainsHideMarkersAndRejectsBadPagination(t *testing.T) {
 func TestPUTDisablesSDKRetriesAndPreservesExactIntent(t *testing.T) {
 	_, _, back := fixtureService(t)
 	calls := 0
-	b := B2Storage{Scope: fixtureScope, Client: sdkFixture{put: func(in *s3.PutObjectInput, options []func(*s3.Options)) (*s3.PutObjectOutput, error) {
+	b := VersionStorage{Scope: fixtureScope, Client: sdkFixture{put: func(in *s3.PutObjectInput, options []func(*s3.Options)) (*s3.PutObjectOutput, error) {
 		calls++
 		config := s3.Options{RetryMaxAttempts: 3}
 		for _, apply := range options {
@@ -187,7 +187,7 @@ func TestPUTDisablesSDKRetriesAndPreservesExactIntent(t *testing.T) {
 
 func TestHEADPreservesIntentAndRejectsUnversionedDescriptor(t *testing.T) {
 	key := fixtureScope.LegalRoot + "reference-data/a.md"
-	b := B2Storage{Scope: fixtureScope, Client: sdkFixture{head: func(*s3.HeadObjectInput) (*s3.HeadObjectOutput, error) {
+	b := VersionStorage{Scope: fixtureScope, Client: sdkFixture{head: func(*s3.HeadObjectInput) (*s3.HeadObjectOutput, error) {
 		return &s3.HeadObjectOutput{VersionId: aws.String("v"), ContentLength: aws.Int64(12), ContentType: aws.String("text/markdown"), Metadata: map[string]string{"toolkit-operation-id": fixtureOperation, "toolkit-intent-id": "intent-1"}}, nil
 	}}}
 	obj, err := b.Head(context.Background(), key)

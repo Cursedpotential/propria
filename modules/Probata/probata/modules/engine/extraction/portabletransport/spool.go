@@ -11,27 +11,29 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/humancontext"
 )
 
 var safeID = regexp.MustCompile(`^[A-Za-z0-9:_-]{1,160}$`)
 var digestID = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // Source pins provider bytes without imposing an original-source hashing gate.
-// Inputs/outputs: B2 coordinates, version, size and optional known derivative hash.
+// Inputs/outputs: native coordinates, version, size and optional known derivative hash.
 // Effects: none. Choose exact provider versions over mutable latest-object reads.
 type Source struct {
-	Bucket  string `json:"bucket"`
-	Key     string `json:"key"`
-	Version string `json:"version"`
-	Bytes   int64  `json:"bytes"`
-	SHA256  string `json:"sha256,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Bucket   string `json:"bucket"`
+	Key      string `json:"key"`
+	Version  string `json:"version"`
+	Bytes    int64  `json:"bytes"`
+	SHA256   string `json:"sha256,omitempty"`
 }
 
 // Policy bounds retained spool space per operation, including interrupted attempts.
@@ -45,7 +47,7 @@ type Policy struct {
 
 // Lease is a compact immutable completed-spool receipt, usable after worker restart.
 // Inputs/outputs: operation/source pin, path and transport checksum. Effects: none.
-// Choose for seekable ZIP reads; it does not promise queue affinity or B2 publication.
+// Choose for seekable ZIP reads on the configured shared volume.
 type Lease struct {
 	Operation string `json:"operation"`
 	Source    Source `json:"source"`
@@ -53,10 +55,10 @@ type Lease struct {
 	SHA256    string `json:"sha256"`
 }
 
-// Spool reuses the native VersionStore and retains failed writes without deletion.
+// Spool reuses the native source reader and retains failed writes without deletion.
 // Inputs: explicit configuration. Outputs: leases. Effects occur only in Materialize/Open.
 type Spool struct {
-	Store  libraryvalidation.VersionStore
+	Source humancontext.SourceOpener
 	Policy Policy
 }
 
@@ -292,7 +294,7 @@ func (s Spool) Materialize(ctx context.Context, operation string, source Source)
 	} else if !os.IsNotExist(e) {
 		return Lease{}, e
 	}
-	if s.Store == nil {
+	if s.Source == nil || source.Provider == "" {
 		return Lease{}, errors.New("native version store is unbound")
 	}
 	var f *os.File
@@ -311,7 +313,10 @@ func (s Spool) Materialize(ctx context.Context, operation string, source Source)
 	}
 	name := f.Name()
 	defer f.Close()
-	stream, err := s.Store.OpenVersion(ctx, source.Bucket, source.Key, source.Version)
+	locator := url.URL{Scheme: source.Provider, Host: source.Bucket, Path: "/" + source.Key}
+	stream, _, err := s.Source.Open(ctx, humancontext.Source{
+		SourceRef: locator.String(), ProviderVersionID: source.Version, ByteLength: source.Bytes,
+	})
 	if err != nil {
 		return Lease{}, errors.New("exact provider version unavailable")
 	}

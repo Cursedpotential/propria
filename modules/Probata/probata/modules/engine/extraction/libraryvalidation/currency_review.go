@@ -76,7 +76,7 @@ func (s CurrencyReviewService) configured() error {
 }
 
 // CaptureRelease retains a directly fetched official release as an authenticated descriptor for subsequent review.
-// Inputs: allowed official HTTPS URL. Outputs: pinned signed snapshot reference; effects: bounded HTTP and derivative B2 writes.
+// Inputs: allowed official HTTPS URL. Outputs: pinned signed snapshot reference; effects: bounded HTTP and derivative storage writes.
 // Choose before authenticated legal review; this operation never approves currency and never writes a database row.
 func (s CurrencyReviewService) CaptureRelease(ctx context.Context, url string) (ArtifactRef, error) {
 	if err := s.configured(); err != nil {
@@ -114,7 +114,7 @@ func (s CurrencyReviewService) CommitApprovedReview(ctx context.Context, approva
 	}
 	var primary, release Snapshot
 	if !validPinnedRef(approval.SourceSnapshotRef) || !validPinnedRef(approval.ReleaseSnapshotRef) {
-		return CurrencyEvidence{}, errors.New("currency review requires pinned B2 snapshot references")
+		return CurrencyEvidence{}, errors.New("currency review requires pinned storage snapshot references")
 	}
 	if err := readSigned(ctx, s.Artifacts, approval.SourceSnapshotRef, &primary, s.SigningKey); err != nil {
 		return CurrencyEvidence{}, err
@@ -124,7 +124,7 @@ func (s CurrencyReviewService) CommitApprovedReview(ctx context.Context, approva
 	}
 	for _, snapshot := range []Snapshot{primary, release} {
 		if !validPinnedRef(snapshot.Raw) {
-			return CurrencyEvidence{}, errors.New("currency primary bytes require pinned B2 storage")
+			return CurrencyEvidence{}, errors.New("currency primary bytes require pinned storage")
 		}
 		if snapshot.Status != Fetched || snapshot.FetchedAt.IsZero() || snapshot.FetchedAt.After(approval.ApprovedAt) || approval.ReviewedThrough.Sub(snapshot.FetchedAt) > CurrencyApprovalLifetime || snapshot.Raw.VersionID == "" || !digestPattern.MatchString(snapshot.Raw.SHA256) {
 			return CurrencyEvidence{}, errors.New("currency snapshot is not a recent authenticated primary fetch")
@@ -170,7 +170,7 @@ func (s CurrencyReviewService) CommitApprovedReview(ctx context.Context, approva
 		if p.Target != primary.Citation.SourceID || p.ExpectedVersion != "absent" || p.Version != primary.ProposalVersion || p.ProposedHash != primary.ProposedHash || p.Status != "pending_validation" {
 			return CurrencyEvidence{}, ErrStale
 		}
-		if activeR2Source(p.ProposedRecord) {
+		if retiredSource(p.ProposedRecord) {
 			return CurrencyEvidence{}, errors.New("R2_SOURCE_STORAGE_RETIRED")
 		}
 	}
@@ -181,7 +181,7 @@ func (s CurrencyReviewService) CommitApprovedReview(ctx context.Context, approva
 	if (primary.Citation.SourceVersion == "absent" && source.ID != "") || (primary.Citation.SourceVersion != "absent" && (source.ID == "" || source.Version != primary.Citation.SourceVersion)) {
 		return CurrencyEvidence{}, ErrStale
 	}
-	if activeR2Source(source.Fields) {
+	if retiredSource(source.Fields) {
 		return CurrencyEvidence{}, errors.New("R2_SOURCE_STORAGE_RETIRED")
 	}
 	// A lost DB reply must reuse the original provider-pinned approval audit, not mint a new signature on retry.

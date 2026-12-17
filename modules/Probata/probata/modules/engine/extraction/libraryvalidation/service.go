@@ -205,7 +205,7 @@ func (s Service) SourceSnapshot(ctx context.Context, input ClaimInput) (StepResu
 		if snapshot.PrimaryURL == "" {
 			snapshot.PrimaryURL = stringField(fields, "url")
 		}
-		if activeR2Source(fields) || (sourcePattern.MatchString(p.Target) && activeR2Source(p.ProposedRecord)) {
+		if retiredSource(fields) || (sourcePattern.MatchString(p.Target) && retiredSource(p.ProposedRecord)) {
 			snapshot.FailureCode = "R2_SOURCE_STORAGE_RETIRED"
 		} else if s.Fetcher == nil {
 			snapshot.FailureCode = "FETCHER_NOT_CONFIGURED"
@@ -334,7 +334,7 @@ func (s Service) Finish(ctx context.Context, input FinishInput) (Result, error) 
 				return Result{}, errors.New("claim check does not match exact ordered citation")
 			}
 		}
-		if check.Status == Verified && (!rawDigest(check.SnapshotSHA256) || !rawDigest(check.QuoteSHA256) || !b2Reference(check.SnapshotRef) || check.VersionID == "" || check.VersionID != check.SnapshotVersionID || check.EvidenceTime.IsZero() || check.EvidenceTime.After(now) || now.Sub(check.EvidenceTime) > ReceiptLifetime || check.QuoteSHA256 != strings.TrimPrefix(Hash([]byte(check.Quote)), "sha256:")) {
+		if check.Status == Verified && (!rawDigest(check.SnapshotSHA256) || !rawDigest(check.QuoteSHA256) || !activeReference(check.SnapshotRef) || check.VersionID == "" || check.VersionID != check.SnapshotVersionID || check.EvidenceTime.IsZero() || check.EvidenceTime.After(now) || now.Sub(check.EvidenceTime) > ReceiptLifetime || check.QuoteSHA256 != strings.TrimPrefix(Hash([]byte(check.Quote)), "sha256:")) {
 			check.Status = Blocked
 			check.FailureCode = "CHECK_EVIDENCE_INCOMPLETE"
 		}
@@ -391,7 +391,7 @@ func (s Service) Finish(ctx context.Context, input FinishInput) (Result, error) 
 			return Result{ProposalID: p.ID, ReceiptID: existing.ID, Status: status, CurrencyStatus: currency, DatabaseCommitted: true}, nil
 		}
 		// A new failed-workflow retry may replace a blocked receipt by compare-and-swap.
-		// The earlier signed receipt remains version-pinned in B2 and in its original run's history.
+		// The earlier signed receipt remains version-pinned in storage and in its original run's history.
 		receipt.PreviousSignature = sig
 	}
 	stateErr := s.current(ctx, p)

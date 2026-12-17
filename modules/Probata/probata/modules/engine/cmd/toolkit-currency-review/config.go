@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
-	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 )
 
@@ -23,18 +22,11 @@ func fromEnv() (dependencies, error) {
 	if strings.TrimSpace(os.Getenv(EnvCurrencyAccess)) != libraryvalidation.CurrencyAccess {
 		return dependencies{}, errors.New("currency record access required")
 	}
-	cfg, err := acquisition.LoadObjectStorageConfigFile(os.Getenv(libraryvalidation.EnvB2ConfigFile))
+	store, err := acquisition.PrimaryStore()
 	if err != nil {
 		return dependencies{}, err
 	}
-	if err := libraryvalidation.ValidateB2StorageEndpoint(cfg.Endpoint); err != nil {
-		return dependencies{}, err
-	}
-	client, err := acquisition.NewS3Client(cfg)
-	if err != nil {
-		return dependencies{}, err
-	}
-	service, err := libraryvalidation.NewScopedServiceFromEnv(smsthreads.S3Store{Client: client})
+	service, err := libraryvalidation.NewScopedServiceFromEnv(store)
 	if err != nil {
 		return dependencies{}, err
 	}

@@ -56,7 +56,7 @@ func TestSDKTransportPinsVersionPreservesIntentAndNeverRetriesPUT(t *testing.T) 
 	}))
 	defer server.Close()
 	client := s3.NewFromConfig(aws.Config{Region: "us-west-004", HTTPClient: server.Client(), Credentials: credentials.NewStaticCredentialsProvider("synthetic-key", "synthetic-secret", "")}, func(o *s3.Options) { o.BaseEndpoint = aws.String(server.URL); o.UsePathStyle = true })
-	storage := B2Storage{Client: client, Scope: fixtureScope}
+	storage := VersionStorage{Client: client, Scope: fixtureScope}
 	if _, err := storage.Put(context.Background(), op, raw, "durable-intent"); err == nil || puts.Load() != 1 {
 		t.Fatalf("uncertain PUT must stay visible and single-attempt: count=%d error=%v", puts.Load(), err)
 	}

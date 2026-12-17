@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"path"
 	"regexp"
@@ -65,7 +66,7 @@ func NewToolkitLibraryBindingActivities(root string, stores func(string) (smsthr
 
 // toolkitBindingPointer describes an immutable retained version with verified reader media type.
 // Inputs: approved placement identity and observation time. Outputs: metadata pointer. Effects: none.
-// Choose instead of changing original B2 Content-Type, including retained application/octet-stream PDFs.
+// Choose instead of changing original storage Content-Type, including retained application/octet-stream PDFs.
 type toolkitBindingPointer struct {
 	VersionID   string `json:"version_id"`
 	SHA256      string `json:"sha256"`
@@ -147,7 +148,7 @@ func toolkitBindingQualified(id, family string) bool {
 
 // toolkitBindingMedia maps approved original extensions to explicit reader media types.
 // Inputs: physical object key. Outputs: deterministic type or rejection. Effects: none; PDF bytes require a separate verification.
-// Choose over OS MIME registries and B2 octet-stream metadata, which cannot establish an original's format.
+// Choose over OS MIME registries and storage octet-stream metadata, which cannot establish an original's format.
 func toolkitBindingMedia(key string) (string, error) {
 	switch strings.ToLower(path.Ext(key)) {
 	case ".pdf":
@@ -292,7 +293,7 @@ func verifyToolkitBindingPDF(ctx context.Context, store toolkitBindingVersionRea
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	r, err := store.OpenVersion(ctx, "salem-data", file.Key, file.Pointer.VersionID)
+	r, err := store.OpenVersion(ctx, objectstores.PrimaryBucket(), file.Key, file.Pointer.VersionID)
 	if err != nil {
 		return errors.New("binding PDF retained version unavailable")
 	}
@@ -317,7 +318,7 @@ func verifyToolkitBindingPDF(ctx context.Context, store toolkitBindingVersionRea
 func (a ToolkitLibraryBindingActivities) importToolkitBindings(ctx context.Context, in ToolkitLibraryBindingInput, payload toolkitBindingPayload) (ToolkitLibraryBindingResult, error) {
 	result := ToolkitLibraryBindingResult{}
 	if a.Backend == nil || a.Stores == nil {
-		return result, errors.New("binding backend and existing B2 resolver required")
+		return result, errors.New("binding backend and existing storage resolver required")
 	}
 	pulse := func() error {
 		return (ToolkitWorkingCatalogActivities{Heartbeat: a.Heartbeat}).workingPulse(ctx, "verify-binding-pdf-versions")
@@ -325,9 +326,9 @@ func (a ToolkitLibraryBindingActivities) importToolkitBindings(ctx context.Conte
 	if err := pulse(); err != nil {
 		return result, err
 	}
-	base, err := a.Stores("b2")
+	base, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
-		return result, errors.New("binding B2 resolver failed")
+		return result, errors.New("binding storage resolver failed")
 	}
 	if s, ok := base.(smsthreads.S3Store); ok {
 		base = toolkitPlacementS3{s}
@@ -337,7 +338,7 @@ func (a ToolkitLibraryBindingActivities) importToolkitBindings(ctx context.Conte
 	}
 	store, ok := base.(toolkitBindingVersionReader)
 	if !ok {
-		return result, errors.New("binding B2 adapter lacks exact-version reads")
+		return result, errors.New("binding storage adapter lacks exact-version reads")
 	}
 	pdfs := 0
 	for _, file := range payload.Files {
@@ -371,7 +372,7 @@ func (a ToolkitLibraryBindingActivities) importToolkitBindings(ctx context.Conte
 
 // ImportToolkitLibraryBindings authenticates all placement evidence and imports only working-file linkage metadata.
 // Inputs: pinned mounted receipt/manifest/map and stable observation time. Outputs: bounded counts/hashes/freshness.
-// Effects: exact PDF version verification plus one dedicated backend metadata POST; no DB, B2 PUT, body export or generation writes.
+// Effects: exact PDF version verification plus one dedicated backend metadata POST; no DB, storage PUT, body export or generation writes.
 // Choose after placement/catalog readback; parent owns backend migration, configuration, registration and deployment.
 func (a ToolkitLibraryBindingActivities) ImportToolkitLibraryBindings(ctx context.Context, in ToolkitLibraryBindingInput) (ToolkitLibraryBindingResult, error) {
 	payload, err := a.loadToolkitBindings(ctx, in)

@@ -1,8 +1,8 @@
 // Byline: Claude Code · Sonnet · 2026-10-02
 //
 // Wiring for ContactsImportWorkflow (package contacts). The registry is reached only through the case
-// identity store; the catalog is a separate read-only connection (INTAKE_DISCOVERY_PG_*, the metabase_ro login) and the files come from the configured B2 object
-// store. Anything not configured leaves its Activity answering with a permanent "not configured" error
+// identity store; the catalog is a separate read-only connection (INTAKE_DISCOVERY_PG_*, the metabase_ro login).
+// Source reads use the shared native object-store bindings. Anything not configured leaves its Activity answering with a permanent "not configured" error
 // instead of stopping the worker.
 package profferworker
 
@@ -10,16 +10,14 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/activities"
-	"github.com/Cursedpotential/probata/engine/objectstores"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 )
 
-func buildContacts(ctx context.Context, pool *pgxpool.Pool, stores objectstores.Stores, cfg Config) (activities.ContactsActivities, error) {
+func buildContacts(ctx context.Context, pool *pgxpool.Pool, schemes []string, source *acquisition.HumanObjectSource, cfg Config) (activities.ContactsActivities, error) {
 	identity, err := platformpostgres.NewCaseIdentityStore(pool)
 	if err != nil {
 		return activities.ContactsActivities{}, err
@@ -47,33 +45,15 @@ func buildContacts(ctx context.Context, pool *pgxpool.Pool, stores objectstores.
 		if err != nil {
 			return activities.ContactsActivities{}, err
 		}
-		reader, err := platformpostgres.NewContactsCatalog(catalogPool)
+		reader, err := platformpostgres.NewContactsCatalog(catalogPool, schemes)
 		if err != nil {
 			return activities.ContactsActivities{}, err
 		}
 		catalog = reader
 	}
-	// One read-only client per configured object store: Backblaze B2 holds the vault copies and Cloudflare R2
-	// holds the raw backup copies the catalog lists as fallback locations.
 	var fetcher activities.ContactsFetcher
-	clients := map[string]*s3.Client{}
-	for _, scheme := range []string{"b2", "r2"} {
-		credentialFile, ok := stores[scheme]
-		if !ok {
-			continue
-		}
-		storeCfg, err := acquisition.LoadObjectStorageConfigFile(credentialFile)
-		if err != nil {
-			return activities.ContactsActivities{}, err
-		}
-		client, err := acquisition.NewS3Client(storeCfg)
-		if err != nil {
-			return activities.ContactsActivities{}, err
-		}
-		clients[scheme] = client
-	}
-	if len(clients) > 0 {
-		fetcher = activities.S3ContactsFetcher{Clients: clients}
+	if len(source.Clients) > 0 {
+		fetcher = activities.NativeContactsFetcher{Source: source}
 	}
 	return activities.NewContactsActivities(catalog, fetcher, registry, identity, filepath.Join(cfg.DeriveScratchDir, "contacts")), nil
 }

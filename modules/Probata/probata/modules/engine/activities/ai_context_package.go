@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6.1-sol · 2026-10-08; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6.1-sol · 2026-10-08; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"os"
 	"path/filepath"
@@ -213,7 +214,7 @@ func verifyAIContextObject(ctx context.Context, store toolkitPlacementStore, obj
 	if !(strings.HasPrefix(obj.ObjectKey, aiContextPackagePrefix) || strings.HasPrefix(obj.ObjectKey, aiContextPackageLegacyPrefix)) || !validToolkitVersionID(obj.VersionID) || !validSHA256(obj.SHA256) || obj.Bytes <= 0 || obj.Bytes > 32<<20 {
 		return errors.New("invalid or over-budget native package object pin")
 	}
-	r, err := store.OpenVersion(ctx, "salem-data", obj.ObjectKey, obj.VersionID)
+	r, err := store.OpenVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey, obj.VersionID)
 	if err != nil {
 		return err
 	}
@@ -225,11 +226,11 @@ func verifyAIContextObject(ctx context.Context, store toolkitPlacementStore, obj
 	if sha != obj.SHA256 || n != obj.Bytes {
 		return errors.New("native package exact-version readback differs")
 	}
-	obj.AfterVersions, err = store.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
+	obj.AfterVersions, err = store.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
-	head, err := store.HeadVersion(ctx, "salem-data", obj.ObjectKey)
+	head, err := store.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
@@ -243,7 +244,7 @@ func verifyAIContextObject(ctx context.Context, store toolkitPlacementStore, obj
 
 // RetainAIContextPackage retains the original, full native JSON and complete created works together.
 // Inputs: existing prepared/work-product refs and any completed later bundles. Outputs: exact-version manifest/readback pins.
-// Effects: bounded versioned B2 writes, exclusive local receipts and compact existing PG metadata; never source rewrites.
+// Effects: bounded versioned storage writes, exclusive local receipts and compact existing PG metadata; never source rewrites.
 // Choose for context-first native AI imports; catalog remains explicitly pending until its native adapter is admitted.
 func (a AIContextPackageActivities) RetainAIContextPackage(ctx context.Context, in proffer.ContextPackageRequest) (proffer.ContextPackageResult, error) {
 	if a.Placement == nil || a.Metadata == nil {

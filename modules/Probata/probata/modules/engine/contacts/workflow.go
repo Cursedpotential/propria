@@ -59,9 +59,9 @@ type Input struct {
 	// DryRun rolls back every registry write and reports the counts the real run would produce.
 	DryRun bool  `json:"dry_run"`
 	Actor  Actor `json:"actor"`
-	// KeyStrip is removed from catalog keys before fetching (default b2://salem-data/).
+	// KeyStrip is retained for compatibility with prior workflow requests.
 	KeyStrip string `json:"key_strip,omitempty"`
-	// Bucket is the B2 bucket the keys live in (default salem-data).
+	// Bucket is retained for compatibility. Source coordinates come from the catalog.
 	Bucket string `json:"bucket,omitempty"`
 }
 

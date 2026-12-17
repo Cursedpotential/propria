@@ -40,8 +40,22 @@ type ObjectVersion struct {
 // A pre-existing mismatch is refused; races may create multiple retained versions, so callers must use a fresh operation namespace.
 // Choose only for explicitly authorized versioned recovery when the provider rejects conditional create.
 // Byline: Codex · GPT-6 · 2026-10-04.
+type RecoveryStore interface {
+	HeadVersion(context.Context, string, string) (ObjectVersion, error)
+	OpenVersion(context.Context, string, string, string) (io.ReadCloser, error)
+	CreateVersion(context.Context, string, string, io.ReadSeeker, int64, string) (string, error)
+}
+
 func (s S3Store) PutRecoveredVersion(ctx context.Context, bucket, key string, body io.ReadSeeker, size int64, contentType, expectedSHA256 string, progress func(int64)) (string, error) {
-	if s.Client == nil || bucket == "" || key == "" || body == nil || size < 0 || size > maxConditionalPutBytes || !validSHA256Hex(expectedSHA256) {
+	if s.Client == nil {
+		return "", errors.New("missing recovery client")
+	}
+	return RecoverVersion(ctx, s, bucket, key, body, size, contentType, expectedSHA256, progress)
+}
+
+// RecoverVersion accepts an existing object only when the pinned bytes match.
+func RecoverVersion(ctx context.Context, s RecoveryStore, bucket, key string, body io.ReadSeeker, size int64, contentType, expectedSHA256 string, progress func(int64)) (string, error) {
+	if s == nil || bucket == "" || key == "" || body == nil || size < 0 || size > maxConditionalPutBytes || !validSHA256Hex(expectedSHA256) {
 		return "", errors.New("versioned recovery requires a client, coordinates, bounded body, and lowercase SHA-256")
 	}
 	if _, err := body.Seek(0, io.SeekStart); err != nil {
@@ -57,7 +71,7 @@ func (s S3Store) PutRecoveredVersion(ctx context.Context, bucket, key string, bo
 
 	current, err := s.HeadVersion(ctx, bucket, key)
 	if err == nil {
-		if err = s.verifyRecoveredVersion(ctx, bucket, key, current, expectedSHA256, size, progress); err != nil {
+		if err = verifyRecoveredVersion(ctx, s, bucket, key, current, expectedSHA256, size, progress); err != nil {
 			return "", err
 		}
 		return current.VersionID, nil
@@ -69,27 +83,30 @@ func (s S3Store) PutRecoveredVersion(ctx context.Context, bucket, key string, bo
 	if _, err = body.Seek(0, io.SeekStart); err != nil {
 		return "", fmt.Errorf("rewind versioned recovery body: %w", err)
 	}
-	out, putErr := s.Client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(bucket), Key: aws.String(key), Body: body,
-		ContentLength: aws.Int64(size), ContentType: aws.String(contentType),
-	})
+	versionID, putErr := s.CreateVersion(ctx, bucket, key, body, size, contentType)
 	if putErr != nil {
 		// A retry may follow a lost response. Reuse only a freshly observed version whose full bytes match.
 		latest, headErr := s.HeadVersion(ctx, bucket, key)
-		if headErr == nil && s.verifyRecoveredVersion(ctx, bucket, key, latest, expectedSHA256, size, progress) == nil {
+		if headErr == nil && verifyRecoveredVersion(ctx, s, bucket, key, latest, expectedSHA256, size, progress) == nil {
 			return latest.VersionID, nil
 		}
 		return "", fmt.Errorf("versioned recovery PUT failed; exact matching version was not confirmed: %w", putErr)
 	}
-	versionID := aws.ToString(out.VersionId)
 	if !validObjectVersionID(versionID) {
 		return "", errors.New("provider accepted versioned recovery PUT without a valid retained VersionId")
 	}
 	version := ObjectVersion{VersionID: versionID, Size: size}
-	if err = s.verifyRecoveredVersion(ctx, bucket, key, version, expectedSHA256, size, progress); err != nil {
+	if err = verifyRecoveredVersion(ctx, s, bucket, key, version, expectedSHA256, size, progress); err != nil {
 		return "", fmt.Errorf("new provider version failed exact readback: %w", err)
 	}
 	return versionID, nil
+}
+func (s S3Store) CreateVersion(ctx context.Context, bucket, key string, body io.ReadSeeker, size int64, contentType string) (string, error) {
+	out, err := s.Client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), Body: body, ContentLength: aws.Int64(size), ContentType: aws.String(contentType), IfNoneMatch: aws.String("*")})
+	if err != nil {
+		return "", err
+	}
+	return aws.ToString(out.VersionId), nil
 }
 
 // OpenVersion opens one object by its exact provider VersionId.
@@ -142,7 +159,7 @@ func (s S3Store) HeadVersion(ctx context.Context, bucket, key string) (ObjectVer
 // Inputs: fixed coordinates, ObjectVersion, expected digest and size; outputs: nil only for complete byte identity.
 // Side effects: one bounded streaming GET. Choose before accepting pre-existing or newly uploaded versions.
 // Byline: Codex · GPT-6 · 2026-10-04.
-func (s S3Store) verifyRecoveredVersion(ctx context.Context, bucket, key string, version ObjectVersion, expectedSHA256 string, expectedSize int64, progress func(int64)) error {
+func verifyRecoveredVersion(ctx context.Context, s RecoveryStore, bucket, key string, version ObjectVersion, expectedSHA256 string, expectedSize int64, progress func(int64)) error {
 	if !validObjectVersionID(version.VersionID) || version.Size != expectedSize {
 		return ErrRecoveredVersionMismatch
 	}

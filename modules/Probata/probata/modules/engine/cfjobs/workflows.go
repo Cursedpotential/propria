@@ -45,7 +45,8 @@ func catalogOptions(ctx workflow.Context) workflow.Context {
 // With DryRun it stops after the plan. A batch whose Activity fails after its retries fails the workflow: the catalog already
 // holds everything recorded so far, so starting the job again resumes where it stopped.
 func runJob(ctx workflow.Context, spec jobSpec, in JobInput, ruleset string) (JobResult, error) {
-	scope := in.Scope.withDefaults()
+	// Configuration belongs in Activities, never in workflow replay.
+	scope := in.Scope
 	batchSize := clampBatch(in.BatchSize, spec.defaultBatch, spec.maxBatch)
 	parallel := in.Parallel
 	if parallel <= 0 {

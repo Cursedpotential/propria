@@ -38,13 +38,11 @@ import (
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/packageprocess/pgreceipt"
 	"github.com/Cursedpotential/probata/engine/parser"
-	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
 	"github.com/Cursedpotential/probata/engine/sbvsummary"
-	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
@@ -81,14 +79,14 @@ type Registrations struct {
 	// Effects: registration only; choose for registered human sources without legacy import admission.
 	HumanContext *humancontext.Activities
 	// PackageProcess serves PackageProcessWorkflow and MemberExtractWorkflow: member format detection through a
-	// pinned ranged B2 read. Inputs: the Intake context backend and the B2 opener. Outputs: detect_member_format_activity.
+	// pinned ranged storage read. Inputs: the Intake context backend and the storage opener. Outputs: detect_member_format_activity.
 	// Effects: registration only; nil registers a fail-closed detector. Choose with SBVContext (STEP 2).
 	PackageProcess *packageprocess.Activities
 	// PackageReceipts writes the one PostgreSQL receipt of a finished package run (package_process_receipt_activity).
 	// Inputs: the platform database store. Effects: one idempotent upsert per run; unwired it fails naming PLATFORM_DATABASE_URL_FILE.
 	PackageReceipts packageprocess.ReceiptActivities
 	// SBVContext streams SMS Backup XML through the SBV parser into hosted Surreal context.
-	// Inputs: the Intake context backend, scratch root and B2 opener. Outputs: sbv_extract_context_activity.
+	// Inputs: the Intake context backend, scratch root and storage opener. Outputs: sbv_extract_context_activity.
 	// Effects: registration only; nil registers a fail-closed handler that names the missing configuration.
 	SBVContext *superindex.SBVContextActivities
 	// ContextPackage reuses exact native placement and compact metadata registration.
@@ -98,9 +96,6 @@ type Registrations struct {
 	// Inputs: the existing platform registration store. Outputs: one named Activity.
 	// Effects: registration write only; choose for context-v1, not legacy retention.
 	ContextSource activities.ContextSourceRegistrationActivities
-	// SourcePlacement is the optional ordinary-source catalog/provider authority.
-	// Inputs: configured shared service; outputs: explicit placement/admission Activities. Effects: no work until invoked.
-	SourcePlacement       *placement.Service
 	Lifecycle             activities.SourceLifecycleActivities
 	FilesystemObservation activities.SourceObservationActivities
 	InventoryObservation  activities.SourceObservationActivities
@@ -180,12 +175,12 @@ type Registrations struct {
 	// Effects: no transfers until invoked. Choose separately from inventory and catalog projection.
 	// Byline: Codex, 2026-10-04.
 	ToolkitPreservation activities.ToolkitPackagePreservationActivities
-	// ToolkitContentPlacement writes reviewed complete units to permanent B2 legal homes with pinned readback.
-	// Inputs: mounted inventory root and B2 resolver. Outputs: tracked placement Activity group.
+	// ToolkitContentPlacement writes reviewed complete units to permanent storage legal homes with pinned readback.
+	// Inputs: mounted inventory root and storage resolver. Outputs: tracked placement Activity group.
 	// Effects: none until invoked; use after inventory and reviewed final-unit selection, before shared publication.
 	// Byline: Codex · GPT-6 · 2026-10-04.
 	ToolkitContentPlacement *activities.ToolkitContentPlacementActivities
-	// AIWorkproductPlacement preserves reviewed Markdown units under the B2 AI-chat knowledge home.
+	// AIWorkproductPlacement preserves reviewed Markdown units under the storage AI-chat knowledge home.
 	// Inputs: existing derive-scratch root and object-store resolver. Outputs: three independent Activities.
 	// Effects: none until invoked; choose for source inspection, retained copy and pinned readback before ingestion.
 	// Byline: Codex · GPT-6 · 2026-10-05.
@@ -210,7 +205,7 @@ type Registrations struct {
 	// Choose separately from preservation/catalog registration; trusted validation does not publish automatically.
 	// Byline: Codex · GPT-6.1 · 2026-10-04.
 	ToolkitValidation *activities.ToolkitLibraryValidationActivities
-	// ToolkitSync optionally observes B2 legal versions and exports guarded saved outbox revisions.
+	// ToolkitSync optionally observes storage legal versions and exports guarded saved outbox revisions.
 	// Inputs: the existing validator dependencies and explicit sync service configuration; outputs: two workflows/sixteen Activities.
 	// Effects: registration only until invoked. Choose alongside validation; parent owns schedule and durable outbox dispatch.
 	// Byline: Codex · GPT-6.1 · 2026-10-05.
@@ -263,7 +258,8 @@ func RegisterAll(registrar interface {
 	if registrations.PreviewAdmissionRepair != nil {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})
 	}
-	RegisterSourcePlacement(registrar, registrations.SourcePlacement)
+	// Keep the admission Activity name for existing Proffer histories. New placement runs through Studio.
+	RegisterSourcePlacement(registrar, nil)
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
 	registrar.RegisterWorkflowWithOptions(proffer.DocumentContextResumeWorkflow, workflow.RegisterOptions{Name: proffer.DocumentContextResumeWorkflowName})
 	// The new context branch uses a separate registration body outside legacy case admission.
@@ -567,8 +563,8 @@ func Run(ctx context.Context, cfg Config) error {
 		toolkitValidation = nil
 	}
 	registrations.ToolkitValidation = toolkitValidation
-	// Approved graph is an optional downstream lane using the existing B2 store.
-	// Inputs: explicit opt-in, shared DB and mounted B2 config; output: optional group.
+	// Approved graph is an optional downstream lane using the existing storage store.
+	// Inputs: explicit opt-in, shared DB and mounted storage config; output: optional group.
 	// Effects: credential reads/client construction only; no graph or object writes at boot.
 	approvedGraph, err := configureApprovedGraph(pool, toolkitValidation)
 	if err != nil {
@@ -602,13 +598,6 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 	}
 
-	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(ctx)
-	if err != nil {
-		skipLane("source placement (SOURCE_PLACEMENT_*)", err)
-		placementService, closePlacement = nil, func() {}
-	}
-	defer closePlacement()
-	registrations.SourcePlacement = placementService
 	agentBrain, err := agent.NewBrainReaderFromEnv(os.Getenv)
 	if err != nil {
 		skipLane("engine agent Brain reads ("+agent.BrainBaseURLEnv+", "+agent.BrainKeyFileEnv+")", err)
@@ -621,7 +610,6 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, options)
 	RegisterAll(temporalWorker, registrations)
-	registerHoldingsCopy(temporalWorker, pool, cfg.DeriveScratchDir, registrations.ToolkitPreservation.Stores)
 	RegisterExtraction(temporalWorker, registrations.Extraction)
 	RegisterConversationExtraction(temporalWorker, registrations.Conversation)
 	// SMS raw copy (Stele TASK-299 part C): the platform API starts these workflows directly.
@@ -695,20 +683,12 @@ func derivationStores(stores objectstores.Stores) func(string) (smsthreads.Objec
 		if store, ok := opened[scheme]; ok {
 			return store, nil
 		}
-		credentialFile, ok := stores[scheme]
-		if !ok {
-			return nil, fmt.Errorf("scheme %q is not a configured object store (configured: %v)", scheme, stores.Schemes())
-		}
-		cfg, err := acquisition.LoadObjectStorageConfigFile(credentialFile)
+		client, err := acquisition.RegisteredStore(stores, scheme)
 		if err != nil {
 			return nil, err
 		}
-		client, err := acquisition.NewS3Client(cfg)
-		if err != nil {
-			return nil, err
-		}
-		opened[scheme] = smsthreads.S3Store{Client: client}
-		return opened[scheme], nil
+		opened[scheme] = client
+		return client, nil
 	}
 }
 
@@ -943,7 +923,12 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	// One store resolver serves the derive route and the repair tools, so
 	// both publish through the same configured clients.
 	objectStores := derivationStores(stores)
-	portableTransport, err := configurePortableTransport(cfg.DeriveScratchDir, os.Getenv, objectStores)
+	nativeClients, err := humanObjectClients(stores)
+	if err != nil {
+		return Registrations{}, err
+	}
+	nativeSource := &acquisition.HumanObjectSource{Clients: nativeClients}
+	portableTransport, err := configurePortableTransport(cfg.DeriveScratchDir, os.Getenv, nativeSource)
 	if err != nil {
 		return Registrations{}, err
 	}
@@ -991,7 +976,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	contactsActivities, err := buildContacts(context.Background(), pool, stores, cfg)
+	contactsActivities, err := buildContacts(context.Background(), pool, stores.Schemes(), nativeSource, cfg)
 	if err != nil {
 		return Registrations{}, err
 	}
@@ -1155,24 +1140,17 @@ func configureApprovedGraph(pool *pgxpool.Pool, toolkitValidation *activities.To
 		if toolkitValidation.Service == nil {
 			return nil, errors.New("approved graph toolkit artifact service unavailable")
 		}
-		artifacts, ok := toolkitValidation.Service.Artifacts.(libraryvalidation.B2Artifacts)
+		artifacts, ok := toolkitValidation.Service.Artifacts.(libraryvalidation.VersionedArtifacts)
 		if !ok || artifacts.Store == nil {
-			return nil, errors.New("approved graph requires the existing versioned B2 artifact store")
+			return nil, errors.New("approved graph requires the existing versioned storage artifact store")
 		}
 		versionStore = artifacts.Store
 	} else {
-		storageConfig, err := acquisition.LoadObjectStorageConfigFile(strings.TrimSpace(os.Getenv(libraryvalidation.EnvB2ConfigFile)))
+		store, err := acquisition.PrimaryStore()
 		if err != nil {
-			return nil, fmt.Errorf("approved graph B2 configuration (%s) unavailable: %w", libraryvalidation.EnvB2ConfigFile, err)
+			return nil, fmt.Errorf("approved graph primary store: %w", err)
 		}
-		if err := libraryvalidation.ValidateB2StorageEndpoint(storageConfig.Endpoint); err != nil {
-			return nil, fmt.Errorf("approved graph B2 endpoint: %w", err)
-		}
-		storageClient, err := acquisition.NewS3Client(storageConfig)
-		if err != nil {
-			return nil, fmt.Errorf("approved graph B2 client configuration failed: %w", err)
-		}
-		versionStore = smsthreads.S3Store{Client: storageClient}
+		versionStore = store
 	}
 	return BuildApprovedGraph(pool, versionStore)
 }

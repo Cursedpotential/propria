@@ -281,7 +281,7 @@ func TestToolkitCatalogSuppliedResultShape(t *testing.T) {
 	if len(r.Packages) != 15 || r.StorageMode != ToolkitPackagePreservationModeVersioned {
 		t.Fatal("supplied receipt count/mode mismatch")
 	}
-	remainder := strings.TrimPrefix(string(r.Packages[0].PreservedRef), toolkitPreservationDestination)
+	remainder := strings.TrimPrefix(string(r.Packages[0].PreservedRef), toolkitPreservationDestination())
 	parts := strings.SplitN(remainder, "/", 3)
 	if len(parts) != 3 {
 		t.Fatal("supplied receipt namespace missing")

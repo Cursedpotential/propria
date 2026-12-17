@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"path"
 	"regexp"
 	"strings"
@@ -51,7 +52,7 @@ type Scope struct {
 // Validate rejects missing identity and ambiguous prefixes; inputs: scope; outputs: error; effects: none.
 func (s Scope) Validate() error {
 	if s.AccountScope == "" || len(s.AccountScope) > 200 || strings.ContainsAny(s.AccountScope, "\r\n\x00") || s.Bucket == "" || strings.ContainsAny(s.Bucket, "/\\?#@:\r\n\x00") || !safeKey(strings.TrimSuffix(s.LegalRoot, "/")) || !strings.HasSuffix(s.LegalRoot, "KnowledgeBase/legal/") {
-		return errors.New("library sync requires explicit B2 account/bucket/legal root")
+		return errors.New("library sync requires explicit storage account/bucket/legal root")
 	}
 	return nil
 }
@@ -62,14 +63,14 @@ func (s Scope) Admit(bucket, key string) error {
 		return err
 	}
 	if bucket != s.Bucket || !safeKey(key) {
-		return errors.New("object outside configured B2 legal scope")
+		return errors.New("object outside configured storage legal scope")
 	}
 	for _, child := range []string{"case-law/", "benchbooks/", "reference-data/"} {
 		if strings.HasPrefix(key, s.LegalRoot+child) && len(key) > len(s.LegalRoot+child) {
 			return nil
 		}
 	}
-	return errors.New("object outside configured B2 legal scope")
+	return errors.New("object outside configured storage legal scope")
 }
 
 // BindingID derives a stable record identity independent of object version; inputs: admitted key; outputs: library_file ID.
@@ -78,7 +79,7 @@ func (s Scope) BindingID(key string) (string, error) {
 	if err := s.Admit(s.Bucket, key); err != nil {
 		return "", err
 	}
-	b, _ := json.Marshal([]string{"b2", s.AccountScope, s.Bucket, key})
+	b, _ := json.Marshal([]string{objectstores.PrimaryScheme(), s.AccountScope, s.Bucket, key})
 	return "library_file:" + digest(b), nil
 }
 

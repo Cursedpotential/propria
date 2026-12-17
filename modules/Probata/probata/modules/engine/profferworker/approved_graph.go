@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"os"
 	"strings"
 
@@ -23,7 +24,7 @@ import (
 const approvedGraphEnabledEnv = "APPROVED_CONTEXT_GRAPH_ENABLED"
 
 // ApprovedGraphGroup binds the verified PostgreSQL revision to analytical projection and paged reads.
-// Inputs: existing platform DB, analytical client and versioned B2 store. Outputs: projection and query Activity groups.
+// Inputs: existing platform DB, analytical client and versioned storage store. Outputs: projection and query Activity groups.
 // Effects: none until registered Activities run. Pick for the optional approved graph worker lane.
 type ApprovedGraphGroup struct {
 	Projection activities.ApprovedContextGraphActivities
@@ -45,8 +46,8 @@ func (r approvedGraphResolver) ResolveApprovedGraph(ctx context.Context, scope a
 var _ activities.ApprovedGraphResolver = approvedGraphResolver{}
 
 // BuildApprovedGraph builds the optional graph projection and query Activity groups from the existing service identities.
-// Inputs: platform DB and the worker's existing versioned B2 store. Outputs: nil when disabled, or a configured group.
-// Effects: mounted credential reads and client construction only; no graph, source or B2 I/O.
+// Inputs: platform DB and the worker's existing versioned storage store. Outputs: nil when disabled, or a configured group.
+// Effects: mounted credential reads and client construction only; no graph, source or storage I/O.
 // Pick at worker boot; malformed opt-in or mounted configuration fails visibly without gating ordinary intake.
 func BuildApprovedGraph(db platformpostgres.DB, versionStore libraryvalidation.VersionStore) (*ApprovedGraphGroup, error) {
 	switch strings.TrimSpace(os.Getenv(approvedGraphEnabledEnv)) {
@@ -57,7 +58,7 @@ func BuildApprovedGraph(db platformpostgres.DB, versionStore libraryvalidation.V
 		return nil, fmt.Errorf("proffer worker: %s must be true or unset", approvedGraphEnabledEnv)
 	}
 	if db == nil || versionStore == nil {
-		return nil, errors.New("proffer worker: approved graph requires existing platform DB and versioned B2 store")
+		return nil, errors.New("proffer worker: approved graph requires existing platform DB and versioned storage store")
 	}
 	reader, err := platformpostgres.NewApprovedGraphReader(db)
 	if err != nil {
@@ -77,7 +78,7 @@ func BuildApprovedGraph(db platformpostgres.DB, versionStore libraryvalidation.V
 		return nil, errors.New("proffer worker: approved graph requires existing analytical access policy and service IDs")
 	}
 	sink := &surrealsink.ApprovedClaimsSink{Client: client, AccessPolicyID: policy, CreatedByService: service}
-	artifacts := libraryvalidation.B2Artifacts{Store: versionStore, Bucket: approvedgraphqueryflow.ApprovedQueryBucket,
+	artifacts := libraryvalidation.VersionedArtifacts{Store: versionStore, Bucket: objectstores.PrimaryBucket(),
 		Prefix: approvedgraphqueryflow.ApprovedQueryPrefixRoot + "approved-context"}
 	if err := artifacts.Validate(); err != nil {
 		return nil, fmt.Errorf("proffer worker: approved graph query artifact store: %w", err)

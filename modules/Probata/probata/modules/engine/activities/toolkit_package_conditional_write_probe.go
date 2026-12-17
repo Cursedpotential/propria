@@ -1,9 +1,10 @@
-// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6 · 2026-10-04; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
 	"context"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"strings"
 	"time"
@@ -18,7 +19,6 @@ import (
 const (
 	ToolkitPackageConditionalWriteProbeActivityName = "toolkit_package_conditional_write_probe_activity"
 	ToolkitPackageConditionalWriteProbeWorkflowName = "ToolkitPackageConditionalWriteProbeWorkflow"
-	toolkitPackageProbeRoot                         = toolkitPreservationDestination + "_provider-probes/"
 	toolkitPackageProbePayloadBytes                 = 16
 	toolkitPackageProbeMaxNamespaceBytes            = 64
 	toolkitPackageProbeMinNamespaceBytes            = 16
@@ -107,7 +107,7 @@ func (a ToolkitPackageConditionalWriteProbeActivities) RunToolkitPackageConditio
 		result.ProviderError = "preservation object-store resolver is not configured"
 		return result, nil
 	}
-	store, err := a.Preservation.Stores("b2")
+	store, err := a.Preservation.Stores(objectstores.PrimaryScheme())
 	if err != nil {
 		result.Outcome = "resolver_error"
 		result.ProviderErrorCode, result.ProviderError = boundedProbeProviderError(err)
@@ -203,7 +203,7 @@ func (a ToolkitPackageConditionalWriteProbeActivities) RunToolkitPackageConditio
 
 // safeToolkitProbeNamespace validates a fresh single path segment without accepting separators or URI syntax.
 // Inputs: caller-supplied probe namespace; outputs: true only for a 16-64 character safe ASCII segment.
-// Side effects: none. Choose before deriving the fixed synthetic-only B2 key.
+// Side effects: none. Choose before deriving the fixed synthetic-only storage key.
 // Byline: Codex · GPT-6 · 2026-10-04.
 func safeToolkitProbeNamespace(value string) bool {
 	if len(value) < toolkitPackageProbeMinNamespaceBytes || len(value) > toolkitPackageProbeMaxNamespaceBytes {
@@ -218,11 +218,11 @@ func safeToolkitProbeNamespace(value string) bool {
 }
 
 // toolkitPackageProbeRef locates one disposable key under the fixed Casevault provider-probes subnamespace.
-// Inputs: a namespace already validated by safeToolkitProbeNamespace; outputs: a B2 object reference for synthetic bytes only.
+// Inputs: a namespace already validated by safeToolkitProbeNamespace; outputs: a storage object reference for synthetic bytes only.
 // Side effects: none. Choose this namespace rather than the preservation archive root.
 // Byline: Codex · GPT-6 · 2026-10-04.
 func toolkitPackageProbeRef(namespace string) proffer.Ref {
-	return proffer.Ref(toolkitPackageProbeRoot + namespace)
+	return proffer.Ref(toolkitPreservationDestination() + "_provider-probes/" + namespace)
 }
 
 // boundedProbeProviderError returns a short provider code and safe stage-neutral summary without exposing raw SDK error strings.

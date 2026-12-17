@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6 · 2026-10-04; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"net/url"
 	"os"
@@ -32,7 +33,7 @@ const (
 )
 
 // ToolkitContentPlacementInput pins a reviewed complete-unit manifest and explicit execution ceilings.
-// Inputs: mounted JSON identity, exclusive receipt ref, file/total/archive budgets; outputs: placement receipt. Effects: B2 writes only through the Activity; choose for actual permanent content, never ZIP recovery or catalog refresh.
+// Inputs: mounted JSON identity, exclusive receipt ref, file/total/archive budgets; outputs: placement receipt. Effects: storage writes only through the Activity; choose for actual permanent content, never ZIP recovery or catalog refresh.
 type ToolkitContentPlacementInput struct {
 	ManifestRef     proffer.Ref `json:"manifest_ref"`
 	ManifestSHA256  string      `json:"manifest_sha256"`
@@ -49,8 +50,8 @@ type ToolkitContentPlacementManifest struct {
 	Units []ToolkitContentPlacementUnit `json:"units"`
 }
 
-// ToolkitContentPlacementUnit names a mounted local directory, pinned local ZIP, or exact preserved B2 ZIP version and its permanent destination.
-// Inputs: ID, source root, archive hash/size for either ZIP mode, destination relative to legal/, complete reviewed files; outputs: source mapping. Effects: none; choose mounted ZIP mode for server canonical packages, B2 ZIP mode only with an exact provider version.
+// ToolkitContentPlacementUnit names a mounted local directory, pinned local ZIP, or exact preserved storage ZIP version and its permanent destination.
+// Inputs: ID, source root, archive hash/size for either ZIP mode, destination relative to legal/, complete reviewed files; outputs: source mapping. Effects: none; choose mounted ZIP mode for server canonical packages, storage ZIP mode only with an exact provider version.
 type ToolkitContentPlacementUnit struct {
 	ID            string                        `json:"id"`
 	SourceRef     proffer.Ref                   `json:"source_ref"`
@@ -68,7 +69,7 @@ type ToolkitContentPlacementFile struct {
 	Bytes  int64  `json:"bytes"`
 }
 
-// ToolkitContentPlacementObject records exact retained source-to-B2 identity and conflicting version observations.
+// ToolkitContentPlacementObject records exact retained source-to-storage identity and conflicting version observations.
 // Inputs: processed manifest file; outputs: provenance and status without source bodies. Effects: none; choose as evidence for later catalog/CAS publication, never blind latest reads.
 type ToolkitContentPlacementObject struct {
 	UnitID          string      `json:"unit_id"`
@@ -113,7 +114,7 @@ type toolkitPlacementStore interface {
 }
 
 // toolkitPlacementS3 reuses the worker's S3 client with no credentials or new runtime.
-// Inputs: configured S3Store; outputs: placement capabilities. Effects: none at construction; choose when resolving the concrete existing B2 adapter.
+// Inputs: configured S3Store; outputs: placement capabilities. Effects: none at construction; choose when resolving the concrete existing storage adapter.
 type toolkitPlacementS3 struct{ smsthreads.S3Store }
 
 // PutRecoveredVersion retains one fresh placement payload and returns only its actual PUT response version.
@@ -150,10 +151,10 @@ func (s toolkitPlacementS3) PutRecoveredVersion(ctx context.Context, bucket, key
 }
 
 // PlacementVersions observes at most 64 versions/markers under the exact key prefix and rejects truncated observations.
-// Inputs: B2 coordinates; outputs: sorted exact-key identities. Effects: one bounded SDK request; choose before/after retained writes, never as whole-bucket inventory.
+// Inputs: storage coordinates; outputs: sorted exact-key identities. Effects: one bounded SDK request; choose before/after retained writes, never as whole-bucket inventory.
 func (s toolkitPlacementS3) PlacementVersions(ctx context.Context, bucket, key string) ([]string, error) {
 	if s.Client == nil {
-		return nil, errors.New("placement requires configured B2 client")
+		return nil, errors.New("placement requires configured storage client")
 	}
 	out, err := s.Client.ListObjectVersions(ctx, &s3.ListObjectVersionsInput{Bucket: aws.String(bucket), Prefix: aws.String(key), MaxKeys: aws.Int32(64)})
 	if err != nil {
@@ -187,7 +188,7 @@ func (s toolkitPlacementS3) PlacementVersions(ctx context.Context, bucket, key s
 }
 
 // ToolkitContentPlacementActivities executes reviewed placement using existing storage and mounted scratch roots.
-// Inputs: allowed root, store resolver, optional heartbeat; outputs: exclusive receipts. Effects: retained B2 writes and scratch files; choose beside preservation, not as an automatic sync watcher.
+// Inputs: allowed root, store resolver, optional heartbeat; outputs: exclusive receipts. Effects: retained storage writes and scratch files; choose beside preservation, not as an automatic sync watcher.
 type ToolkitContentPlacementActivities struct {
 	AllowedRoot string
 	Stores      func(string) (smsthreads.ObjectStore, error)
@@ -256,16 +257,16 @@ func validateToolkitPlacementManifest(m ToolkitContentPlacementManifest, in Tool
 		if err != nil {
 			return err
 		}
-		if parsed.Scheme == "b2" {
+		if parsed.Scheme == objectstores.PrimaryScheme() {
 			query, queryErr := url.ParseQuery(parsed.RawQuery)
 			if queryErr != nil || len(query) != 1 {
-				return errors.New("invalid B2 version query")
+				return errors.New("invalid storage version query")
 			}
-			if parsed.Host != "salem-data" || parsed.Fragment != "" || len(parsed.Query()) != 1 || len(parsed.Query()["versionId"]) != 1 || !validToolkitVersionID(parsed.Query().Get("versionId")) || !toolkitPlacementPath(strings.TrimPrefix(parsed.Path, "/")) || !validSHA256(u.ArchiveSHA256) || u.ArchiveBytes < 1 || u.ArchiveBytes > in.MaxArchiveBytes {
-				return errors.New("archive requires exact B2 version, SHA and byte budget")
+			if parsed.User != nil || parsed.Host != objectstores.PrimaryBucket() || parsed.Fragment != "" || len(parsed.Query()) != 1 || len(parsed.Query()["versionId"]) != 1 || !validToolkitVersionID(parsed.Query().Get("versionId")) || !toolkitPlacementPath(strings.TrimPrefix(parsed.Path, "/")) || !validSHA256(u.ArchiveSHA256) || u.ArchiveBytes < 1 || u.ArchiveBytes > in.MaxArchiveBytes {
+				return errors.New("archive requires exact storage version, SHA and byte budget")
 			}
 		} else if parsed.Scheme != "file" {
-			return errors.New("source must be mounted local directory, pinned local ZIP or pinned B2 ZIP; no provider fallback")
+			return errors.New("source must be mounted local directory, pinned local ZIP or pinned storage ZIP; no provider fallback")
 		} else if u.ArchiveBytes != 0 || u.ArchiveSHA256 != "" {
 			if !validSHA256(u.ArchiveSHA256) || u.ArchiveBytes < 1 || u.ArchiveBytes > in.MaxArchiveBytes {
 				return errors.New("local ZIP requires both exact archive SHA and bounded positive bytes")
@@ -487,8 +488,8 @@ func toolkitPlacementConflictChecks(before, after []string, chosen, latest strin
 	return nil
 }
 
-// placeToolkitContent authenticates sources and writes/reuses only verified retained B2 versions at permanent legal paths.
-// Inputs: pinned complete-unit manifest and bounds; outputs: exclusive metadata receipt including partial/conflict IDs. Effects: B2 retained writes and preserved scratch/receipt files only; choose for actual placement, not automatic two-way synchronization or Surreal publication.
+// placeToolkitContent authenticates sources and writes/reuses only verified retained storage versions at permanent legal paths.
+// Inputs: pinned complete-unit manifest and bounds; outputs: exclusive metadata receipt including partial/conflict IDs. Effects: storage retained writes and preserved scratch/receipt files only; choose for actual placement, not automatic two-way synchronization or Surreal publication.
 func (a *ToolkitContentPlacementActivities) placeToolkitContent(ctx context.Context, in ToolkitContentPlacementInput) (result ToolkitContentPlacementResult, retErr error) {
 	result.Input = in
 	if err := validateToolkitPlacementInput(in); err != nil {
@@ -561,9 +562,9 @@ func (a *ToolkitContentPlacementActivities) placeToolkitContent(ctx context.Cont
 		}
 	}
 	if a.Stores == nil {
-		return result, errors.New("B2 store resolver required")
+		return result, errors.New("storage store resolver required")
 	}
-	base, err := a.Stores("b2")
+	base, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
 		return result, err
 	}
@@ -575,7 +576,7 @@ func (a *ToolkitContentPlacementActivities) placeToolkitContent(ctx context.Cont
 	}
 	store, ok := base.(toolkitPlacementStore)
 	if !ok {
-		return result, errors.New("B2 store requires retained versions and bounded version observations")
+		return result, errors.New("storage store requires retained versions and bounded version observations")
 	}
 	var replay *ToolkitContentPlacementResult
 	if old, err := os.Lstat(receiptPath); err == nil {
@@ -755,18 +756,18 @@ func (a *ToolkitContentPlacementActivities) placeToolkitContent(ctx context.Cont
 }
 
 // toolkitPlaceOne prechecks, retains, independently reads back, and reports observed concurrent versions.
-// Inputs: authenticated seekable body, mapping, replay mode and liveness; outputs: pinned verified mapping or conflict. Effects: retained B2 write only when absent, no deletes; choose instead of atomic-create claims.
+// Inputs: authenticated seekable body, mapping, replay mode and liveness; outputs: pinned verified mapping or conflict. Effects: retained storage write only when absent, no deletes; choose instead of atomic-create claims.
 func toolkitPlaceOne(ctx context.Context, store toolkitPlacementStore, body io.ReadSeeker, obj *ToolkitContentPlacementObject, replay bool, hb func(context.Context, ToolkitPackagePreservationHeartbeat), pulse func() error) error {
 	var err error
 	body = &toolkitHeartbeatReadSeeker{Reader: body, ctx: ctx, heartbeat: hb, packageName: obj.UnitID}
-	obj.BeforeVersions, err = store.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
+	obj.BeforeVersions, err = store.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
 	if err = toolkitPlacementObservations(obj.BeforeVersions); err != nil {
 		return err
 	}
-	head, err := store.HeadVersion(ctx, "salem-data", obj.ObjectKey)
+	head, err := store.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err == nil {
 		obj.LatestVersionID = head.VersionID
 		if replay && obj.VersionID != head.VersionID {
@@ -785,14 +786,14 @@ func toolkitPlaceOne(ctx context.Context, store toolkitPlacementStore, body io.R
 		if replay || len(obj.BeforeVersions) > 0 {
 			return errors.New("destination disappeared or prior versions exist; refusing fresh write")
 		}
-		obj.VersionID, err = store.PutRecoveredVersion(ctx, "salem-data", obj.ObjectKey, body, obj.Bytes, "application/octet-stream", obj.SHA256, func(n int64) {
+		obj.VersionID, err = store.PutRecoveredVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey, body, obj.Bytes, "application/octet-stream", obj.SHA256, func(n int64) {
 			if hb != nil {
 				hb(ctx, ToolkitPackagePreservationHeartbeat{Phase: "content-upload", Bytes: n})
 			}
 		})
 		if err != nil {
-			obj.AfterVersions, _ = store.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
-			if latest, e := store.HeadVersion(ctx, "salem-data", obj.ObjectKey); e == nil {
+			obj.AfterVersions, _ = store.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
+			if latest, e := store.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey); e == nil {
 				obj.LatestVersionID = latest.VersionID
 			}
 			return err
@@ -801,7 +802,7 @@ func toolkitPlaceOne(ctx context.Context, store toolkitPlacementStore, body io.R
 	if !validToolkitVersionID(obj.VersionID) {
 		return errors.New("placement returned invalid VersionId")
 	}
-	stream, err := store.OpenVersion(ctx, "salem-data", obj.ObjectKey, obj.VersionID)
+	stream, err := store.OpenVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey, obj.VersionID)
 	if err != nil {
 		return err
 	}
@@ -813,14 +814,14 @@ func toolkitPlaceOne(ctx context.Context, store toolkitPlacementStore, body io.R
 	if sha != obj.SHA256 || n != obj.Bytes {
 		return errors.New("pinned destination SHA/size conflict")
 	}
-	obj.AfterVersions, err = store.PlacementVersions(ctx, "salem-data", obj.ObjectKey)
+	obj.AfterVersions, err = store.PlacementVersions(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
 	if err = toolkitPlacementObservations(obj.AfterVersions); err != nil {
 		return err
 	}
-	head, err = store.HeadVersion(ctx, "salem-data", obj.ObjectKey)
+	head, err = store.HeadVersion(ctx, objectstores.PrimaryBucket(), obj.ObjectKey)
 	if err != nil {
 		return err
 	}
@@ -828,7 +829,7 @@ func toolkitPlaceOne(ctx context.Context, store toolkitPlacementStore, body io.R
 	if err = toolkitPlacementConflictChecks(obj.BeforeVersions, obj.AfterVersions, obj.VersionID, head.VersionID); err != nil {
 		return err
 	}
-	pinned := url.URL{Scheme: "b2", Host: "salem-data", Path: "/" + obj.ObjectKey, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
+	pinned := url.URL{Scheme: objectstores.PrimaryScheme(), Host: objectstores.PrimaryBucket(), Path: "/" + obj.ObjectKey, RawQuery: url.Values{"versionId": []string{obj.VersionID}}.Encode()}
 	obj.ObjectRef = proffer.Ref(pinned.String())
 	obj.Status = "verified"
 	return nil

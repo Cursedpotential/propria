@@ -10,28 +10,16 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/activities"
-	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 )
 
-// configureToolkitValidation optionally admits the validator using the existing B2 credential format and bounded parser runtime.
+// configureToolkitValidation optionally admits the validator using the existing storage credential format and bounded parser runtime.
 // Inputs: context and TOOLKIT_VALIDATION_* environment/files. Outputs: configured four-Activity group, nil when disabled, or visible failure.
 // Effects: bounded credential reads, client construction and service parser preflight; no network requests, record writes or source transfers.
 // Choose in the existing worker Run beside configureToolkitCatalog; unset Case MCP URL leaves validation unregistered.
 func configureToolkitValidation(ctx context.Context) (*activities.ToolkitLibraryValidationActivities, error) {
 	return configureToolkitValidationWithFactories(ctx, os.Getenv(libraryvalidation.EnvCaseMCPURL), func() (libraryvalidation.VersionStore, error) {
-		cfg, err := acquisition.LoadObjectStorageConfigFile(strings.TrimSpace(os.Getenv(libraryvalidation.EnvB2ConfigFile)))
-		if err != nil {
-			return nil, err
-		}
-		if err := libraryvalidation.ValidateB2StorageEndpoint(cfg.Endpoint); err != nil {
-			return nil, err
-		}
-		client, err := acquisition.NewS3Client(cfg)
-		if err != nil {
-			return nil, err
-		}
-		return smsthreads.S3Store{Client: client}, nil
+		return acquisition.PrimaryStore()
 	}, libraryvalidation.NewScopedServiceFromEnv)
 }
 
@@ -56,7 +44,7 @@ func configureToolkitValidationWithFactories(ctx context.Context, endpoint strin
 	}
 	store, err := storeFactory()
 	if err != nil || store == nil {
-		return nil, errors.New("proffer worker: toolkit validation B2 configuration failed")
+		return nil, errors.New("proffer worker: toolkit validation storage configuration failed")
 	}
 	if err = ctx.Err(); err != nil {
 		return nil, err

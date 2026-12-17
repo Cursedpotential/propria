@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6 · 2026-10-04; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"net/url"
 	"os"
@@ -24,7 +25,7 @@ import (
 )
 
 const (
-	toolkitPreservationDestination               = "b2://salem-data/archive/casevault/recovery/library-sources/"
+	toolkitRecoveryPrefix                        = "archive/casevault/recovery/library-sources/"
 	toolkitPreservationMaxPackages               = 15
 	toolkitPreservationMaxArchiveBytes           = int64(8 << 30)
 	toolkitPreservationMaxSinglePut              = int64(5_000_000_000)
@@ -286,9 +287,9 @@ func (a ToolkitPackagePreservationActivities) CopyToolkitPackagePreservation(ctx
 		return fail(fmt.Errorf("rewind source archive: %w", err))
 	}
 	destination, receiptRef := toolkitPreservationRefs(input.OperationNamespace, input.InventorySHA256, input.PackageName)
-	store, err := a.Stores("b2")
+	store, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
-		return fail(fmt.Errorf("resolve configured b2 store: %w", err))
+		return fail(fmt.Errorf("resolve configured store: %w", err))
 	}
 	bucket, key, err := toolkitObjectCoordinates(destination)
 	if err != nil {
@@ -379,9 +380,9 @@ func (a ToolkitPackagePreservationActivities) VerifyToolkitPackagePreservation(c
 	if input.OriginalRef != toolkitFileRef(sourcePath) {
 		return ToolkitPackagePreservationVerifyResult{}, errors.New("verification original reference does not match the pinned inventory source")
 	}
-	store, err := a.Stores("b2")
+	store, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
-		return ToolkitPackagePreservationVerifyResult{}, fmt.Errorf("resolve configured b2 store: %w", err)
+		return ToolkitPackagePreservationVerifyResult{}, fmt.Errorf("resolve configured store: %w", err)
 	}
 	bucket, key, err := toolkitObjectCoordinates(input.PreservedRef)
 	if err != nil {
@@ -738,7 +739,7 @@ func containsToolkitPackage(names []string, candidate string) bool {
 	return false
 }
 
-// validatePreservationBudgets enforces positive caller budgets within implementation and B2 single-PUT ceilings.
+// validatePreservationBudgets enforces positive caller budgets within implementation and storage single-PUT ceilings.
 // Inputs: aggregate archive ceiling and per-object single-PUT ceiling; outputs: nil only for positive bounded values.
 // Side effects: none. Choose before inventory reads or remote store access.
 // Byline: Codex · GPT-6 · 2026-10-04.
@@ -772,11 +773,14 @@ func safePreservationNamespace(value string) bool {
 // Inputs: a validated inventory SHA-256 and package basename; outputs: fixed b2://salem-data references beneath casevault.
 // Side effects: none. Choose deterministic references so retries can verify and reuse the same exact bytes in either storage mode.
 // Byline: Codex · GPT-6 · 2026-10-04.
+func toolkitPreservationDestination() string {
+	return objectstores.PrimaryScheme() + "://" + objectstores.PrimaryBucket() + "/" + toolkitRecoveryPrefix
+}
 func toolkitPreservationRefs(namespace, inventorySHA, name string) (proffer.Ref, proffer.Ref) {
 	if namespace == "" {
 		namespace = "inventory-" + inventorySHA[:16]
 	}
-	prefix := strings.TrimSuffix(toolkitPreservationDestination, "/") + "/" + namespace + "/" + inventorySHA + "/" + name
+	prefix := strings.TrimSuffix(toolkitPreservationDestination(), "/") + "/" + namespace + "/" + inventorySHA + "/" + name
 	archive := proffer.Ref(prefix)
 	return archive, proffer.Ref(prefix + ".preservation.json")
 }
@@ -786,9 +790,9 @@ func toolkitPreservationRefs(namespace, inventorySHA, name string) (proffer.Ref,
 // Side effects: none. Choose only to accept refs recorded before the rename, never to build new ones.
 // Byline: Claude Code · Opus 5.5 · 2026-11-12.
 func legacyArchiveKey(s string) string {
-	const b2 = "b2://salem-data/"
-	if strings.HasPrefix(s, b2+"archive/") {
-		return b2 + "consignatio/" + strings.TrimPrefix(s, b2+"archive/")
+	root := objectstores.PrimaryScheme() + "://" + objectstores.PrimaryBucket() + "/"
+	if strings.HasPrefix(s, root+"archive/") {
+		return root + "consignatio/" + strings.TrimPrefix(s, root+"archive/")
 	}
 	if strings.HasPrefix(s, "archive/") {
 		return "consignatio/" + strings.TrimPrefix(s, "archive/")
@@ -808,7 +812,7 @@ func toolkitFileRef(path string) proffer.Ref {
 	return proffer.Ref((&url.URL{Scheme: "file", Path: path}).String())
 }
 
-// toolkitObjectCoordinates parses only references inside the fixed B2 Casevault namespace.
+// toolkitObjectCoordinates parses only references inside the fixed storage Casevault namespace.
 // Inputs: an opaque object reference; outputs: bucket/key after strict scheme, bucket, and prefix checks.
 // Side effects: none. Choose instead of letting request data select a destination bucket or namespace.
 // Byline: Codex · GPT-6 · 2026-10-04.
@@ -818,11 +822,12 @@ func toolkitFileRef(path string) proffer.Ref {
 // toolkitPreservationDestination (archive/) only.
 func toolkitObjectCoordinates(ref proffer.Ref) (string, string, error) {
 	parsed, err := url.Parse(string(ref))
-	if err != nil || parsed.Scheme != "b2" || parsed.Host != "salem-data" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", "", errors.New("object reference must use the fixed salem-data B2 bucket")
+	scheme, bucket, cfgErr := objectstores.RequirePrimary()
+	if err != nil || cfgErr != nil || parsed.User != nil || parsed.Scheme != scheme || parsed.Host != bucket || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", "", errors.New("object reference is outside configured primary storage")
 	}
 	key := strings.TrimPrefix(parsed.Path, "/")
-	prefix := strings.TrimPrefix(strings.TrimSuffix(toolkitPreservationDestination, "/"), "b2://salem-data/") + "/"
+	prefix := toolkitRecoveryPrefix
 	if !(strings.HasPrefix(key, prefix) || strings.HasPrefix(key, legacyArchiveKey(prefix))) || strings.Contains(key, "..") || strings.Contains(key, "\\") {
 		return "", "", errors.New("object reference escaped the fixed Casevault recovery/source namespace")
 	}

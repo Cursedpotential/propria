@@ -36,9 +36,11 @@ func (s *fixtureVersionStore) OpenVersion(_ context.Context, _ string, _ string,
 	return io.NopCloser(bytes.NewReader(body)), s.readErr
 }
 
-func TestB2ArtifactsRequireExactRetainedVersionAndFullBytes(t *testing.T) {
+func TestVersionedArtifactsRequireExactRetainedVersionAndFullBytes(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	provider := &fixtureVersionStore{version: "provider/version+encoded="}
-	store := B2Artifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}
+	store := VersionedArtifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}
 	ref, err := store.Put(t.Context(), "proposal/snapshot.html", []byte(fixtureText), "text/html")
 	require.NoError(t, err)
 	require.Equal(t, provider.version, provider.readVersion)
@@ -61,7 +63,9 @@ func TestB2ArtifactsRequireExactRetainedVersionAndFullBytes(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestB2ArtifactsFailVisibleForMissingVersionAndProviderErrors(t *testing.T) {
+func TestVersionedArtifactsFailVisibleForMissingVersionAndProviderErrors(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	for _, name := range []string{"missing", "null", "write failed", "read failed"} {
 		t.Run(name, func(t *testing.T) {
 			provider := &fixtureVersionStore{version: "fixture-version"}
@@ -75,7 +79,7 @@ func TestB2ArtifactsFailVisibleForMissingVersionAndProviderErrors(t *testing.T) 
 			case "read failed":
 				provider.readErr = errors.New("provider secret must not surface")
 			}
-			_, err := (B2Artifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}).Put(t.Context(), "snapshot.html", []byte(fixtureText), "text/html")
+			_, err := (VersionedArtifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}).Put(t.Context(), "snapshot.html", []byte(fixtureText), "text/html")
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), "secret")
 		})

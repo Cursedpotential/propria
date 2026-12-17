@@ -8,17 +8,20 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/url"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -75,7 +78,7 @@ func fixture(t *testing.T, raw []byte) (Spool, Source, *fakeVersions) {
 		t.Fatal(e)
 	}
 	store := &fakeVersions{raw: raw}
-	return Spool{Store: store, Policy: Policy{Root: dir, MaxBytes: 64 << 20, Attempts: 3}}, Source{Bucket: "synthetic", Key: "package.zip", Version: "version-1", Bytes: int64(len(raw))}, store
+	return Spool{Source: store, Policy: Policy{Root: dir, MaxBytes: 64 << 20, Attempts: 3}}, Source{Provider: "linode", Bucket: "synthetic", Key: "package.zip", Version: "version-1", Bytes: int64(len(raw))}, store
 }
 
 func TestSpoolInterruptedRetryRestartAndTamper(t *testing.T) {
@@ -88,7 +91,7 @@ func TestSpoolInterruptedRetryRestartAndTamper(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	s.Store = nil // A fresh worker must reopen without a provider call.
+	s.Source = nil // A fresh worker must reopen without a provider call.
 	again, e := s.Materialize(context.Background(), "operation", source)
 	if e != nil || again != l || store.opens != 2 {
 		t.Fatalf("restart replay: %+v %v opens=%d", again, e, store.opens)
@@ -534,6 +537,7 @@ func TestNativeVersionStoreHTTP(t *testing.T) {
 			version = "wrong"
 		}
 		w.Header().Set("x-amz-version-id", version)
+		w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
 		w.Write(raw)
 	}))
 	defer server.Close()
@@ -543,7 +547,7 @@ func TestNativeVersionStoreHTTP(t *testing.T) {
 		o.Retryer = aws.NopRetryer{}
 	})
 	s, source, _ := fixture(t, raw)
-	s.Store = smsthreads.S3Store{Client: client}
+	s.Source = &acquisition.HumanObjectSource{Clients: map[string]acquisition.ObjectGetter{source.Provider: client}}
 	l, e := s.Materialize(context.Background(), "native", source)
 	if e != nil {
 		t.Fatal(e)
@@ -556,4 +560,13 @@ func TestNativeVersionStoreHTTP(t *testing.T) {
 	if _, e = s.Materialize(context.Background(), "wrong-response", source); e == nil {
 		t.Fatal("accepted foreign provider response version")
 	}
+}
+
+func (s *fakeVersions) Open(ctx context.Context, source humancontext.Source) (io.ReadCloser, humancontext.Source, error) {
+	locator, err := url.Parse(source.SourceRef)
+	if err != nil {
+		return nil, source, err
+	}
+	body, err := s.OpenVersion(ctx, locator.Host, strings.TrimPrefix(locator.Path, "/"), source.ProviderVersionID)
+	return body, source, err
 }

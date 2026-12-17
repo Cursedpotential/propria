@@ -4,8 +4,6 @@ package libraryvalidation
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -77,36 +75,31 @@ func TestR2SourceCoordinatesBlockBeforeFetchAndPreserveHistory(t *testing.T) {
 	require.Equal(t, before, after)
 }
 
-func TestB2EndpointAdmissionRejectsRetiredOrAliasedProvidersWithoutPrintingSecrets(t *testing.T) {
-	for _, endpoint := range []string{"https://s3.us-west-004.backblazeb2.com", "https://s3.eu-central-003.backblazeb2.com:443/"} {
-		require.NoError(t, ValidateB2StorageEndpoint(endpoint))
+func TestOnlyActiveCoordinatesAdmitted(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
+	require.True(t, activeReference("gdrive://derivatives/artifact"))
+	for _, uri := range []string{"b2://derivatives/artifact", "r2://derivatives/artifact", "gdrive://other/artifact", "gdrive://user@derivatives/artifact"} {
+		require.False(t, activeReference(uri))
 	}
-	for _, endpoint := range []string{"https://account.r2.cloudflarestorage.com", "https://backblazeb2.com.attacker.invalid", "http://s3.us-west-004.backblazeb2.com", "https://private-secret@s3.us-west-004.backblazeb2.com", "https://s3.us-west-004.backblazeb2.com:8443"} {
-		err := ValidateB2StorageEndpoint(endpoint)
-		require.Error(t, err)
-		require.NotContains(t, err.Error(), "private-secret")
-	}
-	file := filepath.Join(t.TempDir(), "storage.json")
-	require.NoError(t, os.WriteFile(file, []byte(`{"endpoint_url":"https://account.r2.cloudflarestorage.com","secret_access_key":"private-secret"}`), 0600))
-	err := validateB2ConfigFile(file)
-	require.Error(t, err)
-	require.NotContains(t, err.Error(), "private-secret")
 }
 
 func TestRetiredArtifactCannotBeReadOrUsedAsTrustedCurrencyEvidence(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	provider := &fixtureVersionStore{version: "v1"}
-	store := B2Artifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}
+	store := VersionedArtifacts{Store: provider, Bucket: "derivatives", Prefix: "library-validation"}
 	ref, err := store.Put(t.Context(), "source.html", []byte(fixtureText), "text/html")
 	require.NoError(t, err)
 	provider.readVersion = ""
-	ref.URI = strings.Replace(ref.URI, "b2://", "r2://", 1)
+	ref.URI = strings.Replace(ref.URI, "gdrive://", "r2://", 1)
 	_, err = store.Read(t.Context(), ref, MaxSourceBytes)
 	require.Error(t, err)
 	require.Empty(t, provider.readVersion)
 	require.False(t, validPinnedRef(ref))
 	check := (ClaimVerifier{}).Verify(t.Context(), Snapshot{Status: Fetched, Raw: ref}, Extracted{})
 	require.Equal(t, Blocked, check.Status)
-	require.Equal(t, "SNAPSHOT_STORAGE_NOT_B2", check.FailureCode)
+	require.Equal(t, "SNAPSHOT_STORAGE_INACTIVE", check.FailureCode)
 	for _, fields := range []map[string]json.RawMessage{
 		{"storage": json.RawMessage(`{"provider":"r2"}`)},
 		{"source": json.RawMessage(`{"storage":{"endpoint":"https://account.r2.cloudflarestorage.com"}}`)},

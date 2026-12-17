@@ -55,8 +55,8 @@ func (v ClaimVerifier) Verify(ctx context.Context, s Snapshot, extracted Extract
 		check.FailureCode = s.FailureCode
 		return check
 	}
-	if !b2Reference(s.Raw.URI) {
-		check.FailureCode = "SNAPSHOT_STORAGE_NOT_B2"
+	if !activeReference(s.Raw.URI) {
+		check.FailureCode = "SNAPSHOT_STORAGE_INACTIVE"
 		return check
 	}
 	if currencyCleared(s, now, v.CurrencyKey) {
@@ -153,9 +153,9 @@ func currencyCleared(s Snapshot, now time.Time, key []byte) bool {
 	return err == nil
 }
 
-// validPinnedRef requires an exact retained B2 audit version and byte digest; inputs: reference; outputs: validity; effects: none.
+// validPinnedRef requires an exact retained storage audit version and byte digest; inputs: reference; outputs: validity; effects: none.
 func validPinnedRef(ref ArtifactRef) bool {
-	return b2Reference(ref.URI) && ref.VersionID != "" && digestPattern.MatchString(ref.SHA256) && ref.Bytes > 0
+	return activeReference(ref.URI) && ref.VersionID != "" && digestPattern.MatchString(ref.SHA256) && ref.Bytes > 0
 }
 
 // rawDigest validates receipt digest spelling; inputs: raw hex; outputs: validity; effects: none.

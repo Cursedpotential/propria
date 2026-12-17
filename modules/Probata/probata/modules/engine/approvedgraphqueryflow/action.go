@@ -1,5 +1,5 @@
 // Package approvedgraphqueryflow runs one revision-scoped approved graph read through Temporal.
-// Byline: Codex · GPT-6 · 2026-10-08; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Codex · GPT-6 · 2026-10-08; storage prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package approvedgraphqueryflow
 
 import (
@@ -25,7 +25,6 @@ const (
 	ActivityName            = "read_approved_context_graph_activity"
 	StatusQuery             = "status"
 	WorkflowIDPrefix        = "approved-context-query:"
-	ApprovedQueryBucket     = "salem-data"
 	ApprovedQueryPrefixRoot = "archive/casevault/DerivedKnowledge/analysis/queries/"
 	MaxResultBytes          = 8 << 20
 	MaxClaims               = 100
@@ -119,7 +118,7 @@ type resultArtifact struct {
 // Activities reads a verified projection and writes a cited result to versioned CaseVault storage.
 type Activities struct {
 	Reader    Reader
-	Artifacts libraryvalidation.B2Artifacts
+	Artifacts libraryvalidation.VersionedArtifacts
 }
 
 // Run stores one bounded cited query result and returns only its verified exact-version reference.

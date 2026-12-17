@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/extraction/portabletransport"
 )
 
@@ -15,15 +15,12 @@ import (
 func TestPortableTransportConfigurationAndRegistration(t *testing.T) {
 	values := map[string]string{}
 	get := func(k string) string { return values[k] }
-	calls := 0
-	stores := func(scheme string) (smsthreads.ObjectStore, error) {
-		calls++
-		if scheme != "b2" {
-			t.Fatal("unexpected scheme")
-		}
-		return smsthreads.S3Store{}, nil
+	clients, err := humanObjectClients(map[string]string{"linode": "/run/secrets/linode"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if g, e := configurePortableTransport("/shared", get, stores); g != nil || e != nil || calls != 0 {
+	source := &acquisition.HumanObjectSource{Clients: clients}
+	if g, e := configurePortableTransport("/shared", get, nil); g != nil || e != nil {
 		t.Fatal("disabled transport constructed")
 	}
 	for _, settings := range []map[string]string{
@@ -35,17 +32,17 @@ func TestPortableTransportConfigurationAndRegistration(t *testing.T) {
 		{"PORTABLE_TRANSPORT_ROOT": "/shared/transport", "PORTABLE_TRANSPORT_MAX_BYTES": "64", "PORTABLE_TRANSPORT_ATTEMPTS": "9"},
 	} {
 		values = settings
-		if _, e := configurePortableTransport("/shared", get, stores); e == nil {
+		if _, e := configurePortableTransport("/shared", get, source); e == nil {
 			t.Fatal("invalid binding accepted")
 		}
 	}
-	if calls != 0 {
-		t.Fatal("invalid config opened native store")
-	}
 	values = map[string]string{"PORTABLE_TRANSPORT_ROOT": "/shared/transport", "PORTABLE_TRANSPORT_MAX_BYTES": "67108864", "PORTABLE_TRANSPORT_ATTEMPTS": "3"}
-	g, e := configurePortableTransport("/shared", get, stores)
-	if e != nil || g == nil || calls != 1 || g.Heads != nil || g.Generations != nil {
+	g, e := configurePortableTransport("/shared", get, source)
+	if e != nil || g == nil || g.Spool.Source != source || g.Heads != nil || g.Generations != nil {
 		t.Fatal("valid explicit config failed")
+	}
+	if _, err := configurePortableTransport("/shared", get, &acquisition.HumanObjectSource{}); err == nil {
+		t.Fatal("transport accepted no configured native source")
 	}
 	base, enabled := &registrationRecorder{}, &registrationRecorder{}
 	RegisterAll(base, Registrations{})

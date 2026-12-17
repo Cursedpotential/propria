@@ -46,11 +46,13 @@ type ZipMember struct {
 	// Name is the member's path inside the archive.
 	Name string
 	// Size is the member's uncompressed size in bytes.
-	Size int64
+	Size      int64
+	VersionID string
+	ETag      string
 }
 
 // ContactsFetcher reads from the object stores. Every method takes the place to read (provider, bucket, key)
-// and fails with a short, secret-free reason such as "b2/salem-data: NoSuchKey".
+// and reports a short, secret-free reason on failure.
 type ContactsFetcher interface {
 	// Fetch copies one object into w and returns its size and its SHA-1 and SHA-256 (computed while copying),
 	// so the catalog's own hash can be checked whichever it holds.
@@ -314,7 +316,7 @@ func (a ContactsActivities) ZipMembers(ctx context.Context, req contacts.StepReq
 		var listed []ZipMember
 		var used contacts.Source
 		var reasons []string
-		for _, src := range append([]contacts.Source{{Provider: zipFile.Provider, Bucket: zipFile.Bucket, Key: zipFile.Key}}, zipFile.Alternates...) {
+		for _, src := range append([]contacts.Source{zipFile.Source()}, zipFile.Alternates...) {
 			found, listErr := a.Fetcher.ListZipMembers(ctx, src, zipFile.Size)
 			if listErr == nil {
 				listed, used = found, src
@@ -340,7 +342,8 @@ func (a ContactsActivities) ZipMembers(ctx context.Context, req contacts.StepReq
 			}
 			members = append(members, contacts.File{
 				Provider: used.Provider, Bucket: used.Bucket, Key: used.Key, Member: member.Name, Size: member.Size,
-				ListedAt: zipFile.ListedAt, ArchiveSize: zipFile.Size, Alternates: zipFile.Alternates,
+				VersionID: firstText(member.VersionID, used.VersionID), ETag: firstText(member.ETag, used.ETag),
+				ListedAt: zipFile.ListedAt, ArchiveSize: zipFile.Size,
 			})
 		}
 	}
@@ -380,8 +383,8 @@ func readManifest(path string) ([]contacts.File, error) {
 // is read and verified. It returns the location that worked and the computed SHA-1 and SHA-256, or every
 // location's reason for failing. A hash from the catalog is checked; a member has only the archive's own CRC,
 // which the ZIP reader checks while reading.
-func (a ContactsActivities) fetchTo(ctx context.Context, file contacts.File, bucket string, target string) (used contacts.Source, size int64, sum1, sum256 string, err error) {
-	sources := append([]contacts.Source{{Provider: firstText(file.Provider, "b2"), Bucket: firstText(file.Bucket, bucket), Key: file.Key}}, file.Alternates...)
+func (a ContactsActivities) fetchTo(ctx context.Context, file contacts.File, target string) (used contacts.Source, size int64, sum1, sum256 string, err error) {
+	sources := append([]contacts.Source{file.Source()}, file.Alternates...)
 	var reasons []string
 	for _, src := range sources {
 		out, openErr := os.OpenFile(target+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
@@ -445,7 +448,6 @@ func (a ContactsActivities) Fetch(ctx context.Context, req contacts.StepRequest)
 		}
 		files = append(files, more...)
 	}
-	bucket := firstText(req.Bucket, "salem-data")
 	filesDir := filepath.Join(dir, "files")
 	if err := os.MkdirAll(filesDir, 0o750); err != nil {
 		return contacts.Receipt{}, err
@@ -462,7 +464,7 @@ func (a ContactsActivities) Fetch(ctx context.Context, req contacts.StepRequest)
 		a.beat(ctx, fmt.Sprintf("fetching %d of %d", index+1, len(files)))
 		id := file.ContentID()
 		if file.Member != "" || !hexID.MatchString(id) { // a catalog value is never trusted as a file name
-			id = fmt.Sprintf("%x", sha256.Sum256([]byte(file.Bucket+"/"+file.DisplayKey())))
+			id = fmt.Sprintf("%x", sha256.Sum256([]byte(file.Provider+"://"+file.Bucket+"/"+file.DisplayKey()+"\x00"+file.VersionID+"\x00"+file.ETag)))
 		}
 		extension := strings.ToLower(filepath.Ext(firstText(file.Member, file.Key)))
 		target := filepath.Join(filesDir, id+extension)
@@ -472,7 +474,7 @@ func (a ContactsActivities) Fetch(ctx context.Context, req contacts.StepRequest)
 			kept = append(kept, file)
 			continue
 		}
-		used, size, sum1, sum256, fetchErr := a.fetchTo(ctx, file, bucket, target)
+		used, size, sum1, sum256, fetchErr := a.fetchTo(ctx, file, target)
 		if fetchErr != nil {
 			if ctx.Err() != nil {
 				return contacts.Receipt{}, ctx.Err()
@@ -483,7 +485,7 @@ func (a ContactsActivities) Fetch(ctx context.Context, req contacts.StepRequest)
 		}
 		counts["fetched"]++
 		counts["bytes"] += size
-		if used.Key != file.Key || used.Provider != firstText(file.Provider, "b2") || used.Bucket != firstText(file.Bucket, bucket) {
+		if used != file.Source() {
 			counts["fetched_from_alternate"]++
 			note(fmt.Sprintf("read from an alternate location: %s <- %s/%s/%s", file.DisplayKey(), used.Provider, used.Bucket, used.Key))
 		}
@@ -491,8 +493,10 @@ func (a ContactsActivities) Fetch(ctx context.Context, req contacts.StepRequest)
 			counts["zip_members_fetched"]++
 		}
 		file.Path = target
+		file.Provider, file.Bucket, file.Key = used.Provider, used.Bucket, used.Key
+		file.VersionID, file.ETag = used.VersionID, used.ETag
 		if file.SHA1 == "" {
-			file.SHA1 = sum1 // the content's own SHA-1, so duplicate members and r2-only copies are recognised in parse
+			file.SHA1 = sum1 // identify duplicate content even when the catalog lacks a digest
 		}
 		if file.SHA256 == "" {
 			file.SHA256 = sum256

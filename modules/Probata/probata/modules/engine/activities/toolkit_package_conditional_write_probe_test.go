@@ -119,7 +119,7 @@ func TestToolkitPackageConditionalWriteProbeProviderOutcomes(t *testing.T) {
 			if result.Supported != test.wantSupported || result.Outcome != test.wantOutcome || result.ProviderErrorCode != test.wantProviderCode {
 				t.Fatalf("result = %+v, want supported=%t outcome=%q provider_code=%q", result, test.wantSupported, test.wantOutcome, test.wantProviderCode)
 			}
-			if result.ProbeRef == "" || !strings.HasPrefix(string(result.ProbeRef), toolkitPackageProbeRoot) || !result.ProbeMayExist {
+			if result.ProbeRef == "" || !strings.HasPrefix(string(result.ProbeRef), toolkitPreservationDestination()+"_provider-probes/") || !result.ProbeMayExist {
 				t.Fatalf("result did not expose the synthetic retained-key boundary: %+v", result)
 			}
 			if test.wantFinal != nil {

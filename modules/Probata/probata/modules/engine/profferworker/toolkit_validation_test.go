@@ -107,16 +107,16 @@ func TestToolkitValidationConfigurationFailures(t *testing.T) {
 
 // TestToolkitValidationProductionConfigFailsBeforeRuntime checks the actual B2 config loader's fail-visible path.
 // Inputs: invalid file environment, no credentials. Outputs: safe rejection. Effects: bounded config validation only.
-// Choose to prove the production wrapper uses EnvB2ConfigFile rather than conversation credentials or a default store.
+// Choose to prove the production wrapper uses the primary registry rather than conversation credentials or a default store.
 func TestToolkitValidationProductionConfigFailsBeforeRuntime(t *testing.T) {
 	t.Setenv(libraryvalidation.EnvCaseMCPURL, "")
 	if group, err := configureToolkitValidation(context.Background()); err != nil || group != nil {
 		t.Fatal("unset URL was not disabled")
 	}
 	t.Setenv(libraryvalidation.EnvCaseMCPURL, "http://100.91.190.107:9077/mcp")
-	t.Setenv(libraryvalidation.EnvB2ConfigFile, "relative-invalid.json")
+	t.Setenv("OBJECT_STORES_JSON", "invalid")
 	if group, err := configureToolkitValidation(context.Background()); err == nil || group != nil {
-		t.Fatal("bad configured B2 file did not fail")
+		t.Fatal("bad store registry did not fail")
 	}
 }
 
@@ -226,7 +226,7 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 	if !ok {
 		t.Fatal("existing worker missing")
 	}
-	expected := map[string]string{libraryvalidation.EnvCaseMCPURL: "http://100.91.190.107:9077/mcp", libraryvalidation.EnvB2Bucket: "${SOURCE_BUCKET:?set}", libraryvalidation.EnvB2Prefix: "archive/casevault/DerivedKnowledge/family-court/library-validation", libraryvalidation.EnvB2ConfigFile: "/run/b2/casebible-b2.json", libraryvalidation.EnvCaseTokenFile: "/run/secrets/case-mcp-token", libraryvalidation.EnvSigningKeyFile: "/run/secrets/validation-signing-key", libraryvalidation.EnvCurrencyKeyFile: "/run/secrets/currency-signing-key", libraryvalidation.EnvDBUserFile: "/run/secrets/validator-user", libraryvalidation.EnvDBPasswordFile: "/run/secrets/validator-password", "CASEBIBLE_RECOVERY_DATABASE_URL_FILE": "/run/secrets/casebible-recovery-database-url", libraryvalidation.EnvDBAccess: libraryvalidation.ValidatorAccess, "TOOLKIT_CURRENCY_DB_ACCESS": libraryvalidation.CurrencyAccess}
+	expected := map[string]string{libraryvalidation.EnvCaseMCPURL: "http://100.91.190.107:9077/mcp", libraryvalidation.EnvCaseTokenFile: "/run/secrets/case-mcp-token", libraryvalidation.EnvSigningKeyFile: "/run/secrets/validation-signing-key", libraryvalidation.EnvCurrencyKeyFile: "/run/secrets/currency-signing-key", libraryvalidation.EnvDBUserFile: "/run/secrets/validator-user", libraryvalidation.EnvDBPasswordFile: "/run/secrets/validator-password", "CASEBIBLE_RECOVERY_DATABASE_URL_FILE": "/run/secrets/casebible-recovery-database-url", libraryvalidation.EnvDBAccess: libraryvalidation.ValidatorAccess, "TOOLKIT_CURRENCY_DB_ACCESS": libraryvalidation.CurrencyAccess}
 	for key, value := range expected {
 		if cfg.Environment[key] != value {
 			t.Fatalf("deployment mismatch for %s", key)

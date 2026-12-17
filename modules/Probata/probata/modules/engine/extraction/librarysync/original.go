@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"mime"
 	"net/http"
 	"path"
@@ -27,7 +28,7 @@ type OriginalReader interface {
 }
 
 // PinnedOriginalReader composes only the read-only storage/backend/scope dependencies needed by the existing starter.
-// Inputs: server-only B2 storage and authenticated backend; outputs: verified originals. Effects: no extraction, signing or writes.
+// Inputs: server-only versioned storage and authenticated backend; outputs: verified originals. Effects: no extraction, signing or writes.
 type PinnedOriginalReader struct {
 	Scope   Scope
 	Storage Storage
@@ -72,7 +73,7 @@ func (s *PinnedOriginalReader) ReadOriginal(ctx context.Context, id, version str
 		return OriginalBytes{}, err
 	}
 	expected, err := s.Scope.BindingID(b.Key)
-	if err != nil || b.Provider != "b2" || b.ID != id || expected != id || b.Scope != s.Scope || b.OriginalPointer == nil || b.OriginalPointer.VersionID != version {
+	if err != nil || b.Provider != objectstores.PrimaryScheme() || b.ID != id || expected != id || b.Scope != s.Scope || b.OriginalPointer == nil || b.OriginalPointer.VersionID != version {
 		return OriginalBytes{}, errors.New("original binding does not authorize requested version")
 	}
 	p := *b.OriginalPointer

@@ -4,6 +4,7 @@ package libraryvalidation
 import (
 	"context"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,9 +22,7 @@ const (
 	EnvCurrencyKeyFile = "TOOLKIT_VALIDATION_CURRENCY_KEY_FILE"
 	EnvDBUserFile      = "TOOLKIT_VALIDATION_DB_USER_FILE"
 	EnvDBPasswordFile  = "TOOLKIT_VALIDATION_DB_PASSWORD_FILE"
-	EnvB2ConfigFile    = "TOOLKIT_VALIDATION_B2_CONFIG_FILE"
-	EnvB2Bucket        = "TOOLKIT_VALIDATION_B2_BUCKET"
-	EnvB2Prefix        = "TOOLKIT_VALIDATION_B2_PREFIX"
+	EnvPrefix          = "TOOLKIT_VALIDATION_PREFIX"
 	EnvPython          = "TOOLKIT_VALIDATION_PYTHON"
 	EnvProjectRoot     = "TOOLKIT_VALIDATION_PROJECT_ROOT"
 	EnvScratchRoot     = "TOOLKIT_VALIDATION_SCRATCH_ROOT"
@@ -73,13 +72,14 @@ func ReadCredentialFile(file string, names ...string) (string, error) {
 }
 
 // NewServiceFromEnv builds the validation dependencies from existing LiteLLM/B2/shared-case contracts and mounted server files.
-// Inputs: parent-constructed existing versioned B2 store, named *_FILE paths and extractor configuration.
-// Outputs: ready Service or visible configuration error; parent loads EnvB2ConfigFile with acquisition.LoadObjectStorageConfigFile.
+// Inputs: parent-constructed existing versioned storage store, named *_FILE paths and extractor configuration.
+// Outputs: ready Service or visible configuration error.
 // Effects: credential reads and bounded existing parser import preflight; no network calls, DB writes or deployment.
 // Choose at parent-owned worker boot and register the four Activities plus RegisterWorkflow separately.
 func NewServiceFromEnv(store VersionStore) (*Service, error) {
-	if validateB2ConfigFile(os.Getenv(EnvB2ConfigFile)) != nil {
-		return nil, errors.New(EnvB2ConfigFile + " must configure current Backblaze B2 storage")
+	_, bucket, err := objectstores.RequirePrimary()
+	if err != nil {
+		return nil, err
 	}
 	read := func(env string, names ...string) (string, error) {
 		value, err := ReadCredentialFile(strings.TrimSpace(os.Getenv(env)), names...)
@@ -122,7 +122,7 @@ func NewServiceFromEnv(store VersionStore) (*Service, error) {
 	if endpoint == "" {
 		return nil, errors.New(EnvCaseMCPURL + " is required")
 	}
-	artifacts := B2Artifacts{Store: store, Bucket: strings.TrimSpace(os.Getenv(EnvB2Bucket)), Prefix: strings.TrimSpace(os.Getenv(EnvB2Prefix))}
+	artifacts := VersionedArtifacts{Store: store, Bucket: bucket, Prefix: strings.TrimSpace(os.Getenv(EnvPrefix))}
 	if err = artifacts.Validate(); err != nil {
 		return nil, err
 	}

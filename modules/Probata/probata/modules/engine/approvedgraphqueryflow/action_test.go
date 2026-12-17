@@ -64,7 +64,8 @@ func queryFixture() (Request, approvedgraph.Claim) {
 // Outputs: a versioned cited result, while absent locator or malformed retained ID fails before writing.
 // Effects: fixture artifact writes only; pick for context sources with no retained-object row.
 func TestActivityAcceptsNativeLocatorWithoutFabricatingRetainedObject(t *testing.T) {
-	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	in, claim := queryFixture()
 	claim.SourceObjectID = ""
 	start, end := 0, 4
@@ -73,7 +74,7 @@ func TestActivityAcceptsNativeLocatorWithoutFabricatingRetainedObject(t *testing
 	claim.NativeSpanSHA256 = strings.Repeat("f", 64)
 	activityFor := func(c approvedgraph.Claim, store *versionStoreFixture) Activities {
 		return Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{Perspective: "hindsight", ApprovedRevisionID: "revision", Claims: []approvedgraph.Claim{c}}},
-			Artifacts: libraryvalidation.B2Artifacts{Store: store, Bucket: ApprovedQueryBucket, Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
+			Artifacts: libraryvalidation.VersionedArtifacts{Store: store, Bucket: "derivatives", Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
 	}
 	store := &versionStoreFixture{}
 	got, err := activityFor(claim, store).Run(context.Background(), in)
@@ -93,12 +94,13 @@ func TestActivityAcceptsNativeLocatorWithoutFabricatingRetainedObject(t *testing
 }
 
 func TestActivityStoresExactHindsightPageWithoutInventingAvailability(t *testing.T) {
-	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	in, claim := queryFixture()
 	store := &versionStoreFixture{}
 	activity := Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{
 		Perspective: "hindsight", ApprovedRevisionID: "revision", Claims: []approvedgraph.Claim{claim}}},
-		Artifacts: libraryvalidation.B2Artifacts{Store: store, Bucket: ApprovedQueryBucket, Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
+		Artifacts: libraryvalidation.VersionedArtifacts{Store: store, Bucket: "derivatives", Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
 	got, err := activity.Run(context.Background(), in)
 	if err != nil || got.ClaimCount != 1 || got.Artifact.VersionID != "fixture-version" || got.Artifact.SHA256 != libraryvalidation.Hash(store.body) ||
 		got.AccessPolicyID != in.Scope.AccessPolicyID || got.MatterID != in.Scope.MatterID ||
@@ -119,25 +121,27 @@ func TestActivityStoresExactHindsightPageWithoutInventingAvailability(t *testing
 }
 
 func TestActivityRejectsFailedExactVersionReadback(t *testing.T) {
-	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	in, claim := queryFixture()
 	store := &versionStoreFixture{corruptReadback: true}
 	activity := Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{
 		Perspective: "hindsight", ApprovedRevisionID: "revision", Claims: []approvedgraph.Claim{claim}}},
-		Artifacts: libraryvalidation.B2Artifacts{Store: store, Bucket: ApprovedQueryBucket, Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
+		Artifacts: libraryvalidation.VersionedArtifacts{Store: store, Bucket: "derivatives", Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
 	if _, err := activity.Run(context.Background(), in); err == nil || len(store.body) == 0 {
 		t.Fatal("unverified exact-version result was returned")
 	}
 }
 
 func TestActivityRejectsOversizePageBeforeVersionedWrite(t *testing.T) {
-	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", ApprovedQueryBucket)
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	in, claim := queryFixture()
 	claim.Text = strings.Repeat("x", MaxResultBytes)
 	store := &versionStoreFixture{}
 	activity := Activities{Reader: queryReaderFixture{surrealsink.ApprovedQueryResult{
 		Perspective: "hindsight", ApprovedRevisionID: "revision", Claims: []approvedgraph.Claim{claim}}},
-		Artifacts: libraryvalidation.B2Artifacts{Store: store, Bucket: ApprovedQueryBucket, Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
+		Artifacts: libraryvalidation.VersionedArtifacts{Store: store, Bucket: "derivatives", Prefix: ApprovedQueryPrefixRoot + "approved_context"}}
 	if _, err := activity.Run(context.Background(), in); err == nil || len(store.body) != 0 {
 		t.Fatal("oversize page was written or silently clipped")
 	}

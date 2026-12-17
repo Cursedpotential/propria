@@ -7,8 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
-	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/extraction/portabletransport"
 	"go.temporal.io/sdk/activity"
 )
@@ -17,7 +16,7 @@ import (
 // Inputs: configured shared scratch ancestor, environment, existing scheme resolver; output: optional group.
 // Effects: client construction only; no source GET, local mkdir, provider PUT or catalog mutation.
 // Choose for standalone source transport; master roots and derivative publication remain separate bindings.
-func configurePortableTransport(sharedRoot string, getenv func(string) string, stores func(string) (smsthreads.ObjectStore, error)) (*portabletransport.Activities, error) {
+func configurePortableTransport(sharedRoot string, getenv func(string) string, source *acquisition.HumanObjectSource) (*portabletransport.Activities, error) {
 	root := getenv("PORTABLE_TRANSPORT_ROOT")
 	max := getenv("PORTABLE_TRANSPORT_MAX_BYTES")
 	attempts := getenv("PORTABLE_TRANSPORT_ATTEMPTS")
@@ -39,18 +38,10 @@ func configurePortableTransport(sharedRoot string, getenv func(string) string, s
 	if err != nil || n < 1 || n > 8 {
 		return nil, errors.New("portable transport explicit attempt ceiling must be between 1 and 8")
 	}
-	if stores == nil {
+	if source == nil || len(source.Clients) == 0 {
 		return nil, errors.New("portable transport native resolver unavailable")
 	}
-	store, err := stores("b2")
-	if err != nil {
-		return nil, errors.New("portable transport configured native store unavailable")
-	}
-	versioned, ok := store.(libraryvalidation.VersionStore)
-	if !ok || versioned == nil {
-		return nil, errors.New("portable transport native store lacks exact-version support")
-	}
-	return &portabletransport.Activities{Spool: portabletransport.Spool{Store: versioned, Policy: portabletransport.Policy{Root: root, MaxBytes: bytes, Attempts: n}}}, nil
+	return &portabletransport.Activities{Spool: portabletransport.Spool{Source: source, Policy: portabletransport.Policy{Root: root, MaxBytes: bytes, Attempts: n}}}, nil
 }
 
 // RegisterPortableTransport installs only configured transport and separately bound publication capabilities.

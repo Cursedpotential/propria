@@ -29,7 +29,7 @@ func (c *recordingTransportClient) ExecuteWorkflow(_ context.Context, o client.S
 // Effects: recording client only; choose to cover uncertain-start recovery without a live server.
 func TestTransportStartPinsRequestAndJoins(t *testing.T) {
 	c := &recordingTransportClient{}
-	in := TransportInput{ContractVersion: TransportContract, MaterializeInput: MaterializeInput{Operation: "start", Source: Source{Bucket: "synthetic", Key: "package.zip", Version: "v1", Bytes: 22}, OperatingMode: "LIVE"}, ReadPolicy: ReadPolicy{1, 64, 64, 64, 1 << 20}}
+	in := TransportInput{ContractVersion: TransportContract, MaterializeInput: MaterializeInput{Operation: "start", Source: Source{Provider: "linode", Bucket: "synthetic", Key: "package.zip", Version: "v1", Bytes: 22}, OperatingMode: "LIVE"}, ReadPolicy: ReadPolicy{1, 64, 64, 64, 1 << 20}}
 	for i := 0; i < 2; i++ {
 		if _, e := Start(context.Background(), c, "synthetic-queue", in); e != nil {
 			t.Fatal(e)

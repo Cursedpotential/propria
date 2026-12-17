@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Cursedpotential/probata/engine/objectstores"
 	"io"
 	"os"
 	"sort"
@@ -130,15 +131,15 @@ func validateToolkitCatalogInput(input ToolkitCatalogRegistrationInput) error {
 	if !(first >= 'a' && first <= 'z' || first >= 'A' && first <= 'Z' || first >= '0' && first <= '9') {
 		return errors.New("operation ID must begin with an alphanumeric character")
 	}
-	if strings.HasPrefix(string(input.ResultRef), "b2://") {
+	if strings.HasPrefix(string(input.ResultRef), objectstores.PrimaryScheme()+"://") {
 		if _, _, err := toolkitObjectCoordinates(input.ResultRef); err != nil {
 			return err
 		}
 		if !validToolkitVersionID(input.ResultVersionID) {
-			return errors.New("B2 result requires exact VersionId")
+			return errors.New("storage result requires exact VersionId")
 		}
 	} else if !strings.HasPrefix(string(input.ResultRef), "file://") || input.ResultVersionID != "" {
-		return errors.New("result must be mounted file or pinned B2 version")
+		return errors.New("result must be mounted file or pinned storage version")
 	}
 	return nil
 }
@@ -216,9 +217,9 @@ func (a ToolkitCatalogRegistrationActivities) readCatalogRemote(ctx context.Cont
 	if err != nil {
 		return nil, err
 	}
-	store, err := a.Stores("b2")
+	store, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
-		return nil, errors.New("B2 metadata store unavailable")
+		return nil, errors.New("storage metadata store unavailable")
 	}
 	return readToolkitRemoteBoundedVersion(ctx, store, bucket, key, version, limit, a.Heartbeat, "")
 }
@@ -237,9 +238,9 @@ func (a ToolkitCatalogRegistrationActivities) checkCatalogArchiveVersion(ctx con
 	if err != nil {
 		return err
 	}
-	store, err := a.Stores("b2")
+	store, err := a.Stores(objectstores.PrimaryScheme())
 	if err != nil {
-		return errors.New("B2 archive version store unavailable")
+		return errors.New("storage archive version store unavailable")
 	}
 	pinned, ok := store.(toolkitVersionedObjectStore)
 	if !ok {
@@ -256,7 +257,7 @@ func (a ToolkitCatalogRegistrationActivities) checkCatalogArchiveVersion(ctx con
 }
 
 // VerifyToolkitCatalogMetadata independently verifies pinned preservation/verification receipt versions.
-// Inputs: mounted or exact-version B2 result and exclusive mounted metadata output. Outputs: pinned canonical metadata coordinates.
+// Inputs: mounted or exact-version storage result and exclusive mounted metadata output. Outputs: pinned canonical metadata coordinates.
 // Effects: reads bounded metadata, opens/closes exact archive versions without body reads, and exclusively retains metadata; partial outputs remain.
 // Choose before catalog writes; this verifies preservation evidence, not archive parsing or final legal material.
 func (a ToolkitCatalogRegistrationActivities) VerifyToolkitCatalogMetadata(ctx context.Context, input ToolkitCatalogRegistrationInput) (ToolkitCatalogMetadataResult, error) {
