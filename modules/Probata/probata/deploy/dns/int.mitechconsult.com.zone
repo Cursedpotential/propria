@@ -1,6 +1,6 @@
 $ORIGIN int.mitechconsult.com.
 $TTL 60
-@ IN SOA ns1.int.mitechconsult.com. hostmaster.mitechconsult.com. (2026121501 300 60 86400 60)
+@ IN SOA ns1.int.mitechconsult.com. hostmaster.mitechconsult.com. (2026121701 300 60 86400 60)
 @ IN NS ns1.int.mitechconsult.com.
 @ IN NS ns2.int.mitechconsult.com.
 ns1 IN A 100.77.129.19
@@ -10,7 +10,8 @@ coolify IN A 100.77.129.19
 contextforge IN A 100.77.129.19
 contextforge-ui IN A 100.77.129.19
 devbox IN A 100.124.0.81
-filestash IN A 100.124.0.81
+filestash IN CNAME ns1
+seafile IN CNAME ns1
 legal IN A 100.72.169.40
 court-filing-system IN A 100.72.169.40
 opencode IN A 100.124.0.81
