@@ -24,6 +24,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ${DRIVE_TRIAGE_GDRIVE_OAUTH_FILE:?Set the Drive Triage OAuth credential path}
+        target: /run/secrets/drive-triage/oauth.json
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - probata
 
