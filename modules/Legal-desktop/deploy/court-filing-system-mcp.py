@@ -63,11 +63,62 @@ from starlette.responses import HTMLResponse, JSONResponse
 
 URI = "ui://court-filing-system/documents-v1.html"
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
+workflows = json.loads((PACKAGE / "catalog/workflows.json").read_bytes())
+library_files = {}
+for category, pattern in (
+    ("skill", "skills/*/SKILL.md"), ("command", "commands/*.md"),
+    ("reference", "references/*"), ("ledger", "assets/*.csv"),
+    ("agent", "agents/*.md"), ("schema", "schemas/*.json"),
+):
+    for path in sorted(PACKAGE.glob(pattern)):
+        if path.is_file() and path.suffix in {".md", ".json", ".csv", ".html"}:
+            name = path.parent.name if category == "skill" else path.name
+            library_files[category, name] = path
+
+
+def asset_url(path):
+    return f"{LIBRARY_URL}/{PLUGIN}/{quote(path.relative_to(PACKAGE).as_posix())}"
+
+
+def guide_text(kind, key):
+    if kind == "workflow" and key in workflows["workflows"]:
+        row = workflows["workflows"][key]
+        lines = [row["title"], ", ".join(row["jurisdictions"]),
+                 "Release review date " + row["reviewed_on"], workflows["policy"]]
+        for req in row["requirements"]:
+            subject = req.get("form_id") or req["relationship"].replace("_", " ").title()
+            basis = req["basis_type"].replace("_", " ")
+            details = [subject, req["classification"], basis, req.get("condition"),
+                       req["reason"], req["authority"], req["authority_url"]]
+            lines.append(" · ".join(str(value) for value in details if value))
+        lines.append(row.get("notes", ""))
+        return "\n\n".join(filter(None, lines))
+    path = library_files.get((kind, key))
+    if not path:
+        raise ValueError("Select a guide from the installed release.")
+    text = path.read_bytes().decode("utf-8-sig")
+    if path.suffix == ".html":
+        parser = TemplateText()
+        parser.feed(text)
+        return "\n".join(parser.parts)
+    return text
+
+
 DOCUMENTS = {
     "forms": [dict(id=key, title=row["title"], url=row["official_url"],
                    revision=row["revision"]) for key, row in catalog["forms"].items()],
     "templates": [dict(id=row["filename"], title=row["title"].title(), url=row["url"])
                   for row in find_templates()],
+    "guides": [
+        dict(kind="workflow", id=key, title=row["title"],
+             url=asset_url(PACKAGE / "catalog/workflows.json"),
+             revision=row["reviewed_on"], motion=row["motion"],
+             forms=[r["form_id"] for r in row["requirements"] if r.get("form_id")])
+        for key, row in workflows["workflows"].items()
+    ] + [
+        dict(kind=kind, id=key, title=Path(key).stem.replace("-", " ").title(),
+             url=asset_url(path)) for (kind, key), path in library_files.items()
+    ],
 }
 PICKER = Path(__file__).with_name("documents.html").read_text(encoding="utf-8").replace(
     "__COURT_DATA__", json.dumps(DOCUMENTS).replace("<", "\\u003c")
@@ -109,6 +160,13 @@ def blank_pdf(form_id, window):
 
 def load_page(kind: str, id: str, page: int = 1) -> dict:
     """UI helper for page images in the picker. For searches and opening the picker use search_forms. A preview never submits or modifies a filing."""
+    if kind in {"workflow", "skill", "command", "agent", "reference", "ledger", "schema"}:
+        text = guide_text(kind, id)
+        pages = max(1, (len(text) + 8999) // 9000)
+        if not 1 <= page <= pages:
+            raise ValueError("Page outside guide.")
+        return {"pages": pages, "text": text[9000*(page-1):9000*page],
+                "sha256": hashlib.sha256(text.encode()).hexdigest()}
     if kind == "template" and page == 1 and any(row["id"] == id for row in DOCUMENTS["templates"]):
         parser = TemplateText()
         parser.feed((PACKAGE / "assets" / id).read_text(encoding="utf-8"))
@@ -126,7 +184,7 @@ def load_page(kind: str, id: str, page: int = 1) -> dict:
 
 @mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app", "model"]}})
 def browse_documents(kind: str, id: str, page: int = 1, part: int = 0) -> CallToolResult:
-    """Read one part of a page for the picker. Use search_forms to open the picker."""
+    """Read one page fragment by kind and ID from search_forms, including workflow, skill, reference, command, ledger, agent, schema, template or form."""
     data = load_page(kind, id, page)
     payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
     pieces = [payload[i:i + 48000] for i in range(0, len(payload), 48000)]
@@ -153,18 +211,31 @@ def library(request):
 @mcp.tool(annotations=READ, meta={"ui": {"resourceUri": URI, "visibility": ["app", "model"]},
                                  "ui/resourceUri": URI, "openai/outputTemplate": URI})
 def search_forms(query: str = "") -> dict:
-    """Open the interactive court document picker. Browse forms and templates with an empty query or search by form number or title."""
+    """Open the court document picker. Search forms, templates, workflows and guides by number, title or ID. Empty query opens the full library."""
     form_id = "".join(query.upper().split())
-    words = re.findall(r"\w+", query.casefold())
+    words = re.findall(r"[^\W_]+", query.casefold())
     exact = catalog["forms"].get(form_id)
     if exact:
         matches = [exact]
     else:
         matches = [
             form for form in catalog["forms"].values()
-            if not words or all(word in form["title"].casefold() for word in words)
+            if all(word in f"{form['form_id']} {form['title']} official scao form".casefold() for word in words)
         ]
-    return {"query": query, "catalog_as_of": catalog["as_of"], "total": len(matches), "forms": matches[:25]}
+    guides = [row for row in DOCUMENTS["guides"] if all(
+        word in " ".join([row["kind"], row["id"], row["title"], *row.get("forms", [])]).casefold()
+        for word in words)]
+    templates = [row for row in DOCUMENTS["templates"] if all(
+        word in f"{row['id']} {row['title']} private editable template".casefold()
+        for word in words)]
+    # Multiple full index records can erase the end of the response at the gateway.
+    forms = matches if exact else [
+        {k: form[k] for k in ("form_id", "title", "revision", "official_url")}
+        for form in matches[:25]
+    ]
+    return {"query": query, "catalog_as_of": catalog["as_of"], "total": len(matches),
+            "forms": forms, "templates": templates,
+            "guide_count": len(guides), "guides": guides[:20]}
 
 
 def acquire(form_id: str, dest: Path) -> tuple[Path, dict]:
