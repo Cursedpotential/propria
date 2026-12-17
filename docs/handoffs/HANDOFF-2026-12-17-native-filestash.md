@@ -1,19 +1,29 @@
 # Native Filestash storage | 2026-12-17
 
-DEAD — Using a local Drive mount as the managed gateway backend is superseded in source. The previous gateway remains deployed. The transfer is stopped.
+DEAD — The old Linode transfer worker and mounted Drive gateway are superseded for Cell file traffic. Do not restart the old writer. The earlier Linode gateway deployment has not been decommissioned.
 
-PIVOTED — Read the current routing decision in [PRP-003 §7](../specifications/PRP-003_Data_Knowledge_and_Storage.md). The storage host must carry the worker, Seafile file service and gateway traffic together.
+PIVOTED — [PRP-003 §7](../specifications/PRP-003_Data_Knowledge_and_Storage.md) and TASK-68. Existing Hetzner carries file traffic. Linode compute hosts metadata. The private DB and Elasticsearch relay endpoints were verified after redeploy.
 
-RULINGS — Source and destination are distinct. See the routing decision and TASK-68. SMS processing admission remains with the other chat.
+RULINGS — Search, Container Studio, Storage, Intake, Process. The source account and managed storage are distinct. A verified copy with a present source remains incomplete.
 
-UNCOMMITTED — No live storage cutover. The completion receipt, verified retirement and non-Linode worker adapter remain outstanding.
+UNCOMMITTED — Storage changes published on main. Shared checkout changes from other work were left alone.
 
-BLOCKED ON OWNER — Deployment host selection for file traffic. Existing OVH Files and Hetzner were reachable.
+BLOCKED ON OWNER — None.
 
-## Objective and evidence
+## Storage and Studio
 
-Use the [native storage gateway](../../modules/Probata/probata/deploy/filestash/README.md). The VPS build and root checks used real configured Google and S3 credentials, with no data content transferred by the checks. Verify service-level WebDAV and signed S3 on the selected host before using the gateway. No write or removal has been proven.
+Hetzner runs Seafile and Filestash. Private DNS and the MariaDB and Elasticsearch connections were verified. Seafile uses the existing metadata service and the native Drive block gateway. See da7fd74dc, e1c5dabf1, df767519f, 9c94825ef, 51aacc215, 01360f1ab. The updated gateway reopened an existing PNG with matching SHA-256. WebDAV returned 207 on all three profiles. One cold salemnet listing contained an error after the XML and needs investigation.
 
-## Resume
+The transfer writer and manifest logic are in 3547089b6 and 5df7b1377. The Platform release at 09b8d4e71 includes 6ee8cdac6, 075e30f48 and 3cebdf2f1. Before completion, Workbench showed placement required. The public placement endpoint reported not_placed, processing was refused and the filesystem omitted the staged Package.
 
-The stopped SMS job recorded 121 verified copies across Cells with sources present. One subsequent 599424-byte Drive intent needs reconciliation against the vault and ledger before another write. Reconcile the failed Package resume separately. Keep original paths and identities in private receipts. Check that the existing Seafile library sees the same committed bytes, verify the full Package with derivatives and metadata, then perform and verify source retirement through Studio. Do not admit staged files to processing. No second writer.
+## First Package
+
+The full XML revision read returned 2,827,693,694 bytes with the source digest. All 40 source objects were verified. The superseding manifest identifies the original by its vault revision and preserves the former location under provenance. The 39 listed objects and the manifest matched the current tree. All 34 attachments matched the existing RAW digests. All three Cell metadata files matched the current tree and revision 68 was selected over 67. Preserve both shared external metadata sets during reconciliation. No other Package is covered by this result.
+
+## Completion and next work
+
+After the queue release b8ad20c28, the single Hetzner writer confirmed removal of all 40 exact source versions to Drive Trash and read back the completed move at revision 68. See the authenticated Platform journal for the move ID and private details. No folder removal, permanent deletion, or new SMS import. Workbench changed from placement required to Check and process. The XML showed its exact revision prefix and the SMS Backup & Restore preview displayed two successive message pages. Sender labels were missing on some messages. The SMS owner is handling the viewer. Commit 94f9d78e2 adds shared preview roles and optional operation checks for the next coordinated release.
+
+This was a hosted writer invocation for one previously adopted Package. Remaining work includes integration into ordinary Studio Apply, the other Package inventories, logged empty folder cleanup, and checking how completed moves survive unrelated Cell membership changes. Reconcile each existing inventory before moving it. Do not infer permission to discard divergent metadata or transfer arbitrary search results.
+
+Engram conv_-CvPejd1Agcpd9IL53OLZ. Stele TASK-68.
