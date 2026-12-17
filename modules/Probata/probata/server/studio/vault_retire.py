@@ -1,0 +1,60 @@
+"""Finish a reviewed Studio move against the same verified inventory, including on resume."""
+
+from propria_containerkit.workspace import digest_id
+from server.studio.vault_manifest import members_for
+from server.studio.vault_tree import check_tree
+
+
+async def finish(vault, data, args, record, store_for):
+    manifest = data["verified"][args.retire_manifest]
+    if manifest["source"] is not None or data["latest"][manifest["operation"]] != manifest:
+        raise ValueError("Expected the verified generated manifest")
+    ops = [*manifest["inventory_operations"], manifest["replaces"]["operation"]]
+    sources = [data["verified"][op] for op in ops]
+    if len(set(ops)) != len(ops) or any(r["library"] != vault.library for r in sources):
+        raise ValueError("Invalid move inventory")
+    pins = {r["source"]["key"]: r["source"] for r in sources}
+    if len(pins) != len(ops) or data.get("items", pins) != pins:
+        raise ValueError("Studio source inventory changed")
+    baseline, members = members_for(dict(data, items=pins), vault.library)
+    if baseline != manifest["replaces"] or manifest["inventory_operations"] != [m["operation"] for m in members]:
+        raise ValueError("Mismatch between original manifest and move receipts")
+    if manifest["membership_revision"] != data["membership_revision"]:
+        raise ValueError("Membership changed after manifest publication")
+    head = (await vault.api())["head_commit_id"]
+    if await vault.checksum(manifest["path"], head) != (manifest["sha256"], manifest["size"]):
+        raise ValueError("Manifest changed before retirement")
+    check_tree(vault.library, head, [manifest, *members])
+    for row in sources:
+        if data["latest"][row["operation"]]["event"] in ("source removal intent", "source removal verified"):
+            continue
+        src = row["source"]
+        store = store_for(src)
+        pin = await store.head_optional(src["key"])
+        if (not pin or pin["version"] != src["version"] or pin["size"] != row["size"]
+                or pin.get("can_trash") is False):
+            raise ValueError("Source changed or unavailable for removal")
+    if (await vault.api())["head_commit_id"] != head:
+        raise ValueError("Vault revision changed during preflight")
+    for row in sources:
+        op = row["operation"]
+        src = row["source"]
+        store = store_for(src)
+        latest = data["latest"][op]["event"]
+        if latest == "source removal verified":
+            if await store.head_optional(src["key"]) is not None:
+                raise ValueError("Source path has reappeared")
+            continue
+        fields = {k: row[k] for k in ("path", "operation", "source", "size", "sha256", "commit")}
+        if latest != "source removal intent":
+            await record("source removal intent", source_state="present", **fields)
+        disposition = await store.hide_version(src["key"], src["version"])
+        if await store.head_optional(src["key"]) is not None:
+            raise ValueError("Source removal not confirmed")
+        await record("source removal verified", source_state="absent", disposition=disposition, **fields)
+        print(op, "source removal verified", flush=True)
+    operation = digest_id("move", data["cell"], data["package"], manifest["operation"], data["membership_revision"])
+    receipt = {k: manifest[k] for k in ("operation", "commit", "path", "sha256", "size", "inventory_operations")}
+    await record("completed move", contract="studio.vault-move/v1", operation=operation,
+                 members=members, manifest=receipt, commit=head)
+    return operation
