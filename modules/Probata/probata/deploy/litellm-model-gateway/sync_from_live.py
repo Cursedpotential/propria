@@ -1,6 +1,6 @@
 """Export the DB-stored models of the live LiteLLM gateway into the tracked `db_models.json`.
 
-`config.json` (see render_compose.py) carries the models baked into the service config. Models added
+The running startup configuration supplies the baseline. Models added
 live through the admin API (`POST /model/new`, no redeploy) are stored in the gateway's database; this
 script reads them back with `GET /model/info`, keeps only the routes with `db_model: true`, and writes
 them beside config.json with secrets stripped: `api_key` is always an `os.environ/<NAME>` reference
@@ -9,19 +9,16 @@ chosen from the provider prefix of the upstream model (or the api_base for OpenA
     python sync_from_live.py            # write db_models.json
     python sync_from_live.py --check    # exit 1 if db_models.json differs from the live gateway
 
-The admin key (LITELLM_MASTER_KEY) is read from the running container's environment on ovh-app over
-ssh and is held in memory only. LITELLM_BASE_URL supplies the gateway endpoint.
+Set LITELLM_BASE_URL and LITELLM_MASTER_KEY in the calling environment.
 Byline: Claude Code · Sonnet · 2026-11-11; KEPT_PARAMS added by Claude Code · Opus 5.5 · 2026-11-12; Radium carve-out added by Muse · 2026-11-12
 """
 
 import json
 import os
-import subprocess
 import sys
 import urllib.request
 from pathlib import Path
 
-CONTAINER = "litellm-rikoni2ph5wcyv4zfedj0yve"
 OUT = Path(__file__).with_name("db_models.json")
 ENV_BY_PROVIDER = {
     "openrouter": "OPENROUTER_API_KEY",
@@ -36,19 +33,6 @@ ENV_BY_PROVIDER = {
 }
 INFO_KEYS = ("mode", "display_name", "catalog_group", "access_tier", "tags", "full_api_route", "default_model")
 KEPT_PARAMS = ("order", "max_tokens", "additional_drop_params", "chat_template_kwargs")
-
-
-def master_key():
-    """Return LITELLM_MASTER_KEY from the gateway container; it is never printed or written."""
-    out = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", "ovh-app", f"docker exec {CONTAINER} printenv LITELLM_MASTER_KEY"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    if not out:
-        raise RuntimeError("could not read LITELLM_MASTER_KEY from the gateway container")
-    return out
 
 
 def live_models(base_url, key):
@@ -75,7 +59,7 @@ def export(rows):
             if provider not in ENV_BY_PROVIDER:
                 raise ValueError(f"unknown provider prefix {provider!r} for {row['model_name']}")
             params = {"model": upstream, "api_key": "os.environ/" + ENV_BY_PROVIDER[provider]}
-            if provider == "nvidia_nim":
+            if provider == "nvidia_nim" and row["litellm_params"].get("use_chat_completions_api"):
                 params["use_chat_completions_api"] = True
             if provider == "ollama_chat":
                 params["api_base"] = "https://ollama.com"
@@ -93,7 +77,7 @@ def main():
     base_url = os.environ.get("LITELLM_BASE_URL", "").strip().rstrip("/")
     if not base_url:
         raise SystemExit("LITELLM_BASE_URL is not set")
-    text = json.dumps({"model_list": export(live_models(base_url, master_key()))}, indent=1, ensure_ascii=False) + "\n"
+    text = json.dumps({"model_list": export(live_models(base_url, os.environ["LITELLM_MASTER_KEY"]))}, indent=1, ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
         sys.exit(0 if OUT.exists() and OUT.read_text(encoding="utf-8") == text else 1)
     OUT.write_bytes(text.encode("utf-8"))

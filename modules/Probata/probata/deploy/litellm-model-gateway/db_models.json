@@ -1,6 +1,78 @@
 {
  "model_list": [
   {
+   "model_name": "antdigital/lingdt-decision-fast-1.0:free",
+   "litellm_params": {
+    "model": "openrouter/antdigital/lingdt-decision-fast-1.0:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "antdigital/lingdt-decision-fast-1.0:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "baseten/bison-1",
+   "litellm_params": {
+    "model": "openrouter/baseten/bison-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "baseten/bison-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "baseten/elephant-1",
+   "litellm_params": {
+    "model": "openrouter/baseten/elephant-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "baseten/elephant-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "baseten/groundhog-1",
+   "litellm_params": {
+    "model": "openrouter/baseten/groundhog-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "baseten/groundhog-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "baseten/joey-1",
+   "litellm_params": {
+    "model": "openrouter/baseten/joey-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "baseten/joey-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "baseten/mammoth-1",
+   "litellm_params": {
+    "model": "openrouter/baseten/mammoth-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "baseten/mammoth-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
    "model_name": "brain-extract",
    "litellm_params": {
     "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -637,6 +709,66 @@
      "paid",
      "chat"
     ]
+   }
+  },
+  {
+   "model_name": "cloudflare/clairic",
+   "litellm_params": {
+    "model": "openrouter/cloudflare/clairic",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "cloudflare/clairic",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "cloudflare/clef",
+   "litellm_params": {
+    "model": "openrouter/cloudflare/clef",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "cloudflare/clef",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "cloudflare/clef-2",
+   "litellm_params": {
+    "model": "openrouter/cloudflare/clef-2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "cloudflare/clef-2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "cloudflare/clef-flash",
+   "litellm_params": {
+    "model": "openrouter/cloudflare/clef-flash",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "cloudflare/clef-flash",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "cloudflare/clef-omni",
+   "litellm_params": {
+    "model": "openrouter/cloudflare/clef-omni",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "cloudflare/clef-omni",
+    "catalog_group": "decision"
    }
   },
   {
@@ -1346,11 +1478,594 @@
    }
   },
   {
+   "model_name": "google/gemini-decision-1",
+   "litellm_params": {
+    "model": "openrouter/google/gemini-decision-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "google/gemini-decision-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "google/gemini-decision-2",
+   "litellm_params": {
+    "model": "openrouter/google/gemini-decision-2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "google/gemini-decision-2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "google/gemma-4-26b-a4b-it:free",
+   "litellm_params": {
+    "model": "openrouter/google/gemma-4-26b-a4b-it:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "google/gemma-4-26b-a4b-it:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "google/gemma-4-31b-it:free",
+   "litellm_params": {
+    "model": "openrouter/google/gemma-4-31b-it:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "google/gemma-4-31b-it:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "heygen/heygen-decision-1",
+   "litellm_params": {
+    "model": "openrouter/heygen/heygen-decision-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "heygen/heygen-decision-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "heygen/heygen-decision-1-turbo",
+   "litellm_params": {
+    "model": "openrouter/heygen/heygen-decision-1-turbo",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "heygen/heygen-decision-1-turbo",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "jaredpalmer/kev-4b",
+   "litellm_params": {
+    "model": "openrouter/jaredpalmer/kev-4b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "jaredpalmer/kev-4b",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "jina-embeddings-v3",
+   "litellm_params": {
+    "model": "jina_ai/jina-embeddings-v3",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "jina-embeddings-v3",
+    "catalog_group": "embedding"
+   }
+  },
+  {
+   "model_name": "jina-reranker-v3",
+   "litellm_params": {
+    "model": "jina_ai/jina-reranker-v3",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "rerank",
+    "display_name": "jina-reranker-v3",
+    "catalog_group": "rerank"
+   }
+  },
+  {
+   "model_name": "langchain/raven-1:free",
+   "litellm_params": {
+    "model": "openrouter/langchain/raven-1:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "langchain/raven-1:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "levanto/sage2",
+   "litellm_params": {
+    "model": "openrouter/levanto/sage2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "levanto/sage2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "liquid/d1-ultra",
+   "litellm_params": {
+    "model": "openrouter/liquid/d1-ultra",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "liquid/d1-ultra",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "liquid/d1.2",
+   "litellm_params": {
+    "model": "openrouter/liquid/d1.2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "liquid/d1.2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "liquid/d1.3",
+   "litellm_params": {
+    "model": "openrouter/liquid/d1.3",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "liquid/d1.3",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "liquid/d1.3-ultra",
+   "litellm_params": {
+    "model": "openrouter/liquid/d1.3-ultra",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "liquid/d1.3-ultra",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "liquid/lfm-3-1.7b:free",
+   "litellm_params": {
+    "model": "openrouter/liquid/lfm-3-1.7b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "liquid/lfm-3-1.7b:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "microsoft/microsoft-decision-1",
+   "litellm_params": {
+    "model": "openrouter/microsoft/microsoft-decision-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "microsoft/microsoft-decision-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "microsoft/microsoft-decision-1.1",
+   "litellm_params": {
+    "model": "openrouter/microsoft/microsoft-decision-1.1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "microsoft/microsoft-decision-1.1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "minimaxai/minimax-m3.1-flash",
+   "litellm_params": {
+    "model": "nvidia_nim/minimaxai/minimax-m3.1-flash",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "minimaxai/minimax-m3.1-flash",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "morph/prism",
+   "litellm_params": {
+    "model": "openrouter/morph/prism",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "morph/prism",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "morph/reflex",
+   "litellm_params": {
+    "model": "openrouter/morph/reflex",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "morph/reflex",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nace-ai/drex-max",
+   "litellm_params": {
+    "model": "openrouter/nace-ai/drex-max",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "nace-ai/drex-max",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nace-ai/drex-max-finance",
+   "litellm_params": {
+    "model": "openrouter/nace-ai/drex-max-finance",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "nace-ai/drex-max-finance",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nace-ai/drex-max-v2",
+   "litellm_params": {
+    "model": "openrouter/nace-ai/drex-max-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "nace-ai/drex-max-v2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3-ultra-550b-a55b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3-ultra-550b-a55b",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-bolt-e4b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-bolt-e4b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3.5-bolt-e4b",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-decision-8b",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-decision-8b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "nvidia/nemotron-3.5-decision-8b",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-decision-8b:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-decision-8b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "nvidia/nemotron-3.5-decision-8b:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-embed-1b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-embed-1b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "nvidia/nemotron-3.5-embed-1b",
+    "catalog_group": "embedding"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-lightning:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3.5-lightning:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-super-vl:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "nvidia/nemotron-3.5-super-vl:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "openai/gpt-6-luna-decisions",
+   "litellm_params": {
+    "model": "openrouter/openai/gpt-6-luna-decisions",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "openai/gpt-6-luna-decisions",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "openrouter/free",
+   "litellm_params": {
+    "model": "openrouter/openrouter/free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "openrouter/free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "parallel/decisions-fast",
+   "litellm_params": {
+    "model": "openrouter/parallel/decisions-fast",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "parallel/decisions-fast",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "perplexity/guardian-1-decider",
+   "litellm_params": {
+    "model": "openrouter/perplexity/guardian-1-decider",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "perplexity/guardian-1-decider",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "perplexity/pplx-decider-flash-v1.2",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-decider-flash-v1.2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "perplexity/pplx-decider-flash-v1.2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "perplexity/pplx-decider-flash-v1.3:free",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-decider-flash-v1.3:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "perplexity/pplx-decider-flash-v1.3:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "perplexity/pplx-decider-v1.2",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-decider-v1.2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "perplexity/pplx-decider-v1.2",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "perplexity/pplx-decider-v1.3:free",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-decider-v1.3:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "perplexity/pplx-decider-v1.3:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "poolside/laguna-xs-2.1",
+   "litellm_params": {
+    "model": "nvidia_nim/poolside/laguna-xs-2.1",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "poolside/laguna-xs-2.1",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "qwen/qwen4-35b-a3b",
+   "litellm_params": {
+    "model": "nvidia_nim/qwen/qwen4-35b-a3b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "qwen/qwen4-35b-a3b",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "recursive/flint-v1.1:free",
+   "litellm_params": {
+    "model": "openrouter/recursive/flint-v1.1:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "recursive/flint-v1.1:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "rerank-2.5-lite",
+   "litellm_params": {
+    "model": "voyage/rerank-2.5-lite",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "rerank",
+    "display_name": "rerank-2.5-lite",
+    "catalog_group": "rerank"
+   }
+  },
+  {
    "model_name": "reranking/nvidia/nvidia/llama-nemotron-rerank-vl-1b-v2",
    "litellm_params": {
     "model": "nvidia_nim/nvidia/llama-nemotron-rerank-vl-1b-v2",
-    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
-    "use_chat_completions_api": true
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY"
    },
    "model_info": {
     "mode": "rerank",
@@ -1359,6 +2074,201 @@
     "tags": [
      "primary"
     ]
+   }
+  },
+  {
+   "model_name": "respan/span-01",
+   "litellm_params": {
+    "model": "openrouter/respan/span-01",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "respan/span-01",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "respan/span-01-lite",
+   "litellm_params": {
+    "model": "openrouter/respan/span-01-lite",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "respan/span-01-lite",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "respan/span-01-lite:free",
+   "litellm_params": {
+    "model": "openrouter/respan/span-01-lite:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "respan/span-01-lite:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "respan/span-02",
+   "litellm_params": {
+    "model": "openrouter/respan/span-02",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "respan/span-02",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "scaledown/classify-1",
+   "litellm_params": {
+    "model": "openrouter/scaledown/classify-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "scaledown/classify-1",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "scaledown/toolcall-fast:free",
+   "litellm_params": {
+    "model": "openrouter/scaledown/toolcall-fast:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "scaledown/toolcall-fast:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "scaledown/toolcall:free",
+   "litellm_params": {
+    "model": "openrouter/scaledown/toolcall:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "scaledown/toolcall:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "stepfun-ai/step-5-preview",
+   "litellm_params": {
+    "model": "nvidia_nim/stepfun-ai/step-5-preview",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "stepfun-ai/step-5-preview",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "thinkingmachines/inkling-2-mini",
+   "litellm_params": {
+    "model": "nvidia_nim/thinkingmachines/inkling-2-mini",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "thinkingmachines/inkling-2-mini",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "thinkingmachines/inkling-2-small",
+   "litellm_params": {
+    "model": "nvidia_nim/thinkingmachines/inkling-2-small",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "thinkingmachines/inkling-2-small",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "togethercomputer/tev1-4b-experimental",
+   "litellm_params": {
+    "model": "openrouter/togethercomputer/tev1-4b-experimental",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "togethercomputer/tev1-4b-experimental",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "typesafe/jev-1.13",
+   "litellm_params": {
+    "model": "openrouter/typesafe/jev-1.13",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "typesafe/jev-1.13",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "typesafe/jev-1.14",
+   "litellm_params": {
+    "model": "openrouter/typesafe/jev-1.14",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "typesafe/jev-1.14",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "typesafe/jev-1.16",
+   "litellm_params": {
+    "model": "openrouter/typesafe/jev-1.16",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "typesafe/jev-1.16",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "upstage/solar-decide",
+   "litellm_params": {
+    "model": "openrouter/upstage/solar-decide",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "upstage/solar-decide",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "upstage/solar-decide-flash",
+   "litellm_params": {
+    "model": "openrouter/upstage/solar-decide-flash",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "upstage/solar-decide-flash",
+    "catalog_group": "decision"
    }
   },
   {
@@ -1371,6 +2281,162 @@
    "model_info": {
     "mode": "chat",
     "display_name": "Vision | nvidia | nvidia/nemotron-parse-2.0"
+   }
+  },
+  {
+   "model_name": "voyage-4-lite",
+   "litellm_params": {
+    "model": "voyage/voyage-4-lite",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "voyage-4-lite",
+    "catalog_group": "embedding"
+   }
+  },
+  {
+   "model_name": "z-ai/glm-5.3:free",
+   "litellm_params": {
+    "model": "openrouter/z-ai/glm-5.3:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "z-ai/glm-5.3:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "~google/gemini-decision-latest",
+   "litellm_params": {
+    "model": "openrouter/~google/gemini-decision-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~google/gemini-decision-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~liquid/d1-latest",
+   "litellm_params": {
+    "model": "openrouter/~liquid/d1-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~liquid/d1-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~liquid/d1-ultra-latest",
+   "litellm_params": {
+    "model": "openrouter/~liquid/d1-ultra-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~liquid/d1-ultra-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~perplexity/guardian-decider-latest",
+   "litellm_params": {
+    "model": "openrouter/~perplexity/guardian-decider-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~perplexity/guardian-decider-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~perplexity/pplx-decider-flash-latest",
+   "litellm_params": {
+    "model": "openrouter/~perplexity/pplx-decider-flash-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~perplexity/pplx-decider-flash-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~perplexity/pplx-decider-flash-latest:free",
+   "litellm_params": {
+    "model": "openrouter/~perplexity/pplx-decider-flash-latest:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~perplexity/pplx-decider-flash-latest:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~perplexity/pplx-decider-latest",
+   "litellm_params": {
+    "model": "openrouter/~perplexity/pplx-decider-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~perplexity/pplx-decider-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~perplexity/pplx-decider-latest:free",
+   "litellm_params": {
+    "model": "openrouter/~perplexity/pplx-decider-latest:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~perplexity/pplx-decider-latest:free",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~recursive/flint-latest:free",
+   "litellm_params": {
+    "model": "openrouter/~recursive/flint-latest:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "~recursive/flint-latest:free",
+    "catalog_group": "chat"
+   }
+  },
+  {
+   "model_name": "~typesafe/jev-latest",
+   "litellm_params": {
+    "model": "openrouter/~typesafe/jev-latest",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "evaluation",
+    "display_name": "~typesafe/jev-latest",
+    "catalog_group": "decision"
+   }
+  },
+  {
+   "model_name": "~z-ai/glm-latest:free",
+   "litellm_params": {
+    "model": "openrouter/~z-ai/glm-latest:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "~z-ai/glm-latest:free",
+    "catalog_group": "chat"
    }
   }
  ]
