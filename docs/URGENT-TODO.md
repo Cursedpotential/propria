@@ -29,7 +29,9 @@
 - [ ] TASK-327. Investigate Seafile Pro private server and tool ownership. Named discovery returns zero tools for the gateway operator. Preserve private access while reconciling the intended owner.
 - [x] TASK-294. [Logto sign-in to ContextForge administration](handoffs/HANDOFF-2026-12-17-contextforge-logto.md) verified with the existing account.
 - [x] TASK-291. [Hosted Court Filing System library](handoffs/HANDOFF-2026-12-17-court-filing-system-library.md) verified through the named gateway, owner browser and connected plugin settings.
-- [ ] TASK-291. Complete hosted packet commands and private case storage after reconciling editable drafting with the current immediate PDF tool. [Remaining differences](handoffs/HANDOFF-2026-12-17-court-filing-system-library.md#remaining-differences)
+- [x] TASK-291. [Restore editable hosted form revisions](handoffs/HANDOFF-2026-12-17-contextforge-web-ui-and-drafts.md#editable-forms) with separate unsigned PDF packaging.
+- [ ] TASK-291. Complete hosted multi-document packet commands and private case storage. [Remaining differences](handoffs/HANDOFF-2026-12-17-court-filing-system-library.md#remaining-differences)
+- [x] TASK-294 / TASK-300. [Verify the dedicated IBM portal](handoffs/HANDOFF-2026-12-17-contextforge-web-ui-and-drafts.md#administration), Logto, existing plugins and LiteLLM on Hetzner.
 - [ ] Connector metadata. Fill supported fields with accurate descriptions and verify what clients display.
 - [ ] Holdings TASK-68. Install Filestash SQLite full-text search and the requested file widgets, verify the existing tree and exact file opens, and match authorized local-disk and shared-drive access from OpenList. Check the dedicated Backblaze connector and native virtual filesystem against the scoped production credentials.
 
