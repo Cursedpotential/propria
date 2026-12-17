@@ -1,0 +1,140 @@
+"""Restore retained SMS media from the verified vault XML without importing messages."""
+
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import PurePosixPath
+
+from propria_containerkit.workspace import digest_id
+
+
+def retained_plan(data, library):
+    selection = data["retained_sms"]
+    src = selection["source"]
+    if (any(selection[k] != data[k] for k in ("cell", "package", "membership_revision"))
+            or data["items"].get(src["key"]) != src):
+        raise ValueError("Retained parts do not match this Package version")
+    original, = [row for row in data["verified"].values()
+                 if row["source"] == src and row["library"] == library]
+    if not original["path"].lower().endswith(".xml") or not src.get("sha256") == original["sha256"]:
+        raise ValueError("Retained parts require a verified XML digest")
+    root = PurePosixPath(original["path"]).parent
+    expected = {}
+    paths = set()
+    for seq, entry in selection["records"].items():
+        for part in entry["parts"]:
+            if part.get("missing"):
+                continue
+            pair = f'{seq}:{part["slot"]}'
+            relative = selection["paths"][pair]
+            path = root / relative
+            sequence, slot, _ = path.name.split("_", 2)
+            if (not relative.startswith("attachments/") or str(path) != f"{root}/{relative}"
+                    or ".." in path.parts or path in paths or pair in expected
+                    or (int(sequence), int(slot)) != (int(seq), part["slot"])):
+                raise ValueError("Invalid retained attachment path")
+            paths.add(path)
+            op = digest_id("retained", original["operation"], selection["run_id"], str(path),
+                           entry["record_hash"], part["sha256"])
+            expected[pair] = dict(operation=op, path=str(path), size=part["bytes"],
+                                  source=None, sha256=part["sha256"], xml_operation=original["operation"],
+                                  record_hash=entry["record_hash"], run_id=selection["run_id"])
+    if expected.keys() != selection["paths"].keys():
+        raise ValueError("Incomplete retained attachment mapping")
+    return original, expected
+
+
+async def publish_part(vault, data, reader, fields, record):
+    op = fields["operation"]
+    prior = data["latest"].get(op)
+    if prior and (prior["library"] != vault.library or any(prior[k] != v for k, v in fields.items())):
+        raise ValueError("Changed retained attachment identity")
+    target = vault._path(fields["path"])
+    size = fields["size"]
+    digest = hashlib.sha256()
+
+    async def chunks():
+        remaining = size
+        while remaining:
+            chunk = await reader.readexactly(min(remaining, 65536))
+            remaining -= len(chunk)
+            digest.update(chunk)
+            yield chunk
+
+    if not prior or prior["event"] == "failed":
+        await record("transfer intent", **fields)
+    elif prior["event"] not in ("transfer intent", "verified copy"):
+        raise ValueError("Invalid retained attachment state")
+    if op in data["verified"] or await vault.prepare(target):
+        async for _ in chunks():
+            pass
+    else:
+        await vault.upload(target, chunks(), size)
+    if digest.hexdigest() != fields["sha256"]:
+        raise ValueError("Attachment stream digest mismatch")
+    if op not in data["verified"]:
+        commit = (await vault.api())["head_commit_id"]
+        if await vault.checksum(target, commit) != (fields["sha256"], size):
+            raise ValueError("Attachment revision mismatch")
+        await record("verified copy", commit=commit, **fields)
+
+
+async def recover(vault, data, record):
+    original, expected = retained_plan(data, vault.library)
+    records = data["retained_sms"]["records"]
+    if not records:
+        return
+    process = await asyncio.create_subprocess_exec(
+        os.environ["PROPRIA_SBV_RETAINED_COMMAND"], "-emit",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+
+    async def send():
+        try:
+            process.stdin.write(json.dumps(records, separators=(",", ":")).encode() + b"\n")
+            await process.stdin.drain()
+            digest = hashlib.sha256()
+            async with vault.read(original["path"], original["commit"]) as response:
+                async for chunk in response.aiter_bytes():
+                    digest.update(chunk)
+                    process.stdin.write(chunk)
+                    await process.stdin.drain()
+            if digest.hexdigest() != original["sha256"]:
+                raise ValueError("XML changed during attachment recovery")
+        finally:
+            process.stdin.close()
+
+    async def receive():
+        pending = dict(expected)
+        while True:
+            frame = json.loads(await process.stdout.readline())
+            if frame["kind"] == "summary":
+                break
+            if frame["kind"] != "part":
+                raise ValueError("Invalid retained media frame")
+            fields = pending.pop(f'{frame["seq"]}:{frame["slot"]}')
+            if (frame["bytes"], frame["sha256"]) != (fields["size"], fields["sha256"]):
+                raise ValueError("Unexpected retained part")
+            await publish_part(vault, data, process.stdout, fields, record)
+        count = sum(len(r["parts"]) for r in records.values())
+        if (pending or frame["matched"] != len(records) or frame["decoded"] != len(expected)
+                or frame["empty"] != count - len(expected)
+                or frame["bytes"] != sum(f["size"] for f in expected.values())
+                or await process.stdout.read(1)):
+            raise ValueError("Incomplete retained media extraction")
+
+    try:
+        async with asyncio.TaskGroup() as group:
+            group.create_task(send())
+            group.create_task(receive())
+        if await process.wait():
+            raise ValueError("SBV retained extraction failed")
+    finally:
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            while await process.stdout.read(65536):
+                pass
+            await process.wait()

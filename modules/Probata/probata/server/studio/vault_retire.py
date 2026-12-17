@@ -16,10 +16,14 @@ async def finish(vault, data, operation_id, record, store_for):
     sources = [data["verified"][op] for op in ops]
     if len(set(ops)) != len(ops) or any(r["library"] != vault.library for r in sources):
         raise ValueError("Invalid move inventory")
+    sources = [r for r in sources if r["source"] is not None]
     pins = {r["source"]["key"]: r["source"] for r in sources}
-    if len(pins) != len(ops) or data.get("items", pins) != pins:
+    if len(pins) != len(sources) or data.get("items", pins) != pins:
         raise ValueError("Studio source inventory changed")
-    baseline, members = members_for(dict(data, items=pins), vault.library)
+    state = dict(data, items=pins)
+    if any(data["latest"][op]["event"].startswith("source removal") for op in ops):
+        state["retiring_manifest"] = manifest
+    baseline, members = members_for(state, vault.library)
     if baseline != manifest["replaces"] or manifest["inventory_operations"] != [m["operation"] for m in members]:
         raise ValueError("Mismatch between original manifest and move receipts")
     if manifest["membership_revision"] != data["membership_revision"]:

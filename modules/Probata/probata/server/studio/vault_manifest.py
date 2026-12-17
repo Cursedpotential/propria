@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.workspace import digest_id
+from server.studio.vault_retained import retained_plan
 
 
 def members_for(data, library):
@@ -35,6 +36,28 @@ def members_for(data, library):
         members.append(dict(item, association_ids=ids, role="original" if ids else role))
     if paths or not baseline or not members:
         raise ValueError("Missing associations or Package manifest")
+    recovered = []
+    if data.get("retained_sms"):
+        _, expected = retained_plan(data, library)
+        for pair in sorted(expected):
+            fields = expected[pair]
+            row = data["verified"][fields["operation"]]
+            if any(row[k] != v for k, v in fields.items()):
+                raise ValueError("Retained part does not match verified copy")
+            recovered.append(row)
+    elif data.get("retiring_manifest"):
+        # Once removal starts the source inventory is incomplete. Replay the signed-off order.
+        recovered = [data["verified"][op] for op in data["retiring_manifest"]["inventory_operations"]
+                     if data["verified"][op]["source"] is None]
+    elif any(row.get("xml_operation") for row in data["latest"].values()):
+        raise ValueError("Retained SMS inventory is required for this Package")
+    originals = {m["operation"] for m in members if m["role"] == "original"}
+    for row in recovered:
+        if (row["library"] != library or row["package"] != data["package"]
+                or row["xml_operation"] not in originals or row != data["latest"][row["operation"]]):
+            raise ValueError("Retained part does not belong to this XML")
+        members.append(dict(path=row["path"], operation=row["operation"], commit=row["commit"],
+                            size=row["size"], sha256=row["sha256"], association_ids=[], role="derivative"))
     return baseline, members
 
 

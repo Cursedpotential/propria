@@ -15,6 +15,7 @@ from server.studio.vault_tree import check_tree
 from propria_containerkit.metadata_paths import CELL_METADATA, PACKAGE_METADATA
 from server.studio.vault_manifest import publish_manifest
 from server.studio.vault_retire import finish
+from server.studio.vault_retained import recover
 from server.studio.seafile_client import VaultClient, copy_verified
 
 
@@ -46,7 +47,10 @@ async def stage(args, vault, client):
     headers = {"Authorization": "Bearer " + token}
 
     async def inventory(full=True):
-        response = await client.get(url, headers=headers, params={"inventory": str(full).lower()})
+        params = {"inventory": str(full).lower()}
+        if args.retained_sms and full:
+            params["retained_sms"] = "true"
+        response = await client.get(url, headers=headers, params=params)
         response.raise_for_status()
         return response.json()
 
@@ -169,6 +173,14 @@ async def stage(args, vault, client):
     final = await inventory()
     if any(data[k] != final[k] for k in ("home", "membership_revision", "items")):
         raise ValueError("Package changed during transfer")
+    if args.retained_sms:
+        if final["retained_sms"] != data["retained_sms"]:
+            raise ValueError("Retained selection changed during transfer")
+        await recover(vault, final, record)
+        checked = await inventory()
+        if any(checked[k] != final[k] for k in ("home", "membership_revision", "items", "retained_sms")):
+            raise ValueError("Retained selection changed during recovery")
+        final = checked
     if args.publish_manifest or args.move_at_revision is not None:
         manifest, members = await publish_manifest(vault, final, record)
         print("Manifest verified", manifest["operation"], len(members), "members")
@@ -176,6 +188,8 @@ async def stage(args, vault, client):
             state = await inventory(False)
             if state["membership_revision"] != revision or state["files"] != final["files"]:
                 raise ValueError("Placement changed before retirement")
+            if args.retained_sms:
+                state["retained_sms"] = final["retained_sms"]
             return await complete(manifest["operation"], dict(state, items=final["items"]))
     print("Staged. Source retirement pending.")
 
@@ -193,7 +207,11 @@ async def main():
     mode.add_argument("--move-at-revision", type=int, metavar="CELL_REVISION",
                       help="Verify, publish and retire each explicitly selected Package in order")
     mode.add_argument("--retire-manifest", metavar="VERIFIED_OPERATION")
+    parser.add_argument("--retained-sms", action="store_true",
+                        help="Recover only the retained RAW parts of the selected XML before publication")
     args = parser.parse_args()
+    if args.retained_sms and (not args.packages or args.retire_manifest):
+        parser.error("Retained SMS requires Package inventory")
     args.profile = dict(value.split("=", 1) for value in args.profile)
     if args.move_at_revision is not None and not args.packages:
         parser.error("Select the Packages to move")
