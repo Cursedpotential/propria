@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import os
+from contextlib import aclosing
 from pathlib import PurePosixPath
 
 from propria_containerkit.workspace import digest_id
@@ -80,23 +81,6 @@ async def publish_part(vault, data, reader, fields, record):
         await record("verified copy", commit=commit, **fields)
 
 
-async def read_window(vault, original, start, end):
-    """Release the HTTP stream before SBV backpressure, without caching a response body."""
-    size = original["size"]
-    length = end - start + 1
-    buf = bytearray()
-    async with vault.read(original["path"], original["commit"], f"bytes={start}-{end}") as response:
-        if response.headers.get("content-range") != f"bytes {start}-{end}/{size}":
-            raise ValueError("Unexpected XML range")
-        async for piece in response.aiter_bytes():
-            if len(buf) + len(piece) > length:
-                raise ValueError("Oversized XML range")
-            buf.extend(piece)
-    if len(buf) != length:
-        raise ValueError("Short XML range")
-    return buf
-
-
 async def recover(vault, data, record, concurrency):
     original, expected = retained_plan(data, vault.library)
     records = data["retained_sms"]["records"]
@@ -114,17 +98,16 @@ async def recover(vault, data, record, concurrency):
             process.stdin.write(json.dumps(records, separators=(",", ":")).encode() + b"\n")
             await process.stdin.drain()
             digest = hashlib.sha256()
-            # Close each HTTP response before SBV can block on an attachment upload.
-            size = original["size"]
-            for start in range(0, size, window):
-                end = min(start + window, size) - 1
-                buf = await read_window(vault, original, start, end)
-                digest.update(buf)
-                _, block = process.stdin.transport.get_write_buffer_limits()
-                for offset in range(0, len(buf), block):
-                    process.stdin.write(memoryview(buf)[offset:offset + block])
-                    await process.stdin.drain()
-                del buf
+            stream = vault.revision_blocks(original["path"], original["commit"], original["size"],
+                                           concurrency=concurrency, limit=window)
+            async with aclosing(stream):
+                async for buf in stream:
+                    digest.update(buf)
+                    _, block = process.stdin.transport.get_write_buffer_limits()
+                    for offset in range(0, len(buf), block):
+                        process.stdin.write(memoryview(buf)[offset:offset + block])
+                        await process.stdin.drain()
+                    del buf
             if digest.hexdigest() != original["sha256"]:
                 raise ValueError("XML changed during attachment recovery")
         finally:

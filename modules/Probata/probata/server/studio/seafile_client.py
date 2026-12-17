@@ -3,7 +3,9 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import secrets
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
@@ -92,6 +94,64 @@ class Library:
             if response.status_code != expected:
                 raise ValueError(f"Revision read returned {response.status_code}, expected {expected}")
             yield response
+
+    async def _read_block(self, file_id, block_id, parent, limit):
+        link = await self.api(f"files/{file_id}/blks/{block_id}/download-link/", p=parent)
+        data = bytearray()
+        async with self.client.stream("GET", self.transfer(link)) as response:
+            if response.status_code != 200:
+                raise ValueError(f"Vault block read returned {response.status_code}")
+            async for piece in response.aiter_bytes():
+                if len(data) + len(piece) > limit:
+                    raise ValueError("Vault block exceeds the read budget")
+                data.extend(piece)
+        # Seafile uses SHA-1 for block identities. The caller also checks the
+        # complete original against its independently recorded SHA-256.
+        if not data or hashlib.sha1(data, usedforsecurity=False).hexdigest() != block_id:
+            raise ValueError("Vault block identity mismatch")
+        return data
+
+    async def revision_blocks(self, path, commit, size, *, concurrency, limit):
+        """Read a pinned XML in order without rescanning every preceding block."""
+        path = self._path(path)
+        if not commit or size <= 0 or concurrency < 1 or limit < 1:
+            raise ValueError("Invalid vault revision or read budget")
+        pin = await self.client.get(self.base + self.repo + "file/revision/", headers=self.headers,
+                                    params={"p": str(path), "commit_id": commit})
+        pin.raise_for_status()
+        file_id = pin.headers.get("oid", "")
+        index = await self.api("file/", p=str(path), op="downloadblks")
+        ids = index.get("blklist")
+        if (not re.fullmatch("[a-f0-9]{40}", file_id) or index.get("file_id") != file_id
+                or index.get("encrypted") is not False or not isinstance(ids, list) or not ids
+                or any(not re.fullmatch("[a-f0-9]{40}", block_id) for block_id in ids)):
+            raise ValueError("Vault block list does not match the pinned revision")
+
+        pending = deque()
+        remaining = size
+        blocks = iter(ids)
+        try:
+            while True:
+                while len(pending) < concurrency:
+                    block_id = next(blocks, None)
+                    if block_id is None:
+                        break
+                    pending.append(asyncio.create_task(
+                        self._read_block(file_id, block_id, str(path.parent), limit)))
+                if not pending:
+                    break
+                buf = await pending.popleft()
+                remaining -= len(buf)
+                if remaining < 0:
+                    raise ValueError("Oversized vault revision")
+                yield buf
+                del buf
+            if remaining:
+                raise ValueError("Short vault revision")
+        finally:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
 
     async def checksum(self, path, revision):
         digest, count = hashlib.sha256(), 0
