@@ -1,6 +1,7 @@
 # Retain the precise existing Hetzner gateway patches and catalog.
 FROM local/propria-contextforge:1.1.2-plugins-20261202
 USER root
-COPY patch_skills.py /opt/propria-contextforge/
+COPY patch_skills.py patch_think_entrypoints.py /opt/propria-contextforge/
 RUN /app/.venv/bin/python /opt/propria-contextforge/patch_skills.py
+RUN /app/.venv/bin/python /opt/propria-contextforge/patch_think_entrypoints.py
 USER 10001:10001

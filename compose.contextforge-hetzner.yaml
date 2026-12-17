@@ -1,0 +1,124 @@
+services:
+  contextforge:
+    image: local/propria-contextforge:1.1.2-workspace-20261217
+    pull_policy: never
+    restart: unless-stopped
+    command:
+    - ./docker-entrypoint.sh
+    networks:
+      probata:
+        aliases:
+        - contextforge
+    ports:
+    - 127.0.0.1:4444:4444
+    volumes:
+    - type: bind
+      source: /mnt/HC_Volume_107813685/contextforge/data
+      target: /data
+    - type: bind
+      source: /mnt/HC_Volume_107813685/contextforge/plugins
+      target: /app/plugins/propria
+      read_only: true
+    labels:
+      traefik.enable: 'false'
+    mem_limit: 1g
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4444/health').status==200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    build:
+      context: ./modules/Probata/probata/deploy/docker/contextforge
+      dockerfile: Dockerfile.skills
+    environment:
+    - ALLOWED_ORIGINS
+    - APP_DOMAIN
+    - AUDIT_TRAIL_ENABLED
+    - AUTH_ENCRYPTION_SECRET
+    - AUTH_REQUIRED
+    - BASIC_AUTH_PASSWORD
+    - BASIC_AUTH_USER
+    - BIND_IP
+    - CACHE_TYPE
+    - CF_ADMIN_EMAIL
+    - CF_ADMIN_PASSWORD
+    - CF_AUTH_ENCRYPTION_SECRET
+    - CF_BASIC_AUTH_PASSWORD
+    - CF_BASIC_AUTH_USER
+    - CF_DEFAULT_USER_PASSWORD
+    - CF_JWT_SECRET_KEY
+    - CONTEXTFORGE_DATABASE_URL
+    - CSRF_ENABLED
+    - DATABASE_URL
+    - DEFAULT_USER_PASSWORD
+    - DOCS_ALLOW_BASIC_AUTH
+    - ENABLE_METRICS
+    - ENVIRONMENT
+    - GRAPHITI_MCP_URL
+    - GUNICORN_WORKERS
+    - HOST
+    - JWT_SECRET_KEY
+    - LOG_LEVEL
+    - MCPGATEWAY_ADMIN_API_ENABLED
+    - MCPGATEWAY_CATALOG_ENABLED
+    - MCPGATEWAY_CATALOG_FILE
+    - MCPGATEWAY_DIRECT_PROXY_ENABLED
+    - MCPGATEWAY_MCP_APPS_ENABLED
+    - MCPGATEWAY_REVERSE_PROXY_ENABLED
+    - MCPGATEWAY_UI_ENABLED
+    - MCPGATEWAY_WS_RELAY_ENABLED
+    - META_MAX_BYTES
+    - META_MAX_DEPTH
+    - OBSERVABILITY_ENABLED
+    - OVH3_HOST
+    - PASSWORD_CHANGE_ENFORCEMENT_ENABLED
+    - PASSWORD_MAX_AGE_DAYS
+    - PASSWORD_MIN_LENGTH_PRIVILEGED
+    - PASSWORD_MIN_LENGTH_USER
+    - PASSWORD_POLICY_ENABLED
+    - PERMISSION_AUDIT_ENABLED
+    - PLATFORM_ADMIN_EMAIL
+    - PLATFORM_ADMIN_FULL_NAME
+    - PLATFORM_ADMIN_PASSWORD
+    - PLUGINS_CONFIG_FILE
+    - PLUGINS_ENABLED
+    - PORT
+    - PROPRIA_MAX_PAYLOAD_SIZE
+    - RATE_LIMIT_LOCKOUT_ENABLED
+    - RATE_LIMIT_MEDIUM_RPM
+    - SECURE_COOKIES
+    - SECURITY_LOGGING_ENABLED
+    - SSO_ALLOW_PROVIDER_LINKING
+    - SSO_API_TOKEN_AUTH_ENABLED
+    - SSO_AUTO_CREATE_USERS
+    - SSO_AUTO_DISABLE_UNCONFIGURED_PROVIDERS
+    - SSO_ENABLED
+    - SSO_GENERIC_AUTHORIZATION_URL
+    - SSO_GENERIC_CLIENT_ID
+    - SSO_GENERIC_CLIENT_SECRET
+    - SSO_GENERIC_DISPLAY_NAME
+    - SSO_GENERIC_ENABLED
+    - SSO_GENERIC_ISSUER
+    - SSO_GENERIC_JWKS_URI
+    - SSO_GENERIC_PROVIDER_ID
+    - SSO_GENERIC_SCOPE
+    - SSO_GENERIC_SYNC_ROLES_ON_LOGIN
+    - SSO_GENERIC_TOKEN_URL
+    - SSO_GENERIC_USERINFO_URL
+    - SSO_KEYCLOAK_BASE_URL
+    - SSO_KEYCLOAK_CLIENT_ID
+    - SSO_KEYCLOAK_CLIENT_SECRET
+    - SSO_KEYCLOAK_ENABLED
+    - SSO_KEYCLOAK_REALM
+    - SSRF_ALLOW_PRIVATE_NETWORKS
+    - SSRF_BLOCKED_NETWORKS
+    - STRUCTURED_LOGGING_DATABASE_ENABLED
+    - TOOLOPS_ENABLED
+    - VALIDATION_MIDDLEWARE_ENABLED
+networks:
+  probata:
+    external: true
+    name: probata
