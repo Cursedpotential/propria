@@ -27,3 +27,9 @@ After the queue release b8ad20c28, the single Hetzner writer confirmed removal o
 This was a hosted writer invocation for one previously adopted Package. Remaining work includes integration into ordinary Studio Apply, the other Package inventories, logged empty folder cleanup, and checking how completed moves survive unrelated Cell membership changes. Reconcile each existing inventory before moving it. Do not infer permission to discard divergent metadata or transfer arbitrary search results.
 
 Engram conv_-CvPejd1Agcpd9IL53OLZ. Stele TASK-68.
+
+## Second Package and release
+
+The coordinated release at 587311eed includes 94f9d78e2. A second XML Package had four verified source objects totaling 3,854,609 bytes. The generated manifest and all three members matched the current Seafile tree. All four prior versions were moved to recoverable Drive Trash. Authenticated journal readback confirmed the completed move. Both Packages passed public placement-status with verify=head on revision 68 after the second move. Both reported processing_ready with matching versions and sizes. The SMS lane confirmed the first Package image rendered full size in normalized view.
+
+The live SMS source list before this second move contained 56 XMLs for the selected holder and Cell. One was complete, nine were on Drive and 46 in object storage. An additional November Package returned incomplete inventory and still needs source recovery. Do not use the number of XMLs as the count of all Packages. No new imports or Cell membership changes were made by the storage writer.
