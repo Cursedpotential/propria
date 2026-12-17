@@ -243,19 +243,11 @@ class PlacementService:
         return stored_home_folder(row, container_id)
 
     async def placement_status(self, *, container_id: str | None = None, package_id: str | None = None,
-                               verify: str = "none", after: str = "", limit: int = 200) -> dict:
-        """Say whether each member file has been placed in the container home, from the saved publication.
+                               verify: str = "none", after: str = "", limit: int = 200, vault_only: bool = False) -> dict:
+        """Resolve completed moves. Internal transfer inventory can also include historical placements.
 
-        Inputs: a container ID or a package ID, ``verify`` ``none`` (catalog only) or ``head`` (one B2 HEAD per
-        placed file, asking whether the destination object still has the published version and size), a page
-        cursor and ``limit`` 1-500 files. Output: ``{contract, container_id, home, package_id, package_status,
-        packages: [{package_id, status, files, placed, processing_ready}], files, next_cursor, verify}``. ``status`` is ``placed``,
-        ``not_placed``, ``partial`` or (package route only) ``not_adopted``. Each file: ``association_id``,
-        ``package_id``, ``path``, ``expected_destination`` (stored home + container path), ``placed``, ``location``
-        (the destination when placed, else the membership source), ``source_retained``, ``source``, ``moved_at``,
-        ``plan_id`` and, with ``head``, ``verified {exists, version_matches, size_matches}``.
-        Truth is the ``cs_audit`` ``placement_publication`` row written after placement verification; the
-        status of a package is computed over all its files, the file list is paged. Read-only; never 409.
+        Public placement status uses vault_only. A head check verifies the current Seafile tree
+        against the recorded revision. Membership changes during the read produce a conflict.
         """
         from propria_containerkit.listing import ContainerListing, home_for
         from propria_containerkit.membership import MembershipError, relative_path
@@ -276,8 +268,8 @@ class PlacementService:
 
         membership = self.store().membership
         publications, removals = await asyncio.to_thread(membership.placement_records, container_id)
-        recoveries = await asyncio.to_thread(recovered_locations, membership, container_id)
-        stores = active_stores(self.env)
+        recoveries = {} if vault_only else await asyncio.to_thread(recovered_locations, membership, container_id)
+        stores = set() if vault_only else active_stores(self.env)
         hidden = {(row["key"], row["source_version"]) for row in removals}
         placed: dict[tuple[str, str], dict] = {}  # (association_id, destination) -> latest member row
         first_seen: dict[tuple[str, str], str] = {}  # (destination, destination_version) -> first published_at
@@ -326,14 +318,14 @@ class PlacementService:
                 working = {"storage_scheme": "seafile", "bucket": move["library"],
                            "key": item["path"].lstrip("/"), "version": item["commit"],
                            "size": item["size"], "sha256": item["sha256"], "operation": item["operation"]}
-            elif pid in stale:
+            elif vault_only or pid in stale:
                 working = None
             else:
                 working = working_location(member, entry["association_id"], recoveries, stores) if member else None
-            recovery_required = pid in stale or member is not None and working is None
+            recovery_required = pid in stale or (not vault_only and member is not None and working is None)
             if working is not None:
                 location = working
-            elif recovery_required:
+            elif vault_only or recovery_required:
                 location = {"size": member["size"] if member else source.get("size")}
             return {"association_id": entry["association_id"], "package_id": entry["package_id"],
                     "path": relative, "expected_destination": expected, "placed": working is not None,
@@ -342,7 +334,7 @@ class PlacementService:
                     "source_retained": (member["key"], member["b2_version"]) not in hidden if member else True,
                     "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
                     "moved_at": move["time"] if move else (
-                        first_seen.get((member["destination"], member["destination_version"])) if member else None),
+                        first_seen.get((member["destination"], member["destination_version"])) if member and not vault_only else None),
                     "plan_id": member["plan_id"] if member else None}
 
         # Package status covers every file (database reads only); the returned file list is one page.

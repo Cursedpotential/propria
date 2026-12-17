@@ -255,10 +255,10 @@ def register_filesystem(app, placement):
                                          after: str = "", limit: int = Query(200, ge=1, le=500)):
         """Has each file of this container been placed in its home? Per package: placed, not_placed or partial.
 
-        Truth is the saved placement publication; ``verify=head`` also HEADs each placed destination. Read-only.
+        Only completed vault moves count. With verify=head, check the current Seafile files.
         """
         return await _status(placement.placement_status(container_id=container_id, verify=verify,
-                                                        after=after, limit=limit))
+                                                        after=after, limit=limit, vault_only=True))
 
     packages = APIRouter(prefix="/api/packages", tags=["container-filesystem"])
 
@@ -267,7 +267,7 @@ def register_filesystem(app, placement):
                                        after: str = "", limit: int = Query(200, ge=1, le=500)):
         """Same answer for one package (``not_adopted`` when no container adopted it). Read-only."""
         return await _status(placement.placement_status(package_id=package_id, verify=verify,
-                                                        after=after, limit=limit))
+                                                        after=after, limit=limit, vault_only=True))
 
     async def _status(operation):
         """Map a membership error to its own status; provider failures stay 503, never 409."""
