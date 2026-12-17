@@ -73,7 +73,6 @@ index cd65441..7f5f122 100644
  if (!root) throw new Error("Root element #root not found in document.");
 
 diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
-index a3db77e..0e1482a 100644
 --- a/src/pages/LLMModels.tsx
 +++ b/src/pages/LLMModels.tsx
 @@ -1,5 +1,60 @@
@@ -128,7 +127,7 @@ index a3db77e..0e1482a 100644
 +    <label>Test prompt<Textarea className="mt-2" value={prompt} onChange={e => setPrompt(e.target.value)} /></label>
 +    <p className="text-muted-foreground">Only this prompt is sent to {model.provider_name} · {model.model_id}. Usage may be billed.</p>
 +    <Button className="self-start" disabled={!prompt.trim() || test.isLoading} onClick={() => {
-+      void test.execute({ model: model.model_id, messages: [{ role: "user", content: prompt }],
++      void test.execute({ model: model.id, messages: [{ role: "user", content: prompt }],
 +        max_tokens: 512, stream: false }).catch(() => { /* useQuery exposes the error below. */ });
 +    }}>{test.isLoading ? "Waiting for reply…" : "Test model"}</Button>
 +    <div role="status" className="whitespace-pre-wrap break-words">
@@ -141,39 +140,247 @@ index a3db77e..0e1482a 100644
 +  </Card>;
  }
 diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
-index dfcabf6..5392b6b 100644
 --- a/src/pages/LLMProviders.tsx
 +++ b/src/pages/LLMProviders.tsx
-@@ -1,5 +1,29 @@
-+import { Button } from "@/components/ui/button";
-+import { Card } from "@/components/ui/card";
-+import type { LLMProviderListResponse } from "@/generated/types";
-+import { useQuery } from "@/hooks/useQuery";
-+import { useRouter } from "@/router";
-+
- export function LLMProviders() {
+@@ -1,5 +1,236 @@
+-export function LLMProviders() {
 -  return (
 -    <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">LLM Providers</h1>
 -  );
-+  const { data, error, isLoading, refetch } = useQuery<LLMProviderListResponse>("/v1/llm/providers?page_size=100");
+-}
++import { useState, type FormEvent } from "react";
++import { CheckCircle2, Pencil, Plus, RefreshCw, Server, Stethoscope } from "lucide-react";
++import { api, ApiError } from "@/api/client";
++import { Button } from "@/components/ui/button";
++import { Card } from "@/components/ui/card";
++import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
++import { Input } from "@/components/ui/input";
++import { Textarea } from "@/components/ui/textarea";
++import type { LLMProviderCreate, LLMProviderUpdate, LLMProviderListResponse,
++  LLMProviderResponse as Provider, ProviderHealthCheck, LLMModelCreate } from "@/generated/types";
++import { useQuery } from "@/hooks/useQuery";
++import { useRouter } from "@/router";
++
++const endpoint = "/v1/llm/providers";
++const kinds = {
++  openai_compatible: "OpenAI compatible (LiteLLM, NVIDIA)", openai: "OpenAI",
++  azure_openai: "Azure OpenAI", anthropic: "Anthropic", ollama: "Ollama",
++  bedrock: "Amazon Bedrock", google_vertex: "Google Vertex AI", watsonx: "IBM watsonx",
++  cohere: "Cohere", mistral: "Mistral", groq: "Groq", together: "Together AI",
++} satisfies Record<LLMProviderCreate["provider_type"], string>;
++type Kind = keyof typeof kinds;
++type Defaults = Partial<Record<Kind, { api_base?: string; default_model?: string; supports_model_list?: boolean }>>;
++type Discovery = { success: boolean; models: { id: string }[] };
++type Editor = { mode: "provider"; provider?: Provider } | { mode: "model"; provider: Provider };
++
++function failure(error: unknown, conflict: string) {
++  if (error instanceof ApiError) {
++    if (error.status === 409) return conflict;
++    if (error.status === 403) return "Your account needs permission to manage providers.";
++    if (error.status === 422 || error.status === 400)
++      return "The gateway rejected these settings. Check the name, address and model ID.";
++    return "Gateway request failed (HTTP " + error.status + "). Refresh before retrying.";
++  }
++  return "The gateway did not confirm the change. Refresh to check the saved settings.";
++}
++
++export function LLMProviders() {
++  const [page, setPage] = useState(1);
++  const list = useQuery<LLMProviderListResponse>(endpoint + "?page_size=100&page=" + page);
++  const defaults = useQuery<Defaults>("/v1/admin/llm/provider-defaults");
++  const [editor, setEditor] = useState<Editor>();
++  const [notice, setNotice] = useState("");
++  const [busy, setBusy] = useState(false);
 +  const { navigate } = useRouter();
-+  return <section className="space-y-5">
-+    <div className="flex items-center justify-between">
-+      <h1 className="text-xl font-semibold">LLM providers</h1>
-+      <Button disabled={isLoading} onClick={() => void refetch().catch(() => {})}>Refresh</Button>
-+    </div>
-+    {error && <p role="alert">{error.message}</p>}
-+    {isLoading && <p>Loading providers…</p>}
-+    {data?.total === 0 && <p>No providers configured.</p>}
-+    <div className="grid gap-4 lg:grid-cols-2">
-+      {data?.providers.map(p => <Card key={p.id} className="gap-3 px-5">
-+        <h2 className="text-lg font-semibold">{p.name}</h2>
-+        <p>{p.enabled ? "Enabled" : "Disabled"} · {p.provider_type}</p>
-+        <p className="break-all text-muted-foreground">{p.api_base?.split(/[?#]/)[0]}</p>
-+        {p.default_model && <p>Default model · {p.default_model}</p>}
-+        <Button disabled={!p.enabled} className="self-start" onClick={() =>
-+          navigate("/app/llm/models?provider=" + encodeURIComponent(p.name))}>Test {p.name} models</Button>
++  const refresh = () => void list.refetch().catch(() => {});
++  function saved(text: string) {
++    setEditor(undefined);
++    setNotice(text);
++    refresh();
++  }
++  return <section className="max-w-6xl space-y-5">
++    <header className="flex flex-wrap items-center justify-between gap-3">
++      <div><h1 className="text-xl font-semibold">LLM providers</h1>
++        <p className="text-sm text-muted-foreground">Connect a service, add a chat model and send a test prompt.</p></div>
++      <div className="flex gap-2">
++        <Button variant="outline" disabled={list.isLoading} onClick={refresh}><RefreshCw />Refresh</Button>
++        <Button onClick={() => setEditor({ mode: "provider" })}><Plus />Add provider</Button>
++      </div>
++    </header>
++    {notice && <p role="status" className="flex items-center gap-2 text-sm"><CheckCircle2 className="size-4" />{notice}</p>}
++    {list.error && <p role="alert">Could not refresh providers. {list.error.message}</p>}
++    {list.isLoading && <p>Loading providers…</p>}
++    {list.data?.total === 0 && <p>No providers configured.</p>}
++    <div className="grid gap-4 xl:grid-cols-2">
++      {list.data?.providers.map(p => <Card key={p.id} className="min-w-0 gap-4 px-5">
++        <div className="flex items-start justify-between gap-2">
++          <div className="min-w-0">
++            <h2 className="flex items-center gap-2 break-all text-lg font-semibold"><Server className="size-4 shrink-0" />{p.name}</h2>
++            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
++              <span className="inline-flex items-center gap-1.5"><span className={"size-2 rounded-full " + (p.enabled ? "bg-emerald-500" : "bg-neutral-400")} />
++                {p.enabled ? "Enabled" : "Disabled"}</span> · {p.provider_type.replace(/_/g, " ")} · {p.model_count ?? 0} models
++            </div>
++          </div>
++          <Button size="sm" variant="outline" aria-label={"Edit " + p.name} onClick={() => setEditor({ mode: "provider", provider: p })}><Pencil />Edit</Button>
++        </div>
++        {p.description && <p className="break-words text-sm">{p.description}</p>}
++        <div className="flex-1 space-y-1 text-sm">
++          <p className="break-all text-muted-foreground">{p.api_base?.split(/[?#]/)[0] || "Provider default address"}</p>
++          {p.default_model && <p className="break-all">Default model · {p.default_model}</p>}
++        </div>
++        <div className="flex flex-wrap gap-2 border-t pt-4">
++          <Button size="sm" variant="outline" onClick={() => setEditor({ mode: "model", provider: p })}><Plus />Add model</Button>
++          <Button size="sm" disabled={!p.enabled || !p.model_count} onClick={() =>
++            navigate("/app/llm/models?provider=" + encodeURIComponent(p.name))}>Test {p.name} models</Button>
++        </div>
++        <Connection key={p.updated_at} provider={p} />
 +      </Card>)}
 +    </div>
++    {(page > 1 || (list.data?.total ?? 0) > 100) && <div className="flex items-center gap-3">
++      <Button variant="outline" disabled={page === 1 || list.isLoading} onClick={() => setPage(page - 1)}>Previous</Button>
++      Page {page}
++      <Button variant="outline" disabled={page * 100 >= (list.data?.total ?? 0) || list.isLoading} onClick={() => setPage(page + 1)}>Next</Button>
++    </div>}
++    {editor && <Dialog open onOpenChange={open => { if (!open && !busy) setEditor(undefined); }}>
++      <DialogContent className="max-w-xl">
++        {editor.mode === "provider"
++          ? <ProviderForm provider={editor.provider} defaults={defaults.data} saved={saved} busy={busy} setBusy={setBusy} />
++          : <ModelForm provider={editor.provider} saved={saved} busy={busy} setBusy={setBusy} />}
++      </DialogContent>
++    </Dialog>}
 +  </section>;
- }
++}
++
++function Connection({ provider }: { provider: Provider }) {
++  const check = useQuery<ProviderHealthCheck>(endpoint + "/" + provider.id + "/health", { method: "POST", immediate: false });
++  return <div className="space-y-1 text-sm">
++    <Button size="sm" variant="outline" disabled={check.isLoading}
++      aria-label={"Check " + provider.name + " connection"}
++      onClick={() => void check.execute().catch(() => {})}><Stethoscope />{check.isLoading ? "Checking…" : "Check connection"}</Button>
++    <p role="status" className="text-muted-foreground">{check.isLoading ? "" : check.error ? check.error.message :
++      check.data ? "Gateway check: " + check.data.status + " · " + Math.round(check.data.response_time_ms ?? 0) +
++        " ms. Use a model test to verify inference." : "Checks reachability without sending a prompt."}</p>
++  </div>;
++}
++
++type SaveProps = { busy: boolean; setBusy: (value: boolean) => void; saved: (text: string) => void };
++
++function ProviderForm({ provider: p, defaults, busy, setBusy, saved }: SaveProps & { provider?: Provider; defaults?: Defaults }) {
++  const [kind, setKind] = useState<Kind>((p?.provider_type as Kind) || "openai_compatible");
++  const [base, setBase] = useState(p?.api_base ?? "");
++  const [error, setError] = useState("");
++  const suggested = defaults?.[kind];
++  const label = "grid min-w-0 gap-1.5 text-sm font-medium";
++  async function submit(event: FormEvent<HTMLFormElement>) {
++    event.preventDefault();
++    const form = new FormData(event.currentTarget);
++    const read = (key: string) => String(form.get(key) ?? "").trim();
++    const name = read("name");
++    const url = base.trim().replace(/\/+$/, "");
++    if (!name) return setError("Enter a provider name.");
++    if (url) {
++      let address: URL;
++      try { address = new URL(url); } catch { return setError("Enter a valid API base URL."); }
++      if (!["http:", "https:"].includes(address.protocol) || address.username || address.password || address.search || address.hash)
++        return setError("Use an HTTP or HTTPS base URL without credentials, a query or a fragment.");
++    }
++    const key = read("key");
++    const values: LLMProviderCreate = { name, provider_type: kind, enabled: form.has("enabled"),
++      default_temperature: Number(read("temperature")),
++      ...(read("tokens") && { default_max_tokens: Number(read("tokens")) }),
++      ...(url && base.trim() !== p?.api_base && { api_base: url }), ...(key && { api_key: key }) };
++    if (read("description") || p?.description) values.description = read("description");
++    if (read("model") || p?.default_model) values.default_model = read("model");
++    if (read("version") || p?.api_version) values.api_version = read("version");
++    setBusy(true);
++    setError("");
++    try {
++      if (p) {
++        const changed: LLMProviderUpdate = Object.fromEntries(Object.entries(values).filter(([k, v]) =>
++          k === "api_key" || p[k as keyof Provider] !== v));
++        if (!Object.keys(changed).length) return setError("No changes to save.");
++        await api.patch<Provider>(endpoint + "/" + p.id, changed);
++      } else {
++        await api.post<Provider>(endpoint, values);
++      }
++      saved(p ? name + " updated." : name + " added. Choose Add model to register a chat model.");
++    } catch (e) {
++      setError(failure(e, "A provider with this name already exists."));
++    } finally { setBusy(false); }
++  }
++  return <>
++    <div><DialogTitle>{p ? "Edit provider" : "Add provider"}</DialogTitle>
++      <DialogDescription>Settings are saved to ContextForge. Model registration is separate.</DialogDescription></div>
++    <form onSubmit={submit} className="space-y-4">
++      <fieldset disabled={busy} className="grid min-w-0 gap-4">
++        <label className={label}>Name<Input name="name" required maxLength={255} defaultValue={p?.name} placeholder="Provider name" /></label>
++        <label className={label}>Provider type
++          <select className="h-10 w-full rounded-md border bg-background px-2" value={kind}
++            onChange={e => { const next = e.target.value as Kind; setKind(next);
++              if (!p) setBase(next === "openai_compatible" || next === "azure_openai" ? "" : defaults?.[next]?.api_base ?? ""); }}>
++            {Object.entries(kinds).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
++          </select>
++        </label>
++        <label className={label}>API base URL<Input type="url" value={base} maxLength={512} required={!p || !!p.api_base}
++          onChange={e => setBase(e.target.value)} placeholder={kind === "azure_openai" ? "Azure resource origin" : "https://host/v1"} /></label>
++        {p && (base.trim() !== (p.api_base ?? "") || kind !== p.provider_type) &&
++          <p className="text-sm font-medium">Changing the destination can send the saved credential to another service. Verify the address and replace the key if needed.</p>}
++        <label className={label}>{p ? "Replacement API key" : "API key"}
++          <Input type="password" autoComplete="new-password" name="key" placeholder={p ? "Leave blank to keep the saved key" : "Optional for services without authentication"} />
++        </label>
++        <label className={label}>Default model<Input name="model" defaultValue={p?.default_model ?? ""} maxLength={255} placeholder={suggested?.default_model || "Optional model ID"} /></label>
++        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={p?.enabled ?? true} />Enabled</label>
++        <details open={kind === "azure_openai"}>
++          <summary className="cursor-pointer text-sm font-medium">Additional settings</summary>
++          <div className="mt-3 grid gap-3">
++            <label className={label}>Description<Textarea name="description" defaultValue={p?.description ?? ""} maxLength={2000} /></label>
++            <label className={label}>API version<Input name="version" defaultValue={p?.api_version ?? ""} maxLength={50} /></label>
++            <div className="grid grid-cols-2 gap-3">
++              <label className={label}>Temperature<Input name="temperature" type="number" required min={0} max={2} step="any" defaultValue={p?.default_temperature ?? 0.7} /></label>
++              <label className={label}>Max tokens<Input name="tokens" type="number" min={1} required={p?.default_max_tokens != null} defaultValue={p?.default_max_tokens ?? ""} /></label>
++            </div>
++          </div>
++        </details>
++      </fieldset>
++      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
++      <DialogFooter><Button disabled={busy} type="submit">{busy ? "Saving…" : p ? "Save changes" : "Save provider"}</Button></DialogFooter>
++    </form>
++  </>;
++}
++
++function ModelForm({ provider, busy, setBusy, saved }: SaveProps & { provider: Provider }) {
++  const [id, setId] = useState(provider.default_model || "");
++  const [error, setError] = useState("");
++  const discover = useQuery<Discovery>("/v1/admin/llm/providers/" + provider.id + "/fetch-models",
++    { method: "POST", immediate: false });
++  async function submit(event: FormEvent) {
++    event.preventDefault();
++    const model = id.trim();
++    const payload: LLMModelCreate = { provider_id: provider.id, model_id: model, model_name: model };
++    setBusy(true);
++    try {
++      await api.post("/v1/llm/models", payload);
++      saved(model + " registered with " + provider.name + ".");
++    } catch (e) {
++      setError(failure(e, "This provider already has that model. Check the enabled models in Model testing."));
++    } finally { setBusy(false); }
++  }
++  return <>
++    <DialogTitle>Add model to {provider.name}</DialogTitle>
++    <DialogDescription>Register one chat model. Discovering models uses this provider’s saved connection.</DialogDescription>
++    <form onSubmit={submit} className="space-y-4">
++      <Button type="button" variant="outline" disabled={busy || discover.isLoading}
++        onClick={() => void discover.execute().catch(() => {})}>{discover.isLoading ? "Looking up models…" : "Discover models"}</Button>
++      {discover.data?.success && discover.data.models.length > 0 ?
++        <label className="grid gap-2 text-sm">Available models
++          <select className="h-10 w-full rounded-md border bg-background px-2" value={id} onChange={e => setId(e.target.value)}>
++            <option value="">Select a model</option>
++            {discover.data.models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}
++          </select>
++        </label> : (discover.error || discover.data) && <p role="status" className="text-sm">No list returned. Check the connection and key, or enter the model ID manually.</p>}
++      <label className="grid gap-2 text-sm">Model ID<Input required maxLength={255} value={id} onChange={e => setId(e.target.value)} /></label>
++      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
++      <DialogFooter><Button type="submit" disabled={busy || !id.trim()}>{busy ? "Adding…" : "Register model"}</Button></DialogFooter>
++    </form>
++  </>;
++}

@@ -1,6 +1,6 @@
 services:
   web_ui:
-    image: local/propria-contextforge-web-ui:0.4.0-oidc-llm
+    image: local/propria-contextforge-web-ui:0.4.0-providers-2
     pull_policy: never
     restart: unless-stopped
     networks:
@@ -24,13 +24,13 @@ services:
     - traefik.enable=false
     volumes:
     - type: bind
-      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-oidc-llm-58dc249b8/dist
+      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-providers-2/dist
       target: /opt/app-root/src/dist
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-oidc-llm-58dc249b8/public
+      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-providers-2/public
       target: /opt/app-root/src/public
       read_only: true
       bind:
