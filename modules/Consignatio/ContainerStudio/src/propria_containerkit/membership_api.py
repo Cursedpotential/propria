@@ -1360,6 +1360,14 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         engine's queue loop starts it, at its next 15-minute run while the switch is on, or when Matt runs it now.
         """
         subject = owner(request)
+        if config.mode != "embedded":
+            from anyio import from_thread
+
+            reader = getattr(request.app.state, "studio_processing_input", None)
+            if reader is None:
+                raise HTTPException(503, "Cell placement is unavailable")
+            # Use exactly the same verified inputs as Process, before creating a queue mark or schedule.
+            from_thread.run(reader.read, package_id)
         entry = queue_call(members().queue_for_processing, package_id, actor=subject, approved_by="matt",
                            order=body.order if body else None)
         if not isinstance(entry, dict):

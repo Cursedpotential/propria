@@ -173,6 +173,7 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
     """
     reader = ProcessingInput(studio, for_processing=True)
     app.state.studio_processing_input = reader
+    studio.app.state.studio_processing_input = reader
 
     @app.get("/v1/studio/containers/{container_id}/home", tags=["container-listing"],
              operation_id="v1_studio_container_home")
