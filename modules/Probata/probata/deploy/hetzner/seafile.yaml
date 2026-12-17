@@ -20,6 +20,8 @@ services:
       REDIS_HOST: ${SEAFILE_CACHE_HOST:?Set the shared Dragonfly alias}
       ENABLE_SEAFDAV: "true"
       SEAF_SERVER_STORAGE_TYPE: multiple
+      # Parallel blocks within an upload. Package admission stays with the sole writer.
+      SEAFILE_INDEX_THREADS: ${SEAFILE_INDEX_THREADS:-4}
       ENABLE_SEADOC: "false"
       ENABLE_SEARCH: "true"
       SEARCH_ENGINE: elasticsearch
@@ -28,6 +30,11 @@ services:
       - /data/probata/config/seafile/runtime.env:/run/seafile.env:ro
       - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
       - /data/probata/volumes/seafile/shared:/shared
+      - type: bind
+        source: ${SEAFILE_UPLOAD_TEMP:?Set the existing block volume upload directory}
+        target: /shared/seafile/seafile-data/httptemp
+        bind:
+          create_host_path: false
       - /data/probata/config/seafile/storage_classes.py:/etc/my_init.d/02_storage_classes.py:ro
       - type: bind
         source: /mnt/propria-seafile-metadata

@@ -44,6 +44,13 @@ settings.read(server)
 if not settings.has_section("storage"):
     settings.add_section("storage")
 settings["storage"].update({"enable_storage_classes": "true", "storage_classes_file": str(classes)})
+if "SEAFILE_INDEX_THREADS" in os.environ:
+    threads = int(os.environ["SEAFILE_INDEX_THREADS"])
+    if threads < 1:
+        raise ValueError("SEAFILE_INDEX_THREADS must be positive")
+    if not settings.has_section("fileserver"):
+        settings.add_section("fileserver")
+    settings.set("fileserver", "max_indexing_threads", str(threads))
 with server.open("w") as stream:
     settings.write(stream)
 
