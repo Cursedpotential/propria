@@ -174,7 +174,7 @@ The real Workbench attachment routes for the November 10 Package both redirected
 Release and verification order
 
 1. Confirm the sole writer is idle and has granted a window. Verify the shared main revision, build inputs, active images and rollback tags. Confirm the dedicated worker still has this release. Deploy the matching Platform API after the transfer hold lifts. Verify one active worker, the authenticated Studio journal and the new route before proceeding.
-2. Require current completed moves and exact manifest matches. After the coordinated go-ahead, preview November 2 and December 6 individually. Compare the operation, counts and exact digest with the read-only audit in the private Engram handoff above. Apply only those approved digests. Stop on drift. Do not submit any of the other four Packages for normalization.
+2. Require current completed moves and exact manifest matches. After the coordinated go-ahead, preview November 2 and December 6 individually. Compare the operation, counts and exact digest with the read-only audit saved privately under `.git/vault-sms-1217/retained-scope-20261217.json` in the owner checkout. Engram redacts the digest strings. Apply only those approved digests. Stop on drift. Do not submit any of the other four Packages for normalization.
 3. Read back each run receipt, exact RAW parents, thread membership and attachment paths. Confirm +13 normalized messages, +4 navigation threads, unchanged automatic selection and Keep decisions, and no RAW changes. Reopen the signed media in Workbench under each table using the correct slot. Verify 948 distinct matched paths without counting any of the 16 empty parts. Report inaccessible files separately.
 
 ## UNCOMMITTED
