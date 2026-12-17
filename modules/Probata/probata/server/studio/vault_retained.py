@@ -80,6 +80,23 @@ async def publish_part(vault, data, reader, fields, record):
         await record("verified copy", commit=commit, **fields)
 
 
+async def read_window(vault, original, start, end):
+    """Release the HTTP stream before SBV backpressure, without caching a response body."""
+    size = original["size"]
+    length = end - start + 1
+    buf = bytearray()
+    async with vault.read(original["path"], original["commit"], f"bytes={start}-{end}") as response:
+        if response.headers.get("content-range") != f"bytes {start}-{end}/{size}":
+            raise ValueError("Unexpected XML range")
+        async for piece in response.aiter_bytes():
+            if len(buf) + len(piece) > length:
+                raise ValueError("Oversized XML range")
+            buf.extend(piece)
+    if len(buf) != length:
+        raise ValueError("Short XML range")
+    return buf
+
+
 async def recover(vault, data, record):
     original, expected = retained_plan(data, vault.library)
     records = data["retained_sms"]["records"]
@@ -101,15 +118,13 @@ async def recover(vault, data, record):
             size = original["size"]
             for start in range(0, size, window):
                 end = min(start + window, size) - 1
-                async with vault.read(original["path"], original["commit"], f"bytes={start}-{end}") as response:
-                    if response.headers.get("content-range") != f"bytes {start}-{end}/{size}":
-                        raise ValueError("Unexpected XML range")
-                    chunk = await response.aread()
-                if len(chunk) != end - start + 1:
-                    raise ValueError("Short XML range")
-                digest.update(chunk)
-                process.stdin.write(chunk)
-                await process.stdin.drain()
+                buf = await read_window(vault, original, start, end)
+                digest.update(buf)
+                _, block = process.stdin.transport.get_write_buffer_limits()
+                for offset in range(0, len(buf), block):
+                    process.stdin.write(memoryview(buf)[offset:offset + block])
+                    await process.stdin.drain()
+                del buf
             if digest.hexdigest() != original["sha256"]:
                 raise ValueError("XML changed during attachment recovery")
         finally:
