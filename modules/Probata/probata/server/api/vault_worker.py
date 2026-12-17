@@ -22,10 +22,14 @@ def completed_move(workspace, cell_id: str, package_id: str) -> dict:
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
 
-    if not workspace.get_created_container(cell_id):
+    head = workspace.get_created_container(cell_id)
+    if not head:
         raise HTTPException(404, "Unknown Cell")
     try:
-        return CellVault(workspace, cell_id).require_completed(package_id)
+        from server.studio.sms_source import HOLDER_BY_CELL
+
+        receipt = CellVault(workspace, cell_id).require_completed(package_id)
+        return receipt | {"backup_holder": HOLDER_BY_CELL.get(head["label"])}
     except PinnedPreviewUnavailable as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
