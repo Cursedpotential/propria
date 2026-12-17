@@ -240,6 +240,10 @@ func (b *blocks) HeadObject(ctx context.Context, bucket, key string) (*gofakes3.
 		return nil, e
 	}
 	info, e := b.backends[bucket].Stat(b.roots[bucket] + key)
+	return describeObject(key, info, e)
+}
+
+func describeObject(key string, info os.FileInfo, e error) (*gofakes3.Object, error) {
 	if missing(e) {
 		return nil, gofakes3.KeyNotFound(key)
 	}
@@ -258,7 +262,25 @@ type section struct {
 }
 
 func (b *blocks) GetObject(ctx context.Context, bucket, key string, request *gofakes3.ObjectRangeRequest) (*gofakes3.Object, error) {
-	obj, e := b.HeadObject(ctx, bucket, key)
+	if e := b.validateKey(bucket, key); e != nil {
+		return nil, e
+	}
+	backend := b.backends[bucket]
+	p := b.roots[bucket] + key
+	open := func() (io.ReadCloser, error) { return backend.Cat(p) }
+	var stat os.FileInfo
+	var e error
+	if d, ok := backend.(*driveRoot); ok {
+		f, err := d.find(p)
+		e = err
+		if err == nil {
+			stat = info(f)
+			open = func() (io.ReadCloser, error) { return d.open(f) }
+		}
+	} else {
+		stat, e = backend.Stat(p)
+	}
+	obj, e := describeObject(key, stat, e)
 	if e != nil {
 		return nil, e
 	}
@@ -266,7 +288,7 @@ func (b *blocks) GetObject(ctx context.Context, bucket, key string, request *gof
 	if e != nil {
 		return nil, e
 	}
-	stream, e := b.backends[bucket].Cat(b.roots[bucket] + key)
+	stream, e := open()
 	if e != nil {
 		return nil, e
 	}
@@ -302,10 +324,13 @@ func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string
 		}
 	}
 	dest := b.roots[bucket] + key
-	if e := backend.Save(dest, body); e != nil {
-		return result, e
+	var info os.FileInfo
+	var e error
+	if d, ok := backend.(*driveRoot); ok {
+		info, e = d.put(dest, body)
+	} else if e = backend.Save(dest, body); e == nil {
+		info, e = backend.Stat(dest)
 	}
-	info, e := backend.Stat(dest)
 	if e != nil {
 		return result, e
 	}

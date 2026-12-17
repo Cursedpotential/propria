@@ -124,7 +124,7 @@ func (d *driveRoot) children(id, name string) ([]*drive.File, error) {
 		q += " and name = " + quote(name)
 	}
 	var result []*drive.File
-	err := d.Client.Files.List().Q(q).Fields(googleapi.Field("nextPageToken,files("+fields+")")).Pages(context.Background(), func(page *drive.FileList) error {
+	err := d.Client.Files.List().Q(q).PageSize(1000).Fields(googleapi.Field("nextPageToken,files("+fields+")")).Pages(context.Background(), func(page *drive.FileList) error {
 		result = append(result, page.Files...)
 		return nil
 	})
@@ -199,6 +199,10 @@ func (d *driveRoot) Cat(p string) (io.ReadCloser, error) {
 	if e != nil {
 		return nil, e
 	}
+	return d.open(f)
+}
+
+func (d *driveRoot) open(f *drive.File) (io.ReadCloser, error) {
 	if f.MimeType == folder {
 		return nil, fs.ErrInvalid
 	}
@@ -208,48 +212,57 @@ func (d *driveRoot) Cat(p string) (io.ReadCloser, error) {
 	}
 	return r.Body, nil
 }
-func (d *driveRoot) Mkdir(p string) error             { return d.put(p, nil) }
+func (d *driveRoot) Mkdir(p string) error             { return d.Save(p, nil) }
 func (d *driveRoot) Touch(p string) error             { return d.Save(p, strings.NewReader("")) }
-func (d *driveRoot) Save(p string, r io.Reader) error { return d.put(p, r) }
-func (d *driveRoot) put(p string, r io.Reader) error {
+func (d *driveRoot) Save(p string, r io.Reader) error {
+	_, err := d.put(p, r)
+	return err
+}
+func (d *driveRoot) put(p string, r io.Reader) (os.FileInfo, error) {
 	p = path.Clean(p)
 	if p == "/" || p == "." {
-		return fs.ErrInvalid
+		return nil, fs.ErrInvalid
 	}
 	if _, busy := d.writing.LoadOrStore(p, true); busy {
-		return fs.ErrExist
+		return nil, fs.ErrExist
 	}
 	defer d.writing.Delete(p)
 	parent, e := d.find(path.Dir(p))
 	if e != nil {
-		return e
+		return nil, e
 	}
 	if parent.MimeType != folder {
-		return fs.ErrInvalid
+		return nil, fs.ErrInvalid
 	}
 	name := path.Base(p)
 	a, e := d.children(parent.Id, name)
 	if e != nil {
-		return e
+		return nil, e
 	}
 	if len(a) > 1 {
-		return fs.ErrExist
+		return nil, fs.ErrExist
 	}
+	var saved *drive.File
 	if len(a) == 1 {
 		if r == nil || a[0].MimeType == folder {
-			return fs.ErrExist
+			return nil, fs.ErrExist
 		}
-		_, e = d.Client.Files.Update(a[0].Id, &drive.File{}).Media(r).Do()
-		return e
-	}
-	f := &drive.File{Name: name, Parents: []string{parent.Id}}
-	if r == nil {
-		f.MimeType = folder
-		_, e = d.Client.Files.Create(f).Do()
+		saved, e = d.Client.Files.Update(a[0].Id, &drive.File{}).Media(r).Fields(fields).Do()
 	} else {
-		_, e = d.Client.Files.Create(f).Media(r).Do()
+		f := &drive.File{Name: name, Parents: []string{parent.Id}}
+		if r == nil {
+			f.MimeType = folder
+		}
+		call := d.Client.Files.Create(f).Fields(fields)
+		if r != nil {
+			call = call.Media(r)
+		}
+		saved, e = call.Do()
 	}
-	return e
+	if e != nil {
+		return nil, e
+	}
+	return info(saved), nil
 }
 func (d *driveRoot) Rm(p string) error {
 	f, e := d.find(p)
