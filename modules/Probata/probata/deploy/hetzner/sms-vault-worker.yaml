@@ -16,6 +16,7 @@ services:
       TMPDIR: /state/tmp
       SMSRAW_CACHE_ROOT: /state/cache
       SMSRAW_IO_SECONDS: "${SMSRAW_IO_SECONDS:-1740}"
+      SEAFILE_METADATA_ROOT: /metadata
       PROPRIA_VAULT_JOURNAL: /state/journal
       PROPRIA_SEAFILE_CONNECTION_FILE: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/seafile/connection.json
       PROPRIA_VAULT_WORKER_TOKEN_FILE: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/worker/token
@@ -23,6 +24,16 @@ services:
     env_file:
       - "${SMS_VAULT_CONFIG:?Set the file host configuration file}"
     volumes:
+      - type: bind
+        source: "${SEAFILE_METADATA_ROOT:?Set Seafile metadata directory}/storage/commits"
+        target: /metadata/storage/commits
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${SEAFILE_METADATA_ROOT:?Set Seafile metadata directory}/storage/fs"
+        target: /metadata/storage/fs
+        read_only: true
+        bind: {create_host_path: false}
       - type: bind
         source: "${SMS_VAULT_STATE:?Set worker block storage directory}"
         target: /state

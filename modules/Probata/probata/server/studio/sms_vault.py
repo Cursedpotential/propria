@@ -22,7 +22,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-async def current_move(pin):
+async def current_move(pin, *, studio=False):
     base = os.environ["PROPRIA_WORKER_PLATFORM_URL"].rstrip("/")
     require(base.startswith("https://"), "Worker requires the private HTTPS Platform endpoint")
     cell, package = (quote(pin[k], safe="") for k in ("cell", "package"))
@@ -34,8 +34,11 @@ async def current_move(pin):
         move = response.json()
     require(move["contract"] == "studio.vault-move/v1" and move["event"] == "completed move"
             and all(move[k] == pin[k] for k in ("cell", "package", "operation", "membership_revision", "library"))
-            and move["manifest"]["sha256"] == pin["manifest_sha256"]
-            and move.get("backup_holder") == pin["holder"] and pin["holder"] in ("matt", "katrina"), "Stale Cell move")
+            and move["manifest"]["sha256"] == pin["manifest_sha256"], "Stale Cell move")
+    if studio:
+        return move
+    require(move.get("backup_holder") == pin["holder"] and pin["holder"] in ("matt", "katrina"),
+            "Cell holder changed")
     original, = [m for m in move["members"] if m["operation"] == pin["member_operation"]]
     root = PurePosixPath(move["manifest"]["path"]).parent.parent
     require(original.get("association_ids") and original["role"] == "original"
@@ -174,9 +177,33 @@ async def metadata(vault, move, name):
     return json.loads(await checked_bytes(vault, path, found["commit"], found))
 
 
-async def attachment(vault, move, req):
+async def signed_member(vault, item):
     from server.studio.vault_links import link_cipher, transfer_path
 
+    path = str(vault._path(item["path"]))
+    link = await vault.api("file/revision/", p=path, commit_id=item["commit"])
+    return link_cipher().encrypt(transfer_path(vault.transfer(link)).encode()).decode()
+
+
+async def studio_members(vault, move, req):
+    """Match the approved object at both its original commit and the current library head."""
+    from server.studio.vault_tree import check_tree
+
+    members = {m["operation"]: m for m in move["members"]}
+    ids = req.get("members") or []
+    require(ids and len(set(ids)) == len(ids) and set(ids) <= members.keys(), "Unknown member")
+    selected = [members[op] for op in ids]
+    head = (await vault.api())["head_commit_id"]
+    check_tree(vault.library, head, selected)
+    if req["action"] == "head":
+        return True
+    item, = selected
+    require(item.get("association_ids") and item["role"] in ("original", "dependency"),
+            "Only a current Studio file can be opened here")
+    return await signed_member(vault, item)
+
+
+async def attachment(vault, move, req):
     rel = req["relative"]
     root = PurePosixPath(move["manifest"]["path"]).parent.parent
     path = str(vault._path(f"{root}/{rel}"))
@@ -184,8 +211,7 @@ async def attachment(vault, move, req):
     item = (await inventory(vault, move)).get(path)
     require(item and item["role"] == "derivative" and item["size"] == req["size"]
             and item["sha256"] == req["sha256"], "Attachment is outside the verified inventory")
-    url = vault.transfer(await vault.api("file/revision/", p=path, commit_id=item["commit"]))
-    return link_cipher().encrypt(transfer_path(url).encode()).decode()
+    return await signed_member(vault, item)
 
 
 async def main():
@@ -201,9 +227,12 @@ async def main():
         from server.api.sms_preview import cached_sources
         return sorted(cached_sources(os.environ["SMSRAW_CACHE_ROOT"]))
     pin = req["pin"]
-    move = await current_move(pin)
+    studio = action in ("head", "member")
+    move = await current_move(pin, studio=studio)
     async with VaultClient.from_env() as vault:
         require(vault.library == move["library"], "Wrong Cell library")
+        if studio:
+            return await studio_members(vault, move, req)
         if action == "verify":
             return True
         if action == "attachment":

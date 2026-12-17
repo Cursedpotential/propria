@@ -45,6 +45,7 @@ type VaultPin struct {
 
 type vaultRequest struct {
 	Action   string    `json:"action"`
+	Members  []string  `json:"members,omitempty"`
 	Pin      *VaultPin `json:"pin,omitempty"`
 	Relative string    `json:"relative,omitempty"`
 	Size     int64     `json:"size,omitempty"`
@@ -227,7 +228,7 @@ func vaultInfo(ctx context.Context, r vaultRequest) (json.RawMessage, error) {
 	switch r.Action {
 	case "cached", "check":
 		r.Pin = nil
-	case "threads.json", "lint.json", "lint", "verify", "attachment":
+	case "threads.json", "lint.json", "lint", "verify", "attachment", "member", "head":
 		if r.Pin == nil {
 			return nil, errors.New("missing Package pin")
 		}
