@@ -37,7 +37,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
   });
   const last = past.data?.items[0];
   async function process() {
-    if (!chosen || busy) return;
+    if (!chosen?.processing_ready || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -58,25 +58,31 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
   return <section aria-label="Backup import" className="text-sm">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-pw-border-subtle py-1">
       <Button type="button" size="sm" variant="outline" disabled={busy} aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}>{expanded ? "Close backup picker" : "Process a placed backup"}</Button>
+        onClick={() => setExpanded(!expanded)}>{expanded ? "Close backups" : "Backups"}</Button>
       <a className="underline" href="/workspace?view=units&src_data=browse">Browse files</a>
       <a className="underline" href="/sbv/">Messages</a>
     </div>
     {expanded && <div className="mt-2 grid gap-2 rounded-pw-control border border-pw-border-subtle p-2 sm:p-3">
-      <p className="text-xs text-pw-text-muted">Apply a new XML’s Package to your SMS Cell in Browse files to add it here.</p>
       {placed.isPending ? <p role="status">Reading placed backups…</p> :
         placed.isError ? <p role="alert">{placed.error.message}</p> :
         !available.length ? <p>No other placed SMS backups found.</p> :
         <select aria-label="Placed SMS backup" className="w-full min-w-0 rounded bg-pw-surface-raised p-2"
           value={id} disabled={busy} onChange={e => { setId(e.target.value); setLines(""); setError(""); }}>
-          <option value="">Choose your backup</option>
-          {available.map(s => <option key={s.source_id} value={s.source_id}>{s.file_name} · {s.cell_label} · {s.size.toLocaleString()} bytes</option>)}
+          <option value="">Choose a backup</option>
+          {available.map(s => <option key={s.source_id} value={s.source_id}>{s.file_name} · {s.processing_ready ? "Ready" : "Move incomplete"}</option>)}
         </select>}
       {chosen && <>
-        <p className="break-all text-xs text-pw-text-muted">{chosen.b2_address}</p>
+        {!chosen.processing_ready && <div role="status" className="flex items-center gap-3">
+          <span>Cell move incomplete</span>
+          {chosen.cell_id && chosen.package_id && <a className="underline"
+            href={"/workspace?" + new URLSearchParams({ view: "units", source_mode: "intake", src_data: "cells",
+              studio_view: "containers", container: chosen.cell_id, studio_container: chosen.cell_id,
+              studio_package: chosen.package_id })}>View Package</a>}
+        </div>}
         {past.isError && <p role="alert">{past.error.message}</p>}
         {last && <button className="text-left underline" disabled={busy}
           onClick={() => showExport(last.run_id, chosen)}>View last export · {last.status} · {new Date(last.created_at).toLocaleString()}</button>}
+        {chosen.processing_ready && <>
         <label className="min-w-0 text-xs">Your number on this device, if known
           <input className="mt-1 block w-full rounded bg-pw-surface-raised p-2" type="tel" disabled={busy}
             value={lines} onChange={e => setLines(e.target.value)} placeholder="Leave blank to reuse saved lines, or separate numbers with commas" />
@@ -87,6 +93,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
           </Button>
           <p className="text-xs text-pw-text-muted">Saved choices are reused. Fully decided backups export automatically.</p>
         </div>
+        </>}
       </>}
       {error && <p role="alert">{error} Check the review queue and last export before starting again.</p>}
     </div>}

@@ -15,8 +15,9 @@ from .workspace_snapshot import read_workspace_catalog
 class ProcessingInput:
     """Resolve current adopted membership through the existing filesystem overlay."""
 
-    def __init__(self, studio: Any):
+    def __init__(self, studio: Any, *, for_processing: bool = False):
         self.studio = studio
+        self.for_processing = for_processing
 
     async def home_folder(self, container_id: str) -> str:
         """The container's STORED home folder (legacy ``<ctr_id>`` when none); a metadata read, never recomputed."""
@@ -88,6 +89,11 @@ class ProcessingInput:
             if any(row.get("recovery_required") for row in status["files"]):
                 raise HTTPException(409, "Recover this Package's original to its active storage before processing.")
             raise HTTPException(409, "Finish placing this Package in its Cell before processing it.")
+        if self.for_processing and not any(
+            row["package_id"] == package_id and row.get("processing_ready") is True
+            for row in status["packages"]
+        ):
+            raise HTTPException(409, "Cell move incomplete")
         return status
 
     async def read(self, package_id: str) -> dict:
@@ -97,7 +103,7 @@ class ProcessingInput:
         membership revision and engine-shaped member pins. Effects: hosted
         metadata reads only. Pick before package processing or source registration;
         no legacy candidate rows, new adoption, byte copy, hashing or custody gate.
-        Refuses (409) a package with any member that has no exact B2 version through
+        Refuses (409) a package with any member that has no exact version through
         its verified placement record.
         Claude Code · Opus 5.5 · 2026-11-16 (task studio).
         """
@@ -184,7 +190,7 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
     registration only; the existing private /v1 trust boundary remains in force.
     Workers use the route; the colocated start handler uses the same reader.
     """
-    reader = ProcessingInput(studio)
+    reader = ProcessingInput(studio, for_processing=True)
     app.state.studio_processing_input = reader
 
     @app.get("/v1/studio/containers/{container_id}/home", tags=["container-listing"],
@@ -202,7 +208,7 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
         """Resolve one adopted package to current exact source locations for the existing engine.
 
         Inputs: package ID. Output: saved membership/source identity plus exact
-        B2 read locators, sizes and versions from the package's home. Effects:
+        storage locators, sizes and versions from the package's home. Effects:
         read-only. Returns 409 if placement is incomplete. Never moves files or starts processing.
         """
         return await reader.read(package_id)

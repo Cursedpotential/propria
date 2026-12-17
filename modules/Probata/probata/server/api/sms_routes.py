@@ -498,13 +498,14 @@ async def _placed_files(placement, cell_id: str):
     after = ""
     while True:
         status = await placement.placement_status(container_id=cell_id, after=after)
-        complete = {p["package_id"] for p in status["packages"] if p["status"] == "placed"}
+        complete = {p["package_id"]: p.get("processing_ready") is True
+                    for p in status["packages"] if p["status"] == "placed"}
         for member in status["files"]:
             if member["package_id"] not in complete:
                 continue
             location = member["location"]
             if member["placed"] and member["package_id"] and location.get("version"):
-                yield status["home"]["prefix"], location, member["package_id"]
+                yield status["home"]["prefix"], location, member["package_id"], complete[member["package_id"]]
         after = status.get("next_cursor")
         if not after:
             return
@@ -522,10 +523,15 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
         holder = HOLDER_BY_CELL.get(cell["label"])
         if review and holder != "matt":
             continue
-        async for _, location, _ in _placed_files(placement, cell["unit_id"]):
+        async for _, location, package_id, ready in _placed_files(placement, cell["unit_id"]):
+            if review and not ready:
+                continue
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key) and _placed_store(location) in stores:
-                items.append(_source_item(location) | {"cell_id": cell["unit_id"], "cell_label": cell["label"], "holder": holder})
+                items.append(_source_item(location) | {
+                    "cell_id": cell["unit_id"], "cell_label": cell["label"], "holder": holder,
+                    "package_id": package_id, "processing_ready": ready,
+                })
     return sorted(items, key=lambda item: item["b2_address"])
 
 
@@ -553,6 +559,8 @@ async def _verify_backup_package(placement, cell_id: str, package_id: str, key: 
     while True:
         page = await placement.placement_status(package_id=package_id, verify="head", after=cursor, limit=500)
         if (page["container_id"] != cell_id or page["package_status"] != "placed"
+                or not any(p["package_id"] == package_id and p.get("processing_ready") is True
+                           for p in page["packages"])
                 or (revision is not None and revision != page["membership_revision"])):
             raise HTTPException(409, "Package placement changed. Refresh Sources.")
         revision = page["membership_revision"]
@@ -600,10 +608,12 @@ async def _placed_source(placement: Any, key: str) -> tuple[str, str, dict[str, 
     if len(roots) != 1:
         raise HTTPException(409, "The SMS source does not resolve to a unique stored Cell home")
     cell_id = roots[0]
-    async for prefix, location, package_id in _placed_files(placement, cell_id):
+    async for prefix, location, package_id, ready in _placed_files(placement, cell_id):
         if prefix != f"{base}{home}/":
             raise HTTPException(409, "The SMS source is outside the current Cell home")
         if location["key"] == key:
+            if not ready:
+                raise HTTPException(409, "Cell move incomplete")
             await _verify_backup_package(placement, cell_id, package_id, key, location)
             return cell_id, prefix, location
     raise HTTPException(409, "The SMS source has no current pinned Package placement")
@@ -832,6 +842,9 @@ def register_sms_routes(app: FastAPI) -> None:
         files = status.get("files", [])
         if len(files) != 1 or status.get("next_cursor") or not files[0]["placed"]:
             raise HTTPException(409, "Select one placed native conversation export")
+        if not any(p["package_id"] == package_id and p.get("processing_ready") is True
+                   for p in status["packages"]):
+            raise HTTPException(409, "Cell move incomplete")
         entry = files[0]
         cell_id = status["container_id"]
         head = await run_in_threadpool(placement.workspace.get_created_container, cell_id)

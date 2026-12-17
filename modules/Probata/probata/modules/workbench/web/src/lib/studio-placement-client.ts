@@ -52,6 +52,7 @@ export interface PlacementStatus {
     files: number;
     placed: number;
     recovery_required: number;
+    processing_ready?: boolean;
     status: "placed" | "not_placed" | "partial";
   }>;
   files: PlacementFile[];

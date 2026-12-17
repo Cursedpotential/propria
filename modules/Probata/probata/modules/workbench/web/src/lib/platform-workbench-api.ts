@@ -262,6 +262,8 @@ export async function readCellPackagePlacement(
 }
 
 export type SmsSource = {
+  processing_ready?: boolean;
+  package_id?: string;
   cell_id?: string;
   cell_label?: string;
   holder?: string | null;

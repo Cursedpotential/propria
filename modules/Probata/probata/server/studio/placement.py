@@ -1,8 +1,7 @@
 """Expose saved-membership placement (a move) through the mounted Studio app and Go Activities.
 
 The owner's approval starts one saved plan. Go runs prepare (the file count), one move per file and record.
-A move is a server-side copy inside B2, a same-size check and the old name hidden (B2 keeps every prior version;
-Matt 2026-11-24: "Just move the file"), then the new location is recorded. These routes never call legacy Accept.
+A publication records where the file was placed. Only the vault can confirm a completed Package move.
 """
 
 from __future__ import annotations
@@ -59,6 +58,32 @@ class PlacementActivityRequest(PlacementStartRequest):
     """Carry only immutable plan and optional member references through Temporal history."""
 
     member_index: StrictInt | None = Field(default=None, ge=0)
+
+
+def _completed_packages(workspace, cell_id: str, revision: int, packages: list[dict]) -> set[str]:
+    """Separate recovery inventory from permission to process a whole Package."""
+    from propria_containerkit.preview import PinnedPreviewUnavailable
+    from server.studio.cell_vault import CellVault
+
+    # A copy-only vault has no authority to release work, even if every HEAD succeeds.
+    if not hasattr(CellVault, "require_completed"):
+        return set()
+    vault = CellVault(workspace, cell_id)
+    ready = set()
+    for package in packages:
+        pid = package["package_id"]
+        if pid == "unpackaged" or package["status"] != "placed":
+            continue
+        try:
+            receipt = vault.require_completed(pid)
+        except PinnedPreviewUnavailable as exc:
+            if exc.status == 409:
+                continue
+            raise HTTPException(exc.status, str(exc)) from exc
+        if (receipt["cell"] == cell_id and receipt["package"] == pid
+                and receipt["membership_revision"] == revision):
+            ready.add(pid)
+    return ready
 
 
 class PlacementService:
@@ -227,12 +252,12 @@ class PlacementService:
         Inputs: a container ID or a package ID, ``verify`` ``none`` (catalog only) or ``head`` (one B2 HEAD per
         placed file, asking whether the destination object still has the published version and size), a page
         cursor and ``limit`` 1-500 files. Output: ``{contract, container_id, home, package_id, package_status,
-        packages: [{package_id, status, files, placed}], files, next_cursor, verify}``. ``status`` is ``placed``,
+        packages: [{package_id, status, files, placed, processing_ready}], files, next_cursor, verify}``. ``status`` is ``placed``,
         ``not_placed``, ``partial`` or (package route only) ``not_adopted``. Each file: ``association_id``,
         ``package_id``, ``path``, ``expected_destination`` (stored home + container path), ``placed``, ``location``
         (the destination when placed, else the membership source), ``source_retained``, ``source``, ``moved_at``,
         ``plan_id`` and, with ``head``, ``verified {exists, version_matches, size_matches}``.
-        Truth is the ``cs_audit`` ``placement_publication`` row written only after hash match and B2 HEAD; the
+        Truth is the ``cs_audit`` ``placement_publication`` row written after placement verification; the
         status of a package is computed over all its files, the file list is paged. Read-only; never 409.
         """
         from propria_containerkit.listing import ContainerListing, home_for
@@ -279,7 +304,7 @@ class PlacementService:
                 folders[pid] = None
 
         def shape(entry: dict) -> dict:
-            """One file's saved status, with no B2 call. A packaged file is placed only inside its package folder
+            """One file's saved status without a provider request. A packaged file is placed only inside its package folder
             (``<home>/<package folder>/...``, Matt 2026-11-23), never at the old top-level layout."""
             relative = relative_path(entry["container_relative_path"]) if entry.get("container_relative_path") else None
             if relative and entry.get("package_id"):
@@ -329,6 +354,9 @@ class PlacementService:
             raise MembershipError("package_not_found", "That package has no included files in this container", 404)
         _, header, entries, next_cursor = await asyncio.to_thread(
             listing.entries_page, container_id, None, after, limit, package_id)
+        ready = await asyncio.to_thread(_completed_packages, self.workspace, container_id, header["revision"], packages)
+        for package in packages:
+            package["processing_ready"] = package["package_id"] in ready
         files = [shape(entry) for entry in entries]
         if verify == "head":
             gate = asyncio.Semaphore(8)

@@ -52,6 +52,7 @@ function processingPlacementBlocker(status: PlacementStatus, packageId: string, 
   if (summary?.recovery_required || status.files.some((file) => file.package_id === packageId && file.recovery_required))
     return "Source recovery required";
   if (!summary || summary.status !== "placed") return "Placement required";
+  if (!summary.processing_ready) return "Cell move incomplete";
   if (
     verifyFiles &&
     (status.package_id !== packageId ||
