@@ -176,7 +176,7 @@ async def stage(args, vault, client):
     if args.retained_sms:
         if final["retained_sms"] != data["retained_sms"]:
             raise ValueError("Retained selection changed during transfer")
-        await recover(vault, final, record)
+        await recover(vault, final, record, args.concurrency)
         checked = await inventory()
         if any(checked[k] != final[k] for k in ("home", "membership_revision", "items", "retained_sms")):
             raise ValueError("Retained selection changed during recovery")

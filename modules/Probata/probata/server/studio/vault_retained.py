@@ -97,7 +97,7 @@ async def read_window(vault, original, start, end):
     return buf
 
 
-async def recover(vault, data, record):
+async def recover(vault, data, record, concurrency):
     original, expected = retained_plan(data, vault.library)
     records = data["retained_sms"]["records"]
     if not records:
@@ -130,8 +130,15 @@ async def recover(vault, data, record):
         finally:
             process.stdin.close()
 
-    async def receive():
+    async def receive(group):
         pending = dict(expected)
+        slots = asyncio.Semaphore(concurrency)
+
+        async def publish(fields, payload):
+            try:
+                await publish_part(vault, data, payload, fields, record)
+            finally:
+                slots.release()
         while True:
             frame = json.loads(await process.stdout.readline())
             if frame["kind"] == "summary":
@@ -141,7 +148,16 @@ async def recover(vault, data, record):
             fields = pending.pop(f'{frame["seq"]}:{frame["slot"]}')
             if (frame["bytes"], frame["sha256"]) != (fields["size"], fields["sha256"]):
                 raise ValueError("Unexpected retained part")
-            await publish_part(vault, data, process.stdout, fields, record)
+            await slots.acquire()
+            if fields["size"] > window or concurrency == 1:
+                # Large frames stay on the pipe. Finish them before reading another header.
+                await publish(fields, process.stdout)
+            else:
+                payload = asyncio.StreamReader()
+                payload.feed_data(await process.stdout.readexactly(fields["size"]))
+                payload.feed_eof()
+                group.create_task(publish(fields, payload))
+                del payload
         count = sum(len(r["parts"]) for r in records.values())
         if (pending or frame["matched"] != len(records) or frame["decoded"] != len(expected)
                 or frame["empty"] != count - len(expected)
@@ -152,7 +168,7 @@ async def recover(vault, data, record):
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(send())
-            group.create_task(receive())
+            group.create_task(receive(group))
         if await process.wait():
             raise ValueError("SBV retained extraction failed")
     finally:
