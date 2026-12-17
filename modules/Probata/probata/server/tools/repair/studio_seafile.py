@@ -4,7 +4,6 @@ Source retirement is a separate step after all consumers resolve the new receipt
 """
 import argparse
 import asyncio
-import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -15,7 +14,7 @@ from propria_containerkit.locations import primary_storage_scheme
 from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, digest_id, utcnow
 
 from server.studio.cell_vault import CellVault
-from server.studio.seafile_client import Library
+from server.studio.seafile_client import Library, copy_verified
 from server.studio.live import with_password_file
 from server.studio.placement import PlacementService
 
@@ -104,31 +103,13 @@ async def stage(service, args, library):
                     continue
         log("transfer intent")
         try:
-            digest = hashlib.sha256()
-            count = 0
             async with service.object_store(src["storage_scheme"], src["bucket"]) as store:
-                async def chunks():
-                    nonlocal count
-                    async for part in store.stream(src["key"], version_id=src["version"]):
-                        count += len(part)
-                        digest.update(part)
-                        yield part
-
-                if await library.prepare(target):
-                    async for _ in chunks():
-                        pass
-                else:
-                    await library.upload(target, chunks(), src["size"])
+                result = await copy_verified(library, store, src, target)
                 current = await store.head_optional(src["key"])
                 if not current or current["version"] != src["version"]:
                     raise ValueError("Source changed during staging")
-            commit = (await library.api())["head_commit_id"]
-            checksum, length = await library.checksum(target, commit)
-            if (count != src["size"] or length != count or checksum != digest.hexdigest()
-                    or src.get("sha256") and checksum != src["sha256"]):
-                raise ValueError("Source and destination verification failed")
-            log("verified copy", commit=commit, sha256=checksum, size=length, source_state="present")
-            print(op, length, "verified", flush=True)
+            log("verified copy", **result, source_state="present")
+            print(op, result["size"], "verified", flush=True)
         except Exception as error:
             log("failed", error=type(error).__name__, source_state="unconfirmed")
             raise

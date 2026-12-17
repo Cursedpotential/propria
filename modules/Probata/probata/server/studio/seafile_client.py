@@ -136,3 +136,28 @@ class VaultClient(Library):
         config = json.loads(Path(os.environ["PROPRIA_SEAFILE_CONNECTION_FILE"]).read_text(encoding="utf8"))
         async with httpx.AsyncClient(timeout=None) as client:
             yield cls(client, config, config["library"])
+
+
+async def copy_verified(library, store, src, target):
+    """Reconcile an existing file or stream its pinned original and verify the revision."""
+    digest = hashlib.sha256()
+    count = 0
+
+    async def chunks():
+        nonlocal count
+        async for part in store.stream(src["key"], version_id=src["version"]):
+            count += len(part)
+            digest.update(part)
+            yield part
+
+    if await library.prepare(target):
+        async for _ in chunks():
+            pass
+    else:
+        await library.upload(target, chunks(), src["size"])
+    commit = (await library.api())["head_commit_id"]
+    checksum, length = await library.checksum(target, commit)
+    if (count != src["size"] or length != count or checksum != digest.hexdigest()
+            or src.get("sha256") and checksum != src["sha256"]):
+        raise ValueError("Source and destination verification failed")
+    return dict(commit=commit, sha256=checksum, size=length)
