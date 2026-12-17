@@ -9,6 +9,7 @@ HOLDER_BY_CELL = {"sms": "matt", "katrina_data": "katrina"}
 
 class PinnedBackup(NamedTuple):
     proof: dict[str, Any]
+    original: tuple[str, str] | None = None
 
     @property
     def inside(self):
@@ -73,9 +74,15 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None):
         raise HTTPException(409, "Source membership changed")
     if PurePosixPath(source["path"]).parent != PurePosixPath(move["manifest"]["path"]).parent.parent:
         raise HTTPException(409, "Expected the backup at its Package root")
+    # The verified source pin establishes lineage only. Never open this address.
+    prior = vault.verified[source["operation"]].get("source") or {}
+    original = None
+    if (prior.get("sha256") == source["sha256"] and prior.get("size") == source["size"]
+            and all(prior.get(k) for k in ("storage_scheme", "bucket", "key", "version"))):
+        original = (f"{prior['storage_scheme']}:{prior['bucket']}/{prior['key']}", prior["version"])
     return PinnedBackup({
         **{k: move[k] for k in ("cell", "package", "membership_revision", "operation", "library")},
         **{k: source[k] for k in ("path", "commit", "size", "sha256")},
         "member_operation": source["operation"], "manifest_sha256": move["manifest"]["sha256"],
         "key": vault.home["prefix"] + source["path"].split("/", 2)[2], "holder": holder,
-    })
+    }, original)

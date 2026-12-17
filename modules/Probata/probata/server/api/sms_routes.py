@@ -26,7 +26,6 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from server.studio.sms_source import HOLDER_BY_CELL, PinnedBackup, resolve as resolve_sms
@@ -490,7 +489,13 @@ async def _placed_files(placement, cell_id: str):
                 continue
             location = member["location"]
             if member["placed"] and member["package_id"] and location.get("version"):
-                yield status["home"]["prefix"], location, member["package_id"], complete[member["package_id"]]
+                home = status["home"]
+                if location.get("storage_scheme") == "seafile":
+                    # Keep the same source_id across a backend move. Only the receipt locates bytes.
+                    if location["key"] != home["folder"] + "/" + member["path"]:
+                        raise HTTPException(409, "File is outside its current Cell")
+                    location = location | {"key": home["prefix"] + member["path"]}
+                yield home["prefix"], location, member["package_id"], complete[member["package_id"]]
         after = status.get("next_cursor")
         if not after:
             return
@@ -580,11 +585,10 @@ async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
 
 
 async def _worker_info(action: str, pin: PinnedBackup | None = None, **params):
-    payload = {"action": action, **params}
-    if pin is not None:
-        payload["pin"] = pin.proof
+    from server.studio.vault_delivery import worker_info
+
     timeout = float(NAMES["process_seconds"]) if action == "lint" else 100
-    return await _workflow("sms_vault_info_workflow", payload, timeout=timeout)
+    return await worker_info(action, pin.proof if pin else None, timeout=timeout, **params)
 
 
 async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
@@ -607,13 +611,89 @@ async def _known_failed_lint(pin: PinnedBackup) -> bool:
     return bool(lint and lint.get("b2_version_id") == pin.version and lint.get("ok") is False)
 
 
+async def _exact_runs(pin: PinnedBackup, identity: tuple[str, str]):
+    address, version = identity
+    holder = pin.proof["holder"]
+    table = RAW_TABLE if holder == "matt" else NAMES["holder_raw_tables"][holder]
+    fields = {"cell_id": pin.cell_id, "backup_holder": holder, "source_b2_address": address,
+              "source_b2_version_id": version, "source_file_size": pin.size,
+              "package_dir": pin.inside.split("/", 1)[0] + "/", "status": "completed"}
+    where = " AND ".join(f"{name} = {json.dumps(value)}" for name, value in fields.items())
+    runs, = await _sql(f"SELECT run_id, own_lines_used_for_key, tables FROM run WHERE {where}")
+    return [run for run in runs if table in (run.get("tables") or []) and RUN_ID.fullmatch(run["run_id"])]
+
+
 async def _thread_index(pin: PinnedBackup) -> dict[str, Any] | None:
-    """Read the grouping metadata only when it belongs to the current exact backup."""
+    """Reopen an unchanged index without a rescan or reusing another device's grouping."""
     document = await _worker_info("threads.json", pin)
-    source = f"{pin.address}@{pin.version}"
-    if document is not None and document.get("source") == source:
+    if not document or document.get("schema") != "propria.sms-threads/v1":
+        return None
+    if document.get("source") == f"{pin.address}@{pin.version}":
         return document
+    if pin.original and document.get("source") == "@".join(pin.original):
+        lines = document.get("own_lines")
+        if isinstance(lines, list) and any(
+            run.get("own_lines_used_for_key") == lines for run in await _exact_runs(pin, pin.original)
+        ):
+            return document
     return None
+
+
+async def saved_message_preview(app, source_ref: str, body=None):
+    """Resolve a Studio tree reference back to the exact moved source, without a provider lookup."""
+    from urllib.parse import unquote, urlsplit
+    from propria_containerkit.locations import primary_storage_home_prefix
+    from server.studio.cell_vault import CellVault
+
+    location = urlsplit(source_ref)
+    key = primary_storage_home_prefix() + unquote(location.path).removeprefix("/")
+    if not _is_original_backup(key):
+        raise HTTPException(404, "This is not an SMS backup")
+    pin = await _placed_source(_placement_service(app), key)
+    if CellVault.uri(pin.proof) != source_ref:
+        raise HTTPException(409, "Backup no longer matches the Package")
+    if body is None:
+        return {"root_id": pin.cell_id, "key": key, "source_ref": source_ref, "byte_length": pin.size,
+                "etag": pin.proof["sha256"], "provider_version_id": pin.version}
+    if (body.root_id != pin.cell_id or body.key != key or body.expected_byte_length != pin.size
+            or body.expected_etag != pin.proof["sha256"] or body.expected_provider_version_id != pin.version):
+        raise HTTPException(409, "File revision changed. Reopen the Package.")
+    if body.cursor is not None and not re.fullmatch(r"[1-9][0-9]{0,5}", body.cursor):
+        raise HTTPException(422, "Invalid message page")
+    return await _saved_page(pin, int(body.cursor or "1"), body.limit)
+
+
+async def _saved_page(pin: PinnedBackup, page: int, size: int = 25):
+    """Read a bounded page of previously selected messages from this exact Package only."""
+    identities = [(pin.address, pin.version)]
+    if pin.original:
+        identities.append(pin.original)
+    ids = [run["run_id"] for identity in identities for run in await _exact_runs(pin, identity)]
+    if not ids:
+        raise HTTPException(409, "No saved messages for this backup revision")
+    holder = pin.proof["holder"]
+    table = RAW_TABLE if holder == "matt" else NAMES["holder_raw_tables"][holder]
+    rows, = await _sql(
+        f"SELECT {RAW_MESSAGE_COLUMNS}, thread_key FROM {table} WHERE array::intersect(runs, {json.dumps(ids)}) != [] "
+        f"ORDER BY date_sort, id LIMIT {size + 1} START {(page - 1) * size}"
+    )
+    messages = []
+    for row in rows[:size]:
+        msg = _message_item(table, row.get("thread_key") or row.get("address") or "", row, normalized=False)["message"]
+        text = msg["body"] or ""
+        messages.append({
+            "id": msg["id"], "kind": row.get("element"), "date_ms": row.get("date_sort"),
+            "direction": msg["direction"] or "unknown", "participants": msg["addresses"],
+            "body": text[:3000], "body_truncated": len(text) > 3000,
+            "attachments": [{"content_type": part["mime"], "name": part["original_name"] or "",
+                             "href": part.get("href")}
+                            for part in msg["attachments"]],
+        })
+    from server.studio.cell_vault import CellVault
+    return {"status": "ready", "page_id": str(page), "messages": messages,
+            "source": {"version_id": pin.version, "byte_length": pin.size, "etag": pin.proof["sha256"],
+                       "source_ref": CellVault.uri(pin.proof)},
+            "next_cursor": str(page + 1) if len(rows) > size else None, "scanned_bytes": 0, "preview_only": True}
 
 
 async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> Any:
@@ -628,8 +708,6 @@ async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> An
         raise HTTPException(exc.http_status, exc.message) from None
     if isinstance(answer, (bytes, bytearray)):
         answer = answer.decode()
-    if name == "sms_vault_info_workflow":
-        return answer
     return json.loads(answer) if isinstance(answer, str) else answer
 
 
@@ -1109,16 +1187,11 @@ async def _stream_attachment(
     source: dict, disposition: str = "inline", range_header: str | None = None,
 ) -> RedirectResponse:
     """The browser downloads a verified revision directly from the file host."""
-    from server.studio.vault_links import link_cipher, transfer_path
+    from server.studio.vault_delivery import redirect
 
     digest, size = source.get("sha256"), source.get("bytes")
     if not digest or not isinstance(size, int) or size <= 0:
         raise HTTPException(409, "This part lacks an exact file receipt")
     pin = await run_in_threadpool(resolve_sms, _placement_service(app).workspace, cell, attachment=key)
     token = await _worker_info("attachment", pin, relative=key.split("/", 1)[1], sha256=digest, size=size)
-    base = urlsplit(_setting("PROPRIA_SEAFILE_PUBLIC_URL"))
-    if base.scheme != "https" or not base.hostname or base.username or base.password or base.path not in ("", "/"):
-        raise HTTPException(503, "Invalid vault endpoint")
-    target = transfer_path(link_cipher().decrypt(token.encode(), ttl=60).decode())
-    return RedirectResponse(f"https://{base.netloc}{target}", status_code=307,
-                            headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"})
+    return redirect(token)

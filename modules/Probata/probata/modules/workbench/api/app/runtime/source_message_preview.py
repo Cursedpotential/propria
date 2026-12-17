@@ -63,11 +63,17 @@ async def start_message_preview(body: SourceMessagePreviewRequest, request: Requ
     pending handle. Effects: HEAD and Go read-preview operation only; pick when
     selecting an original SMS file before extraction, indexing or promotion.
     """
-    return await _connected(request, service.start_page(body, _actor(request)))
+    actor = _actor(request)
+    if body.source_ref.startswith("seafile://"):
+        from server.api.sms_routes import saved_message_preview
+
+        result = await saved_message_preview(request.app, body.source_ref, body)
+        return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
+    return await _connected(request, service.start_page(body, actor))
 
 
 @router.get("/locate")
-async def locate_message_preview_source(source_ref: Annotated[str, Query(min_length=1, max_length=2048)]):
+async def locate_message_preview_source(request: Request, source_ref: Annotated[str, Query(min_length=1, max_length=2048)]):
     """Turn a stored object address into the pins a message preview takes (2026-11-25, Matt 00:04 "yea use sbv").
 
     Input: a member's ``b2://bucket/key`` address (the package tree's ``source_ref``). Output: ``root_id``, the
@@ -76,6 +82,10 @@ async def locate_message_preview_source(source_ref: Annotated[str, Query(min_len
     the address; 502 when the store cannot be read. Effects: one HEAD; nothing is read, copied or written.
     Declared before ``/{page_id}``, whose pattern also matches ``locate``.
     """
+    if source_ref.startswith("seafile://"):
+        from server.api.sms_routes import saved_message_preview
+
+        return await saved_message_preview(request.app, source_ref)
     found = locate_source_ref(source_ref)
     if found is None:
         raise HTTPException(404, "No configured source root holds this address")

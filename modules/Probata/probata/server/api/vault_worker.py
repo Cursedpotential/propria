@@ -100,7 +100,7 @@ def register_vault_worker(app: FastAPI) -> None:
         result["files"] = files
         if result["membership_revision"] != revision:
             raise HTTPException(409, "Cell membership changed")
-        if inventory:
+        if inventory and not result['completed']:
             from server.tools.repair.studio_seafile import inventory as source_inventory
             try:
                 home, observed, items = await source_inventory(service, cell_id, package_id)

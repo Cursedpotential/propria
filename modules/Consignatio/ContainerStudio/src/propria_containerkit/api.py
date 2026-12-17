@@ -387,6 +387,7 @@ def create_app(
     volumes=None,
     package_decoder=None,
     placed_preview_reader=None,
+    package_delivery=None,
     source_resolver=None,
     folder_readers=None,
     format_registry=None,
@@ -1335,10 +1336,14 @@ def create_app(
         of ``conversations.json``), so the whole ZIP can be reviewed before adoption (Claude Code · Opus 5.5 ·
         2026-11-12).
         """
+        unit = _package_or_404(package_id)
+        delivery = package_delivery(unit) if package_delivery else None
+        if delivery:
+            return delivery.tree(shown(unit))
         reader = placed_preview_reader
         if hasattr(reader, "for_tree"):
             reader = reader.for_tree()
-        return tree_of(_package_or_404(package_id), list_archives=archives, placed_reader=reader)
+        return tree_of(unit, list_archives=archives, placed_reader=reader)
 
     def archive_page(unit: dict, member: str, offset: int, *, placed_reader=None):
         from .preview import PinnedPreviewUnavailable, package_archive_page
@@ -1358,7 +1363,10 @@ def create_app(
     @app.get("/api/packages/{package_id}/tree/archive")
     def package_archive_tree_route(package_id: str, member: str, offset: int = Query(ge=0)):
         """Read more of an included ZIP directory without extracting it or expanding package scope."""
-        return archive_page(_package_or_404(package_id), member, offset, placed_reader=placed_preview_reader)
+        unit = _package_or_404(package_id)
+        if package_delivery and package_delivery(unit):
+            raise HTTPException(409, "Open the original archive to browse it")
+        return archive_page(unit, member, offset, placed_reader=placed_preview_reader)
 
     def unit_preview(unit: dict, path: str, entry: str, page: int, *, placed_reader=None):
         """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
@@ -1385,8 +1393,16 @@ def create_app(
 
     @app.get("/api/packages/{package_id}/preview")
     def package_preview(package_id: str, path: str, response: Response, entry: str = "",
-                        page: int = Query(1, ge=1, le=100000)):
-        """Preview one text-like package member or archive entry; reads only."""
+                        page: int = Query(1, ge=1, le=100000), version: str = "", messages: bool = False):
+        """Return a preview page or the exact range Workbench reads directly from the file host."""
+        unit = _package_or_404(package_id)
+        delivery = package_delivery(unit) if package_delivery else None
+        if delivery:
+            response.headers["Cache-Control"] = "private, no-store"
+            member = delivery_member(unit, path)
+            response.headers["X-Source-Version-Id"] = delivery.item(member)["commit"]
+            return delivery.open(member, version, entry, page=page, messages=messages)
+
         @contextmanager
         def open_placed(package, member):
             with placed_preview_reader(package, member) as source:
@@ -1394,7 +1410,7 @@ def create_app(
                 yield source
 
         reader = open_placed if placed_preview_reader is not None else None
-        return unit_preview(_package_or_404(package_id), path, entry, page, placed_reader=reader)
+        return unit_preview(unit, path, entry, page, placed_reader=reader)
 
     def unit_raw(unit: dict, path: str, entry: str, *, placed_reader=None, range_header=None):
         """Stream one package file or one ZIP entry for the preview pane (images, PDF, audio, video).
@@ -1444,10 +1460,21 @@ def create_app(
             headers={**headers, **({"Content-Length": str(size)} if size is not None else {})},
         )
 
+    def delivery_member(unit, path):
+        refuse_bad_member(unit, path)
+        matches = [m for m in unit["payload"]["members"] if m["path"] == path]
+        if len(matches) != 1:
+            raise HTTPException(404, "No unique file in this Package")
+        return matches[0]
+
     @app.get("/api/packages/{package_id}/raw")
-    def package_raw(package_id: str, path: str, request: Request, entry: str = ""):
+    def package_raw(package_id: str, path: str, request: Request, entry: str = "", version: str = ""):
         """Stream one package member or archive entry from the source; reads only."""
-        return unit_raw(_package_or_404(package_id), path, entry, placed_reader=placed_preview_reader,
+        unit = _package_or_404(package_id)
+        delivery = package_delivery(unit) if package_delivery else None
+        if delivery:
+            return delivery.open(delivery_member(unit, path), version, entry)
+        return unit_raw(unit, path, entry, placed_reader=placed_preview_reader,
                         range_header=request.headers.get("range"))
 
     def selection_unit(proposal_id: str, selection_id: str) -> dict:
