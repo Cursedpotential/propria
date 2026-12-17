@@ -128,6 +128,18 @@ The next 29 backups passed a metadata check before being queued by the storage w
 
 The transfer writer is active. Coordinate any release with the storage chat. Recheck the journal and the live SMS list at the next quiet window. The worker and API can refuse processing while the old web build still shows the queue action. At 20:09 UTC Hetzner had 1,923 MiB available. No services were paused.
 
+### Staged batch at 20:24 UTC
+
+The storage writer completed the first three of the 29 queued Packages. The live API returned exactly the 13 Package IDs with completed receipts in Matt's Cell and no others. Of his 56 listed SMS sources, 43 remained pending. Both sources outside the Cell remained pending. The 13 completed moves contain 136 current files totaling 9,672,994,425 bytes, including the 18 restored attachments. The journal showed 118 verified source removals.
+
+| Backup in 2026 | Completed move | Matched saved messages |
+| --- | --- | --- |
+| August 11 morning | `81c3c118791aef18ca1ff1146f6bc715` | All 25 |
+| January 29 | `508e6104131718616848a355cbee81d4` | First 50 and last 34 of 4,134 |
+| November 22 | `2551337cb19f1531684b980793d07038` | All 31 including six primary rows |
+
+Each passed placement verification, processing input, Package tree, Cell filesystem, original revision lookup and the saved preview. Each page matched independently ordered RAW IDs without reading XML bytes. No new import or selection change. The storage writer retains the remaining 26 in this batch. Leave the API running during the transfers.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
