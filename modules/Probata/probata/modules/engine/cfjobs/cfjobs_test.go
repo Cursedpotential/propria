@@ -26,13 +26,12 @@ type memCatalog struct {
 	sniff      map[string]SniffRow
 	archives   map[string]ZipArchive
 	members    map[string][]ZipMember
-	hashes     map[string]HashResult
 }
 
 func newMemCatalog() *memCatalog {
 	return &memCatalog{
 		candidates: map[Job][]WorkItem{}, sniff: map[string]SniffRow{}, archives: map[string]ZipArchive{},
-		members: map[string][]ZipMember{}, hashes: map[string]HashResult{},
+		members: map[string][]ZipMember{},
 	}
 }
 
@@ -45,8 +44,7 @@ func (m *memCatalog) done(job Job, key string) bool {
 		a, ok := m.archives[key]
 		return ok && a.Error == "" && !a.Truncated
 	default:
-		h, ok := m.hashes[key]
-		return ok && h.Error == ""
+		return false
 	}
 }
 
@@ -134,14 +132,7 @@ func (m *memCatalog) UpsertZipArchive(_ context.Context, _ string, _ Scope, a Zi
 	return nil
 }
 
-func (m *memCatalog) UpsertHash(_ context.Context, _ string, _ Scope, r HashResult) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.hashes[r.Key] = r
-	return nil
-}
-
-// workerServer is a stand-in Worker: it checks the bearer token and answers the three Workers' wire formats.
+// workerServer is a stand-in Worker: it checks the bearer token and answers the Workers' wire formats.
 func workerServer(t *testing.T, requests *[]map[string]any) *httptest.Server {
 	t.Helper()
 	var mu sync.Mutex
@@ -180,18 +171,6 @@ func workerServer(t *testing.T, requests *[]map[string]any) *httptest.Server {
 				fmt.Fprintf(w, `{"type":"archive","key":%q,"size":999,"entries_declared":2,"entries_listed":2,"cd_offset":900,"cd_size":99,"zip64":false,"truncated":false,"requests":2,"bytes_read":70000}`+"\n", key)
 			}
 			fmt.Fprintln(w, `{"type":"done","archives":1,"errors":0}`)
-		case "/hash":
-			for _, k := range keys {
-				key := k.(string)
-				fmt.Fprintf(w, `{"type":"progress","key":%q,"bytes":10}`+"\n", key)
-				if strings.Contains(key, "gone") {
-					fmt.Fprintf(w, `{"type":"error","key":%q,"error":"not found"}`+"\n", key)
-					continue
-				}
-				fmt.Fprintf(w, `{"type":"result","key":%q,"size":42,"sha1":%q,"sha256":%q,"bytes_hashed":42,"b2_content_sha1":"none","b2_file_id":"f1","b2_sha1_mismatch":false,"ms":5}`+"\n",
-					key, strings.Repeat("a", 40), strings.Repeat("b", 64))
-			}
-			fmt.Fprintln(w, `{"type":"done","hashed":1,"errors":0}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -199,8 +178,10 @@ func workerServer(t *testing.T, requests *[]map[string]any) *httptest.Server {
 }
 
 func newActivities(t *testing.T, cat Catalog, srv *httptest.Server, token string) *Activities {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "linode")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "test-catalog")
 	c := &WorkerClient{BaseURL: srv.URL, Token: token}
-	return &Activities{Catalog: cat, Sniffer: c, ZipLister: c, B2Hasher: c}
+	return &Activities{Catalog: cat, Sniffer: c, ZipLister: c}
 }
 
 func TestSniffFormatsRecordsRowsAndErrors(t *testing.T) {
@@ -217,8 +198,8 @@ func TestSniffFormatsRecordsRowsAndErrors(t *testing.T) {
 	require.Equal(t, "ai_markdown_transcript", cat.sniff["chat/one.txt"].Format)
 	require.EqualValues(t, 100, *cat.sniff["chat/one.txt"].Size, "size comes from the batch when the Worker leaves it null")
 	require.Equal(t, "not found", cat.sniff["chat/missing.txt"].Error)
-	require.Equal(t, "b2", reqs[0]["provider"])
-	require.Equal(t, "salem-data", reqs[0]["bucket"])
+	require.Equal(t, "linode", reqs[0]["provider"])
+	require.Equal(t, "test-catalog", reqs[0]["bucket"])
 	require.Equal(t, "proffer-v1", reqs[0]["ruleset"])
 	require.EqualValues(t, 16384, reqs[0]["head_bytes"])
 }
@@ -268,24 +249,6 @@ func TestListZipMembersFailsWhenTheStreamIsCut(t *testing.T) {
 	require.ErrorContains(t, err, "without its done line")
 }
 
-func TestHashB2ObjectsRecordsDigestsAndErrors(t *testing.T) {
-	var reqs []map[string]any
-	srv := workerServer(t, &reqs)
-	defer srv.Close()
-	cat := newMemCatalog()
-	a := newActivities(t, cat, srv, "secret")
-	counts, err := a.HashB2Objects(context.Background(), HashBatch{RunID: "r", Items: []WorkItem{{"big/one.zip", 42}, {"big/gone.zip", 7}}})
-	require.NoError(t, err)
-	require.Equal(t, Counts{Objects: 2, Failed: 1, Bytes: 42}, counts)
-	require.Equal(t, strings.Repeat("a", 40), cat.hashes["big/one.zip"].SHA1)
-	require.Equal(t, strings.Repeat("b", 64), cat.hashes["big/one.zip"].SHA256)
-	require.Equal(t, "not found", cat.hashes["big/gone.zip"].Error)
-	_, err = a.HashB2Objects(context.Background(), HashBatch{Scope: Scope{Provider: "r2"}, Items: []WorkItem{{"x", 1}}})
-	require.ErrorContains(t, err, "only reads B2")
-	_, err = a.HashB2Objects(context.Background(), HashBatch{Items: make([]WorkItem, HashBatchMax+1)})
-	require.ErrorContains(t, err, "hash batch must hold")
-}
-
 func TestPlanCountsBatches(t *testing.T) {
 	cat := newMemCatalog()
 	for i := 0; i < 250; i++ {
@@ -303,12 +266,10 @@ func TestPlanCountsBatches(t *testing.T) {
 func register(env *testsuite.TestWorkflowEnvironment, a *Activities) {
 	env.RegisterWorkflowWithOptions(SniffFormatsWorkflow, workflow.RegisterOptions{Name: SniffFormatsWorkflowName})
 	env.RegisterWorkflowWithOptions(ListZipMembersWorkflow, workflow.RegisterOptions{Name: ListZipMembersWorkflowName})
-	env.RegisterWorkflowWithOptions(BackfillB2HashesWorkflow, workflow.RegisterOptions{Name: BackfillB2HashesWorkflowName})
 	env.RegisterActivityWithOptions(a.NextBatch, activity.RegisterOptions{Name: NextBatchActivityName})
 	env.RegisterActivityWithOptions(a.Plan, activity.RegisterOptions{Name: PlanActivityName})
 	env.RegisterActivityWithOptions(a.SniffFormats, activity.RegisterOptions{Name: SniffFormatsActivityName})
 	env.RegisterActivityWithOptions(a.ListZipMembers, activity.RegisterOptions{Name: ListZipMembersActivityName})
-	env.RegisterActivityWithOptions(a.HashB2Objects, activity.RegisterOptions{Name: HashB2ObjectsActivityName})
 }
 
 func TestSniffWorkflowPagesTheListAndResumes(t *testing.T) {
@@ -355,7 +316,6 @@ func TestWorkflowsDryRunCallNoWorkerAndWriteNothing(t *testing.T) {
 	defer srv.Close()
 	cat := newMemCatalog()
 	cat.candidates[JobZip] = []WorkItem{{"z/a.zip", 100}, {"z/b.zip", 200}}
-	cat.candidates[JobHash] = []WorkItem{{"big/x.bin", 1 << 30}}
 	a := newActivities(t, cat, srv, "secret")
 	var suite testsuite.WorkflowTestSuite
 
@@ -371,26 +331,16 @@ func TestWorkflowsDryRunCallNoWorkerAndWriteNothing(t *testing.T) {
 	require.EqualValues(t, 1, res.Plan.WorkerRequests)
 	require.Zero(t, res.Batches)
 
-	env = suite.NewTestWorkflowEnvironment()
-	register(env, a)
-	env.ExecuteWorkflow(BackfillB2HashesWorkflowName, HashInput{JobInput: JobInput{DryRun: true}})
-	require.NoError(t, env.GetWorkflowError())
-	require.NoError(t, env.GetWorkflowResult(&res))
-	require.EqualValues(t, 1<<30, res.Plan.Bytes)
-	require.EqualValues(t, 1, res.Plan.Batches)
-
 	require.Empty(t, reqs, "a dry run never calls a Worker")
 	require.Empty(t, cat.archives)
-	require.Empty(t, cat.hashes)
 }
 
-func TestZipAndHashWorkflowsRunToTheCatalog(t *testing.T) {
+func TestZipWorkflowRunsToTheCatalog(t *testing.T) {
 	var reqs []map[string]any
 	srv := workerServer(t, &reqs)
 	defer srv.Close()
 	cat := newMemCatalog()
 	cat.candidates[JobZip] = []WorkItem{{"z/a.zip", 999}, {"z/b.zip", 999}, {"z/c.zip", 999}}
-	cat.candidates[JobHash] = []WorkItem{{"big/1", 42}, {"big/2", 42}}
 	a := newActivities(t, cat, srv, "secret")
 	var suite testsuite.WorkflowTestSuite
 
@@ -402,15 +352,6 @@ func TestZipAndHashWorkflowsRunToTheCatalog(t *testing.T) {
 	require.NoError(t, env.GetWorkflowResult(&res))
 	require.Equal(t, 2, res.Batches)
 	require.Len(t, cat.archives, 3)
-
-	env = suite.NewTestWorkflowEnvironment()
-	register(env, a)
-	env.ExecuteWorkflow(BackfillB2HashesWorkflowName, HashInput{})
-	require.NoError(t, env.GetWorkflowError())
-	require.NoError(t, env.GetWorkflowResult(&res))
-	require.Equal(t, 2, res.Batches, "one object per Worker call by default")
-	require.Len(t, cat.hashes, 2)
-	require.EqualValues(t, 84, res.Totals.Bytes)
 }
 
 func TestMaxItemsStopsTheJob(t *testing.T) {
@@ -451,14 +392,13 @@ func TestWorkflowFailsOnAWrongToken(t *testing.T) {
 
 func TestLoadConfigReportsEverythingMissing(t *testing.T) {
 	for _, name := range []string{"TEMPORAL_HOST_PORT", "TEMPORAL_NAMESPACE", "CASEBIBLE_DATABASE_URL_FILE", "CF_SNIFFER_URL", "CF_SNIFFER_TOKEN_FILE",
-		"CF_ZIP_LISTER_URL", "CF_ZIP_LISTER_TOKEN_FILE", "CF_B2_HASHER_URL", "CF_B2_HASHER_TOKEN_FILE", "CF_TASK_QUEUE"} {
+		"CF_ZIP_LISTER_URL", "CF_ZIP_LISTER_TOKEN_FILE", "CF_TASK_QUEUE"} {
 		t.Setenv(name, "")
 	}
 	_, err := LoadConfig()
 	require.ErrorContains(t, err, "TEMPORAL_HOST_PORT is required")
-	require.ErrorContains(t, err, "CF_B2_HASHER_TOKEN_FILE is required")
 	for _, name := range []string{"TEMPORAL_HOST_PORT", "TEMPORAL_NAMESPACE", "CASEBIBLE_DATABASE_URL_FILE", "CF_SNIFFER_URL", "CF_SNIFFER_TOKEN_FILE",
-		"CF_ZIP_LISTER_URL", "CF_ZIP_LISTER_TOKEN_FILE", "CF_B2_HASHER_URL", "CF_B2_HASHER_TOKEN_FILE"} {
+		"CF_ZIP_LISTER_URL", "CF_ZIP_LISTER_TOKEN_FILE"} {
 		t.Setenv(name, "x")
 	}
 	cfg, err := LoadConfig()

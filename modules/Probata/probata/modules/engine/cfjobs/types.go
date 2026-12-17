@@ -1,9 +1,8 @@
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
-// Package cfjobs drives the Case Bible's three Cloudflare bulk-read Workers from Temporal: the format sniffer, the ZIP
-// member lister and the B2 hash backfill (casebible/tools/cf_workers/).
+// Package cfjobs drives the format sniffer and ZIP member lister from Temporal.
 //
-// The Workers read next to the data (ranged GETs, central directories, streamed hashes) and keep nothing. Each Activity
+// The Workers read next to the data (ranged GETs and central directories) and keep nothing. Each Activity
 // here is one Worker call: a batch of object keys goes in, the Worker's answer is written to the Case Bible catalog
 // (PostgreSQL database `casebible`, schema `si`, tables cf_*_20261002) with idempotent upserts, and only counts
 // come back, so no result rows travel through Temporal history. Each workflow is one job: it pages its work list out of
@@ -13,16 +12,19 @@
 // registers only part of a queue's Activities must not poll it (engine/temporal/worker.go).
 package cfjobs
 
-import "time"
+import (
+	"time"
+
+	"github.com/Cursedpotential/probata/engine/objectstores"
+)
 
 // QueueName is the Temporal task queue of the cf-jobs worker.
 const QueueName = "casebible-cf-v1"
 
 // Workflow type names, as registered with Temporal.
 const (
-	SniffFormatsWorkflowName     = "SniffFormatsWorkflow"
-	ListZipMembersWorkflowName   = "ListZipMembersWorkflow"
-	BackfillB2HashesWorkflowName = "BackfillB2HashesWorkflow"
+	SniffFormatsWorkflowName   = "SniffFormatsWorkflow"
+	ListZipMembersWorkflowName = "ListZipMembersWorkflow"
 )
 
 // Activity names, as registered with Temporal.
@@ -31,17 +33,15 @@ const (
 	PlanActivityName           = "cf_plan_activity"
 	SniffFormatsActivityName   = "cf_sniff_formats_activity"
 	ListZipMembersActivityName = "cf_list_zip_members_activity"
-	HashB2ObjectsActivityName  = "cf_hash_b2_objects_activity"
 )
 
-// Job names which of the three work lists an Activity reads.
+// Job names which of the work lists an Activity reads.
 type Job string
 
-// The three jobs.
+// Catalog jobs.
 const (
 	JobSniff Job = "sniff"
 	JobZip   Job = "zip"
-	JobHash  Job = "hash"
 )
 
 // Defaults and limits. The Worker caps are the ones enforced in cf_workers/*/src/index.js.
@@ -52,14 +52,9 @@ const (
 	SniffBatchMax     = 200
 	ZipBatchDefault   = 10
 	ZipBatchMax       = 50
-	HashBatchDefault  = 1
-	HashBatchMax      = 4
 
 	sniffTimeout = 5 * time.Minute
 	zipTimeout   = 20 * time.Minute
-	hashTimeout  = 6 * time.Hour
-	// hashHeartbeat is longer than the Worker's 15 s progress line, so a live hash never times out its heartbeat.
-	hashHeartbeat = 2 * time.Minute
 )
 
 // WorkItem is one object of a work list: its key and the size the catalog lists for it.
@@ -76,6 +71,10 @@ type Scope struct {
 	Bucket string `json:"bucket,omitempty"`
 	// Keys limits the job to these object keys; empty means the job's whole catalog work list.
 	Keys []string `json:"keys,omitempty"`
+}
+
+func (s Scope) supported() bool {
+	return s.Bucket != "" && objectstores.IsSupportedPrimaryScheme(s.Provider)
 }
 
 func (s Scope) withDefaults() Scope {
@@ -95,7 +94,7 @@ type JobInput struct {
 	DryRun bool `json:"dry_run,omitempty"`
 	// BatchSize is the objects per Worker call; 0 means the job's default, and the Worker's cap applies.
 	BatchSize int `json:"batch_size,omitempty"`
-	// Parallel is the Worker calls in flight; 0 means 3 (1 for the hash job).
+	// Parallel is the Worker calls in flight; 0 means 3.
 	Parallel int `json:"parallel,omitempty"`
 	// MaxItems stops the job after this many objects; 0 means the whole list.
 	MaxItems int `json:"max_items,omitempty"`
@@ -117,16 +116,11 @@ type ZipInput struct {
 	MaxMembers int `json:"max_members,omitempty"`
 }
 
-// HashInput starts BackfillB2HashesWorkflow.
-type HashInput struct {
-	JobInput
-}
-
 // Plan is what a dry run reports, and what every run starts with.
 type Plan struct {
 	Job     Job   `json:"job"`
 	Objects int64 `json:"objects"`
-	// Bytes is the sum of the listed object sizes (what the job would read for a hash; far less for a sniff or a ZIP list).
+	// Bytes is the sum of the listed object sizes.
 	Bytes     int64 `json:"bytes"`
 	Batches   int64 `json:"batches"`
 	BatchSize int   `json:"batch_size"`
@@ -167,7 +161,7 @@ type Counts struct {
 	Failed int `json:"failed"`
 	// Members is the ZIP members recorded (zip job only).
 	Members int `json:"members,omitempty"`
-	// Bytes is the object bytes the Worker reported reading or hashing.
+	// Bytes is the object bytes the Worker reported reading.
 	Bytes int64 `json:"bytes,omitempty"`
 }
 
@@ -193,13 +187,6 @@ type ZipBatch struct {
 	Scope      Scope      `json:"scope"`
 	MaxMembers int        `json:"max_members"`
 	Items      []WorkItem `json:"items"`
-}
-
-// HashBatch is one B2 hasher Worker call.
-type HashBatch struct {
-	RunID string     `json:"run_id"`
-	Scope Scope      `json:"scope"`
-	Items []WorkItem `json:"items"`
 }
 
 // JobResult is what a job workflow returns.

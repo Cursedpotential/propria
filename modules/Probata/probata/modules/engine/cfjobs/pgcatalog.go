@@ -4,9 +4,7 @@ package cfjobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,8 +32,6 @@ func candidateSource(job Job, withKeys bool) (string, error) {
 		return `(select provider, bucket, key, size from si.si_cf_sniff_candidates_20261002 where provider = $1 and bucket = $2)`, nil
 	case JobZip:
 		return `(select provider, bucket, key, size from si.si_cf_zip_candidates_20261002 where provider = $1 and bucket = $2)`, nil
-	case JobHash:
-		return `(select provider, bucket, key, size from si.si_cf_b2_hash_candidates_20261002 where provider = $1 and bucket = $2)`, nil
 	}
 	return "", fmt.Errorf("unknown job %q", job)
 }
@@ -49,9 +45,6 @@ func notDone(job Job) (string, error) {
 	case JobZip:
 		return `not exists (select 1 from si.si_cf_zip_archives_20261002 d where d.provider = c.provider and d.bucket = c.bucket
 		           and d.key = c.key and d.size is not distinct from c.size and d.error is null and not d.truncated and $5::text is not null)`, nil
-	case JobHash:
-		return `not exists (select 1 from si.si_cf_b2_hashes_20261002 d where d.bucket = c.bucket
-		           and d.key = c.key and d.size is not distinct from c.size and d.error is null and $5::text is not null)`, nil
 	}
 	return "", fmt.Errorf("unknown job %q", job)
 }
@@ -246,25 +239,4 @@ on conflict (provider, bucket, key) do update set
 		return fmt.Errorf("upsert zip archive %s: %w", a.Key, err)
 	}
 	return tx.Commit(ctx)
-}
-
-// UpsertHash records one object's digests or error.
-func (c *PGCatalog) UpsertHash(ctx context.Context, runID string, scope Scope, r HashResult) error {
-	scope = scope.withDefaults()
-	if scope.Provider != "b2" {
-		return errors.New("the hash backfill records B2 objects only")
-	}
-	_, err := c.Pool.Exec(ctx, `
-insert into si.si_cf_b2_hashes_20261002
-  (bucket, key, size, sha1, sha256, bytes_hashed, b2_content_sha1, b2_file_id, b2_sha1_mismatch, ms, error, run_id, hashed_at)
-values ($1, $2, nullif($3, 0), nullif($4, ''), nullif($5, ''), nullif($6, 0), nullif($7, ''), nullif($8, ''), $9, nullif($10, 0), nullif($11, ''), $12, now())
-on conflict (bucket, key) do update set
-  size = coalesce(excluded.size, si.si_cf_b2_hashes_20261002.size), sha1 = excluded.sha1, sha256 = excluded.sha256, bytes_hashed = excluded.bytes_hashed,
-  b2_content_sha1 = excluded.b2_content_sha1, b2_file_id = excluded.b2_file_id, b2_sha1_mismatch = excluded.b2_sha1_mismatch,
-  ms = excluded.ms, error = excluded.error, run_id = excluded.run_id, hashed_at = excluded.hashed_at`,
-		scope.Bucket, r.Key, r.Size, r.SHA1, r.SHA256, r.BytesHashed, r.B2ContentSHA1, r.B2FileID, r.B2SHA1Mismatch, r.MS, strings.TrimSpace(r.Error), runID)
-	if err != nil {
-		return fmt.Errorf("upsert hash of %s: %w", r.Key, err)
-	}
-	return nil
 }

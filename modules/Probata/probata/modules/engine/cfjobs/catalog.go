@@ -48,20 +48,6 @@ type ZipArchive struct {
 	Error         string `json:"error"`
 }
 
-// HashResult is one object's digests from the B2 hasher Worker; Error is set when it could not be hashed.
-type HashResult struct {
-	Key            string `json:"key"`
-	Size           int64  `json:"size"`
-	SHA1           string `json:"sha1"`
-	SHA256         string `json:"sha256"`
-	BytesHashed    int64  `json:"bytes_hashed"`
-	B2ContentSHA1  string `json:"b2_content_sha1"`
-	B2FileID       string `json:"b2_file_id"`
-	B2SHA1Mismatch bool   `json:"b2_sha1_mismatch"`
-	MS             int64  `json:"ms"`
-	Error          string `json:"error"`
-}
-
 // Catalog is the Case Bible catalog as the cf jobs use it: work lists out, Worker answers in.
 //
 // Every write is an idempotent upsert keyed by the object, so an Activity retry or a re-run changes nothing it already
@@ -77,6 +63,4 @@ type Catalog interface {
 	UpsertZipMembers(ctx context.Context, runID string, scope Scope, key string, rows []ZipMember) error
 	// UpsertZipArchive records an archive's summary or error and drops member rows beyond what it now lists.
 	UpsertZipArchive(ctx context.Context, runID string, scope Scope, archive ZipArchive) error
-	// UpsertHash records one object's digests or error.
-	UpsertHash(ctx context.Context, runID string, scope Scope, result HashResult) error
 }

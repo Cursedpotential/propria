@@ -10,7 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// jobSpec is what differs between the three jobs; runJob does the rest.
+// jobSpec is what differs between the jobs; runJob does the rest.
 type jobSpec struct {
 	job             Job
 	activity        string
@@ -146,26 +146,6 @@ func ListZipMembersWorkflow(ctx workflow.Context, in ZipInput) (JobResult, error
 		defaultParallel: 3, timeout: zipTimeout, heartbeat: 2 * time.Minute,
 		call: func(runID string, scope Scope, items []WorkItem) any {
 			return ZipBatch{RunID: runID, Scope: scope, MaxMembers: in.MaxMembers, Items: items}
-		},
-	}
-	return runJob(ctx, spec, in.JobInput, "")
-}
-
-// BackfillB2HashesWorkflow runs the B2 hasher Worker over the B2 objects that have no SHA-1 in the catalog listing.
-//
-// Input: HashInput (scope, batch size, dry-run flag). Output: the plan and the totals, including bytes hashed. Each batch
-// becomes one HashB2Objects Activity (one object per call by default, since one object can be tens of gigabytes); digests land
-// in si.si_cf_b2_hashes_20261002. A dry run only counts the list. Pick it to give every B2 object a hash before a transfer
-// or a comparison relies on it.
-func BackfillB2HashesWorkflow(ctx workflow.Context, in HashInput) (JobResult, error) {
-	if in.Parallel <= 0 {
-		in.Parallel = 1
-	}
-	spec := jobSpec{
-		job: JobHash, activity: HashB2ObjectsActivityName, defaultBatch: HashBatchDefault, maxBatch: HashBatchMax,
-		defaultParallel: 1, timeout: hashTimeout, heartbeat: hashHeartbeat,
-		call: func(runID string, scope Scope, items []WorkItem) any {
-			return HashBatch{RunID: runID, Scope: scope, Items: items}
 		},
 	}
 	return runJob(ctx, spec, in.JobInput, "")

@@ -5,7 +5,6 @@ package cfjobs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"go.temporal.io/sdk/activity"
@@ -17,7 +16,6 @@ type Activities struct {
 	Catalog   Catalog
 	Sniffer   *WorkerClient
 	ZipLister *WorkerClient
-	B2Hasher  *WorkerClient
 }
 
 // heartbeat reports Activity progress, and does nothing when called outside an Activity (unit tests).
@@ -76,6 +74,9 @@ func (a *Activities) SniffFormats(ctx context.Context, batch SniffBatch) (Counts
 		return Counts{}, badInput("sniff batch must hold 1..%d objects, got %d", SniffBatchMax, n)
 	}
 	scope := batch.Scope.withDefaults()
+	if !scope.supported() {
+		return Counts{}, badInput("unsupported object store or missing bucket")
+	}
 	ruleset := batch.Ruleset
 	if ruleset == "" {
 		ruleset = DefaultRuleset
@@ -146,6 +147,9 @@ func (a *Activities) ListZipMembers(ctx context.Context, batch ZipBatch) (Counts
 		return Counts{}, badInput("zip batch must hold 1..%d archives, got %d", ZipBatchMax, n)
 	}
 	scope := batch.Scope.withDefaults()
+	if !scope.supported() {
+		return Counts{}, badInput("unsupported object store or missing bucket")
+	}
 	type keyed struct {
 		Key  string `json:"key"`
 		Size int64  `json:"size"`
@@ -225,85 +229,6 @@ func (a *Activities) ListZipMembers(ctx context.Context, batch ZipBatch) (Counts
 			}
 			counts.Objects++
 			counts.Failed++
-		}
-	}
-	return counts, nil
-}
-
-// HashB2Objects sends one batch of B2 object keys to the B2 hasher Worker and records their SHA-1 and SHA-256.
-//
-// Input: a batch of up to 4 objects and the scope (B2 only). Output: counts only; each digest pair, or the object's error, is
-// upserted into si.si_cf_b2_hashes_20261002 as soon as the Worker reports it. Side effects: each object is streamed once
-// through the hashes on Cloudflare's side, which takes minutes for a multi-gigabyte object; the Activity heartbeats on every
-// progress line. Safe to retry. Pick it for objects whose listing row has no SHA-1; it is the B2 twin of the R2 hasher.
-func (a *Activities) HashB2Objects(ctx context.Context, batch HashBatch) (Counts, error) {
-	if n := len(batch.Items); n == 0 || n > HashBatchMax {
-		return Counts{}, badInput("hash batch must hold 1..%d objects, got %d", HashBatchMax, n)
-	}
-	scope := batch.Scope.withDefaults()
-	if scope.Provider != "b2" {
-		return Counts{}, badInput("the B2 hasher only reads B2, got provider %q", scope.Provider)
-	}
-	keys := make([]string, len(batch.Items))
-	sizes := make(map[string]int64, len(batch.Items))
-	for i, item := range batch.Items {
-		keys[i] = item.Key
-		sizes[item.Key] = item.Size
-	}
-	var counts Counts
-	seen := map[string]bool{}
-	err := a.B2Hasher.PostNDJSON(ctx, "/hash", map[string]any{"bucket": scope.Bucket, "keys": keys}, func(line []byte) error {
-		var head struct {
-			Type  string `json:"type"`
-			Key   string `json:"key"`
-			Bytes int64  `json:"bytes"`
-		}
-		if err := json.Unmarshal(line, &head); err != nil {
-			return err
-		}
-		switch head.Type {
-		case "progress":
-			heartbeat(ctx, head.Key, head.Bytes)
-		case "result":
-			var result HashResult
-			if err := json.Unmarshal(line, &result); err != nil {
-				return err
-			}
-			if _, asked := sizes[result.Key]; !asked {
-				return nil
-			}
-			if err := a.Catalog.UpsertHash(ctx, batch.RunID, scope, result); err != nil {
-				return err
-			}
-			heartbeat(ctx, result.Key, result.BytesHashed)
-			seen[result.Key] = true
-			counts.Objects++
-			counts.Bytes += result.BytesHashed
-		case "error":
-			var failure struct {
-				Error string `json:"error"`
-			}
-			if err := json.Unmarshal(line, &failure); err != nil {
-				return err
-			}
-			if _, asked := sizes[head.Key]; !asked {
-				return nil
-			}
-			if err := a.Catalog.UpsertHash(ctx, batch.RunID, scope, HashResult{Key: head.Key, Size: sizes[head.Key], Error: failure.Error}); err != nil {
-				return err
-			}
-			seen[head.Key] = true
-			counts.Objects++
-			counts.Failed++
-		}
-		return nil
-	})
-	if err != nil {
-		return Counts{}, err
-	}
-	for _, item := range batch.Items {
-		if !seen[item.Key] {
-			return Counts{}, errors.New("the B2 hasher finished without answering for " + item.Key)
 		}
 	}
 	return counts, nil

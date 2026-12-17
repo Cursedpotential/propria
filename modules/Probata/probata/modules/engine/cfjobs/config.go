@@ -26,7 +26,6 @@ type Config struct {
 	CatalogDSNFile string
 	Sniffer        WorkerEndpoint
 	ZipLister      WorkerEndpoint
-	B2Hasher       WorkerEndpoint
 }
 
 // WorkerEndpoint is a Worker's URL and the file holding its bearer token.
@@ -38,8 +37,7 @@ type WorkerEndpoint struct {
 // LoadConfig reads the worker's environment and reports every missing variable at once.
 //
 // Variables: TEMPORAL_HOST_PORT, TEMPORAL_NAMESPACE, CF_TASK_QUEUE (optional, default casebible-cf-v1), CASEBIBLE_DATABASE_URL_FILE,
-// and for each Worker CF_SNIFFER_URL / CF_SNIFFER_TOKEN_FILE, CF_ZIP_LISTER_URL / CF_ZIP_LISTER_TOKEN_FILE,
-// CF_B2_HASHER_URL / CF_B2_HASHER_TOKEN_FILE. It fails closed: a half-configured worker does not start.
+// and for each Worker CF_SNIFFER_URL / CF_SNIFFER_TOKEN_FILE, CF_ZIP_LISTER_URL / CF_ZIP_LISTER_TOKEN_FILE.
 func LoadConfig() (Config, error) {
 	var problems []string
 	require := func(name string) string {
@@ -56,7 +54,6 @@ func LoadConfig() (Config, error) {
 		CatalogDSNFile:    require("CASEBIBLE_DATABASE_URL_FILE"),
 		Sniffer:           WorkerEndpoint{URL: require("CF_SNIFFER_URL"), TokenFile: require("CF_SNIFFER_TOKEN_FILE")},
 		ZipLister:         WorkerEndpoint{URL: require("CF_ZIP_LISTER_URL"), TokenFile: require("CF_ZIP_LISTER_TOKEN_FILE")},
-		B2Hasher:          WorkerEndpoint{URL: require("CF_B2_HASHER_URL"), TokenFile: require("CF_B2_HASHER_TOKEN_FILE")},
 	}
 	if cfg.TaskQueue == "" {
 		cfg.TaskQueue = QueueName
@@ -104,10 +101,6 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	hasher, err := cfg.B2Hasher.client()
-	if err != nil {
-		return err
-	}
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return fmt.Errorf("open catalog pool: %w", err)
@@ -125,7 +118,7 @@ func Run(ctx context.Context, cfg Config) error {
 		MaxConcurrentActivityExecutionSize: 8,
 		WorkerStopTimeout:                  30 * time.Second,
 	})
-	Register(w, &Activities{Catalog: &PGCatalog{Pool: pool}, Sniffer: sniffer, ZipLister: zipLister, B2Hasher: hasher})
+	Register(w, &Activities{Catalog: &PGCatalog{Pool: pool}, Sniffer: sniffer, ZipLister: zipLister})
 	slog.Info("cf-jobs worker started", "queue", cfg.TaskQueue)
 	return w.Run(worker.InterruptCh())
 }
