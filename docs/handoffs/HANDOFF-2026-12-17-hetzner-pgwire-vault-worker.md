@@ -140,6 +140,43 @@ The storage writer completed the first three of the 29 queued Packages. The live
 
 Each passed placement verification, processing input, Package tree, Cell filesystem, original revision lookup and the saved preview. Each page matched independently ordered RAW IDs without reading XML bytes. No new import or selection change. The storage writer retains the remaining 26 in this batch. Leave the API running during the transfers.
 
+### Six pending Drive Packages - read-only audit at 22:38 UTC
+
+The production authenticated worker inventory and current RAW table matched across all six exact recoveries. I sorted relative path, XML record hash, file SHA-256, bytes and MIME and compared the full set for each Package. A second pass checked the RAW source ID, Cell, file path, digest, byte length, MIME and actual link builder for both message tables.
+
+| Backup | RAW messages with files | Unique RAW paths | Exact normalized links | Paths without a normalized message |
+| --- | ---: | ---: | ---: | ---: |
+| November 4, 2022 | 757 | 768 | 768 | 0 |
+| November 2, 2025 | 104 | 176 | 145 | 31 |
+| December 6, 2025 | 2 | 4 | 0 | 4 |
+| **Total** | **863** | **948** | **913** | **35** |
+
+The other three own no retained paths. In 415 matches the attachment index differs between the two views. Resolve the exact RAW part by Package path. The 16 known empty XML parts are excluded from the 948. The five available sample links across those three Packages correctly returned 409 before completion. The separate November 10 completed Package passed the same worker receipt check, pinned manifest and current tree read.
+
+Thirteen RAW messages account for the 35 gaps. All four affected conversations have Keep decisions. None is a tracked SMS thread or an alternate line for a tracked person under [the worker rule](../../modules/Probata/probata/modules/engine/smsraw/thread_selection.go). Both original runs resolve to the same single device owner. The read-only database conversion of these 13 messages returned the expected 35 paths, MIME values, byte counts and hashes, with dates and sender references. No normalized IDs collided. This check wrote nothing.
+
+The current named-run operation would cover 247 messages across those two runs. The full four conversations contain 282 retained messages. Creating ordinary non-group SMS threads would also change ongoing normalization. Preserve the owner's thread scope. Do not use an unrestricted import or call the write function simply to verify delivery.
+
+Retest against the completed move after publication. Compare every retained path and digest to its XML operation, the journal, manifest and current Seafile revision. Exercise the real Workbench table route for each view using its own slot. Check the private no-store redirect and the signed revision on Hetzner, then open the actual image in each Workbench view. Keep credentials, signed URLs, private content and record identifiers out of logs and source control.
+
+### SMS worker deployed with API release and normalization on hold
+
+Source commit `4d51fcfcefe84746fab5b6442f1d052f02a9dc9e` built on Hetzner from Git tree `a7accb97a391da8ef0a86509989782b4d9579d28`. Only the dedicated Hetzner SMS worker was released. No API deployment, live normalization, DDL, RAW writes, file transfers or changes to decisions by the consumer lane. The storage chat remains the sole writer. At 23:04 UTC the journal showed 22 completed moves at SMS revision 68. None of the six pending Drive Packages had completed. Linode handles metadata only.
+
+The [worker contract](../../modules/Probata/probata/docs/contracts/sms-raw-copy.md#recover-normalized-attachment-links) describes the authenticated preview and apply requests. The [worker](../../modules/Probata/probata/modules/engine/smsraw/retained.go) calls the existing converter in the normal SMS task queue. Its single transaction creates only the missing messages, their navigation threads and the owning run receipt. Both SMS and native import selection queries exclude receipt-only threads before alias matching. No ongoing tracking is requested. On retry the worker checks previously saved links.
+
+The installed SurrealDB parser accepted the write transaction. Only the read queries ran against production. Against both authenticated inventories and the live analysis database the new queries reproduced the exact 11 and 2 rows, 31 and 4 parts, and the same selection digests on independent reads. The readback comparison also passed against 93 existing normalized messages with 145 attachments in the November 2 backup. There were two tracked conversations and one distinct counterpart. On the earlier completed November 10 Package the worker checked the manifest and retirement snapshot against the current library head for 18 parts totaling 5,886,926 bytes. That check took 17.64 seconds. The snapshot comes from the [writer's full per-revision check](../../modules/Probata/probata/server/studio/vault_retire.py). Recheck live delivery independently.
+
+The dedicated service started at 23:00:21 UTC. Its Compose project is `propria-sms-vault`, image `propria-sms-vault:a7accb97a391da8`, and unchanged settings and mounts were compared with the old service before stopping it. The prior image and its matching configuration remain under release `d2b6664d883a839`. There were no active SMS workflows or queued activities at the switch. The new worker answered a Temporal library check, and Filestash and Seafile kept their prior start times.
+
+The real Workbench attachment routes for the November 10 Package both redirected to Seafile, which returned HTTP 200 and the same 135,833 bytes and SHA-256. Both full-size previews opened in fresh Workbench tabs at 2,048 by 946 pixels. Several image requests were slow to appear. This was an earlier completed Package, outside the six in the queue. The new normalization activity has not run. No further user decision is required for the agreed two sets.
+
+Release and verification order
+
+1. Confirm the sole writer is idle and has granted a window. Verify the shared main revision, build inputs, active images and rollback tags. Confirm the dedicated worker still has this release. Deploy the matching Platform API after the transfer hold lifts. Verify one active worker, the authenticated Studio journal and the new route before proceeding.
+2. Require current completed moves and exact manifest matches. After the coordinated go-ahead, preview November 2 and December 6 individually. Compare the operation, counts and exact digest with the read-only audit in the private Engram handoff above. Apply only those approved digests. Stop on drift. Do not submit any of the other four Packages for normalization.
+3. Read back each run receipt, exact RAW parents, thread membership and attachment paths. Confirm +13 normalized messages, +4 navigation threads, unchanged automatic selection and Keep decisions, and no RAW changes. Reopen the signed media in Workbench under each table using the correct slot. Verify 948 distinct matched paths without counting any of the 16 empty parts. Report inaccessible files separately.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
