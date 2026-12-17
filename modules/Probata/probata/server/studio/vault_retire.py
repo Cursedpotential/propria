@@ -1,6 +1,7 @@
 """Finish a reviewed Studio move against the same verified inventory, including on resume."""
 
 import hashlib
+from xml.etree import ElementTree
 
 from propria_containerkit.workspace import digest_id
 from server.studio.vault_manifest import manifest_bytes, members_for
@@ -30,10 +31,17 @@ async def finish(vault, data, operation_id, record, store_for):
     if await vault.checksum(manifest["path"], head) != (manifest["sha256"], manifest["size"]):
         raise ValueError("Manifest changed before retirement")
     check_tree(vault.library, head, [manifest, *members])
+    checked_buckets = set()
     for row in sources:
+        src = row["source"]
+        if src["storage_scheme"] == "linode" and src["bucket"] not in checked_buckets:
+            status = await store_for(src).request("GET", "", params={"versioning": ""})
+            status.raise_for_status()
+            if ElementTree.fromstring(status.content).findtext("{*}Status") != "Enabled":
+                raise ValueError("Removal requires recoverable object versions")
+            checked_buckets.add(src["bucket"])
         if data["latest"][row["operation"]]["event"] in ("source removal intent", "source removal verified"):
             continue
-        src = row["source"]
         store = store_for(src)
         pin = await store.head_optional(src["key"])
         if (not pin or pin["version"] != src["version"] or pin["size"] != row["size"]
@@ -56,6 +64,10 @@ async def finish(vault, data, operation_id, record, store_for):
         disposition = await store.hide_version(src["key"], src["version"])
         if await store.head_optional(src["key"]) is not None:
             raise ValueError("Source removal not confirmed")
+        if src["storage_scheme"] == "linode":
+            retained = await store.head_optional(src["key"], src["version"])
+            if not retained or retained["size"] != row["size"]:
+                raise ValueError("Removed source version could not be verified")
         await record("source removal verified", source_state="absent", disposition=disposition, **fields)
         print(op, "source removal verified", flush=True)
     operation = digest_id("move", data["cell"], data["package"], manifest["operation"], data["membership_revision"])
