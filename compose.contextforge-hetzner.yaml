@@ -1,6 +1,6 @@
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.2-workspace-20261217
+    image: local/propria-contextforge:1.1.3-workspace-20261217
     pull_policy: never
     restart: unless-stopped
     command:
