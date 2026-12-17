@@ -31,7 +31,8 @@ services:
       - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
       - /data/probata/volumes/seafile/shared:/shared
       - type: bind
-        source: ${SEAFILE_UPLOAD_TEMP:?Set the existing block volume upload directory}
+        # Stable host path maintained on the existing attached volume.
+        source: /data/probata/volumes/seafile/upload-temp
         target: /shared/seafile/seafile-data/httptemp
         bind:
           create_host_path: false
