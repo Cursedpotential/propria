@@ -83,8 +83,11 @@ class Library:
         return digest.hexdigest(), count
 
 
-async def inventory(service, cell):
-    batch = await service.placement_status(container_id=cell, verify="head")
+async def inventory(service, cell, package=None):
+    scope = {"package_id": package} if package else {"container_id": cell}
+    batch = await service.placement_status(**scope, verify="head")
+    if batch["container_id"] != cell:
+        raise ValueError("Package is outside the requested Cell")
     home = batch["home"]
     items = {}
     while True:
@@ -94,19 +97,34 @@ async def inventory(service, cell):
             items[row["expected_destination"]] = row["location"]
         if not batch["next_cursor"]:
             break
-        batch = await service.placement_status(container_id=cell, verify="head", after=batch["next_cursor"])
-    async with service.object_store() as store:
+        batch = await service.placement_status(**scope, verify="head", after=batch["next_cursor"])
+    scheme, bucket = primary_storage_scheme(service.env), home["bucket"]
+    prefix = home["prefix"]
+    if package:
+        if not items:
+            raise ValueError("No approved files for this Package")
+        roots = set()
+        for key, source in items.items():
+            relative = key.removeprefix(prefix)
+            folder, sep, rest = relative.partition("/")
+            if not key.startswith(prefix) or not sep or not rest or folder in ("", ".", ".."):
+                raise ValueError("Invalid Package home")
+            roots.add((source["storage_scheme"], source["bucket"], prefix + folder + "/"))
+        if len(roots) != 1:
+            raise ValueError("Multiple Package homes require reconciliation")
+        scheme, bucket, prefix = roots.pop()
+    async with service.object_store(scheme, bucket) as store:
         marker = version = None
         while True:
-            page = await store.list_versions(home["prefix"], delimiter=None, key_marker=marker,
+            page = await store.list_versions(prefix, delimiter=None, key_marker=marker,
                                              version_id_marker=version, max_keys=1000)
             for obj in page.versions:
                 if obj.key in items:
                     continue
                 pin = await store.head_optional(obj.key)
                 if pin and pin["version"] == obj.version_id:
-                    items[obj.key] = dict(storage_scheme=primary_storage_scheme(service.env),
-                                          bucket=home["bucket"], key=obj.key, version=obj.version_id,
+                    items[obj.key] = dict(storage_scheme=scheme,
+                                          bucket=bucket, key=obj.key, version=obj.version_id,
                                           size=pin["size"], sha256=pin.get("sha256"))
             marker, version = page.next_key_marker, page.next_version_marker
             if not marker:
@@ -115,7 +133,7 @@ async def inventory(service, cell):
 
 
 async def stage(service, args, library):
-    home, revision, items = await inventory(service, args.cell)
+    home, revision, items = await inventory(service, args.cell, args.package)
     if not items:
         raise ValueError("Empty Cell")
     ledger = args.ledger
@@ -130,7 +148,7 @@ async def stage(service, args, library):
 
         def log(event, **fields):
             with (ledger / (op + ".jsonl")).open("a", encoding="utf8") as out:
-                print(json.dumps(dict(operation=op, time=utcnow(), actor=args.actor, cell=args.cell,
+                print(json.dumps(dict(operation=op, time=utcnow(), actor=args.actor, cell=args.cell, package=args.package,
                                       membership_revision=revision, source=src, library=args.library,
                                       path=str(target), event=event, **fields)), file=out, flush=True)
                 os.fsync(out.fileno())
@@ -165,7 +183,7 @@ async def stage(service, args, library):
         except Exception as error:
             log("failed", error=type(error).__name__, source_state="unconfirmed")
             raise
-    if (home, revision, items) != await inventory(service, args.cell):
+    if (home, revision, items) != await inventory(service, args.cell, args.package):
         raise ValueError("Cell changed during staging. Reconcile before publication.")
 
 
@@ -173,6 +191,7 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("cell", "library", "actor"):
         parser.add_argument("--" + arg, required=True)
+    parser.add_argument("--package", help="Stage a complete placed Package in a partially recovered Cell")
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--connection", type=argparse.FileType("r"), required=True)
     args = parser.parse_args()

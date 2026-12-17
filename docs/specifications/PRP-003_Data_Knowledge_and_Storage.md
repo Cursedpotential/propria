@@ -85,6 +85,17 @@ A database-native record need not be serialized into a physical file merely to b
 A status projection in Platform MUST reference its operational authority, not become a second independent journal. An analytical processing-provenance record is not a live workflow checkpoint. Retain the required run and receipt identifiers for traceability. PostgreSQL is not the universal content store, and SurrealDB is not the universal operational state store. Exact live database names, credentials, tables, consumers, review decisions and migration requirements must be checked against source and live metadata before implementation. No new schema or physical migration is authorized by this table. [Stele decision](https://app.stele-ai.dev/p/propria-bhian/nodes/KNOW-14) · [deferred reconciliation](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-15).
 
 ## 5. Catalog, Holdings and DuckDB
+**Owner update, December 16, 2026.** A single search API routes by scope. Elasticsearch is the shared lexical search engine. Marmot catalogs systems, datasets and their lineage. These decisions supersede the earlier lexical engine targets below. SurrealDB retains typed records, graph relationships and provenance. See [TASK-330](../planning/TASK-330-unified-search-and-marmot-20261216.md) for implementation status.
+
+| Scope | Caller | Searchable material |
+|---|---|---|
+| External (Holdings) | Studio | External sources outside the platform and the Cell vault. Exclude the backing block store. |
+| Cell vault | Intake and placement | Files in existing Cells, rooted at the dedicated vault share. Resolve the stored Cell and current Package membership before opening a pinned file. |
+| Platform | Platform search | The full index of ingested material across the platform, including records and documents. |
+| Master | Explicit callers only | Search across all three scopes. No default screen, workflow or automatic expansion to Master. |
+
+A scope selects the search space. Opening a result uses its owning reader and preserves identity and revision. An unavailable scope remains visible as unavailable. Search does not adopt or move anything. The managed reader has a dedicated library mount. It cannot browse parent storage, Operations or account roots. Other source areas use distinct mounts.
+
 
 **RECOVERED.** The original Unity adoption was intended to consolidate multiple catalogs/indexes/search systems. Holdings replaced SuperIndex. Distinguish the following responsibilities even if a single implementation covers several: physical inventory, occurrence/content identity, structural membership, storage locators, catalog registration/governance, search, and analytical access.
 

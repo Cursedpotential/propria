@@ -15,6 +15,19 @@ services:
       - path: /data/probata/secrets/platform-api/runtime.env
         format: raw
     volumes:
+      # Only the dedicated library is visible through the managed reader.
+      - type: bind
+        source: /mnt/seadrive/My Libraries/Propria Cells
+        target: &cell_vault /mnt/cell-vault
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/volumes/ingest/receipts/seafile-moves
+        target: &cell_receipts /run/cell-receipts
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: /data/probata/volumes/proffer/derive-scratch/sms-cache
         target: &sms_cache_root /data/proffer/derive-scratch/sms-cache
@@ -123,6 +136,8 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
     environment:
+      PROPRIA_CELL_VAULT: *cell_vault
+      PROPRIA_CELL_RECEIPTS: *cell_receipts
       BRAIN_BASE_URL: ""
       BRAIN_REVIEW_KEY_FILE: ""
       SMSRAW_CACHE_ROOT: *sms_cache_root
