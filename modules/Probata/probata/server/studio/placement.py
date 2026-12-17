@@ -60,30 +60,27 @@ class PlacementActivityRequest(PlacementStartRequest):
     member_index: StrictInt | None = Field(default=None, ge=0)
 
 
-def _completed_packages(workspace, cell_id: str, revision: int, packages: list[dict]) -> set[str]:
-    """Separate recovery inventory from permission to process a whole Package."""
+def _completed_packages(workspace, cell_id, revision, package_id):
+    """Resolve completed moves independently of processing worker availability."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
 
-    # File activities need a worker on the storage host before they can accept a move.
-    if not os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip():
-        return set()
     vault = CellVault(workspace, cell_id)
-    ready = set()
-    for package in packages:
-        pid = package["package_id"]
-        if pid == "unpackaged" or package["status"] != "placed":
+    if vault.revision != revision:
+        raise HTTPException(409, "Cell membership changed during placement lookup")
+    moves, stale = {}, set()
+    for pid in vault.moves:
+        if package_id and pid != package_id:
             continue
         try:
             receipt = vault.require_completed(pid)
         except PinnedPreviewUnavailable as exc:
             if exc.status == 409:
+                stale.add(pid)
                 continue
             raise HTTPException(exc.status, str(exc)) from exc
-        if (receipt["cell"] == cell_id and receipt["package"] == pid
-                and receipt["membership_revision"] == revision):
-            ready.add(pid)
-    return ready
+        moves[pid] = receipt
+    return moves, stale
 
 
 class PlacementService:
@@ -295,6 +292,11 @@ class PlacementService:
         from propria_containerkit.placement import in_package_folder, package_folder_of
 
         header = await asyncio.to_thread(listing.store._revision, container_id)
+        revision = header["revision"]
+        moves, stale = await asyncio.to_thread(
+            _completed_packages, self.workspace, container_id, revision, package_id)
+        members = {(pid, aid): item for pid, move in moves.items()
+                   for item in move["members"] for aid in item["association_ids"]}
         definitions = {pid: item.get("definition") or {} for pid, item in json.loads(header["packages_json"]).items()}
         folders: dict[str, str | None] = {}
         for pid, definition in definitions.items():
@@ -315,20 +317,32 @@ class PlacementService:
             source = entry["source"]
             location = {"source_locator": source.get("source_locator"),
                         "version": source.get("source_version_id"), "size": source.get("size")}
-            working = working_location(member, entry["association_id"], recoveries, stores) if member else None
-            recovery_required = member is not None and working is None
+            pid = entry["package_id"]
+            move = moves.get(pid)
+            if move:
+                item = members.get((pid, entry["association_id"]))
+                if not item or item["path"] != f"/{home['folder']}/{relative}":
+                    raise HTTPException(409, "Vault member differs from the current Package path")
+                working = {"storage_scheme": "seafile", "bucket": move["library"],
+                           "key": item["path"].lstrip("/"), "version": item["commit"],
+                           "size": item["size"], "sha256": item["sha256"], "operation": item["operation"]}
+            elif pid in stale:
+                working = None
+            else:
+                working = working_location(member, entry["association_id"], recoveries, stores) if member else None
+            recovery_required = pid in stale or member is not None and working is None
             if working is not None:
                 location = working
             elif recovery_required:
-                location = {"size": member["size"]}
+                location = {"size": member["size"] if member else source.get("size")}
             return {"association_id": entry["association_id"], "package_id": entry["package_id"],
                     "path": relative, "expected_destination": expected, "placed": working is not None,
                     "recovery_required": recovery_required,
                     "location": location,
                     "source_retained": (member["key"], member["b2_version"]) not in hidden if member else True,
                     "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
-                    "moved_at": first_seen.get((member["destination"], member["destination_version"]))
-                    if member else None,
+                    "moved_at": move["time"] if move else (
+                        first_seen.get((member["destination"], member["destination_version"])) if member else None),
                     "plan_id": member["plan_id"] if member else None}
 
         # Package status covers every file (database reads only); the returned file list is one page.
@@ -354,9 +368,11 @@ class PlacementService:
             raise MembershipError("package_not_found", "That package has no included files in this container", 404)
         _, header, entries, next_cursor = await asyncio.to_thread(
             listing.entries_page, container_id, None, after, limit, package_id)
-        ready = await asyncio.to_thread(_completed_packages, self.workspace, container_id, header["revision"], packages)
+        if header["revision"] != revision:
+            raise HTTPException(409, "Cell membership changed during placement lookup")
+        worker = bool(os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip())
         for package in packages:
-            package["processing_ready"] = package["package_id"] in ready
+            package["processing_ready"] = worker and package["package_id"] in moves and package["status"] == "placed"
         files = [shape(entry) for entry in entries]
         if verify == "head":
             gate = asyncio.Semaphore(8)
@@ -388,11 +404,22 @@ class PlacementService:
                                    "size_matches": bool(pin) and pin["size"] == location["size"]}
 
             providers: dict[tuple[str, str], list[dict]] = {}
+            vault_rows = {}
             for row in files:
-                if row["placed"]:
+                if row["placed"] and row["package_id"] in moves:
+                    vault_rows.setdefault(row["package_id"], []).append(row)
+                elif row["placed"]:
                     location = row["location"]
                     provider = (location["storage_scheme"], location["bucket"])
                     providers.setdefault(provider, []).append(row)
+            if vault_rows:
+                from server.studio.vault_delivery import verify_head
+
+                for pid, rows in vault_rows.items():
+                    if not await verify_head(moves[pid], [row["location"]["operation"] for row in rows]):
+                        raise HTTPException(409, "Vault files differ from the completed move")
+                    for row in rows:
+                        row["verified"] = {"exists": True, "version_matches": True, "size_matches": True}
             for provider, rows in providers.items():
                 async with self.object_store(*provider) as objects:
                     await asyncio.gather(*(check(objects, row) for row in rows))
