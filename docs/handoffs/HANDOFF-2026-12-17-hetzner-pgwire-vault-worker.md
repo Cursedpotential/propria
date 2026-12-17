@@ -102,6 +102,32 @@ The July 3 early backup opened with the correct revision and 3,541 selected RAW 
 
 The 966 recovered file paths belonged to 874 RAW messages. Of those paths, 931 already had the same RAW reference, size and SHA-256 in the normalized table. The other 35 belonged to 13 RAW messages without a normalized row. Keep them all in the vault. A separate review must determine which of these messages should normalize. The projection and recovery checks made no changes to message tables.
 
+### November 10 reader acceptance
+
+The November 10, 2022 Package completed at 19:32 UTC on December 17 with operation `74a29a59261bd7e4e8ed8ba4363f2e0d`. The worker read the exact Seafile manifest before retirement. Its 20 members were one XML, one Package metadata file and 18 restored attachments. The journal matched all 18 paths, original XML positions, hashes, sizes and retained run identity for 5,886,926 bytes. The pinned and current Seafile trees matched for all 21 files including the manifest. All three prior Drive objects had verified removals. The Cell filesystem lists the XML twice using its two supported names for one operation.
+
+The public placement check, processing input, Package tree and preview lookup passed for the new revision. One saved run linked 18,301 RAW records. Of those, it first wrote 1,786. The first and last 50-row pages returned 50 and one respectively, matching the independently sorted RAW IDs with zero XML bytes scanned. Workbench displayed the 797 MiB XML and 25 timestamps each on the first two pages. Some sender labels were unavailable. No new import ran.
+
+The RAW and normalized attachment routes each returned a redirect to the private file host. Both JPEG responses matched the expected SHA-256 and 135,833 bytes, with the Workbench origin allowed. I opened that same image full size from the message in both production views. Both rendered at 2,048 × 946. Other nearby attachments were still loading. This verifies one image in both views. It does not establish that every image is available.
+
+The original recovery writer retained about one extra 16 MiB allocation for every range. The storage lane changed the next reader in `f4acd09c2` to stream into a bounded buffer instead of caching response bodies, and added bounded parallel uploads in `947e7b79e`. Record live memory use during a larger recovery before relying on it. Keep file reads and writes on Hetzner.
+
+### SMS reader checkpoint at 20:11 UTC
+
+The authenticated move journal and public SMS source list agreed on all ten ready Package IDs, with no extras or omissions. All ten belong to Matt's SMS Cell at membership revision 68. The ready moves account for 10 originals, 35 metadata files, 63 derivatives and 10 manifests totaling 6,037,567,054 bytes. There were 100 verified source removals. The 18 rebuilt attachments account for the difference. In Matt's Cell 10 of 56 SMS sources were ready. The two sources outside that Cell were pending. The 73 Packages displayed by the Cell include other material.
+
+Three more backups passed the public placement, processing input, Package tree, filesystem, locate and saved-message preview checks. For each preview the first and last page IDs matched the independent RAW ordering by numeric message date and ID. There were zero XML bytes scanned and no new processing requests.
+
+| Backup in 2026 | Completed move | Linked RAW rows | First written here | Page sizes checked |
+| --- | --- | ---: | ---: | --- |
+| March 10 | `830b4f2db80eb7af99bb5e6363490535` | 3,886 | 0 | 50 on 1, 36 on 78 |
+| March 12 | `eecb7236ae3d8a23a8a814a789b24ada` | 4,092 | 0 | 50 on 1, 42 on 82 |
+| July 9 evening | `f39ef1679516ca49b8bea0a9de5b7c95` | 25 | 0 | All 25 on 1 |
+
+The next 29 backups passed a metadata check before being queued by the storage writer. These 33,810,088,978 source bytes are outside the ten completed moves above. Each folder has one matching completed run, the expected holder and Cell, the correct RAW table and a source version and size. All 29 reference retained messages. Their combined set has 4,279 distinct RAW IDs. Only the November 22 backup originally wrote any of those rows, six MMS with text and SMIL parts. Neither RAW table nor the normalized attachment list showed file paths owned by those 29. A message shared by multiple backups does not establish that the XML files are identical. Preserve each source association.
+
+The transfer writer is active. Coordinate any release with the storage chat. Recheck the journal and the live SMS list at the next quiet window. The worker and API can refuse processing while the old web build still shows the queue action. At 20:09 UTC Hetzner had 1,923 MiB available. No services were paused.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
@@ -110,7 +136,7 @@ Nine Workbench files are staged outside the shared checkout and index in `.git/v
 
 ## BLOCKED ON OWNER
 
-The Hetzner build plan requires 3,000 MiB available to compile the web inputs with the existing 2 GiB cap. The final capacity check showed about 1,857 MiB available. A question about pausing LiteLLM and ContextForge is pending. Both remained online. Check current capacity and deployment activity first. The existing builder can run when its headroom has returned without a service interruption.
+The Hetzner build plan requires 3,000 MiB available to compile the web inputs with the existing 2 GiB cap. The capacity check at 20:09 UTC showed 1,923 MiB available. A question about pausing LiteLLM and ContextForge is pending. Both remained online. Check current capacity and deployment activity first. The existing builder can run when its headroom has returned without a service interruption.
 
 ## Resume in order
 
