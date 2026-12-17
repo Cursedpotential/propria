@@ -210,7 +210,7 @@ async def main():
     parser.add_argument("--retained-sms", action="store_true",
                         help="Recover only the retained RAW parts of the selected XML before publication")
     args = parser.parse_args()
-    if args.retained_sms and (not args.packages or args.retire_manifest):
+    if args.retained_sms and not args.packages:
         parser.error("Retained SMS requires Package inventory")
     args.profile = dict(value.split("=", 1) for value in args.profile)
     if args.move_at_revision is not None and not args.packages:
