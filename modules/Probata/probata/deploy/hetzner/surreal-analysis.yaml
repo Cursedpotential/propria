@@ -15,6 +15,7 @@ services:
       SURREAL_GENERATION_ALLOCATION_LIMIT: "${SURREAL_GENERATION_ALLOCATION_LIMIT:?Missing SURREAL_GENERATION_ALLOCATION_LIMIT}"
       SURREAL_MEMORY_THRESHOLD: "${SURREAL_MEMORY_THRESHOLD:?Missing SURREAL_MEMORY_THRESHOLD}"
       SURREAL_BIND: "${SURREAL_BIND:?Missing SURREAL_BIND}"
+      SURREAL_POSTGRES_BIND: "0.0.0.0:5432"
     volumes:
       - type: bind
         source: /mnt/HC_Volume_107813685/surreal/data
@@ -35,6 +36,7 @@ services:
     command: ["start", "--bind", "0.0.0.0:8000", "--log", "info", "surrealkv:/data/analysis.db"]
     ports:
       - "${HETZNER_CONTROL_TAILNET_IP:?Missing private bind address}:18471:8000"
+      - "${HETZNER_CONTROL_TAILNET_IP:?Missing private bind address}:${SURREAL_PGWIRE_PORT:-18472}:5432"
     user: root
     mem_limit: 2g
     restart: unless-stopped
