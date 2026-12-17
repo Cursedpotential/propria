@@ -191,7 +191,10 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("cell", "library", "actor"):
         parser.add_argument("--" + arg, required=True)
-    parser.add_argument("--package", help="Stage a complete placed Package in a partially recovered Cell")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--placed-packages", action="store_true",
+                        help="Stage complete placed Packages, recording unresolved ones separately")
+    choice.add_argument("--package", help="Stage a complete placed Package in a partially recovered Cell")
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--connection", type=argparse.FileType("r"), required=True)
     args = parser.parse_args()
@@ -200,7 +203,27 @@ async def main():
     ws.connect()
     try:
         async with httpx.AsyncClient(timeout=None) as client:
-            await stage(PlacementService(ws, env), args, Library(client, json.load(args.connection), args.library))
+            service = PlacementService(ws, env)
+            library = Library(client, json.load(args.connection), args.library)
+            if not args.placed_packages:
+                await stage(service, args, library)
+                return
+            status = await service.placement_status(container_id=args.cell)
+            failures = 0
+            for package in status["packages"]:
+                pid = package["package_id"]
+                if package["status"] != "placed" or pid == "unpackaged":
+                    print(pid, "requires recovery", flush=True)
+                    continue
+                try:
+                    await stage(service, argparse.Namespace(**(vars(args) | {"package": pid})), library)
+                except (ValueError, OSError, httpx.HTTPError) as exc:
+                    failures += 1
+                    print(pid, "incomplete", type(exc).__name__, flush=True)
+                else:
+                    print(pid, "verified package", flush=True)
+            if failures:
+                raise RuntimeError(f"{failures} Packages failed verification")
     finally:
         ws.close()
 
