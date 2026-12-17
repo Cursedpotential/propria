@@ -25,7 +25,17 @@ The Web UI requests openid, profile, email and offline_access with the dedicated
 
 [portal.patch](portal.patch) adds sidebar entries and connects the existing IBM routes to the gateway. [Providers](https://contextforge-ui.int.mitechconsult.com/app/llm/providers) lists configured services and their default models. [Model testing](https://contextforge-ui.int.mitechconsult.com/app/llm/models?provider=LiteLLM) offers enabled chat models. Test model sends just the entered prompt using the signed-in user's existing permissions. The gateway handles provider credentials. Model use may be billed.
 
-LiteLLM is an OpenAI-compatible provider at `http://litellm:4000/v1` on the shared private network. ContextForge holds a dedicated virtual key restricted to five model aliases. Four are enabled. The disabled oss-coder alias returned HTTP 410 upstream. Retest it through LiteLLM before re-enabling it in ContextForge. Existing direct NVIDIA registrations remain independent. Provider and key changes use the existing administration APIs. The two portal screens provide discovery and testing.
+### Connect a provider
+
+1. Open **LLM providers → Add provider**. Enter its name, provider type and API base address as seen from the gateway. Use **OpenAI compatible** for LiteLLM or NVIDIA. The base should end at the API version where applicable. Leave off the chat completions path.
+2. Enter a key if needed. Choose **Additional settings** for the description, API version, temperature or token limit. Save the provider. Setting a default model alone does not register a model.
+3. Choose **Check connection** for reachability. The gateway can report healthy for a server that still rejects the key or the model.
+4. Choose **Add model → Discover models** and select one chat model, or enter its exact ID. **Register model** enables that registration. Discovery does not import a whole catalog. For enabled providers, **Test this model** opens that exact registration.
+5. With the provider enabled, choose **Test … models**, select the registration, enter a prompt and choose **Test model**. Tests use the unique registration ID so providers can share a model name. A successful answer verifies the inference path. Charges may apply.
+
+Choose **Edit** to change a provider or disable it. A blank replacement key preserves the stored key. Before changing a destination, confirm the new address should receive that credential or supply its replacement. The editor sends only changed settings. It leaves provider-specific configuration and plugin associations intact. Model registration and credential replacement are separate operations.
+
+LiteLLM is an OpenAI-compatible provider at `http://litellm:4000/v1` on the shared private network. ContextForge holds a dedicated virtual key restricted to five model aliases. Four are enabled. The disabled oss-coder alias returned HTTP 410 upstream. Retest it through LiteLLM before re-enabling it in ContextForge. Existing direct NVIDIA registrations remain independent.
 
 ## Release checks
 
@@ -35,4 +45,4 @@ Open the original Plugins bookmark, authenticate with Logto and confirm the acti
 
 On Hetzner, the root of the gateway and portal bind mounts is `/mnt/HC_Volume_107813685/contextforge`. The gateway reads `plugins/config.yaml` and the Python modules in `plugins` at `/app/plugins/propria`. Use host-side edits, keep the container mount read-only and reload the gateway through Coolify after coordinated changes. The source-controlled gateway catalog is separate from that plugin configuration. The `data` directory maps to `/data`. Back up the actual external database separately.
 
-The portal mounts `portal/0.4.0-oidc-llm-58dc249b8/dist` and `public` from that release directory. The new mount takes precedence over the image. When upgrading, extract both directories from the matching image, verify digests and update both bind sources with the image tag. Keep runtime secrets in Coolify. The earlier host environment file and standalone Compose project are no longer the deployment source.
+The portal mounts `portal/0.4.0-providers-3/dist` and `public` from that release directory. The new mount takes precedence over the image. When upgrading, extract both directories from the matching image, verify digests and update both bind sources with the image tag. Keep runtime secrets in Coolify. The earlier host environment file and standalone Compose project are no longer the deployment source.

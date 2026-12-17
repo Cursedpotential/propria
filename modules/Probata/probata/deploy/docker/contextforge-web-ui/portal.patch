@@ -95,10 +95,10 @@ diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 +  const requested = new URLSearchParams(path.split("?")[1]).get("provider");
 +  const { data, error, isLoading } = useQuery<{ models: Model[] }>("/v1/llmchat/gateway/models");
 +  const [provider, setProvider] = useState(requested || "");
-+  const [selected, setSelected] = useState("");
++  const [selected, setSelected] = useState(new URLSearchParams(path.split("?")[1]).get("registration") || "");
 +  const models = data?.models ?? [];
 +  const visible = models.filter(m => !provider || provider === m.provider_name);
-+  const model = visible.find(m => m.id === selected) ?? visible.find(m => m.model_id === "nemotron-fast") ?? visible[0];
++  const model = selected ? visible.find(m => m.id === selected) : visible.find(m => m.model_id === "nemotron-fast") ?? visible[0];
 +  const selectStyle = "block mt-2 w-full rounded-md border bg-background p-2";
 +  return <section className="max-w-4xl space-y-5">
 +    <h1 className="text-xl font-semibold">Model testing</h1>
@@ -111,10 +111,10 @@ diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 +          {[...new Set(models.map(m => m.provider_name))].sort().map(p => <option key={p}>{p}</option>)}
 +        </select></label>
 +        <label>Model<select className={selectStyle} value={model?.id ?? ""} onChange={e => setSelected(e.target.value)}>
-+          {visible.map(m => <option key={m.id} value={m.id}>{m.provider_name} · {m.model_id}</option>)}
++          {!model && <option value="">Select a model</option>}{visible.map(m => <option key={m.id} value={m.id}>{m.provider_name} · {m.model_id}</option>)}
 +        </select></label>
 +      </div>
-+      {model ? <TestPrompt key={model.id} model={model} /> : <p>No enabled chat models available.</p>}
++      {model ? <TestPrompt key={model.id} model={model} /> : <p>The requested model is unavailable. Choose an enabled chat model.</p>}
 +    </>}
 +  </section>;
 +}
@@ -142,7 +142,7 @@ diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 --- a/src/pages/LLMProviders.tsx
 +++ b/src/pages/LLMProviders.tsx
-@@ -1,5 +1,236 @@
+@@ -1,5 +1,244 @@
 -export function LLMProviders() {
 -  return (
 -    <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">LLM Providers</h1>
@@ -190,10 +190,12 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +  const defaults = useQuery<Defaults>("/v1/admin/llm/provider-defaults");
 +  const [editor, setEditor] = useState<Editor>();
 +  const [notice, setNotice] = useState("");
++  const [registered, setRegistered] = useState<{ name: string; id: string }>();
 +  const [busy, setBusy] = useState(false);
 +  const { navigate } = useRouter();
 +  const refresh = () => void list.refetch().catch(() => {});
-+  function saved(text: string) {
++  function saved(text: string, registration?: { name: string; id: string }) {
++    setRegistered(registration);
 +    setEditor(undefined);
 +    setNotice(text);
 +    refresh();
@@ -207,7 +209,12 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +        <Button onClick={() => setEditor({ mode: "provider" })}><Plus />Add provider</Button>
 +      </div>
 +    </header>
-+    {notice && <p role="status" className="flex items-center gap-2 text-sm"><CheckCircle2 className="size-4" />{notice}</p>}
++    {notice && <div role="status" className="flex flex-wrap items-center gap-2 break-all text-sm">
++      <CheckCircle2 className="size-4" />{notice}
++      {registered && <Button size="sm" onClick={() => navigate("/app/llm/models?" + new URLSearchParams({
++        provider: registered.name, registration: registered.id,
++      }))}>Test this model</Button>}
++    </div>}
 +    {list.error && <p role="alert">Could not refresh providers. {list.error.message}</p>}
 +    {list.isLoading && <p>Loading providers…</p>}
 +    {list.data?.total === 0 && <p>No providers configured.</p>}
@@ -215,10 +222,10 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +      {list.data?.providers.map(p => <Card key={p.id} className="min-w-0 gap-4 px-5">
 +        <div className="flex items-start justify-between gap-2">
 +          <div className="min-w-0">
-+            <h2 className="flex items-center gap-2 break-all text-lg font-semibold"><Server className="size-4 shrink-0" />{p.name}</h2>
++            <h2 className="flex items-center gap-2 break-all text-lg font-semibold"><Server className="size-4 shrink-0" /><span className="min-w-0">{p.name}</span></h2>
 +            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
 +              <span className="inline-flex items-center gap-1.5"><span className={"size-2 rounded-full " + (p.enabled ? "bg-emerald-500" : "bg-neutral-400")} />
-+                {p.enabled ? "Enabled" : "Disabled"}</span> · {p.provider_type.replace(/_/g, " ")} · {p.model_count ?? 0} models
++                {p.enabled ? "Enabled" : "Disabled"}</span> · {p.provider_type.replace(/_/g, " ")} · {p.model_count ?? 0} {p.model_count === 1 ? "model" : "models"}
 +            </div>
 +          </div>
 +          <Button size="sm" variant="outline" aria-label={"Edit " + p.name} onClick={() => setEditor({ mode: "provider", provider: p })}><Pencil />Edit</Button>
@@ -230,8 +237,8 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +        </div>
 +        <div className="flex flex-wrap gap-2 border-t pt-4">
 +          <Button size="sm" variant="outline" onClick={() => setEditor({ mode: "model", provider: p })}><Plus />Add model</Button>
-+          <Button size="sm" disabled={!p.enabled || !p.model_count} onClick={() =>
-+            navigate("/app/llm/models?provider=" + encodeURIComponent(p.name))}>Test {p.name} models</Button>
++          <Button size="sm" className="max-w-full" disabled={!p.enabled || !p.model_count} onClick={() =>
++            navigate("/app/llm/models?provider=" + encodeURIComponent(p.name))}><span className="truncate">Test {p.name} models</span></Button>
 +        </div>
 +        <Connection key={p.updated_at} provider={p} />
 +      </Card>)}
@@ -263,7 +270,7 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +  </div>;
 +}
 +
-+type SaveProps = { busy: boolean; setBusy: (value: boolean) => void; saved: (text: string) => void };
++type SaveProps = { busy: boolean; setBusy: (value: boolean) => void; saved: (text: string, registration?: { name: string; id: string }) => void };
 +
 +function ProviderForm({ provider: p, defaults, busy, setBusy, saved }: SaveProps & { provider?: Provider; defaults?: Defaults }) {
 +  const [kind, setKind] = useState<Kind>((p?.provider_type as Kind) || "openai_compatible");
@@ -321,7 +328,7 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +            {Object.entries(kinds).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
 +          </select>
 +        </label>
-+        <label className={label}>API base URL<Input type="url" value={base} maxLength={512} required={!p || !!p.api_base}
++        <label className={label}>API base URL<Input type="url" value={base} maxLength={512} required={!p || !!p.api_base || kind !== p.provider_type}
 +          onChange={e => setBase(e.target.value)} placeholder={kind === "azure_openai" ? "Azure resource origin" : "https://host/v1"} /></label>
 +        {p && (base.trim() !== (p.api_base ?? "") || kind !== p.provider_type) &&
 +          <p className="text-sm font-medium">Changing the destination can send the saved credential to another service. Verify the address and replace the key if needed.</p>}
@@ -359,14 +366,15 @@ diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
 +    const payload: LLMModelCreate = { provider_id: provider.id, model_id: model, model_name: model };
 +    setBusy(true);
 +    try {
-+      await api.post("/v1/llm/models", payload);
-+      saved(model + " registered with " + provider.name + ".");
++      const added = await api.post<{ id: string }>("/v1/llm/models", payload);
++      saved(model + " registered with " + provider.name + ".",
++        provider.enabled ? { name: provider.name, id: added.id } : undefined);
 +    } catch (e) {
 +      setError(failure(e, "This provider already has that model. Check the enabled models in Model testing."));
 +    } finally { setBusy(false); }
 +  }
 +  return <>
-+    <DialogTitle>Add model to {provider.name}</DialogTitle>
++    <DialogTitle className="break-all pr-6">Add model to {provider.name}</DialogTitle>
 +    <DialogDescription>Register one chat model. Discovering models uses this provider’s saved connection.</DialogDescription>
 +    <form onSubmit={submit} className="space-y-4">
 +      <Button type="button" variant="outline" disabled={busy || discover.isLoading}

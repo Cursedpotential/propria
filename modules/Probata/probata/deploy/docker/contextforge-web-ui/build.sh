@@ -20,4 +20,4 @@ index=$(mktemp -d)
     git -C "$src" diff --exit-code --quiet
     test -z "$(git -C "$src" ls-files --others --exclude-standard)"
 )
-docker build -t local/propria-contextforge-web-ui:0.4.0-providers-2 "$src"
+docker build -t local/propria-contextforge-web-ui:0.4.0-providers-3 "$src"
