@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import stat
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,6 +10,7 @@ from urllib.parse import quote
 
 from propria_containerkit.listing import home_for
 from propria_containerkit.membership import MembershipStore
+from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.preview import PinnedPreviewUnavailable
 
 
@@ -23,16 +25,81 @@ class CellVault:
         self.members = {m["association_id"]: m.get("package_id")
                         for m in store.bundle(cell, self.revision)["included_associations"]}
         self.copies = {}
+        self.latest = {}
+        self.moves = {}
+        self.verified = {}
         for file in Path(os.environ["PROPRIA_CELL_RECEIPTS"]).glob("*.jsonl"):
             with file.open(encoding="utf8") as rows:
                 for line in rows:
                     if not line.endswith("\n"):
                         continue
                     row = json.loads(line)
-                    if row["cell"] != cell or row["event"] != "verified copy":
+                    if row["cell"] != cell:
                         continue
-                    source = row["source"]
-                    self.copies[self.identity(source)] = row
+                    if row.get("contract") == "studio.vault-move/v1":
+                        # The publisher appends all events for one Package to one journal.
+                        self.moves[row["package"]] = row
+                        continue
+                    operation = row["operation"]
+                    self.latest[operation] = row
+                    if row["event"] == "verified copy":
+                        self.verified[operation] = row
+                        if row.get("source"):
+                            self.copies[self.identity(row["source"])] = row
+
+    def require_completed(self, package_id):
+        """Read only ledger metadata. The storage worker verifies the actual bytes."""
+        receipt = self.moves.get(package_id)
+        expected = {a for a, pid in self.members.items() if pid == package_id}
+        if not expected or not receipt or receipt.get("event") != "completed move":
+            raise PinnedPreviewUnavailable("Package move is incomplete", 409)
+        try:
+            self._check_move(receipt, expected)
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise PinnedPreviewUnavailable("Package move does not match the current vault inventory", 409) from exc
+        return receipt
+
+    def _check_move(self, receipt, expected):
+        if (receipt["contract"] != "studio.vault-move/v1" or receipt["membership_revision"] != self.revision
+                or not all(receipt[k] for k in ("library", "operation", "actor", "time", "commit"))):
+            raise ValueError("Incomplete or obsolete move")
+        manifest = receipt["manifest"]
+        parts = manifest["path"].split("/")
+        if (len(parts) != 5 or parts[:2] != ["", self.home["folder"]]
+                or parts[2] in ("", ".", "..") or parts[3:] != [PACKAGE_METADATA, "manifest.json"]):
+            raise ValueError("Wrong Package manifest")
+        root = "/".join(parts[:3]) + "/"
+        seen, paths, operations = set(), set(), set()
+        for item in [manifest, *receipt["members"]]:
+            op = item["operation"]
+            verified = self.verified[op]
+            path = item["path"]
+            if (path in paths or op in operations or not path.startswith(root)
+                    or any(p in ("", ".", "..") for p in path[1:].split("/"))
+                    or verified["library"] != receipt["library"] or verified["package"] != receipt["package"]
+                    or not verified["commit"] or verified["size"] < 0
+                    or not re.fullmatch("[0-9a-f]{64}", verified["sha256"])
+                    or any(verified[k] != item[k] for k in ("path", "size", "sha256", "commit"))):
+                raise ValueError("Unverified Package member")
+            paths.add(path)
+            operations.add(op)
+            ids = set(item.get("association_ids", []))
+            if seen & ids or ids and item is manifest:
+                raise ValueError("Duplicate or misplaced association")
+            seen.update(ids)
+            if verified.get("source"):
+                removal = self.latest[op]
+                if (removal["event"] != "source removal verified" or removal["source_state"] != "absent"
+                        or not removal["actor"] or not removal["time"]
+                        or any(removal[k] != verified[k] for k in
+                               ("source", "library", "package", "path", "size", "sha256", "commit"))):
+                    raise ValueError("Source removal unconfirmed")
+            elif ids or self.latest[op] != verified:
+                raise ValueError("Original lacks provenance or generated file changed")
+        if seen != expected or root + PACKAGE_METADATA + "/package.yaml" not in paths:
+            raise ValueError("Package membership or metadata incomplete")
+        if set(manifest["inventory_operations"]) != operations - {manifest["operation"]}:
+            raise ValueError("Inventory mismatch")
 
     @staticmethod
     def identity(source):

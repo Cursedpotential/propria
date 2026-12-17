@@ -7,10 +7,7 @@ import asyncio
 import hashlib
 import json
 import os
-import secrets
 from pathlib import Path, PurePosixPath
-from urllib.parse import urlsplit
-from uuid import UUID
 
 import httpx
 from casebible_index.object_store import ObjectStoreError
@@ -18,71 +15,9 @@ from propria_containerkit.locations import primary_storage_scheme
 from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, digest_id, utcnow
 
 from server.studio.cell_vault import CellVault
+from server.studio.seafile_client import Library
 from server.studio.live import with_password_file
 from server.studio.placement import PlacementService
-
-
-class Library:
-    def __init__(self, client, config, library):
-        self.client = client
-        self.base = config["base_url"].rstrip("/")
-        self.headers = {"Authorization": "Token " + config["api_token"]}
-        self.repo = f"/api2/repos/{UUID(library)}/"
-
-    async def api(self, endpoint="", **params):
-        response = await self.client.get(self.base + self.repo + endpoint,
-                                         headers=self.headers, params=params)
-        response.raise_for_status()
-        return response.json()
-
-    def transfer(self, link):
-        parts = urlsplit(link)
-        if not parts.path.startswith("/seafhttp/"):
-            raise ValueError("Unexpected Seafile transfer path")
-        return self.base + parts.path + ("?" + parts.query if parts.query else "")
-
-    async def prepare(self, path):
-        for parent in reversed(path.parents):
-            if parent == PurePosixPath("/"):
-                continue
-            listing = await self.api("dir/", p=str(parent.parent))
-            if not any(f["name"] == parent.name and f["type"] == "dir" for f in listing):
-                result = await self.client.post(self.base + self.repo + "dir/", headers=self.headers,
-                                                params={"p": str(parent)}, data={"operation": "mkdir"})
-                result.raise_for_status()
-        return any(f["name"] == path.name for f in await self.api("dir/", p=str(path.parent)))
-
-    async def upload(self, path, source, size):
-        link = await self.api("upload-link/", p=str(path.parent))
-        boundary = secrets.token_hex(24)
-        start = (f'--{boundary}\r\nContent-Disposition: form-data; name="parent_dir"\r\n\r\n{path.parent}\r\n'
-                 f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
-                 'Content-Type: application/octet-stream\r\n\r\n').encode()
-        end = f"\r\n--{boundary}--\r\n".encode()
-
-        async def body():
-            yield start
-            async for part in source:
-                yield part
-            yield end
-
-        response = await self.client.post(
-            self.transfer(link), content=body(),
-            headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                     "Content-Length": str(len(start) + size + len(end))})
-        if not response.is_success:
-            raise ValueError(f"Upload returned {response.status_code}")
-
-    async def checksum(self, path, revision):
-        link = await self.api("file/revision/", p=str(path), commit_id=revision)
-        digest, count = hashlib.sha256(), 0
-        async with self.client.stream("GET", self.transfer(link)) as response:
-            if response.status_code != 200:
-                raise ValueError(f"Revision read returned {response.status_code}")
-            async for part in response.aiter_bytes():
-                digest.update(part)
-                count += len(part)
-        return digest.hexdigest(), count
 
 
 async def inventory(service, cell, package=None):
