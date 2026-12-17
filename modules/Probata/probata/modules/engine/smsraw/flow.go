@@ -95,7 +95,8 @@ func (a Activities) service(source *SourceStore) (*Service, error) {
 			"SMS source store is missing from the source pin", "SMSSourceStoreMissing", nil)
 	}
 	if a.ResolveStore == nil {
-		return nil, errors.New("SMS source store is unavailable")
+		return nil, temporal.NewNonRetryableApplicationError(
+			"SMS processing requires a completed Cell move and a vault worker", "SMSCellVaultRequired", nil)
 	}
 	return a.ResolveStore(*source)
 }
