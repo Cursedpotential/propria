@@ -20,7 +20,7 @@ services:
       target: /app/plugins/propria
       read_only: true
     labels:
-      traefik.enable: 'false'
+      - traefik.enable=false
     mem_limit: 1g
     healthcheck:
       test:
