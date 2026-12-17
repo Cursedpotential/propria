@@ -22,7 +22,7 @@ def check(ok, detail):
 
 def state(workspace, cell, package):
     vault = CellVault(workspace, cell)
-    check(package in vault.members.values(), "Package is outside current Cell membership")
+    check(package is None or package in vault.members.values(), "Package is outside current Cell membership")
     return vault
 
 
@@ -36,9 +36,57 @@ def snapshot(workspace, cell, package):
         completed = None
     return dict(cell=cell, package=package, membership_revision=vault.revision,
                 home={k: vault.home[k] for k in ("folder", "prefix", "bucket")},
-                latest={k: v for k, v in vault.latest.items() if v["package"] == package},
-                verified={k: v for k, v in vault.verified.items() if v["package"] == package},
+                latest={k: v for k, v in vault.latest.items() if v.get("package") == package},
+                verified={k: v for k, v in vault.verified.items() if v.get("package") == package},
                 completed=completed)
+
+
+def cell_snapshot(workspace, cell):
+    from propria_containerkit.membership import MembershipStore
+    from propria_containerkit.metadata_paths import CELL_METADATA
+
+    if not workspace.get_created_container(cell):
+        raise HTTPException(404, "Unknown Cell")
+    vault = CellVault(workspace, cell)
+    header = MembershipStore(workspace)._revision(cell)
+    check(header["revision"] == vault.revision, "Cell membership changed")
+    root = "/" + vault.home["folder"] + "/" + CELL_METADATA + "/"
+
+    def scoped(rows):
+        return {op: row for op, row in rows.items()
+                if row.get("package") is None and row["path"].startswith(root)}
+
+    return dict(cell=cell, package=None, membership_revision=vault.revision,
+                membership_revision_id=header["unit_id"], membership_digest=header["digest"],
+                package_ids=sorted(set(vault.members.values()) - {None, ""}),
+                home={k: vault.home[k] for k in ("folder", "prefix", "bucket")},
+                latest=scoped(vault.latest), verified=scoped(vault.verified))
+
+
+async def cell_inventory(service, home_prefix):
+    """Keep each configured source version distinct, even for equal relative paths."""
+    from propria_containerkit.metadata_paths import CELL_METADATA
+    from server.studio.placement_locations import active_stores
+
+    prefix = home_prefix + CELL_METADATA + "/"
+    items = []
+    for scheme, bucket in sorted(active_stores(service.env)):
+        async with service.object_store(scheme, bucket) as store:
+            marker = version = None
+            while True:
+                page = await store.list_versions(prefix, delimiter=None, key_marker=marker,
+                                                 version_id_marker=version, max_keys=500)
+                for obj in page.versions:
+                    check(obj.key.startswith(prefix) and obj.version_id and obj.version_id != "null",
+                          "Invalid Cell metadata source")
+                    head = await store.head_optional(obj.key)
+                    check(head and head["version"] == obj.version_id, "Cell metadata version changed")
+                    items.append(dict(storage_scheme=scheme, bucket=bucket, key=obj.key,
+                                      version=obj.version_id, size=head["size"], sha256=head.get("sha256")))
+                marker, version = page.next_key_marker, page.next_version_marker
+                if not marker:
+                    break
+    return items
 
 
 def validate_file(vault, event, root):
@@ -57,7 +105,7 @@ def validate_file(vault, event, root):
               "Transfer identity differs from its source pin")
     previous = vault.latest.get(op)
     if previous:
-        check(all(event[k] == previous[k] for k in ("library", "cell", "package", "path", "source")),
+        check(all(event[k] == previous.get(k) for k in ("library", "cell", "package", "path", "source")),
               "Operation already belongs to another source or destination")
         check(previous["event"] != "source removal verified", "Operation already retired")
     if kind == "transfer intent":
@@ -103,6 +151,9 @@ def append(workspace, cell, package, event, revision, folder, associations):
         op = event["operation"]
         check(re.fullmatch("[0-9a-f]{32}", op), "Invalid operation ID")
         root = "/" + vault.home["folder"] + "/" + folder + "/"
+        if package is None:
+            check(event["event"] in ("transfer intent", "verified copy", "failed"),
+                  "Only Cell metadata copy events are supported")
         if event["event"] == "completed move":
             name = "move-" + hashlib.sha256((cell + "/" + package).encode()).hexdigest() + ".jsonl"
         else:
@@ -114,7 +165,7 @@ def append(workspace, cell, package, event, revision, folder, associations):
             for line in out:
                 check(line.endswith(b"\n"), "Journal has a partial write")
                 old = json.loads(line)
-                check(old["cell"] == cell and old["package"] == package, "Journal identity collision")
+                check(old["cell"] == cell and old.get("package") == package, "Journal identity collision")
                 if old == event:
                     return {"operation": op, "event": event["event"], "recorded": True, "replayed": True}
             if event["event"] == "completed move":

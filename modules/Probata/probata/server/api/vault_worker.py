@@ -37,11 +37,17 @@ def completed_move(workspace, cell_id: str, package_id: str) -> dict:
 def register_vault_worker(app: FastAPI) -> None:
     route = "/v1/studio/cells/{cell_id}/packages/{package_id}/move-receipts"
 
-    async def current_files(request, cell_id, package_id):
+    def placement(request):
         studio = getattr(request.app.state, "container_studio", None)
         service = getattr(studio.app.state, "placement_service", None) if studio is not None else None
         if service is None:
             raise HTTPException(503, "Studio placement is unavailable")
+        if not getattr(service.workspace, "documents_ready", False):
+            raise HTTPException(503, "Studio is loading Cell membership", headers={"Retry-After": "5"})
+        return service
+
+    async def current_files(request, cell_id, package_id):
+        service = placement(request)
         files = []
         after = ""
         revision = None
@@ -54,6 +60,34 @@ def register_vault_worker(app: FastAPI) -> None:
             after = page.get("next_cursor")
             if not after:
                 return service, revision, files
+
+    cell_route = "/v1/studio/cells/{cell_id}/move-receipts"
+
+    @app.get(cell_route, tags=["studio"], summary="Read Cell metadata versions and their operation receipts")
+    async def cell_receipts(cell_id: str, request: Request, response: Response, inventory: bool = False) -> dict:
+        from server.studio.move_journal import cell_inventory, cell_snapshot
+
+        require_worker(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        service = placement(request)
+        result = await run_in_threadpool(cell_snapshot, service.workspace, cell_id)
+        if inventory:
+            result["items"] = await cell_inventory(service, result["home"]["prefix"])
+            fresh = await run_in_threadpool(cell_snapshot, service.workspace, cell_id)
+            if fresh["membership_revision_id"] != result["membership_revision_id"]:
+                raise HTTPException(409, "Cell membership changed")
+        return result
+
+    @app.post(cell_route, tags=["studio"], summary="Record a verified Cell metadata operation")
+    async def cell_record(cell_id: str, request: Request, body: dict) -> dict:
+        from propria_containerkit.metadata_paths import CELL_METADATA
+        from server.studio.move_journal import append, cell_snapshot
+
+        require_worker(request)
+        service = placement(request)
+        current = await run_in_threadpool(cell_snapshot, service.workspace, cell_id)
+        return await run_in_threadpool(append, service.workspace, cell_id, None, body,
+                                       current["membership_revision"], CELL_METADATA, {})
 
     @app.get(route, tags=["studio"], summary="Read current Package membership and transfer receipts")
     async def receipts(cell_id: str, package_id: str, request: Request, response: Response,
