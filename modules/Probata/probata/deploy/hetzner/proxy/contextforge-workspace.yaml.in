@@ -1,0 +1,48 @@
+http:
+  routers:
+    cf-workspace:
+      rule: Host(`${CF_MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      entryPoints: [https]
+      priority: 511
+      service: hetzner-contextforge@file
+      middlewares: [cf-workspace-path, cf-workspace-auth]
+      tls: {}
+    cf-workspace-internal:
+      rule: Host(`${CF_PRIVATE_HOST}`) && PathRegexp(`^/contextforge/mcp/?$`)
+      entryPoints: [https]
+      priority: 601
+      service: hetzner-contextforge@file
+      middlewares: [tailnet-only@file, cf-workspace-path, cf-workspace-auth]
+      tls: {}
+    cf-workspace-discovery:
+      rule: Host(`${CF_MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      entryPoints: [https]
+      priority: 531
+      service: named-metadata@file
+      middlewares: [cf-workspace-file, named-metadata-type@file]
+      tls: {}
+    cf-workspace-card:
+      rule: Host(`${CF_MCP_HOST}`) && Method(`GET`) && Path(`/mcp/server-card`)
+      priority: 511
+      entryPoints: [https]
+      service: cf-workspace-card
+      tls: {}
+  middlewares:
+    cf-workspace-path:
+      replacePath:
+        path: /servers/e49487255ae5448bb162b211334e74f8/mcp
+    cf-workspace-auth:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://${CF_MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: "8ff491acb380441c9d3fd0f5f05ebaf4"
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://${CF_MCP_HOST}/.well-known/oauth-protected-resource/mcp"'
+    cf-workspace-file:
+      replacePath:
+        path: /contextforge-named-resource.json
+  services:
+    cf-workspace-card:
+      loadBalancer:
+        servers:
+          - url: http://contextforge-workspace:8080
