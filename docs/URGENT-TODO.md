@@ -25,6 +25,7 @@
 - [ ] SurrealDB, PostgreSQL, and Tailscale MCP access. Review a shared storage discovery entry point with separately scoped database providers.
 - [ ] Cloudflare. Federate the existing vendor-hosted `https://mcp.cloudflare.com/mcp` through ContextForge with Cloudflare OAuth enabled.
 - [ ] ContextForge. Provide access to the gateway and documentation skills for using it.
+- [ ] Court Filing System hosted rewrite, after ContextForge. Inventory the original installed plugin against the hosted release, then restore and verify the full original feature set through the current plugin format and live client. [Existing hosted release](tooling/court-filing-system/README.md)
 - [ ] Connector metadata. Fill supported fields with accurate descriptions and verify what clients display.
 - [ ] Holdings TASK-68. Install Filestash SQLite full-text search and the requested file widgets, verify the existing tree and exact file opens, and match authorized local-disk and shared-drive access from OpenList. Check the dedicated Backblaze connector and native virtual filesystem against the scoped production credentials.
 
