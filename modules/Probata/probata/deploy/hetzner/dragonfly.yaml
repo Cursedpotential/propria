@@ -4,9 +4,8 @@ services:
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.30.3
     container_name: propria-dragonfly
     restart: unless-stopped
-    env_file:
-      - path: /data/probata/secrets/hetzner/dragonfly.env
-        format: raw
+    environment:
+      - DFLY_requirepass
     ulimits:
       memlock: -1
     command:

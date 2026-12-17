@@ -1,6 +1,6 @@
 # ContextForge Web UI on Hetzner
 
-The [dedicated portal](https://contextforge-ui.int.mitechconsult.com/app/) runs IBM [v0.4.0](https://github.com/IBM/contextforge-web-ui/releases/tag/v0.4.0) from commit `30b88cfeb058dc4013e14b0f7a4c0ff9dd33003e`. Coolify runs the [gateway](../../../../../compose.contextforge-hetzner.yaml). The [Hetzner Compose file](../../hetzner/contextforge.yaml) runs only the Web UI and a private Redis session store in the current deployment. The [private router](../../hetzner/proxy/propria-private-admin.yaml) sends GET requests for the original admin entry points to the Web UI. Tailnet access remains required. Use `/admin/login?legacy=1` or `/admin/?legacy=1` on the gateway for an explicit fallback. The historical OVH Dockerfile and compose-integration.patch target the old 0.3.2 deployment.
+The [dedicated portal](https://contextforge-ui.int.mitechconsult.com/app/) runs IBM [v0.4.0](https://github.com/IBM/contextforge-web-ui/releases/tag/v0.4.0) from commit `30b88cfeb058dc4013e14b0f7a4c0ff9dd33003e`. Coolify runs the [gateway](../../../../../compose.contextforge-hetzner.yaml). The [Hetzner Compose file](../../hetzner/contextforge.yaml) runs the Web UI under Coolify. Its REDIS_URL points to the existing authenticated Dragonfly service on the private network, logical database 14. The [private router](../../hetzner/proxy/propria-private-admin.yaml) sends GET requests for the original admin entry points to the Web UI. Tailnet access remains required. Use `/admin/login?legacy=1` or `/admin/?legacy=1` on the gateway for an explicit fallback. The historical OVH Dockerfile and compose-integration.patch target the old 0.3.2 deployment.
 
 ## Build and release
 
@@ -8,20 +8,9 @@ Run [build.sh](build.sh) on the target VPS with a source directory reserved for 
 
 ```sh
 sh build.sh /mnt/HC_Volume_107813685/contextforge/builds/web-ui-040/upstream
-cd /mnt/HC_Volume_107813685/contextforge
-docker compose --env-file contextforge.env config --quiet
-docker compose --env-file contextforge.env up -d web_ui
 ```
 
-The deployment directory contains the reviewed Compose definition as `compose.yaml`. Its `.env` symlink points to the protected `contextforge.env`. Compose projects only the issuer, client ID and secret into the UI from the existing generic SSO settings. Do not print expanded Compose configuration. The Redis service has no published ports and no persistent sessions across Redis recreation. The Web UI itself publishes no host port. The ChatGPT workspace gets the dedicated URI via `CF_ADMIN_URL`.
-
-Set `APP_DOMAIN` to the gateway HTTPS origin and `WEB_UI_PUBLIC_ORIGIN` to the portal HTTPS origin in that shared environment file. Omit trailing slashes. Render the router from this directory before installation. Review the output and install the rendered file in the private proxy's dynamic configuration directory. The checked-in YAML contains placeholders.
-
-```sh
-python3 render_router.py ../../hetzner/proxy/propria-private-admin.yaml /mnt/HC_Volume_107813685/contextforge/contextforge.env
-```
-
-The gateway has moved to Coolify. Its shared network alias is `contextforge`. Target `web_ui` explicitly as shown above. An unqualified Compose up would also start the previous gateway definition. Stopping the entire project would remove the portal and sessions.
+Use the GitHub application in Coolify for releases. The portal uses the existing pinned local image and the shared probata network. Keep the gateway and portal release pins separate. Store UI OIDC settings and the authenticated Dragonfly URL as runtime variables on the portal application. Synchronize the client secret after rotation. The private gateway alias is `contextforge`. Disable automatic deployments and check the signed-in provider page after release. Keep session key prefixes unchanged to retain valid sign-ins.
 
 ## Authentication
 
