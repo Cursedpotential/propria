@@ -1,0 +1,24 @@
+[Unit]
+Description=Private Seafile metadata relay for %i
+After=docker.service tailscaled.service network-online.target
+Requires=docker.service tailscaled.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+DynamicUser=yes
+EnvironmentFile=/etc/propria-seafile-metadata/%i.env
+EnvironmentFile=-/run/propria-seafile-metadata-%i/target.env
+RuntimeDirectory=propria-seafile-metadata-%i
+ExecStartPre=+/usr/bin/python3 /usr/local/libexec/seafile-metadata-target.py
+ExecStart=/usr/bin/socat TCP4-LISTEN:${LISTEN_PORT},bind=${BIND_ADDR},range=${FILE_HOST}/32,reuseaddr,fork,max-children=96 TCP4:${BACKEND}:${SERVICE_PORT},connect-timeout=10
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+Restart=always
+RestartSec=8
+
+[Install]
+WantedBy=multi-user.target
