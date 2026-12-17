@@ -1,0 +1,201 @@
+http:
+  routers:
+    code-custom-runtime:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`custom-runtime.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-custom-runtime-path
+      - code-custom-runtime-identity
+    code-custom-runtime-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`custom-runtime.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-custom-runtime-file
+      - named-metadata-type@file
+    code-drive-triage:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`drive-triage.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-drive-triage-path
+      - code-drive-triage-identity
+    code-drive-triage-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`drive-triage.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-drive-triage-file
+      - named-metadata-type@file
+    code-file-toolkit:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`file-toolkit.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-file-toolkit-path
+      - code-file-toolkit-identity
+    code-file-toolkit-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`file-toolkit.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-file-toolkit-file
+      - named-metadata-type@file
+    code-holdings-read:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`holdings-read.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-holdings-read-path
+      - code-holdings-read-identity
+    code-holdings-read-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`holdings-read.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-holdings-read-file
+      - named-metadata-type@file
+    code-holdings-write:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`holdings-write.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-holdings-write-path
+      - code-holdings-write-identity
+    code-holdings-write-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`holdings-write.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-holdings-write-file
+      - named-metadata-type@file
+    code-people-discovery:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`people-discovery.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-people-discovery-path
+      - code-people-discovery-identity
+    code-people-discovery-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`people-discovery.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-people-discovery-file
+      - named-metadata-type@file
+  middlewares:
+    code-custom-runtime-path:
+      replacePath:
+        path: /servers/c67acc8362244ef8b3f9f8c8a381af87/mcp
+    code-custom-runtime-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://custom-runtime.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 787ed384bf3c4ccc970cc49ecab20e97
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://custom-runtime.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-custom-runtime-file:
+      replacePath:
+        path: /custom-runtime-named-resource.json
+    code-drive-triage-path:
+      replacePath:
+        path: /servers/8014ba3478954c4bb796e60e3226dcaa/mcp
+    code-drive-triage-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://drive-triage.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 085629d5f7ac49feb94e90823a963b95
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://drive-triage.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-drive-triage-file:
+      replacePath:
+        path: /drive-triage-named-resource.json
+    code-file-toolkit-path:
+      replacePath:
+        path: /servers/8844f525765a4a85834fd5ba6e37793a/mcp
+    code-file-toolkit-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://file-toolkit.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 894144ffe13c450faf19f71e4f06fdbf
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://file-toolkit.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-file-toolkit-file:
+      replacePath:
+        path: /file-toolkit-named-resource.json
+    code-holdings-read-path:
+      replacePath:
+        path: /servers/fe850a62acf4458eb6d6b966ae888bbf/mcp
+    code-holdings-read-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://holdings-read.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 0ba56de9436845e38c8ef4d0414325c2
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://holdings-read.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-holdings-read-file:
+      replacePath:
+        path: /holdings-read-named-resource.json
+    code-holdings-write-path:
+      replacePath:
+        path: /servers/371eceefc50d40a6bcbab6b310bc37d0/mcp
+    code-holdings-write-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://holdings-write.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 4134ce756e58492da1fd7553c22ddeb9
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://holdings-write.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-holdings-write-file:
+      replacePath:
+        path: /holdings-write-named-resource.json
+    code-people-discovery-path:
+      replacePath:
+        path: /servers/6c8adfa46bb74dfdba30afa366daabc0/mcp
+    code-people-discovery-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://people-discovery.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: 9c1edb4216874d878be7faeaf68e9f83
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://people-discovery.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-people-discovery-file:
+      replacePath:
+        path: /people-discovery-named-resource.json
