@@ -91,7 +91,7 @@ def register_vault_worker(app: FastAPI) -> None:
 
     @app.get(route, tags=["studio"], summary="Read current Package membership and transfer receipts")
     async def receipts(cell_id: str, package_id: str, request: Request, response: Response,
-                       inventory: bool = False) -> dict:
+                       inventory: bool = False, retained_sms: bool = False) -> dict:
         from server.studio.move_journal import snapshot
         require_worker(request)
         response.headers["Cache-Control"] = "private, no-store"
@@ -100,6 +100,8 @@ def register_vault_worker(app: FastAPI) -> None:
         result["files"] = files
         if result["membership_revision"] != revision:
             raise HTTPException(409, "Cell membership changed")
+        if retained_sms and (not inventory or result['completed']):
+            raise HTTPException(409, "Retained parts require an active move inventory")
         if inventory and not result['completed']:
             from server.tools.repair.studio_seafile import inventory as source_inventory
             try:
@@ -109,6 +111,9 @@ def register_vault_worker(app: FastAPI) -> None:
             if home != result["home"] or observed != revision:
                 raise HTTPException(409, "Cell membership changed")
             result["items"] = items
+            if retained_sms:
+                from server.studio.retained_sms import retained_sms as selection
+                result["retained_sms"] = await selection(service.workspace, result)
         return result
 
     @app.post(route, tags=["studio"], summary="Append one verified storage operation event")

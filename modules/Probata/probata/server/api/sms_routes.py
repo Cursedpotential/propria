@@ -664,7 +664,7 @@ async def saved_message_preview(app, source_ref: str, body=None):
         raise HTTPException(409, "File revision changed. Reopen the Package.")
     if body.cursor is not None and not re.fullmatch(r"[1-9][0-9]{0,5}", body.cursor):
         raise HTTPException(422, "Invalid message page")
-    return await _saved_page(pin, int(body.cursor or "1"), body.limit)
+    return await _saved_page(app, pin, int(body.cursor or "1"), body.limit)
 
 
 def _preview_sender(row, direction):
@@ -704,12 +704,15 @@ async def _fill_preview_names(messages):
                 msg.update(sender_name=next(iter(matches))[1], sender_name_source="registry")
 
 
-async def _saved_page(pin: PinnedBackup, page: int, size: int = 25):
+async def _saved_page(app, pin: PinnedBackup, page: int, size: int = 25):
     """Read a bounded page of previously selected messages from this exact Package only."""
     identities = [(pin.address, pin.version)]
     if pin.original:
         identities.append(pin.original)
     ids = [run["run_id"] for identity in identities for run in await _exact_runs(pin, identity)]
+    if not ids and pin.original:
+        from server.studio.retained_sms import recovered_preview_run
+        ids = [await recovered_preview_run(_placement_service(app).workspace, pin)]
     if not ids:
         raise HTTPException(409, "No saved messages for this backup revision")
     holder = pin.proof["holder"]
