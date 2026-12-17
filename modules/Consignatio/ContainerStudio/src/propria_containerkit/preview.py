@@ -507,9 +507,9 @@ def placed_raw(unit, member, entry, placed_reader, resources, range_header):
             headers["Content-Length"] = str(length)
         stream = resources.enter_context(open_entry(source, member, entry, size=size))
         return iter_chunks(stream), media, 200, headers
-    if size > MAX_RAW:
-        raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
     start, stop = _range_bounds(range_header, size) if range_header else (0, size)
+    if stop - start > MAX_RAW:
+        raise ValueError(f"Too large to preview, {(stop - start) / 1024 ** 2:.0f} MB")
     headers.update({"Accept-Ranges": "bytes", "Content-Length": str(stop - start)})
     if range_header:
         headers["Content-Range"] = f"bytes {start}-{stop - 1}/{size}"

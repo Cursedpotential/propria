@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
 from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import BinaryIO
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -250,11 +252,13 @@ class GoogleDriveStore:
         params: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
         json_body: dict[str, object] | None = None,
-        content: bytes | None = None,
+        content: bytes | AsyncIterator[bytes] | None = None,
     ) -> httpx.Response:
         refreshed_auth = False
         token = await self._get_access_token()
         for attempt in range(_MAX_RETRIES + 1):
+            if attempt and content is not None and not isinstance(content, bytes):
+                raise ObjectStoreError("Cannot replay a consumed upload stream. Recheck the destination before retrying.")
             req_headers = dict(headers or {})
             req_headers["authorization"] = f"Bearer {token}"
             try:
@@ -769,7 +773,33 @@ class GoogleDriveStore:
         if_none_match: bool = False,
         metadata: dict[str, str] | None = None,
     ) -> str:
-        """Upload ``body`` to ``key`` via Drive resumable upload and return ``<fileId>:<revId>``."""
+        """Upload a bounded buffer and return its exact revision."""
+        return await self._upload(key, body, len(body), content_type, if_none_match, metadata)
+
+    async def restore_stream(self, key: str, stream: BinaryIO, size: int, sha256: str) -> str:
+        """Create only a missing original. Withhold the final block until the whole digest matches."""
+        if size <= 0 or not sha256:
+            raise ObjectStoreError("An original needs a size and SHA-256")
+
+        async def checked() -> AsyncIterator[bytes]:
+            remaining = size
+            digest = hashlib.sha256()
+            while remaining:
+                block = await asyncio.to_thread(stream.read, min(remaining, 1024 * 1024))
+                if not block:
+                    raise ObjectStoreError("The original ended early")
+                digest.update(block)
+                remaining -= len(block)
+                if not remaining and (digest.hexdigest() != sha256 or await asyncio.to_thread(stream.read, 1)):
+                    raise ObjectStoreError("Original size or SHA-256 changed during upload")
+                yield block
+
+        return await self._upload(key, checked(), size, "application/octet-stream", True, None, retain=True)
+
+    async def _upload(
+        self, key: str, body: bytes | AsyncIterator[bytes], size: int, content_type: str,
+        if_none_match: bool, metadata: dict[str, str] | None, *, retain: bool = False,
+    ) -> str:
         folder_path, filename = _split_key(key)
         parent_id = await self.ensure_folder(folder_path)
         existing = await self._find_child(parent_id, filename, folder_only=False)
@@ -794,12 +824,13 @@ class GoogleDriveStore:
             init_url,
             params={
                 "uploadType": "resumable",
+                **({"keepRevisionForever": "true"} if retain else {}),
                 "fields": _FILE_FIELDS,
                 "supportsAllDrives": "true",
             },
             headers={
                 "x-upload-content-type": content_type,
-                "x-upload-content-length": str(len(body)),
+                "x-upload-content-length": str(size),
             },
             json_body=file_meta,
         )
@@ -816,7 +847,7 @@ class GoogleDriveStore:
             session_uri,
             headers={
                 "content-type": content_type,
-                "content-length": str(len(body)),
+                "content-length": str(size),
             },
             content=body,
         )

@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import re
+import sys
 
 from propria_containerkit.home import write_home
 from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
@@ -43,7 +44,7 @@ async def recover(args, env):
         if previous.get("destination_sha256") and previous["destination_sha256"] != args.sha256:
             raise ValueError("The recovery checksum differs from the historical placement checksum")
         prior_version = previous["destination_version"]
-        if not args.source_version and not previous.get("destination_sha256"):
+        if not args.source_version and not args.stdin_source and not previous.get("destination_sha256"):
             raise ValueError("Recovery needs an independent pinned source")
         if primary_storage_scheme(env) != "gdrive":
             raise ValueError("This recovery requires an active Drive primary")
@@ -72,6 +73,11 @@ async def recover(args, env):
                 if drive is None:
                     await objects.copy_recovery_revision(args.source_version, previous["size"], args.key, args.sha256)
                     drive = await objects.head_optional(args.key)
+            elif args.stdin_source and drive is None:
+                version = await objects.restore_stream(args.key, sys.stdin.buffer, previous["size"], args.sha256)
+                drive = await objects.head_optional(args.key)
+                if not drive or drive["version"] != version:
+                    raise ValueError("Original changed before the Drive readback")
             if not drive or drive["size"] != previous["size"] or drive["sha256"] != args.sha256:
                 raise ValueError("Drive file does not match the verified checksum and original size")
             await objects.verified_placement(args.key, drive["version"], drive["size"], args.key)
@@ -119,6 +125,8 @@ async def recover(args, env):
             receipt.update(manifest_key=manifest, manifest_version=head["version"], membership_revision=status["membership_revision"])
             if args.source_version:
                 receipt.update(source_key=args.source_key, source_version=args.source_version)
+            elif args.stdin_source:
+                receipt.update(source_key=args.stdin_source, source_version="sha256:" + args.sha256)
             row_id = digest_id(RECOVERY_KIND, args.cell, *ref)
             row = {"unit_id": row_id, "kind": RECOVERY_KIND, "plan_id": plan_id, "container_id": args.cell,
                    "receipt_json": json.dumps(receipt, sort_keys=True), "published_at": utcnow()}
@@ -135,7 +143,9 @@ def main():
     for name in ("cell", "package", "key", "sha256", "actor"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--source-key")
-    parser.add_argument("--source-version")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--source-version")
+    source.add_argument("--stdin-source", help="Stream a separately verified original from this recorded source path")
     args = parser.parse_args()
     if args.source_key and not args.source_version:
         parser.error("Supply the exact Drive source revision")
