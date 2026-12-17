@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-17",
+  "release": "463409b72",
+  "changed": {
+    "holdings-read": {
+      "description": "Browse and read authorized Drive, Desktop and Exchange sources through Holdings and Filestash.",
+      "instructions": "Start with holdings-filestash-ls at / and use the returned names for paths. Use holdings-filestash-cat for file contents. Catalog queries require a connected historical inventory. Report unavailable sources separately from empty results."
+    },
+    "holdings-write": {
+      "instructions": "List the target directory before an authorized change. Use Filestash paths returned by the server. Verify the destination by reading it back. Catalog search and live file access have separate availability."
+    },
+    "storage-read": {
+      "instructions": "List / first. Keep the Drive, Desktop and Exchange roots distinct. Use the exact returned path for a file read. An empty result alone does not establish that a provider is connected."
+    },
+    "storage-write": {
+      "instructions": "Use the exact path returned by the Filestash listing. Check the target before an authorized change and read the destination back afterward. Keep the original source and destination identities in the receipt."
+    },
+    "people-discovery": {
+      "description": "Open the private People Discovery document workspace for source review, ingestion and notes.",
+      "instructions": "Open discovery_open using the named private People Discovery route. The remaining actions are scoped to the app. Use the source reader to check the exact version and page before adding a note."
+    },
+    "file-toolkit": {
+      "instructions": "Start with file-toolkit-repair-catalog. Inspect the requested file before choosing a repair. Keep the source unchanged and read the resulting artifact back."
+    },
+    "agent-workers": {
+      "instructions": "Check worker health and recent tasks before dispatch. Reuse the job identifier for status and results. Check the returned work product before reporting completion."
+    },
+    "court-filing-system": {
+      "instructions": "Use the document browser for selection, search for the official form, then inspect its PDF fields before creating a draft. Keep the source form and review the filled draft."
+    },
+    "dev-docs": {
+      "description": "Search ContextForge documentation, resolve and query libraries with Context7, and read Glide Data Grid documentation.",
+      "instructions": "Choose the documentation source by product. Resolve a library ID before calling Context7. Read the specific section and preserve its source reference."
+    },
+    "docstore": {
+      "instructions": "Start with docstore-capabilities for supported operations. Search within the intended domain, then get the exact record or open the picker to review the source."
+    },
+    "surreal-agent-memory": {
+      "instructions": "Select the intended context before recall or writing. Retain the reference returned for a memory and verify it with inspect or recall."
+    },
+    "surreal-cloud-db": {
+      "instructions": "Confirm the namespace and database with a session query. Scope each operation to that target. Read back changed records by ID."
+    },
+    "surrealdb": {
+      "description": "SurrealDB document database tools. Use the registered docs operations for queries, records, relations and schema information.",
+      "instructions": "Confirm session::ns() and session::db() before making changes. Use the SurrealDB workspace for multi-target operations, graph visualization and reviewed changes."
+    },
+    "custom-runtime": {
+      "description": "MCP runtime reference tools and time operations on the private network.",
+      "instructions": "Use the time operations for current, timezone-aware results. Reference operations demonstrate protocol behavior. A demonstration response is not a production work result."
+    },
+    "seafile-pro": {
+      "instructions": "Use seafile-pro-seafile-docs for the bundled manuals. Check status and list libraries before selecting a library ID and path. After an authorized write, read back the file from that same library."
+    }
+  },
+  "disabledTools": [
+    "holdings-job-status"
+  ],
+  "checks": {
+    "shared": [
+      {
+        "name": "coolify-write",
+        "visibleTools": 98,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "contextforge",
+        "visibleTools": 3,
+        "operationsAndResourcesReturned": 2,
+        "issues": []
+      },
+      {
+        "name": "agent-workers",
+        "visibleTools": 12,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "dev-docs",
+        "visibleTools": 7,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "docstore",
+        "visibleTools": 6,
+        "operationsAndResourcesReturned": 2,
+        "issues": []
+      },
+      {
+        "name": "court-filing-system",
+        "visibleTools": 5,
+        "operationsAndResourcesReturned": 2,
+        "issues": []
+      },
+      {
+        "name": "propria-surreal-db",
+        "visibleTools": 3,
+        "operationsAndResourcesReturned": 2,
+        "issues": []
+      },
+      {
+        "name": "search",
+        "visibleTools": 2,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "surreal-agent-memory",
+        "visibleTools": 6,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "storage-write",
+        "visibleTools": 9,
+        "operationsAndResourcesReturned": 6,
+        "issues": [
+          "empty listing requires verification /Google Drive salemnma/"
+        ]
+      },
+      {
+        "name": "storage-read",
+        "visibleTools": 4,
+        "operationsAndResourcesReturned": 6,
+        "issues": [
+          "empty listing requires verification /Google Drive salemnma/"
+        ]
+      },
+      {
+        "name": "surreal-cloud-db",
+        "visibleTools": 13,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "surrealdb",
+        "visibleTools": 14,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "custom-runtime",
+        "visibleTools": 30,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "drive-triage",
+        "visibleTools": 9,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "file-toolkit",
+        "visibleTools": 8,
+        "operationsAndResourcesReturned": 1,
+        "issues": []
+      },
+      {
+        "name": "people-discovery",
+        "visibleTools": 1,
+        "operationsAndResourcesReturned": 4,
+        "issues": []
+      },
+      {
+        "name": "holdings-read",
+        "visibleTools": 12,
+        "operationsAndResourcesReturned": 6,
+        "issues": [
+          "empty listing requires verification /Google Drive salemnma/",
+          "holdings-search"
+        ]
+      },
+      {
+        "name": "holdings-write",
+        "visibleTools": 17,
+        "operationsAndResourcesReturned": 6,
+        "issues": [
+          "empty listing requires verification /Google Drive salemnma/",
+          "holdings-search"
+        ]
+      }
+    ],
+    "owner": {
+      "seafile-pro": "connected and authenticated",
+      "think": "saved and resumed a run, exported it, verified the graph and saved a linked node in ChatGPT",
+      "holdings-personal": "signed in, search unavailable HTTP 503"
+    }
+  }
+}
