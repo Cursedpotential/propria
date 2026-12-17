@@ -1,0 +1,14 @@
+# Render SURREAL_MCP_HOST from the existing named-propria-surreal-db router before installing.
+http:
+  routers:
+    surreal-server-card:
+      rule: Host(`${SURREAL_MCP_HOST}`) && Method(`GET`) && Path(`/mcp/server-card`)
+      priority: 511
+      entryPoints: [https]
+      service: surreal-card
+      tls: {}
+  services:
+    surreal-card:
+      loadBalancer:
+        servers:
+          - url: http://surreal-workspace:8080
