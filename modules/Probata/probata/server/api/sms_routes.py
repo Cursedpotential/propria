@@ -477,7 +477,7 @@ def _source_item(location: dict) -> dict[str, Any]:
 
 
 def _placed_store(location: dict) -> tuple[str, str]:
-    return location.get("storage_scheme") or "b2", location["bucket"]
+    return location.get("storage_scheme") or "", location["bucket"]
 
 
 def _configured_source_stores() -> set[tuple[str, str]]:
@@ -649,7 +649,8 @@ async def _pinned(app: FastAPI, source_id: str) -> PinnedBackup:
     inside = key.removeprefix(home_prefix)
     # Studio continues to name the original. Processing follows the repair receipt for that exact original version.
     read_key = key
-    record = await _pack_json(cell_id, _pack_key(inside, "repair.json")) if scheme == "linode" else None
+    original = PinnedBackup(cell_id, inside, version, size, key, scheme, bucket, key)
+    record = await _pack_json(original, _pack_key(inside, "repair.json")) if scheme == "linode" else None
     if (scheme == "linode" and record and record.get("bucket") == bucket
             and record.get("storage_scheme") == scheme
             and record["original"] == {"key": key, "version": version, "size": size}):
@@ -678,43 +679,33 @@ def _pack_key(inside: str, name: str) -> str:
     return str(PurePosixPath(inside).parent / ".PACK" / name)
 
 
-async def _pack_json(cell_id: str, key: str, document: dict[str, Any] | None = None, *,
-                     pin: PinnedBackup | None = None) -> dict[str, Any] | None:
-    """Read or write metadata through the provider that holds the Package original."""
-    if pin is not None and pin.scheme == "gdrive":
-        from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
+async def _pack_json(pin: PinnedBackup, key: str, document: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Use the verified original's provider and Package for every metadata operation."""
+    from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
 
-        drive_key = pin.key.removesuffix(pin.inside) + key
-        try:
-            async with httpx.AsyncClient(timeout=60) as client:
-                store = open_object_store(configured_credentials(pin.scheme), pin.bucket, client)
-                if document is not None:
-                    await store.put_bytes(drive_key, json.dumps(document, indent=1).encode(), "application/json")
-                    return document
-                head = await store.head_optional(drive_key)
-                if head is None:
-                    return None
-                content = b"".join([chunk async for chunk in store.stream(drive_key, version_id=head["version"])])
-                return json.loads(content)
-        except (ObjectStoreError, httpx.HTTPError, ValueError) as exc:
-            raise HTTPException(502, f"Google Drive could not read or write {key}") from exc
-
-    cfg = _analysis_config()
-    url = cfg.bucket_url(cell_id, key)
+    folder = PurePosixPath(pin.inside).parent / ".PACK"
+    path = PurePosixPath(key)
+    if path.parent != folder or ".." in path.parts or not pin.key.endswith("/" + pin.inside):
+        raise HTTPException(409, "Metadata is outside this Package")
+    target = pin.key.removesuffix(pin.inside) + str(path)
     try:
-        async with httpx.AsyncClient(auth=cfg.basic_auth, headers=cfg.auth_headers, timeout=60) as client:
-            if document is None:
-                response = await client.get(url)
-            else:
-                response = await client.put(url, content=json.dumps(document, indent=1).encode(),
-                                            headers={"Content-Type": "application/json"})
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, f"SurrealDB could not reach {key}") from exc
-    if document is None and response.status_code == 404:
-        return None
-    if not response.is_success:
-        raise HTTPException(502, f"SurrealDB {response.status_code} on {key}")
-    return response.json() if document is None else document
+        async with httpx.AsyncClient(timeout=60) as client:
+            store = open_object_store(configured_credentials(pin.scheme), pin.bucket, client, vault=True)
+            revision = None
+            if document is not None:
+                revision = await store.put_bytes(target, json.dumps(document, indent=1).encode(), "application/json")
+            head = await store.head_optional(target)
+            if not head and document is None:
+                return None
+            if not head or (document is not None and head["version"] != revision):
+                raise HTTPException(409, "Package metadata changed during save")
+            content = b"".join([part async for part in store.stream(target, version_id=head["version"])])
+            value = json.loads(content)
+            if not isinstance(value, dict) or (document is not None and value != document):
+                raise HTTPException(502, "Package metadata could not be verified")
+            return value
+    except (ObjectStoreError, httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"Cannot open Package metadata for {path.name}") from exc
 
 
 async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
@@ -753,13 +744,13 @@ async def _lint(app: FastAPI, source_id: str) -> dict[str, Any]:
                 "b2_version_id": pin.version, "size": pin.size,
                 "checker": "lxml strict parse (libxml2), huge values allowed", "seconds": round(time.monotonic() - started, 1),
                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | result
-    return await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), document, pin=pin)
+    return await _pack_json(pin, _pack_key(pin.inside, "lint.json"), document)
 
 
 async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
     """The stored lint result of a backup; 409 when it has not been linted, or was linted at another file version."""
     pin = await _pinned(app, source_id)
-    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), pin=pin)
+    document = await _pack_json(pin, _pack_key(pin.inside, "lint.json"))
     if document is None:
         raise HTTPException(409, "This backup has not been linted yet: POST /v1/sms/sources/{source_id}/lint")
     if document.get("b2_version_id") != pin.version:
@@ -770,13 +761,13 @@ async def _stored_lint(app: FastAPI, source_id: str) -> dict[str, Any]:
 async def _known_failed_lint(pin: PinnedBackup) -> bool:
     if pin.scheme != "linode":
         return False
-    lint = await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), pin=pin)
+    lint = await _pack_json(pin, _pack_key(pin.inside, "lint.json"))
     return bool(lint and lint.get("b2_version_id") == pin.version and lint.get("ok") is False)
 
 
 async def _thread_index(pin: PinnedBackup) -> dict[str, Any] | None:
     """Read the grouping metadata only when it belongs to the current exact backup."""
-    document = await _pack_json(pin.cell_id, _pack_key(pin.inside, "threads.json"), pin=pin)
+    document = await _pack_json(pin, _pack_key(pin.inside, "threads.json"))
     source = f"{pin.address}@{pin.version}"
     if document is not None and document.get("source") == source:
         return document
@@ -952,7 +943,7 @@ def register_sms_routes(app: FastAPI) -> None:
         async def repair() -> dict:
             pin = await _pinned(app, source_id)
             record_key = _pack_key(pin.inside, "repair.json")
-            record = await _pack_json(pin.cell_id, record_key)
+            record = await _pack_json(pin, record_key)
             recorded = bool(record and record["repaired"]["version"] == pin.version)
             if not recorded or pin.read_key != pin.key:
                 cfg = _analysis_config()
@@ -989,14 +980,14 @@ def register_sms_routes(app: FastAPI) -> None:
                     raise HTTPException(409, str(exc)) from exc
                 except (RepairFailure, BotoCoreError, ClientError, httpx.HTTPError) as exc:
                     raise HTTPException(502, f"The repair did not finish: {exc}") from exc
-                await _pack_json(pin.cell_id, record_key, record)
+                await _pack_json(pin, record_key, record)
             if record["lint_after"]["ok"]:
-                await _pack_json(pin.cell_id, _pack_key(pin.inside, "lint.json"), record["lint_after"])
+                await _pack_json(pin, _pack_key(pin.inside, "lint.json"), record["lint_after"])
                 index_key = _pack_key(pin.inside, "threads.json")
-                index = await _pack_json(pin.cell_id, index_key)
+                index = await _pack_json(pin, index_key)
                 if index and index.get("source") == f"{pin.address}@{record['recovery_stage']['version']}":
                     index["source"] = f"{pin.address}@{record['repaired']['version']}"
-                    await _pack_json(pin.cell_id, index_key, index)
+                    await _pack_json(pin, index_key, index)
             return record
 
         return await _placement_service(app)._locked("sms-repair:" + selected.address, repair)
