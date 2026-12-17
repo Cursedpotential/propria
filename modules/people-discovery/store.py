@@ -1,5 +1,6 @@
 """The serial NDJSON worker for the People Discovery working store."""
 
+import asyncio
 import json
 import os
 import re
@@ -10,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from surrealdb import RecordID, Surreal
+from code_mode import discover, execute
 
 
 NAMESPACE = DATABASE = "people_discovery"
@@ -297,6 +299,10 @@ class Workspace:
         return {"engine": "surrealkv"}
 
     def dispatch(self, op, args):
+        if op == "code_search":
+            return discover(**args)
+        if op == "code_execute":
+            return asyncio.run(execute(self, **args))
         if op not in {"ready", "ingest", "list", "read", "note", "notes", "export_workspace",
                       "import_workspace", "export_review", "migrate_workspace"}:
             raise ValueError("Unknown People Discovery store operation")
