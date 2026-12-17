@@ -1,12 +1,24 @@
-# Holdings Filestash access
+# Native Filestash storage gateway
 
-One Holdings storage deployment reads and writes Backblaze B2, the two Google
-Drives (salemnet, salemnma) and the two local folders (Desktop share, Probata
-exchange). Owner ruling 2026-11-29 (Engram `conv_0vJmrj0toHs9M5QK5e0ic`): the
-only separation is between tool servers. Agents use the read tool server by
-default and must deliberately switch to the read-write tool server to save,
-rename, move or delete. There are no further guards, journals or receipts.
+The cleanup route runs from salemnet to the Seafile Cell library backed by salem85. The Linode S3 bucket remains a separate destination. Seafile addresses that bucket directly. The Linode compute host handles metadata only. See [the storage contract](../../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md).
 
+Build with Dockerfile.fts. The native gateway registers a single set of provider instances for signed S3 requests and WebDAV at `/dav/<Bucket>/`. Use the existing gateway access key and secret for SigV4 and WebDAV Basic over private TLS. This credential grants access to all configured destinations. Keep it on the storage service network. Do not expose the raw block bucket in Workbench. The gateway does not require a Drive filesystem mount.
+
+Set `FILESTASH_STORAGE_CONNECTIONS` to a mounted JSON file containing an array of objects. Each profile names a unique S3 bucket alias in `Bucket`, a native `Backend`, a `Root` and a `Credentials` path to a read-only mounted provider grant. Use shared configuration to supply all values.
+
+| Connection | Backend | Root | Credentials |
+|---|---|---|---|
+| salemnet source | gdrive | Source account Drive root ID | salemnet write grant |
+| salem85 vault | gdrive | Existing dedicated blocks folder ID, retaining Seafile's existing bucket alias | salem85 grant |
+| Linode | s3 | Object Storage bucket name | Native S3 endpoint, region and key file |
+
+Both Drive profiles require the expected Google email in `Account`. The connector checks it through Drive About and checks the folder ID before serving. The gateway resolves children by parent ID. Duplicate names require reconciliation. Use the exact managed vault folder ID, since changing it would present an empty store to Seafile.
+
+Run the compiled check-native command with the profile JSON on stdin on a host with the same mounted grants. It checks live root metadata only. Before activating transfers, verify signed S3 and authenticated WebDAV, then confirm an existing Seafile revision and its digest through the selected file host. Match outstanding transfer intents against existing objects before issuing another write. Source retirement and the completed move receipt belong to Studio.
+
+## Legacy Holdings deployment reference
+
+The remainder describes the earlier broker and its operator tools. Its provider choices and tool split do not govern native Cell placement.
 ## What runs
 
 The `holdings-provider-broker` service in

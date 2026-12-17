@@ -244,7 +244,9 @@ EOF
 ADD --checksum=sha256:d916c51b7c9ce8ee398f7d2c1aead319fe00af612e13d253becbb289087d791d https://downloads.filestash.app/latest/plugins/plg_authenticate_openid.zip /tmp/vendor/openid.zip
 ADD --checksum=sha256:6c2dabcf54be1ae818518318d1304fbc796b4beea24f41352f64d32a53019eef https://downloads.filestash.app/latest/plugins/plg_authenticate_proxy.zip /tmp/vendor/proxy.zip
 ADD --checksum=sha256:f4fa4a605d437212462201c79d293783b81214573a7b2aa52b6d7bf9ad9d003f https://downloads.filestash.app/latest/plugins/plg_gateway_sftp.zip /tmp/vendor/sftp.zip
-COPY gateway_seafile_s3/index.go /src/server/plugin/plg_gateway_seafile_s3/index.go
+COPY gateway_seafile_s3/*.go /src/server/plugin/plg_gateway_seafile_s3/
+COPY patches/gdrive-managed.patch /tmp/gdrive-managed.patch
+RUN git apply --unidiff-zero /tmp/gdrive-managed.patch
 ADD --checksum=sha256:473131409ae3c1f1c401bc8f32d9ac75ee4e542030bb63a739a4b1004f9f7fc6 https://downloads.filestash.app/latest/plugins/plg_backend_virtualfs.zip /tmp/vendor/virtualfs.zip
 ADD --checksum=sha256:3995105374e8ccde905db6a580bf8b62afb97dba946ab036d42df4fc33ef87da https://downloads.filestash.app/upload/libresize_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libresize_linux_amd64.a
 ADD --checksum=sha256:68161ea0fb903cb69683286db148c36bd3f89e23f5ac1adafdb9117b3ba78600 https://downloads.filestash.app/upload/libtranscode_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libtranscode_linux_amd64.a
@@ -345,6 +347,13 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_LDFLAGS_ALLOW='-l:lib(gif|jpeg|png|pthread|raw|resize_linux_amd64|sharpyuv|stdc\+\+|transcode_linux_amd64|webp|z)\.a|-fopenmp' \
     GOMAXPROCS=2 GOFLAGS=-p=2 make build
+
+FROM build AS native-check
+COPY check-native/main.go /src/check-native.go
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build GOMAXPROCS=2 GOFLAGS=-p=2 go build -o /check-native check-native.go
+
+FROM scratch AS check-native
+COPY --from=native-check /check-native /check-native
 
 FROM golang:1.26-trixie@sha256:f9e99477a80ccd7adfb69780510b22c7249ce9169885f18aa762cd886e75e018 AS viewers
 RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal zip

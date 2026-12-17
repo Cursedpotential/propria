@@ -1,0 +1,14 @@
+--- a/server/plugin/plg_backend_gdrive/index.go
++++ b/server/plugin/plg_backend_gdrive/index.go
+@@ -30 +29,0 @@
+-	backend := GDrive{}
+@@ -38,0 +38,9 @@
++	return g.initClient(config, params)
++}
++
++func (g GDrive) InitManaged(id, secret, refresh string, app *App) (IBackend, error) {
++	return g.initClient(&oauth2.Config{Endpoint: google.Endpoint, ClientID: id, ClientSecret: secret, Scopes: []string{drive.DriveScope}}, map[string]string{"refresh": refresh})
++}
++
++func (g GDrive) initClient(config *oauth2.Config, params map[string]string) (IBackend, error) {
++	backend := GDrive{}

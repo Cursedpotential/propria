@@ -2,7 +2,7 @@
   "name": "propria-filestash",
   "services": {
     "filestash": {
-      "image": "propria-filestash:8a85e85b-gateway-f68c6a1e",
+      "image": "${FILESTASH_IMAGE:?Set the built native Filestash image}",
       "pull_policy": "never",
       "restart": "unless-stopped",
       "init": true,
@@ -25,12 +25,13 @@
         }
       },
       "mem_limit": "512m",
-      "environment": {"FILESTASH_SEAFILE_S3_ROOT": "/run/seafile-drive-blocks"},
+      "environment": {"FILESTASH_STORAGE_CONNECTIONS": "/run/filestash-storage/connections.json"},
       "volumes": [
         {
           "type": "bind",
-          "source": "/mnt/filestash-seafile/blocks",
-          "target": "/run/seafile-drive-blocks",
+          "source": "${FILESTASH_STORAGE_CONFIG_DIR:?Set the native connection and grant directory}",
+          "target": "/run/filestash-storage",
+          "read_only": true,
           "bind": {"create_host_path": false}
         },
         {
@@ -100,7 +101,7 @@
       "working_dir": "/home/nonroot",
       "ports": [
         "127.0.0.1:3023:4180",
-        "100.124.0.81:3023:4180"
+        "${FILESTASH_BIND_ADDRESS:?Set the storage host tailnet address}:3023:4180"
       ]
     }
   },
