@@ -2,7 +2,7 @@
   "name": "propria-contextforge",
   "services": {
     "contextforge": {
-      "image": "local/propria-contextforge:1.1.2-plugins-20261202",
+      "image": "local/propria-contextforge:1.1.2-skills-20261217",
       "pull_policy": "never",
       "restart": "unless-stopped",
       "env_file": [
