@@ -75,7 +75,7 @@ index cd65441..7f5f122 100644
 diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 --- a/src/pages/LLMModels.tsx
 +++ b/src/pages/LLMModels.tsx
-@@ -1,5 +1,60 @@
+@@ -1,5 +1,66 @@
 +import { useState } from "react";
 +import { Button } from "@/components/ui/button";
 +import { Card } from "@/components/ui/card";
@@ -123,6 +123,12 @@ diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 +  const [prompt, setPrompt] = useState("What is the capital of Michigan? Answer with only the city name.");
 +  const test = useQuery<Reply>("/v1/chat/completions", { method: "POST", immediate: false, timeout: 60000 });
 +  const reply = test.data?.choices?.[0];
++  const hint = test.error?.status === 502 ? "The upstream request failed. Check the provider address, key and model access. Discovery can succeed even when inference is denied."
++    : test.error?.status === 429 ? "Request limit reached. Check your quota or try again later."
++    : test.error?.status === 404 ? "Check that the provider and model are still enabled."
++    : test.error?.status === 403 ? "Your account may not have permission to use this model."
++    : "Check the connection and try again.";
++  const error = test.error && [test.error.message, hint].join(" · ");
 +  return <Card className="gap-4 px-5">
 +    <label>Test prompt<Textarea className="mt-2" value={prompt} onChange={e => setPrompt(e.target.value)} /></label>
 +    <p className="text-muted-foreground">Only this prompt is sent to {model.provider_name} · {model.model_id}. Usage may be billed.</p>
@@ -131,7 +137,7 @@ diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
 +        max_tokens: 512, stream: false }).catch(() => { /* useQuery exposes the error below. */ });
 +    }}>{test.isLoading ? "Waiting for reply…" : "Test model"}</Button>
 +    <div role="status" className="whitespace-pre-wrap break-words">
-+      {test.error ? test.error.message : !test.isLoading && reply && <>
++      {test.error ? error : !test.isLoading && reply && <>
 +        <strong>Last reply</strong>
 +        <p>{reply.message.content || "No text returned"}</p>
 +        <small>{reply.finish_reason} · {test.data?.usage?.total_tokens ?? "Unknown"} tokens</small>

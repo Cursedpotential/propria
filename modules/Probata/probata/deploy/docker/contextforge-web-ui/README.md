@@ -37,6 +37,8 @@ Choose **Edit** to change a provider or disable it. A blank replacement key pres
 
 LiteLLM is an OpenAI-compatible provider at `http://litellm:4000/v1` on the shared private network. ContextForge holds a dedicated virtual key restricted to five model aliases. Four are enabled. The disabled oss-coder alias returned HTTP 410 upstream. Retest it through LiteLLM before re-enabling it in ContextForge. Existing direct NVIDIA registrations remain independent.
 
+If a prompt reports HTTP 502, the gateway has hidden the upstream error details. Verify the service address and model permissions. Public model listings can still work when a key cannot run inference. To change the key, use **Edit → Replacement API key → Save changes** and run another prompt. Keep provider keys out of prompts and issue reports.
+
 ## Release checks
 
 Open the original Plugins bookmark, authenticate with Logto and confirm the active plugin names and private server list. Use a public question in Model testing and verify the returned text and usage. Check the ChatGPT Admin panel target and test the same route through Models. Verify the legacy fallback separately. Check that named MCP tools and Skills still resolve under their original audience.
@@ -45,4 +47,4 @@ Open the original Plugins bookmark, authenticate with Logto and confirm the acti
 
 On Hetzner, the root of the gateway and portal bind mounts is `/mnt/HC_Volume_107813685/contextforge`. The gateway reads `plugins/config.yaml` and the Python modules in `plugins` at `/app/plugins/propria`. Use host-side edits, keep the container mount read-only and reload the gateway through Coolify after coordinated changes. The source-controlled gateway catalog is separate from that plugin configuration. The `data` directory maps to `/data`. Back up the actual external database separately.
 
-The portal mounts `portal/0.4.0-providers-3/dist` and `public` from that release directory. The new mount takes precedence over the image. When upgrading, extract both directories from the matching image, verify digests and update both bind sources with the image tag. Keep runtime secrets in Coolify. The earlier host environment file and standalone Compose project are no longer the deployment source.
+The portal mounts `portal/0.4.0-providers-4/dist` and `public` from that release directory. The new mount takes precedence over the image. When upgrading, extract both directories from the matching image, verify digests and update both bind sources with the image tag. Keep runtime secrets in Coolify. The earlier host environment file and standalone Compose project are no longer the deployment source.
