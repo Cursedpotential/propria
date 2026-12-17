@@ -60,6 +60,12 @@ class PlacementActivityRequest(PlacementStartRequest):
     member_index: StrictInt | None = Field(default=None, ge=0)
 
 
+def vault_location(move, item):
+    return {"storage_scheme": "seafile", "bucket": move["library"],
+            "key": item["path"].lstrip("/"), "version": item["commit"],
+            "size": item["size"], "sha256": item["sha256"], "operation": item["operation"]}
+
+
 def _completed_packages(workspace, cell_id, revision, package_id):
     """Resolve completed moves independently of processing worker availability."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
@@ -315,9 +321,7 @@ class PlacementService:
                 item = members.get((pid, entry["association_id"]))
                 if not item or item["path"] != f"/{home['folder']}/{relative}":
                     raise HTTPException(409, "Vault member differs from the current Package path")
-                working = {"storage_scheme": "seafile", "bucket": move["library"],
-                           "key": item["path"].lstrip("/"), "version": item["commit"],
-                           "size": item["size"], "sha256": item["sha256"], "operation": item["operation"]}
+                working = vault_location(move, item)
             elif vault_only or pid in stale:
                 working = None
             else:

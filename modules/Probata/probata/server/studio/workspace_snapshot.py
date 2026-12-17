@@ -9,7 +9,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     from propria_containerkit.pins import primary_uri
     from propria_containerkit.placement import validate_publication
 
-    from server.studio.placement_locations import active_stores, recovered_locations, working_location
+    from .placement import _completed_packages, vault_location
 
     package = workspace.package_document(package_id, member_limit=5000)
     if not package or not package.get("adopted"):
@@ -72,8 +72,11 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     if len(relocated) != len(publication["members"]) or len(relocated) != len(relocation["members"]):
         raise HTTPException(409, "Studio relocation does not cover its published receipt")
     current = {(member.get("uri"), member.get("version_id")) for member in package["members"]}
-    recoveries = recovered_locations(store.membership, container_id)
-    stores = active_stores()
+    moves, _ = _completed_packages(workspace, container_id, int(revision), package_id)
+    if package_id not in moves:
+        raise HTTPException(409, "Cell move incomplete")
+    move = moves[package_id]
+    pins = {aid: vault_location(move, item) for item in move["members"] for aid in item["association_ids"]}
     members = []
     seen = set()
     for index, row in enumerate(publication["members"]):
@@ -106,9 +109,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
             native_locator = (occurrence or {}).get("path") or association.get("container_relative_path")
             if not native_locator:
                 raise HTTPException(409, "Studio placement member has no recorded path")
-            location = working_location(row, association_id, recoveries, stores)
-            if location is None:
-                raise HTTPException(409, "Recover this Package's original to its active storage before processing.")
+            location = pins[association_id]
             seen.add(association_id)
             members.append({
                 "member_id": association_id,
@@ -119,7 +120,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
                 "source_kind": package.get("kind") or "unresolved",
                 "identity_domain": "container_studio",
                 "native_locator": native_locator,
-                "byte_length": row["size"],
+                "byte_length": location["size"],
                 "originals": [{
                     "provider": location["storage_scheme"], "bucket": location["bucket"], "key": location["key"],
                     "provider_version_id": location["version"],
@@ -132,6 +133,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     if seen != associations.keys():
         raise HTTPException(409, "Studio placement does not cover every included package member")
     return {
+        "_move": move,
         "unit_id": package_id,
         "revision": revision,
         "member_revision": revision,

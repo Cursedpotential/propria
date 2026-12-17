@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import AsyncExitStack
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 
 from .workspace_snapshot import read_workspace_catalog
+
+from .cell_vault import CellVault
+
+
+async def verify_originals(move):
+    from .vault_delivery import verify_head
+
+    operations = [item["operation"] for item in move["members"] if item["association_ids"]]
+    if not operations or not await verify_head(move, operations):
+        raise HTTPException(409, "The vault originals differ from the completed move")
 
 
 class ProcessingInput:
@@ -45,24 +54,10 @@ class ProcessingInput:
             store = placement.store()
             selection = (studio.workspace, store, package_id, revision, receipt_id)
             snapshot = await asyncio.to_thread(read_workspace_catalog, *selection)
-            async with AsyncExitStack() as sessions:
-                stores = {}
-                checked = set()
-                for member in snapshot["members"]:
-                    original = member["originals"][0]
-                    provider = original["provider"], original["bucket"]
-                    objects = stores.get(provider)
-                    if objects is None:
-                        objects = stores[provider] = await sessions.enter_async_context(placement.object_store(*provider))
-                    key, version = original["key"], original["provider_version_id"]
-                    if (provider, key, version) in checked:
-                        continue
-                    pin = await objects.head_optional(key, version)
-                    if pin is None or pin["version"] != version or pin["size"] != member["byte_length"]:
-                        raise HTTPException(409, "A Studio placement destination no longer verifies at its recorded version")
-                    checked.add((provider, key, version))
+            await verify_originals(snapshot.pop("_move"))
             # Placement HEADs may take time. Refuse a membership or relocation change during verification.
             current = await asyncio.to_thread(read_workspace_catalog, *selection)
+            current.pop("_move")
             if snapshot != current:
                 raise HTTPException(409, "Studio placement changed during workspace verification")
             return snapshot
@@ -80,7 +75,7 @@ class ProcessingInput:
         from propria_containerkit.membership import MembershipError
 
         try:
-            status = await service.placement_status(package_id=package_id, limit=1)
+            status = await service.placement_status(package_id=package_id, limit=1, vault_only=True)
         except MembershipError as exc:
             raise HTTPException(exc.status, str(exc)) from None
         if status["package_status"] == "not_adopted":
@@ -123,51 +118,37 @@ class ProcessingInput:
         selected = await filesystem.original_sources(cid, package_id)
         if selected["membership_revision"] != home["membership_revision"]:
             raise HTTPException(409, "The Cell membership changed while preparing to process it. Try again.")
-        from propria_containerkit.pins import primary_uri
-
+        move = selected["moves"][package_id]
+        await verify_originals(move)
         members = []
-        async with AsyncExitStack() as sessions:
-            stores = {}
-            for original in selected["sources"]:
-                if not original["consolidated"] or original["location"] is None:
-                    raise HTTPException(409, "A Package file has no verified placement in this Cell.")
-                association, location = original["association"], original["location"]
-                provider = location["storage_scheme"], location["bucket"]
-                objects = stores.get(provider)
-                if objects is None:
-                    objects = stores[provider] = await sessions.enter_async_context(filesystem.placement.object_store(*provider))
-                pin = await objects.head_optional(location["key"], location["version"])
-                if (pin is None or pin["size"] != location["size"] or pin["version"] != location["version"]
-                        or (provider[0] == "gdrive" and location.get("sha256") and pin.get("sha256") != location["sha256"])):
-                    raise HTTPException(
-                        409, "Requested source no longer matches its verified storage version or bytes"
-                    )
-                source = association["source"]
-                occurrence = await asyncio.to_thread(studio.workspace._read, "cs_occurrence", source["observation_id"])
-                path = (occurrence or {}).get("path") or association.get("container_relative_path")
-                if not path:
-                    raise HTTPException(409, "Adopted member is missing its original path")
-                members.append(
-                    {
-                        "path": path,
-                        "member_id": source["observation_id"],
-                        "occurrence_id": "",
-                        "version_id": "",
-                        "source_kind": package.get("kind")
-                        if package.get("kind") in {"ai_conversation", "human_messaging", "document", "image", "geodata"}
-                        else "",
-                        "source_ref": primary_uri(location["bucket"], location["key"], scheme=location["storage_scheme"]),
-                        "b2_version": location["version"],
-                        "byte_length": location["size"],
-                        "record_pointer": source.get("internal_locator"),
-                        "role": "container_source",
-                        "adopted_role": association.get("role"),
-                        "membership_source": source,
-                        "location_receipt": original.get("location_receipt"),
-                        "membership_revision": selected["membership_revision"],
-                        "consolidated": original["consolidated"],
-                    }
-                )
+        for original in selected["sources"]:
+            association, location = original["association"], original["location"]
+            source = association["source"]
+            occurrence = await asyncio.to_thread(studio.workspace._read, "cs_occurrence", source["observation_id"])
+            path = (occurrence or {}).get("path") or association.get("container_relative_path")
+            if not path:
+                raise HTTPException(409, "Adopted member is missing its original path")
+            members.append(
+                {
+                    "path": path,
+                    "member_id": source["observation_id"],
+                    "occurrence_id": "",
+                    "version_id": "",
+                    "source_kind": package.get("kind")
+                    if package.get("kind") in {"ai_conversation", "human_messaging", "document", "image", "geodata"}
+                    else "",
+                    "source_ref": CellVault.uri(dict(original["location_receipt"], library=move["library"])),
+                    "b2_version": location["version"],
+                    "byte_length": location["size"],
+                    "record_pointer": source.get("internal_locator"),
+                    "role": "container_source",
+                    "adopted_role": association.get("role"),
+                    "membership_source": source,
+                    "location_receipt": original.get("location_receipt"),
+                    "membership_revision": selected["membership_revision"],
+                    "consolidated": original["consolidated"],
+                }
+            )
         if not members:
             raise HTTPException(409, "Adopted package has no included source associations")
         identity = package.get("identity") or {}
