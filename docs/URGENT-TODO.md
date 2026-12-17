@@ -27,7 +27,9 @@
 - [x] ContextForge. Provide access to the gateway and documentation skills for using it. [Live verification](handoffs/HANDOFF-2026-12-17-contextforge-directory.md)
 - [x] TASK-291. Pin ContextForge in place of Sites. Show registered servers and URLs separately from catalog entries, expose server settings and link to private administration.
 - [ ] TASK-327. Investigate Seafile Pro private server and tool ownership. Named discovery returns zero tools for the gateway operator. Preserve private access while reconciling the intended owner.
-- [ ] Court Filing System hosted rewrite, after ContextForge. Inventory the original installed plugin against the hosted release, then restore and verify the full original feature set through the current plugin format and live client. [Existing hosted release](tooling/court-filing-system/README.md)
+- [x] TASK-294. [Logto sign-in to ContextForge administration](handoffs/HANDOFF-2026-12-17-contextforge-logto.md) verified with the existing account.
+- [x] TASK-291. [Hosted Court Filing System library](handoffs/HANDOFF-2026-12-17-court-filing-system-library.md) verified through the named gateway, owner browser and connected plugin settings.
+- [ ] TASK-291. Complete hosted packet commands and private case storage after reconciling editable drafting with the current immediate PDF tool. [Remaining differences](handoffs/HANDOFF-2026-12-17-court-filing-system-library.md#remaining-differences)
 - [ ] Connector metadata. Fill supported fields with accurate descriptions and verify what clients display.
 - [ ] Holdings TASK-68. Install Filestash SQLite full-text search and the requested file widgets, verify the existing tree and exact file opens, and match authorized local-disk and shared-drive access from OpenList. Check the dedicated Backblaze connector and native virtual filesystem against the scoped production credentials.
 
