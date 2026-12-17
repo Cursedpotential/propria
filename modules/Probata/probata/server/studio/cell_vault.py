@@ -19,9 +19,9 @@ class CellVault:
         self.cell = cell
         self.home = home_for(workspace, cell)
         store = MembershipStore(workspace)
-        revision = store._revision(cell)["revision"]
+        self.revision = store._revision(cell)["revision"]
         self.members = {m["association_id"]: m.get("package_id")
-                        for m in store.bundle(cell, revision)["included_associations"]}
+                        for m in store.bundle(cell, self.revision)["included_associations"]}
         self.copies = {}
         for file in Path(os.environ["PROPRIA_CELL_RECEIPTS"]).glob("*.jsonl"):
             with file.open(encoding="utf8") as rows:

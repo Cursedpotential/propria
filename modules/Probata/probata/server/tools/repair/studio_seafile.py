@@ -13,9 +13,11 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
+from casebible_index.object_store import ObjectStoreError
 from propria_containerkit.locations import primary_storage_scheme
 from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, digest_id, utcnow
 
+from server.studio.cell_vault import CellVault
 from server.studio.live import with_password_file
 from server.studio.placement import PlacementService
 
@@ -153,6 +155,18 @@ async def stage(service, args, library):
                                       path=str(target), event=event, **fields)), file=out, flush=True)
                 os.fsync(out.fileno())
 
+        if args.resume:
+            journal = ledger / (op + ".jsonl")
+            if journal.is_file():
+                with journal.open(encoding="utf8") as records:
+                    latest = next((json.loads(line) for line in reversed(records.readlines())
+                                   if line.endswith("\n")), None)
+                if (latest and latest["event"] == "verified copy" and latest["library"] == args.library
+                        and latest["path"] == str(target) and latest["source"] == src
+                        and latest["membership_revision"] == revision):
+                    with CellVault.open(latest):
+                        print(op, latest["size"], "verified on resume", flush=True)
+                    continue
         log("transfer intent")
         try:
             digest = hashlib.sha256()
@@ -195,6 +209,8 @@ async def main():
     choice.add_argument("--placed-packages", action="store_true",
                         help="Stage complete placed Packages, recording unresolved ones separately")
     choice.add_argument("--package", help="Stage a complete placed Package in a partially recovered Cell")
+    parser.add_argument("--resume", action="store_true",
+                        help="Recheck already verified copies from the mounted library before continuing")
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--connection", type=argparse.FileType("r"), required=True)
     args = parser.parse_args()
@@ -217,7 +233,7 @@ async def main():
                     continue
                 try:
                     await stage(service, argparse.Namespace(**(vars(args) | {"package": pid})), library)
-                except (ValueError, OSError, httpx.HTTPError) as exc:
+                except (ValueError, OSError, httpx.HTTPError, ObjectStoreError) as exc:
                     failures += 1
                     print(pid, "incomplete", type(exc).__name__, flush=True)
                 else:
