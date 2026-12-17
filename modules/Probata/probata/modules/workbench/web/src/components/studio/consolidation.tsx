@@ -1,10 +1,11 @@
-/** Review indexed B2 placement and browse the cell's unified SurrealFS/B2 view.
+/** Review placement in configured storage and browse the Cell's files.
  * Uses existing Studio placement routes. No processing or closing prerequisite.
  * Codex · GPT-6 · 2026-11-13.
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STUDIO_API_BASE } from "@/lib/studio-client";
+import { typeLabel } from "@/lib/labels";
 
 type Plan = {
   plan_id: string;
@@ -12,7 +13,7 @@ type Plan = {
   home: string;
   counts: { objects: number; bytes: number };
   members: { key: string; destination: string }[];
-  status: { state: string; error?: string };
+  status: { state: string; error?: string; relocated?: boolean; sources_removed?: number };
   workflow?: { state: string };
 };
 type Tree = { membership_revision: number; home: string; files: { path: string; kind: string; size?: number }[] };
@@ -129,9 +130,6 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
   return (
     <section className="studio-panel" aria-label="Cell vault">
       <h3>Cell vault</h3>
-      <p className="studio-muted">
-        Move selected Packages into this Cell.
-      </p>
       {internalPackages.length > 0 && (
         <div>
           <p>
@@ -150,7 +148,7 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
         disabled={busy || !membership.isSuccess || internalPackages.length > 0}
         onClick={() => void review()}
       >
-        {busy ? "Working…" : "Review consolidation"}
+        {busy ? "Working…" : "Review Cell placement"}
       </button>
       <button
         type="button"
@@ -181,15 +179,20 @@ function ConsolidationBody({ containerId }: { containerId: string }) {
           </details>
           <p role="status">
             {current.status.state === "published"
-              ? "Destination copies verified. Source copies are retained; cleanup has not run."
-              : `Status: ${current.status.state}`}
+              ? current.status.relocated
+                ? "Move recorded"
+                : "Placement recorded"
+              : typeLabel(current.status.state)}
+            {!!current.status.sources_removed && (
+              <> · {current.status.sources_removed.toLocaleString()} original locations retired</>
+            )}
           </p>
           {current.status.error && <p role="alert">{current.status.error}</p>}
           {current.workflow && <p>Workflow: {current.workflow.state}</p>}
           {(current.status.state === "planned" ||
             ["failed", "not_started", "terminated", "canceled"].includes(current.workflow?.state || "")) && (
             <button type="button" className="pw-button" disabled={busy} onClick={() => void start()}>
-              Copy and verify in cell storage
+              Move into Cell storage
             </button>
           )}
         </div>

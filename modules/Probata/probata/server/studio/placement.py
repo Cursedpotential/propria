@@ -313,13 +313,16 @@ class PlacementService:
             _, _, batch, cursor_next = await asyncio.to_thread(
                 listing.entries_page, container_id, None, cursor, 2000, package_id)
             for entry in batch:
-                row = counts.setdefault(entry["package_id"] or "unpackaged", {"files": 0, "placed": 0})
+                row = counts.setdefault(entry["package_id"] or "unpackaged",
+                                        {"files": 0, "placed": 0, "recovery_required": 0})
+                state = shape(entry)
                 row["files"] += 1
-                row["placed"] += shape(entry)["placed"]
+                row["placed"] += state["placed"]
+                row["recovery_required"] += state["recovery_required"]
             if not cursor_next:
                 break
             cursor = cursor_next
-        packages = [{"package_id": pid, "files": c["files"], "placed": c["placed"],
+        packages = [{"package_id": pid, **c,
                      "status": "placed" if c["placed"] == c["files"] else "not_placed" if not c["placed"]
                      else "partial"} for pid, c in sorted(counts.items())]
         if package_id and not packages:

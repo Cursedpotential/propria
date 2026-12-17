@@ -10,6 +10,11 @@ const MESSAGE_MEDIUM_LABELS: Record<string, string> = {
   facebook_messenger: "Facebook Messenger",
 };
 
+const PACKAGE_FORMAT_LABELS: Record<string, string> = {
+  smsbackuprestore_calls_xml: "Call log XML",
+  callsbackuprestore_xml: "Call log XML",
+};
+
 const WORKFLOW_LABELS: Record<string, string> = {
   ContainerPlacementWorkflow: "Package placement",
   PackageProcessWorkflow: "Package processing",
@@ -24,7 +29,7 @@ const WORKFLOW_LABELS: Record<string, string> = {
 
 export function typeLabel(value: string | null | undefined): string {
   if (!value) return "";
-  const known = ITEM_LABELS[value] || MESSAGE_MEDIUM_LABELS[value] || WORKFLOW_LABELS[value];
+  const known = ITEM_LABELS[value] || MESSAGE_MEDIUM_LABELS[value] || PACKAGE_FORMAT_LABELS[value] || WORKFLOW_LABELS[value];
   if (known) return known;
   const words = value.replaceAll("_", " ").replace(/([a-z])([A-Z])/g, "$1 $2");
   return words.charAt(0).toUpperCase() + words.slice(1);

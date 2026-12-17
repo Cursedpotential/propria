@@ -1,6 +1,6 @@
 /** Reads for the package step flow's Approve and Move into place steps (backend shapes from the App planning handoff
  * session, 2026-11-23). Run state and failures come from Temporal; where a file is comes from the placement record,
- * re-checked in B2 with `verify=head`. GET only. Claude Code · Opus 5.5 · 2026-11-23.
+ * re-checked against configured storage with `verify=head`. GET only. Claude Code · Opus 5.5 · 2026-11-23.
  */
 import { studioRequest } from "@/lib/studio-client";
 import { apiFetch } from "@/lib/api-client";
@@ -31,6 +31,7 @@ export interface PlacementFile {
   path: string;
   expected_destination: string;
   placed: boolean;
+  recovery_required: boolean;
   location: { bucket: string; key: string; version: string; size: number } | null;
   source_retained: boolean;
   source: { key: string; version: string } | null;
@@ -38,7 +39,7 @@ export interface PlacementFile {
   plan_id: string | null;
   verified?: { exists: boolean; version_matches: boolean; size_matches: boolean };
 }
-/** `GET /packages/{id}/placement-status`: is each file in its cell's home, checked against B2 with `verify=head`. */
+/** `GET /packages/{id}/placement-status`: is each file in its cell's home, checked against configured storage with `verify=head`. */
 export interface PlacementStatus {
   contract: string;
   container_id: string | null;
@@ -46,7 +47,13 @@ export interface PlacementStatus {
   membership_revision?: number;
   package_id: string | null;
   package_status?: "placed" | "not_placed" | "partial" | "not_adopted";
-  packages: Array<{ package_id: string; files: number; placed: number; status: "placed" | "not_placed" | "partial" }>;
+  packages: Array<{
+    package_id: string;
+    files: number;
+    placed: number;
+    recovery_required: number;
+    status: "placed" | "not_placed" | "partial";
+  }>;
   files: PlacementFile[];
   next_cursor: string | null;
   verify: string;
@@ -70,8 +77,22 @@ export interface PlacementPlan {
 export const placementApi = {
   proposalRun: (proposalId: string, signal?: AbortSignal) =>
     get<ProposalRun>(`/proposals/${encodeURIComponent(proposalId)}/run`, signal),
-  packageStatus: (packageId: string, signal?: AbortSignal) =>
-    get<PlacementStatus>(`/packages/${encodeURIComponent(packageId)}/placement-status?verify=head`, signal),
+  containerStatus: (containerId: string, signal?: AbortSignal) =>
+    get<PlacementStatus>(`/containers/${encodeURIComponent(containerId)}/placement-status?limit=1`, signal),
+  async packageStatus(packageId: string, signal?: AbortSignal): Promise<PlacementStatus> {
+    const path = `/packages/${encodeURIComponent(packageId)}/placement-status?verify=head&limit=500`;
+    const first = await get<PlacementStatus>(path, signal);
+    const files = [...first.files];
+    let after = first.next_cursor;
+    while (after) {
+      const next = await get<PlacementStatus>(`${path}&after=${encodeURIComponent(after)}`, signal);
+      if (next.membership_revision !== first.membership_revision || next.package_status !== first.package_status)
+        throw new Error("Placement changed while checking the Package. Check again.");
+      files.push(...next.files);
+      after = next.next_cursor;
+    }
+    return { ...first, files, next_cursor: null };
+  },
   /** The package row; its `sms_summaries` are what the SBV parser read from each SMS backup. */
   packageRow: (packageId: string, signal?: AbortSignal) =>
     get<{ sms_summaries?: SmsSummary[] }>(`/packages/${encodeURIComponent(packageId)}`, signal),

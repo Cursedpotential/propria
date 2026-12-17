@@ -42,7 +42,7 @@ export interface StudioPackage {
   unit_id: string;
   container_id: string;
   group_key: string;
-  kind: string;
+  kind?: string;
   selection: StudioSelection;
   representation: string;
   confidence: string;
@@ -52,6 +52,8 @@ export interface StudioPackage {
   payload: {
     id?: string;
     members?: Array<{ path: string; role: string; uri?: string; record_pointer?: string | null }>;
+    kind?: string;
+    package_format?: string;
     identity?: Record<string, unknown>;
     stats?: Record<string, unknown>;
     unresolved?: Array<Record<string, unknown>>;

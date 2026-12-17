@@ -42,6 +42,7 @@ import {
   type StudioPreviewKind,
   type StudioTextPreview,
 } from "@/lib/studio-client";
+import { typeLabel as studioTypeLabel } from "@/lib/labels";
 import { PackageHtmlPreview } from "./package-html-preview";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { locateSourcePreview } from "@/lib/source-message-preview-client";
@@ -965,7 +966,11 @@ export function StudioFileViewer({
         <div className="pv-header-side">
           <span className="pv-totals studio-mono">
             {tree.data
-              ? `${totals.files.toLocaleString("en-US")} files · ${formatSize(totals.bytes)}`
+              ? `${totals.files.toLocaleString("en-US")} files · ${
+                  tree.data.unreadable.length
+                    ? `${tree.data.unreadable.length.toLocaleString("en-US")} unavailable`
+                    : formatSize(totals.bytes)
+                }`
               : expected !== undefined
                 ? `${expected.toLocaleString("en-US")} files`
                 : ""}
@@ -1060,12 +1065,15 @@ export function StudioFileViewer({
 /** The package view (kit "Package"): a package's files and a preview, under the package table. */
 export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClose: () => void }) {
   const source = useMemo(() => packageSource(pkg.unit_id), [pkg.unit_id]);
-  const kind = pkg.kind ?? (typeof pkg.payload.kind === "string" ? pkg.payload.kind : undefined);
+  const kind = pkg.kind ?? pkg.payload.kind;
+  const format = pkg.payload.package_format;
+  const packageType = format || (kind === "unresolved" ? undefined : kind);
+  const subtitle = studioTypeLabel(packageType) || pkg.representation;
   return (
     <StudioFileViewer
       source={source}
-      title={kind ? `${kind.replace(/_/g, " ")} · ${pkg.group_key}` : pkg.group_key}
-      subtitle={pkg.representation}
+      title={pkg.group_key}
+      subtitle={subtitle}
       expected={pkg.member_count}
       onClose={onClose}
     />

@@ -279,7 +279,7 @@ def register_filesystem(app, placement):
         except MembershipError as exc:
             return JSONResponse({"error": exc.error}, status_code=exc.status)
         except httpx.HTTPError:
-            raise HTTPException(503, "B2 request failed; check the existing service connection") from None
+            raise HTTPException(503, "Storage request failed; check the configured storage connection") from None
 
     app.include_router(router)
     app.include_router(packages)

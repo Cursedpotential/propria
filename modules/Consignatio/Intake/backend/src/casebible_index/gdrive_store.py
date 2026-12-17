@@ -839,6 +839,31 @@ class GoogleDriveStore:
         from .investigation.container_move import MoveFailed
 
         source = await self._placement_source(key, version, size)
+        await self._copy_checked_revision(version, size, target, metadata, str(source["sha256"]))
+        after = await self._placement_source(key, version, size)
+        if after["sha256"] != source["sha256"]:
+            raise MoveFailed("Drive source changed during placement")
+
+    async def recovery_source(self, version: str, size: int, sha256: str) -> None:
+        """Validate a saved Drive revision even when it is shared outside the mounted folder tree."""
+        file_id, revision = parse_version_id(version)
+        meta = await self._get_file_by_id(file_id)
+        if (not revision or not meta or meta.get("trashed") or _format_version(meta) != version
+                or int(str(meta.get("size") or 0)) != size or not sha256
+                or meta.get("sha256Checksum") != sha256):
+            raise ObjectStoreError("Drive recovery revision, size or digest changed")
+
+    async def copy_recovery_revision(self, version: str, size: int, target: str, sha256: str) -> None:
+        """Create a missing original from a pinned revision. The source is never modified."""
+        await self.recovery_source(version, size, sha256)
+        await self._copy_checked_revision(version, size, target, {}, sha256)
+        await self.recovery_source(version, size, sha256)
+
+    async def _copy_checked_revision(
+        self, version: str, size: int, target: str, metadata: dict, sha256: str
+    ) -> None:
+        from .investigation.container_move import MoveFailed
+
         file_id, _ = parse_version_id(version)
         folder_path, target_name = _split_key(target)
         parent_id = await self.ensure_folder(folder_path)
@@ -869,9 +894,8 @@ class GoogleDriveStore:
             json_body=copy_body,
             context="files.copy",
         )
-        after = await self._placement_source(key, version, size)
         copied_size = int(str(copied.get("size") or 0))
-        if (after["sha256"] != source["sha256"] or copied.get("sha256Checksum") != source["sha256"]
+        if (copied.get("sha256Checksum") != sha256 or copied.get("id") == file_id
                 or copied_size != size or not copied.get("headRevisionId")):
             raise MoveFailed("Google Drive copy did not match the exact source revision and SHA-256")
 

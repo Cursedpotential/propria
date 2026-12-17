@@ -28,7 +28,7 @@ import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-co
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
 import { nativeSearchTargets } from "@/lib/search-read-target";
-import { activityFailure, placementApi, preparePlacedWorkspace } from "@/lib/studio-placement-client";
+import { activityFailure, placementApi, preparePlacedWorkspace, type PlacementStatus } from "@/lib/studio-placement-client";
 import { NO_EDITS, PROPOSALS_KEY, approvalBody, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import "@/app/package/package.css";
 
@@ -45,6 +45,29 @@ function Failed({ what, children }: { what: string; children?: ReactNode }) {
       {children}
     </div>
   );
+}
+
+function processingPlacementBlocker(status: PlacementStatus, packageId: string, verifyFiles: boolean): string | null {
+  const summary = status.packages.find((row) => row.package_id === packageId);
+  if (summary?.recovery_required || status.files.some((file) => file.package_id === packageId && file.recovery_required))
+    return "Source recovery required";
+  if (!summary || summary.status !== "placed") return "Placement required";
+  if (
+    verifyFiles &&
+    (status.package_id !== packageId ||
+      status.next_cursor ||
+      status.files.length !== summary.files ||
+      status.files.some(
+        (file) =>
+          file.package_id !== packageId ||
+          !file.placed ||
+          !file.verified?.exists ||
+          !file.verified.version_matches ||
+          !file.verified.size_matches
+      ))
+  )
+    return "Source verification failed";
+  return null;
 }
 
 export function PackageNextStep({
@@ -75,13 +98,28 @@ export function PackageNextStep({
     givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
   const view = useStudioContainerView(containerId);
   const pkg = view.data?.packages.find((item) => item.unit_id === packageId);
+  const cellPlacement = useQuery({
+    queryKey: ["studio", "cell-placement", containerId],
+    queryFn: ({ signal }) => placementApi.containerStatus(containerId, signal),
+    enabled: inline && !!containerId,
+    retry: false,
+    staleTime: 15_000,
+  });
   const placement = useQuery({
     queryKey: ["studio", "package-placement", packageId],
     queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
-    enabled: workspaceOpen && !!packageId,
+    enabled:
+      !inline &&
+      !!packageId &&
+      (workspaceOpen || (!proposals.isPending && (!proposal || proposal.state === "approved"))),
     retry: false,
   });
   const workspace = useMutation({ mutationFn: preparePlacedWorkspace });
+  const placementCheck = inline ? cellPlacement : placement;
+  const placementBlocker = placementCheck.data
+    ? processingPlacementBlocker(placementCheck.data, packageId, !inline)
+    : null;
+  const canProcess = placementCheck.isSuccess && !placementCheck.isFetching && placementBlocker === null;
   const placed = placement.data;
   const revision = placed?.membership_revision;
   const planId = placed?.files[0]?.plan_id;
@@ -188,7 +226,12 @@ export function PackageNextStep({
   });
   /* Every press is a new run; a new run clears this package's older open run itself (engine packageprocess replace.go). */
   const process = useMutation({
-    mutationFn: () => startPackageProcess(packageId, newRequestKey()),
+    mutationFn: async () => {
+      const verified = await placementApi.packageStatus(packageId);
+      const blocker = processingPlacementBlocker(verified, packageId, true);
+      if (blocker) throw new Error(blocker);
+      return startPackageProcess(packageId, newRequestKey());
+    },
     onSuccess: (receipt) => setWorkflow(receipt.workflow_id),
   });
   const verifiedSMS = (fileKey: string) =>
@@ -240,6 +283,17 @@ export function PackageNextStep({
   const proposalFailure = activityFailure(proposalRun.data);
   const readError = proposals.error ?? view.error ?? pending.error ?? latest.error;
 
+  const placementFeedback = placementCheck.isError ? (
+    <Failed what={placementCheck.error.message}>
+      <button type="button" className="pw-button" onClick={() => void placementCheck.refetch()}>
+        Check placement again
+      </button>
+    </Failed>
+  ) : (
+    <p className="pk-sentence" role="status">
+      {placementCheck.isPending || placementCheck.isFetching ? "Checking placement…" : placementBlocker}
+    </p>
+  );
   let body: ReactNode;
   if (readError) {
     body = (
@@ -322,9 +376,11 @@ export function PackageNextStep({
   } else if (runFailed) {
     body = (
       <Failed what={`Processing stopped. ${run.error?.message ?? run.data?.error ?? ""}`}>
-        <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>
-          {process.isPending ? "Starting…" : "Process it again"}
-        </button>
+        {canProcess ? (
+          <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>
+            {process.isPending ? "Starting…" : "Process it again"}
+          </button>
+        ) : placementFeedback}
         {process.isError && (
           <p className="pk-bad" role="alert">
             {process.error.message}
@@ -435,10 +491,10 @@ export function PackageNextStep({
         )}
       </div>
     );
-  } else if (pkg) {
-    body = (
+  } else if (pkg || (!inline && placement.isError) || (placed?.package_status && placed.package_status !== "not_adopted")) {
+    body = canProcess ? (
       <div className="pk-next">
-        <p className="pk-sentence">Ready to process</p>
+        {!inline && <p className="pk-sentence">Ready to process</p>}
         {process.isError && (
           <p className="pk-bad" role="alert">
             {process.error.message}
@@ -451,16 +507,16 @@ export function PackageNextStep({
             disabled={process.isPending}
             onClick={() => process.mutate()}
           >
-            {process.isPending ? "Starting…" : "Process"}
+            {process.isPending ? "Starting…" : inline ? "Check and process" : "Process"}
           </button>
         </div>
       </div>
-    );
+    ) : placementFeedback;
   } else {
     body = (
       <div className="pk-next">
         <p className="pk-sentence">
-          {proposals.isPending || view.isPending ? "Loading…" : "Awaiting proposal"}
+          {proposals.isPending || view.isPending || (!inline && placement.isFetching) ? "Loading…" : "Awaiting proposal"}
         </p>
       </div>
     );

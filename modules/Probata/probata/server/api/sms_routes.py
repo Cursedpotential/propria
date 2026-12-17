@@ -498,10 +498,13 @@ async def _placed_files(placement, cell_id: str):
     after = ""
     while True:
         status = await placement.placement_status(container_id=cell_id, after=after)
+        complete = {p["package_id"] for p in status["packages"] if p["status"] == "placed"}
         for member in status["files"]:
+            if member["package_id"] not in complete:
+                continue
             location = member["location"]
             if member["placed"] and member["package_id"] and location.get("version"):
-                yield status["home"]["prefix"], location
+                yield status["home"]["prefix"], location, member["package_id"]
         after = status.get("next_cursor")
         if not after:
             return
@@ -519,7 +522,7 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
         holder = HOLDER_BY_CELL.get(cell["label"])
         if review and holder != "matt":
             continue
-        async for _, location in _placed_files(placement, cell["unit_id"]):
+        async for _, location, _ in _placed_files(placement, cell["unit_id"]):
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key) and _placed_store(location) in stores:
                 items.append(_source_item(location) | {"cell_id": cell["unit_id"], "cell_label": cell["label"], "holder": holder})
@@ -542,6 +545,41 @@ def _source_key(source_id: str) -> str:
     return key
 
 
+async def _verify_backup_package(placement, cell_id: str, package_id: str, key: str, original: dict) -> None:
+    """Refuse processing when a sibling is absent or an old receipt points outside the Package."""
+    cursor = ""
+    matched = False
+    revision = None
+    while True:
+        page = await placement.placement_status(package_id=package_id, verify="head", after=cursor, limit=500)
+        if (page["container_id"] != cell_id or page["package_status"] != "placed"
+                or (revision is not None and revision != page["membership_revision"])):
+            raise HTTPException(409, "Package placement changed. Refresh Sources.")
+        revision = page["membership_revision"]
+        for member in page["files"]:
+            verified = member.get("verified") or {}
+            if not all(verified.get(k) for k in ("exists", "size_matches", "version_matches")):
+                raise HTTPException(409, "Package needs source recovery")
+            location = member.get("original_location", member["location"])
+            if location["key"] == key:
+                matched = location == original
+            if _placed_store(location) != _placed_store(original):
+                raise HTTPException(409, "Package files are split across storage providers")
+        cursor = page.get("next_cursor")
+        if not cursor:
+            break
+    if not matched:
+        raise HTTPException(409, "Package original changed. Refresh Sources.")
+    scheme, bucket = _placed_store(original)
+    if scheme == "gdrive":
+        from propria_containerkit.metadata_paths import PACKAGE_METADATA
+
+        folder = key[len(page["home"]["prefix"]):].partition("/")[0]
+        pack = f"{page['home']['prefix']}{folder}/{PACKAGE_METADATA}/"
+        async with placement.object_store(scheme, bucket) as objects:
+            await objects.verify_package_metadata(pack)
+
+
 async def _placed_source(placement: Any, key: str) -> tuple[str, str, dict[str, Any]]:
     """Resolve the exact key through the current committed Studio placement."""
     from propria_containerkit.locations import primary_storage_home_prefix
@@ -562,10 +600,11 @@ async def _placed_source(placement: Any, key: str) -> tuple[str, str, dict[str, 
     if len(roots) != 1:
         raise HTTPException(409, "The SMS source does not resolve to a unique stored Cell home")
     cell_id = roots[0]
-    async for prefix, location in _placed_files(placement, cell_id):
+    async for prefix, location, package_id in _placed_files(placement, cell_id):
         if prefix != f"{base}{home}/":
             raise HTTPException(409, "The SMS source is outside the current Cell home")
         if location["key"] == key:
+            await _verify_backup_package(placement, cell_id, package_id, key, location)
             return cell_id, prefix, location
     raise HTTPException(409, "The SMS source has no current pinned Package placement")
 
