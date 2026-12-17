@@ -190,6 +190,9 @@ async def studio_members(vault, move, req):
     from server.studio.vault_tree import check_tree
 
     members = {m["operation"]: m for m in move["members"]}
+    if req["action"] == "vault_file":
+        manifest = move["manifest"]
+        members[manifest["operation"]] = manifest
     ids = req.get("members") or []
     require(ids and len(set(ids)) == len(ids) and set(ids) <= members.keys(), "Unknown member")
     selected = [members[op] for op in ids]
@@ -198,8 +201,12 @@ async def studio_members(vault, move, req):
     if req["action"] == "head":
         return True
     item, = selected
-    require(item.get("association_ids") and item["role"] in ("original", "dependency"),
-            "Only a current Studio file can be opened here")
+    if req["action"] == "member":
+        require(item.get("association_ids") and item["role"] in ("original", "dependency"),
+                "Only a current Studio file can be opened here")
+    else:
+        require(item is move["manifest"] or item.get("role") in ("metadata", "derivative"),
+                "Only a verified vault file can be opened here")
     return await signed_member(vault, item)
 
 
@@ -227,7 +234,7 @@ async def main():
         from server.api.sms_preview import cached_sources
         return sorted(cached_sources(os.environ["SMSRAW_CACHE_ROOT"]))
     pin = req["pin"]
-    studio = action in ("head", "member")
+    studio = action in ("head", "member", "vault_file")
     move = await current_move(pin, studio=studio)
     async with VaultClient.from_env() as vault:
         require(vault.library == move["library"], "Wrong Cell library")

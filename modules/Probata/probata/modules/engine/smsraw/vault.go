@@ -228,7 +228,7 @@ func vaultInfo(ctx context.Context, r vaultRequest) (json.RawMessage, error) {
 	switch r.Action {
 	case "cached", "check":
 		r.Pin = nil
-	case "threads.json", "lint.json", "lint", "verify", "attachment", "member", "head":
+	case "threads.json", "lint.json", "lint", "verify", "attachment", "member", "head", "vault_file":
 		if r.Pin == nil {
 			return nil, errors.New("missing Package pin")
 		}
