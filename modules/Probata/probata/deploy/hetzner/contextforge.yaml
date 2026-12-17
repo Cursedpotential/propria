@@ -22,6 +22,19 @@ services:
     - SSO_OIDC_CLIENT_SECRET
     labels:
     - traefik.enable=false
+    volumes:
+    - type: bind
+      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-oidc-llm-58dc249b8/dist
+      target: /opt/app-root/src/dist
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-oidc-llm-58dc249b8/public
+      target: /opt/app-root/src/public
+      read_only: true
+      bind:
+        create_host_path: false
 networks:
   probata:
     external: true

@@ -30,3 +30,9 @@ LiteLLM is an OpenAI-compatible provider at `http://litellm:4000/v1` on the shar
 ## Release checks
 
 Open the original Plugins bookmark, authenticate with Logto and confirm the active plugin names and private server list. Use a public question in Model testing and verify the returned text and usage. Check the ChatGPT Admin panel target and test the same route through Models. Verify the legacy fallback separately. Check that named MCP tools and Skills still resolve under their original audience.
+
+## Operator files and backups
+
+On Hetzner, the root of the gateway and portal bind mounts is `/mnt/HC_Volume_107813685/contextforge`. The gateway reads `plugins/config.yaml` and the Python modules in `plugins` at `/app/plugins/propria`. Use host-side edits, keep the container mount read-only and reload the gateway through Coolify after coordinated changes. The source-controlled gateway catalog is separate from that plugin configuration. The `data` directory maps to `/data`. Back up the actual external database separately.
+
+The portal mounts `portal/0.4.0-oidc-llm-58dc249b8/dist` and `public` from that release directory. The new mount takes precedence over the image. When upgrading, extract both directories from the matching image, verify digests and update both bind sources with the image tag. Keep runtime secrets in Coolify. The earlier host environment file and standalone Compose project are no longer the deployment source.
