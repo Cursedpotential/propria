@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
+from .package_delivery import preview_fields
 from .placement import _completed_packages, vault_location
 
 
@@ -47,6 +48,7 @@ class ContainerFilesystem:
                 "sources": sources, "moves": moves}
 
     async def tree(self, cid: str):
+        from propria_containerkit.preview import kind_of
         from propria_containerkit.listing import home_for
         from propria_containerkit.membership import relative_path
 
@@ -86,17 +88,20 @@ class ContainerFilesystem:
             for item in [*move["members"], move["manifest"]]:
                 relative = item["path"].removeprefix("/" + home["folder"] + "/")
                 entries.append(dict(vault_location(move, item), path=f"/containers/{cid}/vault/{relative}",
-                                    kind="vault_file", package_id=pid))
+                                    kind="vault_file", package_id=pid, preview_kind=kind_of(relative),
+                                    **preview_fields(move, item, item.get("role", "metadata"))))
         return {"container_id": cid, "membership_revision": revision, "home": home["prefix"],
                 "files": sorted(entries, key=lambda e: e["path"]), "source_retained": False}
 
-    async def content(self, cid: str, path: str):
+    async def content(self, cid: str, path: str, operation: str | None = None):
         from .vault_delivery import member_redirect, vault_file_redirect
 
         tree = await self.tree(cid)
         entry = next((e for e in tree["files"] if e["path"] == path), None)
         if entry is None:
             raise HTTPException(404, "File is not part of this container view")
+        if operation is not None and entry["operation"] != operation:
+            raise HTTPException(409, "The selected vault file has changed. Refresh the file list.")
         moves, _ = await asyncio.to_thread(
             _completed_packages, self.ws, cid, tree["membership_revision"], entry["package_id"])
         move = moves.get(entry["package_id"])
@@ -117,9 +122,9 @@ def register_filesystem(app, placement):
         return await filesystem.tree(container_id)
 
     @router.get("/{container_id}/filesystem/content")
-    async def content(container_id: str, path: str):
+    async def content(container_id: str, path: str, operation: str | None = None):
         """Read one exact file from the selected container's unified filesystem."""
-        return await filesystem.content(container_id, path)
+        return await filesystem.content(container_id, path, operation)
 
     @router.get("/{container_id}/placement-status")
     async def container_placement_status(container_id: str, verify: Literal["none", "head"] = "none",

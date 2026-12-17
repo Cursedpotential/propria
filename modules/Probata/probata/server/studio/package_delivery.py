@@ -7,6 +7,15 @@ from fastapi import HTTPException
 from server.studio.vault_delivery import member_redirect, verify_head
 
 
+def preview_fields(move, item, role):
+    from server.api.sms_routes import _is_original_backup
+    from server.studio.cell_vault import CellVault
+
+    backup = bool(item.get("association_ids")) and _is_original_backup(item["path"].lstrip("/"))
+    return {"role": "sms_backup_xml" if backup else role, "sms_backup": backup,
+            "source_ref": CellVault.uri(dict(item, library=move["library"]))}
+
+
 class PackageDelivery:
     def __init__(self, workspace, unit):
         from propria_containerkit.preview import PinnedPreviewUnavailable
@@ -36,7 +45,6 @@ class PackageDelivery:
 
     def tree(self, visible):
         from propria_containerkit.preview import kind_of
-        from server.api.sms_routes import _is_original_backup
 
         rows, operations = [], []
         for member in visible["payload"]["members"]:
@@ -45,11 +53,9 @@ class PackageDelivery:
             operations.append(item["operation"])
             rows.append({
                 "path": path, "member": path, "entry": "", "kind": kind_of(path),
-                "role": "sms_backup_xml" if _is_original_backup(path) else member.get("role"),
+                **preview_fields(self.move, item, member.get("role")),
                 "version": item["commit"], "size": item["size"],
-                "source_ref": self.vault.uri({**item, "library": self.move["library"]}),
                 "vault_package": self.package, "sha256": item["sha256"],
-                "sms_backup": _is_original_backup(path),
             })
         if operations:
             from_thread.run(verify_head, self.move, operations)
