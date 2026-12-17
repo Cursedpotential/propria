@@ -7,8 +7,8 @@ from server.studio.vault_manifest import manifest_bytes, members_for
 from server.studio.vault_tree import check_tree
 
 
-async def finish(vault, data, args, record, store_for):
-    manifest = data["verified"][args.retire_manifest]
+async def finish(vault, data, operation_id, record, store_for):
+    manifest = data["verified"][operation_id]
     if manifest["source"] is not None or data["latest"][manifest["operation"]] != manifest:
         raise ValueError("Expected the verified generated manifest")
     ops = [*manifest["inventory_operations"], manifest["replaces"]["operation"]]

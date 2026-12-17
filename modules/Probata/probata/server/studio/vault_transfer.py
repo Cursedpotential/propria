@@ -11,6 +11,8 @@ from casebible_index.object_store import StoreCredentials
 from casebible_index.investigation.container_move import CaseVaultStore
 from propria_containerkit.workspace import digest_id, utcnow
 from server.studio.vault_cell import select
+from server.studio.vault_tree import check_tree
+from propria_containerkit.metadata_paths import CELL_METADATA, PACKAGE_METADATA
 from server.studio.vault_manifest import publish_manifest
 from server.studio.vault_retire import finish
 from server.studio.seafile_client import VaultClient, copy_verified
@@ -54,6 +56,22 @@ async def stage(args, vault, client):
         return
     home = data["home"]
     revision = data["membership_revision"]
+    if args.move_at_revision is not None:
+        if revision != args.move_at_revision:
+            raise ValueError("Cell revision changed before transfer")
+        cell_url = url.split("/packages/")[0] + "/move-receipts"
+        response = await client.get(cell_url, headers=headers)
+        response.raise_for_status()
+        cell = response.json()
+        if cell["membership_revision"] != revision or args.package not in cell["package_ids"]:
+            raise ValueError("Package is outside the reviewed Cell revision")
+        metadata = [row for row in cell["verified"].values()
+                    if row["membership_revision"] == revision and row["library"] == vault.library]
+        root = "/" + home["folder"] + "/" + CELL_METADATA + "/"
+        if {row["path"] for row in metadata} != {root + name for name in (
+                "manifest.json", "inventory.parquet", "container.yaml")}:
+            raise ValueError("Missing current Cell metadata in the vault")
+        check_tree(vault.library, (await vault.api())["head_commit_id"], metadata)
     stores = {}
 
     async def record(event, **fields):
@@ -70,22 +88,32 @@ async def stage(args, vault, client):
             stores[key] = source_store(client, src, args.profile[src["storage_scheme"]])
         return stores[key]
 
+    async def complete(operation_id, state):
+        operation = await finish(vault, state, operation_id, record, store_for)
+        result = (await inventory(False))["completed"]
+        if not result or result["operation"] != operation:
+            raise ValueError("Completed move not confirmed")
+        print("Completed move verified", operation, flush=True)
+
     if args.retire_manifest:
         if not any(e["event"].startswith("source removal") for e in data["latest"].values()):
             data = await inventory()
             if revision != data["membership_revision"]:
                 raise ValueError("Membership changed")
-        operation = await finish(vault, data, args, record, store_for)
-        result = (await inventory(False))["completed"]
-        if not result or result["operation"] != operation:
-            raise ValueError("Completed move not confirmed")
-        print("Completed move verified", operation)
-        return
+        return await complete(args.retire_manifest, data)
 
     tasks = []
     items = data["items"] if args.package else await select(data, store_for)
     if args.inspect_cell:
         return
+    if args.move_at_revision is not None:
+        folders = {f["path"].split("/", 1)[0] for f in data["files"]}
+        folder, = folders
+        prefix = home["prefix"] + folder + "/"
+        if not all(prefix + PACKAGE_METADATA + "/" + name in items for name in ("package.yaml", "manifest.json")):
+            raise ValueError("Missing Package metadata")
+        if any(not k.startswith(prefix) or src["storage_scheme"] not in args.profile for k, src in items.items()):
+            raise ValueError("Inventory differs from selected Package or storage profiles")
     for key, src in sorted(items.items(), key=lambda pair: (pair[0].endswith("/manifest.json"), pair[1]["size"])):
         if not key.startswith(home["prefix"]) or key != src["key"]:
             raise ValueError("Invalid placement")
@@ -141,9 +169,14 @@ async def stage(args, vault, client):
     final = await inventory()
     if any(data[k] != final[k] for k in ("home", "membership_revision", "items")):
         raise ValueError("Package changed during transfer")
-    if args.publish_manifest:
+    if args.publish_manifest or args.move_at_revision is not None:
         manifest, members = await publish_manifest(vault, final, record)
         print("Manifest verified", manifest["operation"], len(members), "members")
+        if args.move_at_revision is not None:
+            state = await inventory(False)
+            if state["membership_revision"] != revision or state["files"] != final["files"]:
+                raise ValueError("Placement changed before retirement")
+            return await complete(manifest["operation"], dict(state, items=final["items"]))
     print("Staged. Source retirement pending.")
 
 
@@ -151,22 +184,30 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cell", "actor"):
         parser.add_argument("--" + name, required=True)
-    parser.add_argument("--package")
+    parser.add_argument("--package", action="append", dest="packages")
     parser.add_argument("--profile", action="append", required=True, metavar="SCHEME=ALIAS")
     parser.add_argument("--inspect-cell", action="store_true")
     parser.add_argument("--concurrency", type=int, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--publish-manifest", action="store_true")
+    mode.add_argument("--move-at-revision", type=int, metavar="CELL_REVISION",
+                      help="Verify, publish and retire each explicitly selected Package in order")
     mode.add_argument("--retire-manifest", metavar="VERIFIED_OPERATION")
     args = parser.parse_args()
     args.profile = dict(value.split("=", 1) for value in args.profile)
-    if not args.package and (args.publish_manifest or args.retire_manifest or args.concurrency != 1):
+    if args.move_at_revision is not None and not args.packages:
+        parser.error("Select the Packages to move")
+    if args.packages and len(args.packages) > 1 and args.move_at_revision is None:
+        parser.error("Multiple Packages require --move-at-revision")
+    if not args.packages and (args.publish_manifest or args.retire_manifest or args.concurrency != 1):
         parser.error("Publish Cell metadata serially with its manifest last")
-    if args.package and args.inspect_cell:
+    if args.packages and args.inspect_cell:
         parser.error("Cell inspection takes only a Cell")
     async with VaultClient.from_env() as vault, httpx.AsyncClient(timeout=None) as client:
         vault.base = os.environ["PROPRIA_SEAFILE_ORIGIN"].rstrip("/")
-        await stage(args, vault, client)
+        for package in args.packages or [None]:
+            print("Starting", package or "Cell metadata", flush=True)
+            await stage(argparse.Namespace(**vars(args), package=package), vault, client)
 
 
 if __name__ == "__main__":
