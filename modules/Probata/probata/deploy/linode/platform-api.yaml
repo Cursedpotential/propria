@@ -31,7 +31,7 @@ services:
       - type: bind
         source: /data/probata/volumes/ingest/receipts/seafile-moves
         target: &cell_receipts /run/cell-receipts
-        read_only: true
+        read_only: false
         bind:
           create_host_path: false
       - type: bind

@@ -31,6 +31,62 @@ def completed_move(workspace, cell_id: str, package_id: str) -> dict:
 
 
 def register_vault_worker(app: FastAPI) -> None:
+    route = "/v1/studio/cells/{cell_id}/packages/{package_id}/move-receipts"
+
+    async def current_files(request, cell_id, package_id):
+        studio = getattr(request.app.state, "container_studio", None)
+        service = getattr(studio.app.state, "placement_service", None) if studio is not None else None
+        if service is None:
+            raise HTTPException(503, "Studio placement is unavailable")
+        files = []
+        after = ""
+        revision = None
+        while True:
+            page = await service.placement_status(package_id=package_id, after=after, limit=500)
+            if page["container_id"] != cell_id or (revision is not None and revision != page["membership_revision"]):
+                raise HTTPException(409, "Cell membership changed")
+            revision = page["membership_revision"]
+            files.extend(page["files"])
+            after = page.get("next_cursor")
+            if not after:
+                return service, revision, files
+
+    @app.get(route, tags=["studio"], summary="Read current Package membership and transfer receipts")
+    async def receipts(cell_id: str, package_id: str, request: Request, response: Response,
+                       inventory: bool = False) -> dict:
+        from server.studio.move_journal import snapshot
+        require_worker(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        service, revision, files = await current_files(request, cell_id, package_id)
+        result = await run_in_threadpool(snapshot, service.workspace, cell_id, package_id)
+        result["files"] = files
+        if result["membership_revision"] != revision:
+            raise HTTPException(409, "Cell membership changed")
+        if inventory:
+            from server.tools.repair.studio_seafile import inventory as source_inventory
+            try:
+                home, observed, items = await source_inventory(service, cell_id, package_id)
+            except ValueError as exc:
+                raise HTTPException(409, "Source inventory is incomplete") from exc
+            if home != result["home"] or observed != revision:
+                raise HTTPException(409, "Cell membership changed")
+            result["items"] = items
+        return result
+
+    @app.post(route, tags=["studio"], summary="Append one verified storage operation event")
+    async def record(cell_id: str, package_id: str, request: Request, body: dict) -> dict:
+        from server.studio.move_journal import append
+        require_worker(request)
+        service, revision, files = await current_files(request, cell_id, package_id)
+        if not files or any(not row["placed"] or not row["path"] or "/" not in row["path"] for row in files):
+            raise HTTPException(409, "Package needs complete placements")
+        folders = {row["path"].split("/", 1)[0] for row in files}
+        if len(folders) != 1 or folders.intersection(("", ".", "..")):
+            raise HTTPException(409, "Ambiguous Package home")
+        folder, = folders
+        associations = {row["association_id"]: row["path"] for row in files}
+        return await run_in_threadpool(append, service.workspace, cell_id, package_id, body, revision, folder, associations)
+
     @app.get("/v1/studio/cells/{cell_id}/packages/{package_id}/completed-move",
              tags=["studio"], summary="Current verified Package move for a file worker")
     async def current_move(cell_id: str, package_id: str, request: Request, response: Response) -> dict:

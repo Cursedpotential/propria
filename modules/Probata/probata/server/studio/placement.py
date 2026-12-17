@@ -65,8 +65,8 @@ def _completed_packages(workspace, cell_id: str, revision: int, packages: list[d
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
 
-    # A copy-only vault has no authority to release work, even if every HEAD succeeds.
-    if not hasattr(CellVault, "require_completed"):
+    # File activities need a worker on the storage host before they can accept a move.
+    if not os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip():
         return set()
     vault = CellVault(workspace, cell_id)
     ready = set()
