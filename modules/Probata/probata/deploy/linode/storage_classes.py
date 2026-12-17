@@ -46,3 +46,11 @@ if not settings.has_section("storage"):
 settings["storage"].update({"enable_storage_classes": "true", "storage_classes_file": str(classes)})
 with server.open("w") as stream:
     settings.write(stream)
+
+events = conf / "seafevents.conf"
+search = configparser.ConfigParser(interpolation=None)
+search.read(events)
+search["INDEX FILES"].update({"es_host": os.environ["SEAFILE_MYSQL_DB_HOST"],
+                              "es_port": os.environ["SEAFILE_ES_PORT"]})
+with events.open("w") as stream:
+    search.write(stream)

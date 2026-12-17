@@ -1,0 +1,43 @@
+services:
+  seafile:
+    image: seafileltd/seafile-pro-mc:13.0.32@sha256:319f9bcdf1e63841e5cf86454a467f2045f942b476da27fc825263cf0f077f53
+    restart: unless-stopped
+    expose: ["80"]
+    env_file:
+      - /data/probata/config/seafile/runtime.env
+      - /data/probata/secrets/filestash/seafile-s3.env
+    environment:
+      SEAFILE_MYSQL_DB_HOST: ${SEAFILE_METADATA_HOST:?Set the private metadata host}
+      SEAFILE_MYSQL_DB_PORT: ${SEAFILE_MYSQL_DB_PORT:?Set the private database port}
+      SEAFILE_ES_PORT: ${SEAFILE_ES_PORT:?Set the private search port}
+      CACHE_PROVIDER: redis
+      REDIS_HOST: ${SEAFILE_CACHE_HOST:?Set the shared Dragonfly alias}
+      ENABLE_SEAFDAV: "true"
+      SEAF_SERVER_STORAGE_TYPE: multiple
+      ENABLE_SEADOC: "false"
+      ENABLE_SEARCH: "true"
+      SEARCH_ENGINE: elasticsearch
+      ENABLE_FULL_TEXT_SEARCH: "true"
+    volumes:
+      - /data/probata/volumes/seafile/shared:/shared
+      - /data/probata/config/seafile/storage_classes.py:/etc/my_init.d/02_storage_classes.py:ro
+      - type: bind
+        source: /mnt/propria-seafile-metadata
+        target: /shared/managed-metadata
+        bind:
+          create_host_path: false
+    networks:
+      probata:
+        aliases: [propria-seafile]
+    healthcheck:
+
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api2/ping/"]
+      interval: 20s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+networks:
+  probata:
+    external: true
+    name: probata
