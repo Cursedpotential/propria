@@ -1,0 +1,43 @@
+services:
+  sms-vault-worker:
+    image: "${SMS_VAULT_IMAGE:?Set the verified worker image}"
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 960m
+    cpus: 1
+    environment:
+      GOMEMLIMIT: 560MiB
+      GOMAXPROCS: "1"
+      TMPDIR: /state/tmp
+      SMSRAW_CACHE_ROOT: /state/cache
+      SMSRAW_IO_SECONDS: "${SMSRAW_IO_SECONDS:-1740}"
+      PROPRIA_VAULT_JOURNAL: /state/journal
+      PROPRIA_SEAFILE_CONNECTION_FILE: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/seafile/connection.json
+      PROPRIA_VAULT_WORKER_TOKEN_FILE: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/worker/token
+      SMSRAW_SURREAL_PASSWORD_FILE: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/worker/analysis-password
+    env_file:
+      - "${SMS_VAULT_CONFIG:?Set the file host configuration file}"
+    volumes:
+      - type: bind
+        source: "${SMS_VAULT_STATE:?Set worker block storage directory}"
+        target: /state
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${SMS_VAULT_SECRETS:?Set worker secret directory}"
+        target: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/worker
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${SEAFILE_WORKER_SECRETS:?Set Seafile secret directory}"
+        target: ${SMS_VAULT_RUNTIME_SECRETS:?Set worker credential mount}/seafile
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [probata]
+networks:
+  probata:
+    external: true
