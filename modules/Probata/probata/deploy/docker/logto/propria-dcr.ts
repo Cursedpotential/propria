@@ -58,9 +58,9 @@ function normalizeRegistration(body: unknown): Json {
 
   const request = body as Record<string, unknown>;
   const redirects = request.redirect_uris;
-  if (!Array.isArray(redirects) || redirects.length < 1 || redirects.length > 5
+  if (!Array.isArray(redirects) || redirects.length < 1 || redirects.length > 6
       || !redirects.every(isAllowedCallback)) {
-    throw new errors.InvalidRedirectUri('Register one to five valid redirect URIs.');
+    throw new errors.InvalidRedirectUri('Register one to six valid redirect URIs.');
   }
 
   const authMethod =
