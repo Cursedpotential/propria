@@ -65,6 +65,15 @@ func (s *Service) selectThreads(ctx context.Context, cache string, p Prepared) (
 	return keep, nil
 }
 
+// A retained-media receipt creates real threads for navigation only. Exclude
+// those before resolving aliases in both SMS and native-export normalization.
+const trackedSMS = `
+LET $limited = array::distinct(array::flatten(SELECT VALUE retained_media.threads FROM run
+    WHERE retained_media.threads != NONE));
+LET $tracked = SELECT conversation_key, counterparts FROM thread
+    WHERE platform = 'sms' AND is_group = false AND id NOTINSIDE $limited;
+`
+
 // The completed run is the change boundary. Follow only reviewed conversations
 // already in the normalized SMS timeline, including confirmed alternate lines.
 func (s *Service) normalizeKeptThreads(ctx context.Context, runID string) error {
@@ -72,7 +81,7 @@ func (s *Service) normalizeKeptThreads(ctx context.Context, runID string) error 
 	_, err := s.queryWithClient(ctx, http.DefaultClient, fmt.Sprintf(`
 		LET $run = type::record('run', %s);
 		LET $kept = SELECT VALUE thread_key FROM sms_thread_decision WHERE decision = 'keep';
-		LET $tracked = SELECT conversation_key, counterparts FROM thread WHERE platform = 'sms' AND is_group = false;
+		`+trackedSMS+`
 		LET $people = array::distinct(array::flatten($tracked.counterparts));
 		LET $keys = array::intersect($run.selected_threads, $kept).filter(|$key| {
 			LET $match = fn::resolve_identifier(fn::sbr_identifier($key), NONE);

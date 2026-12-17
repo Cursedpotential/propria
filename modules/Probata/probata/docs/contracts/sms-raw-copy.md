@@ -38,6 +38,19 @@ On successful publication to Matt's raw table, the Copy activity flushes the cac
 
 This does not attribute messages from the other holder's backups. Direct changes outside Copy do not trigger processing.
 
+## Recover normalized attachment links
+
+The authenticated file worker calls `POST /v1/studio/cells/{cell_id}/packages/{package_id}/retained-sms`
+with the completed move's `operation`. Without `scope` this previews the missing parents and returns
+counts, a scope digest and publication status. Supply the same operation and reviewed digest to apply
+that exact selection. A retry checks the saved receipt and the existing links.
+
+The SMS vault worker checks the audited original run, verified XML and attachment revisions, and the
+current Keep decisions. It converts only missing MMS parents in Matt's RAW table. The transaction
+creates their navigation threads, messages and a `retained_media` receipt on that run together.
+These new threads do not enroll conversations or aliases in subsequent automatic normalization.
+The operation does not import, rescan, rewrite RAW rows or modify Keep decisions.
+
 ## Raw conversation names
 
 Use the backup XML's usable `contact_name` first. For a group, resolve each participant from individual conversations in that holder's raw table. A group MMS sender cannot name the whole group. When the exact thread has no name, use an unambiguous XML name for the same phone number before looking up the shared contact registry. Keep the original labels, participant addresses and thread keys intact.

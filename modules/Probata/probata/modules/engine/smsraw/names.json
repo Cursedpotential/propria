@@ -3,6 +3,8 @@
   "start_workflow": "sms_raw_start_workflow",
   "copy_workflow": "sms_raw_copy_workflow",
   "process_workflow": "sms_raw_process_workflow",
+  "retained_workflow": "sms_retained_workflow",
+  "retained_activity": "sms_retained_normalize",
   "process_activity": "sms_raw_process",
   "prepare_activity": "sms_raw_prepare",
   "copy_activity": "sms_raw_copy",

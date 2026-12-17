@@ -31,6 +31,8 @@ type NameSet struct {
 	StartWorkflow    string            `json:"start_workflow"`
 	CopyWorkflow     string            `json:"copy_workflow"`
 	ProcessWorkflow  string            `json:"process_workflow"`
+	RetainedWorkflow string            `json:"retained_workflow"`
+	RetainedActivity string            `json:"retained_activity"`
 	ProcessActivity  string            `json:"process_activity"`
 	ProcessSeconds   int               `json:"process_seconds"`
 	PrepareActivity  string            `json:"prepare_activity"`

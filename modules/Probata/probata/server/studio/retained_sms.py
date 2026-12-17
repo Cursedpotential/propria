@@ -134,14 +134,14 @@ async def retained_sms(workspace, inventory):
     return {"cell": cell, "package": package, "membership_revision": inventory["membership_revision"],
             "source": source, "run_id": run, "raw_table": table, "records": records, "paths": paths}
 
-async def recovered_preview_run(workspace, pin):
-    """Preview only. A recovered identity cannot authorize a Process or Run request."""
+async def _recovered_identity(workspace, pin):
+    """Resolve lineage only. Never authorize a Process or Run request here."""
     from server.studio.cell_vault import CellVault
 
     def source_pin():
         vault = CellVault(workspace, pin.cell_id)
         move = vault.require_completed(pin.proof["package"])
-        require(move["operation"] == pin.proof["operation"], "Package changed during preview")
+        require(move["operation"] == pin.proof["operation"], "Package move changed")
         members = [m for m in move["members"] if m["operation"] == pin.proof["member_operation"]]
         require(len(members) == 1 and len(members[0]["association_ids"]) == 1,
                 "Ambiguous original membership")
@@ -149,9 +149,37 @@ async def recovered_preview_run(workspace, pin):
         original = vault.verified[member["operation"]].get("source") or {}
         require(original.get("sha256") == pin.proof["sha256"] and original.get("size") == pin.size,
                 "Recovered original does not match the vault")
-        return member["association_ids"][0], original
+        return member["association_ids"][0], original, vault
 
-    association, source = await run_in_threadpool(source_pin)
+    association, source, vault = await run_in_threadpool(source_pin)
     _, run = await recovered_run(workspace, pin.cell_id, pin.proof["package"], association, source,
                                  pin.inside.split("/", 1)[0], pin.proof["holder"])
+    return run, vault
+
+
+async def recovered_preview_run(workspace, pin):
+    run, _ = await _recovered_identity(workspace, pin)
     return run
+
+
+async def completed_media(workspace, move):
+    """Bind each generated attachment to the exact XML operation and its audited RAW run."""
+    from server.studio.sms_source import resolve
+
+    pin = await run_in_threadpool(resolve, workspace, move["cell"], package=move["package"])
+    require(pin.proof["operation"] == move["operation"] and pin.proof["holder"] == "matt",
+            "Expected Matt's current completed Package move")
+    run, vault = await _recovered_identity(workspace, pin)
+    hashes = {}
+    root = pin.proof["path"].rsplit("/", 1)[0] + "/attachments/"
+    for member in move["members"]:
+        if not member["path"].startswith(root):
+            continue
+        item = vault.verified[member["operation"]]
+        require(member["role"] == "derivative" and item.get("run_id") == run
+                and item.get("xml_operation") == pin.proof["member_operation"]
+                and DIGEST.fullmatch(item.get("record_hash") or ""),
+                "Attachment is missing its verified RAW source")
+        hashes[member["operation"]] = item["record_hash"]
+    require(hashes, "No retained media in this move")
+    return {"run_id": run, "hashes": hashes}

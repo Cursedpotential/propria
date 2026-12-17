@@ -250,7 +250,10 @@ func vaultInfoFlow(ctx workflow.Context, r vaultRequest) (json.RawMessage, error
 }
 
 func RegisterVault(r Registrar, cfg Config) {
-	Register(r, VaultActivities(cfg))
+	a := VaultActivities(cfg)
+	Register(r, a)
+	r.RegisterWorkflowWithOptions(retainedFlow, workflow.RegisterOptions{Name: Names.RetainedWorkflow})
+	r.RegisterActivityWithOptions(a.normalizeRetained, activity.RegisterOptions{Name: Names.RetainedActivity})
 	r.RegisterWorkflowWithOptions(vaultInfoFlow, workflow.RegisterOptions{Name: "sms_vault_info_workflow"})
 	r.RegisterActivityWithOptions(vaultInfo, activity.RegisterOptions{Name: "sms_vault_info"})
 }

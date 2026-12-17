@@ -6,6 +6,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RetainedRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    operation: str = Field(min_length=1)
+    scope: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 def require_worker(request: Request) -> None:
@@ -132,9 +139,32 @@ def register_vault_worker(app: FastAPI) -> None:
 
     @app.get("/v1/studio/cells/{cell_id}/packages/{package_id}/completed-move",
              tags=["studio"], summary="Current verified Package move for a file worker")
-    async def current_move(cell_id: str, package_id: str, request: Request, response: Response) -> dict:
+    async def current_move(cell_id: str, package_id: str, request: Request, response: Response,
+                           retained_sms: bool = False) -> dict:
         from server.api.cell_routes import workspace
 
         require_worker(request)
         response.headers["Cache-Control"] = "private, no-store"
-        return await run_in_threadpool(completed_move, workspace(request), cell_id, package_id)
+        ws = workspace(request)
+        move = await run_in_threadpool(completed_move, ws, cell_id, package_id)
+        if retained_sms:
+            from server.studio.retained_sms import completed_media
+
+            move["retained_sms"] = await completed_media(ws, move)
+        return move
+
+    @app.post("/v1/studio/cells/{cell_id}/packages/{package_id}/retained-sms",
+              tags=["studio"], summary="Preview or normalize missing retained attachment parents")
+    async def retained_parents(cell_id: str, package_id: str, body: RetainedRequest,
+                               request: Request, response: Response) -> dict:
+        from server.api.cell_routes import workspace
+        from server.api.sms_routes import NAMES, _workflow
+        from server.studio.sms_source import resolve
+
+        require_worker(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        pin = await run_in_threadpool(resolve, workspace(request), cell_id, package=package_id)
+        if pin.proof["operation"] != body.operation or pin.proof["holder"] != "matt":
+            raise HTTPException(409, "Expected Matt's current completed Package move")
+        return await _workflow(NAMES["retained_workflow"], {"pin": pin.proof, "scope": body.scope},
+                               timeout=NAMES["prepare_seconds"] + 30)

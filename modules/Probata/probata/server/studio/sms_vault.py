@@ -22,13 +22,14 @@ def require(condition, message):
         raise ValueError(message)
 
 
-async def current_move(pin, *, studio=False):
+async def current_move(pin, *, studio=False, retained=False):
     base = os.environ["PROPRIA_WORKER_PLATFORM_URL"].rstrip("/")
     require(base.startswith("https://"), "Worker requires the private HTTPS Platform endpoint")
     cell, package = (quote(pin[k], safe="") for k in ("cell", "package"))
     token = Path(os.environ["PROPRIA_VAULT_WORKER_TOKEN_FILE"]).read_text().strip()
     async with httpx.AsyncClient(timeout=45, trust_env=False) as client:
         response = await client.get(f"{base}/v1/studio/cells/{cell}/packages/{package}/completed-move",
+                                    params={"retained_sms": "true"} if retained else None,
                                     headers={"Authorization": "Bearer " + token})
         response.raise_for_status()
         move = response.json()
@@ -167,6 +168,37 @@ async def inventory(vault, move):
         return {m["path"]: m for m in items}
 
 
+async def retained_media(vault, move):
+    """Only the local SMS activity receives the private attachment paths and hashes."""
+    from server.studio.vault_tree import check_tree
+
+    info = move["retained_sms"]
+    manifest = move["manifest"]
+    root = PurePosixPath(manifest["path"]).parent.parent
+    data = json.loads(await checked_bytes(vault, manifest["path"], manifest["commit"], manifest))
+    require(data["container_id"] == move["cell"] and data["package_id"] == move["package"],
+            "Manifest belongs to another Package")
+    entries = data["files"] + data["derivatives"]
+    items = {m["path"]: m for m in entries}
+    require(len(items) == len(entries), "Duplicate Package path")
+    selected = [m for m in move["members"] if m["operation"] in info["hashes"]]
+    require(selected and len(selected) == len(info["hashes"]), "Invalid attachment receipt")
+    original, = [m for m in move["members"] if m["role"] == "original"]
+    for item in [original, *selected]:
+        stored = items[item["path"]]
+        require(all(stored[k] == item[k] for k in ("operation", "commit", "size", "sha256")),
+                "Published inventory changed")
+    head = (await vault.api())["head_commit_id"]
+    # vault_retire.finish checked every individual revision against this one
+    # commit before retiring originals. Compare that verified snapshot with
+    # today's head, sharing directory reads across all the attachment paths.
+    snapshot = [dict(m, commit=move["commit"]) for m in selected]
+    check_tree(vault.library, head, [manifest, original, *snapshot])
+    return {"run_id": info["run_id"], "folder": root.name + "/",
+            "parts": [[str(PurePosixPath(m["path"]).relative_to(root)), info["hashes"][m["operation"]],
+                       m["sha256"], m["size"]] for m in selected]}
+
+
 async def metadata(vault, move, name):
     require(name in ("threads.json", "lint.json"), "Invalid metadata request")
     path = str(PurePosixPath(move["manifest"]["path"]).parent / name)
@@ -235,11 +267,13 @@ async def main():
         return sorted(cached_sources(os.environ["SMSRAW_CACHE_ROOT"]))
     pin = req["pin"]
     studio = action in ("head", "member", "vault_file")
-    move = await current_move(pin, studio=studio)
+    move = await current_move(pin, studio=studio, retained=action == "retained")
     async with VaultClient.from_env() as vault:
         require(vault.library == move["library"], "Wrong Cell library")
         if studio:
             return await studio_members(vault, move, req)
+        if action == "retained":
+            return await retained_media(vault, move)
         if action == "verify":
             return True
         if action == "attachment":
