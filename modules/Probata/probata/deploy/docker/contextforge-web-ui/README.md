@@ -1,6 +1,6 @@
 # ContextForge Web UI on Hetzner
 
-The [dedicated portal](https://contextforge-ui.int.mitechconsult.com/app/) runs IBM [v0.4.0](https://github.com/IBM/contextforge-web-ui/releases/tag/v0.4.0) from commit `30b88cfeb058dc4013e14b0f7a4c0ff9dd33003e`. The [Hetzner Compose file](../../hetzner/contextforge.yaml) runs the existing gateway, the Web UI and a private Redis session store. The [private router](../../hetzner/proxy/propria-private-admin.yaml) sends GET requests for the original admin entry points to the Web UI. Tailnet access remains required. Use `/admin/login?legacy=1` or `/admin/?legacy=1` on the gateway for an explicit fallback. The historical OVH Dockerfile and compose-integration.patch target the old 0.3.2 deployment.
+The [dedicated portal](https://contextforge-ui.int.mitechconsult.com/app/) runs IBM [v0.4.0](https://github.com/IBM/contextforge-web-ui/releases/tag/v0.4.0) from commit `30b88cfeb058dc4013e14b0f7a4c0ff9dd33003e`. Coolify runs the [gateway](../../../../../compose.contextforge-hetzner.yaml). The [Hetzner Compose file](../../hetzner/contextforge.yaml) runs only the Web UI and a private Redis session store in the current deployment. The [private router](../../hetzner/proxy/propria-private-admin.yaml) sends GET requests for the original admin entry points to the Web UI. Tailnet access remains required. Use `/admin/login?legacy=1` or `/admin/?legacy=1` on the gateway for an explicit fallback. The historical OVH Dockerfile and compose-integration.patch target the old 0.3.2 deployment.
 
 ## Build and release
 
@@ -21,7 +21,7 @@ Set `APP_DOMAIN` to the gateway HTTPS origin and `WEB_UI_PUBLIC_ORIGIN` to the p
 python3 render_router.py ../../hetzner/proxy/propria-private-admin.yaml /mnt/HC_Volume_107813685/contextforge/contextforge.env
 ```
 
-During gateway migration, keep both UI services running with the shared gateway network alias `contextforge`. Stopping the entire project would also remove the portal and sessions.
+The gateway has moved to Coolify. Its shared network alias is `contextforge`. Target `web_ui` explicitly as shown above. An unqualified Compose up would also start the previous gateway definition. Stopping the entire project would remove the portal and sessions.
 
 ## Authentication
 
