@@ -61,4 +61,5 @@ Defer the platform-wide atomic tool catalog until the Think and Family Court rew
 
 - [x] TASK-291 removed outbound MCP dependencies from the single hosted SurrealDB workspace. [Live route and write verification](handoffs/HANDOFF-2026-12-16-surreal-graph-editor.md#direct-connector-correction--220)
 
-- [ ] TASK-291 Consider a SurrealDB change preview interceptor and selectable compact, graph and developer views after the hosted ContextForge plugin.
+- [x] TASK-291 [SurrealDB review and variants, Gemini readback, Think launcher and Coolify runtime](handoffs/HANDOFF-2026-12-17-contextforge-coolify-runtime.md). Verified gateway and portal runtime secrets, Dragonfly sessions, bind mounts and an image-only Ubuntu source update.
+- [ ] TASK-291 Continue the remaining custom server review with client-specific access checks and the gateway 1.1.3 patch reconciliation.
