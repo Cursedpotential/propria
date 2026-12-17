@@ -1,0 +1,28 @@
+# Render with envsubst before installing in the existing Traefik dynamic directory.
+# Use the Seafile router host and exact Workbench HTTPS origins without trailing slashes.
+# Only signed read links from Workbench need credentialed cross-origin delivery.
+# Keep the existing Seafile service, TLS and private network middleware.
+http:
+  routers:
+    propria-seafile-workbench:
+      rule: >-
+        Host(`${SEAFILE_HOST}`) && PathPrefix(`/seafhttp/files/`) &&
+        (Method(`GET`) || Method(`HEAD`) || Method(`OPTIONS`)) &&
+        (Header(`Origin`, `${WORKBENCH_URL}`) ||
+        Header(`Origin`, `${WORKBENCH_INTERNAL_URL}`))
+      entryPoints: [https]
+      service: propria-seafile@file
+      middlewares: [tailnet-only@file, propria-seafile-workbench@file]
+      tls:
+        certResolver: letsencrypt-dns
+  middlewares:
+    propria-seafile-workbench:
+      headers:
+        accessControlAllowOriginList:
+          - ${WORKBENCH_URL}
+          - ${WORKBENCH_INTERNAL_URL}
+        accessControlAllowMethods: [GET, HEAD, OPTIONS]
+        accessControlAllowHeaders: [Range, If-Range, Accept]
+        accessControlExposeHeaders: [Content-Range, Accept-Ranges, Content-Length, Content-Disposition]
+        accessControlAllowCredentials: true
+        addVaryHeader: true
