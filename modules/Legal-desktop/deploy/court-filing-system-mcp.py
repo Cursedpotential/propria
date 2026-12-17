@@ -5,8 +5,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 from uuid import UUID, uuid4
@@ -15,6 +17,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations, CallToolResult, TextContent
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
 from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
@@ -26,7 +30,7 @@ DRAFTS = Path("/drafts")
 LIBRARY_URL = os.environ["COURT_FILING_SYSTEM_LIBRARY_URL"].rstrip("/")
 sys.path.insert(0, str(PACKAGE / "scripts"))
 
-from court_packet import PacketError, render_scao_form
+from court_packet import PacketError, official_field_value, render_scao_form, sha256_file
 
 catalog = json.loads((PACKAGE / "catalog/forms.json").read_text(encoding="utf-8"))
 mcp = FastMCP(
@@ -39,6 +43,7 @@ mcp = FastMCP(
 
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
+PRIVATE = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
 
 
 @mcp.tool(annotations=READ)
@@ -267,49 +272,184 @@ def inspect_form(form_id: str) -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
 def fill_form(form_id: str, source_sha256: str, fields: dict[str, str | bool]) -> dict:
-    """Fill the inspected official PDF using explicitly supplied values and return a private draft link."""
+    """Save owner-supplied field values as a private editable draft. Return the owner editor link for review, revision and explicit PDF packaging."""
     if not fields:
         raise ValueError("Supply at least one official PDF field and its value.")
     with TemporaryDirectory(dir=DRAFTS) as temporary:
-        work = Path(temporary)
-        source, receipt = acquire(form_id, work)
+        source, receipt = acquire(form_id, Path(temporary))
         if receipt["sha256"] != source_sha256:
-            raise ValueError("The official PDF changed. Inspect the form again before filling.")
+            raise ValueError("The official PDF changed. Inspect the form again before drafting.")
         if not receipt["fillable"]:
             raise ValueError("The official PDF has no fillable fields.")
-        (work / "values.json").write_text(json.dumps(fields), encoding="utf-8")
-        output = work / "draft.pdf"
-        try:
-            render_scao_form(
-                work, {"id": receipt["form_id"], "form_data": "values.json"},
-                source, output, "blank", None,
-            )
-        except PacketError as error:
-            raise ValueError(str(error)) from error
-        draft_id = uuid4()
-        with output.open("rb") as draft:
-            draft_sha256 = hashlib.file_digest(draft, "sha256").hexdigest()
-        output.chmod(0o600)
-        output.replace(DRAFTS / f"{draft_id}.pdf")
+        return save_draft(receipt, fields, source)
+
+
+def validate_fields(source: Path, fields: dict) -> None:
+    if not isinstance(fields, dict):
+        raise ValueError("Supply an object with official PDF field names and values.")
+    if any(not isinstance(value, (str, bool)) for value in fields.values()):
+        raise ValueError("Field values must be text or true/false.")
+    remaining = set(fields)
+    with pymupdf.open(source) as pdf:
+        for page in pdf:
+            for widget in page.widgets() or ():
+                if widget.field_name in fields:
+                    try:
+                        official_field_value(widget, fields[widget.field_name])
+                    except PacketError as error:
+                        raise ValueError(str(error)) from error
+                    remaining.discard(widget.field_name)
+    if remaining:
+        raise ValueError(f"Fields missing from the official PDF: {sorted(remaining)}")
+
+
+def draft_url(draft_id: UUID | str) -> str:
+    return f"{LIBRARY_URL}/drafts/{draft_id}/edit"
+
+
+def save_draft(receipt: dict, fields: dict, source: Path, parent: dict | None = None) -> dict:
+    validate_fields(source, fields)
+    draft_id = uuid4()
+    draft = {
+        "draft_id": str(draft_id),
+        "parent_draft_id": parent["draft_id"] if parent else None,
+        "source_draft_id": parent["source_draft_id"] if parent else str(draft_id),
+        "saved_at": datetime.now(timezone.utc).isoformat(),
+        "source_receipt": receipt,
+        "fields": fields,
+    }
+    data = json.dumps(draft, ensure_ascii=True, indent=2).encode("utf-8")
+    with TemporaryDirectory(dir=DRAFTS) as temporary:
+        work = Path(temporary) / "editable"
+        work.mkdir(mode=0o700)
+        if parent is None:
+            pinned = work / "source.pdf"
+            shutil.copyfile(source, pinned)
+            pinned.chmod(0o600)
+            if sha256_file(pinned) != receipt["sha256"]:
+                raise ValueError("The acquired official PDF did not match its source receipt.")
+        path = work / "draft.json"
+        path.write_bytes(data)
+        path.chmod(0o600)
+        work.rename(DRAFTS / str(draft_id))
     return {
+        "draft_id": str(draft_id),
+        "parent_draft_id": draft["parent_draft_id"],
         "form_id": receipt["form_id"],
         "revision": receipt["revision"],
         "official_url": receipt["official_url"],
-        "source_sha256": source_sha256,
-        "draft_sha256": draft_sha256,
-        "draft_url": f"{LIBRARY_URL}/drafts/{draft_id}",
-        "status": "unsigned draft",
+        "source_sha256": receipt["sha256"],
+        "draft_sha256": hashlib.sha256(data).hexdigest(),
+        "draft_url": draft_url(draft_id),
+        "status": "editable draft",
     }
+
+
+def read_draft(draft_id: UUID) -> tuple[dict, bytes]:
+    try:
+        data = (DRAFTS / str(draft_id) / "draft.json").read_bytes()
+    except FileNotFoundError as error:
+        raise HTTPException(404, "Editable draft unavailable.", headers=PRIVATE) from error
+    return json.loads(data), data
+
+
+def pinned_source(draft: dict) -> Path:
+    source = DRAFTS / str(UUID(draft["source_draft_id"])) / "source.pdf"
+    if not source.is_file() or sha256_file(source) != draft["source_receipt"]["sha256"]:
+        raise ValueError("The pinned official PDF is unavailable or differs from its receipt.")
+    return source
+
+
+def edit_draft(request):
+    read_draft(request.path_params["draft_id"])
+    return HTMLResponse(PICKER, headers={**PRIVATE, "Content-Security-Policy": "frame-ancestors 'none'"})
+
+
+def read_editable(request):
+    draft_id = request.path_params["draft_id"]
+    draft, data = read_draft(draft_id)
+    return JSONResponse({
+        **draft,
+        "draft_sha256": hashlib.sha256(data).hexdigest(),
+        "parent_url": draft_url(draft["parent_draft_id"]) if draft["parent_draft_id"] else None,
+        "package_url": f"{LIBRARY_URL}/drafts/{draft_id}" if (DRAFTS / f"{draft_id}.pdf").is_file() else None,
+    }, headers=PRIVATE)
+
+
+async def draft_input(request) -> dict:
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        raise HTTPException(415, "Expected a JSON request.", headers=PRIVATE)
+    try:
+        data = await request.json()
+    except ValueError as error:
+        raise HTTPException(400, "Invalid JSON request.", headers=PRIVATE) from error
+    if not isinstance(data, dict):
+        raise HTTPException(400, "Expected a JSON object.", headers=PRIVATE)
+    return data
+
+
+def revise_draft(draft_id: UUID, fields: dict) -> dict:
+    draft, _ = read_draft(draft_id)
+    return save_draft(draft["source_receipt"], fields, pinned_source(draft), parent=draft)
+
+
+async def save_revision(request):
+    data = await draft_input(request)
+    try:
+        result = await run_in_threadpool(revise_draft, request.path_params["draft_id"], data.get("fields"))
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=422, headers=PRIVATE)
+    return JSONResponse(result, status_code=201, headers=PRIVATE)
+
+
+def render_package(draft_id: UUID) -> dict:
+    draft, data = read_draft(draft_id)
+    source = pinned_source(draft)
+    output = DRAFTS / f"{draft_id}.pdf"
+    if not output.is_file():
+        with TemporaryDirectory(dir=DRAFTS) as temporary:
+            work = Path(temporary)
+            (work / "values.json").write_text(json.dumps(draft["fields"]), encoding="utf-8")
+            candidate = work / "unsigned.pdf"
+            render_scao_form(
+                work, {"id": draft["source_receipt"]["form_id"], "form_data": "values.json"},
+                source, candidate, "blank", None,
+            )
+            candidate.chmod(0o600)
+            try:
+                os.link(candidate, output)
+            except FileExistsError:
+                pass  # Another request already published this saved revision.
+    return {
+        "draft_id": str(draft_id),
+        "draft_sha256": hashlib.sha256(data).hexdigest(),
+        "source_sha256": draft["source_receipt"]["sha256"],
+        "package_sha256": sha256_file(output),
+        "package_url": f"{LIBRARY_URL}/drafts/{draft_id}",
+        "status": "unsigned PDF",
+    }
+
+
+async def package_draft(request):
+    data = await draft_input(request)
+    if data.get("confirm_package") is not True:
+        return JSONResponse({"error": "Choose Package to generate an unsigned PDF."}, status_code=422, headers=PRIVATE)
+    try:
+        result = await run_in_threadpool(render_package, request.path_params["draft_id"])
+    except (PacketError, ValueError) as error:
+        return JSONResponse({"error": str(error)}, status_code=422, headers=PRIVATE)
+    return JSONResponse(result, headers=PRIVATE)
 
 
 def download_draft(request):
     draft_id: UUID = request.path_params["draft_id"]
     draft = DRAFTS / f"{draft_id}.pdf"
     if not draft.is_file():
-        return Response(status_code=404)
+        return Response(status_code=404, headers=PRIVATE)
     return FileResponse(
         draft, media_type="application/pdf", filename="scao-draft.pdf",
-        headers={"Cache-Control": "private, no-store"},
+        headers=PRIVATE,
     )
 
 
@@ -319,6 +459,10 @@ app = Starlette(
         Route("/", library),
         Route("/preview", preview),
         Route("/drafts/{draft_id:uuid}", download_draft),
+        Route("/drafts/{draft_id:uuid}/edit", edit_draft),
+        Route("/drafts/{draft_id:uuid}/editable", read_editable),
+        Route("/drafts/{draft_id:uuid}/editable", save_revision, methods=["POST"]),
+        Route("/drafts/{draft_id:uuid}/package", package_draft, methods=["POST"]),
         Mount("/", app=mcp_app),
     ],
     lifespan=mcp_app.router.lifespan_context,

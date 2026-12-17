@@ -15,7 +15,7 @@ h1 { font:600 clamp(1.5rem,4vw,2.5rem)/1.15 Georgia,serif; margin-bottom:.4rem }
 h2 { font-size:1.12rem; line-height:1.35 }
 small,.muted { color:var(--muted) }
 a { color:var(--accent) }
-button,input,select { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--edge); border-radius:.45rem; min-height:2.65rem; padding:.4rem .7rem }
+button,input,select,textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--edge); border-radius:.45rem; min-height:2.65rem; padding:.4rem .7rem }
 button { cursor:pointer }
 button:hover:not(:disabled),button[aria-current="true"] { border-color:var(--accent); background:#263a53 }
 button:disabled { opacity:.5; cursor:default }
@@ -39,11 +39,22 @@ button:disabled { opacity:.5; cursor:default }
 .selection li { margin:.35rem 0; overflow-wrap:anywhere }
 .selection li button { min-height:2rem; margin-left:.55rem }
 #copyText { width:100%; margin-top:.6rem; min-height:6rem; font:inherit; background:var(--bg); color:var(--ink) }
+#draftEditor { max-width:52rem; margin:auto }
+#draftEditor .panel { margin-top:1rem; padding:1rem }
+#draftEditor form { margin:0 }
+#draftEditor fieldset { min-width:0; margin:0; padding:0; border:0 }
+#draftEditor legend { padding:0; margin-bottom:.4rem; font-weight:600 }
+#draftFields { display:grid; gap:1rem }
+.draft-field { display:grid; gap:.35rem; border-top:1px solid var(--edge); padding-top:.65rem }
+.draft-field label, #draftIdentity, #draftStatus { overflow-wrap:anywhere }
+.draft-field input[type=checkbox] { min-height:auto; margin:0 .45rem 0 0 }
+.draft-field textarea { min-height:3rem; resize:vertical }
+.draft-actions { margin-top:.75rem }
 @media (max-width:670px) { .layout { grid-template-columns:1fr } #results { max-height:13rem } }
 </style>
 </head>
 <body>
-<main>
+<main id="catalogView">
 <header>
 <h1>Michigan Court Documents</h1>
 <p class="muted">Find forms, editable templates, workflows and the installed filing guides.</p>
@@ -96,6 +107,34 @@ button:disabled { opacity:.5; cursor:default }
 <ul id="selected" hidden></ul>
 <textarea id="copyText" aria-label="Selection to copy" readonly hidden></textarea>
 </section>
+</main>
+<main id="draftEditor" hidden>
+<header>
+<a href="/">Document library</a>
+<h1>Editable court form</h1>
+<p id="draftIdentity" class="muted"></p>
+<div class="row">
+<a id="draftOriginal" target="_blank" rel="noopener noreferrer" hidden>Official source</a>
+<a id="draftParent" hidden>Previous revision</a>
+</div>
+</header>
+<section class="panel">
+<p id="draftStatus" class="muted" role="status">Opening saved draft…</p>
+<div class="row draft-actions">
+<button id="packageDraft" type="button" aria-describedby="draftStatus" disabled>Package unsigned PDF</button>
+<a id="draftDownload" hidden>Download unsigned PDF</a>
+</div>
+<p id="packageDigest" class="muted" hidden></p>
+</section>
+<form id="editDraft" class="panel" hidden>
+<fieldset id="draftFieldset">
+<legend>Official PDF fields</legend>
+<div id="draftFields"></div>
+<div class="row draft-actions">
+<button id="saveRevision" type="submit" disabled>Save new revision</button>
+</div>
+</fieldset>
+</form>
 </main>
 <script>
 const catalog=__COURT_DATA__;
@@ -364,6 +403,142 @@ async function shareSelection() {
   }
 }
 
+async function requestDraft(path, payload) {
+  const response = await fetch(path, payload === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Draft request failed (${response.status}).`);
+  return result;
+}
+
+function createDraftField(field, value, index) {
+  const row = document.createElement('div');
+  row.className = 'draft-field';
+  const include = document.createElement('input');
+  include.type = 'checkbox';
+  include.checked = value !== undefined;
+  const label = document.createElement('label');
+  label.append(include, `${field.name} · ${field.type} · page ${field.page}`);
+
+  const buttonField = ['CheckBox', 'RadioButton'].includes(field.type);
+  const input = document.createElement(buttonField ? 'select' : 'textarea');
+  input.setAttribute('aria-label', field.name);
+  if (buttonField) {
+    const options = [false, true];
+    if (typeof value === 'string') options.push(value);
+    for (const option of options) {
+      const item = document.createElement('option');
+      item.textContent = typeof option === 'boolean' ? (option ? 'On' : 'Off') : option;
+      input.append(item);
+    }
+    input.selectedIndex = Math.max(0, options.indexOf(value));
+    input.readValue = () => options[input.selectedIndex];
+  } else {
+    input.rows = 1;
+    input.value = value ?? '';
+    input.readValue = () => input.value;
+  }
+  input.id = `draftField-${index}`;
+  include.setAttribute('aria-controls', input.id);
+  input.disabled = !include.checked;
+  include.addEventListener('change', () => { input.disabled = !include.checked; });
+  row.append(label, input);
+  return {row, include, input, name: field.name};
+}
+
+async function openDraft(draftPath) {
+  const status = byId('draftStatus');
+  const form = byId('editDraft');
+  const packageButton = byId('packageDraft');
+  const save = byId('saveRevision');
+  const download = byId('draftDownload');
+  let draft;
+  try {
+    draft = await requestDraft(`${draftPath}/editable`);
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+
+  const receipt = draft.source_receipt;
+  byId('draftIdentity').textContent = `${receipt.form_id} · Revision ${receipt.revision} · Source SHA-256 ${receipt.sha256}`;
+  byId('draftOriginal').href = receipt.official_url;
+  byId('draftOriginal').hidden = false;
+  if (draft.parent_url) {
+    byId('draftParent').href = draft.parent_url;
+    byId('draftParent').hidden = false;
+  }
+  if (draft.package_url) {
+    download.href = draft.package_url;
+    download.hidden = false;
+  }
+
+  const names = new Set();
+  const fields = [];
+  for (const field of receipt.field_inventory) {
+    if (!field.name || field.type === 'Signature' || names.has(field.name)) continue;
+    names.add(field.name);
+    const value = Object.hasOwn(draft.fields, field.name) ? draft.fields[field.name] : undefined;
+    const control = createDraftField(field, value, fields.length);
+    fields.push(control);
+    byId('draftFields').append(control.row);
+  }
+
+  const fieldMap = () => Object.fromEntries(fields.filter(field => field.include.checked)
+    .map(({name, input}) => [name, input.readValue()]));
+  const values = data => JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)));
+  const originalValues = values(draft.fields);
+  function updateActions() {
+    const changed = values(fieldMap()) !== originalValues;
+    save.disabled = !changed;
+    packageButton.disabled = changed;
+    download.hidden = changed || !download.hasAttribute('href');
+    byId('packageDigest').hidden = changed || !byId('packageDigest').textContent;
+    status.textContent = changed ? 'Save the changes as a new revision before packaging.' : 'Saved editable draft.';
+  }
+
+  form.addEventListener('input', updateActions);
+  form.addEventListener('change', updateActions);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const fields = fieldMap();
+    const fieldset = byId('draftFieldset');
+    fieldset.disabled = true;
+    packageButton.disabled = true;
+    status.textContent = 'Saving new revision…';
+    try {
+      const revision = await requestDraft(`${draftPath}/editable`, {fields});
+      window.location.assign(revision.draft_url);
+    } catch (error) {
+      fieldset.disabled = false;
+      updateActions();
+      status.textContent = error.message;
+    }
+  });
+  packageButton.addEventListener('click', async () => {
+    packageButton.disabled = true;
+    const fieldset = byId('draftFieldset');
+    fieldset.disabled = true;
+    status.textContent = 'Packaging saved revision…';
+    try {
+      const result = await requestDraft(`${draftPath}/package`, {confirm_package: true});
+      download.href = result.package_url;
+      byId('packageDigest').textContent = `PDF SHA-256 ${result.package_sha256}`;
+      updateActions();
+      status.textContent = 'Unsigned PDF ready.';
+    } catch (error) {
+      updateActions();
+      status.textContent = error.message;
+    } finally {
+      fieldset.disabled = false;
+    }
+  });
+  form.hidden = false;
+  updateActions();
+}
+
 search.addEventListener('input', () => {
   userSearched = true;
   renderCatalog();
@@ -393,8 +568,15 @@ const hostReady = embedded ? call('ui/initialize', {
 if (embedded) byId('share').textContent = 'Update chat selection';
 window.addEventListener('openai:set_globals', event => applyInput(event.detail?.globals?.toolInput));
 applyInput(window.openai?.toolInput);
-renderCatalog();
-renderSelection();
+const draftPage = !embedded && window.location.pathname.match(/^(\/drafts\/[0-9a-f-]+)\/edit$/i);
+if (draftPage) {
+  byId('catalogView').hidden = true;
+  byId('draftEditor').hidden = false;
+  openDraft(draftPage[1]);
+} else {
+  renderCatalog();
+  renderSelection();
+}
 </script>
 </body>
 </html>
