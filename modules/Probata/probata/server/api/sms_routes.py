@@ -217,6 +217,19 @@ def _group_conversation_names(
     return labels
 
 
+async def _contact_registry() -> dict[str, set[tuple[str, str]]]:
+    contacts, = await _sql(
+        "SELECT in.normalized_value AS phone, out AS person, out.name AS name FROM identifies WHERE in.kind = 'phone';"
+    )
+    registry: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for row in contacts:
+        phone = _phone_registry_key(row.get("phone") or "")
+        label = _saved_contact_name(row.get("name"))
+        if phone and label:
+            registry[phone].add((row["person"], label))
+    return registry
+
+
 async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str, str]:
     if not addresses:
         return {}
@@ -257,16 +270,7 @@ async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str,
     if not groups and not any(any(numbers) for numbers in missing.values()):
         return names
 
-    contacts, = await _sql(
-        "SELECT in.normalized_value AS phone, out AS person, out.name AS name FROM identifies WHERE in.kind = 'phone';"
-    )
-    registry: dict[str, set[tuple[str, str]]] = defaultdict(set)
-    for row in contacts:
-        phone = _phone_registry_key(row.get("phone") or "")
-        label = _saved_contact_name(row.get("name"))
-        if phone and label:
-            registry[phone].add((row["person"], label))
-
+    registry = await _contact_registry()
     for address, numbers in missing.items():
         matches = [next(iter(registry[number]))[1] for number in numbers if len(registry.get(number, ())) == 1]
         if matches:
@@ -663,6 +667,43 @@ async def saved_message_preview(app, source_ref: str, body=None):
     return await _saved_page(pin, int(body.cursor or "1"), body.limit)
 
 
+def _preview_sender(row, direction):
+    """Keep a group thread separate from the originating address of each MMS."""
+    if direction != "received":
+        return {}
+    if row.get("element") == "mms":
+        senders = {a["address"] for a in row.get("addrs") or []
+                   if str(a.get("type")) == "137" and a.get("address")}
+        if len(senders) != 1:
+            return {}
+        address, = senders
+    else:
+        address = row.get("address")
+    if not isinstance(address, str) or address.strip().lower() in ("", "insert-address-token", "null"):
+        return {}
+    if re.search(r"[,~]", address):
+        return {}
+    result = {"sender": address}
+    thread = row.get("thread_key") or ""
+    name = _saved_contact_name(row.get("contact_name"))
+    phone = _phone_registry_key(address)
+    if name and not re.search(r"[,~]", thread) and (
+        address == thread or (phone and phone == _phone_registry_key(thread))
+    ):
+        result.update(sender_name=name, sender_name_source="backup")
+    return result
+
+
+async def _fill_preview_names(messages):
+    unresolved = [msg for msg in messages if msg.get("sender") and not msg.get("sender_name")]
+    if unresolved:
+        registry = await _contact_registry()
+        for msg in unresolved:
+            matches = registry.get(_phone_registry_key(msg["sender"]), ())
+            if len(matches) == 1:
+                msg.update(sender_name=next(iter(matches))[1], sender_name_source="registry")
+
+
 async def _saved_page(pin: PinnedBackup, page: int, size: int = 25):
     """Read a bounded page of previously selected messages from this exact Package only."""
     identities = [(pin.address, pin.version)]
@@ -674,7 +715,8 @@ async def _saved_page(pin: PinnedBackup, page: int, size: int = 25):
     holder = pin.proof["holder"]
     table = RAW_TABLE if holder == "matt" else NAMES["holder_raw_tables"][holder]
     rows, = await _sql(
-        f"SELECT {RAW_MESSAGE_COLUMNS}, thread_key FROM {table} WHERE array::intersect(runs, {json.dumps(ids)}) != [] "
+        f"SELECT {RAW_MESSAGE_COLUMNS}, thread_key, contact_name FROM {table} "
+        f"WHERE array::intersect(runs, {json.dumps(ids)}) != [] "
         f"ORDER BY date_sort, id LIMIT {size + 1} START {(page - 1) * size}"
     )
     messages = []
@@ -684,11 +726,13 @@ async def _saved_page(pin: PinnedBackup, page: int, size: int = 25):
         messages.append({
             "id": msg["id"], "kind": row.get("element"), "date_ms": row.get("date_sort"),
             "direction": msg["direction"] or "unknown", "participants": msg["addresses"],
+            **_preview_sender(row, msg["direction"]),
             "body": text[:3000], "body_truncated": len(text) > 3000,
             "attachments": [{"content_type": part["mime"], "name": part["original_name"] or "",
                              "href": part.get("href")}
                             for part in msg["attachments"]],
         })
+    await _fill_preview_names(messages)
     from server.studio.cell_vault import CellVault
     return {"status": "ready", "page_id": str(page), "messages": messages,
             "source": {"version_id": pin.version, "byte_length": pin.size, "etag": pin.proof["sha256"],

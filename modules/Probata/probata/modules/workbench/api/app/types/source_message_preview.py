@@ -20,6 +20,7 @@ class PreviewAttachment(BaseModel):
     content_type: Short = ""
     name: Short = ""
     encoded_bytes: Annotated[int, Field(ge=0)] = 0
+    href: Short | None = None
 
 
 class PreviewMessage(BaseModel):
@@ -29,6 +30,9 @@ class PreviewMessage(BaseModel):
     kind: Short
     date_ms: int | None = None
     direction: Short
+    sender: Short | None = None
+    sender_name: Short | None = None
+    sender_name_source: Literal["backup", "registry"] | None = None
     participants: Annotated[list[Short], Field(max_length=64)] = []
     body: Annotated[str, StringConstraints(max_length=16384)] = ""
     body_truncated: bool = False
@@ -45,11 +49,10 @@ class PreviewSource(BaseModel):
 
 
 class SourceMessagePreviewReady(BaseModel):
-    """Return at most fifty messages of a source's first page, read by SBV, without corpus writes.
+    """Return at most fifty messages without corpus writes.
 
-    Since the SBV first page replaced the lexical scanner (2026-11-23, task sbvsummary) there is one page per
-    source: ``next_cursor`` is always empty, and ``scanned_bytes`` is what SBV read before it stopped, at most
-    64 MiB (sourcepreview.MaxReadBytes). Message ``kind`` is sms, mms, call or rejected.
+    A saved run can return a next cursor and reads zero XML bytes. The initial SBV preview
+    scans at most 64 MiB and has no continuation.
     """
     model_config = ConfigDict(extra="forbid")
     page_id: PageID
