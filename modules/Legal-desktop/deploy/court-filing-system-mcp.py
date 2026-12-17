@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations, CallToolResult, TextContent
 from starlette.applications import Starlette
 from starlette.responses import FileResponse, Response
 from starlette.routing import Mount, Route
@@ -37,7 +38,10 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool()
+READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
+
+
+@mcp.tool(annotations=READ)
 def find_templates(query: str = "") -> list[dict[str, str]]:
     """Find editable Court Filing System templates. An empty query lists all templates."""
     words = re.findall(r"\w+", query.casefold())
@@ -58,11 +62,9 @@ from base64 import b64encode
 from functools import lru_cache
 import time
 import pymupdf
-from mcp.types import ToolAnnotations, CallToolResult, TextContent
 from starlette.responses import HTMLResponse, JSONResponse
 
 URI = "ui://court-filing-system/documents-v1.html"
-READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 workflows = json.loads((PACKAGE / "catalog/workflows.json").read_bytes())
 library_files = {}
 for category, pattern in (
@@ -255,7 +257,7 @@ def acquire(form_id: str, dest: Path) -> tuple[Path, dict]:
     return dest / form["filename"], receipt
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ)
 def inspect_form(form_id: str) -> dict:
     """Check the current official PDF revision and return the exact field names and source hash."""
     with TemporaryDirectory() as temporary:
@@ -263,7 +265,7 @@ def inspect_form(form_id: str) -> dict:
     return receipt
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
 def fill_form(form_id: str, source_sha256: str, fields: dict[str, str | bool]) -> dict:
     """Fill the inspected official PDF using explicitly supplied values and return a private draft link."""
     if not fields:

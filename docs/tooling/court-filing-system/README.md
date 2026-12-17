@@ -2,7 +2,11 @@
 
 Open the [private ChatGPT plugin](https://chatgpt.com/plugins/plugins_6b2185db18b08191bd67c3fcb76cb9d3) and authorize its Court Filing System connection through Logto. Other MCP clients use the [named ContextForge endpoint](https://court-filing-system.mcp.mitechconsult.com/mcp). Template and generated PDF links open in the [owner library](https://court-filing-system.int.mitechconsult.com/) over Tailscale.
 
-Search by form number or title. Inspect the official PDF to identify its fields and the exact source hash. Send the approved field values and source hash to the draft tool, then open and review the resulting PDF. The runtime reuses the release's five SCAO index groups, current-revision acquisition and PDF renderer. Authored templates remain individually available.
+Search by form number or title. Inspect the official PDF to identify its fields and the exact source hash. The hosted fill tool immediately renders an unsigned PDF from the approved field values and source hash. It discards the editable field map. Use only for an explicitly requested PDF. The installed packet workflow keeps editable JSON and requires explicit packaging. The hosted fill tool cannot replace that workflow.
+
+The picker reads the mounted 1.1.0 catalog. Use **Document type** to limit results to 640 forms, 17 templates, 25 workflows, 17 references, seven original skills, five command guides, three ledger templates, the maintenance agent or the manifest schema. Search for **parenting time**, open **Parenting Time motion**, and choose **Preview motion template** or **Preview FOC65**. Return to the workflow using the back button in the preview. The displayed dates, requirements and links come from that release. Check current authorities before acting on the guidance.
+
+Broad MCP searches return summaries of up to 25 forms, matching templates and up to 20 matching guides. An exact form ID returns the detailed index record. The picker searches all 716 entries. Read a guide with its returned kind and ID. The page digest covers the text preview after extraction and formatting. Use the source URL for original bytes.
 
 ## Document picker
 
@@ -12,11 +16,11 @@ The current catalog has 640 SCAO forms and 17 private templates. The preview fet
 
 ## Deployment
 
-The existing OVH Coolify service ikn8qpndtzkxp8abrcqtihmq runs the Python MCP SDK. The [Compose definition](../../../modules/Legal-desktop/deploy/court-filing-system.yaml) mounts the original 1.1.0 release read-only, private drafts, and the pinned server and UI files. Version ui-1.2.2 contains [server.py](../../../modules/Legal-desktop/deploy/court-filing-system-mcp.py) and [documents.html](../../../modules/Legal-desktop/deploy/court-filing-system-index.html) from Propria 24b8f98c3. Release these together through the existing Coolify service. Generated drafts and case materials stay out of Git.
+The existing OVH Coolify service ikn8qpndtzkxp8abrcqtihmq runs the Python MCP SDK. The [Compose definition](../../../modules/Legal-desktop/deploy/court-filing-system.yaml) mounts the original 1.1.0 release read-only, private drafts, and the pinned server and UI files. Version ui-1.3.2 contains [server.py](../../../modules/Legal-desktop/deploy/court-filing-system-mcp.py) and [documents.html](../../../modules/Legal-desktop/deploy/court-filing-system-index.html). Release these together through the existing Coolify service. Generated drafts and case materials stay out of Git.
 
 The [OVH upstream route](../../planning/routing-auth-plan-20261129/traefik/propria-court-filing-system.yaml) limits MCP access to the Hetzner gateway and the private browser to the owner peer. The [public named endpoint](../../../modules/Probata/probata/deploy/hetzner/proxy/court-filing-system-mcp.yaml) uses Logto resource 7ja1yclezzzstvr0k0htb. ContextForge gateway c0bcfdbe1435448d8ddccc18eaca6c71 supplies the five team-scoped tools and remote resource ui://court-filing-system/documents-v1.html on virtual server 6cd43b0671904f1e8788d206f52e3e6f.
 
-The private ChatGPT release 1.2.0 uses the original app binding in .app.json. Refresh tools on that app after a tool metadata change. Form search opens the picker. The preview helper must also be available to the client. ContextForge truncates long results, so the app reassembles bounded fragments from the same PDF hash. Verify resources/read and the actual signed-in widget after deployment.
+The private ChatGPT release 1.3.1 uses the original app binding in .app.json and adds the hosted skill to seven installed skills. Refresh the gateway first and compare the named endpoint's tools/list with the server annotations. ContextForge's refresh missed annotation-only edits on December 17. Update affected tool annotations individually while retaining team, visibility, schemas and UI metadata. Refresh tools in ChatGPT settings and verify four reads and one write in the connected app. The preview helper reassembles bounded fragments from the same PDF hash. Verify resources/read and the signed-in widget after deployment.
 
 On December 16 the signed-in widget rendered PC 556 page one of three, previewed the Motion template, selected both and confirmed a shared selection. The standalone browser also paged to the second page. No document was filed or drafted during this check.
 
