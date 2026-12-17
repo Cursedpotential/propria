@@ -61,6 +61,8 @@ def export(rows):
             params = {"model": upstream, "api_key": "os.environ/" + ENV_BY_PROVIDER[provider]}
             if provider == "nvidia_nim" and row["litellm_params"].get("use_chat_completions_api"):
                 params["use_chat_completions_api"] = True
+            if provider == "nvidia_nim" and api_base == "https://ai.api.nvidia.com/v1/retrieval/" + upstream.split("/", 1)[1]:
+                params["api_base"] = api_base
             if provider == "ollama_chat":
                 params["api_base"] = "https://ollama.com"
         # Routing and output settings a route depends on (brain-extract, 2026-11-12): priority `order`, the route's

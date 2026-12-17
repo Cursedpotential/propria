@@ -1891,6 +1891,43 @@
    }
   },
   {
+   "model_name": "nvidia/nemotron-3.5-parse",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-parse",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "api_base": "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-parse"
+   },
+   "model_info": {
+    "mode": "ocr",
+    "display_name": "nvidia/nemotron-3.5-parse",
+    "catalog_group": "ocr"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-rerank-1b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-rerank-1b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY"
+   },
+   "model_info": {
+    "mode": "rerank",
+    "display_name": "nvidia/nemotron-3.5-rerank-1b",
+    "catalog_group": "rerank"
+   }
+  },
+  {
+   "model_name": "nvidia/nemotron-3.5-rerank-8b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-3.5-rerank-8b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY"
+   },
+   "model_info": {
+    "mode": "rerank",
+    "display_name": "nvidia/nemotron-3.5-rerank-8b",
+    "catalog_group": "rerank"
+   }
+  },
+  {
    "model_name": "nvidia/nemotron-3.5-super-vl-120b-a12b",
    "litellm_params": {
     "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
