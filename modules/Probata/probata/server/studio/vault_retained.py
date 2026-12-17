@@ -85,6 +85,9 @@ async def recover(vault, data, record):
     records = data["retained_sms"]["records"]
     if not records:
         return
+    window = int(os.environ["PROPRIA_VAULT_RANGE_BYTES"])
+    if window <= 0:
+        raise ValueError("Vault range size must be positive")
     process = await asyncio.create_subprocess_exec(
         os.environ["PROPRIA_SBV_RETAINED_COMMAND"], "-emit",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
@@ -94,11 +97,19 @@ async def recover(vault, data, record):
             process.stdin.write(json.dumps(records, separators=(",", ":")).encode() + b"\n")
             await process.stdin.drain()
             digest = hashlib.sha256()
-            async with vault.read(original["path"], original["commit"]) as response:
-                async for chunk in response.aiter_bytes():
-                    digest.update(chunk)
-                    process.stdin.write(chunk)
-                    await process.stdin.drain()
+            # Close each HTTP response before SBV can block on an attachment upload.
+            size = original["size"]
+            for start in range(0, size, window):
+                end = min(start + window, size) - 1
+                async with vault.read(original["path"], original["commit"], f"bytes={start}-{end}") as response:
+                    if response.headers.get("content-range") != f"bytes {start}-{end}/{size}":
+                        raise ValueError("Unexpected XML range")
+                    chunk = await response.aread()
+                if len(chunk) != end - start + 1:
+                    raise ValueError("Short XML range")
+                digest.update(chunk)
+                process.stdin.write(chunk)
+                await process.stdin.drain()
             if digest.hexdigest() != original["sha256"]:
                 raise ValueError("XML changed during attachment recovery")
         finally:
