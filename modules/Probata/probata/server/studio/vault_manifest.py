@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import PurePosixPath
+from urllib.parse import quote
 
 from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.workspace import digest_id
@@ -45,6 +46,18 @@ async def manifest_bytes(vault, data, baseline, members):
     doc = json.loads(raw)
     if (doc["container_id"], doc["package_id"]) != (data["cell"], data["package"]):
         raise ValueError("Manifest belongs to a different Package")
+    originals = {aid: m for m in members for aid in m["association_ids"]}
+    if len(doc["files"]) != len(originals) or {f["association_id"] for f in doc["files"]} != originals.keys():
+        raise ValueError("Package manifest and vault associations differ")
+    for entry in doc["files"]:
+        item = originals[entry["association_id"]]
+        if entry["package_id"] != data["package"] or "provenance" in entry:
+            raise ValueError("Unexpected original manifest entry")
+        entry["provenance"] = {k: entry.pop(k) for k in ("uri", "b2", "version_state", "unpinned_reason")
+                               if k in entry}
+        entry.update({k: item[k] for k in ("path", "operation", "commit", "sha256", "size")})
+        entry.update(library=vault.library, uri="seafile://" + vault.library + quote(item["path"]),
+                     version_state="pinned", unpinned_reason=None)
     derived = [m for m in members if m["role"] != "original"]
     if doc.get("derivatives") and doc["derivatives"] != derived:
         raise ValueError("Existing derivative inventory needs reconciliation")
@@ -69,12 +82,20 @@ async def publish_manifest(vault, data, record):
         return previous, members
     if not previous or previous["event"] == "failed":
         if (checksum, size) != (baseline["sha256"], baseline["size"]):
-            raise ValueError("Vault manifest has changed")
+            prior, = [row for row in data["verified"].values()
+                      if row["source"] is None and row.get("replaces") == baseline
+                      and row["inventory_operations"] == fields["inventory_operations"]
+                      and row["library"] == vault.library and row["path"] == path
+                      and (row["sha256"], row["size"]) == (checksum, size)]
+            fields["supersedes"] = prior["operation"]
         await record("transfer intent", **fields)
+    elif previous["event"] == "transfer intent" and previous.get("supersedes"):
+        fields["supersedes"] = previous["supersedes"]
     elif previous["event"] != "transfer intent":
         raise ValueError("Unexpected manifest state")
     if (checksum, size) != (sha, len(raw)):
-        if (checksum, size) != (baseline["sha256"], baseline["size"]):
+        prior = data["verified"][fields.get("supersedes", baseline["operation"])]
+        if (checksum, size) != (prior["sha256"], prior["size"]):
             raise ValueError("Unexpected manifest revision")
 
         async def chunks():

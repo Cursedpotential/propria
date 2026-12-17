@@ -1,7 +1,9 @@
 """Finish a reviewed Studio move against the same verified inventory, including on resume."""
 
+import hashlib
+
 from propria_containerkit.workspace import digest_id
-from server.studio.vault_manifest import members_for
+from server.studio.vault_manifest import manifest_bytes, members_for
 from server.studio.vault_tree import check_tree
 
 
@@ -21,6 +23,9 @@ async def finish(vault, data, args, record, store_for):
         raise ValueError("Mismatch between original manifest and move receipts")
     if manifest["membership_revision"] != data["membership_revision"]:
         raise ValueError("Membership changed after manifest publication")
+    expected = await manifest_bytes(vault, data, baseline, members)
+    if hashlib.sha256(expected).hexdigest() != manifest["sha256"]:
+        raise ValueError("Manifest does not describe the verified vault originals and derivatives")
     head = (await vault.api())["head_commit_id"]
     if await vault.checksum(manifest["path"], head) != (manifest["sha256"], manifest["size"]):
         raise ValueError("Manifest changed before retirement")
