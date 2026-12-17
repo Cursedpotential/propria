@@ -182,6 +182,10 @@ func (b *blocks) ListBucket(ctx context.Context, name string, prefix *gofakes3.P
 				if !strings.HasPrefix(key+"/", prefix.Prefix) && !strings.HasPrefix(prefix.Prefix, key+"/") {
 					continue
 				}
+				if prefix.Delimiter == "/" && strings.HasPrefix(key+"/", prefix.Prefix) {
+					results[key+"/"] = entry{prefix: true}
+					continue
+				}
 				var m gofakes3.PrefixMatch
 				if prefix.Match(key+"/", &m) && m.CommonPrefix {
 					results[m.AsCommonPrefix().Prefix] = entry{prefix: true}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -93,11 +92,33 @@ type driveRoot struct {
 const folder = "application/vnd.google-apps.folder"
 const fields = "id,name,size,modifiedTime,mimeType,trashed"
 
+// Drive permits repeated names and literal slashes. Present unique path segments
+// without renaming files. Resolve aliases only inside the selected parent.
+const driveAlias = "~drive~"
+
+func alias(f *drive.File) string {
+	return driveAlias + f.Id + "~" + strings.NewReplacer("/", "∕", string(rune(92)), "⧵").Replace(f.Name)
+}
+
 func quote(s string) string {
 	slash := string(rune(92))
 	return "'" + strings.NewReplacer(slash, slash+slash, "'", slash+"'").Replace(s) + "'"
 }
 func (d *driveRoot) children(id, name string) ([]*drive.File, error) {
+	if strings.HasPrefix(name, driveAlias) {
+		fileID, _, ok := strings.Cut(strings.TrimPrefix(name, driveAlias), "~")
+		if !ok || !validPath(fileID) || strings.Contains(fileID, "/") {
+			return nil, fs.ErrInvalid
+		}
+		f, err := d.Client.Files.Get(fileID).Fields(googleapi.Field(fields + ",parents")).Do()
+		if err != nil {
+			return nil, err
+		}
+		if f.Trashed || len(f.Parents) != 1 || f.Parents[0] != id || alias(f) != name {
+			return nil, fs.ErrNotExist
+		}
+		return []*drive.File{f}, nil
+	}
 	q := quote(id) + " in parents and trashed = false"
 	if name != "" {
 		q += " and name = " + quote(name)
@@ -161,12 +182,14 @@ func (d *driveRoot) Ls(p string) ([]os.FileInfo, error) {
 		return nil, e
 	}
 	out := make([]os.FileInfo, 0, len(children))
-	names := map[string]bool{}
+	names := map[string]int{}
 	for _, v := range children {
-		if names[v.Name] || strings.Contains(v.Name, "/") || !fs.ValidPath(v.Name) || v.Name == "." {
-			return nil, fmt.Errorf("ambiguous Drive directory")
+		names[v.Name]++
+	}
+	for _, v := range children {
+		if names[v.Name] > 1 || !validPath(v.Name) || strings.Contains(v.Name, "/") || strings.HasPrefix(v.Name, driveAlias) {
+			v.Name = alias(v)
 		}
-		names[v.Name] = true
 		out = append(out, info(v))
 	}
 	return out, nil
@@ -251,6 +274,9 @@ func (d *driveRoot) Mv(from, to string) error {
 	}
 	if f.Id == d.root.Id {
 		return fs.ErrPermission
+	}
+	if strings.HasPrefix(path.Base(to), driveAlias) {
+		return fs.ErrInvalid
 	}
 	if _, e = d.find(to); !errors.Is(e, fs.ErrNotExist) {
 		if e == nil {
