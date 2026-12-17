@@ -1,77 +1,43 @@
-# ContextForge Web UI OIDC
+# ContextForge Web UI on Hetzner
 
-This image extends the official ContextForge Web UI v0.3.2. It rebuilds the Fastify
-backend from upstream commit `48fa90958f18655ec4a18ecfa3398308f7f69a2d` with
-`oidc.patch` and copies the compiled backend into the digest-pinned official image.
-The existing SPA uses the provider name returned by `/auth/session`.
-Generic discovery checks the exact issuer and accepts only advertised RS256 or
-ES384 ID-token signatures verified with that issuer's JWKS.
+The [dedicated portal](https://contextforge-ui.int.mitechconsult.com/app/) runs IBM [v0.4.0](https://github.com/IBM/contextforge-web-ui/releases/tag/v0.4.0) from commit `30b88cfeb058dc4013e14b0f7a4c0ff9dd33003e`. The [Hetzner Compose file](../../hetzner/contextforge.yaml) runs the existing gateway, the Web UI and a private Redis session store. The [private router](../../hetzner/proxy/propria-private-admin.yaml) sends GET requests for the original admin entry points to the Web UI. Tailnet access remains required. Use `/admin/login?legacy=1` or `/admin/?legacy=1` on the gateway for an explicit fallback. The historical OVH Dockerfile and compose-integration.patch target the old 0.3.2 deployment.
 
-`compose-integration.patch` stages the change to the existing
-`modules/Probata/probata/deploy/contextforge.yaml` service. Apply it from the
-Propria repository root once the VPS checks pass and the gateway trust settings
-below are verified.
+## Build and release
 
-## Runtime configuration
+Run [build.sh](build.sh) on the target VPS with a source directory reserved for this IBM release. It checks out the pinned upstream source, verifies the tracked diff against both patches and builds with IBM's Dockerfile. The build runs the upstream OpenAPI generator, type check and UI and server builds. Retain the patches alongside the script. Run from a Linux checkout with LF line endings.
 
-Set these on the existing Coolify app. Reference the approved Coolify shared
-variables for the issuer, resource and client configuration. Inject the client
-secret at runtime. Changes take effect when Coolify recreates the Web UI
-container with the revised environment.
-
-| Coolify variable | Container variable | Value |
-| --- | --- | --- |
-| `WEB_UI_SSO_ENABLED` | `SSO_ENABLED` | `true` after issuer, credentials and gateway trust are configured. Defaults to `false`. |
-| `WEB_UI_SSO_OIDC_ISSUER` | `SSO_OIDC_ISSUER` | Exact HTTPS `issuer` from the Logto discovery document, including its `/oidc` path. The backend fetches `<issuer>/.well-known/openid-configuration`. |
-| `WEB_UI_SSO_OIDC_CLIENT_ID` | `SSO_OIDC_CLIENT_ID` | ID of the confidential Logto web application registered for the Web UI callback. |
-| `WEB_UI_SSO_OIDC_CLIENT_SECRET` | `SSO_OIDC_CLIENT_SECRET` | Runtime secret for that application. The token endpoint must support `client_secret_post`. |
-| `WEB_UI_SSO_OIDC_PROVIDER_NAME` | `SSO_OIDC_PROVIDER_NAME` | `Logto` for the sign-in button. Defaults to `OpenID Connect`. |
-| `WEB_UI_SSO_OIDC_SCOPES` | `SSO_OIDC_SCOPES` | Use `openid profile email offline_access` plus only the gateway API scopes granted to the app. The default is `openid profile email`. Including `offline_access` requests consent for refresh tokens. |
-| `WEB_UI_SSO_OIDC_RESOURCE` | `SSO_OIDC_RESOURCE` | Exact registered Logto API resource URI accepted as the ContextForge API token audience. Optional for providers that already issue a suitable access token without a resource indicator. |
-
-Register `<WEB_UI_PUBLIC_ORIGIN>/auth/sso/callback` as the web application's
-redirect URI. Use the effective public origin from the existing Compose service
-when `WEB_UI_PUBLIC_ORIGIN` is unset. The Web UI needs a verified email in the
-ID token and a resource-scoped access JWT accepted by the gateway. Before
-enabling SSO, inspect the gateway's current provider inventory and reuse the
-authoritative API-trusted provider for the Logto issuer. Verify the audience,
-existing account binding and coverage of the selected API resource by the
-issuer's signed identity mapping. ContextForge continues to determine API
-permissions.
-
-The existing logout drops the application session from Redis, clears browser
-cookies and makes the gateway revocation request. It also makes the existing
-best-effort server-side request to the discovered OIDC logout endpoint. Logto's
-browser session may remain active because its browser logout uses navigation to
-that endpoint.
-
-## Verification on the existing VPS devbox
-
-Run the upstream BFF suite first, then apply and validate the patch in the same
-isolated source checkout.
-
-```bash
-set -eu
-propria_root="$(pwd)"
-image_dir="$propria_root/modules/Probata/probata/deploy/docker/contextforge-web-ui"
-ui_checkout="$(mktemp -d)"
-git clone --depth 1 --branch v0.3.2 \
-  https://github.com/contextforge-org/contextforge-web-ui.git "$ui_checkout"
-test "$(git -C "$ui_checkout" rev-parse HEAD)" = 48fa90958f18655ec4a18ecfa3398308f7f69a2d
-npm --prefix "$ui_checkout/server" ci --no-audit --no-fund
-npm --prefix "$ui_checkout/server" test
-git -C "$ui_checkout" apply --check "$image_dir/oidc.patch"
-git -C "$ui_checkout" apply "$image_dir/oidc.patch"
-npm --prefix "$ui_checkout/server" test
-npm --prefix "$ui_checkout/server" run typecheck
-docker build --tag local/propria-contextforge-web-ui:0.3.2-oidc "$image_dir"
-git apply --check "$image_dir/compose-integration.patch"
+```sh
+sh build.sh /mnt/HC_Volume_107813685/contextforge/builds/web-ui-040/upstream
+cd /mnt/HC_Volume_107813685/contextforge
+docker compose --env-file contextforge.env config --quiet
+docker compose --env-file contextforge.env up -d web_ui
 ```
 
-After applying the integration patch and deploying the existing Coolify app,
-check `/healthz` and confirm the sign-in screen shows Logto on the existing
-tailnet route. Sign in with the existing owner account and verify a real
-gateway-backed admin read. Check that an ungranted account cannot perform that
-read. Exercise a refresh after the initial access token nears expiry, then
-sign out and verify `/auth/session` shows an anonymous session. Recheck the
-existing MCP aliases, scopes and approvals after deployment.
+The deployment directory contains the reviewed Compose definition as `compose.yaml`. Its `.env` symlink points to the protected `contextforge.env`. Compose projects only the issuer, client ID and secret into the UI from the existing generic SSO settings. Do not print expanded Compose configuration. The Redis service has no published ports and no persistent sessions across Redis recreation. The Web UI itself publishes no host port. The ChatGPT workspace gets the dedicated URI via `CF_ADMIN_URL`.
+
+Set `APP_DOMAIN` to the gateway HTTPS origin and `WEB_UI_PUBLIC_ORIGIN` to the portal HTTPS origin in that shared environment file. Omit trailing slashes. Render the router from this directory before installation. Review the output and install the rendered file in the private proxy's dynamic configuration directory. The checked-in YAML contains placeholders.
+
+```sh
+python3 render_router.py ../../hetzner/proxy/propria-private-admin.yaml /mnt/HC_Volume_107813685/contextforge/contextforge.env
+```
+
+During gateway migration, keep both UI services running with the shared gateway network alias `contextforge`. Stopping the entire project would also remove the portal and sessions.
+
+## Authentication
+
+[oidc.patch](oidc.patch) uses issuer discovery and advertised RS256 or ES384 signatures. The existing confidential Propria ContextForge Admin client has both exact callback URLs.
+
+- `https://contextforge-ui.int.mitechconsult.com/auth/sso/callback`
+- `https://contextforge.int.mitechconsult.com/auth/sso/callback/logto`
+
+The Web UI requests openid, profile, email and offline_access with the dedicated Logto resource `https://contextforge.int.mitechconsult.com/v1`. The enabled Logto SSO record trusts this exact audience. Its issuer is `https://login.mitechconsult.com/oidc`. The protected Logto access-token customizer emits the admin identity for this audience only for the registered client and a prebound account whose current primary email matches its binding. The Web UI independently verifies the ID token, nonce and verified email. Preserve the existing separate named MCP resource and scope rules when updating that customizer. Roles and team access remain in the gateway. Automatic user creation and provider linking remain off. Keycloak and Authentik remain disabled and untrusted.
+
+## Providers and testing
+
+[portal.patch](portal.patch) adds sidebar entries and connects the existing IBM routes to the gateway. [Providers](https://contextforge-ui.int.mitechconsult.com/app/llm/providers) lists configured services and their default models. [Model testing](https://contextforge-ui.int.mitechconsult.com/app/llm/models?provider=LiteLLM) offers enabled chat models. Test model sends just the entered prompt using the signed-in user's existing permissions. The gateway handles provider credentials. Model use may be billed.
+
+LiteLLM is an OpenAI-compatible provider at `http://litellm:4000/v1` on the shared private network. ContextForge holds a dedicated virtual key restricted to five model aliases. Four are enabled. The disabled oss-coder alias returned HTTP 410 upstream. Retest it through LiteLLM before re-enabling it in ContextForge. Existing direct NVIDIA registrations remain independent. Provider and key changes use the existing administration APIs. The two portal screens provide discovery and testing.
+
+## Release checks
+
+Open the original Plugins bookmark, authenticate with Logto and confirm the active plugin names and private server list. Use a public question in Model testing and verify the returned text and usage. Check the ChatGPT Admin panel target and test the same route through Models. Verify the legacy fallback separately. Check that named MCP tools and Skills still resolve under their original audience.

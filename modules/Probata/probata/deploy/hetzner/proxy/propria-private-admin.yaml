@@ -1,14 +1,26 @@
 http:
   routers:
-    contextforge-ui:
-      rule: Host(`contextforge-ui.int.mitechconsult.com`)
+    contextforge-admin-entry:
+      rule: Host(`${CF_PRIVATE_HOST}`) && Method(`GET`) && (Path(`/admin`) || Path(`/admin/`) || Path(`/admin/login`)) && !Query(`legacy`, `1`)
+      priority: 410
       entryPoints: [https]
       service: noop@internal
-      middlewares: [tailnet-only@file, contextforge-admin-login]
+      middlewares: [tailnet-only@file, contextforge-new-admin]
+      tls: {}
+    contextforge-ui:
+      rule: Host(`${CF_WEB_UI_HOST}`)
+      entryPoints: [https]
+      service: contextforge-web-ui
+      middlewares: [tailnet-only@file]
       tls: {}
   middlewares:
-    contextforge-admin-login:
+    contextforge-new-admin:
       redirectRegex:
-        regex: '^https://contextforge-ui\.int\.mitechconsult\.com/.*$'
-        replacement: 'https://contextforge.int.mitechconsult.com/admin/login'
+        regex: '^https://${CF_PRIVATE_HOST_PATTERN}/admin.*$'
+        replacement: '${WEB_UI_PUBLIC_ORIGIN}/app/'
         permanent: false
+  services:
+    contextforge-web-ui:
+      loadBalancer:
+        servers:
+          - url: http://propria-contextforge-ui:3000

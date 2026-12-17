@@ -1,6 +1,34 @@
 {
   "name": "propria-contextforge",
   "services": {
+    "web_ui_redis": {
+      "image": "redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "restart": "unless-stopped",
+      "networks": ["ui_sessions"],
+      "command": ["redis-server", "--save", "", "--appendonly", "no"],
+      "healthcheck": {"test": ["CMD", "redis-cli", "ping"], "interval": "10s", "timeout": "3s", "retries": 5}
+    },
+    "web_ui": {
+      "image": "local/propria-contextforge-web-ui:0.4.0-oidc-llm",
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "depends_on": {"web_ui_redis": {"condition": "service_healthy"}},
+      "networks": {"probata": {"aliases": ["propria-contextforge-ui"]}, "ui_sessions": {}},
+      "environment": {
+        "PORT": "3000",
+        "PUBLIC_ORIGIN": "${WEB_UI_PUBLIC_ORIGIN:?Set the private Web UI origin}",
+        "COOKIE_SECURE": "true",
+        "CONTEXTFORGE_URL": "http://contextforge:4444",
+        "REDIS_URL": "redis://web_ui_redis:6379/0",
+        "SSO_ENABLED": "true",
+        "SSO_OIDC_PROVIDER_NAME": "Logto",
+        "SSO_OIDC_RESOURCE": "${APP_DOMAIN:?Set the gateway origin}/v1",
+        "SSO_OIDC_SCOPES": "openid profile email offline_access",
+        "SSO_OIDC_ISSUER": "${SSO_GENERIC_ISSUER:?Use the gateway environment}",
+        "SSO_OIDC_CLIENT_ID": "${SSO_GENERIC_CLIENT_ID:?Use the gateway environment}",
+        "SSO_OIDC_CLIENT_SECRET": "${SSO_GENERIC_CLIENT_SECRET:?Use the gateway environment}"
+      }
+    },
     "contextforge": {
       "image": "local/propria-contextforge:1.1.2-skills-20261217",
       "pull_policy": "never",
@@ -54,6 +82,7 @@
     }
   },
   "networks": {
+    "ui_sessions": {"internal": true},
     "probata": {
       "external": true
     }

@@ -1,0 +1,179 @@
+diff --git a/src/components/layout/Sidebar.tsx b/src/components/layout/Sidebar.tsx
+index cf52792..09e3267 100644
+--- a/src/components/layout/Sidebar.tsx
++++ b/src/components/layout/Sidebar.tsx
+@@ -61,6 +61,8 @@ const COMPONENTS_NAV_ITEMS: NavItem[] = [
+ const ECOSYSTEM_NAV_ITEMS: NavItem[] = [
+   { labelKey: "navigation.serverCatalog", path: "/app/server-catalog", icon: Shapes },
+   { labelKey: "navigation.plugins", path: "/app/plugins", icon: Blocks },
++  { labelKey: "navigation.providers", path: "/app/llm/providers", icon: Unplug },
++  { labelKey: "navigation.models", path: "/app/llm/models", icon: MessageSquareMore },
+ ];
+
+ const FOOTER_NAV_ITEM: NavItem = {
+diff --git a/src/i18n/locales/en-US/navigation.json b/src/i18n/locales/en-US/navigation.json
+index 0d3f653..8e3ad7f 100644
+--- a/src/i18n/locales/en-US/navigation.json
++++ b/src/i18n/locales/en-US/navigation.json
+@@ -9,6 +9,8 @@
+   "navigation.tools": "Tools",
+   "navigation.resources": "Resources",
+   "navigation.prompts": "Prompts",
++  "navigation.providers": "LLM providers",
++  "navigation.models": "Model testing",
+   "navigation.plugins": "Plugins",
+   "navigation.serverCatalog": "Server catalog",
+   "navigation.restApi": "REST API",
+diff --git a/src/i18n/locales/es-ES/navigation.json b/src/i18n/locales/es-ES/navigation.json
+index 42111b0..f6c09fa 100644
+--- a/src/i18n/locales/es-ES/navigation.json
++++ b/src/i18n/locales/es-ES/navigation.json
+@@ -9,6 +9,8 @@
+   "navigation.tools": "Herramientas",
+   "navigation.resources": "Recursos",
+   "navigation.prompts": "Prompts",
++  "navigation.providers": "Proveedores de LLM",
++  "navigation.models": "Prueba de modelos",
+   "navigation.plugins": "Plugins",
+   "navigation.serverCatalog": "Catálogo de servidores",
+   "navigation.restApi": "API REST",
+diff --git a/src/i18n/locales/pt-BR/navigation.json b/src/i18n/locales/pt-BR/navigation.json
+index b1e7805..d4e7113 100644
+--- a/src/i18n/locales/pt-BR/navigation.json
++++ b/src/i18n/locales/pt-BR/navigation.json
+@@ -9,6 +9,8 @@
+   "navigation.tools": "Ferramentas",
+   "navigation.resources": "Recursos",
+   "navigation.prompts": "Prompts",
++  "navigation.providers": "Provedores de LLM",
++  "navigation.models": "Teste de modelos",
+   "navigation.plugins": "Plugins",
+   "navigation.serverCatalog": "Catálogo de servidores",
+   "navigation.restApi": "API REST",
+diff --git a/src/main.tsx b/src/main.tsx
+index cd65441..7f5f122 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -4,6 +4,17 @@ import "./index.css";
+ import { App } from "./App";
+ import { I18nProvider } from "./i18n";
+
++// Old admin bookmarks keep their fragment across the tailnet redirect.
++if (location.pathname === "/app/" && location.hash) {
++  const destinations = new Map([
++    ["#plugins", "plugins"], ["#catalog", "gateways"], ["#gateways", "servers"],
++    ["#tools", "tools"], ["#prompts", "prompts"], ["#resources", "resources"],
++    ["#llm-providers", "llm/providers"], ["#llm-models", "llm/models"],
++  ]);
++  const route = destinations.get(location.hash);
++  if (route) history.replaceState(null, "", "/app/" + route);
++}
++
+ const root = document.getElementById("root");
+ if (!root) throw new Error("Root element #root not found in document.");
+
+diff --git a/src/pages/LLMModels.tsx b/src/pages/LLMModels.tsx
+index a3db77e..0e1482a 100644
+--- a/src/pages/LLMModels.tsx
++++ b/src/pages/LLMModels.tsx
+@@ -1,5 +1,60 @@
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { Card } from "@/components/ui/card";
++import { Textarea } from "@/components/ui/textarea";
++import { useQuery } from "@/hooks/useQuery";
++import { useRouter } from "@/router";
++
++type Model = { id: string; model_id: string; model_name: string; provider_name: string };
++type Reply = { choices: { message: { content: string | null }; finish_reason: string }[];
++  usage?: { total_tokens?: number } };
++
+ export function LLMModels() {
+-  return (
+-    <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">LLM Models</h1>
+-  );
++  const { path } = useRouter();
++  const requested = new URLSearchParams(path.split("?")[1]).get("provider");
++  const { data, error, isLoading } = useQuery<{ models: Model[] }>("/v1/llmchat/gateway/models");
++  const [provider, setProvider] = useState(requested || "");
++  const [selected, setSelected] = useState("");
++  const models = data?.models ?? [];
++  const visible = models.filter(m => !provider || provider === m.provider_name);
++  const model = visible.find(m => m.id === selected) ?? visible.find(m => m.model_id === "nemotron-fast") ?? visible[0];
++  const selectStyle = "block mt-2 w-full rounded-md border bg-background p-2";
++  return <section className="max-w-4xl space-y-5">
++    <h1 className="text-xl font-semibold">Model testing</h1>
++    {error && <p role="alert">{error.message}</p>}
++    {isLoading ? <p>Loading models…</p> : <>
++      <div className="grid gap-4 sm:grid-cols-2">
++        <label>Provider<select className={selectStyle} value={provider}
++          onChange={e => { setProvider(e.target.value); setSelected(""); }}>
++          <option value="">All providers</option>
++          {[...new Set(models.map(m => m.provider_name))].sort().map(p => <option key={p}>{p}</option>)}
++        </select></label>
++        <label>Model<select className={selectStyle} value={model?.id ?? ""} onChange={e => setSelected(e.target.value)}>
++          {visible.map(m => <option key={m.id} value={m.id}>{m.provider_name} · {m.model_id}</option>)}
++        </select></label>
++      </div>
++      {model ? <TestPrompt key={model.id} model={model} /> : <p>No enabled chat models available.</p>}
++    </>}
++  </section>;
++}
++
++function TestPrompt({ model }: { model: Model }) {
++  const [prompt, setPrompt] = useState("What is the capital of Michigan? Answer with only the city name.");
++  const test = useQuery<Reply>("/v1/chat/completions", { method: "POST", immediate: false, timeout: 60000 });
++  const reply = test.data?.choices?.[0];
++  return <Card className="gap-4 px-5">
++    <label>Test prompt<Textarea className="mt-2" value={prompt} onChange={e => setPrompt(e.target.value)} /></label>
++    <p className="text-muted-foreground">Only this prompt is sent to {model.provider_name} · {model.model_id}. Usage may be billed.</p>
++    <Button className="self-start" disabled={!prompt.trim() || test.isLoading} onClick={() => {
++      void test.execute({ model: model.model_id, messages: [{ role: "user", content: prompt }],
++        max_tokens: 512, stream: false }).catch(() => { /* useQuery exposes the error below. */ });
++    }}>{test.isLoading ? "Waiting for reply…" : "Test model"}</Button>
++    <div role="status" className="whitespace-pre-wrap break-words">
++      {test.error ? test.error.message : !test.isLoading && reply && <>
++        <strong>Last reply</strong>
++        <p>{reply.message.content || "No text returned"}</p>
++        <small>{reply.finish_reason} · {test.data?.usage?.total_tokens ?? "Unknown"} tokens</small>
++      </>}
++    </div>
++  </Card>;
+ }
+diff --git a/src/pages/LLMProviders.tsx b/src/pages/LLMProviders.tsx
+index dfcabf6..5392b6b 100644
+--- a/src/pages/LLMProviders.tsx
++++ b/src/pages/LLMProviders.tsx
+@@ -1,5 +1,29 @@
++import { Button } from "@/components/ui/button";
++import { Card } from "@/components/ui/card";
++import type { LLMProviderListResponse } from "@/generated/types";
++import { useQuery } from "@/hooks/useQuery";
++import { useRouter } from "@/router";
++
+ export function LLMProviders() {
+-  return (
+-    <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">LLM Providers</h1>
+-  );
++  const { data, error, isLoading, refetch } = useQuery<LLMProviderListResponse>("/v1/llm/providers?page_size=100");
++  const { navigate } = useRouter();
++  return <section className="space-y-5">
++    <div className="flex items-center justify-between">
++      <h1 className="text-xl font-semibold">LLM providers</h1>
++      <Button disabled={isLoading} onClick={() => void refetch().catch(() => {})}>Refresh</Button>
++    </div>
++    {error && <p role="alert">{error.message}</p>}
++    {isLoading && <p>Loading providers…</p>}
++    {data?.total === 0 && <p>No providers configured.</p>}
++    <div className="grid gap-4 lg:grid-cols-2">
++      {data?.providers.map(p => <Card key={p.id} className="gap-3 px-5">
++        <h2 className="text-lg font-semibold">{p.name}</h2>
++        <p>{p.enabled ? "Enabled" : "Disabled"} · {p.provider_type}</p>
++        <p className="break-all text-muted-foreground">{p.api_base?.split(/[?#]/)[0]}</p>
++        {p.default_model && <p>Default model · {p.default_model}</p>}
++        <Button disabled={!p.enabled} className="self-start" onClick={() =>
++          navigate("/app/llm/models?provider=" + encodeURIComponent(p.name))}>Test {p.name} models</Button>
++      </Card>)}
++    </div>
++  </section>;
+ }

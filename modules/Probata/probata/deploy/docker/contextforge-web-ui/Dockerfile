@@ -1,4 +1,4 @@
-# Rebuild the BFF from the source matching the official Web UI runtime below.
+# Historical OVH 0.3.2 recipe only. Hetzner uses IBM's pinned upstream Dockerfile via build.sh.
 FROM registry.access.redhat.com/ubi9/nodejs-22@sha256:d1f88101a85776886e459995eacdd7ebaa97c6e0c80b35c5a07a8a7b938ea9a3 AS bff-build
 WORKDIR /opt/app-root/src
 COPY --chown=1001:0 oidc.patch /tmp/oidc.patch
