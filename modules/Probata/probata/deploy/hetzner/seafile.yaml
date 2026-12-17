@@ -3,9 +3,15 @@ services:
     image: seafileltd/seafile-pro-mc:13.0.32@sha256:319f9bcdf1e63841e5cf86454a467f2045f942b476da27fc825263cf0f077f53
     restart: unless-stopped
     expose: ["80"]
-    env_file:
-      - /data/probata/config/seafile/runtime.env
-      - /data/probata/secrets/filestash/seafile-s3.env
+    # Coolify replaces compose env_file. Load the mounted runtime settings before my_init.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        set -a
+        . /run/seafile.env
+        . /run/filestash.env
+        exec /sbin/my_init -- /scripts/enterpoint.sh
     environment:
       SEAFILE_MYSQL_DB_HOST: ${SEAFILE_METADATA_HOST:?Set the private metadata host}
       SEAFILE_MYSQL_DB_PORT: ${SEAFILE_MYSQL_DB_PORT:?Set the private database port}
@@ -19,6 +25,8 @@ services:
       SEARCH_ENGINE: elasticsearch
       ENABLE_FULL_TEXT_SEARCH: "true"
     volumes:
+      - /data/probata/config/seafile/runtime.env:/run/seafile.env:ro
+      - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
       - /data/probata/volumes/seafile/shared:/shared
       - /data/probata/config/seafile/storage_classes.py:/etc/my_init.d/02_storage_classes.py:ro
       - type: bind
@@ -30,7 +38,6 @@ services:
       probata:
         aliases: [propria-seafile]
     healthcheck:
-
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api2/ping/"]
       interval: 20s
       timeout: 5s
