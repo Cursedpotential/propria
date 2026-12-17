@@ -60,7 +60,7 @@ For the first Package, placement status, Package tree and API returned the same 
 
 The November 2022 Package was checked again after completion. The original, role, hash, size, processing input and active library revision matched. Its saved run was already completed. The API returned one saved thread with 231 records. The five read-only preview pages held 50, 50, 50, 50 and 31 distinct messages. Their sorted ID digest matched the independently read raw ID digest before and after the move. All five pages matched the XML hash and version and reported zero XML bytes scanned. The reader showed November 3 and the full linked set spans November 3–4 Eastern.
 
-At this readback the SMS Cell had 73 Packages and two ready for processing. The SMS sources endpoint listed 58 sources across its scope, two ready. These counts have different denominators. The [storage handoff](HANDOFF-2026-12-17-native-filestash.md) covers transfer status. The two completed moves came from the hosted migration writer. A new Studio Apply through the same workflow remains unverified. Both moves are at membership revision 68. An unrelated membership change currently invalidates an older receipt. Coordinate rollover before changing that Cell.
+At the earlier two-move checkpoint the SMS Cell had 73 Packages and two ready for processing. The SMS sources endpoint listed 58 sources across its scope, two ready. These counts have different denominators. The [storage handoff](HANDOFF-2026-12-17-native-filestash.md) covers transfer status. The two completed moves came from the hosted migration writer. A new Studio Apply through the same workflow remains unverified. Both moves are at membership revision 68. An unrelated membership change currently invalidates an older receipt. Coordinate rollover before changing that Cell.
 
 The running SMS vault worker had no legacy provider credentials in its environment. Historical run fields such as `source_b2_version_id` preserve old version identity. The lint JSON still carries a field named `b2_version_id` whose current value is the vault commit. This compatibility field carries no storage credentials.
 
@@ -69,6 +69,38 @@ Latency is unresolved. The source listing took 44–55 seconds. The first two pr
 The API and worker are separate from the Workbench web build. When a file is still moving, metadata can be listed, but the only processing input comes from an accepted current move. Do not enqueue, trigger Process or replay raw copy to test a preview. Keep Linode out of the file path. Validate exact redirects from a workstation with no token logging. Confirm the no-store response, private file host, expected media type, bytes and SHA-256. Check the actual Messages reader and the Package preview separately.
 
 The worker keeps XML processing closed until membership and verified source retirement match the receipt. The old provider-specific in-place repair endpoint currently returns a conflict. Reimplement repair as a verified derivative without overwriting the original. The new thread list reads the saved index. The prior local SQLite preview and overlap enrichment for undecided threads still need a file-host equivalent. Preserve holder separation and the saved decisions.
+
+## More live checks on December 17
+
+The existing Cell stayed at membership revision 68. The June 25 Package had six completed runs, each pointing to the same 211 distinct retained message IDs. All 211 IDs returned across five preview pages with the same sorted ID digest as the independent raw query. The 11 stored attachment hashes also matched the 11 retained hashes. Studio displayed the correct 58 MB XML revision and 25 messages each on pages one and two. The May 24 morning backup returned all 300 expected IDs on six pages. None of those rows were first written by that run. The June 9 evening backup returned exactly 25, five first written by that run. Each preview reported zero scanned XML bytes. These counts describe overlapping sets.
+
+For the Linode inventory, only three additional folders owned retained paths in Matt's raw table. They had 60, 26 and 28 file paths. A separate scan of the seven Drive recoveries matched each audit entry to an exact previous publication and saved run by Cell, Package, association, old key, version and size. The old publications had no independent whole-file digest. The current Drive versions were checked against their own saved sizes and SHA-256 digests before and after reading on Hetzner.
+
+| Backup | Matched XML elements with retained parts | Verified files | Missing payloads in original | Decoded bytes |
+| --- | ---: | ---: | ---: | ---: |
+| November 10, 2022 | 11 | 18 | 0 | 5,886,926 |
+| November 4, 2022, larger backup | 782 | 768 | 16 | 1,765,974,986 |
+| November 2, 2025 | 175 | 176 | 0 | 215,513,484 |
+| December 6, 2025 | 4 | 4 | 0 | 2,784,282 |
+| **Total** | **972** | **966** | **16** | **1,990,159,678** |
+
+The other three Drive originals had no attachment paths owned by their runs in the current RAW table. The 16 missing parts had no embedded bytes. Preserve them as source-reported gaps. Do not generate empty files. Of the 966 verified parts, 180 came from secondary MMS elements. SBV can merge multiple elements into one RAW row. A merged array index cannot identify a native part. Resolve the XML sequence and native slot from the stored relative path, check the part's record hash in the owning row and check its per-element slot. Require the XML element hash, MIME, length and decoded digest. Keep separate paths even if content hashes repeat.
+
+### Recovery command and API
+
+The Hetzner [reader recipe](../../modules/Probata/probata/deploy/hetzner/sms-retained/Dockerfile) in 7a13d47e5 builds the two files from 83cdb12db alongside the SBV fork only in the tool image. Build from the repo root using the existing Hetzner builder. The exported executable is /sms-retained. It is 6,491,792 bytes with SHA-256 b7d751af7a46125530a3bb54b0c3a979c76fcfa8d93b772b560e35c47868a135. For 7a13d47e5 the API and worker compiler inputs match 587311eed exactly. The four source checks ran in memory before formatting. The exact formatted binary independently passed the 18-file round trip on the original November 10 version. No RAW import, new SQLite cache or extracted file write occurred during these checks.
+
+Use the existing authenticated worker GET for a Package move journal with inventory=true and retained_sms=true during an active move. The recovery lookup in eff15af4d requires the current Cell and single corresponding RAW table, the original publication and the audited replacement. Conflicting holders fail. For preview only, the completed vault receipt lets an older run reopen through its exact historical version. Processing eligibility remains unchanged.
+
+The storage writer owns publication through [vault_retained.py](../../modules/Probata/probata/server/studio/vault_retained.py). Use PROPRIA_SBV_RETAINED_COMMAND for the installed executable. Send one compact JSON records line followed by the exact original XML. With -emit, validate every sequence and slot, read the exact framed bytes, independently verify their digest, check the summary and require successful exit. Check the entire pinned XML checksum and read back each published Seafile revision. A valid stream alone does not complete a move. Require the manifest, verified retirement and completed journal before use.
+
+### Release and live results
+
+Coolify deployment `nfeahbsb1o8qao1arn0tiinx` ran `7a13d47e5` with the original compiler inputs. The previous runtime was tagged `platform-api:rollback-47eb5a6bb420`. The API reported healthy before Studio finished loading. The authenticated journal returned 503 during that interval, then 200 with the actual completed move. The new projection rejected an unauthenticated request with 401 and a completed Package or an absent inventory flag with 409. All seven live pending inventories matched the independent checks in the table, including 16 unavailable payloads.
+
+The July 3 early backup opened with the correct revision and 3,541 selected RAW IDs. The first and last pages in chronological order matched the independent set of 50 and 41 IDs respectively. Use the same numeric cast of the native message date as the preview when checking ordering. Neither read rescanned the XML.
+
+The 966 recovered file paths belonged to 874 RAW messages. Of those paths, 931 already had the same RAW reference, size and SHA-256 in the normalized table. The other 35 belonged to 13 RAW messages without a normalized row. Keep them all in the vault. A separate review must determine which of these messages should normalize. The projection and recovery checks made no changes to message tables.
 
 ## UNCOMMITTED
 
