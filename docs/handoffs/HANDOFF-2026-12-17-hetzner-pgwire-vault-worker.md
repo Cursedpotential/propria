@@ -177,6 +177,55 @@ Release and verification order
 2. Require current completed moves and exact manifest matches. After the coordinated go-ahead, preview November 2 and December 6 individually. Compare the operation, counts and exact digest with the read-only audit saved privately under `.git/vault-sms-1217/retained-scope-20261217.json` in the owner checkout. Engram redacts the digest strings. Apply only those approved digests. Stop on drift. Do not submit any of the other four Packages for normalization.
 3. Read back each run receipt, exact RAW parents, thread membership and attachment paths. Confirm +13 normalized messages, +4 navigation threads, unchanged automatic selection and Keep decisions, and no RAW changes. Reopen the signed media in Workbench under each table using the correct slot. Verify 948 distinct matched paths without counting any of the 16 empty parts. Report inaccessible files separately.
 
+## December 17 storage investigation and stop order
+
+Matt directed a stop on a broken transfer and asked for a documentation, repository and live implementation check before further moves. The writer and follow-up launcher were suspended on Hetzner. The API rollout, source retirement, normalization and the six queued moves remain on hold. Recheck both processes and the journal with the storage owner before any new operation. A suspended process retains old code and its former resolved service address. Do not send SIGCONT to either job.
+
+### What the live evidence says
+
+The last large completed XML before the pause was 1,071,629,307 bytes. The Seafile access log measured 438.3 s to upload and 297.2 s to read back. The previous November 10 XML was 836,030,908 bytes. Its single full read took 242.475 s. Its separate recovery read issued 50 successive ranges. The first 16 MiB completed in 3.839 s and the last full range took 53.669 s. The last partial range completed 26 min 58 s after the first range finished. This measures the observed read phase and excludes publication of the retained media.
+
+The live listener was seaf-server on port 8082. The [tagged C range reader](https://github.com/haiwen/seafile-server/blob/v13.0.32-server/server/access-file.c#L693-L719) walks block sizes from zero every time. The [former recovery loop](https://github.com/Cursedpotential/propria/blob/74e1881c4/modules/Probata/probata/server/studio/vault_retained.py#L83-L127) took 16 MiB windows over 8 MiB blocks. On that XML the source predicts 2,500 block position checks for 100 data blocks. This is a calculation from the code and block sizes. Cache behavior can change actual provider requests. The [Filestash gateway](https://github.com/Cursedpotential/propria/blob/74e1881c4/modules/Probata/probata/deploy/filestash/gateway_seafile_s3/native.go#L127-L154) calls Drive for each path component. The pinned [upstream Drive plugin](https://github.com/mickael-kerjean/filestash/blob/8a85e85bf2afa4007b62a53cbe2b57e4c3bb1551/server/plugin/plg_backend_gdrive/index.go#L146-L150) leaves Stat unimplemented. Our gateway implements that lookup.
+
+Context7 returned current admin material without a version 13 index. Cross-checked the [13.0 manual](https://manual.seafile.com/13.0/config/seafile-conf/), the [13.0.32 indexing implementation](https://github.com/haiwen/seafile-server/blob/v13.0.32-server/common/fs-mgr.c#L691-L724), the installed Seahub code, and the actual running configuration. Nginx already disables request and response buffering. The live file server had one indexing thread per upload. Temporary HTTP uploads landed on root. The library uses the existing Drive block gateway and mounted metadata, which are distinct from temporary upload files.
+
+### Read correction
+
+Commit a28f62e4e adds a bounded Seafile block reader to the existing shared adapter. Check the requested revision's file ID against the current block list before allowing a read. Require plain blocks and verify each block identity, length budget, total bytes and the independently recorded whole-file SHA-256. Failure closes the reader and prevents completion. The file host used three concurrent signed reads. The original straight checksum path stays single pass.
+
+On Dec 17 at 23:38 UTC the corrected reader completed a read-only check of all 100 blocks of the previously completed Nov 10 Package. The byte count and SHA-256 matched its receipt. The read took 298.2 seconds and the process peaked at 75,548 KiB of resident memory. The corrected read took about 18% of the time observed for the earlier range loop. The measurements used different runs. Retain it for straight verification. This comparison measures reading only. It excludes SBV extraction and publication. The two updated files were installed in the paused writer's directory and their Git blobs and import were checked. The process in memory predates them.
+
+### Costs still to address
+
+The older serial publication of 18 parts had median 44.1 s from intent to verification. It made 18 uploads, 18 upload link requests, 18 library-head reads and 18 revision requests. Five trivial SQL reads on one live Seafile connection took 99.3 to 100.3 ms each. SQL time alone does not explain all endpoint latency. Seafile runs on Hetzner and connects to the existing metadata service on Linode. Keep the current host split unless separately changed. Time the existing bounded publisher before changing concurrency or storage engines. The [tagged uploader](https://github.com/haiwen/seafile-server/blob/v13.0.32-server/server/upload-file.c#L568-L614) supports multiple files in one call. A future bounded same-folder upload must preserve each part's independent intent, hash, current revision, replay behavior and failure reporting.
+
+### Decision on keeping Seafile
+
+Keep Seafile for the next controlled measurement. The same stored file passed the faster read through supported Seafile links. Replacing the file server would still leave the cost of resolving Drive names, remote SQL and repeated per-part work. Avoid sending the whole batch to measure these issues. A decision to replace the storage backend or change where database services run needs a separate owner decision.
+
+| Route | Observed behavior | Use |
+| --- | --- | --- |
+| Standard exact revision stream | Fastest observed full read, 242.475 seconds | Whole-file verification when the consumer can keep reading |
+| Repeated HTTP ranges | Growing delay with offset | Retired from retained XML recovery |
+| Ordered signed Seafile blocks | Read and verified in 298.2 seconds with bounded memory | Recovery where the parser can pause during publication |
+| Alternate provider or new service | No equivalent end-to-end measurement | No change |
+
+Do not compare the original ingest time directly with the duration of relocation. A move transfers the original, verifies a stored revision, repairs any missing retained media, publishes and checks the manifest, then verifies source disposition. Log durations by stage and distinguish files already stored from bytes sent. Preserve the exact source checks. Keep provider verification independent of any local cache.
+
+### Deployment and verification
+
+- The gateway and database stayed in place. No new credentials, providers or servers. The effective application is the existing Coolify Seafile service on Hetzner. Commit 93003dca9 adds the configurable per-upload indexing setting in the existing host-mounted initializer and binds the temporary upload area to separate storage. Coolify rejected a variable mount source before replacing the service. Commit 9e374d626 uses the stable host path. The provisional Coolify variable was removed.
+- The host entry `/data/probata/volumes/seafile/upload-temp` resolves to a private directory on the attached volume beside the SMS worker state. Verify the block device at that path and inside the container before any future move. Preserve `create_host_path: false`. On host recreation, provision the private directory and stable host link first. Keep the mounted initializer aligned with the tracked script in `deploy/linode/storage_classes.py` even though this instance runs on Hetzner.
+- Coolify deployment `ngpor8lbimvgorqbrghrlbf7` finished at 23:44:07 UTC on 9e374d626. The running service logged four indexing threads per file, 8 MiB blocks, block hashing enabled and client block verification enabled. Inside the container, `/shared/seafile/seafile-data/httptemp` resolves to the attached disk. The parent configuration and logs are still on root. The active commit and FS mount remains separate. No uploads were sent through this setting, so upload speed is unverified. Set `SEAFILE_INDEX_THREADS` to 1 in the existing service and redeploy through Coolify to revert the tuning while retaining block storage.
+- A 634,780-byte attachment reopened via the private vault client at its verified commit. Both live Workbench media routes for the previously completed November 10 JPEG returned signed redirects to Seafile, HTTP 200, matching CORS, 135,833 bytes and matching SHA-256. This was an HTTP readback of a prior completed Package. The 948 requested attachments remain outside that result.
+- The journal showed 23 completed moves in the SMS Cell at membership revision 68. Zero of the six requested Packages had completed. One interrupted upload with operation prefix `b098bd65602b` already exists as a 128-block revision. Check the operation in the authorized journal. The post-deployment check read all 1,073,449,651 bytes in 324.3 seconds and matched the SHA-256 recorded on the intent. The library head remained stable throughout (prefix `25222d663452`, file ID prefix `c9a0c8e90af5`). The check was read-only. No journal write or source retirement followed. Reconcile the existing file instead of uploading it again.
+
+The Stele updates were read back on TASK-68 (21f94d96) and TASK-21 (48ab516f).
+
+### Resume boundary
+
+Leave the transfer paused during the storage review. The thread tool accepted the hold and service messages. A reply from the storage owner is still pending. The Hetzner writer and queued launcher were independently checked in stopped state. Use one fresh writer process when cleared. Check current identity, holder, original version, live revision and digest against the open intent through the existing adapter before considering a further write. Do not resubmit an existing upload. Verify a single real upload with the new settings before scheduling a batch. Compare end-to-end upload, readback, recovery and publishing separately, including memory and service errors. Keep the check of current membership, manifest, source disposition and completed move ahead of SMS admission. The API release, 13-message workflow and 948 paired reads remain conditional on those six receipts.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
