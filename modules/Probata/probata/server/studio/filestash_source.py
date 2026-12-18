@@ -1,5 +1,6 @@
 """Read and retire exact Studio source versions through Filestash's native Drive connection."""
 
+import hashlib
 import os
 from urllib.parse import quote
 
@@ -20,16 +21,18 @@ class DriveSource:
         self.headers = {"X-Propria-Source-Version": pin["version"], "X-Propria-SHA256": pin["sha256"],
                         "Accept-Encoding": "identity"}
 
-    def check(self, response, key, version):
+    def check(self, response, key, version, *, streaming=False):
         if response.status_code != 410:
             response.raise_for_status()
         if (key != self.pin["key"] or version != self.pin["version"]
                 or response.headers["X-Propria-Source-Version"] != version
                 or response.headers["X-Propria-SHA256"] != self.pin["sha256"]):
             raise ValueError("Filestash Drive revision mismatch")
-        if response.status_code not in (204, 410) and (response.status_code != 200
-                                            or int(response.headers["content-length"]) != self.pin["size"]):
-            raise ValueError("Filestash Drive length mismatch")
+        if response.status_code not in (204, 410):
+            length = response.headers.get("content-length")
+            if (response.status_code != 200 or (length is None and not streaming)
+                    or (length is not None and int(length) != self.pin["size"])):
+                raise ValueError("Filestash Drive length mismatch")
 
     async def head_optional(self, key):
         response = await self.client.head(self.url, headers=self.headers, auth=self.auth)
@@ -41,10 +44,18 @@ class DriveSource:
 
     async def stream(self, key, *, version_id):
         async with self.client.stream("GET", self.url, headers=self.headers, auth=self.auth) as response:
-            self.check(response, key, version_id)
+            self.check(response, key, version_id, streaming=True)
             response.raise_for_status()
+            digest = hashlib.sha256()
+            size = 0
             async for chunk in response.aiter_raw():
+                size += len(chunk)
+                if size > self.pin["size"]:
+                    raise ValueError("Filestash Drive stream exceeded the pinned length")
+                digest.update(chunk)
                 yield chunk
+            if size != self.pin["size"] or digest.hexdigest() != self.pin["sha256"]:
+                raise ValueError("Filestash Drive stream does not match the source pin")
 
     async def hide_version(self, key, version):
         if key != self.pin["key"] or version != self.pin["version"]:
