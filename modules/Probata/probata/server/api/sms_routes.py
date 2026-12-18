@@ -517,7 +517,7 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
         items = []
         vault = None
         holder = HOLDER_BY_CELL.get(cell["label"])
-        if review and holder != "matt":
+        if not holder or (review and holder != "matt"):
             return items
         async for _, location, package_id, ready in _placed_files(placement, cell["unit_id"]):
             if review and not ready:
@@ -525,7 +525,6 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key):
                 item = _source_item(location)
-                ready = bool(ready and holder)
                 if ready:
                     try:
                         if vault is None:
