@@ -6,7 +6,7 @@ Updated December 15, 2026 Eastern. Use Tailscale for addresses containing `.int.
 
 | Destination | Address | Access and verification |
 | --- | --- | --- |
-| Legal Work Desk | [Dashboard](https://legal.int.mitechconsult.com/) · [Review](https://legal.int.mitechconsult.com/review) | Owner workstation on Tailscale. Both pages rendered. The legacy matter service is unavailable and the Office editor still advertises its older hostname. |
+| Legal Work Desk | [Dashboard](https://legal.int.mitechconsult.com/) · [Review](https://legal.int.mitechconsult.com/review) | Owner workstation on Tailscale. The Linode Coolify app serves the workspace and the evidence catalog. Collabora uses the existing native Tailscale name. The separate Legal records API remains unavailable. |
 | Court Filing System | [Private plugin](https://chatgpt.com/plugins/plugin_asdk_app_6b2187fe38488191b1841c9c588884cc) · [Forms, templates and drafts](https://court-filing-system.int.mitechconsult.com/) · [MCP](https://court-filing-system.mcp.mitechconsult.com/mcp) | Logto for MCP. Tailscale for template and draft links. Verified official form search, inspection, and PC 556 draft generation through ContextForge. |
 | Workbench | [Workspace](https://workbench.int.mitechconsult.com/workspace) · [Current identity](https://workbench.int.mitechconsult.com/v1/me) | Private Platform API on Linode. Trusts some tailnet peers as owner. No public access granted. |
 | Marmot | [Private catalog](https://marmot.int.mitechconsult.com/) | Existing Marmot sign-in on Tailscale. Managed by Coolify on Linode beside its PostgreSQL database. |
@@ -30,7 +30,7 @@ The server links open Coolify and require a controller session. Use the existing
 | --- | --- | --- | --- |
 | Hetzner | [hetzner-control](https://coolify.int.mitechconsult.com/server/ecp2ngnwnr9m6eyog6dwnult) | `ssh hetzner-ts` · `100.77.129.19` | Coolify, proxy, Logto, ContextForge, hosted CLI, auth database, primary DNS |
 | Linode | [linode-propria](https://coolify.int.mitechconsult.com/server/snqgfjkhypwrseewksjhlava) | `100.124.0.81` · `ssh -i ~/.ssh/ovh -o IdentitiesOnly=yes root@100.124.0.81` | Workbench, compute, data, Drive access, Filestash, Seafile, Devbox, secondary DNS |
-| OVH application host | [ovh-app](https://coolify.int.mitechconsult.com/server/fmuao9enq3nxk8qw5hqjzzce) | `ssh ovh-app` · `100.72.169.40` | Retained Legal Work Desk and legacy services |
+| OVH application host | [ovh-app](https://coolify.int.mitechconsult.com/server/fmuao9enq3nxk8qw5hqjzzce) | `ssh ovh-app` · `100.72.169.40` | Retained legacy services and rollback state |
 | OVH file host | [ovh-files](https://coolify.int.mitechconsult.com/server/cn89l8801u8gsginw1rxq5qt) | `ssh ovh-files-ts` · `100.91.190.107` | Retained legacy data |
 
 Retired trials are omitted. The Windows terminal profile `coolify_tty-Feb` has terminal permission. The management CLI context `hetzner` uses the private dashboard URL. Use `coolify server list --context hetzner` to inspect it. Remote agents use the single Coolify connector below.
