@@ -118,6 +118,9 @@ services:
 networks:
   legal:
     name: legal
+    ipam:
+      config:
+        - subnet: "${LEGAL_DOCKER_SUBNET:?Set the isolated Legal network subnet}"
   probata:
     external: true
     name: probata
