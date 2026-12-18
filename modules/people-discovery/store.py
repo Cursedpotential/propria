@@ -465,7 +465,7 @@ class Workspace:
             for association in associations:
                 for endpoint in (association["from"], association["to"]):
                     if endpoint not in nodes:
-                        point = self.query("SELECT VALUE data FROM ONLY $point", record=RecordID("people_occurrence", endpoint))
+                        point = self.query("SELECT VALUE data FROM ONLY $record", record=RecordID("people_occurrence", endpoint))
                         if point is None:
                             raise RuntimeError("Saved association has no source occurrence")
                         nodes[endpoint] = point
