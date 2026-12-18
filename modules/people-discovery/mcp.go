@@ -115,6 +115,8 @@ func register(server *mcp.Server, s *workspace, watch *watchStatus) {
 	workspaceTool(server, "discovery_package_document", "Decode a verified placed Studio member without uploading an original.", false,
 		func(ctx context.Context, input packageDocumentInput) (any, error) { return s.packageDocument(ctx, input) })
 	storeTool[packageGraphInput](server, s, "package_graph", "package_view", "Read placed Package extractions, row citations and graph relationships.", true)
+	workspaceTool(server, "discovery_review_mention", "Record the owner’s decision on one extracted mention revision.", false, s.reviewMention)
+	storeTool[packageExportInput](server, s, "export_mentions", "export_mentions", "Export exact current relevant mention revisions for review.", true)
 	workspaceTool(server, "discovery_watch_status", "Show the last watched-folder intake result.", true, func(context.Context, struct{}) (any, error) {
 		watch.mu.Lock()
 		defer watch.mu.Unlock()

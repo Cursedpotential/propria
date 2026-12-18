@@ -148,7 +148,10 @@ func run() error {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
-		handler.ServeHTTP(w, r)
+		// This bearer belongs to the existing owner-only upstream. Review
+		// records use that authenticated identity, regardless of UI input.
+		reviewContext := context.WithValue(r.Context(), reviewerKey{}, "people-discovery-owner")
+		handler.ServeHTTP(w, r.WithContext(reviewContext))
 	}))
 	httpServer := &http.Server{Addr: "127.0.0.1:" + port, Handler: mux, ReadHeaderTimeout: 15 * time.Second}
 	go func() {

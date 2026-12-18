@@ -38,6 +38,38 @@ type packageDocumentResult struct {
 	Files []packageDocumentFile `json:"files"`
 }
 
+type reviewerKey struct{}
+
+type packageReviewInput struct {
+	PackageID        string `json:"package_id"`
+	MentionID        string `json:"mention_id"`
+	Decision         string `json:"decision"`
+	ExpectedRevision int    `json:"expected_revision,omitempty"`
+	Rationale        string `json:"rationale,omitempty"`
+}
+
+type mentionRevision struct {
+	MentionID      string `json:"mention_id"`
+	ReviewRevision int    `json:"review_revision"`
+}
+
+type packageExportInput struct {
+	PackageID  string            `json:"package_id"`
+	Selections []mentionRevision `json:"selections"`
+}
+
+func (s *workspace) reviewMention(ctx context.Context, input packageReviewInput) (any, error) {
+	reviewer, ok := ctx.Value(reviewerKey{}).(string)
+	if !ok || reviewer == "" {
+		return nil, errors.New("review requires the authenticated People Discovery owner")
+	}
+	args := struct {
+		packageReviewInput
+		Actor string `json:"actor"`
+	}{input, reviewer}
+	return s.call(ctx, "review_mention", args)
+}
+
 type packageGraphInput struct {
 	PackageID    string `json:"package_id"`
 	SourceID     string `json:"source_id,omitempty"`
