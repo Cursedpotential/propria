@@ -1,0 +1,76 @@
+# Existing Linode service for the advertised Filestash tailnet identity.
+services:
+  filestash:
+    image: propria-filestash:8a85e85b-gateway-f68c6a1e
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    env_file:
+    - path: /data/probata/secrets/filestash/seafile-s3.env
+      format: raw
+    - path: /data/probata/secrets/filestash/filestash.env
+      format: raw
+    user: filestash
+    networks:
+      probata:
+        aliases:
+        - filestash
+    mem_limit: 512m
+    environment:
+      FILESTASH_SEAFILE_S3_ROOT: /run/seafile-drive-blocks
+    volumes:
+    - type: bind
+      source: /mnt/filestash-seafile/blocks
+      target: /run/seafile-drive-blocks
+      bind:
+        create_host_path: false
+    - type: bind
+      source: /data/probata/volumes/filestash
+      target: /app/data/state
+      read_only: false
+    - type: bind
+      source: /data/probata/config/filestash-direct
+      target: /app/data/state/config
+      read_only: false
+    entrypoint:
+    - /app/install-bundled-viewers
+    command:
+    - /app/filestash
+    working_dir: /app/
+    ports:
+    - 127.0.0.1:8334:8334
+  filestash-auth:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    env_file:
+    - path: /data/probata/secrets/filestash/filestash-auth.env
+      format: raw
+    user: '65532'
+    networks:
+      probata:
+        aliases:
+        - filestash-auth
+    mem_limit: 128m
+    volumes:
+    - type: bind
+      source: /data/probata/secrets/filestash-auth/allowed-emails
+      target: /run/filestash-auth/filestash-allowed-emails
+      read_only: true
+    - type: bind
+      source: /data/probata/secrets/filestash-auth/oauth2-proxy.cfg
+      target: /run/filestash-auth/filestash-oauth.cfg
+      read_only: true
+    entrypoint:
+    - /bin/oauth2-proxy
+    command:
+    - --config=/run/filestash-auth/filestash-oauth.cfg
+    - --authenticated-emails-file=/run/filestash-auth/filestash-allowed-emails
+    working_dir: /home/nonroot
+    ports:
+    - 127.0.0.1:3023:4180
+    - \${FILESTASH_LINODE_BIND_ADDRESS:?Set FILESTASH_LINODE_BIND_ADDRESS}:3023:4180
+networks:
+  probata:
+    external: true
