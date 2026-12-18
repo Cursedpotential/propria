@@ -1,0 +1,47 @@
+name: propria-devbox-linode
+
+services:
+  devbox:
+    # The initial adoption retains the installed Linode toolchain in a host-local image.
+    # devbox.Dockerfile carries the package recipe for subsequent builds.
+    image: propria-devbox-linode:adoption-b38fe75e8844
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - type: bind
+        source: /mnt/propria-devbox-vault
+        target: /mnt/cell-vault
+        read_only: true
+        bind:
+          create_host_path: false
+          propagation: rshared
+      - type: bind
+        source: /data/probata/volumes/devbox/home
+        target: /home/kasm-user
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/volumes/devbox/root
+        target: /root
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv/propria/volumes/devbox-linode-output/tmp
+        target: /tmp
+        bind:
+          create_host_path: false
+    networks:
+      probata:
+        aliases:
+          - propria-devbox-devbox-1
+
+networks:
+  probata:
+    external: true

@@ -37,6 +37,22 @@ RUN apt-get update \
     && if [ ! -e /usr/bin/codex ]; then ln -s /usr/local/bin/codex /usr/bin/codex; fi \
     && rm -rf /var/lib/apt/lists/*
 
+# Packages installed and used in the restored Linode devbox.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
+        libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 \
+        libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
+        libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 xvfb \
+        fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 \
+        xfonts-cyrillic xfonts-scalable fonts-liberation fonts-ipafont-gothic \
+        fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+        libimage-exiftool-perl \
+        libjpeg-dev libtiff-dev libpng-dev libwebp-dev libraw-dev libheif-dev \
+        libgif-dev libvips-dev libavcodec-dev libavdevice-dev libavfilter-dev \
+        libavformat-dev libswresample-dev libswscale-dev libavutil-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV HOME=/home/kasm-user
 USER 1000:1000
 WORKDIR /home/kasm-user/work
