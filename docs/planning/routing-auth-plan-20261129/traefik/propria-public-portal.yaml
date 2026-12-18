@@ -36,14 +36,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-    legal-public:
-      rule: "Host(`legal.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: legal-svc
-      middlewares: ["tailnet-only@file", "legal-owner-peer", "legal-strip-identity"]
-      tls:
-        certResolver: letsencrypt-dns
-
     filestash-public:
       rule: "Host(`filestash.int.mitechconsult.com`)"
       entryPoints: ["https"]
@@ -76,14 +68,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-
-    temporal-public:
-      rule: "Host(`temporal.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: temporal-svc
-      middlewares: ["tailnet-only@file"]
-      tls:
-        certResolver: letsencrypt-dns
 
     contextforge-public:
       rule: "Host(`contextforge.int.mitechconsult.com`)"
@@ -125,28 +109,6 @@ http:
       tls:
         certResolver: letsencrypt-dns
 
-  middlewares:
-    legal-owner-peer:
-      ipAllowList:
-        sourceRange:
-          - "100.65.61.2/32"
-          - "fd7a:115c:a1e0::3732:3d03/128"
-    legal-strip-identity:
-      headers:
-        customRequestHeaders:
-          X-Auth-Request-User: ""
-          X-Auth-Request-Email: ""
-          X-Auth-Request-Preferred-Username: ""
-          X-Auth-Request-Groups: ""
-          X-Auth-Request-Access-Token: ""
-          X-Authentik-JWT: ""
-          X-Authentik-Uid: ""
-          X-Authentik-Username: ""
-          Tailscale-User-Login: ""
-          Tailscale-User-Name: ""
-          Tailscale-User-Profile-Pic: ""
-          Tailscale-App-Capabilities: ""
-
   services:
     # The Workbench's tailnet-bound door (Probata deploy/workbench.yaml). Docker masquerades
     # this hop to 10.201.8.1, the declared gateway of workbench-publish, which is the
@@ -155,11 +117,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-app.tilapia-skilift.ts.net:9071"
-    legal-svc:
-      loadBalancer:
-        passHostHeader: false
-        servers:
-          - url: "https://legal.tilapia-skilift.ts.net"
     filestash-svc:
       loadBalancer:
         servers:
@@ -172,10 +129,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://ovh-files.tilapia-skilift.ts.net:9077"
-    temporal-svc:
-      loadBalancer:
-        servers:
-          - url: "http://ovh-files.tilapia-skilift.ts.net:8233"
     contextforge-svc:
       loadBalancer:
         servers:
