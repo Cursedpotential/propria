@@ -507,11 +507,14 @@ async def _placed_files(placement, cell_id: str):
 
 async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]]:
     """List the same committed Package placements that Process can resolve."""
+    from server.studio.cell_vault import CellVault
+
     placement = _placement_service(app)
     prefix = _setting("SMSRAW_SOURCE_PREFIX")
     cells = await run_in_threadpool(placement.workspace.list_created_containers)
     items = []
     for cell in cells:
+        vault = None
         holder = HOLDER_BY_CELL.get(cell["label"])
         if review and holder != "matt":
             continue
@@ -524,8 +527,10 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
                 ready = bool(ready and holder)
                 if ready:
                     try:
+                        if vault is None:
+                            vault = await run_in_threadpool(CellVault, placement.workspace, cell["unit_id"])
                         pin = await run_in_threadpool(resolve_sms, placement.workspace, cell["unit_id"],
-                                                      package=package_id, key=key)
+                                                      package=package_id, key=key, vault=vault)
                     except HTTPException as exc:
                         if exc.status != 409:
                             raise

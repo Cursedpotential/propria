@@ -155,17 +155,21 @@ async def publish(vault, move, relative, source, size, digest):
         return saved["commit"]
 
 
-async def inventory(vault, move):
+async def inventory(vault, move, *, use_move_members=False):
     with exclusive(move) as (_, last):
         manifest = move["manifest"]
         if last and last["move"] == move["operation"]:
             require(last["event"] == "published", "Publication needs reconciliation")
             raw = await checked_bytes(vault, manifest["path"], last["manifest_commit"])
             require(hashlib.sha256(raw).hexdigest() == last["manifest_digest"], "Manifest changed")
+            derivatives = json.loads(raw).get("derivatives", [])
+        elif use_move_members:
+            # The completed move already enumerates the verified manifest's members.
+            derivatives = []
         else:
             raw = await checked_bytes(vault, manifest["path"], manifest["commit"], manifest)
-        items = [*move["members"], *json.loads(raw).get("derivatives", [])]
-        return {m["path"]: m for m in items}
+            derivatives = json.loads(raw).get("derivatives", [])
+        return {member["path"]: member for member in [*move["members"], *derivatives]}
 
 
 async def retained_media(vault, move):
@@ -247,7 +251,7 @@ async def attachment(vault, move, req):
     root = PurePosixPath(move["manifest"]["path"]).parent.parent
     path = str(vault._path(f"{root}/{rel}"))
     require(rel.startswith("attachments/"), "Expected an attachment")
-    item = (await inventory(vault, move)).get(path)
+    item = (await inventory(vault, move, use_move_members=True)).get(path)
     require(item and item["role"] == "derivative" and item["size"] == req["size"]
             and item["sha256"] == req["sha256"], "Attachment is outside the verified inventory")
     return await signed_member(vault, item)

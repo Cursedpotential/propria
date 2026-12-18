@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote
 
-from propria_containerkit.listing import home_for
+from propria_containerkit.listing import home_of, stored_home_folder
 from propria_containerkit.membership import MembershipStore
 from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.preview import PinnedPreviewUnavailable
@@ -17,13 +17,15 @@ from propria_containerkit.preview import PinnedPreviewUnavailable
 class CellVault:
     """Resolve server-side placement pins, never client paths or provider roots."""
 
-    def __init__(self, workspace, cell):
+    def __init__(self, workspace, cell, *, head=None):
         self.cell = cell
-        self.home = home_for(workspace, cell)
         store = MembershipStore(workspace)
-        self.revision = store._revision(cell)["revision"]
+        self.head = head if head is not None else store._head(cell)
+        self.home = home_of(cell, stored_home_folder(self.head, cell))
+        self.revision = self.head["membership_revision"]
+        _, entries, _ = store.snapshot(cell, self.revision)
         self.members = {m["association_id"]: m.get("package_id")
-                        for m in store.bundle(cell, self.revision)["included_associations"]}
+                        for m in entries if m["decision"] == "include"}
         self.copies = {}
         self.latest = {}
         self.moves = {}
