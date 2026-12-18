@@ -10,14 +10,14 @@ The existing remote Codex MCP/A2A bridge and the headless OpenCode worker are re
 | Unified A2A | `http://100.124.0.81:8787/a2a/` |
 | Codex/OpenCode A2A profiles | `/a2a/codex`, `/a2a/opencode` on the same native listener |
 | Private authenticated OpenCode API | `http://100.124.0.81:4096` |
-| OpenCode process | Devbox loopback `127.0.0.1:4096`, version 1.19.5 |
+| OpenCode process | Devbox loopback `127.0.0.1:4096`, version 2.4.5 |
 | Devbox | Compose project `propria-devbox`, service `devbox` |
 | Task state and existing bearer files | `/opt/remote-codex-mcp/state` |
 | Native Python environment | `/opt/remote-codex-mcp/venv-linode`, Python 3.12 |
 
 The 29 exact source dependency pins are in [requirements.txt](requirements.txt), including MCP 1.30.0. The source Python 3.14 virtual environment was retained privately for recovery and was not executed on the Python 3.12 target.
 
-The canonical bridge remains in [the existing devbox remote-worker module](../../devbox/remote-worker/README.md). Its only deployment changes are environment overrides for the bind address, Compose project selector, and advertised A2A base URL. The source defaults remain compatible.
+The canonical bridge remains in [the existing devbox remote-worker module](../../devbox/remote-worker/README.md). The Linode deployment uses environment overrides for the bind address, Compose project selector, and advertised A2A base URL. OpenCode turns use the matching native server and CLI in the existing devbox.
 
 ## Installed files
 

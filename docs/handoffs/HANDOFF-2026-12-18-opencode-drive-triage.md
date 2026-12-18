@@ -1,16 +1,14 @@
-# Hosted OpenCode MCPs and SalemNet classification
+# Hosted OpenCode and Case Bible intake
 
 Session: Engram `conv_xXp2MX2A1xYtDHvbsfbSA`  
 December 18, 2026 · [TASK-343](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-343)
 
 ## Verified
 
-The existing Linode server reports OpenCode 1.19.5 through its authenticated API. The operator entrypoint is [OpenCode](https://opencode.int.mitechconsult.com/). Its headless profile has project configuration discovery disabled and reads the installed [MCP profile](../../modules/Probata/probata/deploy/devbox/remote-worker/opencode/mcp-profile.json) from the managed worker configuration. The setup and endpoint references are in [DRIVE-TRIAGE.md](../../modules/Probata/probata/deploy/devbox/remote-worker/opencode/DRIVE-TRIAGE.md).
+The existing Linode OpenCode worker now serves 2.4.5. The old restore pin was 1.19.5. Authenticated desktop discovery returned HTTP 200 with version 2.4.5 from Windows through [the private HTTPS endpoint](https://opencode.int.mitechconsult.com/) and the private socket. The worker's existing credentials and data directory were retained. The native 2.4.5 delegate interface passed new-session and same-session resume checks. Nemotron Lightning used the live Drive Triage account-listing tool in OpenCode successfully.
 
-Drive Triage verified both Salem85 and the owner-requested SalemNet account with their existing grants. Nemotron Lightning ran a real `drive_triage_list_accounts` call in OpenCode session `ses_d76fe8da9ffeU3xK4LFuwQobFC`. The existing regular chat model remains governed by the platform's [inference policy](HANDOFF-2026-12-17-platform-litellm-routing.md).
-
-The supervised `propria-salemnet-drive-classification.service` job is running. At the latest checkpoint it indexed 180 document records and classified 30. The job uses filenames, paths and types to label selected document formats. The runner persists exact Drive IDs, source versions and model session IDs. Earlier readback reopened 20 saved records and confirmed 20 unique IDs. Program bytes matched the runner published in [99dd4a2a4](https://github.com/Cursedpotential/propria/commit/99dd4a2a4b412119ffe5001e56ae65763ab75a34).
+The superseded whole-account job, `propria-salemnet-drive-classification.service`, was stopped at the owner's direction. The new authorized intake uses the pinned Drive Triage v3 export with 54 verified index parts, 372,055 rows, 286,259 distinct file IDs and 85,796 duplicates. The snapshot predates folder consolidation. The live membership check within the four exact approved folders matches file IDs against that snapshot. The first phase initially matched 86 SMS XML files. Keep the old catalog and new intake state separate.
 
 ## Next
 
-The running OpenCode server loads Stele, Engram, the Propria SurrealDB workspace, ContextForge and Coolify. All five report `needs_auth`; the owner was given the OpenCode consent entrypoint. Recheck them after sign-in. Follow the running job to its final checkpoint. Resume the same private work directory and batch state if the unit stops.
+Use TASK-343 for the classification checkpoint and resume the exact Case Bible phases from the same private run state. Keep staging linked to source file IDs and SHA-256 digests. Reconcile the incoming SMS Pass 2 receipt against the pinned inventory as it lands. Stele, Engram, the Propria SurrealDB workspace, ContextForge and Coolify are loaded in OpenCode and awaiting their own sign-ins.
