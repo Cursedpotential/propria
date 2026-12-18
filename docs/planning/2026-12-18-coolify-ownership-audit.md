@@ -43,7 +43,6 @@ Transfer one live service at a time. Verify the current Git revision, Coolify ta
 | Linode Holdings and provider broker | `y3jpdygpchivyd0is2vh8edf` | Search already returned 503 before the transfer. The signed broker browse returned the same 74 entries from the existing Drive root before and after. |
 
 The isolated OVH App UTM skills trial stopped. Both mounts were retained. Its network contained no other containers and it had no published host port.
-
 | Linode Filestash and Tailscale sign-in proxy | `etvml9ttwnlyfd2zqabsqaca` | The two local endpoints returned 200 and the advertised Tailscale SSE endpoint returned its existing 401 before and after. The existing block mount stayed attached. Prior containers retained stopped. |
 
 ## Still outside Coolify at handoff
