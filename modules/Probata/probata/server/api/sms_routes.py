@@ -16,6 +16,7 @@ SMSRAW_SOURCE_PREFIX; SMSRAW_COPY_SECONDS.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -485,7 +486,7 @@ def _placement_service(app: FastAPI):
 async def _placed_files(placement, cell_id: str):
     after = ""
     while True:
-        status = await placement.placement_status(container_id=cell_id, after=after)
+        status = await placement.placement_status(container_id=cell_id, after=after, limit=2000)
         complete = {p["package_id"]: p.get("processing_ready") is True
                     for p in status["packages"] if p["status"] == "placed"}
         for member in status["files"]:
@@ -512,12 +513,12 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
     placement = _placement_service(app)
     prefix = _setting("SMSRAW_SOURCE_PREFIX")
     cells = await run_in_threadpool(placement.workspace.list_created_containers)
-    items = []
-    for cell in cells:
+    async def read_cell(cell):
+        items = []
         vault = None
         holder = HOLDER_BY_CELL.get(cell["label"])
         if review and holder != "matt":
-            continue
+            return items
         async for _, location, package_id, ready in _placed_files(placement, cell["unit_id"]):
             if review and not ready:
                 continue
@@ -541,6 +542,12 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
                     "cell_id": cell["unit_id"], "cell_label": cell["label"], "holder": holder,
                     "package_id": package_id, "processing_ready": ready,
                 })
+        return items
+
+    items = []
+    for start in range(0, len(cells), 3):
+        for sources in await asyncio.gather(*(read_cell(cell) for cell in cells[start:start + 3])):
+            items.extend(sources)
     return sorted(items, key=lambda item: item["b2_address"])
 
 

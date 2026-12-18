@@ -346,9 +346,12 @@ class PlacementService:
         # Package status covers every file (database reads only); the returned file list is one page.
         counts: dict[str, dict] = {}
         cursor = ""
+        first_page = None
         while True:
-            _, _, batch, cursor_next = await asyncio.to_thread(
-                listing.entries_page, container_id, None, cursor, 2000, package_id)
+            _, scanned_header, batch, cursor_next = await asyncio.to_thread(
+                listing.entries_page, container_id, revision, cursor, 2000, package_id)
+            if not cursor and not after and not cursor_next and len(batch) <= limit:
+                first_page = (scanned_header, batch, None)
             for entry in batch:
                 row = counts.setdefault(entry["package_id"] or "unpackaged",
                                         {"files": 0, "placed": 0, "recovery_required": 0})
@@ -364,8 +367,14 @@ class PlacementService:
                      else "partial"} for pid, c in sorted(counts.items())]
         if package_id and not packages:
             raise MembershipError("package_not_found", "That package has no included files in this container", 404)
-        _, header, entries, next_cursor = await asyncio.to_thread(
-            listing.entries_page, container_id, None, after, limit, package_id)
+        if first_page is None:
+            _, header, entries, next_cursor = await asyncio.to_thread(
+                listing.entries_page, container_id, None, after, limit, package_id)
+        else:
+            header, entries, next_cursor = first_page
+            head = await asyncio.to_thread(listing.store._head, container_id)
+            if head["membership_revision"] != revision:
+                raise HTTPException(409, "Cell membership changed during placement lookup")
         if header["revision"] != revision:
             raise HTTPException(409, "Cell membership changed during placement lookup")
         worker = bool(os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip())

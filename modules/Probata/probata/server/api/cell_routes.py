@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -163,22 +164,25 @@ def register_cell_routes(app: FastAPI) -> None:
 
     @app.get("/v1/cells", tags=["cells"], operation_id="listCells")
     async def list_cells(request: Request, cursor: str = "", limit: int = Query(100, ge=1, le=500)):
-        def project_cells(page=None):
-            ws = workspace(request)
-            if page is None:
-                from propria_containerkit.listing import ContainerListing
-
-                page = ContainerListing(ws).containers(cursor, limit)
-            return {"items": [_read_cell(ws, _head(ws, row["container_id"])) for row in page["containers"]],
-                    "next_cursor": page["next_cursor"]}
-
+        ws = workspace(request)
         native = getattr(app.state, "list_committed_containers", None)
         if native is None:
-            return await run_in_threadpool(project_cells)
-        page = await native(cursor, limit)
+            from propria_containerkit.listing import ContainerListing
+
+            page = await run_in_threadpool(ContainerListing(ws).containers, cursor, limit)
+        else:
+            page = await native(cursor, limit)
         if isinstance(page, JSONResponse):
             return page
-        return await run_in_threadpool(project_cells, page)
+
+        def project(row):
+            return _read_cell(ws, _head(ws, row["container_id"]))
+
+        items = []
+        rows = page["containers"]
+        for start in range(0, len(rows), 4):
+            items.extend(await asyncio.gather(*(run_in_threadpool(project, row) for row in rows[start:start + 4])))
+        return {"items": items, "next_cursor": page["next_cursor"]}
 
     @app.get("/v1/cells/{cell_id}", tags=["cells"], operation_id="getCell")
     def get_cell(cell_id: str, request: Request):
