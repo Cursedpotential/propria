@@ -25,18 +25,18 @@ services:
       - "127.0.0.1:8334:8334"
     volumes:
       - type: bind
-        source: ${FILESTASH_NATIVE_DIR:?Set FILESTASH_NATIVE_DIR}
+        source: /data/probata/secrets/filestash-native
         target: /run/filestash-storage
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ${FILESTASH_STATE_DIR:?Set FILESTASH_STATE_DIR}
+        source: /data/probata/volumes/filestash
         target: /app/data/state
         bind:
           create_host_path: false
       - type: bind
-        source: ${FILESTASH_CONFIG_DIR:?Set FILESTASH_CONFIG_DIR}
+        source: /data/probata/config/filestash-direct
         target: /app/data/state/config
         bind:
           create_host_path: false
@@ -50,7 +50,9 @@ services:
     working_dir: /home/nonroot
     mem_limit: 128m
     entrypoint: [/bin/oauth2-proxy]
-    command: ["--config=${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-oauth.cfg"]
+    command:
+      - --config=/run/filestash-auth/filestash-oauth.cfg
+      - --authenticated-emails-file=/run/filestash-auth/filestash-allowed-emails
     env_file:
       - path: ${FILESTASH_ENV_DIR:?Set FILESTASH_ENV_DIR}/filestash-auth.env
         format: raw
@@ -62,14 +64,14 @@ services:
       - "${FILESTASH_BIND_ADDRESS:?Set FILESTASH_BIND_ADDRESS}:3023:4180"
     volumes:
       - type: bind
-        source: ${FILESTASH_AUTH_DIR:?Set FILESTASH_AUTH_DIR}/allowed-emails
-        target: ${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-allowed-emails
+        source: /data/probata/secrets/filestash-auth/allowed-emails
+        target: /run/filestash-auth/filestash-allowed-emails
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ${FILESTASH_AUTH_DIR:?Set FILESTASH_AUTH_DIR}/oauth2-proxy.cfg
-        target: ${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-oauth.cfg
+        source: /data/probata/secrets/filestash-auth/oauth2-proxy.cfg
+        target: /run/filestash-auth/filestash-oauth.cfg
         read_only: true
         bind:
           create_host_path: false
