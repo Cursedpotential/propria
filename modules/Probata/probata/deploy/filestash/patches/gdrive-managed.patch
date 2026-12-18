@@ -1,8 +1,6 @@
 --- a/server/plugin/plg_backend_gdrive/index.go
 +++ b/server/plugin/plg_backend_gdrive/index.go
-@@ -30 +29,0 @@
--	backend := GDrive{}
-@@ -38,0 +38,9 @@
+@@ -46,0 +47,9 @@
 +	return g.initClient(config, params)
 +}
 +
