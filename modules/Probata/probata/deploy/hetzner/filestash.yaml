@@ -31,7 +31,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /data/probata/volumes/filestash
+        source: /mnt/HC_Volume_107813685/filestash/state
         target: /app/data/state
         bind:
           create_host_path: false
