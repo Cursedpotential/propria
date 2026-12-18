@@ -1052,6 +1052,7 @@
       "mcp-coolify-hdr": {
         "headers": {
           "customRequestHeaders": {
+            "X-Context-Forge-Gateway-Id": "7f8f263a38d04672bd433b8b7bc460cd",
             "X-MCP-Resource": "https://coolify.mcp.mitechconsult.com/mcp"
           }
         }

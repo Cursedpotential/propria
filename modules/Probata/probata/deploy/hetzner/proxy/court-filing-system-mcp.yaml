@@ -21,6 +21,7 @@ http:
     court-filing-system-resource:
       headers:
         customRequestHeaders:
+          X-Context-Forge-Gateway-Id: "c0bcfdbe1435448d8ddccc18eaca6c71"
           X-MCP-Resource: https://court-filing-system.mcp.mitechconsult.com/mcp
         customResponseHeaders:
           WWW-Authenticate: 'Bearer resource_metadata="https://court-filing-system.mcp.mitechconsult.com/.well-known/oauth-protected-resource/mcp"'
