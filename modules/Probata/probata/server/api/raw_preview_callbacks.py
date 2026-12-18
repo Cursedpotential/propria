@@ -10,10 +10,14 @@ from fastapi.responses import JSONResponse
 
 from app.service import source_message_preview as preview
 from app.service.proffer_errors import ProfferError
+from server.api.vault_worker import require_worker
 
 
 async def _worker_peer(request: Request) -> None:
-    """Use the configured worker's direct private-network address, never a forwarded header."""
+    """Authenticate the vault worker or the existing direct Proffer worker."""
+    if "authorization" in request.headers:
+        require_worker(request)
+        return
     host = os.environ.get("PROFFER_SOURCE_PREVIEW_WORKER_HOST", "").strip()
     if not host:
         raise HTTPException(503, "Message preview worker is not configured")

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import re
 import secrets
 import time
 from dataclasses import dataclass
@@ -12,6 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app.repo.object_store_client import get_source_root
 from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import _metadata
 from app.types.proffer import ProfferDecisionActor
@@ -40,6 +43,7 @@ class Preview:
     pins: dict[str, str | int]
     size: int
     created: float
+    filestash: dict[str, str | int] | None = None
     completion: SourceMessagePreviewReady | str | None = None
     wait: asyncio.Task[None] | None = None
 
@@ -91,11 +95,25 @@ async def start_page(
     """Pin a selected original and start the existing read-only SBV workflow."""
     if request.cursor:
         raise ProfferError("This first-page preview has no continuation; reopen the file", 410)
-    _, head = await run_in_threadpool(_metadata, request)
+    key, head = await run_in_threadpool(_metadata, request)
+    root = get_source_root(request.root_id)
     version = head.get("VersionId")
     pins = {"source_ref": request.source_ref, "expected_etag": str(head["ETag"]), "limit": request.limit}
     if isinstance(version, str) and version and version.lower() != "null":
         pins["version_id"] = version
+
+    size = int(head["ContentLength"])
+    queue = temporal_bridge.queue()
+    filestash = None
+    if root.scheme == "gdrive":
+        profile = os.environ.get("PROPRIA_SOURCE_PREVIEW_FILESTASH_PROFILE", "").strip()
+        queue = os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip()
+        if not profile or not queue:
+            raise ProfferError("Message preview storage is unavailable", 503)
+        sha256 = head.get("ChecksumSHA256") or ""
+        if "version_id" not in pins or not re.fullmatch("[0-9a-f]{64}", sha256):
+            raise ProfferError("The selected Drive revision cannot be verified by Filestash", 409)
+        filestash = {"profile": profile, "key": root.key_prefix + key, "sha256": sha256, "byte_length": size}
 
     _expire()
     if len(_pages) >= MAX_ENTRIES:
@@ -104,7 +122,7 @@ async def start_page(
             raise ProfferError("Message preview is busy; try again", 429)
         del _pages[reclaim]
     page_id = secrets.token_urlsafe(32)
-    entry = Preview(actor.subject_uid, pins, int(head["ContentLength"]), time.monotonic())
+    entry = Preview(actor.subject_uid, pins, size, time.monotonic(), filestash)
     _pages[page_id] = entry
 
     handle = None
@@ -114,7 +132,7 @@ async def start_page(
             "SourceReadPreviewWorkflow",
             page_id,
             id=f"source-preview-{page_id}",
-            task_queue=temporal_bridge.queue(),
+            task_queue=queue,
             execution_timeout=timedelta(seconds=25),
             rpc_timeout=timedelta(seconds=6),
         )
@@ -154,7 +172,10 @@ def worker_task(page_id: str) -> dict[str, dict[str, str | int]]:
     entry = _get(page_id)
     if entry.completion is not None or entry.finished():
         raise ProfferError("This preview expired; reopen the file", 410)
-    return {"request": entry.pins}
+    task = {"request": entry.pins}
+    if entry.filestash is not None:
+        task["filestash"] = entry.filestash
+    return task
 
 
 def worker_result(page_id: str, payload: object) -> dict[str, str]:

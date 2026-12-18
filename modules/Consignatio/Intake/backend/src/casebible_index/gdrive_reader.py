@@ -107,7 +107,8 @@ class DriveReader:
     def head_object(self, *, Bucket, Key, VersionId=None):
         info = self._metadata(Bucket, Key, VersionId)
         return {"VersionId": info["version_id"], "ContentLength": info["size"],
-                "ETag": info["etag"], "LastModified": info["last_modified"] or None}
+                "ETag": info["etag"], "LastModified": info["last_modified"] or None,
+                "ChecksumSHA256": info["sha256"] or None}
 
     def get_object(self, *, Bucket, Key, VersionId=None, IfMatch=None, Range=None):
         head = self.head_object(Bucket=Bucket, Key=Key, VersionId=VersionId)

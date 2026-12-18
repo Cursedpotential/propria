@@ -489,6 +489,7 @@ class GoogleDriveStore:
                     "modifiedTime": rev_meta.get("modifiedTime", meta.get("modifiedTime", "")),
                     "md5Checksum": rev_meta.get("md5Checksum", meta.get("md5Checksum", "")),
                     "headRevisionId": rev_id,
+                    "sha256Checksum": "",
                 }
             resolved_version = _format_version(meta)
 
@@ -502,6 +503,7 @@ class GoogleDriveStore:
         return {
             "size": int(meta.get("size") or 0),  # type: ignore[call-overload]
             "last_modified": str(meta.get("modifiedTime") or ""),
+            "sha256": str(meta.get("sha256Checksum") or ""),
             "etag": str(meta.get("md5Checksum") or meta.get("sha256Checksum") or ""),
             "version_id": resolved_version,
             "lock_mode": "",
