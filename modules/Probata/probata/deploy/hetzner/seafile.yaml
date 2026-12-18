@@ -1,5 +1,28 @@
 services:
+  seafile-db:
+    image: mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+    restart: unless-stopped
+    # Restored data directory with its existing grants and healthcheck credentials.
+    volumes:
+      - type: bind
+        source: /data/probata/volumes/seafile/state/mysql
+        target: /var/lib/mysql
+        bind:
+          create_host_path: false
+    networks:
+      seafile-sql:
+        aliases: [seafile-db]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
   seafile:
+    depends_on:
+      seafile-db:
+        condition: service_healthy
     image: seafileltd/seafile-pro-mc:13.0.32@sha256:319f9bcdf1e63841e5cf86454a467f2045f942b476da27fc825263cf0f077f53
     restart: unless-stopped
     expose: ["80"]
@@ -13,8 +36,8 @@ services:
         . /run/filestash.env
         exec /sbin/my_init -- /scripts/enterpoint.sh
     environment:
-      SEAFILE_MYSQL_DB_HOST: ${SEAFILE_METADATA_HOST:?Set the private metadata host}
-      SEAFILE_MYSQL_DB_PORT: ${SEAFILE_MYSQL_DB_PORT:?Set the private database port}
+      SEAFILE_MYSQL_DB_HOST: seafile-db
+      SEAFILE_MYSQL_DB_PORT: "3306"
       SEAFILE_ES_HOST: ${SEAFILE_ES_HOST:?Set the private search host}
       SEAFILE_ES_PORT: ${SEAFILE_ES_PORT:?Set the private search port}
       CACHE_PROVIDER: redis
@@ -30,7 +53,11 @@ services:
     volumes:
       - /data/probata/config/seafile/runtime.env:/run/seafile.env:ro
       - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
-      - /data/probata/volumes/seafile/shared:/shared
+      - type: bind
+        source: /data/probata/volumes/seafile/state/shared
+        target: /shared
+        bind:
+          create_host_path: false
       - type: bind
         # Stable host path maintained on the existing attached volume.
         source: /data/probata/volumes/seafile/upload-temp
@@ -44,6 +71,7 @@ services:
         bind:
           create_host_path: false
     networks:
+      seafile-sql: {}
       probata:
         aliases: [propria-seafile]
     healthcheck:
@@ -54,6 +82,8 @@ services:
       retries: 10
 
 networks:
+  seafile-sql:
+    internal: true
   probata:
     external: true
     name: probata

@@ -10,7 +10,9 @@ services:
       - /data/probata/volumes/elasticsearch/data:/usr/share/elasticsearch/data
     networks: [search]
   db:
-    image: mariadb:10.11
+    # Stopped rollback copy. The active database runs with Seafile on Hetzner.
+    scale: 0
+    image: mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${SEAFILE_MYSQL_ROOT_PASSWORD:?Set the Seafile MariaDB root password in Coolify}

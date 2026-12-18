@@ -1,14 +1,15 @@
 [Unit]
-Description=Seafile commit and filesystem metadata on existing Linode object storage
-Wants=network-online.target
-After=network-online.target
+Description=Seafile commit and filesystem metadata on the attached state volume
+RequiresMountsFor=/data/probata/volumes/seafile/state/metadata
 Before=docker.service
 
 [Service]
-Type=notify
-EnvironmentFile=/data/probata/config/seafile/metadata.env
-ExecStart=/usr/bin/rclone mount :s3:${METADATA_PREFIX} /mnt/propria-seafile-metadata --config /dev/null --allow-other --umask 022 --vfs-cache-mode writes --poll-interval 0
-ExecStop=/usr/bin/fusermount3 -u /mnt/propria-seafile-metadata
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/bin/test -d /data/probata/volumes/seafile/state/metadata/storage/commits
+ExecStartPre=/usr/bin/test -d /data/probata/volumes/seafile/state/metadata/storage/fs
+ExecStart=/usr/bin/mount --bind /data/probata/volumes/seafile/state/metadata /mnt/propria-seafile-metadata
+ExecStop=/usr/bin/umount /mnt/propria-seafile-metadata
 
 [Install]
 WantedBy=multi-user.target
