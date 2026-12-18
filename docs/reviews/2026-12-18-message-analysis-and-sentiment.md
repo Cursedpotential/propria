@@ -82,3 +82,27 @@ The second supplied credential authenticated for Gemini 4 Hydrogen model discove
 Direct NVIDIA NIM trial of `moonshotai/kimi-k3.1-pro` on the same 26-message selection and refined LangExtract prompt. The first submission returned 503 for the opening window and produced one exact-anchored stretch for messages 15–26. A single opening-window retry returned two exact-anchored stretches for messages 1–6 and 7–14. The two successful window results together covered all 26 messages. This was not a single uninterrupted run.
 
 Kimi labeled the opening positive, playful sharing. It labeled messages 7–14 negative, frustrated arguing and described the conciliatory sign-off. Frustration fits the words in that section, while classifying the entire stretch as arguing overstates the two-sided conflict. The final stretch was negative, frustrated arguing, with no decision. Its summary preserved the acceptance of blame, later accusation and denial, and lack of resolution. No default model or workflow settings changed. [NVIDIA API reference](https://build.nvidia.com/moonshotai/kimi-k3_1-pro/apireference).
+
+### NVIDIA free-endpoint comparison
+
+Used the same 26 normalized SMS messages and two target windows, with the preceding nine messages supplied as context to the second window. All text models used LangExtract 1.7.0 and the same refined prompt for the first attempt. A passing window covers its target once with contiguous, non-overlapping stretches of at least two messages, one verified verbatim anchor inside each stretch, and labels drawn from the requested choices. An exact anchor verifies the cited source text, not the interpretation. The direct NVIDIA trial endpoint was used for every model in this batch. There were no paid fallbacks or workflow changes.
+
+| Model | Verified result |
+| --- | --- |
+| MiniMax M3.1 Flash | Both windows passed. Six exact-anchored stretches covered 26/26 messages in 19.9 seconds. It separated the sign-off and attempted repair from the later argument, with only the final exchange marked still open. Its playful label underplayed the opening frustration. |
+| Nemotron 3 Ultra | Both windows passed. Eight exact-anchored stretches covered 26/26 messages in 13.6 seconds. It flagged frustration and repair, but called one strained exchange expressing affection. |
+| NVIDIA GLM 5.3 Flash | Three exact-anchored stretches covered messages 1–14. Messages 15–26 timed out twice. Distinct from the OpenRouter GLM 5.3 free route, which returned 429. |
+| Inkling 2 Mini | Passed messages 1–14. The later window reproduced a prompt-example range and supplied an out-of-window span. |
+| Nemotron 3.5 Super VL | Finished both requests and produced exact phrases. The first window used overlapping and out-of-target stretches. The second window passed. |
+| Nemotron 3.5 Lightning | Produced single-message outputs, out-of-window spans, and choices outside the requested labels. Neither window passed. This measures the one-call LangExtract route, not Lightning's role as the deployed segmenter. |
+| Laguna XS 2.1 | Labeled both windows without a verified exact anchor. One summary reversed who made an accusation. |
+| Nemotron 3 Nano Omni | Produced no qualifying multi-message stretch. |
+| Nemotron 3.5 Bolt E4B | Zero qualifying spans. A schema-constrained recheck returned 17 provider objects and zero extracted spans through LangExtract. |
+| Step 5 Preview | Zero qualifying spans. One response failed to supply an extraction array; the explicit-envelope recheck timed out. |
+| Inkling 2 Small | Timed out in both windows, including a recheck with minimal reasoning effort. |
+
+- **Nemotron 3.5 Decision 8B** answered all 28 fixed-choice questions over the seven existing stretches via NVIDIA System One. It reproduced the deployed model's labels, including the questionable accepted outcome for the sign-off. The direct calls took approximately 0.17 and 0.22 seconds. These measurements are one sample.
+- **Perplexity Decider v1.3** answered all 16 questions for messages 15–26 via NVIDIA Decisions. The opening window timed out twice. It treated all four late stretches as arguing, including the one where a speaker asks for an explanation.
+- **Fastino GLiNER2 PII** found both exact public contact spans from the Library of Michigan. At threshold 0.3 it flagged six person spans in the conversation body, which contains no named person. Two false positives scored above 0.95. This is a small detection check, not a measurement of PII recall. [Library of Michigan public contact](https://www.michigan.gov/libraryofmichigan/about/contact-and-visit-us) · [GLiNER2 endpoint contract](https://build.nvidia.com/fastino/gliner2-pii/apireference).
+
+The useful follow-up is to compare the complete MiniMax and Ultra results with Hydrogen and Kimi on additional labeled conversations. The direct Nemotron Decision output is a viable endpoint comparison for the existing fixed-choice step; outcome wording still needs calibration on sign-offs and acknowledgments.
