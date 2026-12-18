@@ -1,91 +1,192 @@
-"""Relay bounded raw previews to Go without parsing XML or starting ELT."""
+"""Actor-bound first pages produced by the existing SBV Temporal Activity."""
 
-import json
-import httpx
+from __future__ import annotations
+
+import asyncio
+import secrets
+import time
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
+
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
-from app.config import settings
+
 from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import _metadata
 from app.types.proffer import ProfferDecisionActor
 from app.types.source_message_preview import (
-    SourceMessagePreviewPending, SourceMessagePreviewReady, SourceMessagePreviewRequest,
+    SourceMessagePreviewPending,
+    SourceMessagePreviewReady,
+    SourceMessagePreviewRequest,
+    SourceMessagePreviewResponse,
 )
+from server import temporal_bridge
 
-BASE_PATH = "/reference-import/source-preview"
+MAX_PAGE_BYTES = 512 * 1024
+MAX_ENTRIES = (8 * 1024 * 1024) // MAX_PAGE_BYTES
+POLL_PATH = "/api/proffer/source-preview"
+CALLBACK_PATH = "/reference-import/source-preview"
+_ERRORS = {
+    "source_preview_invalid": (422, "This file cannot be previewed as SMS XML"),
+    "source_preview_source_changed": (409, "The selected source changed; reopen the file"),
+    "source_preview_unavailable": (503, "Message preview is unavailable"),
+}
 
 
-async def _relay(method: str, path: str, actor: ProfferDecisionActor, body: dict | None = None):
-    """Read a Go response.
+@dataclass
+class Preview:
+    actor: str
+    pins: dict[str, str | int]
+    size: int
+    created: float
+    completion: SourceMessagePreviewReady | str | None = None
+    wait: asyncio.Task[None] | None = None
 
-    Inputs: fixed route, middleware-validated actor and optional JSON request. Outputs: typed page and
-    HTTP status. Effects: one fifteen-second upstream call, cancelled with its task.
-    Pick for raw viewing only; never follows upstream URLs or starts processing.
-    """
-    if not settings.proffer_starter_url.strip():
-        raise ProfferError("Message preview is unavailable", 503)
+    def finished(self) -> bool:
+        return self.wait is not None and self.wait.done()
+
+
+# The existing API runs one process. Message text stays in this bounded ephemeral
+# cache; only the page ID goes to Temporal and only counts return in its receipt.
+_pages: dict[str, Preview] = {}
+
+
+def _expire() -> None:
+    now = time.monotonic()
+    for key, entry in tuple(_pages.items()):
+        if now - entry.created > 300:
+            del _pages[key]
+
+
+def _get(page_id: str) -> Preview:
+    _expire()
+    entry = _pages.get(page_id)
+    if entry is None:
+        raise ProfferError("This preview expired; reopen the file", 410)
+    return entry
+
+
+def _pending(page_id: str) -> SourceMessagePreviewPending:
+    return SourceMessagePreviewPending(page_id=page_id, status="pending", poll_url=f"{POLL_PATH}/{page_id}")
+
+
+async def _finish(page_id: str, entry: Preview, handle: Any) -> None:
     try:
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
-            async with client.stream(method, settings.proffer_starter_url.rstrip("/") + path,
-                                     headers={"X-authentik-uid": actor.subject_uid,
-                                              "X-authentik-username": actor.username}, json=body) as response:
-                data = bytearray()
-                async for chunk in response.aiter_bytes(chunk_size=16384):
-                    data.extend(chunk)
-                status = response.status_code
-    except httpx.TimeoutException:
-        raise ProfferError("Message preview timed out; try again", 504) from None
-    except httpx.HTTPError:
-        raise ProfferError("Message preview is unavailable", 503) from None
-    if status not in (200, 202):
-        allowed = {409, 410, 422, 503, 504}
-        raise ProfferError({409: "The source or preview cursor changed; reopen the file",
-                            410: "This preview expired; reopen the file",
-                            422: "This file cannot be previewed as SMS XML"}.get(status, "Message preview is unavailable"),
-                           status if status in allowed else 502)
-    try:
-        payload = json.loads(data)
-        model = SourceMessagePreviewReady if status == 200 else SourceMessagePreviewPending
-        result = model.model_validate(payload)
-    except (ValueError, ValidationError, TypeError):
-        raise ProfferError("Message preview returned an invalid page", 502) from None
-    if status == 202 and result.poll_url != f"{BASE_PATH}/{result.page_id}":
-        raise ProfferError("Message preview returned an invalid poll location", 502)
-    return result, status
+        receipt = await asyncio.wait_for(handle.result(), timeout=28)
+        if not isinstance(receipt, dict) or receipt.get("page_id") != page_id or entry.completion is None:
+            raise ValueError("The worker did not return the matching preview receipt")
+        if isinstance(entry.completion, SourceMessagePreviewReady) and (
+            receipt.get("rows") != len(entry.completion.messages)
+            or receipt.get("scanned_bytes") != entry.completion.scanned_bytes
+        ):
+            raise ValueError("The worker receipt did not match the returned page")
+    except Exception:
+        entry.completion = "source_preview_unavailable"
 
 
-async def start_page(request: SourceMessagePreviewRequest, actor: ProfferDecisionActor):
-    """HEAD-pin one allowlisted source and request one read-only Go message page.
-
-    Input: original listing metadata, middleware actor, optional cursor and limit. Output: ready
-    page or pending handle. Effects: HEAD and atomic preview only, no case gate,
-    acquisition, extraction, indexing or promotion. Pick before full processing.
-    """
+async def start_page(
+    request: SourceMessagePreviewRequest, actor: ProfferDecisionActor,
+) -> tuple[SourceMessagePreviewResponse, int]:
+    """Pin a selected original and start the existing read-only SBV workflow."""
+    if request.cursor:
+        raise ProfferError("This first-page preview has no continuation; reopen the file", 410)
     _, head = await run_in_threadpool(_metadata, request)
     version = head.get("VersionId")
-    version = version if isinstance(version, str) and version.lower() != "null" else None
-    body = {"source_ref": request.source_ref, "expected_etag": str(head["ETag"]),
-            "limit": request.limit}
-    if version:
-        body["version_id"] = version
-    if request.cursor:
-        body["cursor"] = request.cursor
-    result, status = await _relay("POST", BASE_PATH, actor, body)
-    if status == 200 and (result.source.source_ref != request.source_ref
-                         or result.source.etag.strip('"') != str(head["ETag"]).strip('"')
-                         or result.source.byte_length != int(head["ContentLength"])
-                         or (version and result.source.version_id != version)):
-        raise ProfferError("Message preview source correlation failed", 502)
-    return result, status
+    pins = {"source_ref": request.source_ref, "expected_etag": str(head["ETag"]), "limit": request.limit}
+    if isinstance(version, str) and version and version.lower() != "null":
+        pins["version_id"] = version
+
+    _expire()
+    if len(_pages) >= MAX_ENTRIES:
+        reclaim = next((key for key, entry in _pages.items() if entry.finished()), None)
+        if reclaim is None:
+            raise ProfferError("Message preview is busy; try again", 429)
+        del _pages[reclaim]
+    page_id = secrets.token_urlsafe(32)
+    entry = Preview(actor.subject_uid, pins, int(head["ContentLength"]), time.monotonic())
+    _pages[page_id] = entry
+
+    handle = None
+    try:
+        client = await asyncio.wait_for(temporal_bridge.connect(), timeout=6)
+        handle = await client.start_workflow(
+            "SourceReadPreviewWorkflow",
+            page_id,
+            id=f"source-preview-{page_id}",
+            task_queue=temporal_bridge.queue(),
+            execution_timeout=timedelta(seconds=25),
+            rpc_timeout=timedelta(seconds=6),
+        )
+        entry.wait = asyncio.create_task(_finish(page_id, entry, handle))
+        await asyncio.wait({entry.wait}, timeout=2)
+    except asyncio.CancelledError:
+        _pages.pop(page_id, None)
+        if entry.wait is not None:
+            entry.wait.cancel()
+        if handle is not None:
+            try:
+                await asyncio.wait_for(handle.cancel(), timeout=2)
+            except Exception:
+                pass
+        raise
+    except Exception:
+        _pages.pop(page_id, None)
+        raise ProfferError("Message preview is unavailable", 503) from None
+    return await poll_page(page_id, actor)
 
 
-async def poll_page(page_id: str, actor: ProfferDecisionActor):
-    """Poll a validated opaque handle at the fixed Go preview route.
+async def poll_page(page_id: str, actor: ProfferDecisionActor) -> tuple[SourceMessagePreviewResponse, int]:
+    """Read this actor's existing page without starting another workflow."""
+    entry = _get(page_id)
+    if entry.actor != actor.subject_uid:
+        raise ProfferError("This preview expired; reopen the file", 410)
+    if not entry.finished():
+        return _pending(page_id), 202
+    if isinstance(entry.completion, SourceMessagePreviewReady):
+        return entry.completion, 200
+    status, detail = _ERRORS.get(entry.completion or "", _ERRORS["source_preview_unavailable"])
+    raise ProfferError(detail, status)
 
-    Input: route-validated page ID and middleware actor. Output: capped ready/pending response.
-    Effects: read only; use for a pending page, never a supplied remote URL.
-    """
-    result, status = await _relay("GET", f"{BASE_PATH}/{page_id}", actor)
-    if result.page_id != page_id:
-        raise ProfferError("Message preview page correlation failed", 502)
-    return result, status
+
+def worker_task(page_id: str) -> dict[str, dict[str, str | int]]:
+    """Return only the source pins to the existing Proffer Activity."""
+    entry = _get(page_id)
+    if entry.completion is not None or entry.finished():
+        raise ProfferError("This preview expired; reopen the file", 410)
+    return {"request": entry.pins}
+
+
+def worker_result(page_id: str, payload: object) -> dict[str, str]:
+    """Correlate one bounded SBV callback before the workflow can publish its page."""
+    entry = _get(page_id)
+    if entry.completion is not None or entry.finished():
+        raise ProfferError("The preview has already received a result", 409)
+    if not isinstance(payload, dict) or payload.keys() - {"error_code", "page"}:
+        raise ProfferError("Invalid preview result", 400)
+    error = payload.get("error_code")
+    if error:
+        if not isinstance(error, str) or error not in _ERRORS:
+            raise ProfferError("Invalid preview error", 400)
+        entry.completion = error
+    else:
+        try:
+            page = SourceMessagePreviewReady.model_validate(payload.get("page"))
+        except ValidationError:
+            raise ProfferError("Invalid preview page", 422) from None
+        source = page.source
+        if (
+            page.page_id != page_id
+            or source.source_ref != entry.pins["source_ref"]
+            or source.etag != entry.pins["expected_etag"]
+            or ("version_id" in entry.pins and source.version_id != entry.pins["version_id"])
+            or source.byte_length != entry.size
+            or page.scanned_bytes > entry.size
+            or len(page.messages) > int(entry.pins["limit"])
+            or page.next_cursor
+            or page.truncation_reason not in (None, "", "row_limit", "scan_byte_limit")
+            or len(page.model_dump_json().encode()) > MAX_PAGE_BYTES - 1024
+        ):
+            raise ProfferError("Message preview source correlation failed", 422)
+        entry.completion = page
+    return {"status": "accepted"}
