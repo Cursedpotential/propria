@@ -1,6 +1,6 @@
 services:
   coredns:
-    image: local/propria-split-dns:1.12.0
+    image: local/propria-split-dns:git-5633c4ec597d
     pull_policy: never
     build:
       context: ./modules/Probata/probata/deploy/dns
