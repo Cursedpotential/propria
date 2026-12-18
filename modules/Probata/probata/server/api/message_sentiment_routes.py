@@ -59,7 +59,10 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
         rows = await run_in_threadpool(read_selection, body)
     except SelectionError as exc:
         raise HTTPException(422, str(exc)) from None
-    pin = pin_discourse_run(rows, model)
+    decision_model = os.environ.get("SMS_DISCOURSE_DECISION_MODEL", "").strip()
+    if not decision_model:
+        raise HTTPException(503, "The conversation decision model is not configured.")
+    pin = pin_discourse_run(rows, model, decision_model)
     run_id = pin["run_id"]
     client = await temporal_bridge.connect()
     try:

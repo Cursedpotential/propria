@@ -75,6 +75,13 @@ def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = 
         raise LLMError(f"LiteLLM chat response has no message content: {data}") from None
 
 
+def decide(
+    model: str, state: str, questions: dict[str, Any], *, timeout: float | None = None,
+) -> dict[str, Any]:
+    """Ask the configured LiteLLM decision model named fixed-choice questions."""
+    return _post("/systemone", {"model": model, "state": state, "questions": questions}, timeout)
+
+
 def embed(model: str, texts: list[str], *, timeout: float | None = None, **params: Any) -> list[list[float]]:
     """Return one embedding vector per input text, in input order.
 
