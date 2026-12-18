@@ -52,6 +52,8 @@ async def read_run(run_id: RunID, _actor: Owner) -> SentimentRun:
 
 @router.post("", status_code=202, operation_id="startInitialMessageSentimentRun")
 async def start_run(body: Selection, actor: Owner) -> SentimentRun:
+    if len(body.message_ids) < 2:
+        raise HTTPException(422, "Select at least two messages for conversation analysis.")
     model = os.environ.get("NVIDIA_MODEL_ID", "").strip()
     if not model:
         raise HTTPException(503, "The NVIDIA utility model is not configured.")
