@@ -14,7 +14,7 @@ from typing import Any
 
 from app.config import settings
 from app.service import search_cache
-from app.service.search_catalog import _QUALITY_COLUMNS, _delta_options, _file_row, _locator, _required, _table_location
+from app.service.search_catalog import _QUALITY_COLUMNS, _delta_options, _file_row, _locator, _table_location, catalog_configured
 
 
 def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -34,10 +34,13 @@ def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, 
     found: dict[str, dict[str, dict[str, Any]]] = {"original": {}, "sha1": {}}
     if not wanted and not hashes:
         return found
-    unity = _required(settings.search_unity_url, label, "search_unity_url")
-    cached = search_cache.cursor(_locator(unity))
+    unity = settings.search_unity_url
+    cached = search_cache.cursor(_locator(unity)) if unity else None
     if cached is not None:  # the local copy of the catalog (search_cache); Delta on B2 only while it is cold
         items = search_cache.current_locations(cached, wanted, hashes)
+    elif not catalog_configured():
+        # Keep each hit's recorded locator. Only the catalog can certify a current location.
+        return found
     else:
         try:
             import pyarrow.dataset as ds

@@ -23,13 +23,14 @@ from typing import Any
 import httpx
 
 from app.config import settings
-from app.service import search_code, search_scopes
+from app.service import search_cache, search_code, search_scopes
 from app.service.search_catalog import (
     _TIMEOUT,
     _delta_options,
     _read_secret,
     _required,
     _table_location,
+    catalog_configured,
     keeps,
     name_rows_sync,
 )
@@ -37,6 +38,11 @@ from app.service.search_copies import copies_sync, quality_by_key_sync
 from app.service.search_vector_paths import current_locations_sync
 
 _KINDS = ("vectors", "names", "both")
+
+
+def catalog_available() -> bool:
+    """File names and current locations require a registered catalog or a ready cache."""
+    return catalog_configured() or bool(settings.search_cache_build and search_cache.status().get("key"))
 
 
 async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -260,7 +266,7 @@ async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "
         return await _platform_rows(words, kind, limit, keep)
     if scope == "code":
         return await _code_rows(words, limit)
-    if kind == "vectors":
+    if kind == "vectors" or (kind == "both" and not catalog_available()):
         return [row for row in await _vector_rows(words, limit) if keep(row)]
     if kind == "names":
         return await asyncio.to_thread(name_rows_sync, words, limit, quality)
