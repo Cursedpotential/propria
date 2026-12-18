@@ -76,3 +76,9 @@ The live two-pass receipt remains the coverage baseline for this sample. [LangEx
 The first supplied credential authenticated for Gemini 3.8 Flash. The two benchmark windows returned service errors 503 and 504, with no extracted spans. With the same key, same real source windows, and same refined LangExtract prompt, Gemini 4 Hydrogen covered all 26 messages in three stretches, all with an exact text anchor inside the assigned range. It classified the exchange as happy sharing, hurt disagreement, and frustrated arguing. The run took 48.7 seconds.
 
 The second supplied credential authenticated for Gemini 4 Hydrogen model discovery. Inference for the same two windows returned 503 and 504, with no extracted spans. These tests used Google directly. Credential values were excluded from the project record. The existing Temporal workflow and LiteLLM configuration were unchanged.
+
+### Kimi K3.1 Pro via NVIDIA
+
+Direct NVIDIA NIM trial of `moonshotai/kimi-k3.1-pro` on the same 26-message selection and refined LangExtract prompt. The first submission returned 503 for the opening window and produced one exact-anchored stretch for messages 15–26. A single opening-window retry returned two exact-anchored stretches for messages 1–6 and 7–14. The two successful window results together covered all 26 messages. This was not a single uninterrupted run.
+
+Kimi labeled the opening positive, playful sharing. It labeled messages 7–14 negative, frustrated arguing and described the conciliatory sign-off. Frustration fits the words in that section, while classifying the entire stretch as arguing overstates the two-sided conflict. The final stretch was negative, frustrated arguing, with no decision. Its summary preserved the acceptance of blame, later accusation and denial, and lack of resolution. No default model or workflow settings changed. [NVIDIA API reference](https://build.nvidia.com/moonshotai/kimi-k3_1-pro/apireference).
