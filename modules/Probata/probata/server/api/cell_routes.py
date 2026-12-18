@@ -94,11 +94,15 @@ def _read_cell(ws, head: dict) -> dict:
     from propria_containerkit.locations import primary_storage_bucket
 
     packages, members = _package_views(ws, head)
+    descriptions = {}
+    if packages:
+        rows = ws._query("SELECT unit_id, description FROM cs_package WHERE unit_id IN $ids;",
+                         {"ids": list(packages)})
+        descriptions = {row["unit_id"]: row.get("description") for row in rows}
     items = []
     for pid, package in packages.items():
-        row = ws.get_package(pid) or {}
         items.append({"package_id": pid, "name": package["definition"]["group_key"],
-                      "description": row.get("description"), "members": [m["occurrence_id"] for m in members[pid]]})
+                      "description": descriptions.get(pid), "members": [m["occurrence_id"] for m in members[pid]]})
     return _created(ws, head) | {"vault": primary_storage_bucket(), "index_revision": str(head["membership_revision"]), "packages": items}
 
 

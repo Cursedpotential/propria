@@ -40,16 +40,17 @@ class PinnedBackup(NamedTuple):
         return "seafile:" + self.proof["library"] + "/" + self.key
 
 
-def resolve(workspace, cell, *, package=None, key=None, attachment=None):
+def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None):
     """Use the approved membership and one exact receipt. Never probe an old provider."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
 
-    head = workspace.get_created_container(cell)
+    head = vault.head if vault is not None else workspace.get_created_container(cell)
     holder = HOLDER_BY_CELL.get(head["label"]) if head else None
     if not holder:
         raise HTTPException(409, "Unknown device holder")
-    vault = CellVault(workspace, cell)
+    if vault is None:
+        vault = CellVault(workspace, cell, head=head)
     if attachment:
         parts = attachment.split("/")
         if len(parts) < 3 or parts[1] != "attachments" or any(p in ("", ".", "..") for p in parts):
