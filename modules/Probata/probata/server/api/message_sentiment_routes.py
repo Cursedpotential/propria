@@ -1,0 +1,73 @@
+"""Owner-triggered initial message sentiment on the existing workspace queue."""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
+from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+from temporalio.exceptions import WorkflowAlreadyStartedError
+
+from server import temporal_bridge
+from server.analysis.message_sentiment import (
+    RUN_PREFIX, WORKFLOW, Receipt, Selection, SelectionError, pin_run, read_selection,
+)
+from server.decider import Decider, require_decider
+
+Owner = Annotated[Decider, Depends(require_decider)]
+RunID = Annotated[str, Path(pattern="^" + RUN_PREFIX + r"[0-9a-f]{64}$")]
+router = APIRouter(prefix="/v1/sms/sentiment/runs", tags=["sms"])
+
+
+class SentimentRun(BaseModel):
+    run_id: str
+    state: str
+    receipt: Receipt | None = None
+    error: str | None = None
+
+
+@router.get("/{run_id}", operation_id="getInitialMessageSentimentRun")
+async def read_run(run_id: RunID, _actor: Owner) -> SentimentRun:
+    try:
+        run = await temporal_bridge.describe(run_id)
+    except temporal_bridge.BridgeError as exc:
+        raise HTTPException(404 if exc.kind == "not_found" else 503, "Sentiment run is unavailable.") from None
+    if run.get("workflow_type") != WORKFLOW:
+        raise HTTPException(404, "Sentiment run not found.")
+    state = run["status"]
+    if state == "completed":
+        client = await temporal_bridge.connect()
+        receipt = Receipt.model_validate(await client.get_workflow_handle(run_id).result())
+        return SentimentRun(run_id=run_id, state=state, receipt=receipt)
+    return SentimentRun(
+        run_id=run_id, state=state,
+        error=None if state == "running" else "The model did not produce a saved result. Retry the same selection.",
+    )
+
+
+@router.post("", status_code=202, operation_id="startInitialMessageSentimentRun")
+async def start_run(body: Selection, actor: Owner) -> SentimentRun:
+    model = os.environ.get("NVIDIA_MODEL_ID", "").strip()
+    if not model:
+        raise HTTPException(503, "The NVIDIA utility model is not configured.")
+    try:
+        rows = await run_in_threadpool(read_selection, body)
+    except SelectionError as exc:
+        raise HTTPException(422, str(exc)) from None
+    pin = pin_run(rows, model)
+    run_id = pin["run_id"]
+    client = await temporal_bridge.connect()
+    try:
+        await client.start_workflow(
+            WORKFLOW, pin, id=run_id, task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+            execution_timeout=timedelta(minutes=3),
+        )
+    except WorkflowAlreadyStartedError:
+        return await read_run(run_id, actor)
+    return SentimentRun(run_id=run_id, state="running")

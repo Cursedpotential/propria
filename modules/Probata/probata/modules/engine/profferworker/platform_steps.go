@@ -122,6 +122,7 @@ func platformSteps() []steprunner.Step {
 		{Name: "extract_entities_events_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv)},
 		{Name: "extract_entities_events_langextract_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv)},
 		{Name: "extract_retained_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, retainedEnv)},
+		{Name: initialMessageSentimentActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "resolve_claim_review", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "verify_claim_source", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},

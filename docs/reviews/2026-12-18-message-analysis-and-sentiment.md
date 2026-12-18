@@ -1,0 +1,42 @@
+# Message flags, typed extraction, and sentiment
+
+**December 18, 2026.** Implementation review and proposed acceptance for [Human Messaging](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-315), [Behavior and Patterns](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-317), and [Living Work Products](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-318). Use the existing [Analysis graph](../../modules/Probata/probata/docs/specifications/analysis-graph.md) and [work-product contract](../../modules/Probata/probata/docs/contracts/intermediate-work-products.md).
+
+## What to surface
+
+| Something worth flagging | What to retain | Downstream use |
+| --- | --- | --- |
+| A request, agreement, offer, refusal, condition, exception, cancellation, or follow-through | Exact terms, who said what to whom, relevant replies, proposed time versus what is observed, and any independently documented outcome | Event reconciliation and the parenting time ledger |
+| An account of a date, place, action, or conversation | Statement with attribution and scope, tentative event identity, original time words, explicit uncertainty, and the source of knowledge | Chronology and witness/knowledge map |
+| A changed account or apparent contradiction | Two exact attributed propositions and their distinct times, the disputed point, alternative readings, and support, challenge, qualification or dependence | Evidence Assessment Card and issue/proof view |
+| A reported third-party statement, possible witness, or supporting file | Speaker, reported origin, each known link, native file/version or unresolved gap, and whose device supplied the record | Witness map and Investigation Gap Ticket |
+| A threat, pressure, restriction, or denial alongside cooperation, repair, reassurance, or ordinary logistics | Observable words or conduct, actor and recipient, immediate context, versioned definition, matched and unmet criteria, alternative readings, and an observed outcome when available | Behavior annotation and later pattern evaluation |
+| A tone shift or later information that changes the reading | Same exact passage, what each pass could see, source of the new information, and what changed | Conversation Analysis Packet and Change Impact Record |
+
+Example for design testing only. “You can pick them up at six if the schedule changes” contains a conditional offer. A separate observation of the pickup may support an event. A later statement that “I never offered pickup” could raise a comparison. The review needs the condition and both full propositions before calling the accounts incompatible. Cooperative messages and ordinary exceptions belong in the same comparison.
+
+A device backup supplies a copy and provenance. RAW and normalized records, two backups, or a quoted message can describe the same turn. Link the occurrences and check their independent origins before counting corroboration. A gap in an export or a delayed reply can establish limited coverage. Intent, deletion, concealment, and motive require their own basis. Record routine and favorable episodes alongside concern episodes, including counterexamples and the population and dates searched before inferring a pattern.
+
+## Fields and review
+
+Reuse existing source/evidence links and the typed records. Carry the source occurrence and version, native and normalized IDs, conversation and exact span, speaker and recipient, holder and acquisition basis, nearby turns and relevant attachments, proposition and qualifiers, original time wording, event range, statement time, person's discovery time, knowledge snapshot, recorded time, uncertainty, and the evaluator and review revisions. Receipt or known time must reflect the relevant person's access to the information. A later-acquired backup has a separate discovery basis from a message the owner received. A message timestamp or processing timestamp alone cannot establish anyone's discovery date.
+
+In SBV keep a quick relevance flag and note. Offer range or thread scope with an exact anchor, then let the user choose the relevant issue/person/event when it affects the next action. The current normalized note stores `important`, `disputed`, a manual three-value `sentiment`, and notes. Its **Later contradicted** label currently overstates the saved Boolean. Proposed correction is **Disputed** for that mark. Show an actual contradiction through a reviewable paired-proposition record with both citations, applicable qualifiers and assessment. Keep owner notes separate from model output. Preserve review, adverse material and original wording throughout.
+
+The existing six deliverables have distinct responsibilities. The Conversation Analysis Packet binds the selection, run, candidates and coverage. Event Reconciliation records same/new/related/split/defer and the exact basis. Evidence Assessment distinguishes evidence that words were said from evidence for their contents. Issue Analysis brings together material propositions, adverse material and potential implications. Investigation Gap names the information that would change the conclusion. Change Impact identifies which approved analyses or issued products need reconsideration when evidence, attribution or dates change. The eight living views consume those pinned records by reference.
+
+## Initial, hindsight, and combined sentiment
+
+| Pass | Inputs | Result |
+| --- | --- | --- |
+| Initial, per source | One exact ordered selection from one conversation, no supplied context after the selection cutoff, speaker distinctions where known | Written tone, score when interpretable, source pins, cutoff, model and recipe, and explicit unclear or missing-text outcomes |
+| Hindsight, per source | Same target and an explicit later knowledge snapshot with cited additions | Separate assessment of how the later context changes interpretation, with the original initial result still available |
+| Combined sources | Named source assessments for a stated person, interaction or topic and time window, with a specified knowledge horizon | Comparison showing agreement, divergence, copied messages, missing coverage and contributing revisions. Preserve separate source results. |
+
+Do not average RAW and normalized copies, repeated backups, overheard retellings, or model paraphrases into a confidence score. Compare similar interactions and preserve contrary tone by speaker or episode. An apparent tone shift can come from different people, channel, selection, gaps, sarcasm, or quoted words. Attachment-only content is outside a text-only pass unless the separately approved transcription or attachment is included. Initial results must remain unchanged after later material arrives. Reuse Temporal for explicit starts, retries and receipts, and the configured Nemotron route for the first pass. Start with a bounded owner-selected range. Factual extraction and validity review can proceed independently of tone.
+
+## Verified baseline and acceptance
+
+Live read-only inspection showed a normalized annotation API and single/batch text sentiment utilities. The served extraction request is pinned to approved AI-chat passages. Live typed counts on this check were one claim, one candidate and one Evidence Assessment Card. The other five intermediate artifact tables and the behavior observation, behavior annotation, and pattern hypothesis tables sampled had zero records. Shapes and seeds are distinct from a working message-analysis pipeline.
+
+First acceptance is one saved normalized SMS selection that reopens by exact ID, one actual initial model result with matching source pins and cutoff, successful readback after reload, repeat submission returning the original receipt, and a visible failure for missing source or unavailable provider. Then test one later source that changes interpretation without changing the initial receipt, and compare with a genuinely independent second source while retaining a copy in provenance only. Finally, run the existing Human Messaging tracer through reviewed publication, discrepancy assessment and a real cross-source Timeline/Graph link with exact original reopen. Preserve both devices' attribution, the graph's reviewed/unreviewed boundary, and the case's access restrictions.
