@@ -6,7 +6,7 @@
 
 | System | Status | Date Killed | Replacement | Notes |
 |--------|--------|-------------|-------------|-------|
-| OVH App and OVH Files as Propria deployment targets | DEAD | 2026-12-18 | Hetzner and Linode through Coolify | Owner retired both targets. Residual live callers require migration or retirement before removing hosts or data. Track remaining consumers under TASK-308. |
+| OVH App and OVH Files as Propria deployment targets | DEAD | 2026-12-18 | Hetzner and Linode through Coolify | Owner retired both targets. Active service advertisements and the verified entrypoints moved to Hetzner or Linode. Retain historical data until its authority is proven. The exact cutovers and remaining broken callback settings are in the [OVH exit audit](planning/2026-12-18-ovh-retirement.md) and TASK-308. |
 | OVH Coolify forwarding helper and IONOS proxy routes | DEAD | 2026-12-18 | Hetzner Coolify through private DNS and the approved `svc:coolify` Tailscale service | Relay stopped, OVH advertisement cleared, and stale proxy file preserved by digest. Authenticated API readback passed on both current addresses. |
 | MemSearch | DEAD | 2026-12-14 | Engram and Stele for project recall | Owner retired MemSearch. The MCP is stopped, the gateway and server disabled, and Search uses Docstore. Existing Milvus data was preserved. |
 | Family Court Console and standalone toolkit | DEAD | 2026-12-14 | [Legal Work Desk](https://legal.int.mitechconsult.com/) | The stopped console and retired connector are separate from the retained Advocatio application and source material. |
