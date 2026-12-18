@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -260,6 +261,12 @@ func decodeBatchSource(ctx context.Context, source *LoadedSource, ext string, da
 	var loader documentloaders.Loader
 	switch ext {
 	case ".pdf":
+		if !bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
+			if json.Valid(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})) {
+				return errors.New("file has a .pdf extension but contains a JSON response; download the original PDF again")
+			}
+			return errors.New("file has a .pdf extension but no PDF header; verify the source file")
+		}
 		source.Loader, loader = "pdf", documentloaders.NewPDF(reader, source.Size)
 	case ".png", ".jpg", ".jpeg":
 		config, format, decodeErr := image.DecodeConfig(reader)
@@ -281,11 +288,14 @@ func decodeBatchSource(ctx context.Context, source *LoadedSource, ext string, da
 		switch ext {
 		case ".csv":
 			source.Loader = "csv"
-			headers, csvErr := csv.NewReader(reader).Read()
+			headers, ragged, csvErr := inspectBatchCSV(ctx, csv.NewReader(reader))
 			if csvErr != nil {
-				return errors.New("CSV does not have a readable header")
+				return csvErr
 			}
 			source.CSVHeaders = headers
+			if ragged {
+				return decodeRaggedBatchCSV(ctx, source, data)
+			}
 			_, _ = reader.Seek(0, io.SeekStart)
 			loader = documentloaders.NewCSV(reader)
 		case ".html", ".htm":
@@ -323,5 +333,91 @@ func decodeBatchSource(ctx context.Context, source *LoadedSource, ext string, da
 			return errors.New("document has no readable text")
 		}
 	}
+	return nil
+}
+
+func inspectBatchCSV(ctx context.Context, reader *csv.Reader) (headers []string, ragged bool, err error) {
+	reader.FieldsPerRecord = -1
+	headers, err = reader.Read()
+	if err == io.EOF {
+		return nil, false, errors.New("CSV does not have a readable header")
+	}
+	if err != nil {
+		return nil, false, batchCSVError(err)
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		row, err := reader.Read()
+		if err == io.EOF {
+			return headers, false, nil
+		}
+		if err != nil {
+			return nil, false, batchCSVError(err)
+		}
+		if len(row) != len(headers) {
+			return headers, true, nil
+		}
+	}
+}
+
+func batchCSVError(err error) error {
+	var parseErr *csv.ParseError
+	if errors.As(err, &parseErr) {
+		return fmt.Errorf("CSV quoting or delimiter error at line %d, byte column %d", parseErr.Line, parseErr.Column)
+	}
+	return errors.New("CSV records could not be read")
+}
+
+// Preserve the original text and exact coordinates of each nonblank logical
+// record in a ragged CSV. Keep the existing LangChain rendering for rectangular
+// files because already-ingested rows and their notes are pinned and immutable.
+func decodeRaggedBatchCSV(ctx context.Context, source *LoadedSource, original []byte) error {
+	data := bytes.TrimPrefix(original, []byte{0xef, 0xbb, 0xbf})
+	bomSize := int64(len(original) - len(data))
+	reader := csv.NewReader(bytes.NewReader(data))
+	reader.FieldsPerRecord = -1
+	if _, err := reader.Read(); err != nil {
+		return batchCSVError(err)
+	}
+
+	var pages []LoadedPage
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		start := reader.InputOffset()
+		row, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return batchCSVError(err)
+		}
+
+		end := reader.InputOffset()
+		record := data[start:end]
+		// The CSV reader skips unquoted blank lines. The original retains
+		// those separators, and each record's coordinates start after them.
+		for bytes.HasPrefix(record, []byte{'\n'}) || bytes.HasPrefix(record, []byte{'\r', '\n'}) {
+			skipped := bytes.IndexByte(record, '\n') + 1
+			start += int64(skipped)
+			record = record[skipped:]
+		}
+		firstLine, _ := reader.FieldPos(0)
+		if bytes.HasSuffix(record, []byte{'\n'}) {
+			record = record[:len(record)-1]
+			if bytes.HasSuffix(record, []byte{'\r'}) {
+				record = record[:len(record)-1]
+			}
+		}
+		lastLine := firstLine + bytes.Count(record, []byte{'\n'})
+		ordinal := len(pages) + 1
+		locator := fmt.Sprintf("row:%d;lines:%d-%d;bytes:[%d,%d);fields:%d",
+			ordinal, firstLine, lastLine, start+bomSize, end+bomSize, len(row))
+		pages = append(pages, LoadedPage{Ordinal: ordinal, Text: string(record), Locator: locator})
+	}
+	source.Pages = pages
 	return nil
 }
