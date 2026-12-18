@@ -57,7 +57,7 @@ with server.open("w") as stream:
 events = conf / "seafevents.conf"
 search = configparser.ConfigParser(interpolation=None)
 search.read(events)
-search["INDEX FILES"].update({"es_host": os.environ["SEAFILE_MYSQL_DB_HOST"],
+search["INDEX FILES"].update({"es_host": os.environ.get("SEAFILE_ES_HOST") or os.environ["SEAFILE_METADATA_HOST"],
                               "es_port": os.environ["SEAFILE_ES_PORT"]})
 with events.open("w") as stream:
     search.write(stream)

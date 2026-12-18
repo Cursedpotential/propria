@@ -15,6 +15,7 @@ services:
     environment:
       SEAFILE_MYSQL_DB_HOST: ${SEAFILE_METADATA_HOST:?Set the private metadata host}
       SEAFILE_MYSQL_DB_PORT: ${SEAFILE_MYSQL_DB_PORT:?Set the private database port}
+      SEAFILE_ES_HOST: ${SEAFILE_ES_HOST:?Set the private search host}
       SEAFILE_ES_PORT: ${SEAFILE_ES_PORT:?Set the private search port}
       CACHE_PROVIDER: redis
       REDIS_HOST: ${SEAFILE_CACHE_HOST:?Set the shared Dragonfly alias}

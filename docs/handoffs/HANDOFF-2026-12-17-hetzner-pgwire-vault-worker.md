@@ -239,6 +239,18 @@ This supersedes the transfer pause above. Matt authorized the storage chat to co
 
 The private Marmot 0.14.0 installation on Linode had a healthy local endpoint and rejected anonymous asset search with HTTP 401. Its configured private address on port 8446 refused connections from the workstation and host. Its actual PostgreSQL database had zero assets, ingestion runs, schedules and lineage edges. [TASK-330](../planning/TASK-330-unified-search-and-marmot-20261216.md) leaves publication until last. A prior PGWire table listing did not prove the connector. The owner requires Elasticsearch across Propria, including the Holdings scope. I observed 366 Seafile file documents, six with indexed content, and 3,204,071 records still in the separate Holdings index. Reassess the shared search capacity and deployment before expansion. No host change or new spending was approved by this check.
 
+
+### Storage pause and journal release · Dec 17, 8:34 PM Eastern
+
+Stop the writer until the storage fixes pass. The existing suspended process predates the batch endpoint. Do not continue that process. The sole transfer owner must reconcile open intents, check the current original and destination revisions and start fresh only after the stack is ready. November 2 had 90 verified retained attachments, 18 pending intents and no completed move. The December 6 Package was the only completed move of the six. Processing and the 13-message workflow remain held.
+
+The interrupted writes overlapped unrelated API replacements. After startup, the same three operations advanced from intent to verification. Single-event recording built Cell membership and scanned the ledger twice per event. The first 21 verified events took a median 10.8 seconds from event timestamp to journal modification. A local traversal of 348 journals took 27 ms. Do not attribute the whole delay to the disk.
+
+- Coolify release ggahdmsldl6gjnzoxxywa5vd deployed only f4b3383e5 on the existing API, merged at 29e8c6dc5. The application revision setting was restored to HEAD. The live API does not include the pending normalization route. Check the running files before any future release.
+- The authenticated Package move-receipts endpoint now accepts /batch for one retained-media phase at a time. Existing lineages and checksums must match. Each file still has a durable journal. An interrupted group may have a recorded prefix. Read the journal and replay only the exact event bodies or reconcile the missing operations. The original single-event contract remains.
+- Read-only checks matched 130 existing events against the real 176-part selection. From Hetzner, the deployed endpoint replayed 18 real intents in 1.095 s and 27 real verifications in 1.077 s. All 432 journal files hashed identically before and after. A new batch write and a completed Package still require the controlled restart.
+- Seafile's shared search previously inherited the SQL host. Its existing search relay returned HTTP 200, green and four open indices from the actual Seafile container. The separate SEAFILE_ES_HOST setting has the same verified target. Install the matching storage_classes.py initializer on Hetzner with the service change. Changing search configuration does not move the database or its files.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
