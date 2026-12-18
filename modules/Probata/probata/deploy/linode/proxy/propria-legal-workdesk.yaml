@@ -7,7 +7,24 @@ http:
       middlewares: [tailnet-only@file, legal-workdesk-owner-peer, legal-workdesk-strip-identity]
       tls:
         certResolver: letsencrypt-dns
+    propria-legacy-short-https:
+      rule: "Host(`__LEGAL_SHORT_HOST__`) || Host(`__PLATFORM_API_SHORT_HOST__`)"
+      entryPoints: [https]
+      service: noop@internal
+      middlewares: [tailnet-only@file, propria-legacy-short-redirect]
+      tls:
+        certResolver: letsencrypt-dns
+    propria-legacy-short-http:
+      rule: "Host(`__LEGAL_SHORT_HOST__`) || Host(`__PLATFORM_API_SHORT_HOST__`)"
+      entryPoints: [http]
+      service: noop@internal
+      middlewares: [tailnet-only@file, propria-legacy-short-redirect]
   middlewares:
+    propria-legacy-short-redirect:
+      redirectRegex:
+        regex: '^https?://__PROPRIA_SHORT_HOST_REGEX__(.*)$'
+        replacement: 'https://${1}.__PROPRIA_NATIVE_SERVICE_SUFFIX__${2}'
+        permanent: false
     legal-workdesk-owner-peer:
       ipAllowList:
         sourceRange:
