@@ -44,12 +44,15 @@ Transfer one live service at a time. Verify the current Git revision, Coolify ta
 
 The isolated OVH App UTM skills trial stopped. Both mounts were retained. Its network contained no other containers and it had no published host port.
 
+| Linode Filestash and Tailscale sign-in proxy | `etvml9ttwnlyfd2zqabsqaca` | The two local endpoints returned 200 and the advertised Tailscale SSE endpoint returned its existing 401 before and after. The existing block mount stayed attached. Prior containers retained stopped. |
+
 ## Still outside Coolify at handoff
 
 - **Linode Devbox.** The live writable layer contains 15.14 GB of temporary files, four Git checkouts, and 202 added plus 15 upgraded packages. The data disk has about 17 GB free. Preserve the existing outputs and compile environment before replacing the container. The mount for the Cell Vault, plus the Codex, OpenCode and NIM host selectors, require coordinated readback. The audited worker ledger had no queued or running jobs.
-- **Old Linode Filestash and auth.** The legacy Linode proxy configuration still points to the pair. The production private DNS is on the managed Hetzner instance. The Tailscale service `svc:filestash` still advertises its native SSE and message routes on Linode. Move that service identity and verify sign-in and native MCP before retiring the old pair. The Hetzner Filestash listener returned WebDAV 207 on both Drive profiles and the S3 profile. The separate Holdings-backed WebDAV route wrote and read back a 63-byte verification file, deleted that new file, and verified it was gone.
 - **Linode Marmot.** Actual database counts for assets, lineage, ingestion schedules and runs were zero. Existing TASK-330 sequences it after storage and search.
 - **OVH App Coolify forwarding helper.** Its loopback target forwards to the former IONOS controller. No established connections and no successful HTTP response at the probe. The prior host inventory calls for checking route consumers before retirement. The container remains running.
 - Host system services and the Coolify controller installation are separately documented above. The two retired trial hosts were unreachable in Coolify's server inventory.
 
 People Discovery's queue now calls for a fresh Studio Package for every later source batch in the same Cell. The bidirectional Person of Interest flag and full contact cards were added to TASK-336 and the project to-do list. See `8c0eb3ca4`.
+
+The existing native Linode Filestash Tailscale endpoint remains enabled under Coolify pending later consolidation. Direct WebDAV on the managed Hetzner listener returned HTTP 207 for both Drive profiles and the S3 profile. The separate Holdings-backed WebDAV route wrote, verified and removed a 63-byte verification file.
