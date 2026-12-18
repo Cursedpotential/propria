@@ -138,3 +138,13 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [ ] Install and verify [fdrive](https://github.com/mickael-kerjean/fdrive) on the owner's local Windows workstation.
 - [ ] Determine where [go-smb2](https://github.com/mickael-kerjean/go-smb2) fits the SMB serving requirement. Placement is undecided. Verify client and server capabilities first.
 - [ ] Install and verify [webpty](https://github.com/mickael-kerjean/webpty) with the Filestash console. Keep all prior plugin installation tasks in scope.
+
+### Current app acceptance corrections
+
+- [ ] Drive and People must show real filenames and meaningful folder, cell and package names. Keep internal identities out of the display.
+- [ ] Review a real example of every distinct People source and format, including false PDFs and variable-section CSVs, then verify the chosen readers.
+- [ ] Use one People Discovery cell. Stage selections and one-off uploads for Studio, group by source, verify each package in its permanent location, watch that cell, then build a source-linked graph. No processing from raw uploads.
+
+### Standalone People Discovery access — last
+
+- [ ] After every other requested task, provide standalone access to the same People Discovery plugin, using its existing identity, storage and workflows. Verify file and folder selection, independent upload, source readback, watched folders and Studio access outside ChatGPT. No implementation selected yet.
