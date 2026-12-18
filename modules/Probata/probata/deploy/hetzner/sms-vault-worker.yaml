@@ -21,8 +21,11 @@ services:
       PROPRIA_SEAFILE_CONNECTION_FILE: /run/sms-vault/seafile/connection.json
       PROPRIA_VAULT_WORKER_TOKEN_FILE: /run/sms-vault/worker/token
       SMSRAW_SURREAL_PASSWORD_FILE: /run/sms-vault/worker/analysis-password
+      PROPRIA_FILESTASH_ORIGIN: "${PROPRIA_FILESTASH_ORIGIN:?Set the private Filestash origin in Coolify}"
     env_file:
       - "${SMS_VAULT_CONFIG:?Set the file host configuration file}"
+      - path: "${FILESTASH_ENV_DIR:?Set the existing Filestash credential directory in Coolify}/seafile-s3.env"
+        format: raw
     volumes:
       - type: bind
         source: "${SEAFILE_METADATA_ROOT:?Set Seafile metadata directory}/storage/commits"
