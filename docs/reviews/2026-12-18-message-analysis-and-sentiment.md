@@ -70,3 +70,9 @@ One-off live experiment with LangExtract 1.7.0, the same 26 normalized messages 
 Prompt changes tested: cover every target turn including routine acknowledgments and sign-offs; allow one stretch if the topic stays coherent; only label an agreement or accepted outcome for an explicit acceptance; use no decision for exchanges that settle nothing; copy exact anchor phrases and keep source validity separate from label plausibility.
 
 The live two-pass receipt remains the coverage baseline for this sample. [LangExtract source grounding](https://github.com/google/langextract) · [Gemini direct API compatibility](https://aistudio.google.com/docs/openai).
+
+### Follow-up on the supplied Gemini credentials
+
+The first supplied credential authenticated for Gemini 3.8 Flash. The two benchmark windows returned service errors 503 and 504, with no extracted spans. With the same key, same real source windows, and same refined LangExtract prompt, Gemini 4 Hydrogen covered all 26 messages in three stretches, all with an exact text anchor inside the assigned range. It classified the exchange as happy sharing, hurt disagreement, and frustrated arguing. The run took 48.7 seconds.
+
+The second supplied credential authenticated for Gemini 4 Hydrogen model discovery. Inference for the same two windows returned 503 and 504, with no extracted spans. These tests used Google directly. Credential values were excluded from the project record. The existing Temporal workflow and LiteLLM configuration were unchanged.
