@@ -1,0 +1,79 @@
+# Adopt the live Hetzner Filestash and its authentication proxy in Coolify.
+# This release reuses the verified on-host image and existing storage identity.
+services:
+  filestash:
+    image: propria-filestash:native94
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    user: filestash
+    working_dir: /app/
+    mem_limit: 512m
+    entrypoint: [/app/install-bundled-viewers]
+    command: [/app/filestash]
+    env_file:
+      - path: ${FILESTASH_ENV_DIR:?Set FILESTASH_ENV_DIR}/seafile-s3.env
+        format: raw
+      - path: ${FILESTASH_ENV_DIR:?Set FILESTASH_ENV_DIR}/filestash.env
+        format: raw
+    environment:
+      FILESTASH_STORAGE_CONNECTIONS: /run/filestash-storage/connections.json
+    networks:
+      probata:
+        aliases: [filestash]
+    ports:
+      - "127.0.0.1:8334:8334"
+    volumes:
+      - type: bind
+        source: ${FILESTASH_NATIVE_DIR:?Set FILESTASH_NATIVE_DIR}
+        target: /run/filestash-storage
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FILESTASH_STATE_DIR:?Set FILESTASH_STATE_DIR}
+        target: /app/data/state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FILESTASH_CONFIG_DIR:?Set FILESTASH_CONFIG_DIR}
+        target: /app/data/state/config
+        bind:
+          create_host_path: false
+
+  filestash-auth:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    user: "65532"
+    working_dir: /home/nonroot
+    mem_limit: 128m
+    entrypoint: [/bin/oauth2-proxy]
+    command: ["--config=${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-oauth.cfg"]
+    env_file:
+      - path: ${FILESTASH_ENV_DIR:?Set FILESTASH_ENV_DIR}/filestash-auth.env
+        format: raw
+    networks:
+      probata:
+        aliases: [filestash-auth]
+    ports:
+      - "127.0.0.1:3023:4180"
+      - "${FILESTASH_BIND_ADDRESS:?Set FILESTASH_BIND_ADDRESS}:3023:4180"
+    volumes:
+      - type: bind
+        source: ${FILESTASH_AUTH_DIR:?Set FILESTASH_AUTH_DIR}/allowed-emails
+        target: ${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-allowed-emails
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FILESTASH_AUTH_DIR:?Set FILESTASH_AUTH_DIR}/oauth2-proxy.cfg
+        target: ${FILESTASH_AUTH_CONTAINER_DIR:?Set FILESTASH_AUTH_CONTAINER_DIR}/filestash-oauth.cfg
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  probata:
+    external: true
