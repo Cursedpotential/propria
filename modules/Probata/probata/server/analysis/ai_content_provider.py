@@ -26,7 +26,6 @@ import time
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
-CLOUD_URL = "https://ollama.com/v1"
 MIN_SPACING = 5.0
 BACKOFF_BASE = 60.0
 BACKOFF_CEILING = 900.0
@@ -167,16 +166,14 @@ def default_profiles() -> tuple[Profile, ...]:
         try:
             if model != "glm-5.3":
                 raise ProviderUnavailable("AI cloud model differs from the approved glm-5.3 profile")
-            url = os.environ.get("AI_CONTENT_CLOUD_BASE_URL", CLOUD_URL).rstrip("/")
-            if url != CLOUD_URL:
-                raise ProviderUnavailable("AI cloud route requires https://ollama.com/v1")
+            url = litellm_url()
             profiles.append(
                 Profile(
                     "ollama_cloud",
                     model,
                     url,
                     "ai-ollama-cloud",
-                    _key_file("AI_CONTENT_CLOUD_API_KEY_FILE"),
+                    _key_file("LITELLM_API_KEY_FILE"),
                     cloud_options,
                     True,
                 )
@@ -186,7 +183,7 @@ def default_profiles() -> tuple[Profile, ...]:
                 Profile(
                     "ollama_cloud",
                     "glm-5.3",
-                    CLOUD_URL,
+                    litellm_url(),
                     "ai-ollama-cloud",
                     "",
                     cloud_options,
@@ -317,7 +314,7 @@ class ProviderRouter:
                 raise ProviderUnavailable("AI provider/model differs from the approved remote route")
             if not re.fullmatch(r"[a-z0-9_-]{1,80}", profile.credential_scope):
                 raise ProviderUnavailable("AI credential scope label is invalid")
-            approved_url = litellm_url() if profile.provider == "litellm" else CLOUD_URL
+            approved_url = litellm_url()
             if profile.base_url != approved_url:
                 raise ProviderUnavailable("AI provider endpoint is outside the approved remote route")
             maximum = profile.options.get("max_tokens")

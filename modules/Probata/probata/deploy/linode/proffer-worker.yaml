@@ -93,10 +93,6 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /data/probata/secrets/ai-content-providers
-        target: /run/secrets/ai-content
-        read_only: true
-      - type: bind
         source: /data/probata/secrets/family-court/casebible-recovery-database-url
         target: /run/secrets/ai-context-catalog-database-url
         read_only: true
@@ -163,10 +159,6 @@ services:
       - type: bind
         source: /data/probata/secrets/n8n/proffer-auth
         target: /run/secrets/n8n-proffer-auth
-        read_only: true
-      - type: bind
-        source: /data/probata/secrets/intake-engine/nvidia-api-key
-        target: /run/secrets/nvidia-api-key
         read_only: true
       - type: bind
         source: /data/probata/secrets/platform/database-url

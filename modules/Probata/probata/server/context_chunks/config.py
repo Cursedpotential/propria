@@ -16,7 +16,6 @@ from server.core.embedding_model import embedding_settings
 _embedding = embedding_settings()
 EMBED_MODEL = _embedding.model
 EMBED_DIMENSIONS = _embedding.dimensions
-EMBED_BASE_URL = _embedding.base_url
 EMBED_INPUT_TYPE = _embedding.input_type("passage")  # chunks are stored text: the passage side
 # One NIM request embeds a whole batch (probed 2026-09-18 and 2026-09-26: a real array in, N vectors out).
 EMBED_BATCH = 32
@@ -40,7 +39,7 @@ DEFAULT_OVERLAP = 2
 class EmbedConfig:
     """The NIM passage embedder's settings: the shared registry's model, endpoint and dimensions, and the key."""
 
-    embed_base_url: str = EMBED_BASE_URL
+    embed_base_url: str
     embed_model: str = EMBED_MODEL
     embed_batch: int = EMBED_BATCH
     api_key: str = field(default="", repr=False)
@@ -49,21 +48,21 @@ class EmbedConfig:
 
 
 def load_embed_config(env: Mapping[str, str] | None = None) -> EmbedConfig:
-    """Read the embedding registry and the NIM key: CONTEXT_CHUNKS_EMBED_API_KEY_FILE, else NVIDIA_API_KEY."""
+    """Use the shared inference URL and credential, retaining the registry's vector identity."""
     env = os.environ if env is None else env
-    key_file = env.get("CONTEXT_CHUNKS_EMBED_API_KEY_FILE", "").strip()
-    if key_file:
-        try:
-            key = Path(key_file).read_text(encoding="utf-8").strip()
-        except OSError:
-            raise RuntimeError("CONTEXT_CHUNKS_EMBED_API_KEY_FILE is unreadable") from None
-    else:
-        key = env.get("NVIDIA_API_KEY", "").strip()
+    base = env.get("LITELLM_BASE_URL", "").strip().rstrip("/")
+    key_file = env.get("LITELLM_API_KEY_FILE", "").strip()
+    if not base or not key_file:
+        raise RuntimeError("Set LITELLM_BASE_URL and LITELLM_API_KEY_FILE for passage embeddings")
+    try:
+        key = Path(key_file).read_text(encoding="utf-8").strip()
+    except OSError:
+        raise RuntimeError("LITELLM_API_KEY_FILE is unreadable") from None
     if not key:
-        raise RuntimeError("no NIM API key: set CONTEXT_CHUNKS_EMBED_API_KEY_FILE (or NVIDIA_API_KEY)")
+        raise RuntimeError("LITELLM_API_KEY_FILE is empty")
     embedding = embedding_settings(env)
     return EmbedConfig(
-        embed_base_url=embedding.base_url.rstrip("/"),
+        embed_base_url=base,
         embed_model=embedding.model,
         embed_dimensions=embedding.dimensions,
         embed_input_type=embedding.input_type("passage"),
