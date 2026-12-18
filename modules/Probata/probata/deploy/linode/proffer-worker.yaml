@@ -14,6 +14,7 @@ services:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
+      PROFFER_PLACEMENT_URL: ""
       SOURCE_PREVIEW_CALLBACK_URL: "${PROFFER_SOURCE_PREVIEW_CALLBACK_URL:?Set PROFFER_SOURCE_PREVIEW_CALLBACK_URL in Coolify}"
       TOOLKIT_VALIDATION_PREFIX: "${TOOLKIT_VALIDATION_PREFIX:?Set TOOLKIT_VALIDATION_PREFIX for retained validation artifacts}"
       BRAIN_BASE_URL: ""
