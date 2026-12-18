@@ -1,10 +1,7 @@
 services:
   court-filing-system:
-    image: local/court-filing-system:1.1.1
-    pull_policy: build
-    build:
-      context: .
-      dockerfile: court-filing-system.Dockerfile
+    image: local/court-filing-system:git-14681b8431c5
+    pull_policy: never
     restart: unless-stopped
     user: "65534:65534"
     init: true
