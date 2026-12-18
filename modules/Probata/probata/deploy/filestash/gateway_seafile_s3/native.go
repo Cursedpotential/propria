@@ -143,6 +143,10 @@ func (d *driveRoot) children(id, name string) ([]*drive.File, error) {
 	return result, err
 }
 func (d *driveRoot) find(p string) (*drive.File, error) {
+	return d.findPath(context.Background(), p, false)
+}
+
+func (d *driveRoot) findPath(ctx context.Context, p string, followFolderShortcuts bool) (*drive.File, error) {
 	f := d.root
 	p = strings.Trim(p, "/")
 	if p == "" {
@@ -166,9 +170,38 @@ func (d *driveRoot) find(p string) (*drive.File, error) {
 			return nil, errors.New("ambiguous Drive path")
 		}
 		f = a[0]
+		if followFolderShortcuts && f.MimeType == "application/vnd.google-apps.shortcut" {
+			target, err := d.folderShortcut(ctx, f.Id)
+			if err != nil {
+				return nil, err
+			}
+			f = target
+		}
 	}
 	return f, nil
 }
+
+func (d *driveRoot) folderShortcut(ctx context.Context, id string) (*drive.File, error) {
+	shortcut, err := d.Client.Files.Get(id).Context(ctx).SupportsAllDrives(true).
+		Fields("trashed,shortcutDetails(targetId,targetMimeType)").Do()
+	if err != nil {
+		return nil, err
+	}
+	details := shortcut.ShortcutDetails
+	if shortcut.Trashed || details == nil || details.TargetMimeType != folder || details.TargetId == "" {
+		return nil, fs.ErrNotExist
+	}
+	target, err := d.Client.Files.Get(details.TargetId).Context(ctx).SupportsAllDrives(true).
+		Fields(fields).Do()
+	if err != nil {
+		return nil, err
+	}
+	if target.Trashed || target.MimeType != folder {
+		return nil, fs.ErrNotExist
+	}
+	return target, nil
+}
+
 func info(f *drive.File) os.FileInfo {
 	t, _ := time.Parse(time.RFC3339, f.ModifiedTime)
 	kind := "file"

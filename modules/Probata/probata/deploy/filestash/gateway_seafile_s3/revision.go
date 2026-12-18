@@ -23,7 +23,10 @@ func (d *driveRoot) revision(w http.ResponseWriter, r *http.Request, key string)
 	ctx := r.Context()
 	src := driveRoot{GDrive: d.GDrive, root: d.source}
 	parent, name := path.Split(key)
-	dir, err := src.find(parent)
+	// A pinned read can use an existing folder shortcut, as Workbench does.
+	// Retirement still requires the original physical path under this grant.
+	followFolderShortcuts := r.Method == http.MethodGet || r.Method == http.MethodHead
+	dir, err := src.findPath(ctx, parent, followFolderShortcuts)
 	if err != nil || dir.MimeType != folder {
 		w.WriteHeader(http.StatusConflict)
 		return
