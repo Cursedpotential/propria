@@ -1,0 +1,15 @@
+services:
+  temporal-ui:
+    image: temporalio/ui:2.53.3@sha256:eef301146e60fad34b47adaecfae4149016e34b2d44ba94fca5fd8e5441f182a
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: propria-temporal:7233
+      TEMPORAL_UI_PORT: "8233"
+      TEMPORAL_AUTH_ENABLED: "false"
+    networks:
+      probata:
+        aliases: [propria-temporal-ui]
+
+networks:
+  probata:
+    external: true

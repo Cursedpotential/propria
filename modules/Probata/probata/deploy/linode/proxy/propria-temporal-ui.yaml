@@ -1,0 +1,16 @@
+# Resolve TEMPORAL_UI_PRIVATE_HOST from the private DNS zone before installing.
+http:
+  routers:
+    propria-private-temporal-ui:
+      rule: 'Host(`${TEMPORAL_UI_PRIVATE_HOST}`)'
+      entryPoints: [https]
+      middlewares: [tailnet-only@file, propria-private-strip-identity@file]
+      service: propria-private-temporal-ui
+      tls:
+        certResolver: letsencrypt-dns
+  services:
+    propria-private-temporal-ui:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://propria-temporal-ui:8233
