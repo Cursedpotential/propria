@@ -58,3 +58,15 @@ Windows balance turns across the selected range and include up to four preceding
 Production acceptance used one existing normalized SMS selection of 26 messages. Both passes completed for 2 windows with 9 context-only overlap messages and 7 output stretches. All 26 source revisions reopened in the typed result. Another start with the same selection returned the identical completed receipt. A one-message request returned HTTP 422. Earlier v1 and v2 results still opened. The final run used the free decision alias, and no corpus batch was started.
 
 Platform commit `4a46ea39352119f2be2a8e80258f8f0b346f77cc`, deployment `0a8pv3tqwlqttdu18w34g7sd`. Worker commit `c38a54d7a158d390cba56c69db2ca93c04e2edc1`, deployment `insrtwh8sdfswziyjedv7jwy`. [LiteLLM System One contract](https://docs.litellm.ai/docs/decisions#v1systemone).
+
+## LangExtract comparison on the same SMS selection
+
+One-off live experiment with LangExtract 1.7.0, the same 26 normalized messages and the same two target windows. The deployed Temporal workflow and model settings were unchanged. Tests used the existing free Nemotron 3.5 Super VL route and direct Gemini 3.8 Flash with an existing Google API key. No credential, message body, or private source locator is included in this note.
+
+- **Super VL baseline** skipped the entire 14-message opening. The later 12 messages produced two stretches with exact source anchors. The revised instructions explicitly required complete coverage and separated ordinary replies from actual agreement. Super VL still returned an empty extraction array for the opening when checked at the provider response boundary. Its later stretch changed to arguing with no decision and retained an exact anchor.
+- **Super VL with a neutral-exchange example** covered all 14 messages in one focused replay of the opening. Three of its four stretch anchors matched exactly. The final two-window repeat timed out in the opening and returned one exact-anchored arguing stretch for the remaining 12 messages. Full coverage was not reproducible in a single run.
+- **Gemini 3.8 Flash** did not produce a verifiable stretch with either of the two keys that could read its model metadata. One key saw temporary service unavailability and successful responses without extracted spans. A separate key authenticated for the model but inference returned resource exhaustion on both windows. Other checked keys were rejected during model discovery.
+
+Prompt changes tested: cover every target turn including routine acknowledgments and sign-offs; allow one stretch if the topic stays coherent; only label an agreement or accepted outcome for an explicit acceptance; use no decision for exchanges that settle nothing; copy exact anchor phrases and keep source validity separate from label plausibility.
+
+The live two-pass receipt remains the coverage baseline for this sample. [LangExtract source grounding](https://github.com/google/langextract) · [Gemini direct API compatibility](https://aistudio.google.com/docs/openai).
