@@ -1,0 +1,66 @@
+{
+  "mcp": {
+    "stele": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/stele}",
+      "enabled": true,
+      "timeout": 20000
+    },
+    "engram": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/engram}",
+      "enabled": true,
+      "timeout": 20000
+    },
+    "surreal": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/surreal}",
+      "enabled": true,
+      "timeout": 20000
+    },
+    "contextforge": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/contextforge}",
+      "enabled": true,
+      "timeout": 20000
+    },
+    "coolify": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/coolify}",
+      "enabled": true,
+      "timeout": 20000
+    },
+    "drive_triage": {
+      "type": "remote",
+      "url": "{file:~/.local/share/opencode-worker/config/opencode/mcp-urls/drive_triage}",
+      "enabled": true,
+      "oauth": false,
+      "timeout": 90000
+    }
+  },
+  "agent": {
+    "build": {
+      "permission": {
+        "stele_*": "allow",
+        "engram_*": "allow",
+        "surreal_*": "allow",
+        "contextforge_*": "allow",
+        "coolify_*": "allow",
+        "drive_triage_*": "allow"
+      }
+    },
+    "drive-indexer": {
+      "description": "Index and classify owner-authorized Drive documents",
+      "mode": "primary",
+      "model": "propria/nvidia/nemotron-3.5-lightning:free",
+      "permission": {
+        "*": "deny",
+        "drive_triage_list_accounts": "allow",
+        "drive_triage_get_index_status": "allow",
+        "drive_triage_start_drive_index": "allow",
+        "drive_triage_get_triage_batch": "allow",
+        "StructuredOutput": "allow"
+      }
+    }
+  }
+}
