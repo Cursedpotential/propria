@@ -278,7 +278,10 @@ async def search_stage(q: str, kind: str, limit: int, scope: str, quality: str =
         raise HTTPException(502, str(error)) from None
     items = [{**row, "id": row["path"], "rel": row["path"], "name": row["filename"],
               "kind": "content_hit" if row["match"] == "vector" else "file", "source_ref": None} for row in rows]
+    note = search_scopes.note(scope, kind)
+    if scope == "file_system" and kind in ("vectors", "both") and not search_core.catalog_available():
+        note = "Only vector matches are available. Recorded paths and copy quality have not been verified against current files."
     return {"backend": "find5_search", "items": items, "count": len(items), "scope": scope, "quality": quality,
-            "scope_note": search_scopes.note(scope, kind), "coverage": "unknown", "complete": False,
+            "scope_note": note, "coverage": "unknown", "complete": False,
             "has_more": False, "next_cursor": None,
             "query_scope": {"kind": kind, "query": q, "parent": None, "scope": scope}}
