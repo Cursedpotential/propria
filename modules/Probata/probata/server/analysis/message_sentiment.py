@@ -122,11 +122,14 @@ def initial_message_sentiment(params: dict) -> dict:
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": json.dumps(turns, ensure_ascii=False)}],
             temperature=0, max_tokens=768, timeout=65,
+            chat_template_kwargs={"enable_thinking": False},
         )
     except LLMError:
         raise RuntimeError("The configured sentiment model did not return a result.") from None
     try:
         raw = raw.strip()
+        if not raw:
+            raise RuntimeError("The configured model returned no sentiment content.")
         if raw.startswith("\x60\x60\x60") and raw.endswith("\x60\x60\x60"):
             raw = raw.split("\n", 1)[1][:-3].strip()
         tone = Tone.model_validate_json(raw)
