@@ -132,6 +132,26 @@ def apply_proxy_delta(
     return events
 
 
+def is_text_tool_request(text: str) -> bool:
+    """Recognize standalone tool requests emitted as assistant text."""
+    value = text.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", value, flags=re.DOTALL | re.IGNORECASE)
+    if fenced:
+        value = fenced[1]
+    try:
+        request = json.loads(value)
+    except ValueError:
+        return False
+    if not isinstance(request, dict):
+        return False
+    return (
+        isinstance(request.get("tool"), str)
+        or isinstance(request.get("tool_calls"), list)
+        or ("arguments" in request and isinstance(request.get("name"), str))
+        or (request.get("action") in ("navigate", "search") and ("url" in request or "query" in request))
+    )
+
+
 async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str, Any]]) -> AsyncIterator[str]:
     """Persist and stream one LiteLLM completion as genuine AG-UI SSE events.
 
@@ -148,7 +168,7 @@ async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str
         "content": "",
         "metadata": {"tanstack": {"createdAt": now(), "model": model, "runId": run_id}},
     }
-    history = model_messages(row["messages"], row["context"])
+    history = model_messages(row["messages"], row["context"], has_tools=bool(tools))
     row["messages"].append(assistant)
     terminal = False
     call_state: dict[int, dict[str, Any]] = {}
@@ -159,12 +179,21 @@ async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str
         yield sse("TEXT_MESSAGE_START", messageId=assistant["id"], role="assistant")
         params: dict[str, Any] = {"tools": proxy_tools(tools)} if tools else {}
         finish_reason = None
+        pending_text = ""
         async for chunk in stream_chat(model, history, **params):
             choices = chunk.get("choices") or []
             if not choices:
                 continue
             choice = choices[0]
             delta = choice.get("delta") or {}
+            # Hold leading JSON or a fenced block until it can be distinguished
+            # from a tool request. Ordinary replies keep streaming immediately.
+            if delta.get("content") and not assistant["content"]:
+                pending_text += delta["content"]
+                start = pending_text.lstrip()
+                delta = {**delta, "content": ""}
+                if start and not start.startswith(("{", "`")):
+                    delta["content"], pending_text = pending_text, ""
             events = apply_proxy_delta(assistant, call_state, allowed, delta)
             if choice.get("finish_reason"):
                 finish_reason = choice["finish_reason"]
@@ -179,6 +208,13 @@ async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str
             raise LLMError("LiteLLM stream had no completion finish reason; partial response retained")
         if finish_reason in {"length", "content_filter"}:
             raise LLMError(f"LiteLLM completion stopped with {finish_reason}; partial response retained")
+        if is_text_tool_request(pending_text):
+            if not call_state:
+                raise LLMError("The model tried to write a tool request as text. Ask again using an available Workbench action.")
+            # A native tool call takes precedence over its duplicate text.
+            pending_text = ""
+        if pending_text:
+            assistant["content"] += pending_text
         for state in call_state.values():
             if not state["started"]:
                 raise LLMError(f"LiteLLM returned an incomplete or unavailable browser tool: {state['name']}")
@@ -192,6 +228,8 @@ async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str
         pending = pending_calls(row["messages"])
         await store.save(row, status="awaiting_tools" if pending else "complete")
         terminal = True
+        if pending_text.strip():
+            yield sse("TEXT_MESSAGE_CONTENT", messageId=assistant["id"], delta=pending_text)
         for event in completion_events(assistant):
             yield event
         fields: dict[str, Any] = {
