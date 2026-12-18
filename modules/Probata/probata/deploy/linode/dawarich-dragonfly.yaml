@@ -1,0 +1,30 @@
+services:
+  dawarich-dragonfly:
+    image: local/propria-dawarich-dragonfly:1.30.0-9e1cef226563
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    command: [dragonfly, --logtostderr, --default_lua_flags=allow-undeclared-keys]
+    volumes:
+      - type: bind
+        source: /data/probata/volumes/dragonfly
+        target: /data
+        bind:
+          create_host_path: false
+    networks:
+      probata:
+        aliases: [dawarich-dragonfly]
+    healthcheck:
+      test: [CMD-SHELL, /usr/local/bin/healthcheck.sh]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  probata:
+    external: true
