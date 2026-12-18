@@ -1,4 +1,3 @@
-name: propria-holdings
 services:
   holdings:
     image: propria-holdings:ovh-20261209-36b754c
