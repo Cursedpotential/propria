@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
+	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -75,6 +76,24 @@ func (p *Provider) open(ctx context.Context, request Request, offset int64, rang
 	client := p.Clients[u.Scheme]
 	if client == nil {
 		return Source{}, nil, ErrUnavailable
+	}
+	if u.Scheme == "gdrive" && !ranged {
+		// Drive's configured client uses native file and revision IDs, rather
+		// than the S3 HEAD and GET methods on the lazy client.
+		opener := acquisition.HumanObjectSource{Clients: map[string]acquisition.ObjectGetter{u.Scheme: client}}
+		body, pins, err := opener.Open(ctx, humancontext.Source{
+			SourceRef: request.SourceRef, ProviderVersionID: request.VersionID, ETag: request.ExpectedETag,
+		})
+		if err != nil {
+			return Source{}, nil, providerError(err)
+		}
+		if pins.ByteLength <= 0 {
+			body.Close()
+			return Source{}, nil, ErrChanged
+		}
+		return Source{
+			SourceRef: pins.SourceRef, ETag: pins.ETag, VersionID: pins.ProviderVersionID, ByteLength: pins.ByteLength,
+		}, body, nil
 	}
 	headInput := &s3.HeadObjectInput{Bucket: aws.String(u.Host), Key: aws.String(key), IfMatch: aws.String(request.ExpectedETag)}
 	if request.VersionID != "" {
