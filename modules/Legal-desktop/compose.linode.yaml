@@ -1,0 +1,120 @@
+# Runtime uses the five exact images from deployed Git revision 8ead7d188c53af2a84214c40419f0116dc4317aa.
+# Build sources remain in deploy/. Stage the verified versioned images before deploying.
+services:
+  legal-api:
+    image: local/legal-workdesk-api:ovh-20261218
+    pull_policy: never
+    restart: unless-stopped
+    command: uvicorn legal_workspace.api.main:app --host 0.0.0.0 --port 8010 --no-access-log
+    ports:
+      - "${LEGAL_TAILNET_IP:?Set the server Tailnet IP}:8010:8010"
+    environment:
+      LEGAL_WORKSPACE_ENV: prod
+      LEGAL_WORKSPACE_STORE_DIR: /data/workspace
+      LEGAL_API_SERVICE: legal-api
+      EVIDENCE_PLATFORM_SERVICE: contextforge
+      MODEL_GATEWAY_SERVICE: model-gateway
+      EVIDENCE_PLATFORM_BASE_URL: http://contextforge:4444
+      PROBATA_RECORDS_MODE: LIVE
+      MODEL_GATEWAY_BASE_URL: http://model-gateway:4000
+      LEGAL_RENDERER_BASE_URL: http://legal-renderer:3000
+      OFFICE_EDITOR_PUBLIC_URL: https://${LEGAL_WORKSPACE_NATIVE_HOST:?Set the existing Legal native host}/office
+      OFFICE_EDITOR_INTERNAL_URL: http://legal-office:9980/office
+      OFFICE_WOPI_BASE_URL: http://legal-api:8010
+      OFFICE_HOST_ORIGIN: https://${LEGAL_WORKSPACE_NATIVE_HOST:?Set the existing Legal native host}
+      LEGAL_WORKSPACE_BYPASS_AUTH: "false"
+      LEGAL_TAILNET_OWNER_ACCESS: "true"
+      AUTHENTIK_ISSUER: ${AUTHENTIK_ISSUER}
+      AUTHENTIK_AUDIENCE: ${AUTHENTIK_AUDIENCE}
+      AUTHENTIK_JWKS_URL: ${AUTHENTIK_JWKS_URL}
+      AUTHENTIK_ALLOWED_GROUPS: ${AUTHENTIK_ALLOWED_GROUPS:-}
+      AUTHENTIK_REVIEW_GROUPS: ${AUTHENTIK_REVIEW_GROUPS:-advocatio-users}
+      LEGAL_BFF_SIGNING_SECRET: ${LEGAL_BFF_SIGNING_SECRET}
+      CF_GATEWAY_TOKEN: ${CF_GATEWAY_TOKEN:-}
+      LEGAL_MCP_GATEWAY_TOKEN: ${LEGAL_MCP_GATEWAY_TOKEN:-}
+      CONSIGNATIO_CATALOG_URL: ${CONSIGNATIO_CATALOG_URL:?Set the verified private catalog connection}
+      B2_KEY_ID: ${B2_KEY_ID:-}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:-}
+      B2_S3_ENDPOINT: ${B2_S3_ENDPOINT:-}
+      B2_REGION: ${B2_REGION:-}
+      FAMILY_COURT_TOOLKIT_STORE_URL: http://propria-surreal-forward:8000
+      FAMILY_COURT_TOOLKIT_STORE_USER: ${FAMILY_COURT_TOOLKIT_STORE_USER:-}
+      FAMILY_COURT_TOOLKIT_STORE_PASS: ${FAMILY_COURT_TOOLKIT_STORE_PASS:-}
+      TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
+    volumes:
+      - type: bind
+        source: /var/lib/legal-workspace/workspace
+        target: /data/workspace
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8010/health',timeout=4).status==200 else 1)""]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+    networks: [legal, probata]
+
+  legal-renderer:
+    image: local/legal-workdesk-renderer:ovh-20261218
+    pull_policy: never
+    restart: unless-stopped
+    command: [gotenberg, --chromium-disable-routes=true, --api-timeout=180s]
+    networks: [legal]
+
+  legal-web:
+    image: local/legal-workdesk-web:ovh-20261218
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      LEGAL_API_INTERNAL_URL: http://legal-api:8010
+      LEGAL_WEB_INTERNAL_URL: http://legal-web:3000
+      LEGAL_PUBLIC_HOST: ${LEGAL_PUBLIC_HOST:?Set the existing Legal private hostname}
+      LEGAL_BFF_SIGNING_SECRET: ${LEGAL_BFF_SIGNING_SECRET}
+    depends_on:
+      legal-api:
+        condition: service_healthy
+    networks: [legal]
+
+  legal-office:
+    image: local/legal-workdesk-office:ovh-20261218
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      aliasgroup1: http://legal-api:8010
+      server_name: ${LEGAL_WORKSPACE_NATIVE_HOST:?Set the existing Legal native host}
+      extra_params: >-
+        --o:ssl.enable=false
+        --o:ssl.termination=true
+        --o:net.service_root=/office
+        --o:net.frame_ancestors=https://${LEGAL_WORKSPACE_NATIVE_HOST:?Set the existing Legal native host}
+        --o:logging.level=warning
+        --o:welcome.enable=false
+    cap_add: [MKNOD]
+    healthcheck:
+      test: ["CMD", "/usr/bin/coolwsd", "--probe", "--use-env-vars"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks: [legal]
+
+  legal-gateway:
+    image: local/legal-workdesk-gateway:ovh-20261218
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${LEGAL_TAILNET_IP:?Set the server Tailnet IP}:3011:3000"
+    depends_on:
+      legal-web:
+        condition: service_started
+      legal-office:
+        condition: service_started
+    networks: [legal]
+
+networks:
+  legal:
+    name: legal
+  probata:
+    external: true
+    name: probata
