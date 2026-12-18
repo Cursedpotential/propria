@@ -14,7 +14,18 @@ http:
       middlewares: [court-filing-system-gateway]
       tls:
         certResolver: letsencrypt-dns
+    court-filing-system-local-mcp:
+      rule: "Host(`coolify-proxy`) && Path(`/court-filing-system/mcp`)"
+      entryPoints: [http]
+      service: court-filing-system
+      middlewares: [court-filing-system-local-peer, court-filing-system-local-path]
   middlewares:
+    court-filing-system-local-peer:
+      ipAllowList:
+        sourceRange: [__COURT_FILING_GATEWAY_CONTAINER_IPV4__]
+    court-filing-system-local-path:
+      replacePath:
+        path: /mcp
     court-filing-system-gateway:
       ipAllowList:
         sourceRange: [__COURT_FILING_GATEWAY_PEER_IPV4__, __COURT_FILING_GATEWAY_CONTAINER_IPV4__]
