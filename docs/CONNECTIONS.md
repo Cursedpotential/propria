@@ -46,7 +46,7 @@ Retired trials are omitted. The Windows terminal profile `coolify_tty-Feb` has t
 | Authentication PostgreSQL | `propria-auth-pg:5432` | Hetzner internal network. ContextForge and Logto databases. |
 | Dragonfly | `propria-dragonfly:6379` | Hetzner private network. ContextForge DB 0 and owner ForwardAuth DB 2. |
 | Seafile MariaDB | [Coolify application inventory](https://coolify.int.mitechconsult.com/api/v1/applications/gnzgkykprdutkia34nsnq7eq) | `db:3306` on the Seafile application network only. |
-| Temporal | `100.124.0.81:7233` | Native gRPC on the tailnet. The retained [legacy UI](https://temporal.int.mitechconsult.com/) returns 503 on namespace queries. |
+| Temporal | `100.124.0.81:7233` · [Dashboard](https://temporal.int.mitechconsult.com/) · [Tailscale service](https://temporal.tilapia-skilift.ts.net/) | Native gRPC on the tailnet. Both dashboards read live namespaces and workflows from Linode. |
 | Unity Catalog | [Catalog list](https://unity-catalog.int.mitechconsult.com/api/2.1/unity-catalog/catalogs) | Private API returned two catalogs. |
 | Think run databases | [Think connector](https://think.mcp.mitechconsult.com/mcp) | The host process owns embedded stores. Export retained graphs through Think. No separate Studio URL for an embedded process. |
 

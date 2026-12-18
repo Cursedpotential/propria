@@ -16,6 +16,8 @@ Court Filing System moved to Hetzner Coolify deployment `vssbvri6tzqjpcribo7akuj
 
 The OVH hosts were drained from 33 stale Tailscale service advertisements. Six on OVH App had no working target or no configured route. Twenty-seven on OVH Files had a refused local target or no configured route. The active Legal Work Desk and Legal API advertisements on OVH App and the old Temporal alias on OVH Files were left advertised while their replacements were verified. The original endpoint definitions, exact drained names and after-state are retained in the private host ledgers under `/var/lib/propria-operations/ovh-retirement/alias-drain-20261218`.
 
+Temporal UI moved to Linode Coolify app `yfjv0pthtq7q1e5v4qeh42lk`, deployment `b9gmodkhw5sszr1zbg3hiftl`, Git recipe `11463716f`. Both the private hostname and existing Tailscale service returned two real namespaces and the same existing workflow and run ID as the native workflow server. The external origin was denied. Private split DNS revision `14fc9f27c` was verified on Hetzner and Linode. The old Tailscale advertisement and route config were removed, and the old stack stopped. The old OVH-only B2 archive job also stopped after verification that its input contained zero files and had no running writer. Linode has its own current archival files on the existing persistent bind. A new off-host target for those files was not part of this cutover. See COMP-194.
+
 ## Actual residuals
 
 | Consumer | Verified state | Migration requirement |
