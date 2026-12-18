@@ -1,5 +1,5 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-21
-"""httpx client for the platform's headless OpenCode server (ovh-app :4096).
+"""httpx client for the platform's headless OpenCode worker.
 
 Request/response shapes below are reused VERBATIM from the proven-live `oc`
 CLI (C:/Users/matts/.claude/skills/opencode-ops/scripts/oc.py, byline
@@ -31,11 +31,8 @@ opencode's own OpenAPI doc. Key facts carried over from `oc.py`:
 - `GET /session/{id}` -> `{"id", "title", "directory", "cost", "tokens"}`.
 - `GET /` -> plain 200 liveness, no body contract assumed.
 
-Auth: HTTP Basic, native to `opencode serve` via
-OPENCODE_SERVER_USERNAME/OPENCODE_SERVER_PASSWORD (see compose.gateway.yaml)
-— sent only when settings.opencode_password is set. An empty password means
-no Authorization header at all, matching the pre-redeploy unauthenticated
-tailnet state this module was first built against.
+Platform uses the worker's mounted Basic credential. OpenCode routes inference
+through its dedicated LiteLLM provider.
 
 Never imports app.service/app.runtime — repo is the lowest SDK-touching
 layer (see tests/test_structure.py).
@@ -45,6 +42,7 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 
 import httpx
 
@@ -66,6 +64,14 @@ class OpenCodeError(Exception):
 
 
 def _auth() -> httpx.BasicAuth | None:
+    if settings.opencode_password_file:
+        try:
+            password = Path(settings.opencode_password_file).read_text(encoding="utf-8").strip()
+        except OSError:
+            raise OpenCodeError("OpenCode worker credential is unreadable", 503) from None
+        if not password:
+            raise OpenCodeError("OpenCode worker credential is empty", 503)
+        return httpx.BasicAuth(settings.opencode_username, password)
     if settings.opencode_password:
         return httpx.BasicAuth(settings.opencode_username, settings.opencode_password)
     return None
@@ -106,7 +112,7 @@ def check_liveness(timeout: float = _DEFAULT_TIMEOUT_S) -> bool:
         with httpx.Client(timeout=timeout, auth=_auth()) as client:
             response = client.get(f"{settings.opencode_url}/")
         return response.status_code == 200
-    except httpx.HTTPError:
+    except (httpx.HTTPError, OpenCodeError):
         return False
 
 
@@ -181,6 +187,7 @@ def send_message(
     """
     params = {"directory": directory} if directory else None
     body = {
+        "agent": "delegate",
         "model": {"providerID": provider_id, "modelID": model_id},
         "parts": [{"type": "text", "text": prompt}],
     }

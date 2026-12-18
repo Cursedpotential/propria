@@ -156,7 +156,11 @@ async def list_models(client: httpx.AsyncClient | None = None) -> list[str]:
         raise LlmError(f"LiteLLM /models answered with a body that is not a model list: {response.text[:200]}", 502) from None
     if not isinstance(data, list):
         return []
-    return sorted({item["id"] for item in data if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()})
+    return sorted({
+        item["id"] for item in data
+        if isinstance(item, dict) and item.get("mode") == "chat"
+        and isinstance(item.get("id"), str) and item["id"].strip()
+    })
 
 
 async def open_stream(

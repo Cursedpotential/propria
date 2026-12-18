@@ -98,8 +98,8 @@ class Settings(BaseSettings):
     opencode_url: str = ""
     opencode_username: str = "opencode"
     opencode_password: str | None = None
-    # provider/model, e.g. "groq/llama-3.3-70b-versatile" — overridable per request
-    opencode_model: str = "groq/llama-3.3-70b-versatile"
+    opencode_password_file: str = ""
+    opencode_model: str = ""
     # SINGLE shared session-workspace directory for ALL copilot sessions (not
     # per-session) — the workbench container can't mkdir on the gateway host,
     # so isolation comes from opencode's own session model, not per-session

@@ -43,6 +43,8 @@ def _split_model(model: str | None) -> tuple[str, str]:
     if "/" not in raw:
         raise CopilotError(f"model must be 'provider/model', got {raw!r}", 400)
     provider_id, model_id = raw.split("/", 1)
+    if provider_id != "propria" or not model_id:
+        raise CopilotError("Select a model from the Propria LiteLLM provider", 400)
     return provider_id, model_id
 
 
@@ -103,7 +105,7 @@ def list_models() -> list[dict]:
     out = []
     for provider in doc.get("all", []):
         pid = provider.get("id")
-        if pid not in connected:
+        if pid != "propria" or pid not in connected:
             continue
         out.append(
             {
