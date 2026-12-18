@@ -3,21 +3,21 @@
   "enabled_providers": [
     "propria"
   ],
-  "model": "propria/reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
-  "small_model": "propria/reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "model": "propria/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "small_model": "propria/nvidia/nemotron-3.5-lightning:free",
   "provider": {
     "propria": {
       "npm": "@ai-sdk/openai",
       "name": "Propria LiteLLM",
       "options": {
-        "baseURL": "http://litellm:4000/v1"
+        "baseURL": "{file:~/.config/propria/litellm-url}"
       },
       "models": {
-        "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free": {
+        "nvidia/nemotron-3-ultra-550b-a55b:free": {
           "name": "Nemotron Ultra (free)"
         },
-        "reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free": {
-          "name": "Nemotron Super VL (free)"
+        "nvidia/nemotron-3.5-lightning:free": {
+          "name": "Nemotron Lightning (free)"
         }
       }
     }

@@ -1,8 +1,8 @@
 """Install opt-in CLI profiles on the existing VPS devbox.
 
 Inputs: adjacent launcher source, installed coding clients, LITELLM_BASE_URL and existing gateway key.
-Outputs: three named launchers, OpenCode catalog and Codex profile/catalog. Existing
-native settings and credentials are unchanged; replaced managed files get backups.
+Outputs: three named launchers, OpenCode catalog and Codex profile/catalog.
+Add LiteLLM to devbox OpenCode alongside its independent providers.
 Use after copying these two source files into the existing devbox, never locally.
 """
 import copy, json, os, pathlib, pwd, shutil, subprocess, sys, urllib.request
@@ -16,7 +16,9 @@ owner=pwd.getpwnam('kasm-user')
 key=(root/'.codex/litellm-gateway.key').read_text().strip()
 req=urllib.request.Request(f'{base_url}/models',headers={'Authorization':'Bearer '+key})
 with urllib.request.urlopen(req,timeout=30) as response: catalog=json.load(response)
-models={x['id']:{'name':x['id']} for x in catalog['data'] if x['id'] in ('nemotron-fast','oss-coder') or x['id'].split('/')[0] in ('chat','coding','reasoning','vision')}
+models={x['id']:{'name':x['id']} for x in catalog['data'] if x.get('mode') == 'chat' and '/' in x['id'] and not x['id'].startswith('reasoning/')}
+if 'nvidia/nemotron-3.5-lightning:free' not in models:
+    raise SystemExit('Free default missing from the chat catalog')
 def write(path,text,mode=0o600):
     """Save one managed setting and preserve its previous contents when changed."""
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -26,6 +28,7 @@ def write(path,text,mode=0o600):
     path.write_text(text)
     os.chmod(path,mode);os.chown(path,owner.pw_uid,owner.pw_gid)
     os.chown(path.parent,owner.pw_uid,owner.pw_gid)
+write(root/'.config/propria/litellm-url',base_url+'\n')
 launcher=root/'.local/libexec/propria-litellm-client.py'
 write(launcher,pathlib.Path(__file__).with_name('litellm-client.py').read_text(),0o700)
 for client in ('claude','opencode','codex'):
@@ -36,12 +39,19 @@ for client in ('claude','opencode','codex'):
     elif entry.exists(): raise RuntimeError('Existing launcher conflicts: '+str(entry))
     else: entry.symlink_to(launcher)
     os.lchown(entry,owner.pw_uid,owner.pw_gid)
-config={'provider':{'propria_litellm':{'npm':'@ai-sdk/openai-compatible','name':'Propria LiteLLM','options':{'baseURL':base_url,'apiKey':'{env:LITELLM_MASTER_KEY}'},'models':models}}}
+config={'provider':{'propria_litellm':{'npm':'@ai-sdk/openai-compatible','name':'Propria LiteLLM','options':{'baseURL':base_url,'apiKey':'{env:LITELLM_API_KEY}'},'models':models}}}
 write(root/'.config/propria/opencode-litellm.json',json.dumps(config,indent=2)+'\n')
+native=root/'.config/opencode/opencode.json'
+if native.is_file():
+    settings=json.loads(native.read_text())
+    gateway=copy.deepcopy(config['provider']['propria_litellm'])
+    gateway['options']['apiKey']='{file:~/.codex/litellm-gateway.key}'
+    settings.setdefault('provider',{})['propria_litellm']=gateway
+    write(native,json.dumps(settings,indent=2,ensure_ascii=False)+'\n')
 bundled=json.loads(subprocess.check_output(['codex','debug','models','--bundled']))['models'][0]
 kept=['shell_type','visibility','supported_in_api','truncation_policy','base_instructions']
 catalog_models=[]
-for i,model in enumerate(('reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free','nemotron-fast','oss-coder')):
+for i,model in enumerate(models):
     item={k:copy.deepcopy(bundled[k]) for k in kept}
     item.update(slug=model,display_name=model+' (LiteLLM)',description='Propria gateway route',priority=i,
                 default_reasoning_level=None,supported_reasoning_levels=[],context_window=32768,
@@ -50,7 +60,7 @@ for i,model in enumerate(('reasoning/openrouter-free/nvidia/nemotron-3.5-super-v
                 use_responses_lite=False,additional_speed_tiers=[],service_tiers=[])
     catalog_models.append(item)
 write(root/'.codex/litellm-models.json',json.dumps({'models':catalog_models},indent=2)+'\n')
-profile=f'''model = "reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free"
+profile=f'''model = "nvidia/nemotron-3.5-lightning:free"
 model_provider = "propria_litellm"
 model_catalog_json = "/home/kasm-user/.codex/litellm-models.json"
 

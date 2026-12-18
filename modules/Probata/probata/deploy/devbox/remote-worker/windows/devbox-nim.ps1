@@ -1,6 +1,8 @@
 param(
     [string]$Prompt,
-    [ValidateSet('ultra', 'super', 'gptoss', 'nemotron', 'minimax')][string]$Model = 'ultra',
+    [ValidateSet('ultra', 'ultra-free', 'lightning-free', 'nemotron', 'minimax')][string]$Model = 'ultra',
+    [string]$WorkerHost = $env:RUNTIME_HOST,
+    [string]$IdentityFile = $env:RUNTIME_HOST_KEY,
     [string]$WorkDir = '/home/kasm-user/agent-sandbox',
     [switch]$AllowShell,
     [switch]$Json,
@@ -8,15 +10,18 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$sshArgs = @('-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', 'ovh-files-ts')
-$lookup = 'sudo -n docker ps --quiet --no-trunc --filter label=com.docker.compose.project=pd3xc78ahqkfswq12bpfqgy1 --filter label=com.docker.compose.service=devbox --filter label=coolify.managed=true'
+if (!$WorkerHost) { throw 'Set RUNTIME_HOST or pass -WorkerHost for the Linode devbox.' }
+$sshArgs = @('-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8')
+if ($IdentityFile) { $sshArgs += @('-i', $IdentityFile) }
+$sshArgs += $WorkerHost
+$lookup = 'sudo -n docker ps --quiet --no-trunc --filter label=com.docker.compose.project=propria-devbox --filter label=com.docker.compose.service=devbox'
 $ids = @(& ssh @sshArgs $lookup)
 if ($LASTEXITCODE -ne 0 -or $ids.Count -ne 1 -or $ids[0] -notmatch '^[0-9a-f]{64}$') {
-    throw 'Could not resolve exactly one managed Kasm devbox on ovh-files-ts.'
+    throw 'Could not resolve exactly one managed devbox.'
 }
 $container = $ids[0]
 if ($Check) {
-    & ssh @sshArgs "sudo -n docker exec --user root $container /usr/bin/test -x /root/.local/libexec/propria-worker && sudo -n docker exec --user kasm-user $container /usr/bin/codex --version"
+    & ssh @sshArgs "sudo -n docker exec --user root $container /usr/bin/test -x /root/.local/libexec/propria-worker && sudo -n docker exec --user kasm-user $container codex --version"
     exit $LASTEXITCODE
 }
 if ([string]::IsNullOrWhiteSpace($Prompt)) {
@@ -26,10 +31,6 @@ if ($WorkDir -notmatch '^/home/kasm-user/(?:[A-Za-z0-9_ .-]+/)*[A-Za-z0-9_ .-]+$
     throw 'Select a scoped workspace within /home/kasm-user.'
 }
 $mode = if ($AllowShell) { 'workspace-write' } else { 'read-only' }
-if ($Model -in @('gptoss', 'nemotron', 'minimax')) {
-    & ssh @sshArgs "sudo -n docker exec --user kasm-user $container /home/kasm-user/.local/bin/codex-nim-background"
-    if ($LASTEXITCODE -ne 0) { throw 'The existing NIM relay did not start.' }
-}
 $remote = "sudo -n docker exec -i --user root $container /root/.local/libexec/propria-worker $mode '$WorkDir' new $Model"
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $OutputEncoding

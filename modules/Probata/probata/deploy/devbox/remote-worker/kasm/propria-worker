@@ -20,9 +20,9 @@ STORE = Path("/root/.local/state/propria-worker")
 HOME = Path("/home/kasm-user")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 MODELS = {
-    "ultra": "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
-    "super": "reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free",
-    "gptoss": "openai/gpt-oss-20b",
+    "ultra": "nvidia/nemotron-3-ultra-550b-a55b",
+    "ultra-free": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "lightning-free": "nvidia/nemotron-3.5-lightning:free",
     "nemotron": "nvidia/nemotron-3.5-lightning-30b-a3b",
     "minimax": "minimaxai/minimax-m3.1-flash",
 }

@@ -6,7 +6,19 @@ The active [Coolify application](../../../../../compose.litellm-hetzner.yaml) ru
 
 Use the live LiteLLM administration API to add or update database routes. Reference upstream credentials with `os.environ/NAME`. Use the provider's actual model ID as the public name. Keep aliases used by existing callers. Probe the intended operation before making a model selectable. Model changes do not need a redeploy.
 
-The ContextForge virtual key scopes model access. Use the [provider editor](../docker/contextforge-web-ui/README.md#connect-a-provider) for its connections. Keep the master key out of application settings and browser forms.
+## One application credential
+
+Coolify's Propria project holds `LITELLM_API_KEY` for the `propria-inference` virtual key and `LITELLM_BASE_URL` for callers on the private network. Use runtime-only references to `{{project.LITELLM_API_KEY}}` and `{{project.LITELLM_BASE_URL}}` in new application consumers. Only the proxy needs the upstream OpenRouter secret. The LiteLLM administrator credential is reserved for administration. The separate devbox agent credential permits only the two A2A paths.
+
+For a key rotation, update the protected project variable once. Redeploy the existing MCP runtime in Coolify so its runtime-only `LITELLM_WORKSPACE_KEY` reference resolves the change. With OpenCode worker tasks idle, run [sync-consumers.ps1](sync-consumers.ps1) from the administrative workstation. It verifies the deployed key with LiteLLM, refreshes both ContextForge provider records through the gateway API, updates the mounted Platform and Proffer key files and the devbox reader, and restarts the OpenCode worker if its authentication cache changed. These clients need a refresh after a variable change. Changing model permissions on the existing key takes effect centrally.
+
+```powershell
+$hostsForSync = @{GatewayHost=$env:BUILD_HOST; WorkerHost=$env:RUNTIME_HOST; IdentityFile=$env:RUNTIME_HOST_KEY}
+./sync-consumers.ps1 @hostsForSync
+./sync-consumers.ps1 @hostsForSync -Check
+```
+
+The script expects authorized SSH destinations with the same identity and the current managed service names. Verify a real query and a blocked model before retiring the prior credential. Use the [provider editor](../docker/contextforge-web-ui/README.md#connect-a-provider) for connections. OpenCode is the owner-approved exception. Its interactive profile can select independent upstream providers alongside Propria LiteLLM. The remote delegate retains its dedicated profile.
 
 ## Select a model
 
@@ -14,7 +26,7 @@ Open [Providers](https://contextforge-ui.int.mitechconsult.com/app/llm/providers
 
 Applications can read the ContextForge chat list at `GET /v1/llmchat/gateway/models` and send the selected ID as `model` to `POST /v1/chat/completions`. Keep the returned `model` with the result. Use an explicit ID such as `nvidia/nemotron-3.5-lightning-30b-a3b` for attribution. The free default is `nvidia/nemotron-3.5-lightning:free`. Choosing `openrouter/free` returns that router ID and obscures the underlying model. A `latest` name can also change over time.
 
-The ContextForge key permits free OpenRouter chat selections and the approved decision catalog. Choose a free decision first. Paid decisions require explicit model selection. There is no automatic promotion to a paid decision. Four compatibility names remain available to existing callers outside the picker. Other LiteLLM clients have separate permissions.
+The shared key permits free OpenRouter chat selections and the approved decision catalog. Choose a free decision first. Paid decisions require explicit selection. There is no automatic promotion to a paid decision. Existing compatibility names remain outside the picker, including the registered asymmetric embedding route for Platform search. Keep both search query and passage operations in the same vector space.
 
 ## Call a specialist
 

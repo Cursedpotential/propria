@@ -21,10 +21,10 @@ def main():
         if not args or args[0] not in ('claude', 'opencode', 'codex'):
             raise SystemExit('Usage: litellm-client.py claude|opencode|codex [native arguments]')
         name, args = args[0], args[1:]
-    base_url = os.environ.get('LITELLM_BASE_URL', '').strip().rstrip('/')
+    root = Path.home()
+    base_url = (os.environ.get('LITELLM_BASE_URL') or (root / '.config/propria/litellm-url').read_text()).strip().rstrip('/')
     if not base_url:
         raise SystemExit('LITELLM_BASE_URL is not set')
-    root = Path.home()
     key_path = root / '.codex/litellm-gateway.key'
     if not key_path.is_file():
         raise SystemExit('Missing existing gateway credential: ~/.codex/litellm-gateway.key')
@@ -32,8 +32,9 @@ def main():
     if not key:
         raise SystemExit('The existing LiteLLM gateway credential is empty')
     env = os.environ.copy()
-    env['LITELLM_MASTER_KEY'] = key
-    model = env.get('PROPRIA_MODEL', 'reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free')
+    env.pop('LITELLM_MASTER_KEY', None)
+    env['LITELLM_API_KEY'] = key
+    model = env.get('PROPRIA_MODEL', 'nvidia/nemotron-3.5-lightning:free')
     executable = shutil.which(name)
     if name == 'claude':
         env.pop('ANTHROPIC_API_KEY', None)
@@ -41,6 +42,10 @@ def main():
                    ANTHROPIC_MODEL=model, ANTHROPIC_DEFAULT_OPUS_MODEL=model,
                    ANTHROPIC_DEFAULT_SONNET_MODEL=model, ANTHROPIC_DEFAULT_HAIKU_MODEL=model)
     elif name == 'opencode':
+        if args[:1] == ['models']:
+            # Enumerate managed models without booting unrelated desktop plugins.
+            env.setdefault('XDG_CONFIG_HOME', str(root / '.config/propria'))
+            env.setdefault('OPENCODE_DISABLE_MODELS_FETCH', '1')
         executable = executable or str(root / '.local/share/opencode-worker/program/node_modules/.bin/opencode')
         config = json.loads((root / '.config/propria/opencode-litellm.json').read_text())
         config['model'] = 'propria_litellm/' + model

@@ -1,6 +1,6 @@
 # Devbox agent workers
 
-The hosted Codex and OpenCode workers run in the existing Coolify Kasm devbox on `ovh-files`. The Windows launcher and the shared ContextForge tool call the same server-side Codex worker. The parent session sends a bounded request and can poll or resume a task by its ID.
+The hosted Codex and OpenCode workers run in the Linode devbox. The Windows launcher and the shared ContextForge tool call the same server-side Codex worker. The parent session sends a bounded request and can poll or resume a task by its ID.
 
 ## Use
 
@@ -11,7 +11,7 @@ On an authorized workstation with the existing ContextForge credential, run:
 & "$env:USERPROFILE\.codex\devbox-agent.ps1" -Harness opencode -Prompt 'Group the following supplied entries by component: ...'
 ```
 
-For a direct SSH-backed Codex task, `devbox-nim.ps1` defaults to the free Nemotron Ultra route and a read-only `/home/kasm-user/agent-sandbox` workspace. Specify one scoped directory with `-WorkDir`. Use `-AllowShell` for workspace writes. Read-only mode also supports shell commands that inspect files. `-Json` streams the worker events. The optional `super` model uses the explicit free gateway alias. `gptoss`, `nemotron`, and `minimax` use the separate local NVIDIA relay.
+For a direct SSH-backed Codex task, set `RUNTIME_HOST` and `RUNTIME_HOST_KEY` for Linode. The `devbox-nim.ps1` launcher defaults to the existing NVIDIA Ultra route and a read-only `/home/kasm-user/agent-sandbox` workspace. Use `-Model ultra-free` or `-Model lightning-free` for free OpenRouter routes through LiteLLM. The `nemotron` and `minimax` choices also use LiteLLM. Specify one scoped directory with `-WorkDir`. Use `-AllowShell` for workspace writes. Read-only mode also supports shell commands that inspect files. `-Json` streams the worker events. See [shared inference configuration](../../litellm-model-gateway/README.md).
 
 The public client entry is `https://mcp.mitechconsult.com/agent-workers/mcp`. The OpenCode delegate serves supplied-material tasks with tools disabled. The human portal defaults to its separate interactive build agent with permission prompts. Send jobs requiring workspace reads, tests, or edits to Codex.
 

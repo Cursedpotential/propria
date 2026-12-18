@@ -6,13 +6,14 @@ import os
 import socketserver
 import stat
 import sys
+from urllib.parse import urlsplit
 
 MODELS = {
-    "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free": "gateway",
-    "reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free": "gateway",
-    "openai/gpt-oss-20b": "nim",
-    "nvidia/nemotron-3.5-lightning-30b-a3b": "nim",
-    "minimaxai/minimax-m3.1-flash": "nim",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "minimaxai/minimax-m3.1-flash",
 }
 def read_gateway_key():
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -64,7 +65,7 @@ class Responses(http.server.BaseHTTPRequestHandler):
                 self.send_error(400, "Only local worker tools are supported")
                 return
             payload["store"] = False
-            conn = http.client.HTTPConnection(*self.server.upstream, timeout=120)
+            conn = http.client.HTTPSConnection(self.server.upstream, timeout=120)
             try:
                 headers = {
                     "Content-Type": "application/json",
@@ -93,11 +94,16 @@ class UnixHTTP(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
 
 model = sys.argv[2]
-upstream = MODELS[model]
-key = read_gateway_key() if upstream == "gateway" else None
+if model not in MODELS:
+    raise SystemExit("Unknown worker model")
+with open("/root/.local/libexec/litellm-url", encoding="utf-8") as source:
+    upstream = urlsplit(source.read().strip())
+if upstream.scheme != "https" or not upstream.hostname or upstream.path.rstrip("/") != "/v1":
+    raise SystemExit("Expected a private LiteLLM HTTPS v1 endpoint")
+key = read_gateway_key()
 with UnixHTTP(sys.argv[1], Responses) as server:
     os.chmod(sys.argv[1], 0o600)
     server.key = key
     server.model = model
-    server.upstream = ("litellm", 4000) if upstream == "gateway" else ("127.0.0.1", 4446)
+    server.upstream = upstream.netloc
     server.serve_forever()
