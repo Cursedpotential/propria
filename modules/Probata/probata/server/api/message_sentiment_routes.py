@@ -8,13 +8,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
+from server.analysis.message_discourse import DiscourseReceipt, pin_discourse_run
 from server.analysis.message_sentiment import (
-    RUN_PREFIX, WORKFLOW, Receipt, Selection, SelectionError, pin_run, read_selection,
+    RUN_PREFIX, WORKFLOW, Receipt, Selection, SelectionError, read_selection,
 )
 from server.decider import Decider, require_decider
 
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/v1/sms/sentiment/runs", tags=["sms"])
 class SentimentRun(BaseModel):
     run_id: str
     state: str
-    receipt: Receipt | None = None
+    receipt: Annotated[Receipt | DiscourseReceipt, Field(discriminator="recipe")] | None = None
     error: str | None = None
 
 
@@ -41,7 +42,7 @@ async def read_run(run_id: RunID, _actor: Owner) -> SentimentRun:
     state = run["status"]
     if state == "completed":
         client = await temporal_bridge.connect()
-        receipt = Receipt.model_validate(await client.get_workflow_handle(run_id).result())
+        receipt = await client.get_workflow_handle(run_id).result()
         return SentimentRun(run_id=run_id, state=state, receipt=receipt)
     return SentimentRun(
         run_id=run_id, state=state,
@@ -58,7 +59,7 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
         rows = await run_in_threadpool(read_selection, body)
     except SelectionError as exc:
         raise HTTPException(422, str(exc)) from None
-    pin = pin_run(rows, model)
+    pin = pin_discourse_run(rows, model)
     run_id = pin["run_id"]
     client = await temporal_bridge.connect()
     try:
@@ -66,7 +67,7 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
             WORKFLOW, pin, id=run_id, task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
-            execution_timeout=timedelta(minutes=3),
+            execution_timeout=timedelta(minutes=12),
         )
     except WorkflowAlreadyStartedError:
         return await read_run(run_id, actor)
