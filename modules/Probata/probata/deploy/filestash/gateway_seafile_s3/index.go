@@ -66,7 +66,8 @@ func register(router *mux.Router) error {
 		stores.roots[c.Bucket] = root
 		prefix := "/dav/" + c.Bucket
 		lock := share.NewWebdavLock()
-		router.PathPrefix(prefix + "/").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		source := "/source/" + c.Bucket + "/"
+		handler := func(w http.ResponseWriter, r *http.Request) {
 			u, p, ok := r.BasicAuth()
 			if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(user)) != 1 || subtle.ConstantTimeCompare([]byte(p), []byte(secret)) != 1 {
 				w.Header().Set("WWW-Authenticate", `Basic realm="Filestash"`)
@@ -77,9 +78,20 @@ func register(router *mux.Router) error {
 				http.Error(w, "Invalid path", 400)
 				return
 			}
+			if strings.HasPrefix(r.URL.Path, source) {
+				d, ok := backend.(*driveRoot)
+				if !ok {
+					http.Error(w, "Drive profile required", http.StatusBadRequest)
+					return
+				}
+				d.revision(w, r, strings.TrimPrefix(r.URL.Path, source))
+				return
+			}
 			h := webdav.Handler{Prefix: prefix, FileSystem: share.NewWebdavFs(backend, c.Bucket, root, r), LockSystem: lock}
 			h.ServeHTTP(w, r)
-		})
+		}
+		router.PathPrefix(prefix + "/").HandlerFunc(handler)
+		router.PathPrefix(source).HandlerFunc(handler)
 	}
 	server := gofakes3.New(stores, gofakes3.WithV4Auth(map[string]string{user: secret}))
 	router.MatcherFunc(func(r *http.Request, _ *mux.RouteMatch) bool {

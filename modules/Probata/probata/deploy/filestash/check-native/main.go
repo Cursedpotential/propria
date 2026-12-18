@@ -14,6 +14,17 @@ func main() {
 	}
 	failed := false
 	for _, c := range input {
+		if len(os.Args) == 3 {
+			if c.Bucket != os.Args[1] {
+				continue
+			}
+			if err := c.VerifySource(os.Args[2]); err != nil {
+				fmt.Printf("%s source check failed (%T)\n", c.Bucket, err)
+				os.Exit(1)
+			}
+			fmt.Printf("%s native source revision verified\n", c.Bucket)
+			return
+		}
 		if err := c.Verify(); err != nil {
 			fmt.Printf("%s metadata check failed (%T)\n", c.Bucket, err)
 			failed = true
@@ -21,7 +32,7 @@ func main() {
 		}
 		fmt.Printf("%s native %s root verified\n", c.Bucket, c.Backend)
 	}
-	if failed {
+	if failed || len(os.Args) != 1 {
 		os.Exit(1)
 	}
 }

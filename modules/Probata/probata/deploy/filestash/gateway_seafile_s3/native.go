@@ -28,6 +28,7 @@ type Profile struct {
 }
 
 type grant struct {
+	SourceRoot string `json:"root_folder_id"`
 	ClientID     string `json:"client_id"`
 	ClientSecret string `json:"client_secret"`
 	Refresh      string `json:"refresh_token"`
@@ -71,7 +72,17 @@ func (c Profile) connect() (common.IBackend, error) {
 		if root.Trashed || root.MimeType != folder {
 			return nil, errors.New("invalid Drive root")
 		}
-		return &driveRoot{GDrive: native, root: root}, nil
+		source := root
+		if g.SourceRoot != "" && g.SourceRoot != c.Root {
+			source, err = native.Client.Files.Get(g.SourceRoot).Fields(fields).Do()
+			if err != nil {
+				return nil, err
+			}
+			if source.Trashed || source.MimeType != folder {
+				return nil, errors.New("invalid Drive source root")
+			}
+		}
+		return &driveRoot{GDrive: native, root: root, source: source}, nil
 	case "s3":
 		if g.Access == "" || g.Secret == "" || g.Endpoint == "" || g.Region == "" || !bucketName.MatchString(c.Root) {
 			return nil, errors.New("incomplete S3 connection")
@@ -86,6 +97,7 @@ func (c Profile) connect() (common.IBackend, error) {
 type driveRoot struct {
 	gdrive.GDrive
 	root    *drive.File
+	source  *drive.File
 	writing sync.Map
 }
 

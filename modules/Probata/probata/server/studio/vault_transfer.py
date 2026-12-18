@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 import httpx
-from casebible_index.gdrive_store import GDriveCredentials, GoogleDriveStore
+from server.studio.filestash_source import DriveSource
 from casebible_index.object_store import StoreCredentials
 from casebible_index.investigation.container_move import CaseVaultStore
 from propria_containerkit.workspace import digest_id, utcnow
@@ -22,19 +22,18 @@ from server.studio.seafile_client import VaultClient, copy_verified
 def source_store(client, source, profile):
     config = Path(os.environ["PROPRIA_FILESTASH_PROFILES"])
     entry, = [e for e in json.loads(config.read_text()) if e["Bucket"] == profile]
-    credentials = config.parent / Path(entry["Credentials"]).name
     bucket = source["bucket"]
-    if source["storage_scheme"] == "gdrive":
-        return GoogleDriveStore(GDriveCredentials.from_path(str(credentials)), bucket, client)
+    if source["storage_scheme"] == "gdrive" and entry["Backend"] == "gdrive":
+        return DriveSource(client, profile, source)
     if source["storage_scheme"] == "linode" and entry["Root"] == bucket:
+        credentials = config.parent / Path(entry["Credentials"]).name
         return CaseVaultStore(StoreCredentials.from_document(json.loads(credentials.read_text())), bucket, client)
     raise ValueError("Unsupported migration source")
 
 
 async def current(store, source):
-    if isinstance(store, GoogleDriveStore):
-        await store.recovery_source(source["version"], source["size"], source["sha256"])
-        return True
+    if isinstance(store, DriveSource):
+        return await store.head_optional(source["key"]) is not None
     info = await store.head_object(source["key"])
     return info["version_id"] == source["version"] and info["size"] == source["size"]
 
@@ -101,6 +100,8 @@ async def stage(args, vault, client):
 
     def store_for(src):
         key = (src["storage_scheme"], src["bucket"])
+        if src["storage_scheme"] == "gdrive":
+            key += (src["key"], src["version"], src["size"], src["sha256"])
         if key not in stores:
             stores[key] = source_store(client, src, args.profile[src["storage_scheme"]])
         return stores[key]

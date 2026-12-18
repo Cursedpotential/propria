@@ -1,0 +1,61 @@
+"""Read and retire exact Studio source versions through Filestash's native Drive connection."""
+
+import os
+from urllib.parse import quote
+
+import httpx
+
+
+class DriveSource:
+    def __init__(self, client, profile, pin):
+        self.client = client
+        self.pin = pin
+        self.auth = httpx.BasicAuth(os.environ["FILESTASH_SEAFILE_S3_ACCESS_KEY_ID"],
+                                    os.environ["FILESTASH_SEAFILE_S3_SECRET_ACCESS_KEY"])
+        key = pin["key"]
+        if any(part in ("", ".", "..") for part in key.split("/")) or not pin["sha256"]:
+            raise ValueError("Invalid Studio Drive source")
+        base = os.environ["PROPRIA_FILESTASH_ORIGIN"].rstrip("/")
+        self.url = f"{base}/source/{quote(profile, safe='')}/{quote(key)}"
+        self.headers = {"X-Propria-Source-Version": pin["version"], "X-Propria-SHA256": pin["sha256"],
+                        "Accept-Encoding": "identity"}
+
+    def check(self, response, key, version):
+        if response.status_code != 410:
+            response.raise_for_status()
+        if (key != self.pin["key"] or version != self.pin["version"]
+                or response.headers["X-Propria-Source-Version"] != version
+                or response.headers["X-Propria-SHA256"] != self.pin["sha256"]):
+            raise ValueError("Filestash Drive revision mismatch")
+        if response.status_code not in (204, 410) and (response.status_code != 200
+                                            or int(response.headers["content-length"]) != self.pin["size"]):
+            raise ValueError("Filestash Drive length mismatch")
+
+    async def head_optional(self, key):
+        response = await self.client.head(self.url, headers=self.headers, auth=self.auth)
+        self.check(response, key, self.pin["version"])
+        if response.status_code == 410:
+            return None
+        return dict(version=self.pin["version"], size=self.pin["size"],
+                    can_trash=response.headers["X-Propria-Can-Trash"] == "true")
+
+    async def stream(self, key, *, version_id):
+        async with self.client.stream("GET", self.url, headers=self.headers, auth=self.auth) as response:
+            self.check(response, key, version_id)
+            response.raise_for_status()
+            async for chunk in response.aiter_raw():
+                yield chunk
+
+    async def hide_version(self, key, version):
+        if key != self.pin["key"] or version != self.pin["version"]:
+            raise ValueError("Drive source changed before retirement")
+        pin = await self.head_optional(key)
+        if pin:
+            if not pin["can_trash"]:
+                raise ValueError("Drive source cannot be moved to Trash")
+            response = await self.client.delete(self.url, headers=self.headers, auth=self.auth)
+            self.check(response, key, version)
+            if response.status_code != 204:
+                raise ValueError("Drive trash unconfirmed")
+        return {"state": "hidden" if pin else "already_hidden",
+                "delete_marker_version": "trash:" + version.split(":", 1)[0]}
