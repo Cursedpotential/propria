@@ -2,7 +2,7 @@
 # This release reuses the verified on-host image and existing storage identity.
 services:
   filestash:
-    image: propria-filestash:native94
+    image: propria-filestash:source-preview-ceebbde520f1
     pull_policy: never
     restart: unless-stopped
     init: true
