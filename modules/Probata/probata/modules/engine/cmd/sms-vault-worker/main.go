@@ -4,14 +4,18 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/Cursedpotential/probata/engine/smsraw"
-	"github.com/lowcarbdev/sbv/pkg/rawcopy"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 	"log"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/Cursedpotential/probata/engine/smsraw"
+	"github.com/Cursedpotential/probata/engine/sourcepreview"
+	"github.com/lowcarbdev/sbv/pkg/rawcopy"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 )
 
 func setting(k string) string {
@@ -49,6 +53,21 @@ func main() {
 	fmt.Println("Verified library", string(info))
 	w := worker.New(c, queue, worker.Options{MaxConcurrentActivityExecutionSize: 1, MaxConcurrentWorkflowTaskExecutionSize: 2})
 	smsraw.RegisterVault(w, cfg)
+	if origin := strings.TrimSpace(os.Getenv("PROPRIA_FILESTASH_ORIGIN")); origin != "" {
+		token, err := os.ReadFile(setting("PROPRIA_VAULT_WORKER_TOKEN_FILE"))
+		if err != nil || strings.TrimSpace(string(token)) == "" {
+			log.Fatal("missing vault worker token")
+		}
+		preview, err := sourcepreview.NewFileStashPreview(
+			setting("PROPRIA_WORKER_PLATFORM_URL"), origin, strings.TrimSpace(string(token)),
+			setting("FILESTASH_SEAFILE_S3_ACCESS_KEY_ID"), setting("FILESTASH_SEAFILE_S3_SECRET_ACCESS_KEY"),
+		)
+		if err != nil {
+			log.Fatal(err)
+		}
+		w.RegisterWorkflowWithOptions(sourcepreview.Workflow, workflow.RegisterOptions{Name: sourcepreview.WorkflowName})
+		w.RegisterActivityWithOptions(preview.Read, activity.RegisterOptions{Name: sourcepreview.ActivityName})
+	}
 	if err := w.Run(worker.InterruptCh()); err != nil {
 		log.Fatal(err)
 	}
