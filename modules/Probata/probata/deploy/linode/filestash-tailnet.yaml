@@ -70,7 +70,7 @@ services:
     working_dir: /home/nonroot
     ports:
     - 127.0.0.1:3023:4180
-    - \${FILESTASH_LINODE_BIND_ADDRESS:?Set FILESTASH_LINODE_BIND_ADDRESS}:3023:4180
+    - ${FILESTASH_LINODE_BIND_ADDRESS:?Set FILESTASH_LINODE_BIND_ADDRESS}:3023:4180
 networks:
   probata:
     external: true
