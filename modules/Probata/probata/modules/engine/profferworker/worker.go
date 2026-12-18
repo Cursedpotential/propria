@@ -95,7 +95,7 @@ type Registrations struct {
 	// ContextSource records discoverable native source identity before any parser runs.
 	// Inputs: the existing platform registration store. Outputs: one named Activity.
 	// Effects: registration write only; choose for context-v1, not legacy retention.
-	ContextSource activities.ContextSourceRegistrationActivities
+	ContextSource         activities.ContextSourceRegistrationActivities
 	Lifecycle             activities.SourceLifecycleActivities
 	FilesystemObservation activities.SourceObservationActivities
 	InventoryObservation  activities.SourceObservationActivities
@@ -250,6 +250,7 @@ func RegisterAll(registrar interface {
 	registrar = operatingRegistrar{registrar}
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
+	registrar.RegisterWorkflowWithOptions(analyzeInitialMessageSentiment, workflow.RegisterOptions{Name: initialMessageSentimentWorkflow})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ReviewClaim, workflow.RegisterOptions{Name: chatshistory.ClaimReviewName})

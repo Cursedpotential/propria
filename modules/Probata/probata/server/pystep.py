@@ -126,6 +126,7 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.entity_event_activities",
         "extract_retained_semantica_activity",
     ),
+    "initial_message_sentiment": ("server.analysis.message_sentiment", "initial_message_sentiment"),
     "resolve_claim_review": ("server.analysis.claim_assessment", "resolve_claim_review"),
     "verify_claim_source": ("server.analysis.claim_assessment", "verify_claim_source"),
     "save_claim_assessment": ("server.analysis.claim_assessment", "save_claim_assessment"),
