@@ -660,6 +660,8 @@ def _package_placement_receipt(ws, plan, relocation, package_id, placed, members
 def _verify_vault_package_placement(ws, store, vault, plan, relocation, package_id, placed, source_ids,
                                     folder):
     """Read the committed vault originals after Studio has sealed the Package move."""
+    from anyio import from_thread
+
     from propria_containerkit.metadata_paths import PACKAGE_METADATA, package_metadata_prefix
     from server.studio.placement import vault_location
     from server.studio.vault_delivery import verify_head
@@ -673,7 +675,7 @@ def _verify_vault_package_placement(ws, store, vault, plan, relocation, package_
     move = snapshot["_move"]
     operations = [item["operation"] for item in move["members"]
                   if item["association_ids"] or item["path"].endswith(f"/{PACKAGE_METADATA}/package.yaml")]
-    asyncio.run(verify_head(move, operations))
+    from_thread.run(verify_head, move, operations)
     if snapshot != read_workspace_catalog(*selection):
         raise HTTPException(409, "Studio placement changed during Package verification")
 
