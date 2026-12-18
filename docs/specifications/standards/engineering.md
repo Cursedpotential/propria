@@ -4,6 +4,8 @@
 
 ## Shared implementation and coordination
 
+- Route application and Platform model calls through LiteLLM, including semantic search, workers and specialist functions. Use the same application policy and protected Coolify project variable `LITELLM_API_KEY`. Upstream credentials belong at the gateway. Prefer free decisions and require explicit selection for paid decisions. Standalone OpenCode may also connect directly to providers. Its hosted application worker follows the application policy. See the [inference guide](../../../modules/Probata/probata/deploy/litellm-model-gateway/README.md) for rotation and verification (owner, 2026-12-17).
+
 - When several callers need identical behavior, put the operation in its owning module and call it from each site. A correction belongs in that implementation once. For the December 14 storage changes, the shared configuration owners are Container Studio’s storage_config and locations modules and Go’s objectstores package. Worker subprocesses inherit the bindings through steprunner.WithStorage.
 - Run the repository checks through Git with `git config --local core.hooksPath .githooks`. The staged and push checks and storage-config workflow use `scripts/check_storage_config.py`. They check selected deployment literals, direct storage reads and copied function bodies. Review shared behavior explicitly where language, formatting or short bodies fall outside those checks.
 
