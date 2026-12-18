@@ -255,13 +255,28 @@ async function requestPreview(args) {
     return response.json();
   }
   await hostReady;
-  const name = 'court-filing-system-browse-documents';
+  let executeTool;
   async function fragment(part) {
-    const input = {...args, part};
-    const result = connected
-      ? await call('tools/call', {name, arguments: input})
-      : await window.openai?.callTool?.(name, input);
-    if (result?.isError) throw new Error('Preview request failed');
+    const input = {operation: 'browse_documents', arguments: {...args, part}};
+    let result;
+    for (const name of executeTool ? [executeTool] : ['execute', 'court-filing-system-execute']) {
+      try {
+        const reply = connected
+          ? await call('tools/call', {name, arguments: input})
+          : await window.openai?.callTool?.(name, input);
+        if (!reply || reply.isError) {
+          const message = reply?.content?.[0]?.text || 'Tool not found';
+          if (!/not found|unknown tool|no tool|tool does not exist|not registered|not available/i.test(message)) throw new Error(message);
+          continue;
+        }
+        executeTool = name;
+        result = reply;
+        break;
+      } catch (error) {
+        if (!/not found|unknown tool|no tool|tool does not exist|not registered|not available/i.test(error.message)) throw error;
+      }
+    }
+    if (!result) throw new Error('Preview tool unavailable.');
     const value = result?.content?.[0]?.text ?? result?.text ?? result;
     const match = /^PAGE\/(\d+)\/([a-z0-9]+)\/([\s\S]*)$/.exec(value);
     if (!match) throw new Error('Missing preview data');

@@ -1,9 +1,11 @@
 """Serve the original Court Filing System release through its private MCP gateway."""
 
+import ast
 import hashlib
 import json
 import os
 from pathlib import Path
+from inspect import Parameter, signature
 import re
 import shutil
 import subprocess
@@ -16,6 +18,7 @@ from uuid import UUID, uuid4
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations, CallToolResult, TextContent
+from pydantic import ConfigDict, ValidationError, create_model
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
@@ -46,7 +49,6 @@ READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 PRIVATE = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
 
 
-@mcp.tool(annotations=READ)
 def find_templates(query: str = "") -> list[dict[str, str]]:
     """Find editable Court Filing System templates. An empty query lists all templates."""
     words = re.findall(r"\w+", query.casefold())
@@ -133,7 +135,8 @@ PICKER = Path(__file__).with_name("documents.html").read_text(encoding="utf-8").
 
 
 @mcp.resource(URI, name="Michigan Court Documents", mime_type="text/html;profile=mcp-app",
-              meta={"ui": {"prefersBorder": True, "csp": {"connectDomains": [], "resourceDomains": []}}})
+              meta={"openai/ui": {"availableDisplayModes": ["inline", "fullscreen"]},
+                    "ui": {"prefersBorder": True, "csp": {"connectDomains": [], "resourceDomains": []}}})
 def picker() -> str:
     return PICKER
 
@@ -189,7 +192,6 @@ def load_page(kind: str, id: str, page: int = 1) -> dict:
                 "image": b64encode(picture.tobytes("jpeg", jpg_quality=84)).decode("ascii")}
 
 
-@mcp.tool(annotations=READ, meta={"ui": {"visibility": ["app", "model"]}})
 def browse_documents(kind: str, id: str, page: int = 1, part: int = 0) -> CallToolResult:
     """Read one page fragment by kind and ID from search_forms, including workflow, skill, reference, command, ledger, agent, schema, template or form."""
     data = load_page(kind, id, page)
@@ -215,8 +217,6 @@ def library(request):
     return HTMLResponse(PICKER, headers={"Cache-Control": "private, no-store"})
 
 
-@mcp.tool(annotations=READ, meta={"ui": {"resourceUri": URI, "visibility": ["app", "model"]},
-                                 "ui/resourceUri": URI, "openai/outputTemplate": URI})
 def search_forms(query: str = "") -> dict:
     """Open the court document picker. Search forms, templates, workflows and guides by number, title or ID. Empty query opens the full library."""
     form_id = "".join(query.upper().split())
@@ -262,7 +262,6 @@ def acquire(form_id: str, dest: Path) -> tuple[Path, dict]:
     return dest / form["filename"], receipt
 
 
-@mcp.tool(annotations=READ)
 def inspect_form(form_id: str) -> dict:
     """Check the current official PDF revision and return the exact field names and source hash."""
     with TemporaryDirectory() as temporary:
@@ -270,7 +269,6 @@ def inspect_form(form_id: str) -> dict:
     return receipt
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
 def fill_form(form_id: str, source_sha256: str, fields: dict[str, str | bool]) -> dict:
     """Save owner-supplied field values as a private editable draft. Return the owner editor link for review, revision and explicit PDF packaging."""
     if not fields:
@@ -451,6 +449,250 @@ def download_draft(request):
         draft, media_type="application/pdf", filename="scao-draft.pdf",
         headers=PRIVATE,
     )
+
+
+
+OPERATIONS = {
+    fn.__name__: (fn, fn is not fill_form)
+    for fn in (search_forms, find_templates, browse_documents, inspect_form, fill_form)
+}
+PARAMETERS = {
+    name: create_model(
+        f"{name}Arguments",
+        __config__=ConfigDict(extra="forbid", strict=True),
+        **{
+            field: (param.annotation, ... if param.default is Parameter.empty else param.default)
+            for field, param in signature(fn).parameters.items()
+        },
+    )
+    for name, (fn, _) in OPERATIONS.items()
+}
+TOOL_CATALOG = {
+    name: {
+        "description": fn.__doc__,
+        "inputSchema": PARAMETERS[name].model_json_schema(),
+        "readOnly": read_only,
+    }
+    for name, (fn, read_only) in OPERATIONS.items()
+}
+
+
+@mcp.tool(annotations=READ)
+def search(query: str = "", operation: str = "") -> dict:
+    """Find court filing operations and skills. Pass an operation name for its exact argument schema."""
+    if operation:
+        if operation not in TOOL_CATALOG:
+            raise ValueError("Unknown court filing operation.")
+        return {"operation": operation, **TOOL_CATALOG[operation]}
+    words = query.casefold().split()
+    return {
+        "example": 'cf.search_forms(query="PC 556")',
+        "operations": [
+            {"operation": name, "description": spec["description"], "readOnly": spec["readOnly"]}
+            for name, spec in TOOL_CATALOG.items()
+            if all(word in (name + " " + spec["description"]).casefold() for word in words)
+        ],
+        "skills": [
+            {"name": name, "path": f"skills/{name}/SKILL.md"}
+            for kind, name in library_files if kind == "skill"
+            and (words in ([], ["skill"], ["skills"]) or all(word in name.casefold() for word in words))
+        ],
+    }
+
+
+def read_library(path: str) -> str:
+    if path == "operations.json":
+        return json.dumps(TOOL_CATALOG)
+    match = re.fullmatch(r"skills/([^/]+)/SKILL\.md", path)
+    if match and ("skill", match[1]) in library_files:
+        return guide_text("skill", match[1])
+    raise ValueError("Choose operations.json or a skill returned by search.")
+
+
+PROGRAM_NODES = (
+    ast.Module, ast.Assign, ast.Expr, ast.Name, ast.Load, ast.Store, ast.Constant,
+    ast.List, ast.Dict, ast.Subscript, ast.Call, ast.keyword, ast.Attribute,
+    ast.ListComp, ast.comprehension, ast.Compare, ast.Eq, ast.NotEq, ast.In, ast.NotIn,
+)
+
+
+def parse_program(code: str) -> list[ast.stmt]:
+    """Validate the data-only Code Mode grammar before calling any operations."""
+    if len(code) > 32_768:
+        raise ValueError("Code exceeds 32,768 characters.")
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, RecursionError):
+        raise ValueError("Invalid Python syntax.") from None
+    if not tree.body or not isinstance(tree.body[-1], ast.Expr):
+        raise ValueError("Finish the program with a result expression.")
+    nodes = list(ast.walk(tree))
+    if len(nodes) > 512 or any(not isinstance(node, PROGRAM_NODES) for node in nodes):
+        raise ValueError("Use assignments, literals, indexing, calls and list projections.")
+    attributes = {node.func for node in nodes if isinstance(node, ast.Call)}
+    for node in nodes:
+        if isinstance(node, ast.Attribute) and node not in attributes:
+            raise ValueError("Use attributes only in direct cf or library calls.")
+        if isinstance(node, ast.Assign) and (
+            len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name)
+            or node.targets[0].id in {"cf", "library"}
+        ):
+            raise ValueError("Assign to a single variable.")
+        if isinstance(node, ast.Dict) and None in node.keys:
+            raise ValueError("Dictionary unpacking is unavailable.")
+        if isinstance(node, ast.Constant) and type(node.value) not in (str, int, float, bool, type(None)):
+            raise ValueError("Use JSON-compatible literals.")
+        if isinstance(node, ast.Compare) and len(node.ops) != 1:
+            raise ValueError("Use one comparison at a time.")
+        if isinstance(node, ast.ListComp):
+            if len(node.generators) != 1:
+                raise ValueError("Use one generator per list projection.")
+            generator = node.generators[0]
+            if not isinstance(generator.target, ast.Name) or generator.is_async:
+                raise ValueError("Use a single variable for list projection.")
+            if any(isinstance(item, ast.Call) for expr in [node.elt, *generator.ifs] for item in ast.walk(expr)):
+                raise ValueError("Fetch data before projecting a list.")
+        if not isinstance(node, ast.Call):
+            continue
+        if not isinstance(node.func, ast.Attribute) or not isinstance(node.func.value, ast.Name):
+            raise ValueError("Call operations through cf or library.")
+        namespace, name = node.func.value.id, node.func.attr
+        arguments = [keyword.arg for keyword in node.keywords]
+        if namespace == "cf" and name in OPERATIONS and not node.args:
+            if None not in arguments and len(arguments) == len(set(arguments)):
+                continue
+        if namespace == "library" and name == "read" and len(node.args) == 1 and not arguments:
+            continue
+        raise ValueError("Use cf.operation(name=value) or library.read(path).")
+    return tree.body
+
+
+async def invoke_operation(name: str, args: dict, change: bool):
+    if name not in OPERATIONS:
+        raise ValueError("Unknown court filing operation.")
+    fn, read_only = OPERATIONS[name]
+    if not read_only and not change:
+        raise ValueError("Saving a draft requires change=true after reviewing the field values.")
+    try:
+        values = PARAMETERS[name].model_validate(args)
+    except ValidationError as error:
+        missing = ", ".join(".".join(map(str, item["loc"])) for item in error.errors(include_input=False))
+        raise ValueError(f"Check the arguments for {name}: {missing}.") from None
+    return await run_in_threadpool(fn, **dict(values))
+
+
+async def run_program(code: str, change: bool):
+    statements = parse_program(code)
+    bindings = {}
+    completed = []
+    budget = 100_000
+
+    async def evaluate(node: ast.AST, scope: dict):
+        nonlocal budget
+        budget -= 1
+        if budget < 0:
+            raise ValueError("Projection exceeded its evaluation budget.")
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name):
+            return scope[node.id]
+        if isinstance(node, ast.List):
+            return [await evaluate(item, scope) for item in node.elts]
+        if isinstance(node, ast.Dict):
+            result = {}
+            for key, item in zip(node.keys, node.values, strict=True):
+                key_value = await evaluate(key, scope)
+                if not isinstance(key_value, str):
+                    raise ValueError("Object keys must be strings.")
+                result[key_value] = await evaluate(item, scope)
+            return result
+        if isinstance(node, ast.Subscript):
+            return (await evaluate(node.value, scope))[await evaluate(node.slice, scope)]
+        if isinstance(node, ast.Compare):
+            left = await evaluate(node.left, scope)
+            right = await evaluate(node.comparators[0], scope)
+            op = node.ops[0]
+            if isinstance(op, ast.Eq):
+                return left == right
+            if isinstance(op, ast.NotEq):
+                return left != right
+            return left in right if isinstance(op, ast.In) else left not in right
+        if isinstance(node, ast.ListComp):
+            generator = node.generators[0]
+            items = await evaluate(generator.iter, scope)
+            if not isinstance(items, list):
+                raise ValueError("List projection requires a list.")
+            local = scope.copy()
+            result = []
+            for item in items:
+                local[generator.target.id] = item
+                for condition in generator.ifs:
+                    if not await evaluate(condition, local):
+                        break
+                else:
+                    result.append(await evaluate(node.elt, local))
+            return result
+        if isinstance(node, ast.Call):
+            if node.func.value.id == "library":
+                return read_library(await evaluate(node.args[0], scope))
+            if len(completed) >= 12:
+                raise ValueError("Limit each program to twelve court filing calls.")
+            name = node.func.attr
+            args = {item.arg: await evaluate(item.value, scope) for item in node.keywords}
+            result = await invoke_operation(name, args, change)
+            completed.append(name)
+            if isinstance(result, CallToolResult):
+                return result.content[0].text
+            return result
+        raise ValueError("Unsupported expression.")
+
+    for number, statement in enumerate(statements, 1):
+        try:
+            result = await evaluate(statement.value, bindings)
+            if isinstance(statement, ast.Assign):
+                bindings[statement.targets[0].id] = result
+        except (KeyError, IndexError, TypeError) as error:
+            raise ValueError(f"Statement {number}: invalid variable, key or index.") from error
+        except ValueError as error:
+            raise ValueError(f"Statement {number}: {error}") from error
+    return completed, result
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+    meta={"ui": {"visibility": ["app", "model"]}},
+)
+async def execute(
+    code: str = "", operation: str = "", arguments: dict | None = None, change: bool = False,
+) -> CallToolResult:
+    """Run Code Mode or one typed operation. Use change=true only to save a reviewed private draft."""
+    if operation:
+        if code:
+            raise ValueError("Supply one operation or a Code Mode program.")
+        result = await invoke_operation(operation, arguments if arguments is not None else {}, change)
+        if isinstance(result, CallToolResult):
+            return result
+        completed = [operation]
+    else:
+        if not code or arguments is not None:
+            raise ValueError("Supply code, or one operation and its arguments.")
+        completed, result = await run_program(code, change)
+    output = {"completed": completed, "result": result}
+    return CallToolResult(content=[TextContent(type="text", text=json.dumps(output))], structuredContent=output)
+
+
+@mcp.tool(
+    annotations=READ,
+    meta={
+        "ui": {"resourceUri": URI, "visibility": ["app", "model"]},
+        "ui/resourceUri": URI,
+        "openai/outputTemplate": URI,
+        "openai/ui": {"entrypoints": [{"type": "global"}, {"type": "thread"}]},
+    },
+)
+def open_workspace(query: str = "") -> dict:
+    """Open the court document picker. Optionally prefill a form number, title or guide."""
+    return search_forms(query)
 
 
 mcp_app = mcp.streamable_http_app()
