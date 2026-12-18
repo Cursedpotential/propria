@@ -137,6 +137,22 @@ def validate_file(vault, event, root):
           and event["source_state"] == "absent", "Removal has no matching intent or proof")
 
 
+def validate_metadata(vault, cell, package, event, revision):
+    check(event["cell"] == cell and event["package"] == package and
+          revision == vault.revision == event["membership_revision"], "Stale Package revision")
+    check(all(isinstance(event[k], str) and event[k].strip() for k in ("time", "actor", "operation"))
+          and str(UUID(event["library"])) == event["library"], "Invalid operation metadata")
+    op = event["operation"]
+    check(re.fullmatch("[0-9a-f]{32}", op), "Invalid operation ID")
+    return op
+
+
+def write_event(out, event):
+    out.write(json.dumps(event, separators=(",", ":"), allow_nan=False).encode() + b"\n")
+    out.flush()
+    os.fsync(out.fileno())
+
+
 def append(workspace, cell, package, event, revision, folder, associations):
     """Serialize check and append. A retry of a recorded event does not advance the journal."""
     ledger = Path(os.environ["PROPRIA_CELL_RECEIPTS"])
@@ -144,12 +160,7 @@ def append(workspace, cell, package, event, revision, folder, associations):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         vault = state(workspace, cell, package)
-        check(event["cell"] == cell and event["package"] == package and
-              revision == vault.revision == event["membership_revision"], "Stale Package revision")
-        check(all(isinstance(event[k], str) and event[k].strip() for k in ("time", "actor", "operation"))
-              and str(UUID(event["library"])) == event["library"], "Invalid operation metadata")
-        op = event["operation"]
-        check(re.fullmatch("[0-9a-f]{32}", op), "Invalid operation ID")
+        op = validate_metadata(vault, cell, package, event, revision)
         root = "/" + vault.home["folder"] + "/" + folder + "/"
         if package is None:
             check(event["event"] in ("transfer intent", "verified copy", "failed"),
@@ -179,9 +190,7 @@ def append(workspace, cell, package, event, revision, folder, associations):
                               "Member path mismatch")
             else:
                 validate_file(vault, event, root)
-            out.write(json.dumps(event, separators=(",", ":"), allow_nan=False).encode() + b"\n")
-            out.flush()
-            os.fsync(out.fileno())
+            write_event(out, event)
         os.fsync(fd)
         return {"operation": op, "event": event["event"], "recorded": True, "replayed": False}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
