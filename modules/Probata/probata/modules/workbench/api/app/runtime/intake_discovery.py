@@ -279,8 +279,9 @@ async def search_stage(q: str, kind: str, limit: int, scope: str, quality: str =
     items = [{**row, "id": row["path"], "rel": row["path"], "name": row["filename"],
               "kind": "content_hit" if row["match"] == "vector" else "file", "source_ref": None} for row in rows]
     note = search_scopes.note(scope, kind)
-    if scope == "file_system" and kind in ("vectors", "both") and not search_core.catalog_available():
-        note = "Only vector matches are available. Recorded paths and copy quality have not been verified against current files."
+    if scope in ("file_system", "platform") and kind in ("vectors", "both") and not search_core.catalog_available():
+        coverage = "Only vector matches are available. Recorded paths and copy quality have not been verified against current files."
+        note = f"{note} {coverage}" if note else coverage
     return {"backend": "find5_search", "items": items, "count": len(items), "scope": scope, "quality": quality,
             "scope_note": note, "coverage": "unknown", "complete": False,
             "has_more": False, "next_cursor": None,

@@ -262,11 +262,15 @@ async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "
         raise ValueError(f"kind must be one of {_KINDS}, got {kind!r}")
     keep = keeps(quality)
     search_scopes.check(scope)
-    if scope == "platform":
-        return await _platform_rows(words, kind, limit, keep)
     if scope == "code":
         return await _code_rows(words, limit)
-    if kind == "vectors" or (kind == "both" and not catalog_available()):
+    if kind != "vectors" and not catalog_available():
+        if kind == "names":
+            raise search_scopes.ScopeNotAvailable("The filename catalog is unavailable. Search by meaning instead.")
+        kind = "vectors"
+    if scope == "platform":
+        return await _platform_rows(words, kind, limit, keep)
+    if kind == "vectors":
         return [row for row in await _vector_rows(words, limit) if keep(row)]
     if kind == "names":
         return await asyncio.to_thread(name_rows_sync, words, limit, quality)
