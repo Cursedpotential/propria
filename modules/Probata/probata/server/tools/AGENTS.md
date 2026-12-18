@@ -1,3 +1,5 @@
+**NO HARDCODING.** All deployment-, environment-, tenant-, namespace-, database-, endpoint-, and credential-specific values must resolve from one authoritative runtime configuration; never embed fixed targets, duplicate configuration, or restrict reusable tools/plugins to a hard-coded scope in code, schemas, or generated artifacts. The existing anti-hardcoding checks and real multi-target runtime tests must pass before release.
+
 # server/tools/ — cross-domain tool registry
 
 > _Byline: Claude Code · 2026-07-27; verification refresh by Codex · GPT-5.6-Sol · 2026-08-29; docstring-described tools, chunking/ and repair.json-repair by Claude Code · Sonnet 5.5 · 2026-10-02._

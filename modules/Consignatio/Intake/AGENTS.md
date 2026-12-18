@@ -1,3 +1,5 @@
+**NO HARDCODING.** All deployment-, environment-, tenant-, namespace-, database-, endpoint-, and credential-specific values must resolve from one authoritative runtime configuration; never embed fixed targets, duplicate configuration, or restrict reusable tools/plugins to a hard-coded scope in code, schemas, or generated artifacts. The existing anti-hardcoding checks and real multi-target runtime tests must pass before release.
+
 # Intake — retained Platform interfaces
 
 Read [Consignatio](../AGENTS.md), then the [retained Platform interfaces contract](docs/contracts/platform-interfaces.md). Consult PRP-002/003 and the selected native/Brain contracts through the shared specification index only when relevant.

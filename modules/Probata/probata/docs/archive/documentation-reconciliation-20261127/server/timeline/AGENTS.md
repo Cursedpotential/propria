@@ -1,3 +1,5 @@
+**NO HARDCODING.** All deployment-, environment-, tenant-, namespace-, database-, endpoint-, and credential-specific values must resolve from one authoritative runtime configuration; never embed fixed targets, duplicate configuration, or restrict reusable tools/plugins to a hard-coded scope in code, schemas, or generated artifacts. The existing anti-hardcoding checks and real multi-target runtime tests must pass before release.
+
 # server/timeline/ — canonical timeline + Timesketch projection (WP-D01/D02/E02)
 
 > Nested map. Parent: `../AGENTS.md`. Root: `../../AGENTS.md`.
