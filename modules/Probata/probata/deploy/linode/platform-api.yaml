@@ -120,6 +120,12 @@ services:
         target: /run/secrets/search-litellm-key
         read_only: true
       - type: bind
+        source: ${OPENCODE_AUTH_SOURCE:?Set the existing OpenCode worker password file}
+        target: &opencode_auth ${OPENCODE_PASSWORD_FILE:?Set the read-only worker credential path}
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: /data/probata/secrets/search/surreal-case-pass
         target: /run/secrets/search-surreal-pass
         read_only: true
@@ -149,6 +155,10 @@ services:
       BRAIN_REVIEW_KEY_FILE: ""
       SMSRAW_CACHE_ROOT: *sms_cache_root
       LITELLM_BASE_URL: "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
+      OPENCODE_PASSWORD_FILE: *opencode_auth
+      OPENCODE_MODEL: propria/nvidia/nemotron-3.5-lightning:free
+      OPENCODE_WORKSPACE_DIR: /home/kasm-user/agent-sandbox
+      AGENT_CHAT_MODEL: nvidia/nemotron-3.5-lightning:free
       OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"
       CS_SCAN_ROOTS_JSON: "${CS_SCAN_ROOTS_JSON:?Set project.CS_SCAN_ROOTS_JSON}"
       SOURCE_ROOTS_JSON: "${SOURCE_ROOTS_JSON:?Set project.SOURCE_ROOTS_JSON}"
