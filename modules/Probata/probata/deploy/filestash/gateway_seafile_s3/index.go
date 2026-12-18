@@ -21,6 +21,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/rclone/gofakes3"
+	"google.golang.org/api/googleapi"
 
 	. "github.com/mickael-kerjean/filestash/server/common"
 )
@@ -315,8 +316,28 @@ func (b *blocks) GetObject(ctx context.Context, bucket, key string, request *gof
 	}
 	return obj, nil
 }
-func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string]string, body io.Reader, size int64) (gofakes3.PutObjectResult, error) {
-	var result gofakes3.PutObjectResult
+func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string]string, body io.Reader, size int64) (result gofakes3.PutObjectResult, err error) {
+	defer func() {
+		if err == nil {
+			return
+		}
+		// gofakes3 hides provider errors behind a generic response. Record the
+		// status and reason without putting credentials or object paths in logs.
+		block := sha256.Sum256([]byte(key))
+		status, reason := 0, ""
+		var provider *googleapi.Error
+		if errors.As(err, &provider) {
+			status = provider.Code
+			if len(provider.Errors) > 0 {
+				candidate := provider.Errors[0].Reason
+				if ok, _ := regexp.MatchString("^[A-Za-z0-9_]{1,80}$", candidate); ok {
+					reason = candidate
+				}
+			}
+		}
+		Log.Warning("vault object write failed operation=%x size=%d error_type=%T provider_status=%d provider_reason=%s already_exists=%t request_cancelled=%t",
+			block[:8], size, err, status, reason, errors.Is(err, fs.ErrExist), ctx.Err() != nil)
+	}()
 	if e := b.validateKey(bucket, key); e != nil {
 		return result, e
 	}
