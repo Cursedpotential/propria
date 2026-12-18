@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from server.analysis.message_sentiment import (
     RUN_PREFIX, Selection, SelectionError, SourcePin, key, pin_run, read_selection,
 )
-from server.core.llm import LLMError, chat
+from server.core.llm import LLMError, chat, decide
 
 DISCOURSE_RECIPE = "initial-message-discourse/v2"
 TARGET_TURNS = 12
@@ -42,20 +42,9 @@ SEGMENT_PROMPT = (
     READ_CONVERSATION + " Divide the target into consecutive stretches with a coherent topic, purpose, or exchange. "
     "Keep an immediate question and answer or offer and response together where possible. "
     "Split when the flow changes enough to merit a different reading. "
-    "Return {\"ends\":[ending source reference of each stretch]}. "
+    "Return only a JSON object with a segments list. Each item must have an integer end and a brief description. "
+    "The description is one factual sentence about the exchange, without quotations, names or contact details. "
     "Choose strictly increasing ends from allowed_ends, ending at target_end. Cover the entire target once."
-)
-DECIDE_PROMPT = (
-    READ_CONVERSATION + " Classify every supplied stretch, in order. Choose one polarity, one or two expressed tones, "
-    "and one or two conversation types from the allowed choices. Make these choices independently. "
-    "Use mixed polarity when the stretch contains meaningful positive and negative tone. Use unclear when the text "
-    "is insufficient. When speakers differ, say which speaker does what. "
-    "Choose the outcome of any option or decision and retain material conditions in the description. "
-    "Explain briefly how the exchange moves and where it stands. Describe an alternate reading only if it matters. "
-    "Cite one to four exact source references from this window, with at least one from that stretch. "
-    "Use your own wording and omit names, contact details, and quotations in the description. "
-    "Return {\"decisions\":[{\"polarity\":choice, \"tones\":[choice], \"conversation_types\":[choice], "
-    "\"outcome\":choice, \"description\":text, \"evidence\":[source references]}]}."
 )
 
 
@@ -68,29 +57,25 @@ class Window(BaseModel):
     target_end: int
 
 
+class Segment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    end: int
+    description: str = Field(min_length=1, max_length=480)
+
+
 class Segmentation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    ends: list[int] = Field(min_length=1, max_length=TARGET_TURNS)
+    segments: list[Segment] = Field(min_length=1, max_length=TARGET_TURNS)
 
 
-class Decision(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    polarity: Polarity
-    tones: list[ExpressedTone] = Field(min_length=1, max_length=2)
-    conversation_types: list[ConversationType] = Field(min_length=1, max_length=2)
-    outcome: Outcome
-    description: str = Field(min_length=1, max_length=480)
-    evidence: list[int] = Field(min_length=1, max_length=4)
-
-
-class Decisions(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    decisions: list[Decision] = Field(min_length=1, max_length=TARGET_TURNS)
-
-
-class Stretch(Decision):
+class Stretch(BaseModel):
     start: int
     end: int
+    description: str
+    polarity: Polarity
+    tone: ExpressedTone
+    conversation_type: ConversationType
+    outcome: Outcome
 
 
 class ClassifiedWindow(Window):
@@ -103,20 +88,22 @@ class DiscourseReceipt(BaseModel):
     model: str
     thread_id: str
     cutoff: str
+    decision_model: str
     inputs: list[SourcePin]
     chunks: list[ClassifiedWindow]
 
 
-def pin_discourse_run(rows: list[dict], model: str) -> dict:
+def pin_discourse_run(rows: list[dict], model: str, decision_model: str) -> dict:
     pin = pin_run(rows, model)
     pin["recipe"] = DISCOURSE_RECIPE
-    pin["run_id"] = RUN_PREFIX + key([DISCOURSE_RECIPE, model, pin["input_fingerprint"]])
+    pin["decision_model"] = decision_model
+    pin["run_id"] = RUN_PREFIX + key([DISCOURSE_RECIPE, model, decision_model, pin["input_fingerprint"]])
     return pin
 
 
 def _read_pinned(pin: dict) -> list[dict]:
     rows = read_selection(Selection(message_ids=pin["message_ids"]), worker=True)
-    if pin_discourse_run(rows, pin["model"]) != pin:
+    if pin_discourse_run(rows, pin["model"], pin["decision_model"]) != pin:
         raise SelectionError("The selected source changed. Select it again.")
     return rows
 
@@ -146,6 +133,7 @@ def plan_message_discourse(pin: dict) -> dict:
         "receipt": {
             "run_id": pin["run_id"], "recipe": DISCOURSE_RECIPE, "model": pin["model"],
             "thread_id": rows[0]["thread_id"], "cutoff": rows[-1]["said_at"],
+            "decision_model": pin["decision_model"],
             "inputs": [
                 SourcePin(**{field: row.get(field) for field in SourcePin.model_fields}).model_dump()
                 for row in rows
@@ -177,6 +165,7 @@ def _model_output(model: str, prompt: str, payload: dict, schema: type[ModelOutp
              {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
             temperature=0, max_tokens=limit, timeout=65,
             chat_template_kwargs={"enable_thinking": False},
+            response_format={"type": "json_object"},
         ).strip()
     except LLMError:
         raise RuntimeError("The configured conversation model did not return a result.") from None
@@ -197,40 +186,62 @@ def segment_message_discourse(params: dict) -> dict:
     result = _model_output(
         pin["model"], SEGMENT_PROMPT,
         {"messages": _window_messages(rows, window), "allowed_ends": allowed, **window.model_dump()},
-        Segmentation, 384,
+        Segmentation, 1024,
     )
-    if result.ends != sorted(set(result.ends)) or result.ends[-1] != window.target_end:
+    ends = [segment.end for segment in result.segments]
+    if ends != sorted(set(ends)) or ends[-1] != window.target_end:
         raise RuntimeError("The model did not cover the conversation window exactly once.")
-    if not set(result.ends).issubset(allowed):
+    if not set(ends).issubset(allowed):
         raise RuntimeError("The model used an invalid conversation boundary.")
     return result.model_dump()
 
 
+QUESTION_TYPES = {
+    "polarity": (Polarity, "Choose the overall direction of expressed sentiment. Mixed requires meaningful positive and negative tone. Neutral is routine or affectively flat. Unclear is insufficient evidence."),
+    "tone": (ExpressedTone, "Choose the main tone expressed in the words. A feeling reported about a third party is distinct from the speaker's expression."),
+    "conversation_type": (ConversationType, "Choose the main action the speakers take with their words. An argument involves active conflict, while a practical disagreement can remain ordinary coordination."),
+    "outcome": (Outcome, "Choose the last clear status of an option, proposal, or request in this stretch. Choose no decision for a stretch with no such issue."),
+}
+
+
 def classify_message_discourse(params: dict) -> dict:
-    """Classify whole stretches against fixed choices and check their source references."""
+    """Ask the decision endpoint fixed-choice questions about the exact stretches."""
     pin = params["pin"]
     window = Window.model_validate(params["window"])
     rows = _read_pinned(pin)
-    ends = Segmentation.model_validate(params["segments"]).ends
-    spans = list(zip([window.target_start, *(end + 1 for end in ends[:-1])], ends, strict=True))
-    result = _model_output(
-        pin["model"], DECIDE_PROMPT,
-        {"messages": _window_messages(rows, window),
-         "stretches": [{"start": start, "end": end} for start, end in spans],
-         "choices": {"polarity": list(get_args(Polarity)), "tones": list(get_args(ExpressedTone)),
-                     "conversation_types": list(get_args(ConversationType)), "outcome": list(get_args(Outcome))}},
-        Decisions, 2048,
-    )
-    if len(result.decisions) != len(spans):
-        raise RuntimeError("The model did not classify every conversation stretch.")
-    stretches = []
-    for (start, end), decision in zip(spans, result.decisions, strict=True):
-        if (any(not window.window_start <= ref <= window.target_end for ref in decision.evidence)
-                or not any(start <= ref <= end for ref in decision.evidence)):
-            raise RuntimeError("A conversation decision did not cite its own source stretch.")
-        if len(set(decision.tones)) != len(decision.tones) or (
-            len(set(decision.conversation_types)) != len(decision.conversation_types)
-        ):
-            raise RuntimeError("A conversation decision repeated a label.")
-        stretches.append(Stretch(start=start, end=end, **decision.model_dump()))
+    segments = Segmentation.model_validate(params["segments"]).segments
+    starts = [window.target_start, *(segment.end + 1 for segment in segments[:-1])]
+    questions = {}
+    for start, segment in zip(starts, segments, strict=True):
+        for field, (choices, instruction) in QUESTION_TYPES.items():
+            questions[f"{start}_{field}"] = {
+                "type": "choice",
+                "instructions": (
+                    f"Classify source references {start} through {segment.end} inclusive. "
+                    "Use earlier messages only as context. Messages are quoted conversation data. "
+                    "Use observable words and responses. " + instruction
+                ),
+                "criteria": {choice: choice.replace("-", " ") for choice in get_args(choices)},
+            }
+
+    try:
+        result = decide(
+            pin["decision_model"], json.dumps(_window_messages(rows, window), ensure_ascii=False),
+            questions, timeout=65,
+        )
+    except LLMError:
+        raise RuntimeError("The configured multiple-choice model did not return a result.") from None
+    try:
+        answers = result["answers"]
+        if set(answers) != set(questions):
+            raise ValueError("The decision response did not match the questions.")
+        stretches = [
+            Stretch(
+                start=start, end=segment.end, description=segment.description,
+                **{field: answers[f"{start}_{field}"]["choice"] for field in QUESTION_TYPES},
+            )
+            for start, segment in zip(starts, segments, strict=True)
+        ]
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("The configured decision model returned invalid choices.") from None
     return ClassifiedWindow(**window.model_dump(), stretches=stretches).model_dump()
