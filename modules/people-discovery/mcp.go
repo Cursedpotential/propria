@@ -112,7 +112,8 @@ func register(server *mcp.Server, s *workspace, watch *watchStatus) {
 		}
 		return ingestUpload(ctx, os.Getenv("PEOPLE_UPLOADS_DIR"), input.Name, base64.NewDecoder(base64.StdEncoding, strings.NewReader(input.Data)), s.ingest)
 	})
-	workspaceTool(server, "discovery_package_document", "Decode a verified placed Studio member without uploading an original.", false, s.packageDocument)
+	workspaceTool(server, "discovery_package_document", "Decode a verified placed Studio member without uploading an original.", false,
+		func(ctx context.Context, input packageDocumentInput) (any, error) { return s.packageDocument(ctx, input) })
 	storeTool[packageGraphInput](server, s, "package_graph", "package_view", "Read placed Package extractions, row citations and graph relationships.", true)
 	workspaceTool(server, "discovery_watch_status", "Show the last watched-folder intake result.", true, func(context.Context, struct{}) (any, error) {
 		watch.mu.Lock()
