@@ -16,6 +16,12 @@ services:
       - apparmor:unconfined
     volumes:
       - type: bind
+        source: ${DEVBOX_VAULT:?Set the scoped read-only SeaDrive mount}
+        target: ${VAULT_TARGET:?Use the Platform vault path}
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: /data/probata/volumes/devbox/home
         target: /home/kasm-user
         bind:

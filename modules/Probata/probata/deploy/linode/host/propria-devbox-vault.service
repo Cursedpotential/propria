@@ -1,0 +1,14 @@
+[Unit]
+Description=Read-only SeaDrive library for the Propria devbox
+Requires=propria-seadrive.service
+After=propria-seadrive.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/default/propria-devbox-vault
+ExecStartPre=/usr/bin/test -d ${VAULT_SOURCE}
+ExecStart=/usr/bin/bindfs -f -o ro,nosuid,nodev,noexec --mirror-only=${DEVBOX_UID} --perms=u=rX,go= ${VAULT_SOURCE} ${DEVBOX_VAULT}
+ExecStop=/usr/bin/fusermount3 -u ${DEVBOX_VAULT}
+
+[Install]
+WantedBy=multi-user.target
