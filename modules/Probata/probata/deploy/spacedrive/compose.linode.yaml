@@ -17,6 +17,7 @@ services:
     stop_grace_period: 2m
     ports:
       - "127.0.0.1:3025:8080"
+    networks: [probata]
     volumes:
       - type: bind
         source: /data/probata/volumes/spacedrive/state
@@ -83,7 +84,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:3024:4180"
-    networks: [default, probata]
+    networks: [probata]
     volumes:
       - type: bind
         source: /data/probata/secrets/spacedrive/oauth2-proxy.cfg
