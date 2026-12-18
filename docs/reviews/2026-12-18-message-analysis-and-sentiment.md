@@ -48,3 +48,13 @@ Verified December 18, 2026 through the authenticated Platform API. The workflow 
 `POST /v1/sms/sentiment/runs` accepts `message_ids`. `GET /v1/sms/sentiment/runs/{run_id}` returns status and the completed Temporal receipt. The restored source anchors and model result were verified through this API. Initial limits are 1-32 messages from one conversation and 12,000 characters. Results are retained in Temporal under its existing retention policy. Workbench controls, an Analysis-table projection, and hindsight and combined-source processing are separate follow-up slices.
 
 Platform commit `29a8b3ac3fa6e2c63d3eae01f002818d2b31d157`, deployment `g8kzcievkyh548ouec05s4dx`. Worker commit `4730b6d856102dcb4c3aeef043f5cf7d8b44be9a`, deployment `iykaylvzgzdxsutadl5mfupj`. [NVIDIA direct-output setting](https://build.nvidia.com/playbooks/nim-llm/instructions).
+
+## Live two-pass conversation analysis
+
+New starts on the same owner-authenticated sentiment route use `initial-message-discourse/v3`. Temporal runs a reference-only window planner, then a segmentation activity and a classification activity for each window. Segmentation uses the configured Nemotron Lightning utility route. Classification sends fixed-choice questions about each stretch to the configured Nemotron Decision route through the shared LiteLLM System One endpoint. Its choices are polarity, expressed tone, conversation type, and decision outcome. The descriptive sentence comes from segmentation.
+
+Windows balance turns across the selected range and include up to four preceding turns as overlap. A message belongs to one target window. Every classified stretch covers at least two messages and can reopen the original normalized and RAW references at their pinned versions. The two chosen model routes are part of the run identity. The workflow keeps derived descriptions and labels with the references. It does not copy the message bodies into Temporal history or infer a reviewed evidence finding.
+
+Production acceptance used one existing normalized SMS selection of 26 messages. Both passes completed for 2 windows with 9 context-only overlap messages and 7 output stretches. All 26 source revisions reopened in the typed result. Another start with the same selection returned the identical completed receipt. A one-message request returned HTTP 422. Earlier v1 and v2 results still opened. The final run used the free decision alias, and no corpus batch was started.
+
+Platform commit `4a46ea39352119f2be2a8e80258f8f0b346f77cc`, deployment `0a8pv3tqwlqttdu18w34g7sd`. Worker commit `c38a54d7a158d390cba56c69db2ca93c04e2edc1`, deployment `insrtwh8sdfswziyjedv7jwy`. [LiteLLM System One contract](https://docs.litellm.ai/docs/decisions#v1systemone).
