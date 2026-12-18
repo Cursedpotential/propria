@@ -151,3 +151,5 @@ These are installation tasks. Repeated gateway names refer to the same installat
 ### Standalone People Discovery access — last
 
 - [ ] After every other requested task, provide standalone access to the same People Discovery plugin, using its existing identity, storage and workflows. Verify file and folder selection, independent upload, source readback, watched folders and Studio access outside ChatGPT. No implementation selected yet.
+
+- [ ] TASK-330. Begin carrying the existing index and catalog into Marmot after the Platform API and Spacedrive repairs. The owner confirmed that the current data is split between SurrealDB and PostgreSQL. Identify the authoritative records in both stores and verify an actual Marmot read with an exact source link.
